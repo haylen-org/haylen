@@ -38,7 +38,7 @@ function Scaling:init(entry)
 end
 
 function Scaling:enter()
-    window.lockOrientation('any')
+    window.lockOrientationAsync('any')
     local screens = {}
     for index, screen in ipairs(Scaling.screens) do
         screens[index] = {id = screen.id, text = string.format('%s, %d x %d', screen.text, screen.width, screen.height)}
@@ -66,7 +66,7 @@ function Scaling:enter()
 end
 
 function Scaling:exit()
-    window.lockOrientation('landscape')
+    window.lockOrientationAsync('landscape')
     Scaling.super.exit(self)
 end
 

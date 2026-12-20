@@ -10,7 +10,7 @@ local display = require('haylen.display')
 
 ### display.list()
 
-Returns every display of the device as a list of tables, in the order of the platform, and then the displays that plugins provide, such as the car display of CarPlay. The list always holds at least one display, and the primary one is flagged. A browser lists only the screen of the page until the person lets the page see every screen, which [`display.requestEveryScreen()`](#displayrequesteveryscreen) asks for.
+Returns every display of the device as a list of tables, in the order of the platform, and then the displays that plugins provide, such as the car display of CarPlay. The list always holds at least one display, and the primary one is flagged. A browser lists only the screen of the page until the person lets the page see every screen, which [`display.requestEveryScreenAsync()`](#displayrequesteveryscreenasync) asks for.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Returns every display of the device as a list of tables, in the order of the pla
 | `scale` | number | The pixels in a point, such as `2` on a Retina display. |
 | `refreshRate` | number | The frames per second that the display shows, or `0` where the platform does not tell it, as browsers never do. |
 | `primary` | boolean | `true` for the primary display: the main monitor of a desktop and the built-in screen of a phone or a tablet. |
-| `modes` | list | The modes that the display can run in, each a table with `width` and `height` in pixels, `refreshRate` and `scale`. The function [`window.setFullscreen`](window.md#windowsetfullscreenenabled-options) takes one for exclusive fullscreen. The list is empty where the platform has no modes, as on the web. |
+| `modes` | list | The modes that the display can run in, each a table with `width` and `height` in pixels, `refreshRate` and `scale`. The function [`window.setFullscreenAsync`](window.md#windowsetfullscreenasyncenabled-options) takes one for exclusive fullscreen. The list is empty where the platform has no modes, as on the web. |
 | `origin` | string | `'system'` for a display of the device, or `'plugin'` for a display that a plugin provides, as [displays from plugins](../platform/displays.md#displays-from-plugins) describes. |
 | `plugin` | string or `nil` | The id of the plugin that provides the display, such as `'rides-car'`. |
 | `appearance` | string or `nil` | `'light'` or `'dark'` for a display that tells which colors it shows, such as the night mode of a car, and `nil` where the display does not tell. |
@@ -52,7 +52,7 @@ print('The window is on', shown.name, 'at', shown.refreshRate, 'frames per secon
 
 ### display.unlisted()
 
-Returns `true` when the device has displays that `display.list()` leaves out until the person lets the app see every screen. A browser tells that the device has more screens than the page sees before the person lets the page see them, so the app asks with [`display.requestEveryScreen()`](#displayrequesteveryscreen) instead of telling the person that there is a single display. Every other platform lists all of its displays and returns `false`. An iPhone or an iPad without [`window.externalDisplays`](../reference/haylen-json.md#window) in `haylen.json` mirrors the app on an external display and tells nothing of it, so it returns `false` too.
+Returns `true` when the device has displays that `display.list()` leaves out until the person lets the app see every screen. A browser tells that the device has more screens than the page sees before the person lets the page see them, so the app asks with [`display.requestEveryScreenAsync()`](#displayrequesteveryscreenasync) instead of telling the person that there is a single display. Every other platform lists all of its displays and returns `false`. An iPhone or an iPad without [`window.externalDisplays`](../reference/haylen-json.md#window) in `haylen.json` mirrors the app on an external display and tells nothing of it, so it returns `false` too.
 
 ```lua
 local display = require('haylen.display')
@@ -62,7 +62,7 @@ if #display.list() == 1 and display.unlisted() then
 end
 ```
 
-### display.requestEveryScreen()
+### display.requestEveryScreenAsync()
 
 Asks to list every display of the device and returns a Varn promise that resolves on a later frame, with nothing, once `display.list()` holds them. Only a browser asks: it shows every screen to a page once the person allows it through the Window Management API, which Chrome and Edge offer, and it asks the person only shortly after a click or a key, so an app asks from a button. The screens that the answer adds reach the app as `displayConnected` events too. A refusal of the person rejects with the code `'denied'`, and a browser without the API, outside a secure context or without the feature `window-management` of the permissions policy of the page rejects with the code `'unsupported'`, whose `data.missing` names what the page lacks. Every other platform lists every display already and resolves at once.
 
@@ -76,7 +76,7 @@ local async = require('async')
 local display = require('haylen.display')
 
 async.spawn(function()
-    local _, message, failure = display.requestEveryScreen():await()
+    local _, message, failure = display.requestEveryScreenAsync():await()
     if failure then
         print('The app sees only the screen of its page.', failure.code, message)
         return
@@ -185,7 +185,7 @@ end)
 
 ## C++
 
-C++ code reads the displays through `platform::Displays` of `haylen/platform/Displays.hpp`, which `core::Engine::getDisplays()` returns, and a plugin adds its displays through its static `add`, `update`, `remove`, `setForeground` and `postInput`, or through the service `haylen.platform.Displays` of the [plugin contract](../reference/contract.md), and opens outputs through `platform::Outputs` of `haylen/platform/Outputs.hpp`, which `core::Engine::getOutputs()` returns. Its `open(id, options)` returns a `std::shared_ptr<platform::Output>` with the `getTarget()` that the app draws into. Its `getAll()` returns the `platform::Display` values of `haylen/platform/Display.hpp`, `find(id)` returns the display with an id or null, and `getWindowDisplay()` returns the display of the window. Its `requestEveryScreen(callback)` asks to list every display, as `display.requestEveryScreen()` does. The platform reports its displays through the service `haylen.platform.SystemDisplays` of the plugin contract.
+C++ code reads the displays through `platform::Displays` of `haylen/platform/Displays.hpp`, which `core::Engine::getDisplays()` returns, and a plugin adds its displays through its static `add`, `update`, `remove`, `setForeground` and `postInput`, or through the service `haylen.platform.Displays` of the [plugin contract](../reference/contract.md), and opens outputs through `platform::Outputs` of `haylen/platform/Outputs.hpp`, which `core::Engine::getOutputs()` returns. Its `open(id, options)` returns a `std::shared_ptr<platform::Output>` with the `getTarget()` that the app draws into. Its `getAll()` returns the `platform::Display` values of `haylen/platform/Display.hpp`, `find(id)` returns the display with an id or null, and `getWindowDisplay()` returns the display of the window. Its `requestEveryScreen(callback)` asks to list every display, as `display.requestEveryScreenAsync()` does. The platform reports its displays through the service `haylen.platform.SystemDisplays` of the plugin contract.
 
 ## Errors
 

@@ -287,7 +287,7 @@ graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.1
 
 ### Impostors
 
-An impostor stands in for a far model, such as a tree of a forest, with an atlas of views of the model taken around it. The function `graphics3d.newImpostorMesh()` makes its quad, from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, and the matrix of each copy gives its width with its `x` axis and its height with its `y` axis. An app renders the views of the atlas itself, such as through `graphics3d.capture` with a camera that turns around the model, and draws the near models and the far impostors as two batches that a distance splits.
+An impostor stands in for a far model, such as a tree of a forest, with an atlas of views of the model taken around it. The function `graphics3d.newImpostorMesh()` makes its quad, from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, and the matrix of each copy gives its width with its `x` axis and its height with its `y` axis. An app renders the views of the atlas itself, such as through `graphics3d.captureAsync` with a camera that turns around the model, and draws the near models and the far impostors as two batches that a distance splits.
 
 ## From C++
 

@@ -19,7 +19,7 @@ assets.defineGroups({groups = {sprites = {
 }}})
 
 function SpriteTest:load(context)
-    context:preload('sprites'):await()
+    context:preloadAsync('sprites'):await()
 end
 
 function SpriteTest:unload()

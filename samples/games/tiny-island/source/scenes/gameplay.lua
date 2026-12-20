@@ -19,7 +19,7 @@ end
 
 -- Loads the enemies, effects, sounds and music of a run while the transition covers the screen.
 function gameplay:load(context)
-    context:preload('gameplay')
+    context:preloadAsync('gameplay')
 end
 
 function gameplay:enter()

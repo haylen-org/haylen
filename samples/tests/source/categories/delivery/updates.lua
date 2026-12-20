@@ -9,7 +9,7 @@ local Updates = haylen.class('Updates', Test)
 
 Updates.code = [[
 events.on('contentUpdateReady', function(event) ui.showMessage{text = 'New content plays from the next start.'} end, {owner = self})
-local ok, promise = pcall(content.check)  -- Raises in development, which has no updates.
+local ok, promise = pcall(content.checkAsync)  -- Raises in development, which has no updates.
 if ok then local found = promise:await() end
 print(content.status(), content.generation(), content.stats().downloadedBytes)
 local failure = content.error()  -- Why nothing downloaded, such as offline.]]
@@ -90,7 +90,7 @@ end
 
 -- Asks the channel for newer content, which raises in development and in a release without a server, and reports what the check found.
 function Updates:check()
-    local ok, promise = pcall(content.check)
+    local ok, promise = pcall(content.checkAsync)
     if not ok then
         self:note('The check raised', tostring(promise))
         return

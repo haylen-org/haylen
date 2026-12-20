@@ -34,7 +34,7 @@ function Panel.loadIcons()
     local pending, textures = {}, {}
     for index, name in ipairs(symbols) do
         local image = assets.vectorImage('icons/' .. name .. '.svg')
-        pending[index] = image:rasterize(name == 'haylen' and 0.38 or 4)
+        pending[index] = image:rasterizeAsync(name == 'haylen' and 0.38 or 4)
     end
     for index, name in ipairs(symbols) do
         local texture, message = pending[index]:await()

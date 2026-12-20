@@ -22,7 +22,7 @@ function Console.loadIcons()
     local pending, textures = {}, {}
     for index, name in ipairs(symbols) do
         local vector = assets.vectorImage('icons/' .. name .. '.svg')
-        pending[index] = vector:rasterize(3)
+        pending[index] = vector:rasterizeAsync(3)
     end
     for index, name in ipairs(symbols) do
         local image, message = pending[index]:await()

@@ -20,7 +20,7 @@ local iconNames = {'haylen', 'weather', 'thermometer', 'wifi', 'bluetooth', 'fla
 
 function Cockpit:load(context)
     assets.defineGroup('cockpit-icons', {'icons/'})
-    context:preload('cockpit-icons'):await()
+    context:preloadAsync('cockpit-icons'):await()
     self.consoleIcons = Console.loadIcons()
     self.media = Media.load()
 end

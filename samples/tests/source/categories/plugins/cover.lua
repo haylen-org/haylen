@@ -11,7 +11,7 @@ Cover.code = [[
 events.on('appInactive', function()
   print(haylen.appCovered())
 end)
-local closed = demo.showScreen('Title'):await()
+local closed = demo.showScreenAsync('Title'):await()
 print(closed.seconds)]]
 
 Cover.rows = {
@@ -52,7 +52,7 @@ function Cover:show()
         for _, row in ipairs(Cover.rows) do
             self.results:set(row.key, 'waiting', row.name, row.waiting)
         end
-        local closed, _, failure = demo.showScreen('Haylen Tests'):await()
+        local closed, _, failure = demo.showScreenAsync('Haylen Tests'):await()
         if failure then
             self.results:failure('screen', name, failure)
             for _, row in ipairs(Cover.rows) do

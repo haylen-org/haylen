@@ -25,11 +25,11 @@ CarChecks.frame = 1 / 60
 function CarChecks.recordingCar()
     local car = {calls = {}, listeners = {}}
     function car.available() return true end
-    function car.setTrips(trips) car.calls[#car.calls + 1] = {name = 'setTrips', trips = trips} end
-    function car.startGuidance(guidance) car.calls[#car.calls + 1] = {name = 'startGuidance', guidance = guidance} end
+    function car.setTripsAsync(trips) car.calls[#car.calls + 1] = {name = 'setTrips', trips = trips} end
+    function car.startGuidanceAsync(guidance) car.calls[#car.calls + 1] = {name = 'startGuidance', guidance = guidance} end
     function car.updateGuidance(progress) car.calls[#car.calls + 1] = {name = 'updateGuidance', progress = progress} end
-    function car.endGuidance(arrived) car.calls[#car.calls + 1] = {name = 'endGuidance', arrived = arrived} end
-    function car.setButtonImages(scale, images) car.calls[#car.calls + 1] = {name = 'setButtonImages', scale = scale, images = images} end
+    function car.endGuidanceAsync(arrived) car.calls[#car.calls + 1] = {name = 'endGuidance', arrived = arrived} end
+    function car.setButtonImagesAsync(scale, images) car.calls[#car.calls + 1] = {name = 'setButtonImages', scale = scale, images = images} end
     function car.onTripStarted(listener) car.listeners.tripStarted = listener end
     function car.onGuidanceEnded(listener) car.listeners.guidanceEnded = listener end
     return car

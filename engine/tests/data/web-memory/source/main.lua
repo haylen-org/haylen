@@ -4,13 +4,13 @@ local content = require('haylen.content')
 local log = require('haylen.log')
 
 require('async').spawn(function()
-    local done, message = content.prefetch({'large/medium.bin'}):await()
+    local done, message = content.prefetchAsync({'large/medium.bin'}):await()
     if not done then
         log.error('The memory check could not download the medium file: ' .. tostring(message))
         return
     end
     log.info('The memory check downloaded the medium file.')
-    done, message = content.prefetch({'large/blob.bin'}):await()
+    done, message = content.prefetchAsync({'large/blob.bin'}):await()
     if not done then
         log.error('The memory check could not download the large file: ' .. tostring(message))
         return

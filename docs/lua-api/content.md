@@ -92,7 +92,7 @@ Returns the last failure as a table, or `nil`.
 | `platform` | The content profile of the app, when a manifest was made for another one. |
 | `platformMessage` | What the system or the browser said, such as the reason of a refused write. |
 
-The promises of `content.prefetch`, `content.check` and `content.download` reject with the same table. Their `:await()` gives `nil`, the message and the table. The second argument of a `catch` handler is the table. Such a rejection never stops the app when nothing awaits it.
+The promises of `content.prefetchAsync`, `content.checkAsync` and `content.downloadAsync` reject with the same table. Their `:await()` gives `nil`, the message and the table. The second argument of a `catch` handler is the table. Such a rejection never stops the app when nothing awaits it.
 
 ```lua
 local async = require('async')
@@ -104,7 +104,7 @@ if failure and failure.code == 'insufficientStorage' then
 end
 
 async.spawn(function()
-    local done, message, prefetchFailure = content.prefetch({'levels/forest.json'}):await()
+    local done, message, prefetchFailure = content.prefetchAsync({'levels/forest.json'}):await()
     if not done and prefetchFailure.retryable then
         print('The level downloads later: ' .. message)
     end
@@ -134,7 +134,7 @@ end
 
 Returns whether every byte of an asset is on the device, by its path relative to the `content` folder, so loading it never waits for a download. An asset that does not exist counts as on the device, and loading it reports that it is missing.
 
-On the web the content store lives in the browser. There an asset counts once the page read its bytes in during the visit. The calls `assets.loadAsync`, `content.prefetch` and a preload group read them in without a download when the store holds them, and the required content is always read in before the app starts.
+On the web the content store lives in the browser. There an asset counts once the page read its bytes in during the visit. The calls `assets.loadAsync`, `content.prefetchAsync` and a preload group read them in without a download when the store holds them, and the required content is always read in before the app starts.
 
 ```lua
 local content = require('haylen.content')
@@ -154,7 +154,7 @@ local content = require('haylen.content')
 
 assets.defineGroups('groups.json')
 if not content.isGroupLocal('asia') then
-    content.prefetch('asia')
+    content.prefetchAsync('asia')
 end
 ```
 
@@ -194,7 +194,7 @@ print(string.format('%d files, %d shards open, %.1f KiB/s', stats.catalogFiles, 
 
 ## Bringing assets
 
-### content.prefetch(groupOrPaths, progress, options)
+### content.prefetchAsync(groupOrPaths, progress, options)
 
 Brings assets onto the device without loading them, and returns a promise that resolves to `true` once every one of them is there. A later `assets.load`, `assets.loadAsync` or preload of the group reads the bytes from the device at once and only then decodes the assets into memory, so prefetching costs storage and no memory.
 
@@ -209,7 +209,7 @@ local async = require('async')
 local content = require('haylen.content')
 
 async.spawn(function()
-    local done, err = content.prefetch('asia', function(progress)
+    local done, err = content.prefetchAsync('asia', function(progress)
         print(progress.receivedBytes .. ' of ' .. progress.totalBytes .. ' bytes')
     end):await()
     print(done and 'Asia is on the device.' or err)
@@ -232,7 +232,7 @@ end
 
 ### content.addPackSource(fn, options)
 
-Adds a source of packs and returns a [`Connection`](signal.md#connection) that removes it. When the app loads an asset of a pack that the device lacks, with `assets.loadAsync`, `assets.preload` or `content.prefetch`, the engine asks each source for the pack before the content server, in the order the sources were added. So the code that loads the asset never knows which store delivers it. In development the folder of the app holds every pack, so no source is asked.
+Adds a source of packs and returns a [`Connection`](signal.md#connection) that removes it. When the app loads an asset of a pack that the device lacks, with `assets.loadAsync`, `assets.preloadAsync` or `content.prefetchAsync`, the engine asks each source for the pack before the content server, in the order the sources were added. So the code that loads the asset never knows which store delivers it. In development the folder of the app holds every pack, so no source is asked.
 
 The function `fn` runs as a task with the name of the pack and a progress function, which takes a table with `receivedBytes` and `totalBytes`. It returns one of these:
 
@@ -262,7 +262,7 @@ return plugin
 
 An app with a content server and `enabled` updates checks its channel when it starts, downloads newer content in the background and plays it from its next start, so most apps never call these functions. An app whose `content.updates` sets `enabled` to `false` decides itself when to check and download, as [updates](../content/loading.md#updates) describes.
 
-### content.check()
+### content.checkAsync()
 
 Asks the channel for newer content and returns a promise. It resolves to a table with `generation` and `downloadBytes`, or to `nil` when the app plays the newest content. It rejects with the failure, its message and the table of [`content.error`](#contenterror), such as `manifestRollbackRejected` for a server that offers an older generation, or `manifestIncompatible` for content that needs a newer build of the app.
 
@@ -273,7 +273,7 @@ local async = require('async')
 local content = require('haylen.content')
 
 async.spawn(function()
-    local update, failure = content.check():await()
+    local update, failure = content.checkAsync():await()
     if update then
         print('Generation ' .. update.generation .. ' is ready to download.')
     elseif failure then
@@ -282,18 +282,18 @@ async.spawn(function()
 end)
 ```
 
-### content.download(progress, options)
+### content.downloadAsync(progress, options)
 
 Installs the update that the last check found, checking first when none was found, and returns a promise. The promise resolves to `true` once the update is on the device, and it plays from the next start. When the channel offers nothing newer, the promise also resolves to `true` and nothing is installed, so `content.status()` reads `'ready'` only when an update waits.
 
-The device must first have room for the download and a margin, or the promise rejects with `insufficientStorage`. The `progress` function and the `options` work as in [`content.prefetch`](#contentprefetchgrouporpaths-progress-options). A download that stops resumes where it stopped the next time, and the content that plays never changes until the whole update is verified. Without a content server, or in development, it raises the errors of `content.check`.
+The device must first have room for the download and a margin, or the promise rejects with `insufficientStorage`. The `progress` function and the `options` work as in [`content.prefetchAsync`](#contentprefetchasyncgrouporpaths-progress-options). A download that stops resumes where it stopped the next time, and the content that plays never changes until the whole update is verified. Without a content server, or in development, it raises the errors of `content.checkAsync`.
 
 ```lua
 local async = require('async')
 local content = require('haylen.content')
 
 async.spawn(function()
-    local done, err = content.download(function(progress)
+    local done, err = content.downloadAsync(function(progress)
         print(progress.receivedBytes .. ' of ' .. progress.totalBytes .. ' bytes')
     end):await()
     if done and content.status() == 'ready' then
@@ -306,17 +306,17 @@ end)
 
 ### content.apply()
 
-Starts the app again on the update that `content.download` installed, at the end of the frame. It raises `No content update is ready to apply. Download one first.` when none is ready.
+Starts the app again on the update that `content.downloadAsync` installed, at the end of the frame. It raises `No content update is ready to apply. Download one first.` when none is ready.
 
 ```lua
 local async = require('async')
 local content = require('haylen.content')
 
 async.spawn(function()
-    local update = content.check():await()
+    local update = content.checkAsync():await()
     if update then
         print('Downloading ' .. update.downloadBytes .. ' bytes.')
-        if content.download():await() then
+        if content.downloadAsync():await() then
             content.apply()
         end
     end
@@ -369,12 +369,12 @@ These messages are raised by the functions, or reach the promise of a load throu
 | --- | --- |
 | `Unknown option "<key>".` | An options table has a key other than `owner`. |
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` is another type. |
-| `The asset "<path>" does not exist.` | The function `content.prefetch` names an asset that the package lacks. |
-| `The asset group "<name>" is not defined.` | The functions `content.prefetch` or `content.isGroupLocal` name a group that was never defined. |
+| `The asset "<path>" does not exist.` | The function `content.prefetchAsync` names an asset that the package lacks. |
+| `The asset group "<name>" is not defined.` | The functions `content.prefetchAsync` or `content.isGroupLocal` name a group that was never defined. |
 | `The pack folder "<path>" does not exist.` | The function `content.addPackFolder` names a path that is no folder, in a release. |
-| `The app plays its folder in development, which has no updates. Build it in the Release configuration to check for updates.` | The functions `content.check` or `content.download` ran in development. |
-| `The app names no content server, so it has no updates. Name one in "content.updates" of "haylen.json".` | The functions `content.check` or `content.download` ran in a release without a content server. |
-| `The content store of the app could not be opened on this device, so it has no updates. The log of the app tells why.` | The functions `content.check` or `content.download` ran on a device that refused the content store, which the app plays without. |
+| `The app plays its folder in development, which has no updates. Build it in the Release configuration to check for updates.` | The functions `content.checkAsync` or `content.downloadAsync` ran in development. |
+| `The app names no content server, so it has no updates. Name one in "content.updates" of "haylen.json".` | The functions `content.checkAsync` or `content.downloadAsync` ran in a release without a content server. |
+| `The content store of the app could not be opened on this device, so it has no updates. The log of the app tells why.` | The functions `content.checkAsync` or `content.downloadAsync` ran on a device that refused the content store, which the app plays without. |
 | `No content update is ready to apply. Download one first.` | The function `content.apply` ran before an update was installed. |
 | `The source of packs must return the folder of the pack, nil or a promise of either.` | A function of `content.addPackSource` returned another value. |
 | `The source of packs failed to deliver the pack "<pack>". <reason>` | A function of `content.addPackSource` raised an error, or its promise rejected. The load fails with `storeAssetUnavailable`. |

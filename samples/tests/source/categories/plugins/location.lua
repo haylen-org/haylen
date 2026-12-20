@@ -10,8 +10,8 @@ local Location = haylen.class('Location', DemoTest)
 Location.code = [[
 local place, message = demo.location()  -- The system asks the person first.
 print(place.latitude, place.longitude, place.accuracy)
-demo.showMap('bottom', place.latitude, place.longitude):await()
-demo.removeMap()]]
+demo.showMapAsync('bottom', place.latitude, place.longitude):await()
+demo.removeMapAsync()]]
 
 Location.locationName = 'The platform tells where the device is'
 Location.mapName = 'A native map shows over the app'
@@ -56,7 +56,7 @@ end
 
 function Location:exit()
     if self.mapShown then
-        demo.removeMap()
+        demo.removeMapAsync()
     end
     Location.super.exit(self)
 end
@@ -83,14 +83,14 @@ end
 function Location:toggleMap()
     if self.mapShown then
         self.mapShown = false
-        demo.removeMap()
+        demo.removeMapAsync()
         self:set('map', {text = 'Show the map'})
         self:set('mapState-text', {text = 'The map is removed. Show it again to place it over the app.'})
         return
     end
     self:act(function()
         local place = self.place or Location.place
-        local shown, _, failure = demo.showMap('bottom', place.latitude, place.longitude):await()
+        local shown, _, failure = demo.showMapAsync('bottom', place.latitude, place.longitude):await()
         if failure then
             self.results:failure('map', Location.mapName, failure)
             return

@@ -25,7 +25,7 @@ class CoreBinding final {
     template <typename Report> static void pushErrorEvent(lua_State* L, const Report& event);
     static void pushPackageChanged(lua_State* L, const haylen::core::Engine::PackageChanged& event);
 
-    // What an app package says about itself, which `haylen.packageInfo` reads on the I/O pool.
+    // What an app package says about itself, which `haylen.packageInfoAsync` reads on the I/O pool.
     struct PackageInfo {
         std::string name;
         std::string identifier;

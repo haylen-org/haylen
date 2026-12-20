@@ -65,7 +65,7 @@ if not handle.native and kDesktops[haylen.platform] then
     native.load('my-plugin', {init = 'my_plugin_haylen_init'})
 end
 
-function plugin.echo(message)
+function plugin.echoAsync(message)
     return handle:callAsync('echo', {message = message})
 end
 

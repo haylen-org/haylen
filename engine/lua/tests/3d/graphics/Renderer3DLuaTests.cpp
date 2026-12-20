@@ -127,7 +127,7 @@ TEST_F(Renderer3DLuaTest, CapturesAWorldIntoAnImageInTiles) {
         async = require('async')
         bloomy = graphics3d.newCamera({position = m.vec3(0, 0, 5), post = {effects = {'lensFlares'}}})
         async.spawn(function()
-            local shot = graphics3d.capture(world, bloomy, {width = 300, height = 200, tileSize = 128}):await()
+            local shot = graphics3d.captureAsync(world, bloomy, {width = 300, height = 200, tileSize = 128}):await()
             done = string.format('%dx%d %d %s', shot.image.width, shot.image.height, shot.tiles, shot.changes[1])
         end)
     )");
@@ -135,8 +135,8 @@ TEST_F(Renderer3DLuaTest, CapturesAWorldIntoAnImageInTiles) {
     ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(lua("return done"), "300x200 6 Lens flares fade by what a view of the whole image of at most 1024 pixels on a side sees of each light, the same in every tile.");
-    EXPECT_NE(lua("graphics3d.capture(world, camera, {width = 64, height = 64, quality = 1})").find("Unknown option \"quality\"."), std::string::npos);
-    EXPECT_NE(lua("graphics3d.capture(world, camera, {width = 64, height = 64, tileSize = 100})").find("The tile size of a capture must be a multiple of 64"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.captureAsync(world, camera, {width = 64, height = 64, quality = 1})").find("Unknown option \"quality\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.captureAsync(world, camera, {width = 64, height = 64, tileSize = 100})").find("The tile size of a capture must be a multiple of 64"), std::string::npos);
 }
 
 // A camera names the antialiasing of its view, the built-in temporal, fast approximate and subpixel morphological ones or one with options of its own that joins under a name of its own and leaves with its owner, cuts its history, and an instance teleports without motion, while the options take their checks.

@@ -39,8 +39,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.renderGroup(world, group, subcameras, options)`](#graphics3drendergroupworld-group-subcameras-options) | Nothing | [Views](#views) |
 | [`graphics3d.colorFormat()`](#graphics3dcolorformat) | A string | [Views](#views) |
 | [`graphics3d.features()`](#graphics3dfeatures) | A list of strings or `nil` | [Views](#views) |
-| [`graphics3d.capture(world, camera, options)`](#graphics3dcaptureworld-camera-options) | A promise of a table | [Views](#views) |
-| [`graphics3d.capturePanorama(world, camera, options)`](#graphics3dcapturepanoramaworld-camera-options) | A promise of a table | [Views](#views) |
+| [`graphics3d.captureAsync(world, camera, options)`](#graphics3dcaptureasyncworld-camera-options) | A promise of a table | [Views](#views) |
+| [`graphics3d.capturePanoramaAsync(world, camera, options)`](#graphics3dcapturepanoramaasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.newAnchor(camera, target, options)`](#graphics3dnewanchorcamera-target-options) | A new anchor | [Anchor3D](#anchor3d) |
 | [`graphics3d.newGizmo(options)`](#graphics3dnewgizmooptions) | A new transform gizmo | [Gizmo3D](#gizmo3d) |
 | [`graphics3d.newViewGizmo(options)`](#graphics3dnewviewgizmooptions) | A new view gizmo | [ViewGizmo3D](#viewgizmo3d) |
@@ -1868,7 +1868,7 @@ if features then
 end
 ```
 
-### graphics3d.capture(world, camera, options)
+### graphics3d.captureAsync(world, camera, options)
 
 Draws the `RenderWorld3D` through the `Camera3D` into an image of its own over the next frames and returns a promise of a table with the `Image` as `image`, the count of the tiles that drew it as `tiles` and the sentences that say what the capture draws differently from the screen as `changes`. The image may be larger than the largest image the device holds, since the capture draws it in tiles, each with a guard band of 384 pixels around it, as the [rendering guide](../3d/rendering.md#captures) explains. The capture draws the world and the camera as they are when the call is made, the whole view of the camera without its `viewport` and its `scissor`, and one capture after another. It ends with its owner, and then its promise never settles.
 
@@ -1892,7 +1892,7 @@ local graphics3d = require('haylen.graphics3d')
 local storage = require('haylen.storage')
 
 async.spawn(function()
-    local shot = graphics3d.capture(world, camera, {width = 7680, height = 4320}):await()
+    local shot = graphics3d.captureAsync(world, camera, {width = 7680, height = 4320}):await()
     for _, change in ipairs(shot.changes) do
         print(change)
     end
@@ -1900,7 +1900,7 @@ async.spawn(function()
 end)
 ```
 
-### graphics3d.capturePanorama(world, camera, options)
+### graphics3d.capturePanoramaAsync(world, camera, options)
 
 Draws every direction around the `Camera3D` in the `RenderWorld3D` into an image of its own over the next frames and returns a promise of a table with the `Image` as `image`, the count of the tiles of the captures that drew it as `tiles` and the sentences that say what the panorama draws differently from the screen as `changes`, as the [rendering guide](../3d/rendering.md#panoramas) explains. A camera with `stereo` draws a panorama for each eye, the first eye in the upper half. The panorama draws the world and the camera as they are when the call is made, without the `viewport`, the `scissor` and the `autoExposure` of the camera. It ends with its owner, and then its promise never settles.
 
@@ -1923,7 +1923,7 @@ local graphics3d = require('haylen.graphics3d')
 local storage = require('haylen.storage')
 
 async.spawn(function()
-    local photo = graphics3d.capturePanorama(world, camera, {size = 2048}):await()
+    local photo = graphics3d.capturePanoramaAsync(world, camera, {size = 2048}):await()
     storage.writeTextAsync('photos/room.png', photo.image:encodePngAsync():await()):await()
 end)
 ```

@@ -8,10 +8,10 @@ local demo = require('native-demo')
 local Store = haylen.class('Store', DemoTest)
 
 Store.code = [[
-local products = demo.products():await()
-local purchase, message = demo.purchase('coins.small'):await()
+local products = demo.productsAsync():await()
+local purchase, message = demo.purchaseAsync('coins.small'):await()
 demo.onPurchaseUpdated(function(update) print(update.state) end)
-local kept = demo.restorePurchases():await()]]
+local kept = demo.restorePurchasesAsync():await()]]
 
 -- The picture of each kind of product: coins the person buys again and again, and a product that the device keeps.
 Store.icons = {consumable = 'plugins/coins.svg', nonConsumable = 'plugins/no-ads.svg'}
@@ -67,7 +67,7 @@ end
 function Store:loadProducts()
     self:act(function()
         local name = 'The store lists its products'
-        local products, _, failure = demo.products():await()
+        local products, _, failure = demo.productsAsync():await()
         if failure then
             self.results:failure('products', name, failure)
             return
@@ -113,7 +113,7 @@ function Store:buy(product)
     self:act(function()
         local name = 'The purchase of "' .. product.id .. '" answers'
         self.results:set(product.id, 'waiting', name, 'The purchase sheet shows. Buy or cancel.')
-        local purchase, _, failure = demo.purchase(product.id):await()
+        local purchase, _, failure = demo.purchaseAsync(product.id):await()
         if failure and failure.code == 'cancelled' then
             self.results:set(product.id, 'pass', name, 'The person cancelled, and the call failed with the code "cancelled".')
             return
@@ -129,7 +129,7 @@ end
 function Store:restore()
     self:act(function()
         local name = 'The kept purchases come back'
-        local kept, _, failure = demo.restorePurchases():await()
+        local kept, _, failure = demo.restorePurchasesAsync():await()
         if failure then
             self.results:failure('restore', name, failure)
             return

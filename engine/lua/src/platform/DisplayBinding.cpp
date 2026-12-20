@@ -109,7 +109,7 @@ int DisplayBinding::requestEveryScreen(lua_State* L) {
 
 int DisplayBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"list", &lua::Binding::native<&list>}, {"current", &lua::Binding::native<&current>}, {"unlisted", &lua::Binding::native<&unlisted>}, {"requestEveryScreen", &lua::Binding::native<&requestEveryScreen>}, {"open", &lua::Binding::native<&OutputBinding::open>}, {nullptr, nullptr},
+        {"list", &lua::Binding::native<&list>}, {"current", &lua::Binding::native<&current>}, {"unlisted", &lua::Binding::native<&unlisted>}, {"requestEveryScreenAsync", &lua::Binding::native<&requestEveryScreen>}, {"open", &lua::Binding::native<&OutputBinding::open>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

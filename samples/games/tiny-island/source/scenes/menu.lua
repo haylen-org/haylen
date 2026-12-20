@@ -20,7 +20,7 @@ end
 
 -- Loads what the menus draw and builds the island at dusk from it, unless the screen before handed its island over.
 function menu:load(context)
-    context:preload({'boot', 'menu'}):await()
+    context:preloadAsync({'boot', 'menu'}):await()
     art.pack()
     self.backdrop = self.backdrop or backdrop.new()
 end

@@ -8,7 +8,7 @@ local demo = require('native-demo')
 local Requirements = haylen.class('Requirements', DemoTest)
 
 Requirements.code = [[
-local _, _, failure = demo.requirementCheck():await()
+local _, _, failure = demo.requirementCheckAsync():await()
 for _, missing in ipairs(failure.data.missing) do
   print(missing.file, missing.snippet)
 end]]
@@ -66,7 +66,7 @@ function Requirements:check()
         self.results:clear()
         local name = 'The call "requirementCheck"'
         self.results:set('call', 'waiting', name, 'The native part checks what the project of the app holds.')
-        local answer, _, failure = demo.requirementCheck():await()
+        local answer, _, failure = demo.requirementCheckAsync():await()
         if not failure then
             self.gui:replaceChildren('missing', {ui.alert{tone = 'success', title = 'Nothing is missing', message = 'The project has what the native part needs.'}})
             self.results:set('call', 'pass', name, string.format('The project has what the native part in %s needs, so the call answered.', answer.language))

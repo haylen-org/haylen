@@ -67,7 +67,7 @@ function NodeTree.countParts(description)
 end
 
 function NodeTree:load(context)
-    context:preload('nodes'):await()
+    context:preloadAsync('nodes'):await()
 end
 
 function NodeTree:unload()

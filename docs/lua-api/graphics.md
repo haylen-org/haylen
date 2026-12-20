@@ -716,7 +716,7 @@ scene.push({
 })
 ```
 
-### graphics.readTarget(target)
+### graphics.readTargetAsync(target)
 
 Returns a promise of an `Image` of the pixels of the render target `target` as the current frame renders it. The GPU copies the pixels after the frame is submitted, without the frame thread waiting for it where the graphics API allows, as the [rendering guide](../graphics/rendering.md#reading-pixels-back) describes. The task pool then turns them into straight colors with the top row first, so the promise settles a frame or more later. A target that is not valid raises `A read needs a valid render target.`.
 
@@ -733,7 +733,7 @@ camera.position = {64, 64}
 scene.push({
     enter = function(self)
         async.spawn(function()
-            local image = graphics.readTarget(portrait):await()
+            local image = graphics.readTargetAsync(portrait):await()
             print(image:pixel(64, 64):toHex())
         end)
     end,
@@ -744,9 +744,9 @@ scene.push({
 })
 ```
 
-### graphics.readTargetLight(target)
+### graphics.readTargetLightAsync(target)
 
-Returns a promise of the light of the render target `target` as the current frame renders it, a table with its `width`, its `height` and its `light`, a [`FloatBuffer`](collections.md#floatbuffer) of four floats a pixel, red, green, blue and alpha, with the top row first. The floats keep each channel as the format of the target stores it, so a target of `'rgba16Float'` gives colors brighter than white, negative values and values that are not numbers as they are, while `graphics.readTarget` clamps each channel to a byte. A channel that the format lacks reads as zero, and alpha as one. The GPU copies the light the same way as `graphics.readTarget`, so the promise settles a frame or more later. A target that is not valid raises `A read needs a valid render target.`, and a target whose light holds more floats than a float buffer takes raises `The light of a render target of <width> by <height> pixels holds more floats than a float buffer takes. Read a smaller render target.`.
+Returns a promise of the light of the render target `target` as the current frame renders it, a table with its `width`, its `height` and its `light`, a [`FloatBuffer`](collections.md#floatbuffer) of four floats a pixel, red, green, blue and alpha, with the top row first. The floats keep each channel as the format of the target stores it, so a target of `'rgba16Float'` gives colors brighter than white, negative values and values that are not numbers as they are, while `graphics.readTargetAsync` clamps each channel to a byte. A channel that the format lacks reads as zero, and alpha as one. The GPU copies the light the same way as `graphics.readTargetAsync`, so the promise settles a frame or more later. A target that is not valid raises `A read needs a valid render target.`, and a target whose light holds more floats than a float buffer takes raises `The light of a render target of <width> by <height> pixels holds more floats than a float buffer takes. Read a smaller render target.`.
 
 ```lua
 local async = require('async')
@@ -755,15 +755,15 @@ local graphics = require('haylen.graphics')
 local hdr = graphics.newRenderTarget(64, 64, {colors = {'rgba16Float'}})
 
 async.spawn(function()
-    local read = graphics.readTargetLight(hdr):await()
+    local read = graphics.readTargetLightAsync(hdr):await()
     local center = ((32 * read.width) + 32) * 4
     print(read.light[center + 1], read.light[center + 2], read.light[center + 3])
 end)
 ```
 
-### graphics.captureScreen()
+### graphics.captureScreenAsync()
 
-Returns a promise of an `Image` of everything the screen shows in the next frame the app renders, the interface and the debug overlay included. It reads the pixels back the same way as `graphics.readTarget`. Save the image as a PNG file with `image:encodePngAsync()` and [`storage.writeTextAsync`](storage.md).
+Returns a promise of an `Image` of everything the screen shows in the next frame the app renders, the interface and the debug overlay included. It reads the pixels back the same way as `graphics.readTargetAsync`. Save the image as a PNG file with `image:encodePngAsync()` and [`storage.writeTextAsync`](storage.md).
 
 ```lua
 local async = require('async')
@@ -771,7 +771,7 @@ local graphics = require('haylen.graphics')
 local storage = require('haylen.storage')
 
 async.spawn(function()
-    local shot = graphics.captureScreen():await()
+    local shot = graphics.captureScreenAsync():await()
     local png = shot:encodePngAsync():await()
     storage.writeTextAsync('screenshots/latest.png', png):await()
     print(shot.width, shot.height, #png)
@@ -1645,7 +1645,7 @@ local star = assets.vectorImage('icons/star.svg')
 print(star.width, star.height, star == assets.load('icons/star.svg'))
 ```
 
-### vectorImage:rasterize(scale, options)
+### vectorImage:rasterizeAsync(scale, options)
 
 Rasterizes the whole image at `scale`, in pixels per unit of the image, on a worker thread. It returns a promise of a `Texture` of `ceil(width * scale)` by `ceil(height * scale)` pixels, for draws that need a texture of the image, such as a material or a sprite batch. The UI draws `.svg` files itself, as its [image values](ui.md#value-types) describe. The table `options` takes `filter`, `wrap` and `mipmaps` like `graphics.newTexture`, with `filter = 'linear'` by default.
 
@@ -1657,12 +1657,12 @@ local async = require('async')
 
 local gear = assets.vectorImage('icons/gear.svg')
 async.spawn(function()
-    local texture = gear:rasterize(4):await()
+    local texture = gear:rasterizeAsync(4):await()
     print(texture.width, texture.height)
 end)
 ```
 
-### vectorImage:rasterizeImage(scale)
+### vectorImage:rasterizeImageAsync(scale)
 
 Rasterizes the whole image at `scale`, in pixels per unit of the image, on a worker thread, and returns a promise of an [`Image`](#image) of `ceil(width * scale)` by `ceil(height * scale)` pixels. It needs no graphics device, so the app reads, changes and encodes the pixels of an SVG document wherever it runs, such as the bytes of a PNG file of a picture that a plugin hands the system.
 
@@ -1674,7 +1674,7 @@ local async = require('async')
 
 local cover = assets.vectorImage('covers/harbor.svg')
 async.spawn(function()
-    local image = cover:rasterizeImage(2):await()
+    local image = cover:rasterizeImageAsync(2):await()
     local png = image:encodePngAsync():await()
     print(image.width, image.height, #png .. ' bytes')
 end)
@@ -1718,8 +1718,8 @@ These messages come from the functions and methods of the module.
 | `The image of <width> by <height> pixels has no pixels to decode.` | The header of the bytes of `graphics.decodeImage` or `graphics.decodeImageAsync` declares a side of no pixels. |
 | `The image of <count> bytes is too large to decode. An encoded image holds at most 2147483647 bytes.` | The bytes of `graphics.decodeImage` or `graphics.decodeImageAsync` are longer than a decoder reads. |
 | `The option "maxSize" of a decode is from 1 to 16384 pixels.` | The option `maxSize` of `graphics.decodeImage` or `graphics.decodeImageAsync` is out of range. |
-| `A read needs a valid render target.` | The target of `graphics.readTarget` or `graphics.readTargetLight` is not valid. |
-| `The light of a render target of <width> by <height> pixels holds more floats than a float buffer takes. Read a smaller render target.` | The render target of `graphics.readTargetLight` holds more than 67108864 floats. |
+| `A read needs a valid render target.` | The target of `graphics.readTargetAsync` or `graphics.readTargetLightAsync` is not valid. |
+| `The light of a render target of <width> by <height> pixels holds more floats than a float buffer takes. Read a smaller render target.` | The render target of `graphics.readTargetLightAsync` holds more than 67108864 floats. |
 | `The area <x>, <y>, <w> by <h> is not inside the image of <w> by <h> pixels.` | The area of `image:crop` lies outside the image. |
 | `The corner and the size of an area of an image are numbers of pixels from -1073741824 to 1073741824.` | An area of `image:fill`, `image:fillGradient`, `image:blit`, `image:crop` or another method of an image is not finite or lies farther away. |
 | `An empty image has no PNG file.` | The image of `image:encodePng` has no pixels. |
@@ -1764,6 +1764,6 @@ These messages come from the functions and methods of the module.
 | `The glyph is larger than the largest font atlas the device can hold.` | A glyph cannot fit any atlas. |
 | `The font atlas exceeded the maximum texture size.` | The atlas of a TrueType font is full and cannot grow. |
 | `The bytes are not an SVG document with a size. Give its root element a view box, or a width and a height.` | The text of `graphics.newVectorImage` is not an SVG document with a size. |
-| `A vector image rasterizes at a positive scale whose raster fits the maximum texture size of the device.` | The scale of `vectorImage:rasterize` is not positive or too large. |
-| `A vector image rasterizes into an image at a positive scale whose raster has at most 16384 pixels on a side.` | The scale of `vectorImage:rasterizeImage` is not positive or too large. |
+| `A vector image rasterizes at a positive scale whose raster fits the maximum texture size of the device.` | The scale of `vectorImage:rasterizeAsync` is not positive or too large. |
+| `A vector image rasterizes into an image at a positive scale whose raster has at most 16384 pixels on a side.` | The scale of `vectorImage:rasterizeImageAsync` is not positive or too large. |
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |

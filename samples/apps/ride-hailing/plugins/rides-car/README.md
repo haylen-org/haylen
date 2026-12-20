@@ -8,11 +8,11 @@ A local plugin of [Haylen Rides](../../README.md) that shows the app on CarPlay,
 local car = require('rides-car')
 
 if car.available() then
-    car.setTrips({
+    car.setTripsAsync({
         {id = 1, name = 'Home', summary = 'Via Cedar Street and Linden Street', details = '2 turns', distance = 1900, seconds = 140, latitude = -0.012, longitude = 0.006},
     })
     car.onTripStarted(function(event)
-        car.startGuidance({trip = event.trip, maneuvers = {
+        car.startGuidanceAsync({trip = event.trip, maneuvers = {
             {kind = 'right', instruction = 'Turn right onto Linden Street', shortInstruction = 'Turn right', road = 'Linden Street', distance = 500, seconds = 36,
              lanes = {{angles = {-90, 0}}, {angles = {0}}, {angles = {0, 90}, highlighted = 90, preferred = true}}, laneInstruction = 'Use the right lane'},
             {kind = 'arrive', instruction = 'Arrive at Home', shortInstruction = 'Arrive', road = 'Home', distance = 1400, seconds = 104},
@@ -25,11 +25,11 @@ end
 | --- | --- |
 | `car.available()` | Whether the native part of the plugin runs on this platform, which iOS and Android load. |
 | `car.displays` | The ids of the displays of the car that show the map, which the engine lists among its displays while the car shows them, so the app opens an output on each and draws its map there: `carplay`, the car display, `rides-car.carplay`, `dashboard`, the Dashboard of CarPlay, `rides-car.dashboard`, `cluster`, the instrument cluster, `rides-car.cluster`, and `androidAuto`, the car display of Android Auto and Android Automotive OS, `rides-car.androidAuto`. |
-| `car.setTrips(trips)` | Hands over the trips that the button `Routes` of the car display previews. Each trip is `{id, name, summary, details, distance, seconds, latitude, longitude}`, with the distance in meters and the time in seconds. Answers `{connected}`, whether a car display shows now. |
-| `car.startGuidance(guidance)` | Starts the guidance of the trip `guidance.trip` with the list `guidance.maneuvers`. Each maneuver is `{kind, instruction, shortInstruction, road, distance, seconds, lanes, laneInstruction}`, where `kind` is `left`, `right` or `arrive`, and each lane is `{angles, highlighted, preferred}` in degrees, `0` straight on and `90` to the right. Answers `{connected}`, and fails with the code `invalidParams` for a trip that `setTrips` did not hand over or a list without maneuvers. |
-| `car.setButtonImages(scale, images)` | Hands over the images of the buttons, a list of `{name, style, png}` with the bytes of a PNG file of `scale` pixels in a point for each button and each style, `light` or `dark`. The names are `zoomIn`, `zoomOut` and `pan` for the map buttons and `routes`, `close`, `recenter` and `end` for the buttons of the navigation bar. A button shows once its images arrived. Answers `{connected}`, and fails with the code `invalidParams` for an image without a name, a style or the bytes of a PNG file. |
+| `car.setTripsAsync(trips)` | Hands over the trips that the button `Routes` of the car display previews. Each trip is `{id, name, summary, details, distance, seconds, latitude, longitude}`, with the distance in meters and the time in seconds. Answers `{connected}`, whether a car display shows now. |
+| `car.startGuidanceAsync(guidance)` | Starts the guidance of the trip `guidance.trip` with the list `guidance.maneuvers`. Each maneuver is `{kind, instruction, shortInstruction, road, distance, seconds, lanes, laneInstruction}`, where `kind` is `left`, `right` or `arrive`, and each lane is `{angles, highlighted, preferred}` in degrees, `0` straight on and `90` to the right. Answers `{connected}`, and fails with the code `invalidParams` for a trip that `setTrips` did not hand over or a list without maneuvers. |
+| `car.setButtonImagesAsync(scale, images)` | Hands over the images of the buttons, a list of `{name, style, png}` with the bytes of a PNG file of `scale` pixels in a point for each button and each style, `light` or `dark`. The names are `zoomIn`, `zoomOut` and `pan` for the map buttons and `routes`, `close`, `recenter` and `end` for the buttons of the navigation bar. A button shows once its images arrived. Answers `{connected}`, and fails with the code `invalidParams` for an image without a name, a style or the bytes of a PNG file. |
 | `car.updateGuidance(progress)` | Tells the guidance where the car is, `{maneuver, distance, seconds, tripDistance, tripSeconds}`, where `maneuver` is the place in the list of the next maneuver and the rest is what remains to it and to the destination. It sends without an answer. |
-| `car.endGuidance(arrived)` | Ends the guidance, as an arrival when `arrived` is true and as a cancellation otherwise, which Android Auto and Android Automotive OS end the same way. Answers `{connected}`. |
+| `car.endGuidanceAsync(arrived)` | Ends the guidance, as an arrival when `arrived` is true and as a cancellation otherwise, which Android Auto and Android Automotive OS end the same way. Answers `{connected}`. |
 | `car.onTripStarted(listener, options)` | Calls `listener` with `{trip}` when the driver starts the trip of that id from its preview. |
 | `car.onZoom(listener, options)` | Calls `listener` with `{direction}`, `in` or `out`, when the driver presses a zoom button of the map, and with `{factor}`, how much the map grows, when the driver pinches the map of Android Auto or Android Automotive OS or taps it twice. |
 | `car.onClusterZoom(listener, options)` | Calls `listener` with `{direction}`, `in` or `out`, when the car zooms the map of its instrument cluster, such as with a control on the wheel. |

@@ -13,17 +13,17 @@ function car.available()
 end
 
 -- Hands over the trips that the button "Routes" of the car display previews, each `{id, name, summary, details, distance, seconds, latitude, longitude}`, with the distance in meters and the time in seconds. Answers `{connected}`, whether a car display shows now.
-function car.setTrips(trips)
+function car.setTripsAsync(trips)
     return handle:callAsync('setTrips', {trips = trips})
 end
 
 -- Starts the guidance of the trip `guidance.trip` with the list `guidance.maneuvers`, each `{kind, instruction, shortInstruction, road, distance, seconds, lanes, laneInstruction}`, where `kind` is `left`, `right` or `arrive` and each lane is `{angles, highlighted, preferred}` in degrees. Answers `{connected}`.
-function car.startGuidance(guidance)
+function car.startGuidanceAsync(guidance)
     return handle:callAsync('startGuidance', guidance)
 end
 
 -- Hands over the images of the buttons that CarPlay draws over the map, `images` a list of `{name, style, png}` with the bytes of a PNG file of `scale` pixels in a point for each button and each style, `light` or `dark`. The names are `zoomIn`, `zoomOut`, `pan`, `routes`, `close`, `recenter` and `end`, and a button shows once its images arrived. Answers `{connected}`.
-function car.setButtonImages(scale, images)
+function car.setButtonImagesAsync(scale, images)
     local list = {}
     for index, image in ipairs(images) do
         list[index] = {name = image.name, style = image.style, png = bridge.bytes(image.png)}
@@ -37,7 +37,7 @@ function car.updateGuidance(progress)
 end
 
 -- Ends the guidance, as an arrival when `arrived` is true and as a cancellation otherwise. Android Auto and Android Automotive OS end a navigation the same way for both. Answers `{connected}`.
-function car.endGuidance(arrived)
+function car.endGuidanceAsync(arrived)
     return handle:callAsync('endGuidance', {arrived = arrived})
 end
 

@@ -13,9 +13,9 @@ local demo = require('native-demo')
 local Streams = haylen.class('Streams', DemoTest)
 
 Streams.code = [[
-demo.startVideo():await()
+demo.startVideoAsync():await()
 ui.setImage('@native-video', demo.videoStream().texture)
-demo.startTone(440):await()
+demo.startToneAsync(440):await()
 local voice = demo.audioStream():play({volume = 0.5})
 local count = demo.audioStream():read(samples)]]
 
@@ -74,7 +74,7 @@ function Streams:toggleVideo()
         return
     end
     self:act(function()
-        local started, _, failure = demo.startVideo():await()
+        local started, _, failure = demo.startVideoAsync():await()
         if failure then
             self.results:failure('video', Streams.videoName, failure)
             return
@@ -106,7 +106,7 @@ function Streams:stopVideo()
     end
     self.frames:disconnect()
     self.videoFeed = nil
-    demo.stopVideo()
+    demo.stopVideoAsync()
     self:set('videoFrame', {visible = false})
     self:set('videoWaiting', {visible = true})
     self:set('videoWaiting-text', {text = 'The video stopped. Start it again to see its newest frames.'})
@@ -120,7 +120,7 @@ function Streams:toggleTone()
         return
     end
     self:act(function()
-        local started, _, failure = demo.startTone(440):await()
+        local started, _, failure = demo.startToneAsync(440):await()
         if failure then
             self.results:failure('tone', Streams.toneName, failure)
             return
@@ -142,7 +142,7 @@ function Streams:stopTone()
     self.tone = nil
     self.level = nil
     self.count = 0
-    demo.stopTone()
+    demo.stopToneAsync()
     self:set('tone', {text = 'Start the tone'})
     self:set('toneState', {text = 'Silent', tone = 'neutral'})
     self:set('level', {value = 0, text = 'Level 0.00'})

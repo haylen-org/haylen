@@ -406,7 +406,7 @@ scene.replace({name = 'battle', enter = function() print('The battle begins.') e
 
 Every scene loads before it enters, through its `load` hook and its [`SceneLoad`](#sceneload). A change loads its next scene on its own. These functions load a scene ahead of time, read the progress of a load and show a loading view while a change waits for its load. The [lifecycle guide](../core/lifecycle.md#loading-preloading-and-errors) explains how loads, preloads and failures fit into a change.
 
-### scene.preload(scene, parameters)
+### scene.preloadAsync(scene, parameters)
 
 Starts loading `scene` in the background with its `load` hook, without changing the stack. The optional value `parameters` reaches the `load` and `enter` hooks of the scene. The function returns a promise that resolves with `true` once the scene loaded, and with `false` when [`scene.cancelPreload`](#scenecancelpreloadscene) or `scene.clear` dropped it. It rejects with the error of a failed load. A failed preload reports its error only through this promise and the event `sceneLoadFailed`, so a promise that nothing waits for never stops the app.
 
@@ -428,7 +428,7 @@ local level = {
 scene.push({
     enter = function(self)
         scene.spawn(self, function()
-            scene.preload(level, 'Slot 1'):await()
+            scene.preloadAsync(level, 'Slot 1'):await()
             scene.replace(level, {duration = 0.4})
         end)
     end,
@@ -448,7 +448,7 @@ local async = require('async')
 local scene = require('haylen.scene')
 
 local bonus = {load = function(self) async.sleep(5000):await() end}
-scene.preload(bonus)
+scene.preloadAsync(bonus)
 scene.cancelPreload(bonus)
 print(scene.state(bonus)) -- unloaded
 ```
@@ -468,7 +468,7 @@ local level = {
     end,
 }
 
-scene.preload(level)
+scene.preloadAsync(level)
 local value, message = scene.loadProgress(level)
 print(value, message) -- 0.25 Reading the map
 ```
@@ -488,7 +488,7 @@ The view appears once the load took longer than `loadingDelay`. With an effect t
 
 The view draws like the top scene, before the engine plugins draw, such as the GUIs. It runs on real time, so it animates while the game is paused. Everything that it owns ends when it exits.
 
-A scene on the stack can be the loading screen instead. It preloads the next scene with `scene.preload`, draws `scene.loadProgress` and replaces itself once the preload resolved, as the example of [`scene.preload`](#scenepreloadscene-parameters) shows.
+A scene on the stack can be the loading screen instead. It preloads the next scene with `scene.preloadAsync`, draws `scene.loadProgress` and replaces itself once the preload resolved, as the example of [`scene.preloadAsync`](#scenepreloadasyncscene-parameters) shows.
 
 ```lua
 local async = require('async')
@@ -565,7 +565,7 @@ function forest:load(context)
     self.save = {day = context.parameters.day}
     async.sleep(100):await()
     context:progress(0.5, 'Planting trees')
-    context:preload('forest'):await()
+    context:preloadAsync('forest'):await()
     self.trees = 12
 end
 
@@ -625,7 +625,7 @@ scene.push({
 })
 ```
 
-### context:preload(groups)
+### context:preloadAsync(groups)
 
 Loads one [preload group of `haylen.assets`](assets.md#preload-groups), named by a string, or a list of them, and holds the load until all of them loaded. It returns a promise that resolves with `true` once every group loaded, and at once for an empty list. The progress of each group counts in the progress of the load.
 
@@ -640,7 +640,7 @@ assets.defineGroup('cave-sounds', {'audio/cave/'})
 
 scene.push({
     load = function(self, context)
-        context:preload({'cave', 'cave-sounds'}):await()
+        context:preloadAsync({'cave', 'cave-sounds'}):await()
         print('The cave is ready.')
     end,
 })
@@ -950,8 +950,8 @@ These messages come from the functions and methods of the module.
 | `bad argument #2 to 'listen' (signal or event name expected, got <type>)` | The source of `listen` is neither a signal nor a string. |
 | `bad argument #2 to 'spawn' (function expected, got <type>)` | The function of `spawn` is not a function. |
 | `A load progress runs from 0 to 1.` | The value of `context:progress` is out of range. |
-| `The asset group "<name>" is not defined.` | The method `context:preload` names a group that does not exist. |
-| `The scene load is over.` | The method `context:preload` ran after the load ended. |
+| `The asset group "<name>" is not defined.` | The method `context:preloadAsync` names a group that does not exist. |
+| `The scene load is over.` | The method `context:preloadAsync` ran after the load ended. |
 | `This "haylen.SceneLoad" was already released.` | The code used a load context after its scene entered or unloaded. |
 | `The type "haylen.SceneLoad" has no member "<name>".` | The code read a member that a load context does not have. |
 
@@ -966,5 +966,5 @@ These messages fail a load.
 
 | Message | Cause |
 | --- | --- |
-| `The asset group "<name>" could not load <path>: <reason>.` | An asset of a group of `context:preload` failed to load. |
+| `The asset group "<name>" could not load <path>: <reason>.` | An asset of a group of `context:preloadAsync` failed to load. |
 | The message of the error | The hook `load` raised an error, or the promise it returned rejected. |

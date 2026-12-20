@@ -12,7 +12,7 @@ local demo = require('native-demo')
 local Banner = haylen.class('Banner', DemoTest)
 
 Banner.code = [[
-demo.showBanner('bottom', true)
+demo.showBannerAsync('bottom', true)
 demo.onBannerTapped(function(tap)
   print(tap.count)
 end)
@@ -58,14 +58,14 @@ end
 function Banner:exit()
     self.connection:disconnect()
     if self.shown then
-        demo.removeBanner()
+        demo.removeBannerAsync()
     end
     Banner.super.exit(self)
 end
 
 function Banner:place(anchor, reserve)
     self:act(function()
-        local state, _, failure = demo.showBanner(anchor, reserve):await()
+        local state, _, failure = demo.showBannerAsync(anchor, reserve):await()
         if failure then
             self:set('bannerState', {text = 'Not shown here', tone = 'danger'})
             self.results:failure('banner', 'The banner shows', failure)
@@ -82,7 +82,7 @@ end
 
 function Banner:toggleVisible()
     self:act(function()
-        local state, _, failure = demo.setBannerVisible(not self.visible):await()
+        local state, _, failure = demo.setBannerVisibleAsync(not self.visible):await()
         if failure then
             self.results:failure('banner', 'The banner shows', failure)
             return
@@ -94,7 +94,7 @@ end
 
 function Banner:remove()
     self:act(function()
-        local _, _, failure = demo.removeBanner():await()
+        local _, _, failure = demo.removeBannerAsync():await()
         if failure then
             self.results:failure('banner', 'The banner shows', failure)
             return

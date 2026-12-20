@@ -10,7 +10,7 @@ local Test = require('harness.test')
 
 local Displays = haylen.class('Displays', Test)
 
-Displays.code = "for _, shown in ipairs(display.list()) do print(shown.id, shown.bounds, shown.refreshRate) end\nwindow.place({anchor = 'center', display = other.id})\nwindow.setFullscreen(true, {display = other.id, mode = other.modes[#other.modes]})\nwindow.setFrame(0, 0, 960, 540)  -- The size alone on visionOS.\nevents.on('displayConnected', function(info) print(info.name) end)\ndisplay.requestEveryScreen():await()  -- Every screen of a browser."
+Displays.code = "for _, shown in ipairs(display.list()) do print(shown.id, shown.bounds, shown.refreshRate) end\nwindow.place({anchor = 'center', display = other.id})\nwindow.setFullscreenAsync(true, {display = other.id, mode = other.modes[#other.modes]})\nwindow.setFrame(0, 0, 960, 540)  -- The size alone on visionOS.\nevents.on('displayConnected', function(info) print(info.name) end)\ndisplay.requestEveryScreenAsync():await()  -- Every screen of a browser."
 Displays.margin = 48
 
 function Displays:enter()
@@ -22,7 +22,7 @@ function Displays:enter()
             ui.button{id = 'next', text = 'Place on the next display', variant = 'primary', onClick = function() self:place() end},
             ui.button{id = 'cover', text = 'Cover the next display', onClick = function() self:cover(false) end},
             ui.button{id = 'exclusive', text = 'Cover it in its lowest mode', onClick = function() self:cover(true) end},
-            ui.button{id = 'leave', text = 'Leave fullscreen', onClick = function() window.setFullscreen(false) end},
+            ui.button{id = 'leave', text = 'Leave fullscreen', onClick = function() window.setFullscreenAsync(false) end},
             ui.button{id = 'resize', text = 'Resize the window', onClick = function() self:resizeWindow() end},
             ui.button{id = 'request', text = 'Ask for every screen', onClick = function() self:request() end},
             ui.label{id = 'answer', text = '', color = 'textMuted', font = 'caption'},
@@ -80,7 +80,7 @@ function Displays:cover(exclusive)
             lowest = mode
         end
     end
-    local ok, answer = pcall(window.setFullscreen, true, {display = other.id, mode = exclusive and lowest or nil})
+    local ok, answer = pcall(window.setFullscreenAsync, true, {display = other.id, mode = exclusive and lowest or nil})
     if not ok then
         self:set('answer', {text = answer})
         return
@@ -102,7 +102,7 @@ end
 -- A browser lists every screen once the person lets the page see them, which the request asks for.
 function Displays:request()
     self:spawn(function()
-        local _, message = display.requestEveryScreen():await()
+        local _, message = display.requestEveryScreenAsync():await()
         self:set('answer', {text = message or string.format('The app sees %s.', Displays.count(#display.list(), 'display'))})
     end)
 end

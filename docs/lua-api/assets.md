@@ -270,7 +270,7 @@ end
 
 ### assets.bytesAsync(path, offset, count)
 
-Reads a file, or the range of `count` bytes at `offset`, like [`assets.bytes`](#assetsbytespath-offset-count), but on the I/O pool, so a large read never holds a frame up. It returns a promise that resolves to the bytes as a Lua string. A file that downloads on demand in a protected release comes down first, as `assets.loadAsync` brings it. The promise rejects with the messages of `assets.bytes` and of `content.prefetch`: for a file that does not exist, for a range that is too large and for a download that fails.
+Reads a file, or the range of `count` bytes at `offset`, like [`assets.bytes`](#assetsbytespath-offset-count), but on the I/O pool, so a large read never holds a frame up. It returns a promise that resolves to the bytes as a Lua string. A file that downloads on demand in a protected release comes down first, as `assets.loadAsync` brings it. The promise rejects with the messages of `assets.bytes` and of `content.prefetchAsync`: for a file that does not exist, for a range that is too large and for a download that fails.
 
 ```lua
 local async = require('async')
@@ -439,7 +439,7 @@ assets.defineGroup('forest', {
 })
 ```
 
-### assets.preload(name, progress, options)
+### assets.preloadAsync(name, progress, options)
 
 Starts loading every asset of a group and returns a promise. The assets of the group that are not on the device yet download first, in one request that takes the first half of the progress. So a scene that preloads its groups in its `load` hook brings its content down without code of its own.
 
@@ -468,7 +468,7 @@ local loading = {
         self.fraction = 0
         assets.defineGroups('preload.json')
         async.spawn(function()
-            local failures = assets.preload('island', function(fraction)
+            local failures = assets.preloadAsync('island', function(fraction)
                 self.fraction = fraction
             end, {owner = self}):await()
             for _, failure in ipairs(failures) do
@@ -503,7 +503,7 @@ scene.push({
 
 ### assets.groupProgress(name)
 
-Returns the fraction of the group that finished loading, from `0` to `1`, the same fraction that the `progress` function of [`assets.preload`](#assetspreloadname-progress-options) receives. A loaded group returns `1`, and a group that is not loading returns `0`. An unknown group raises `The asset group "<name>" is not defined.`.
+Returns the fraction of the group that finished loading, from `0` to `1`, the same fraction that the `progress` function of [`assets.preloadAsync`](#assetspreloadasyncname-progress-options) receives. A loaded group returns `1`, and a group that is not loading returns `0`. An unknown group raises `The asset group "<name>" is not defined.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -511,7 +511,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 assets.defineGroups('preload.json')
-assets.preload('menu')
+assets.preloadAsync('menu')
 
 scene.push({
     render = function(self)

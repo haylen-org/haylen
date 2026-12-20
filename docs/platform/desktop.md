@@ -54,7 +54,7 @@ The option `position` of `haylen.json` and the function [`window.place`](../lua-
 
 The function [`display.list()`](../lua-api/display.md#displaylist) returns every display with its id, its whole area in `bounds`, the work area in `workArea`, the number of pixels in a point in `scale`, its refresh rate and its modes, as the [displays guide](displays.md) explains. The function `window.frame()` returns the content area of the window, `window.setFrame` moves and resizes it, and `display.current()` returns the display that holds most of it.
 
-The function `window.setFullscreen(true, {display = id, mode = mode})` covers a display of the desktop, in its own mode for exclusive fullscreen, as the [displays guide](displays.md#the-window-on-a-display) explains.
+The function `window.setFullscreenAsync(true, {display = id, mode = mode})` covers a display of the desktop, in its own mode for exclusive fullscreen, as the [displays guide](displays.md#the-window-on-a-display) explains.
 
 Events of [`haylen.events`](../lua-api/events.md#engine-events) follow the desktop. The event `windowMoved` follows every move, by the player, the app or the system. The events `displayConnected`, `displayDisconnected` and `displayChanged` follow displays that connect, disconnect or change, and work areas that change when the taskbar or the Dock moves, and `windowDisplayChanged` follows the window onto another display.
 

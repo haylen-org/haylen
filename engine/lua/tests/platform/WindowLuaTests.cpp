@@ -68,10 +68,10 @@ TEST(WindowLuaTest, KeepsTheScreenOnAsTheAppAsks) {
     EXPECT_TRUE(fixture.device().isScreenKeptOn());
     EXPECT_EQ(fixture.lua("return window.keepScreenOn()"), "true");
 
-    fixture.runLua("window.setKeepScreenOn(false)");
+    fixture.runLua("window.setKeepScreenOnAsync(false)");
     EXPECT_FALSE(fixture.device().isScreenKeptOn());
     EXPECT_EQ(fixture.lua("return window.keepScreenOn()"), "false");
-    EXPECT_NE(fixture.lua("window.setKeepScreenOn('on')").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setKeepScreenOnAsync('on')").find("error: "), std::string::npos);
 
     fixture.restart();
     EXPECT_TRUE(fixture.device().isScreenKeptOn());
@@ -91,7 +91,7 @@ TEST(WindowLuaTest, AnswersFullscreenThePointerAndTheScreenOrSaysWhyNot) {
                 answers[#answers + 1] = failure and (failure.code .. ': ' .. message) or 'done'
             end)
         end
-        remember(window.setFullscreen(true)) remember(window.setMouseMode('locked')) remember(window.setKeepScreenOn(true))
+        remember(window.setFullscreenAsync(true)) remember(window.setMouseModeAsync('locked')) remember(window.setKeepScreenOnAsync(true))
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return #answers"), "0");
@@ -100,7 +100,7 @@ TEST(WindowLuaTest, AnswersFullscreenThePointerAndTheScreenOrSaysWhyNot) {
     EXPECT_EQ(fixture.lua("return window.mouseMode()"), "locked");
 
     fixture.device().setWindowAnswer({.state = haylen::platform::SystemAnswer::State::Denied, .message = "The browser refused fullscreen."});
-    fixture.runLua("remember(window.setFullscreen(false)) window.setMouseMode('normal')");
+    fixture.runLua("remember(window.setFullscreenAsync(false)) window.setMouseModeAsync('normal')");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "4"; }));
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "done | done | done | denied: The browser refused fullscreen.");
@@ -123,14 +123,14 @@ TEST(WindowLuaTest, LocksTheOrientationOrSaysWhyNot) {
                 answers[#answers + 1] = failure and (failure.code .. ': ' .. message) or 'done'
             end)
         end
-        remember(window.lockOrientation('portrait'))
+        remember(window.lockOrientationAsync('portrait'))
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "1"; }));
     EXPECT_EQ(fixture.device().getOrientationLock(), haylen::platform::Orientation::Portrait);
 
     fixture.device().setWindowAnswer({.state = haylen::platform::SystemAnswer::State::Unsupported, .message = "The system keeps the orientation of the window."});
-    fixture.runLua("remember(window.lockOrientation('landscape'))");
+    fixture.runLua("remember(window.lockOrientationAsync('landscape'))");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "2"; }));
     EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "done | unsupported: The system keeps the orientation of the window.");
     EXPECT_EQ(fixture.device().getOrientationLock(), haylen::platform::Orientation::Portrait);
@@ -152,7 +152,7 @@ TEST(WindowLuaTest, PutsTheMouseInEachModeOrSaysWhyNot) {
             end)
         end
         for _, mode in ipairs({'hidden', 'locked', 'confined', 'confinedHidden'}) do
-            remember(window.setMouseMode(mode))
+            remember(window.setMouseModeAsync(mode))
         end
     )");
     // clang-format on
@@ -160,10 +160,10 @@ TEST(WindowLuaTest, PutsTheMouseInEachModeOrSaysWhyNot) {
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "4"; }));
 
     fixture.device().setWindowAnswer({.state = haylen::platform::SystemAnswer::State::Unsupported, .message = "A browser keeps no pointer inside a page."});
-    fixture.runLua("remember(window.setMouseMode('confined'))");
+    fixture.runLua("remember(window.setMouseModeAsync('confined'))");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "5"; }));
     EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "done confinedHidden | done confinedHidden | done confinedHidden | done confinedHidden | unsupported: A browser keeps no pointer inside a page. confinedHidden");
-    EXPECT_NE(fixture.lua("window.setMouseMode('captured')").find("unknown value 'captured'"), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setMouseModeAsync('captured')").find("unknown value 'captured'"), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
@@ -242,14 +242,14 @@ TEST(WindowLuaTest, CapsThePixelDensityOfTheFramebuffer) {
 
 TEST(WindowLuaTest, GivesARestartedAppTheMouseCursorAndKeyboardOfANewWindow) {
     test::LuaFixture fixture;
-    fixture.runLua("window = require('haylen.window') window.setCursor('pointingHand') window.setMouseMode('locked') window.setKeyboardVisible(true)");
+    fixture.runLua("window = require('haylen.window') window.setCursor('pointingHand') window.setMouseModeAsync('locked') window.setKeyboardVisible(true)");
     fixture.restart();
     EXPECT_EQ(fixture.device().getCursor(), haylen::platform::Window::Cursor::Default);
     EXPECT_EQ(fixture.engine().getWindow().getMouseMode(), haylen::platform::Window::MouseMode::Normal);
     EXPECT_FALSE(fixture.device().isKeyboardVisible());
 
     // The error screen frees the mouse, so its buttons stay within reach.
-    fixture.runLua("window = require('haylen.window') window.setMouseMode('confinedHidden')");
+    fixture.runLua("window = require('haylen.window') window.setMouseModeAsync('confinedHidden')");
     fixture.engine().reportError("The app failed.");
     EXPECT_EQ(fixture.engine().getWindow().getMouseMode(), haylen::platform::Window::MouseMode::Normal);
 }

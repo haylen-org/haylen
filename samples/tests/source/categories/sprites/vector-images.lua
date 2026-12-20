@@ -28,7 +28,7 @@ local gear = assets.vectorImage('sprites/vector/gear.svg')
 graphics2d.drawVector(gear, x, y, {width = 40, height = 40, rotation = 0.3})
 -- The bolt paints with currentColor, so the color of the draw tints it.
 graphics2d.drawVector(bolt, x, y, {width = 40, height = 40, color = '#FFFFD070'})
-local texture = gear:rasterize(4):await()  -- A texture of 256 by 256 pixels.]]
+local texture = gear:rasterizeAsync(4):await()  -- A texture of 256 by 256 pixels.]]
 
 function VectorImages:enter()
     self.icons = {}
@@ -58,7 +58,7 @@ function VectorImages:enter()
         focus = 'moving',
     }
     scene.spawn(self, function()
-        self.raster = self.icons[3]:rasterize(4):await()
+        self.raster = self.icons[3]:rasterizeAsync(4):await()
     end)
 end
 

@@ -27,12 +27,12 @@ end
 scene.push({
     update = function()
         if input.keyPressed('f') then
-            report('enter', window.setFullscreen(true))
+            report('enter', window.setFullscreenAsync(true))
         elseif input.keyPressed('l') then
-            report('leave', window.setFullscreen(false))
+            report('leave', window.setFullscreenAsync(false))
         elseif input.keyPressed('r') then
-            report('replaced', window.setFullscreen(true))
-            report('replacing', window.setFullscreen(false))
+            report('replaced', window.setFullscreenAsync(true))
+            report('replacing', window.setFullscreenAsync(false))
         end
     end,
 })

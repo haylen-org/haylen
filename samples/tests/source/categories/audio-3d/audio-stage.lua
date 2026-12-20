@@ -32,7 +32,7 @@ end
 
 -- The sounds of the audio tests preload while the transition covers the screen.
 function AudioStage3D:load(context)
-    context:preload('audio'):await()
+    context:preloadAsync('audio'):await()
 end
 
 -- Plays a sound that the test keeps until it ends.

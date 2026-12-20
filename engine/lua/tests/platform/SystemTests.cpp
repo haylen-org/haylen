@@ -75,10 +75,10 @@ TEST(SystemLuaTest, WritesAndReadsTheClipboardOrSaysWhyNot) {
         end
     )");
     // clang-format on
-    fixture.runLua("remember(system.setClipboard('Island seed: 184467')) remember(system.clipboard())");
+    fixture.runLua("remember(system.writeClipboardAsync('Island seed: 184467')) remember(system.readClipboardAsync())");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "2"; }));
     fixture.device().setClipboardAnswer({.state = haylen::platform::SystemAnswer::State::Denied, .message = "The person has not allowed the app to read the clipboard."});
-    fixture.runLua("remember(system.setClipboard('Refused')) remember(system.clipboard()) system.setClipboard('Unheard')");
+    fixture.runLua("remember(system.writeClipboardAsync('Refused')) remember(system.readClipboardAsync()) system.writeClipboardAsync('Unheard')");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "4"; }));
     EXPECT_EQ(fixture.lua("return answers[1] .. ' | ' .. answers[2]"), "nil | Island seed: 184467");
     EXPECT_EQ(fixture.lua("return answers[4]"), "denied: The person has not allowed the app to read the clipboard.");
@@ -86,7 +86,7 @@ TEST(SystemLuaTest, WritesAndReadsTheClipboardOrSaysWhyNot) {
     // A refusal that nothing awaits never stops the app.
     fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_NE(fixture.lua("system.setClipboard()").find("string expected"), std::string::npos);
+    EXPECT_NE(fixture.lua("system.writeClipboardAsync()").find("string expected"), std::string::npos);
 }
 
 } // namespace haylen::lua::platform

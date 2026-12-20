@@ -15,7 +15,7 @@ AudioTest.unlockHint = 'Click, tap or press a key to hear the sound'
 AudioTest.noteStyle = {size = 20, color = Test.ink, anchor = {0, 0.5}, layer = 31}
 
 function AudioTest:load(context)
-    context:preload('audio'):await()
+    context:preloadAsync('audio'):await()
 end
 
 -- Draws a horizontal pill filled to `value` from 0 to 1, whose fill starts as a dot as wide as the bar is tall, so both keep round ends.

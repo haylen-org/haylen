@@ -8,9 +8,9 @@ local demo = require('native-demo')
 local Ads = haylen.class('Ads', DemoTest)
 
 Ads.code = [[
-local closed = demo.showInterstitial():await()
+local closed = demo.showInterstitialAsync():await()
 demo.onAdRewarded(function(reward) print(reward.amount) end)
-local result = demo.showRewarded():await()]]
+local result = demo.showRewardedAsync():await()]]
 
 function Ads:enter()
     self.coins = 0
@@ -66,7 +66,7 @@ function Ads:interstitial()
     self:act(function()
         local name = 'The full-screen ad closes'
         self.showing = true
-        local closed, _, failure = demo.showInterstitial():await()
+        local closed, _, failure = demo.showInterstitialAsync():await()
         self.showing = false
         if failure and failure.code == 'cancelled' then
             self:showLast('The person closed the full-screen ad.')
@@ -86,7 +86,7 @@ function Ads:rewarded()
     self:act(function()
         local name = 'The rewarded ad answers'
         self.showing = true
-        local result, _, failure = demo.showRewarded():await()
+        local result, _, failure = demo.showRewardedAsync():await()
         self.showing = false
         if failure then
             self.results:failure('rewarded', name, failure)

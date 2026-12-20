@@ -161,7 +161,7 @@ local window = require('haylen.window')
 
 audio.setBusVolume('music', 0.4)
 audio.setBusMuted('sfx', false)
-window.setFullscreen(true)
+window.setFullscreenAsync(true)
 preferences.capture()
 preferences.save()
 ```

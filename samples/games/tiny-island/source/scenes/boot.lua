@@ -14,7 +14,7 @@ end
 function boot:enter()
     scene.spawn(self, function()
         self.menu = require('scenes.menu').new()
-        local loaded, failure = scene.preload(self.menu):await()
+        local loaded, failure = scene.preloadAsync(self.menu):await()
         if not loaded then
             error(failure, 0)
         end

@@ -400,7 +400,7 @@ int SceneBinding::loadProgress(lua_State* L) {
     return 0;
 }
 
-// Preloads one asset group or a list of them with `context:preload(groups)` and returns a promise that resolves with `true` once all of them loaded, or rejects with the first failure, which also fails the load.
+// Preloads one asset group or a list of them with `context:preloadAsync(groups)` and returns a promise that resolves with `true` once all of them loaded, or rejects with the first failure, which also fails the load.
 int SceneBinding::loadPreload(lua_State* L) {
     haylen::core::SceneLoad& load = lua::Userdata::check<haylen::core::SceneLoad>(L, 1);
     const bool single = lua_type(L, 2) == LUA_TSTRING;
@@ -437,7 +437,7 @@ int SceneBinding::loadParameters(lua_State* L) {
 
 int SceneBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preload", &lua::Binding::native<&preload>}, {"cancelPreload", &lua::Binding::native<&cancelPreload>}, {"clear", &lua::Binding::native<&clear>}, {"size", &size}, {"top", &top}, {"at", &lua::Binding::native<&at>}, {"list", &list}, {"transitioning", &transitioning}, {"loadingViewOpacity", &loadingViewOpacity}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"listen", &lua::Binding::native<&listen>}, {"spawn", &lua::Binding::native<&spawn>}, {nullptr, nullptr},
+        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preloadAsync", &lua::Binding::native<&preload>}, {"cancelPreload", &lua::Binding::native<&cancelPreload>}, {"clear", &lua::Binding::native<&clear>}, {"size", &size}, {"top", &top}, {"at", &lua::Binding::native<&at>}, {"list", &list}, {"transitioning", &transitioning}, {"loadingViewOpacity", &loadingViewOpacity}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"listen", &lua::Binding::native<&listen>}, {"spawn", &lua::Binding::native<&spawn>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
 
@@ -457,7 +457,7 @@ int SceneBinding::open(lua_State* L) {
 void SceneBinding::install(lua_State* L) {
     lua::VariantConverter::addObject<haylen::core::Scene>(&pushScene);
     EventsBinding::addPayload<haylen::core::SceneManager::SceneLoadFailed>(&pushLoadFailure);
-    lua::ClassBuilder<haylen::core::SceneLoad>(L).function("progress", &lua::Binding::native<&loadProgress>).function("preload", &lua::Binding::native<&loadPreload>).property("parameters", &lua::Binding::native<&loadParameters>).install();
+    lua::ClassBuilder<haylen::core::SceneLoad>(L).function("progress", &lua::Binding::native<&loadProgress>).function("preloadAsync", &lua::Binding::native<&loadPreload>).property("parameters", &lua::Binding::native<&loadParameters>).install();
     lua::Binding::preload(L, "haylen.scene", &open);
 }
 

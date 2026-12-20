@@ -26,7 +26,7 @@ ScreenCapture.layouts = {
 }
 
 ScreenCapture.code = [[
-local shot = graphics.captureScreen():await()
+local shot = graphics.captureScreenAsync():await()
 local png = shot:encodePngAsync():await()
 storage.writeTextAsync('tests/screen-capture.png', png):await()
 local back = graphics.decodeImage(storage.readText('tests/screen-capture.png'))]]
@@ -75,7 +75,7 @@ end
 function ScreenCapture:capture()
     scene.spawn(self, function()
         local started = haylen.frameIndex()
-        local shot = graphics.captureScreen():await()
+        local shot = graphics.captureScreenAsync():await()
         local frames = haylen.frameIndex() - started
         local png = shot:encodePngAsync():await()
         storage.writeTextAsync(ScreenCapture.path, png):await()

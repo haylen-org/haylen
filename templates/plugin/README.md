@@ -51,17 +51,17 @@ The plugin has no parameters yet, so its entry in `haylen.json` is an empty obje
 local plugin = require('{{ID}}')
 ```
 
-### plugin.echo(message)
+### plugin.echoAsync(message)
 
-Sends `message` to the native part of the plugin, which answers with the same message. Returns a platform call of `haylen.platform`, whose `await` gives `{message = message}`, or `nil` and the error of the call.
+Sends `message` to the native part of the plugin, which answers with the same message. Returns the promise of a bridge call, whose `await` gives `{message = message}`, or `nil`, the message and the failure `{code, message, data}`.
 
 ```lua
 local async = require('async')
 local plugin = require('{{ID}}')
 
 async.spawn(function()
-    local result, err = plugin.echo('hello'):await()
-    print(result and result.message or tostring(err))
+    local result, message = plugin.echoAsync('hello'):await()
+    print(result and result.message or message)
 end)
 ```
 

@@ -1,4 +1,4 @@
--- The function `window.lockOrientation` keeps the screen in portrait or landscape, or lets it turn again with `any`, and each platform applies it its own way or says why it keeps the orientation of the window.
+-- The function `window.lockOrientationAsync` keeps the screen in portrait or landscape, or lets it turn again with `any`, and each platform applies it its own way or says why it keeps the orientation of the window.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local tween = require('haylen.tween')
@@ -12,8 +12,8 @@ local areas = require('categories.safe-area.areas')
 local Lock = haylen.class('Lock', Test)
 
 Lock.code = [[
-window.setFullscreen(true)  -- Browsers usually lock only a fullscreen page.
-local _, refusal = window.lockOrientation('portrait'):await()  -- Or "landscape" and "any", which lets the screen turn.
+window.setFullscreenAsync(true)  -- Browsers usually lock only a fullscreen page.
+local _, refusal = window.lockOrientationAsync('portrait'):await()  -- Or "landscape" and "any", which lets the screen turn.
 print(refusal or window.orientation())]]
 
 Lock.platforms = {
@@ -47,13 +47,13 @@ function Lock:enter()
                     self.lock = event.value
                     self.answer = 'The system has not answered yet.'
                     self:spawn(function()
-                        local _, refusal = window.lockOrientation(event.value):await()
+                        local _, refusal = window.lockOrientationAsync(event.value):await()
                         self.answer = refusal or 'The system took the lock.'
                     end)
                     tween.to(self.phone, 0.45, {angle = Lock.angles[event.value]}, {ease = 'backOut', owner = self, overwrite = true})
                 end},
                 ui.toggle{id = 'fullscreen', text = 'Fullscreen', checked = self.fullscreen, onChange = function(event)
-                    window.setFullscreen(event.checked)
+                    window.setFullscreenAsync(event.checked)
                 end},
                 ui.spacer{id = 'preview', grow = 1, minHeight = 260},
             },
@@ -64,8 +64,8 @@ function Lock:enter()
 end
 
 function Lock:exit()
-    window.lockOrientation('landscape')
-    window.setFullscreen(self.fullscreen)
+    window.lockOrientationAsync('landscape')
+    window.setFullscreenAsync(self.fullscreen)
     Lock.super.exit(self)
 end
 

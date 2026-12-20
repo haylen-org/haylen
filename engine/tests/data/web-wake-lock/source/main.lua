@@ -9,7 +9,7 @@ log.info('The wake lock check is ready, and the app keeps the screen on: ' .. to
 scene.push({
     update = function()
         if input.keyPressed('space') and window.keepScreenOn() then
-            window.setKeepScreenOn(false)
+            window.setKeepScreenOnAsync(false)
             log.info('The wake lock check lets the screen sleep.')
         end
     end,

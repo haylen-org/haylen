@@ -9,7 +9,7 @@ local async = require('async')
 local base = require('native-base')
 
 async.spawn(function()
-    local answer = base.describe('Hello'):await()
+    local answer = base.describeAsync('Hello'):await()
     print(answer.text, answer.language)
 end)
 ```
@@ -17,7 +17,7 @@ end)
 | Function | Meaning |
 | --- | --- |
 | `base.available()` | Whether the native part of the plugin runs on this platform. |
-| `base.describe(text)` | Calls `native-base.describe`, which answers `{text, language}`, where `text` is the text followed by the words of the native part, such as `Hello, as the native part of native-base wrote it on Android.`. |
+| `base.describeAsync(text)` | Calls `native-base.describeAsync`, which answers `{text, language}`, where `text` is the text followed by the words of the native part, such as `Hello, as the native part of native-base wrote it on Android.`. |
 
 ## The helper of the native part
 

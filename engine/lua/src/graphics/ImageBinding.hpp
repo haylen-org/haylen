@@ -55,11 +55,11 @@ class ImageBinding final {
 
     static void push(lua_State* L, haylen::graphics::Image image);
 
-    // Reads a render target back with `graphics.readTarget(target)` and captures the next frame with `graphics.captureScreen()`, each returning a promise of an image.
+    // Reads a render target back with `graphics.readTargetAsync(target)` and captures the next frame with `graphics.captureScreenAsync()`, each returning a promise of an image.
     static int readTarget(lua_State* L);
     static int captureScreen(lua_State* L);
 
-    // Reads the light of a render target as its format holds it with `graphics.readTargetLight(target)`, which returns a promise of a table of its `width`, its `height` and a float buffer of four floats a pixel in `light`.
+    // Reads the light of a render target as its format holds it with `graphics.readTargetLightAsync(target)`, which returns a promise of a table of its `width`, its `height` and a float buffer of four floats a pixel in `light`.
     static int readTargetLight(lua_State* L);
 
     // Reads the gradient table at the index, `{kind, stops, colors, angle, center, radius, dither}`, which `Image:fillGradient` and the boxes of `haylen.graphics2d` take.

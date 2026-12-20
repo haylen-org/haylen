@@ -75,7 +75,7 @@ local demo = require('native-demo')
 print(demo.id, demo.version, demo.config().greeting, demo.config().tickInterval)
 ```
 
-### demo.nativeConfig()
+### demo.nativeConfigAsync()
 
 Answers with the parameters as the native part received them from its platform, the same values as `demo.config()`.
 
@@ -84,12 +84,12 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local config, message = demo.nativeConfig():await()
+    local config, message = demo.nativeConfigAsync():await()
     print(config and config.urlScheme or message)
 end)
 ```
 
-### demo.echo(value)
+### demo.echoAsync(value)
 
 Sends any JSON value to the native part, which answers on the main thread with `{echo, thread, language}`, where `thread` is `'main'`, or `'frame'` for the C++ library, whose handlers run on the frame thread.
 
@@ -98,12 +98,12 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local answer = demo.echo({text = 'hello', list = {1, 2, 3}}):await()
+    local answer = demo.echoAsync({text = 'hello', list = {1, 2, 3}}):await()
     print(answer.language, answer.thread, answer.echo.text)
 end)
 ```
 
-### demo.compute(limit)
+### demo.computeAsync(limit)
 
 Counts the primes below `limit` off the main thread and answers with `{primes, thread, detail, language}`: on a dispatch queue on Apple platforms, on the background thread of `HaylenBridge.Threading.BACKGROUND` on Android and on a thread of the library on the desktops, where `thread` is `'background'`. The web has one thread, so it counts in slices that yield to the page, and `thread` is `'main'`.
 
@@ -112,12 +112,12 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local answer = demo.compute(200000):await()
+    local answer = demo.computeAsync(200000):await()
     print(answer.primes, answer.thread, answer.detail)
 end)
 ```
 
-### demo.echoBytes(data)
+### demo.echoBytesAsync(data)
 
 Sends the bytes of the string `data` to the native part as a byte buffer, marked with `bridge.bytes`, and the native part answers with `{data, size, thread, language}`, where `data` holds the same bytes as a Lua string. Swift reads and answers `Data`, Kotlin a `ByteArray`, JavaScript a `Uint8Array` and C++ the `HaylenNativeBuffer` of its handler. Without bytes it fails with the code `invalidParams`.
 
@@ -127,12 +127,12 @@ local demo = require('native-demo')
 
 async.spawn(function()
     local data = string.char(0, 1, 2, 250, 255)
-    local echoed = demo.echoBytes(data):await()
+    local echoed = demo.echoBytesAsync(data):await()
     print(echoed.language, echoed.size, echoed.data == data)
 end)
 ```
 
-### demo.generatedImage(width, height)
+### demo.generatedImageAsync(width, height)
 
 Draws the picture of the plugin, a small island with a palm and its coconuts under the sun and two clouds, in a sea with waves, in an image of `width` by `height` pixels, from 1 to 2048, and answers with `{png, width, height, drawnWith, language}`, where `png` holds the bytes of a PNG file: drawn with CoreGraphics and written with ImageIO on Apple platforms, drawn in a `Bitmap` and compressed on the background thread on Android, drawn on a `<canvas>` and encoded with `toBlob` on the web, and drawn in memory and encoded by a PNG encoder of the library on the desktops. Another size fails with the code `invalidParams`.
 
@@ -142,13 +142,13 @@ local demo = require('native-demo')
 local graphics = require('haylen.graphics')
 
 async.spawn(function()
-    local image = demo.generatedImage(384, 216):await()
+    local image = demo.generatedImageAsync(384, 216):await()
     local texture = graphics.newTexture(image.png, {filter = 'linear'})
     print(image.drawnWith, #image.png, texture.width, texture.height)
 end)
 ```
 
-### demo.captureFrame(width, height)
+### demo.captureFrameAsync(width, height)
 
 Fills a frame of `width` by `height` RGBA pixels, from 1 to 2048, whose colors move with the index of the frame, the way a camera hands over its frames, and answers with `{frame, width, height, index, language}`. The value `frame` is a [data view](../../../../docs/platform/platform-bridge.md#data-views) that the native part made, whose memory the app reads in place: with `VarnDataView(length:)` in Swift, `VarnDataView.allocate` in Kotlin, `context.VarnDataView.allocate` in JavaScript and `newView` of `HaylenNativeApi` in C++. Another size fails with the code `invalidParams`.
 
@@ -160,13 +160,13 @@ local graphics = require('haylen.graphics')
 local texture = graphics.newTexture(320, 180, {dynamic = true})
 
 async.spawn(function()
-    local shot = demo.captureFrame(320, 180):await()
+    local shot = demo.captureFrameAsync(320, 180):await()
     texture:update(shot.frame)
     print(shot.language, shot.index, shot.frame.size)
 end)
 ```
 
-### demo.checksumView(view)
+### demo.checksumViewAsync(view)
 
 Hands the data view `view` to the native part, which sums its bytes in place, writes `NATIVE` into its first bytes and answers with `{checksum, size, mark, language}`. The app reads the mark back from its own view, since both sides share the memory. A value that is no view fails with the code `invalidParams`.
 
@@ -177,12 +177,12 @@ local demo = require('native-demo')
 
 async.spawn(function()
     local view = dataview.from(string.rep('\1', 64))
-    local answer = demo.checksumView(view):await()
+    local answer = demo.checksumViewAsync(view):await()
     print(answer.checksum, view:read(0, 6))
 end)
 ```
 
-### demo.fail()
+### demo.failAsync()
 
 Always fails with the message `The native demo failed on purpose.`, the code `demoFailure` and the data `{reason = 'requested', language}`.
 
@@ -191,12 +191,12 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local _, _, failure = demo.fail():await()
+    local _, _, failure = demo.failAsync():await()
     print(failure.code, failure.data.reason, failure.message)
 end)
 ```
 
-### demo.wait(token, options)
+### demo.waitAsync(token, options)
 
 Never answers by itself. The argument `options` takes the `owner`, `cancel` and `timeout` of [bridge calls](../../../../docs/lua-api/bridge.md#bridgecallasyncmethod-payload-options). When the timeout passes or the app cancels the call, the native part hears it and sends `waitCancelled` with the `token`.
 
@@ -211,15 +211,15 @@ local demo = require('native-demo')
 
 demo.onWaitCancelled(function(payload) print('The native part stopped waiting for', payload.token) end)
 async.spawn(function()
-    local _, _, failure = demo.wait(1, {timeout = 0.5}):await()
+    local _, _, failure = demo.waitAsync(1, {timeout = 0.5}):await()
     print(failure.code)
     local cancellation = haylen.newCancellation()
-    demo.wait(2, {cancel = cancellation})
+    demo.waitAsync(2, {cancel = cancellation})
     cancellation:cancel()
 end)
 ```
 
-### demo.setTicking(enabled)
+### demo.setTickingAsync(enabled)
 
 Starts or stops the native timer that sends `tick` every `tickInterval` seconds, and answers with `{enabled, interval}`. Swift runs a `Timer` on the main run loop, Kotlin posts to the main `Handler`, JavaScript uses `setInterval` and C++ a thread of the library.
 
@@ -231,10 +231,10 @@ Calls `listener({count, thread, language})` for every tick.
 local demo = require('native-demo')
 
 demo.onTick(function(tick) print('Tick', tick.count, 'on the thread', tick.thread) end)
-demo.setTicking(true)
+demo.setTickingAsync(true)
 ```
 
-### demo.burst(count, ticks)
+### demo.burstAsync(count, ticks)
 
 Sends `count` events of the name `burst` 30 times per second for `ticks` ticks, each marked batched, and then `burstDone` with `{events, ticks, language}`, and answers at once with `{count, ticks, language}`. Swift sends from a `Timer`, Kotlin from the main `Handler`, JavaScript from `setInterval` and C++ from a thread of the library.
 
@@ -251,10 +251,10 @@ demo.onBurst(function(list)
     events = events + #list
 end)
 demo.onBurstDone(function(done) print(events .. ' of ' .. done.events .. ' events arrived in ' .. lists .. ' lists.') end)
-demo.burst(100, 30)
+demo.burstAsync(100, 30)
 ```
 
-### demo.startVideo(), demo.stopVideo(), demo.videoStream()
+### demo.startVideoAsync(), demo.stopVideoAsync(), demo.videoStream()
 
 The method `startVideo` opens the video stream `island` and draws the picture into it 30 times per second with its waves moving and its sun floating, and answers with `{width, height, fps, format, language}`: BGRA frames of 320 by 180 pixels from a thread of the library on the desktops, BGRA `CVPixelBuffer`s of 320 by 180 pixels drawn with CoreGraphics on a dispatch queue on Apple platforms, RGBA `Bitmap`s of 320 by 180 pixels drawn with a `Canvas` on a `HandlerThread` on Android, and a `<canvas>` of 320 by 180 pixels that `context.videoStream` copies on the web. The method `stopVideo` stops the frames. The function `videoStream()` returns the [external texture](../../../../docs/lua-api/graphics.md#externaltexture) of the video stream, or `nil` until the native part opened it.
 
@@ -267,7 +267,7 @@ local scene = require('haylen.scene')
 scene.push({
     enter = function(self)
         scene.spawn(self, function()
-            if demo.startVideo():await() then
+            if demo.startVideoAsync():await() then
                 self.video = demo.videoStream()
             end
         end)
@@ -279,12 +279,12 @@ scene.push({
         end
     end,
     exit = function(self)
-        demo.stopVideo()
+        demo.stopVideoAsync()
     end,
 })
 ```
 
-### demo.startTone(frequency), demo.stopTone(), demo.audioStream()
+### demo.startToneAsync(frequency), demo.stopToneAsync(), demo.audioStream()
 
 The method `startTone` opens the audio stream `tone` and synthesizes a sine wave of `frequency` hertz into it a tenth of a second ahead of the clock, and answers with `{frequency, sampleRate, channels, format, language}`: 16-bit mono samples at 44100 Hz from a thread of the library on the desktops, mono floats at 44100 Hz from a dispatch queue on Apple platforms and from a `HandlerThread` on Android, and `Float32Array` blocks at 44100 Hz from a timer of the page on the web. The method `stopTone` stops the samples. The function `audioStream()` returns the [audio stream](../../../../docs/lua-api/bridge.md#audiostream), or `nil` until the native part opened it.
 
@@ -294,7 +294,7 @@ local collections = require('haylen.collections')
 local demo = require('native-demo')
 
 async.spawn(function()
-    if demo.startTone(440):await() then
+    if demo.startToneAsync(440):await() then
         local tone = demo.audioStream()
         tone:play({volume = 0.5})
         local samples = collections.newFloatBuffer(512)
@@ -303,7 +303,7 @@ async.spawn(function()
 end)
 ```
 
-### demo.showVirtualController(), demo.hideVirtualController()
+### demo.showVirtualControllerAsync(), demo.hideVirtualControllerAsync()
 
 The method `showVirtualController` connects the virtual controller of GameController, a `GCVirtualController` with a left stick and the south button, and answers with `{name, elements, language, gameControllerAlone}`, where `gameControllerAlone` tells whether the view of the app holds the `GCEventInteraction` that hands the buttons of controllers to GameController alone, which the engine adds from iOS 18. The app reads it as one more gamepad, through the same code of the engine that reads every controller of iPhones, iPads and the Apple TV. The plugin draws the stick and the button over the app, with the identifiers `virtual-stick` and `virtual-south`, and hands their touches to the controller, as GameController asks of an app that draws its own controls, so the UI tests of the test project drive a gamepad on a simulator by touching them. The system lets an app connect one virtual controller at a time. The method `hideVirtualController` takes the controller and its controls away. Only iPhones and iPads with iOS 17 or later have it, and every other platform fails both calls with the code `unsupported`.
 
@@ -313,7 +313,7 @@ local demo = require('native-demo')
 local input = require('haylen.input')
 
 async.spawn(function()
-    local shown, message = demo.showVirtualController():await()
+    local shown, message = demo.showVirtualControllerAsync():await()
     if shown then
         print(shown.name, input.gamepadConnected(1))
     else
@@ -332,15 +332,15 @@ local demo = require('native-demo')
 demo.onLoaded(function(payload) print('Loaded', payload.language, payload.platform) end)
 ```
 
-### demo.showBanner(anchor, reserve)
+### demo.showBannerAsync(anchor, reserve)
 
 Shows the native banner, a bar with the `greeting` and a Tap button on the `bannerColor`, 360 by 56 points, dp or page pixels, or places it again. The option `anchor` is `'top'` or `'bottom'` of the safe area, and with `reserve` true the banner reserves its edge, so the safe area of the app shrinks and UI anchored to it moves out of its way. Answers with `{anchor, reserve, visible}`. Another anchor fails with the code `invalidAnchor`.
 
-### demo.setBannerVisible(visible)
+### demo.setBannerVisibleAsync(visible)
 
 Shows or hides the banner, which reserves its edge only while it shows, and answers with `{anchor, reserve, visible}`. Without a banner it fails with the code `noBanner`.
 
-### demo.removeBanner()
+### demo.removeBannerAsync()
 
 Takes the banner off the app and gives its edge back.
 
@@ -355,15 +355,15 @@ local viewport = require('haylen.viewport')
 
 demo.onBannerTapped(function(tap) print('Tapped', tap.count) end)
 async.spawn(function()
-    demo.showBanner('bottom', true):await()
+    demo.showBannerAsync('bottom', true):await()
     print('The banner reserves', viewport.reservedInsets().bottom)
-    demo.showBanner('top', false):await()
-    demo.setBannerVisible(false):await()
-    demo.removeBanner():await()
+    demo.showBannerAsync('top', false):await()
+    demo.setBannerVisibleAsync(false):await()
+    demo.removeBannerAsync():await()
 end)
 ```
 
-### demo.showScreen(title)
+### demo.showScreenAsync(title)
 
 Shows a native screen with `title`, a line of text and a Close button over the whole app, and answers with `{seconds}` once Close, the Menu button of a TV remote, the Back button of Android or Escape on the web closed it. It is a presented view controller on iOS, iPadOS, Mac Catalyst and tvOS, a sheet on macOS, a full screen dialog on Android and a modal `<dialog>` on the web, and the plugin covers the app while it shows, so the app is inactive, halted and muted and `haylen.appCovered()` is true.
 
@@ -375,12 +375,12 @@ local haylen = require('haylen')
 
 events.on('appInactive', function() print('Covered', haylen.appCovered()) end)
 async.spawn(function()
-    local closed = demo.showScreen('Native screen'):await()
+    local closed = demo.showScreenAsync('Native screen'):await()
     print('The screen showed for', closed.seconds)
 end)
 ```
 
-### demo.openScreen(options)
+### demo.openScreenAsync(options)
 
 Opens the confirm [screen](../../../../docs/platform/plugins.md#plugin-screens) of the plugin, which asks a question with Confirm and Decline, and answers with `{confirmed, via, language}` once the person answers. The engine covers the app before the screen shows and draws nothing under it. It is a UIKit controller presented full screen on iOS, iPadOS, Mac Catalyst and tvOS, whose swipe and Menu button end it with the code `cancelled`, an AppKit sheet in the macOS app, a popup of `web/screen.html` on the web, which the browser blocks unless a click, a tap or a key press asked for it right before, and a window over the window of the app on the desktops: a sheet on macOS, an owned window on Windows and a transient window on Linux, whose Close button and close box end it with the code `cancelled`. On Android it is an `AppCompatActivity` of the plugin that the activity of the app starts through the Activity Result API, whose Back button ends it with the code `cancelled` and which a cancel of the app finishes, and when Android ended the process while it showed, its answer reaches the next app as `screenRestored`. The argument `options` takes `state`, `opaque`, `owner`, `cancel` and `timeout`, like `openScreenAsync` of the plugin handle, and the state comes back with a restored end.
 
@@ -389,12 +389,12 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local answer, _, failure = demo.openScreen({state = {level = 3}}):await()
+    local answer, _, failure = demo.openScreenAsync({state = {level = 3}}):await()
     print(answer and ('Confirmed ' .. tostring(answer.confirmed) .. ' through ' .. answer.via) or failure.code)
 end)
 ```
 
-### demo.openSwiftUIScreen(options)
+### demo.openSwiftUIScreenAsync(options)
 
 Opens the same question in SwiftUI, which only Apple platforms have: a `UIHostingController` over the app on iOS, iPadOS and tvOS and in a window of its own on Mac Catalyst, and an `NSHostingController` in a window of its own in the macOS app. It answers like `openScreen` with `via` naming SwiftUI, and its Close button ends it with the code `cancelled`, which closes it on every platform, the window of Mac Catalyst included. The other platforms fail with the code `noHandler`.
 
@@ -403,19 +403,19 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local answer, _, failure = demo.openSwiftUIScreen():await()
+    local answer, _, failure = demo.openSwiftUIScreenAsync():await()
     print(answer and answer.via or failure.code)
 end)
 ```
 
-### demo.openRedirectScreen(options)
+### demo.openRedirectScreenAsync(options)
 
 Opens the confirm screen of the web by leaving the page for `web/screen.html`, which comes back with the answer in the address. The page loads again, so the answer reaches the new app as `screenRestored` with the state. The other platforms fail with the code `unsupported` or `noHandler`.
 
 ```lua
 local demo = require('native-demo')
 
-demo.openRedirectScreen({state = {level = 3}})
+demo.openRedirectScreenAsync({state = {level = 3}})
 ```
 
 ### demo.onScreenRestored(listener)
@@ -430,7 +430,7 @@ demo.onScreenRestored(function(ending)
 end)
 ```
 
-### demo.pickFile()
+### demo.pickFileAsync()
 
 Opens the file picker of the platform and answers with `{name}` of the picked file, or `nil` when the person cancels: `ActivityResultContracts.OpenDocument` on Android, whose launcher the plugin registers under a stable key when the activity is created, `UIDocumentPickerViewController` on iOS, iPadOS and Mac Catalyst, `NSOpenPanel` on macOS and an `<input type="file">` on the web. It fails with the code `unsupported` on tvOS and the desktops. The browser opens its chooser only right after a click, a tap or a key press, and fails with the code `noUserGesture` otherwise.
 
@@ -439,7 +439,7 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local picked, message = demo.pickFile():await()
+    local picked, message = demo.pickFileAsync():await()
     print(message or (picked and picked.name or 'Cancelled'))
 end)
 ```
@@ -478,7 +478,7 @@ async.spawn(function()
 end)
 ```
 
-### demo.requirementCheck()
+### demo.requirementCheckAsync()
 
 Calls a method whose native part needs something that the plugin leaves out of its contributions on purpose, to show how a plugin checks its [requirements](../../../../docs/platform/plugins.md#requirements). On Android it needs the permission `android.permission.READ_CONTACTS`, which the manifest of its module never declares, on Apple platforms the usage description `NSContactsUsageDescription`, which the `infoPlist` of its `plugin.json` never gives, and on the web the Contact Picker API `navigator.contacts` in a secure context, which only browsers of phones offer. The call fails with the code `unsupported` and `data.missing` lists what is missing as `{kind, name, file, snippet}`, while the log tells once what is missing and how to add it. A web requirement has no file of a project, so its `file` and `snippet` are empty. An app that brings the requirement through `haylen.json`, and a phone browser with the API, get `{met, language}` instead, and the desktops, whose C++ library checks no requirements, answer with the code `noHandler`.
 
@@ -487,7 +487,7 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local answer, _, failure = demo.requirementCheck():await()
+    local answer, _, failure = demo.requirementCheckAsync():await()
     if answer then
         print('Met in', answer.language)
     elseif failure.data and failure.data.missing then
@@ -498,7 +498,7 @@ async.spawn(function()
 end)
 ```
 
-### demo.dependency(text)
+### demo.dependencyAsync(text)
 
 The plugin names the plugin [`native-base`](../native-base/README.md) in the `dependencies` of its `plugin.json`, so the app lists both and the tooling loads `native-base` first. The method `dependency` calls the helper of `native-base` directly from the native part of this plugin and answers with `{text, language}`, the text that the helper wrote. Swift calls `NativeBase.describe(_:)`, since the Apple sources of every plugin compile into the one app target. Kotlin calls `NativeBase.describe` of the package `com.haylen.plugins.nativebase`, since the Android backend adds the module of `native-base` to the module of this plugin as an `api` dependency. JavaScript imports `describe` from `haylen-plugin:native-base`, which the page maps to the module of `native-base`. The C++ library of the desktops is a program of its own that reaches another plugin only through Lua, so it answers with the code `noHandler`.
 
@@ -507,7 +507,7 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local answer = demo.dependency('Hello from native-demo'):await()
+    local answer = demo.dependencyAsync('Hello from native-demo'):await()
     print(answer.text) -- Hello from native-demo, as the native part of native-base wrote it on Android.
 end)
 ```
@@ -536,7 +536,7 @@ demo.onLastError(function(failure) print('The last app stopped with', failure.me
 
 The functions below stand in for the SDKs that real plugins bring. Each answers with what the platform gives and fails with the code `unsupported` and the reason where the platform cannot run it. A purchase, an ad and a sign-in take over the app until they end, so they are [screens](../../../../docs/platform/plugins.md#plugin-screens) of the plugin, which the engine covers the app for, and their `options` take the `state`, `opaque`, `owner`, `cancel` and `timeout` of `handle:openScreenAsync`. The test project shows them in the tests `PLG-016` to `PLG-021`.
 
-### demo.startCamera(facing), demo.stopCamera(), demo.cameraStream(), demo.takePhoto()
+### demo.startCamera(facing), demo.stopCameraAsync(), demo.cameraStream(), demo.takePhotoAsync()
 
 Starts the camera once the person allowed it, and returns `{width, height, facing, language}` inside a task once frames flow, as [the prompts of the system](#the-prompts-of-the-system) describe. The native part pushes its frames into the video stream `camera`, which `demo.cameraStream()` returns, and `takePhoto` answers with `{jpeg, width, height, language}`, the newest frame as the bytes of a JPEG file. A device without a camera, Apple TV and the desktops of the C++ library fail with `unsupported`, a refusal of the person with `denied`, and `takePhoto` without a camera with `cameraOff`.
 
@@ -557,13 +557,13 @@ async.spawn(function()
         print('No camera', failure.code, failure.message)
         return
     end
-    local photo = demo.takePhoto():await()
+    local photo = demo.takePhotoAsync():await()
     local texture = graphics.newTexture(photo.jpeg)
     print(started.facing, started.width, started.height, texture.width, demo.cameraStream().texture.width)
 end)
 ```
 
-### demo.startMicrophone(), demo.stopMicrophone(), demo.microphoneStream(), demo.onMicrophoneLevel(listener)
+### demo.startMicrophone(), demo.stopMicrophoneAsync(), demo.microphoneStream(), demo.onMicrophoneLevel(listener)
 
 Starts the microphone once the person allowed it and returns `{sampleRate, channels, language}` inside a task. The native part pushes mono floats into the audio stream `microphone`, which `demo.microphoneStream()` returns and the app plays or reads, and sends `microphoneLevel` with `{level, language}`, the level of the newest samples from 0 to 1, about ten times per second. On iOS the plugin switches the audio session to record while the microphone runs and restores it afterwards.
 
@@ -578,7 +578,7 @@ async.spawn(function()
 end)
 ```
 
-### demo.location(), demo.showMap(anchor, latitude, longitude), demo.removeMap()
+### demo.location(), demo.showMapAsync(anchor, latitude, longitude), demo.removeMapAsync()
 
 The function `location` asks the platform where the device is once the person allowed the location, and returns `{latitude, longitude, accuracy, language}` inside a task, the accuracy in meters, or `nil` and an error with the code `denied` or `locationUnknown`. The call `showMap` places a native map of 360 by 220 points at the `'top'` or `'bottom'` of the app, centered on the place, and answers with `{anchor, latitude, longitude, drawnWith, language}`: MapKit on Apple platforms, and a view that draws the map on Android and the web, as the view of a map SDK would.
 
@@ -588,22 +588,22 @@ local demo = require('native-demo')
 
 async.spawn(function()
     local place = demo.location() or {latitude = -22.9519, longitude = -43.2105}
-    demo.showMap('bottom', place.latitude, place.longitude):await()
+    demo.showMapAsync('bottom', place.latitude, place.longitude):await()
 end)
 ```
 
-### demo.share(text, url), demo.openApp(kind)
+### demo.shareAsync(text, url), demo.openAppAsync(kind)
 
 The call `share` opens the share sheet of the platform with the text and the url, which may be `nil`, and answers with `{shared, language}`, where `shared` tells whether the person shared, or is `nil` on Android, whose share sheet tells nothing. The call `openApp` opens the settings of the app for `'settings'`, a map app at a place for `'maps'` and a new message of the mail app for `'mail'`, and answers with `{opened, language}`. A web page cannot open the settings, and the C++ library opens no map app on Windows and Linux, which fail with `unsupported`.
 
 ```lua
 local demo = require('native-demo')
 
-demo.share('A text', 'https://example.com')
-demo.openApp('mail')
+demo.shareAsync('A text', 'https://example.com')
+demo.openAppAsync('mail')
 ```
 
-### demo.products(), demo.purchase(productId, options), demo.restorePurchases(), demo.onPurchaseUpdated(listener)
+### demo.productsAsync(), demo.purchaseAsync(productId, options), demo.restorePurchasesAsync(), demo.onPurchaseUpdated(listener)
 
 The fake store lists three products, `coins.small` and `coins.large`, which the person buys again and again, and `ads.remove`, which the device keeps, each `{id, title, description, price, currency, kind}`. The screen `purchase` shows a sheet with the product and answers with `{productId, transactionId, receipt, language}` once the person buys it, or fails with `cancelled`, and `restorePurchases` answers with the kept purchases, each `{productId, transactionId}`. Every purchase and every restored one sends `purchaseUpdated` with `{productId, transactionId, state, language}`, where `state` is `'purchased'` or `'restored'`. Nothing is charged. The device keeps the purchases in `UserDefaults`, `SharedPreferences` and the local storage of the page, and the C++ library for the life of the process.
 
@@ -613,12 +613,12 @@ local demo = require('native-demo')
 
 demo.onPurchaseUpdated(function(update) print(update.productId, update.state) end)
 async.spawn(function()
-    local purchase, _, failure = demo.purchase('ads.remove'):await()
+    local purchase, _, failure = demo.purchaseAsync('ads.remove'):await()
     print(purchase and purchase.transactionId or failure.code)
 end)
 ```
 
-### demo.showInterstitial(options), demo.showRewarded(options), demo.onAdRewarded(listener)
+### demo.showInterstitialAsync(options), demo.showRewardedAsync(options), demo.onAdRewarded(listener)
 
 The screen `interstitial` shows a fake full-screen ad until the person continues to the app and answers with `{closed, language}`, and the screen `rewarded` asks whether the person watches a fake ad to the end and answers with `{rewarded, amount, currency, language}`, sending `adRewarded` with `{amount, currency, language}` when it grants the reward. The engine covers the app while each shows.
 
@@ -626,10 +626,10 @@ The screen `interstitial` shows a fake full-screen ad until the person continues
 local demo = require('native-demo')
 
 demo.onAdRewarded(function(reward) print('Earned', reward.amount, reward.currency) end)
-demo.showRewarded()
+demo.showRewardedAsync()
 ```
 
-### demo.signIn(options), demo.currentUser(), demo.signOut(), demo.onUserChanged(listener)
+### demo.signInAsync(options), demo.currentUserAsync(), demo.signOutAsync(), demo.onUserChanged(listener)
 
 The screen `signIn` lets the person pick a fake account and answers with `{userId, name, email, token, language}`, or fails with `cancelled`. The device keeps the account, which `currentUser` answers with, or `nil`, until `signOut` forgets it. Every sign-in sends `userChanged` with the account, and every sign-out with `nil`. No password and no network take part.
 
@@ -639,7 +639,7 @@ local demo = require('native-demo')
 
 demo.onUserChanged(function(account) print(account and account.name or 'Signed out') end)
 async.spawn(function()
-    local account = demo.signIn():await()
+    local account = demo.signInAsync():await()
     print(account and account.email)
 end)
 ```
@@ -649,49 +649,49 @@ end)
 | Method or event | Params or payload | Answer |
 | --- | --- | --- |
 | `native-demo.start` | `{}`, sent by the Lua API when it loads | `null`. Stops the ticks, the streams and the bursts and removes the banner that an earlier app of the process left, and sends `lastError`. |
-| `native-demo.echo` | `{value}` | `{echo, thread, language}` |
-| `native-demo.echoBytes` | `{data}` with the bytes of `data` | `{data, size, thread, language}` with the same bytes |
-| `native-demo.generatedImage` | `{width, height}` | `{png, width, height, drawnWith, language}` with the bytes of `png` |
-| `native-demo.captureFrame` | `{width, height}` | `{frame, width, height, index, language}` with the data view `frame` |
-| `native-demo.checksumView` | `{view}` with a data view | `{checksum, size, mark, language}`, after it wrote `mark` into the view |
-| `native-demo.startVideo`, `native-demo.stopVideo` | `{}` | `{width, height, fps, format, thread, language}`, and `null` |
-| `native-demo.startTone`, `native-demo.stopTone` | `{frequency}`, and `{}` | `{frequency, sampleRate, channels, format, language}`, and `null` |
-| `native-demo.burst` | `{count, ticks}` | `{count, ticks, language}` |
-| `native-demo.compute` | `{limit}` | `{primes, thread, detail, language}` |
-| `native-demo.fail` | `{}` | Fails with `demoFailure` and `{reason, language}`. |
-| `native-demo.wait` | `{token}` | Never answers. |
+| `native-demo.echoAsync` | `{value}` | `{echo, thread, language}` |
+| `native-demo.echoBytesAsync` | `{data}` with the bytes of `data` | `{data, size, thread, language}` with the same bytes |
+| `native-demo.generatedImageAsync` | `{width, height}` | `{png, width, height, drawnWith, language}` with the bytes of `png` |
+| `native-demo.captureFrameAsync` | `{width, height}` | `{frame, width, height, index, language}` with the data view `frame` |
+| `native-demo.checksumViewAsync` | `{view}` with a data view | `{checksum, size, mark, language}`, after it wrote `mark` into the view |
+| `native-demo.startVideoAsync`, `native-demo.stopVideoAsync` | `{}` | `{width, height, fps, format, thread, language}`, and `null` |
+| `native-demo.startToneAsync`, `native-demo.stopToneAsync` | `{frequency}`, and `{}` | `{frequency, sampleRate, channels, format, language}`, and `null` |
+| `native-demo.burstAsync` | `{count, ticks}` | `{count, ticks, language}` |
+| `native-demo.computeAsync` | `{limit}` | `{primes, thread, detail, language}` |
+| `native-demo.failAsync` | `{}` | Fails with `demoFailure` and `{reason, language}`. |
+| `native-demo.waitAsync` | `{token}` | Never answers. |
 | `native-demo.ticks` | `{enabled, interval}` | `{enabled, interval}` |
 | `native-demo.config` | `{}` | The parameters of the plugin. |
-| `native-demo.showBanner` | `{anchor, reserve}` | `{anchor, reserve, visible}` |
-| `native-demo.setBannerVisible` | `{visible}` | `{anchor, reserve, visible}` |
-| `native-demo.removeBanner` | `{}` | `null` |
-| `native-demo.showScreen` | `{title}` | `{seconds}` |
-| `native-demo.pickFile` | `{}` | `{name}` or `null` |
+| `native-demo.showBannerAsync` | `{anchor, reserve}` | `{anchor, reserve, visible}` |
+| `native-demo.setBannerVisibleAsync` | `{visible}` | `{anchor, reserve, visible}` |
+| `native-demo.removeBannerAsync` | `{}` | `null` |
+| `native-demo.showScreenAsync` | `{title}` | `{seconds}` |
+| `native-demo.pickFileAsync` | `{}` | `{name}` or `null` |
 | `native-demo.notify` | `{seconds, title, body}` | `{identifier, seconds, language}`, or fails with `denied` while the person has not allowed notifications. |
-| `native-demo.dependency` | `{text}` | `{text, language}`, the text that the helper of `native-base` wrote. |
-| `native-demo.requirementCheck` | `{}` | `{met, language}`, or fails with `unsupported` and `{missing}` while the project lacks what it needs. |
+| `native-demo.dependencyAsync` | `{text}` | `{text, language}`, the text that the helper of `native-base` wrote. |
+| `native-demo.requirementCheckAsync` | `{}` | `{met, language}`, or fails with `unsupported` and `{missing}` while the project lacks what it needs. |
 | `native-demo.loaded` (event, retained) | `{language, platform}` | |
 | `native-demo.tick` (event) | `{count, thread, language}` | |
-| `native-demo.burst` (event, batched) | `{tick, index, language}` | |
+| `native-demo.burstAsync` (event, batched) | `{tick, index, language}` | |
 | `native-demo.burstDone` (event) | `{events, ticks, language}` | |
 | `native-demo.waitCancelled` (event) | `{token, language}` | |
 | `native-demo.bannerTapped` (event) | `{count, language}` | |
 | `native-demo.urlOpened` (event, retained) | `{url}` | |
 | `native-demo.lastError` (event, retained) | `{message, file, line, language}` | |
-| `native-demo.startCamera`, `native-demo.stopCamera` | `{facing}`, and `{}` | `{width, height, facing, language}`, and `null` |
-| `native-demo.takePhoto` | `{}` | `{jpeg, width, height, language}` with the bytes of `jpeg` |
-| `native-demo.startMicrophone`, `native-demo.stopMicrophone` | `{}` | `{sampleRate, channels, language}`, and `null` |
+| `native-demo.startCamera`, `native-demo.stopCameraAsync` | `{facing}`, and `{}` | `{width, height, facing, language}`, and `null` |
+| `native-demo.takePhotoAsync` | `{}` | `{jpeg, width, height, language}` with the bytes of `jpeg` |
+| `native-demo.startMicrophone`, `native-demo.stopMicrophoneAsync` | `{}` | `{sampleRate, channels, language}`, and `null` |
 | `native-demo.location` | `{}` | `{latitude, longitude, accuracy, language}` |
-| `native-demo.showMap`, `native-demo.removeMap` | `{anchor, latitude, longitude}`, and `{}` | `{anchor, latitude, longitude, drawnWith, language}`, and `null` |
-| `native-demo.share` | `{text, url}` | `{shared, language}` |
-| `native-demo.openApp` | `{kind}` | `{opened, language}` |
-| `native-demo.products` | `{}` | A list of `{id, title, description, price, currency, kind}` |
-| `native-demo.restorePurchases` | `{}` | A list of `{productId, transactionId}` |
-| `native-demo.currentUser`, `native-demo.signOut` | `{}` | The account or `null`, and `null` |
-| `native-demo.purchase` (screen) | `{productId}` | `{productId, transactionId, receipt, language}` |
+| `native-demo.showMapAsync`, `native-demo.removeMapAsync` | `{anchor, latitude, longitude}`, and `{}` | `{anchor, latitude, longitude, drawnWith, language}`, and `null` |
+| `native-demo.shareAsync` | `{text, url}` | `{shared, language}` |
+| `native-demo.openAppAsync` | `{kind}` | `{opened, language}` |
+| `native-demo.productsAsync` | `{}` | A list of `{id, title, description, price, currency, kind}` |
+| `native-demo.restorePurchasesAsync` | `{}` | A list of `{productId, transactionId}` |
+| `native-demo.currentUserAsync`, `native-demo.signOutAsync` | `{}` | The account or `null`, and `null` |
+| `native-demo.purchaseAsync` (screen) | `{productId}` | `{productId, transactionId, receipt, language}` |
 | `native-demo.interstitial` (screen) | `{placement}` | `{closed, language}` |
 | `native-demo.rewarded` (screen) | `{placement}` | `{rewarded, amount, currency, language}` |
-| `native-demo.signIn` (screen) | `{scopes}` | `{userId, name, email, token, language}` |
+| `native-demo.signInAsync` (screen) | `{scopes}` | `{userId, name, email, token, language}` |
 | `native-demo.cameraPermission`, `native-demo.microphonePermission`, `native-demo.locationPermission`, `native-demo.notificationsPermission` (screens of Android) | `{}` | `{capability, granted, language}`, or fails with `denied` once the person refused. |
 | `native-demo.microphoneLevel` (event) | `{level, language}` | |
 | `native-demo.purchaseUpdated` (event) | `{productId, transactionId, state, language}` | |

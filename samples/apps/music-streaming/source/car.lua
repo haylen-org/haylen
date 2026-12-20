@@ -38,7 +38,7 @@ function Car.start()
 
     musicCar.onBrowse(function(request)
         async.spawn(function()
-            musicCar.setItems(request.parent, Car.items(request.parent))
+            musicCar.setItemsAsync(request.parent, Car.items(request.parent))
         end)
     end)
     musicCar.onCommand(Car.command)
@@ -50,7 +50,7 @@ function Car.picture(name, document, scale)
     local picture = Car.pictures[name]
     if not picture then
         picture = async.promise(function()
-            local image, failure = document():rasterizeImage(scale):await()
+            local image, failure = document():rasterizeImageAsync(scale):await()
             if not image then
                 error(failure, 0)
             end
@@ -199,7 +199,7 @@ function Car.showNowPlaying()
         if Player.current() ~= track then
             return
         end
-        musicCar.setNowPlaying({
+        musicCar.setNowPlayingAsync({
             item = Player.queue == Car.queue and Car.parent .. '/' .. track.id or track.id,
             title = track.name,
             artist = track.artistName,

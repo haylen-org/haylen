@@ -12,7 +12,7 @@ local Benchmark = haylen.class('Benchmark', DemoTest)
 
 Benchmark.code = [[
 local started = datetime.now():millis()
-for i = 1, 200 do demo.echo(i):await() end
+for i = 1, 200 do demo.echoAsync(i):await() end
 print((datetime.now():millis() - started) / 200)]]
 
 Benchmark.roundTrips = 200
@@ -141,7 +141,7 @@ function Benchmark:roundTrip()
     self.results:set('roundTrip', 'waiting', name, 'Measuring.')
     local started = Benchmark.now()
     for index = 1, Benchmark.roundTrips do
-        local _, _, failure = demo.echo(index):await()
+        local _, _, failure = demo.echoAsync(index):await()
         if failure then
             self.results:failure('roundTrip', name, failure)
             return false
@@ -159,7 +159,7 @@ function Benchmark:throughput()
     local started = Benchmark.now()
     local calls = {}
     for index = 1, Benchmark.parallel do
-        calls[index] = demo.echo(index)
+        calls[index] = demo.echoAsync(index)
     end
     local _, message = async.all(calls):await()
     if message then
@@ -181,7 +181,7 @@ function Benchmark:callsPerFrame()
         local pending = {}
         local work = Benchmark.frameWork(Benchmark.frames, function()
             for index = 1, count do
-                pending[#pending + 1] = demo.echo(index)
+                pending[#pending + 1] = demo.echoAsync(index)
             end
         end)
         async.all(pending):await()
@@ -201,7 +201,7 @@ function Benchmark:eventsPerFrame()
     local parts = {string.format('no events %.2f ms', base)}
     for _, count in ipairs(Benchmark.events) do
         self.received = 0
-        local started, _, failure = demo.burst(count, 60):await()
+        local started, _, failure = demo.burstAsync(count, 60):await()
         if failure then
             self.results:failure('events', name, failure)
             return

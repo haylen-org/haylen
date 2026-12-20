@@ -549,7 +549,7 @@ local async = require('async')
 local graphics3d = require('haylen.graphics3d')
 
 async.spawn(function()
-    local shot = graphics3d.capture(world, camera, {width = 16384, height = 9216}):await()
+    local shot = graphics3d.captureAsync(world, camera, {width = 16384, height = 9216}):await()
     print(shot.tiles .. ' tiles')
     for _, change in ipairs(shot.changes) do
         print(change)
@@ -559,7 +559,7 @@ end)
 
 ### Panoramas
 
-A panorama draws every direction around a camera into one image, such as a photo of virtual reality, a frame of a 360 degree video or the six faces of an environment map. The function `graphics3d.capturePanorama(world, camera, options)` draws it over the next frames through captures of views that each see a part of every direction, and joins their images on the task pool. Its `layout` is `'equirectangular'`, the default, an image twice as wide as it is high whose rows run from straight up to straight down and whose middle column looks where the camera looks, turning right toward its right edge, as the photos and videos of virtual reality take it, or `'cube'`, the six faces side by side in the order positive x, negative x, positive y, negative y, positive z and negative z of the axes of the camera, with the rows of each face from the top. Its `size` is the height of the image in pixels, 1024 by default.
+A panorama draws every direction around a camera into one image, such as a photo of virtual reality, a frame of a 360 degree video or the six faces of an environment map. The function `graphics3d.capturePanoramaAsync(world, camera, options)` draws it over the next frames through captures of views that each see a part of every direction, and joins their images on the task pool. Its `layout` is `'equirectangular'`, the default, an image twice as wide as it is high whose rows run from straight up to straight down and whose middle column looks where the camera looks, turning right toward its right edge, as the photos and videos of virtual reality take it, or `'cube'`, the six faces side by side in the order positive x, negative x, positive y, negative y, positive z and negative z of the axes of the camera, with the rows of each face from the top. Its `size` is the height of the image in pixels, 1024 by default.
 
 One eye draws the six faces of a cube from the position of the camera. A camera with `stereo` draws a panorama for each eye, the left eye in the upper half and the right eye in the lower half, or the other way around with `swapEyes`, as the stereo photos and videos of virtual reality lay them out: each eye draws 24 slices around the horizon from its side of the middle of each slice, half the `eyeSeparation` away, so the depth holds all the way around, and both eyes share the faces straight up and down, into which the slices blend between 55 and 65 degrees above and below the horizon, where the depth fades out.
 
@@ -568,10 +568,10 @@ local async = require('async')
 local graphics3d = require('haylen.graphics3d')
 
 async.spawn(function()
-    local photo = graphics3d.capturePanorama(world, camera, {size = 2048}):await()
+    local photo = graphics3d.capturePanoramaAsync(world, camera, {size = 2048}):await()
     print(photo.image.width .. ' by ' .. photo.image.height)
     local eyes = graphics3d.newCamera({position = camera.position, stereo = {eyeSeparation = 0.064}})
-    local video = graphics3d.capturePanorama(world, eyes, {size = 1920}):await()
+    local video = graphics3d.capturePanoramaAsync(world, eyes, {size = 1920}):await()
     for _, change in ipairs(video.changes) do
         print(change)
     end

@@ -139,9 +139,9 @@ TEST_F(AssetsLuaTest, PreloadsGroupsWithProgress) {
         assets.defineGroup('level', {'data/level.json', {path = 'fonts/ui.ttf', options = {bakeSize = 24}}})
         progress = {}
         async.spawn(function()
-            local failures = assets.preload('world', function(fraction) progress[#progress + 1] = fraction end):await()
-            local levelFailures = assets.preload('level'):await()
-            local brokenFailures = assets.preload('broken'):await()
+            local failures = assets.preloadAsync('world', function(fraction) progress[#progress + 1] = fraction end):await()
+            local levelFailures = assets.preloadAsync('level'):await()
+            local brokenFailures = assets.preloadAsync('broken'):await()
             summary = #failures .. ' ' .. #levelFailures .. ' ' .. #brokenFailures
         end)
     )");
@@ -154,7 +154,7 @@ TEST_F(AssetsLuaTest, PreloadsGroupsWithProgress) {
 
     lua("assets.unloadGroup('world')");
     EXPECT_EQ(lua("return assets.groupLoaded('world') or assets.groupProgress('world') ~= 0"), "false");
-    EXPECT_NE(lua("assets.preload('unknown')").find("The asset group \"unknown\" is not defined."), std::string::npos);
+    EXPECT_NE(lua("assets.preloadAsync('unknown')").find("The asset group \"unknown\" is not defined."), std::string::npos);
     EXPECT_NE(lua("assets.unloadGroup('unknown')").find("The asset group \"unknown\" is not defined."), std::string::npos);
 }
 
@@ -168,7 +168,7 @@ TEST_F(AssetsLuaTest, EndsTheProgressFunctionOfAPreloadWithItsOwner) {
         do
             local level = {}
             tracker[level] = true
-            pending = assets.preload('world', function() calls = calls + 1 level.seen = true end, {owner = level})
+            pending = assets.preloadAsync('world', function() calls = calls + 1 level.seen = true end, {owner = level})
         end
         collectgarbage() collectgarbage()
         async.spawn(function() failures = pending:await() end)
@@ -177,9 +177,9 @@ TEST_F(AssetsLuaTest, EndsTheProgressFunctionOfAPreloadWithItsOwner) {
     ASSERT_TRUE(waitFor("failures ~= nil"));
     EXPECT_EQ(lua("return #failures .. ' ' .. calls .. ' ' .. tostring(next(tracker))"), "0 0 nil");
 
-    EXPECT_EQ(lua("return select(2, pcall(assets.preload, 'world', nil, {ownr = {}}))"), "Unknown option \"ownr\".");
-    EXPECT_NE(lua("assets.preload('world', 'progress')").find("bad argument #2 to 'preload' (function expected, got string)"), std::string::npos);
-    EXPECT_NE(lua("assets.preload('world', nil, {owner = 3})").find("An owner must be a table or a userdata, not number."), std::string::npos);
+    EXPECT_EQ(lua("return select(2, pcall(assets.preloadAsync, 'world', nil, {ownr = {}}))"), "Unknown option \"ownr\".");
+    EXPECT_NE(lua("assets.preloadAsync('world', 'progress')").find("bad argument #2 to 'preload' (function expected, got string)"), std::string::npos);
+    EXPECT_NE(lua("assets.preloadAsync('world', nil, {owner = 3})").find("An owner must be a table or a userdata, not number."), std::string::npos);
 }
 
 TEST_F(AssetsLuaTest, SettlesPreloadsOfAGroupThatUnloads) {
@@ -187,7 +187,7 @@ TEST_F(AssetsLuaTest, SettlesPreloadsOfAGroupThatUnloads) {
     lua(R"(
         assets.defineGroup('level', {'images/hero.png', 'data/level.json'})
         async.spawn(function()
-            failures = assets.preload('level'):await()
+            failures = assets.preloadAsync('level'):await()
         end)
         assets.unloadGroup('level')
     )");
@@ -230,7 +230,7 @@ TEST_F(AssetsLuaTest, SetsTheUploadBudgetAndCountsWaitingUploads) {
 }
 
 TEST_F(AssetsLuaTest, ReportsFailingProgressCallbacks) {
-    lua("assets.defineGroup('world', {'images/'}) assets.preload('world', function() error('progress failed') end)");
+    lua("assets.defineGroup('world', {'images/'}) assets.preloadAsync('world', function() error('progress failed') end)");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("progress failed"), std::string::npos);
 }

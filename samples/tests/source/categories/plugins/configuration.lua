@@ -10,7 +10,7 @@ local Configuration = haylen.class('Configuration', DemoTest)
 Configuration.code = [[
 local config = demo.config()
 print(config.greeting, config.tickInterval)
-local received = demo.nativeConfig():await()
+local received = demo.nativeConfigAsync():await()
 print(received.bannerColor)]]
 
 Configuration.parameters = {'greeting', 'bannerColor', 'tickInterval', 'urlScheme'}
@@ -61,7 +61,7 @@ end
 function Configuration:compareNative(config)
     local name = 'The native part receives the same values'
     self.results:set('native', 'waiting', name, 'Asking the native part.')
-    local received, _, failure = demo.nativeConfig():await()
+    local received, _, failure = demo.nativeConfigAsync():await()
     if failure then
         self.results:failure('native', name, failure)
         return

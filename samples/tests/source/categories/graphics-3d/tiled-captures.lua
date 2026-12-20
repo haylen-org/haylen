@@ -22,7 +22,7 @@ TiledCaptures.lanternHeight = 1.3
 TiledCaptures.lanternBox = m.box({-3.5, TiledCaptures.lanternHeight, -2.5}, {3.5, TiledCaptures.lanternHeight, 2.5})
 
 TiledCaptures.code = [[
-local shot = graphics3d.capture(world, camera, {width = 3840, height = 2160, tileSize = 0}):await()
+local shot = graphics3d.captureAsync(world, camera, {width = 3840, height = 2160, tileSize = 0}):await()
 print(shot.tiles .. ' tiles')
 for _, change in ipairs(shot.changes) do print(change) end
 local loupe = graphics.newTexture(shot.image:crop({x, y, width, height}))]]
@@ -90,7 +90,7 @@ function TiledCaptures:capture()
     local width, height = self:captureSize()
     self:status(string.format('Capturing %d by %d pixels', width, height))
     self:spawn(function()
-        local shot, failure = graphics3d.capture(self:renderWorld(), self:eye(), {width = width, height = height, tileSize = self.tileSize, owner = self}):await()
+        local shot, failure = graphics3d.captureAsync(self:renderWorld(), self:eye(), {width = width, height = height, tileSize = self.tileSize, owner = self}):await()
         self.capturing = false
         if not shot then
             self:status('The capture failed: ' .. failure)
@@ -178,7 +178,7 @@ function TiledCaptures:showCode()
     local width, height = self:captureSize()
     local area = self.loupeArea or {x = 0, y = 0, width = 0, height = 0}
     local lines = {
-        string.format('local shot = graphics3d.capture(world, camera, {width = %d, height = %d, tileSize = %d}):await()', width, height, self.tileSize),
+        string.format('local shot = graphics3d.captureAsync(world, camera, {width = %d, height = %d, tileSize = %d}):await()', width, height, self.tileSize),
         "print(shot.tiles .. ' tiles')",
         'for _, change in ipairs(shot.changes) do print(change) end',
         string.format('local loupe = graphics.newTexture(shot.image:crop({%d, %d, %d, %d}))', area.x, area.y, area.width, area.height),

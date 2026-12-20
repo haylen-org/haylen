@@ -94,7 +94,7 @@ TEST_F(DisplayLuaTest, AsksForEveryScreen) {
         answers = {}
         function ask()
             async.spawn(function()
-                local _, message, failure = display.requestEveryScreen():await()
+                local _, message, failure = display.requestEveryScreenAsync():await()
                 answers[#answers + 1] = failure and (failure.code .. ': ' .. message) or (#display.list() .. ' ' .. tostring(display.unlisted()))
             end)
         end
@@ -152,23 +152,23 @@ TEST_F(DisplayLuaTest, GoesFullscreenOnAChosenDisplayInAChosenMode) {
     fixture.runLua("display = require('haylen.display') window = require('haylen.window')");
 
     // The window covers the display it goes fullscreen on, and a mode of the display makes the fullscreen exclusive, at the highest rate of its size when it names none.
-    fixture.runLua("window.setFullscreen(true, {display = 'side-id', mode = display.list()[2].modes[2]})");
+    fixture.runLua("window.setFullscreenAsync(true, {display = 'side-id', mode = display.list()[2].modes[2]})");
     EXPECT_TRUE(fixture.device().isFullscreen());
     EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{1920.0F, 0.0F, 1280.0F, 1024.0F}));
     EXPECT_EQ(fixture.device().getFullscreenTarget().display, "side-id");
     ASSERT_TRUE(fixture.device().getFullscreenTarget().mode.has_value());
     EXPECT_EQ(fixture.device().getFullscreenTarget().mode->refreshRate, 75.0F);
-    fixture.runLua("window.setFullscreen(true, {mode = {width = 3840, height = 2160}, display = 'main-id'})");
+    fixture.runLua("window.setFullscreenAsync(true, {mode = {width = 3840, height = 2160}, display = 'main-id'})");
     EXPECT_EQ(fixture.device().getFullscreenTarget().mode->refreshRate, 120.0F);
-    fixture.runLua("window.setFullscreen(false)");
+    fixture.runLua("window.setFullscreenAsync(false)");
     EXPECT_FALSE(fixture.device().isFullscreen());
     EXPECT_FALSE(fixture.device().getFullscreenTarget().mode.has_value());
 
-    EXPECT_NE(fixture.lua("window.setFullscreen(true, {display = 'gone'})").find("There is no display \"gone\" to go fullscreen on."), std::string::npos);
-    EXPECT_NE(fixture.lua("window.setFullscreen(true, {display = 'side-id', mode = {width = 800, height = 600, refreshRate = 60}})").find("The display \"side-id\" has no mode of 800 by 600 pixels at 60 frames per second."), std::string::npos);
-    EXPECT_NE(fixture.lua("window.setFullscreen(true, {mode = {width = 0, height = 600}})").find("A fullscreen mode needs a positive \"width\" and \"height\" in pixels."), std::string::npos);
-    EXPECT_NE(fixture.lua("window.setFullscreen(true, {screen = 1})").find("Unknown option \"screen\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("window.setFullscreen(false, {display = 'main-id'})").find("options only go with true"), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setFullscreenAsync(true, {display = 'gone'})").find("There is no display \"gone\" to go fullscreen on."), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setFullscreenAsync(true, {display = 'side-id', mode = {width = 800, height = 600, refreshRate = 60}})").find("The display \"side-id\" has no mode of 800 by 600 pixels at 60 frames per second."), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setFullscreenAsync(true, {mode = {width = 0, height = 600}})").find("A fullscreen mode needs a positive \"width\" and \"height\" in pixels."), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setFullscreenAsync(true, {screen = 1})").find("Unknown option \"screen\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setFullscreenAsync(false, {display = 'main-id'})").find("options only go with true"), std::string::npos);
 }
 
 // A window that a window system moves and sizes onto its display a moment after it opened, such as a fullscreen window of Wayland, draws the color of the output meanwhile, which Wayland needs before it places the window, and the output announces itself once the window got there, with its size and scale on that display.
