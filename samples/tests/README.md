@@ -305,7 +305,7 @@ The 2D camera following, framing, shaking, turning and splitting the view, with 
 | `CAM-012` | Pixel snap | Pixel art with and without snapping the view to whole pixels. |  |
 | `CAM-013` | Screen to world | Picking the props of a clearing under the pointer in a zoomed and rotated view. |  |
 | `CAM-014` | Debug drawing | The view, the limits and the drag box drawn from a zoomed-out camera. |  |
-| `CAM-015` | Zones and rails | A camera rig that takes the limits, zoom and offset of the zone the walker is in, and follows along a rail. |  |
+| `CAM-015` | Zones and rails | A camera rig that takes the limits, zoom and offset of the zone the walker is in, and a toggle that picks a rig that follows along a rail instead. |  |
 | `CAM-016` | Pixel canvas | A low-resolution canvas scaled up that scrolls in whole pixels or smoothly by the part of a pixel. |  |
 
 #### Text and fonts (TXT)

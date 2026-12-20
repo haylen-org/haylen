@@ -782,7 +782,7 @@ print(camera.x, camera.y)
 
 ### camera:zoomAt(factor, x, y)
 
-Multiplies the zoom by `factor`, within the zoom limits, and keeps the world point under the screen point `x`, `y` in place. This is how the mouse wheel and pinch gestures zoom toward the pointer. A factor that is not a number raises `The camera zoom must be a number.`.
+Multiplies the zoom by `factor`, within the zoom limits, and keeps the world point under the screen point `x`, `y` in place. This is how the mouse wheel and pinch gestures zoom toward the pointer. It changes only the zoom and the position of the camera, so a camera rig that follows a target keeps that target and moves the view back to it at its next update. A factor that is not a number raises `The camera zoom must be a number.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
