@@ -19,8 +19,8 @@ namespace haylen::lua {
 class ObjectEvents final {
   public:
     // Takes the name of the object in messages, such as `3D physics world`, and the enum of its events, whose values run from 0 and which Lua names by the names of the enum.
-    template <typename Event> ObjectEvents(std::string_view object, std::type_identity<Event>) : type(object), events(core::EnumNames<Event>::kNames.size()) {
-        for (const auto& [name, value] : core::EnumNames<Event>::kNames) {
+    template <typename Event> ObjectEvents(std::string_view object, std::type_identity<Event>) : type(object), events(haylen::core::EnumNames<Event>::kNames.size()) {
+        for (const auto& [name, value] : haylen::core::EnumNames<Event>::kNames) {
             Entry& entry = events.at(static_cast<std::size_t>(value));
             entry.name = name;
             entry.signal = std::make_unique<Signal>();
