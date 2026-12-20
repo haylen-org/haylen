@@ -25,6 +25,7 @@ add_custom_command(OUTPUT "${lua_framework_library}"
   VERBATIM
 )
 add_custom_target(haylen-framework ALL DEPENDS "${framework_library}" "${lua_framework_library}")
+add_dependencies(haylen-framework haylen-shaders)
 
 # The settings that the Apple projects of apps take from the SDK: the system frameworks of every Apple platform by the names of the SDK, and the preprocessor definitions and compile options that sources compile with against the headers of the engine, as `haylen::engine` gives them to CMake projects.
 set(settings_json "{}")

@@ -158,7 +158,7 @@ foreach(part engine runtime lua)
   )
 endforeach()
 add_custom_target(haylen-sdk ALL DEPENDS "${engine_library}" "${runtime_library}" "${lua_library}")
-add_dependencies(haylen-sdk haylen-player)
+add_dependencies(haylen-sdk haylen-player haylen-shaders)
 
 # The package config receives what the engine target carries for its users, and names the ImGui configuration itself by its path in the include folder, whose quotes the list of definitions cannot carry.
 set(HAYLEN_SDK_DEPENDENCIES "")
