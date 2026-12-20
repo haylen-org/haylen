@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -20,6 +21,7 @@
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/VectorImage.hpp"
+#include "haylen/graphics/VideoFile.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::plugins {
@@ -40,6 +42,7 @@ void GraphicsPlugin::start(core::Engine& engine) {
     addColorLuts(assets, device);
     addShaders(assets, device);
     addVectorImages(assets);
+    addVideos(assets);
 }
 
 void GraphicsPlugin::stop(core::Engine&) {
@@ -163,6 +166,21 @@ graphics::Texture GraphicsPlugin::makeColorLutTexture(graphics::Device& device, 
     const int side = lut.getSize();
     const graphics::Device::TextureData data{.type = gpu::Device::TextureType::Volume, .width = side, .height = side, .depth = side, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = levels};
     return device.createTexture(data, {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+}
+
+// A video file plays as it streams from the package, so its asset only brings the file onto the device and keeps it there while a video holds it. A change of the file keeps the asset, and the video plugin opens the videos of the file again.
+void GraphicsPlugin::addVideos(assets::Manager& assets) {
+    // clang-format off
+    assets.addType<std::shared_ptr<graphics::VideoFile>, std::string, graphics::VideoFile>({
+        .name = "video",
+        .extensions = {".mp4", ".m4v", ".mov", ".webm"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) { return request.path; },
+        .finalize = [](std::string path, const assets::Manager::Request&) { return std::make_shared<graphics::VideoFile>(std::move(path)); },
+        .streams = [](const core::Json&) { return true; },
+        .reload = [](const std::shared_ptr<graphics::VideoFile>&, assets::Manager::Request&) {},
+    }, getLifetime());
+    // clang-format on
 }
 
 } // namespace haylen::plugins

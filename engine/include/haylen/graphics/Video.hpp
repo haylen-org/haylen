@@ -13,6 +13,7 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/VideoFile.hpp"
 #include "haylen/platform/VideoDecoderClient.hpp"
 
 namespace haylen::core {
@@ -65,8 +66,14 @@ class Video final {
     Video(const Video&) = delete;
     Video& operator=(const Video&) = delete;
 
-    // Opens the decoder on a worker of the I/O pool, once.
-    void load(Opener opener);
+    // Opens the decoder of the file on a worker of the I/O pool, once, and holds the file while the video lives.
+    void load(std::shared_ptr<VideoFile> file, Opener opener);
+
+    // Fails a video whose file never loaded, such as a file that did not reach the device, with the reason.
+    void refuse(std::string reason);
+
+    // Opens the file again with a new decoder at the time the video shows, playing or paused as it was, such as after the file changed in development. A video that failed tries again, and a video that closed or holds no file stays as it is.
+    void reopen(Opener opener);
 
     // Stops the sound and the decoding for good, such as when the owner of the video ends, and a video that closed refuses to play or seek.
     void close();
@@ -132,6 +139,11 @@ class Video final {
         return processMode;
     }
 
+    // The file the video plays, which is empty until its asset loaded.
+    [[nodiscard]] const std::shared_ptr<VideoFile>& getFile() const noexcept {
+        return file;
+    }
+
     // How many frames the texture showed since the video opened.
     [[nodiscard]] std::uint64_t getFrameCount() const noexcept {
         return frameCount;
@@ -165,6 +177,7 @@ class Video final {
     static bool readAudio(const platform::VideoDecoderClient& decoder, std::vector<float>& samples, double until);
     static void pushSound(Shared& shared);
 
+    void open(Opener opener);
     void checkOpen() const;
     void finishOpening(std::string failure);
     void fail();
@@ -179,6 +192,7 @@ class Video final {
     Device& device;
     audio::Mixer& mixer;
     std::shared_ptr<Shared> shared;
+    std::shared_ptr<VideoFile> file;
     std::shared_ptr<ExternalTexture> picture;
     core::ScopedConnection pictureEntry;
     std::string bus;
@@ -196,6 +210,9 @@ class Video final {
     bool atEnd = false;
     bool closed = false;
     bool unsupported = false;
+
+    // Whether the video announced that it is ready, which a video that opens its file again does not do twice.
+    bool announced = false;
     bool controlledPlaying = false;
     float controlledRate = 0.0F;
 };

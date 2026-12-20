@@ -4,10 +4,12 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
 
+#include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
@@ -35,6 +37,10 @@ class VideoTest : public ::testing::Test {
             }
 
             EXPECT_EQ(file->getSize(), 16U);
+            {
+                const std::scoped_lock lock(log->mutex);
+                ++log->opened;
+            }
             return std::make_unique<test::FakeVideoDecoder>(settings, log);
         });
         // clang-format on
@@ -224,7 +230,7 @@ TEST_F(VideoTest, ReportsFilesThatFailAndPlatformsWithoutADecoder) {
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return broken.state") == "failed"; }));
     EXPECT_EQ(fixture.lua("return table.concat(events, ' ')"), "failed: The file is no video this platform decodes.");
     EXPECT_EQ(fixture.lua("return broken.error"), "The file is no video this platform decodes.");
-    EXPECT_NE(fixture.lua("video.load('videos/missing.mp4')").find("The video \"videos/missing.mp4\" does not exist."), std::string::npos);
+    EXPECT_NE(fixture.lua("video.load('videos/missing.mp4')").find("content/videos/missing.mp4\" was not found."), std::string::npos);
     EXPECT_NE(fixture.lua("video.load('videos/intro.mp4', {speed = 2})").find("Unknown option \"speed\"."), std::string::npos);
     EXPECT_NE(fixture.lua("broken:on('paused', function() end)").find("Unknown video event \"paused\"."), std::string::npos);
 
@@ -260,7 +266,7 @@ TEST_F(VideoTest, SeeksWhileItLoadsAndStopsOnceClosed) {
     EXPECT_EQ(fixture.lua("return intro.time"), "0.0");
 
     haylen::plugins::VideoPlugin& plugin = fixture.engine().getService<haylen::plugins::VideoPlugin>();
-    const std::shared_ptr<haylen::graphics::Video> closed = plugin.create(fixture.engine(), "videos/intro.mp4", {});
+    const std::shared_ptr<haylen::graphics::Video> closed = plugin.create(fixture.engine(), std::string_view("videos/intro.mp4"), {});
     int readies = 0;
     const haylen::core::Connection connection = closed->ready.connect([&readies] { ++readies; });
     closed->close();
@@ -269,6 +275,51 @@ TEST_F(VideoTest, SeeksWhileItLoadsAndStopsOnceClosed) {
     EXPECT_EQ(readies, 0);
     EXPECT_EQ(closed->getWidth(), 0);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A file that changes opens its videos again at the time they show, playing or paused as they were, without announcing again that they are ready.
+TEST_F(VideoTest, OpensItsVideosAgainWhereTheyWereOnceTheFileChanges) {
+    loadIntro("{autoplay = true}");
+    fixture.runLua("paused = video.load('videos/intro.mp4') paused.time = 0.5");
+    playUntil(0.2);
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return paused.state") == "ready"; }));
+    const double played = std::stod(fixture.lua("return intro.time"));
+    {
+        const std::scoped_lock lock(log->mutex);
+        EXPECT_EQ(log->opened, 2);
+    }
+
+    const haylen::assets::Manager::Reload reloaded = fixture.engine().getAssets().reload("videos/intro.mp4");
+    EXPECT_EQ(reloaded.inPlace, 1U);
+    ASSERT_TRUE(fixture.frameUntil([this] {
+        const std::scoped_lock lock(log->mutex);
+        return log->opened == 4;
+    }));
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return intro.state .. ' ' .. paused.state") == "ready ready"; }));
+    EXPECT_GE(std::stod(fixture.lua("return intro.time")), played);
+    EXPECT_EQ(fixture.lua("return tostring(intro.playing) .. ' ' .. tostring(paused.playing) .. ' ' .. paused.time"), "true false 0.5");
+    EXPECT_EQ(fixture.lua("return table.concat(events, ' ') .. ' ' .. paused.file.path .. ' ' .. tostring(intro.file == paused.file)"), "ready videos/intro.mp4 true");
+    playUntil(played + 0.1);
+}
+
+// A video of a file that another load handed out opens that file, and an asynchronous load of a file that is missing fails the video with the reason of the asset.
+TEST_F(VideoTest, PlaysTheFileOfAnAssetAndFailsAFileThatDoesNotLoad) {
+    // clang-format off
+    fixture.runLua(R"(
+        assets = require('haylen.assets')
+        async = require('async')
+        file = assets.load('videos/intro.mp4')
+        clip = video.load(file)
+        async.spawn(function()
+            local loaded, failure = video.loadAsync('videos/missing.mp4'):await()
+            events[#events + 1] = tostring(loaded) .. ' ' .. failure
+        end)
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return file.path .. ' ' .. tostring(clip.file == file)"), "videos/intro.mp4 true");
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return clip.state .. ' ' .. #events") == "ready 1"; }));
+    EXPECT_NE(fixture.lua("return events[1]").find("nil The package file"), std::string::npos);
+    EXPECT_NE(fixture.lua("return events[1]").find("content/videos/missing.mp4\" was not found."), std::string::npos);
 }
 
 TEST_F(VideoTest, ResolvesAnAsynchronousLoadOnceReadyAndEndsWithItsOwner) {

@@ -86,8 +86,44 @@ void Video::close() {
     shared->busy = true;
 }
 
+void Video::load(std::shared_ptr<VideoFile> source, Opener opener) {
+    file = std::move(source);
+    open(std::move(opener));
+}
+
+void Video::refuse(std::string reason) {
+    if (closed) {
+        return;
+    }
+
+    error = std::move(reason);
+    fail();
+}
+
+// The decoder of the old file and the work of its workers go with the old shared state, so nothing of the old file reaches the video once it opens again.
+void Video::reopen(Opener opener) {
+    if (closed || !file) {
+        return;
+    }
+
+    stopSound();
+    {
+        const std::scoped_lock lock(shared->mutex);
+        ++shared->generation;
+        shared->busy = true;
+    }
+    shared = std::make_shared<Shared>();
+    state = State::Loading;
+    error.clear();
+    unsupported = false;
+    atEnd = false;
+    controlledPlaying = false;
+    controlledRate = 0.0F;
+    open(std::move(opener));
+}
+
 // The worker hands the decoder over through the shared state, which the frame thread reads at its next update, so a video that goes away first leaves the decoder to the worker.
-void Video::load(Opener opener) {
+void Video::open(Opener opener) {
     // clang-format off
     jobs.schedule([target = std::weak_ptr<Shared>(shared), opener = std::move(opener)] {
         platform::VideoDecoderClient decoder;
@@ -367,8 +403,13 @@ void Video::finishOpening(std::string failure) {
         return;
     }
 
-    ExternalTexture::Frame clear{.pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(std::max(info.width, 1)) * static_cast<std::size_t>(std::max(info.height, 1)) * 4U, 0), .width = std::max(info.width, 1), .height = std::max(info.height, 1)};
-    picture->push(clear);
+    // A video that opens its file again keeps showing its last frame until the frame of its time arrives, unless the size changed.
+    const int width = std::max(info.width, 1);
+    const int height = std::max(info.height, 1);
+    if (!announced || picture->getWidth() != width || picture->getHeight() != height) {
+        ExternalTexture::Frame clear{.pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4U, 0), .width = width, .height = height};
+        picture->push(clear);
+    }
 
     state = State::Ready;
 
@@ -380,7 +421,10 @@ void Video::finishOpening(std::string failure) {
         restartSound();
     }
 
-    ready.emit();
+    if (!announced) {
+        announced = true;
+        ready.emit();
+    }
 
     if (!info.clocked) {
         schedule();
