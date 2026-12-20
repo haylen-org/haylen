@@ -10,6 +10,7 @@
 
 #include "haylen/2d/tiled/Map.hpp"
 #include "haylen/core/Json.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::test {
 
