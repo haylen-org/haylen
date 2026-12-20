@@ -449,7 +449,7 @@ haylen engine commits origin/main..HEAD
 haylen engine commits --install-hook
 ```
 
-Checks that the commit messages of a range follow the rule of the repository, one short lowercase sentence after a type prefix with no body and no trailer, such as the commits of a branch before it lands. The `format` job of [continuous integration](testing.md#continuous-integration) runs it on the commits that every push and pull request brings. The option `--install-hook` installs the hook `commit-msg` into the checkout once, on request, so git checks each new message before it records the commit. Every worktree of the checkout shares the hook, so install it once every branch of the checkout has the command. A different hook of that name stays as it is, with a warning. Every option is in the [command reference](../reference/commands.md#engine-commits).
+Checks that the commit messages of a range follow the rule of the repository, one short lowercase sentence after a type prefix with no body and no trailer, such as the commits of a branch before it lands. The `format` job of [continuous integration](testing.md#continuous-integration) runs it on the commits that every push to `main` and every pull request brings. The option `--install-hook` installs the hook `commit-msg` into the checkout once, on request, so git checks each new message before it records the commit. Every worktree of the checkout shares the hook, so install it once every branch of the checkout has the command. A different hook of that name stays as it is, with a warning. Every option is in the [command reference](../reference/commands.md#engine-commits).
 
 ### engine build
 
