@@ -262,9 +262,9 @@ The loader names the list as `Module.haylen.pluginList`, and the page side of th
 
 The [`native`](../reference/plugin-json.md#native-libraries) of `plugin.json` joins the native libraries of the plugin to those of the app, so the backend builds and places each one like an entry of the `native` section of `haylen.json`, as the [native code guide](native.md#packaging-libraries-with-an-app) describes, on the platforms of the library.
 
-#### Engine parts
+#### The engine part
 
-The [`engine` part](../reference/plugin-json.md#parts) of a plugin is a plugin of the [plugin contract](../core/plugins.md), which every app of the plugin links in on every platform and lists in `HaylenAppPlugins.cpp`, and which the desktop player loads as a library, as [engine parts](../tools/distribution.md#engine-parts) describe.
+Every app of the plugin links its [engine part](#engine-parts) in on every platform and lists it in `HaylenAppPlugins.cpp`, and the desktop player loads it as a library, as the [engine parts of the generated projects](../tools/distribution.md#engine-parts) describe.
 
 #### C++ apps
 
@@ -1694,7 +1694,7 @@ The plugin object lives as long as the process, since the engine may call its ha
 
 ## Engine parts
 
-A plugin may also bring a plugin of the engine, a plugin of the [plugin contract](../core/plugins.md) with its entry `haylen_plugin_<id>` of C linkage, which adds or replaces services, hooks stages of the frame and registers types like any plugin of the engine. It is the `engine` part of its `plugin.json`, `{"cmake": "engine", "entry": "haylen_plugin_<id>"}`, a CMake project in the folder `engine/` of the plugin. Every engine of the app adds it after the built-ins, so the `engine` section of `haylen.json` removes it or chooses its services like any plugin. Every app links it in statically through the `core::AppPlugins` that the `HaylenAppPlugins.cpp` of its generated project defines, and the desktop player and `haylen-headless` load it as a shared library from the list that `--plugins` names, as [the plugins of the app](../core/plugins.md#plugins-of-the-app) describe. The entry carries `HAYLEN_PLUGIN_EXPORT` of the contract, so the shared library exports it whichever symbols its build hides.
+A plugin may also bring a plugin of the engine, a plugin of the [plugin contract](../core/plugins.md) with its entry `haylen_plugin_<id>` of C linkage, which adds or replaces services, hooks stages of the frame and registers types like any plugin of the engine. It is the [`engine` part](../reference/plugin-json.md#parts) of its `plugin.json`, `{"cmake": "engine", "entry": "haylen_plugin_<id>"}`, a CMake project in the folder `engine/` of the plugin. Every engine of the app adds it after the built-ins, so the `engine` section of `haylen.json` removes it or chooses its services like any plugin. Every app links it in statically through the `core::AppPlugins` that the `HaylenAppPlugins.cpp` of its generated project defines, and the desktop player and `haylen-headless` load it as a shared library from the list that `--plugins` names, which [`haylen app run`](../reference/commands.md#app-run) writes, as [the plugins of the app](../core/plugins.md#plugins-of-the-app) describe. The entry carries `HAYLEN_PLUGIN_EXPORT` of the contract, so the shared library exports it whichever symbols its build hides.
 
 ```c
 // plugins/my-plugin/engine/MyPluginEngine.c
