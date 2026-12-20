@@ -347,7 +347,7 @@ haylen_enable_warnings(haylen-lua)
 haylen_enable_coverage(haylen-lua)
 
 # The Lua player is the app of every Lua app: the object that defines `core::Application::create` with the app of Lua and `core::Application::configureProcess`. Lua apps link it next to the runtime, while C++ apps define the function in their own sources, so every app holds exactly one.
-add_library(haylen-player OBJECT src/player/LuaPlayer.cpp)
+add_library(haylen-player OBJECT src/player/ApplicationFactory.cpp)
 add_library(haylen::player ALIAS haylen-player)
 target_link_libraries(haylen-player PUBLIC haylen-lua)
 haylen_enable_warnings(haylen-player)
