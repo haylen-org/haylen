@@ -5,22 +5,30 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "content/HttpTransport.hpp"
 #include "content/UpdateScreen.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/LoadState.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/ContentManager.hpp"
+#include "haylen/content/Transport.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/StartHolds.hpp"
@@ -36,7 +44,65 @@
 
 namespace haylen::lua::content {
 
-class ContentManagerTest : public test::ContentAppFixture {};
+class ContentManagerTest : public test::ContentAppFixture {
+  protected:
+    // A plugin of the process that gives the content a transport, which counts the requests that it hands to a transport over HTTP.
+    class TransportPlugin final : public haylen::core::Plugin {
+      public:
+        class Counting final : public haylen::content::Transport {
+          public:
+            Counting(varn::runtime::Scheduler& scheduler, int& count) : http(scheduler), fetches(count) {}
+
+            std::shared_ptr<Transfer> fetch(Request request, Callbacks callbacks, haylen::core::Lifetime owner) override {
+                ++fetches;
+                return http.fetch(std::move(request), std::move(callbacks), std::move(owner));
+            }
+
+          private:
+            haylen::content::HttpTransport http;
+            int& fetches;
+        };
+
+        explicit TransportPlugin(bool endsOwner) : ownerEnds(endsOwner) {}
+
+        void define(haylen::core::PluginDefinition& definition) override {
+            definition.setId("tests.transport");
+            definition.setScope(haylen::core::PluginDefinition::Scope::Process);
+        }
+
+        void start(haylen::core::Engine& engine) override {
+            transport = std::make_shared<Counting>(engine.getJobs().getScheduler(), fetches);
+            engine.getContent().setTransport(transport, transportOwner.getLifetime());
+            if (ownerEnds) {
+                transportOwner.end();
+            }
+        }
+
+        void stop(haylen::core::Engine&) override {
+            transport.reset();
+        }
+
+        int fetches = 0;
+
+      private:
+        bool ownerEnds;
+        haylen::core::LifetimeSource transportOwner;
+        std::shared_ptr<Counting> transport;
+    };
+
+    // Starts the process with a plugin that gives the content a transport, whose owner ends right after it gave it when `endsOwner` is true.
+    void giveTransport(bool endsOwner) {
+        // clang-format off
+        host.launchProcess([this, endsOwner](haylen::core::PluginSet& process) {
+            auto plugin = std::make_unique<TransportPlugin>(endsOwner);
+            transportPlugin = plugin.get();
+            process.add(std::move(plugin));
+        });
+        // clang-format on
+    }
+
+    TransportPlugin* transportPlugin = nullptr;
+};
 
 TEST_F(ContentManagerTest, StartsAtOnceWhenTheRequiredContentShipsWithTheApp) {
     run(ship());
@@ -56,6 +122,32 @@ TEST_F(ContentManagerTest, HoldsTheStartUntilTheRequiredContentDownloads) {
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
     EXPECT_FALSE(engine->getContent().isHoldingStart());
     EXPECT_EQ(engine->getAssets().text("data/config.json"), R"({"level": 1})");
+}
+
+TEST_F(ContentManagerTest, DownloadsThroughTheTransportThatAPluginGives) {
+    giveTransport(false);
+    run(shipWithoutContent());
+
+    ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
+    ASSERT_NE(transportPlugin, nullptr);
+    EXPECT_GT(transportPlugin->fetches, 0);
+    EXPECT_EQ(engine->getAssets().text("data/config.json"), R"({"level": 1})");
+}
+
+TEST_F(ContentManagerTest, DownloadsOverHttpWhenTheOwnerOfTheGivenTransportEndedBeforeTheStart) {
+    giveTransport(true);
+    run(shipWithoutContent());
+
+    ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
+    ASSERT_NE(transportPlugin, nullptr);
+    EXPECT_EQ(transportPlugin->fetches, 0);
+}
+
+TEST_F(ContentManagerTest, RefusesATransportOnceTheContentStarted) {
+    run(ship());
+
+    auto transport = std::make_shared<haylen::content::HttpTransport>(engine->getJobs().getScheduler());
+    EXPECT_THROW(engine->getContent().setTransport(transport, {}), std::logic_error);
 }
 
 TEST_F(ContentManagerTest, ShowsWhyTheRequiredContentCannotDownloadAndTriesAgain) {

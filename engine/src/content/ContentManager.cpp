@@ -28,15 +28,7 @@ std::string_view ContentManager::getStatusName(Status value) noexcept {
     return core::EnumNames<Status>::name(value);
 }
 
-ContentManager::ContentManager(core::Engine& owner, std::shared_ptr<io::Package> appPackage, const core::AppConfig& config) : engine(owner), release(std::dynamic_pointer_cast<ReleasePackage>(std::move(appPackage))), settings(config.content) {
-    if (!release || !release->getStore()) {
-        return;
-    }
-
-    transport = std::make_unique<HttpTransport>(engine.getJobs().getScheduler());
-    downloader = std::make_unique<Downloader>(engine.getJobs(), *transport, release->getStore());
-    updater = std::make_unique<Updater>(release, engine.getJobs(), *transport, *downloader, settings);
-}
+ContentManager::ContentManager(core::Engine& owner, std::shared_ptr<io::Package> appPackage, const core::AppConfig& config) : engine(owner), release(std::dynamic_pointer_cast<ReleasePackage>(std::move(appPackage))), settings(config.content) {}
 
 void ContentManager::registerEvents(core::TypeRegistry& types) {
     types.add<ContentUpdateAvailable>();
@@ -126,11 +118,30 @@ void ContentManager::fail(const Error& failure) {
     error = failure;
 }
 
+void ContentManager::setTransport(std::shared_ptr<Transport> value, core::Lifetime owner) {
+    if (started) {
+        throw std::logic_error("The transport of the content changes only before the content starts. Set it in the start of a plugin of the process, which starts before the plugins of the engine.");
+    }
+
+    givenTransport = std::move(value);
+    transportOwner = std::move(owner);
+}
+
 void ContentManager::start() {
+    started = true;
+
     // Development plays the folder of the app, which holds the group manifest of the rules.
     if (!release) {
         settings.expandGroups(engine.getPackage());
         return;
+    }
+
+    // A release with a store downloads through the transport that a plugin gave while its owner lives, and through HTTP otherwise.
+    if (release->getStore()) {
+        const bool given = givenTransport && !transportOwner.isEnded();
+        transport = given ? givenTransport : std::make_shared<HttpTransport>(engine.getJobs().getScheduler());
+        downloader = std::make_unique<Downloader>(engine.getJobs(), *transport, release->getStore());
+        updater = std::make_unique<Updater>(release, engine.getJobs(), *transport, *downloader, settings);
     }
 
     // The app hears of a fall back once it runs, so the listeners that its main module adds receive it.

@@ -16,6 +16,7 @@
 
 #include "haylen/content/Error.hpp"
 #include "haylen/content/PackSource.hpp"
+#include "haylen/content/Transport.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -37,7 +38,6 @@ class Package;
 namespace haylen::content {
 
 class Downloader;
-class HttpTransport;
 class ReleasePackage;
 class ShardReference;
 class Updater;
@@ -181,6 +181,9 @@ class ContentManager final {
     // Reads the shards of a pack from a folder where a store installed them while the app runs, such as an asset pack that a store delivered on demand, so its assets load from then on. In development the folder of the app holds every pack, so it does nothing. Throws `std::runtime_error` for a path that is no folder.
     void addPackFolder(const std::filesystem::path& folder);
 
+    // Makes the content download through the transport, such as one that a plugin brings for a network of its platform, from the start of the manager to its end. The transport of the engine, over HTTP, serves when no transport was given or the owner of the given one ended before the start. Throws `std::logic_error` once the manager started, so a plugin of the process scope calls it from its `start` of the engine, which runs before the plugins of the engine start.
+    void setTransport(std::shared_ptr<Transport> value, core::Lifetime owner);
+
     // Adds a source of packs, which the manager asks after the sources before it for a pack that an asset needs, before the content server, and returns the connection that removes it. A source whose owner ended leaves the next time a pack is wanted. A source that the connection or its owner removes while it delivers counts as one that does not deliver the pack.
     core::Connection addPackSource(std::shared_ptr<PackSource> source, core::Lifetime owner = {});
 
@@ -291,7 +294,9 @@ class ContentManager final {
     core::Engine& engine;
     std::shared_ptr<ReleasePackage> release;
     core::AppConfig::Content settings;
-    std::unique_ptr<HttpTransport> transport;
+    std::shared_ptr<Transport> givenTransport;
+    core::Lifetime transportOwner;
+    std::shared_ptr<Transport> transport;
     std::unique_ptr<Downloader> downloader;
     std::unique_ptr<Updater> updater;
     std::unique_ptr<UpdateOffer> offer;
@@ -306,6 +311,7 @@ class ContentManager final {
     Status status = Status::Idle;
     std::optional<Error> error;
     Progress progress;
+    bool started = false;
     bool holdingStart = false;
     bool installed = false;
     bool inBackground = false;
