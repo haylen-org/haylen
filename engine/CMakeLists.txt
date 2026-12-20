@@ -718,6 +718,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Triangulator.cpp
   src/math/WeightedChoice.cpp
   src/net/HttpClient.cpp
+  src/net/Socket.cpp
   src/net/SocketLink.cpp
   src/net/WebSocket.cpp
   src/net/WebSocketProtocol.cpp

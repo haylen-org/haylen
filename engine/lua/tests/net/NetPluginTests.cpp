@@ -1,19 +1,38 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/net/Socket.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/plugins/NetPlugin.hpp"
 #include "net/WebSocketFixture.hpp"
 #include "support/AllocationTracker.hpp"
+#include "support/LoopbackServer.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::net {
 
-class NetPluginTest : public haylen::net::WebSocketFixture {};
+class NetPluginTest : public haylen::net::WebSocketFixture {
+  protected:
+    // Echoes what a TCP client sends until the client ends its side, then hangs up.
+    static void echo(test::LoopbackPeer& peer) {
+        while (const std::optional<std::string> bytes = peer.read()) {
+            if (!peer.write(*bytes)) {
+                return;
+            }
+        }
+    }
+
+    [[nodiscard]] static std::span<const std::uint8_t> bytesOf(std::string_view text) {
+        return {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
+    }
+};
 
 TEST_F(NetPluginTest, PumpsSocketsWithoutAllocating) {
     const EchoServer server;
@@ -81,6 +100,36 @@ TEST_F(NetPluginTest, PublishesConnectionEvents) {
     EXPECT_EQ(fixture.lua("return require('haylen.net').connectWebSocket('" + server.getUrl() + "', {reconnect = true}).state"), "connecting");
     EXPECT_NE(fixture.lua("require('haylen.net').connectWebSocket('" + server.getUrl() + "', {reconnect = {delay = 1}})").find("Unknown option \"delay\""), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen.net').connectWebSocket('" + server.getUrl() + "', {reconnect = {jitter = 3}})").find("jitter between 0 and 1"), std::string::npos);
+}
+
+// The plugin delivers the bytes of a TCP socket in the frames of the engine and lets go of the socket once it closed, and when the app stops it lets go of a socket that the app still holds, which reports nothing after.
+TEST_F(NetPluginTest, DeliversTcpSocketsInTheFramesAndLetsGoOfThemWhenTheAppStops) {
+    const test::LoopbackServer server(&NetPluginTest::echo);
+    std::shared_ptr<haylen::net::Socket> held;
+    {
+        test::LuaFixture fixture;
+        haylen::plugins::NetPlugin& plugin = fixture.engine().getService<haylen::plugins::NetPlugin>();
+        const std::shared_ptr<haylen::net::Socket> finished = plugin.connectSocket("127.0.0.1", server.getPort());
+        held = plugin.connectSocket("127.0.0.1", server.getPort());
+        EXPECT_EQ(plugin.getOpenSocketCount(), 2U);
+
+        std::string received;
+        finished->received.connect([&received](std::span<const std::uint8_t> bytes) { received.append(bytes.begin(), bytes.end()); });
+        ASSERT_TRUE(fixture.frameUntil([&] { return finished->getState() == haylen::net::Socket::State::Open; }));
+        finished->send(bytesOf("score 42"));
+        ASSERT_TRUE(fixture.frameUntil([&] { return received == "score 42"; }));
+
+        finished->shutdownSend();
+        ASSERT_TRUE(fixture.frameUntil([&] { return plugin.getOpenSocketCount() == 1U; }));
+        EXPECT_EQ(finished->getState(), haylen::net::Socket::State::Closed);
+        ASSERT_TRUE(fixture.frameUntil([&] { return held->getState() == haylen::net::Socket::State::Open; }));
+    }
+
+    int calls = 0;
+    held->received.connect([&calls](std::span<const std::uint8_t>) { ++calls; });
+    held->closed.connect([&calls] { ++calls; });
+    EXPECT_FALSE(held->pump());
+    EXPECT_EQ(calls, 0);
 }
 
 } // namespace haylen::lua::net
