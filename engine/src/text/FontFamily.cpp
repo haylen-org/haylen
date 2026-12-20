@@ -5,15 +5,13 @@
 #include <utility>
 
 #include "haylen/text/Segmenter.hpp"
-#include "text/LayoutBuilder.hpp"
 #include "text/LayoutCache.hpp"
-#include "text/TextFit.hpp"
 
 namespace haylen::text {
 
 debug::ObjectCounter& FontFamily::counter = *new debug::ObjectCounter("FontFamily", debug::ObjectCounter::Kind::Native);
 
-FontFamily::FontFamily(Faces familyFaces) : faces(std::move(familyFaces)), layouts(std::make_unique<LayoutCache>()) {
+FontFamily::FontFamily(Faces familyFaces) : faces(std::move(familyFaces)), layouts(std::make_unique<LayoutCache>(this, nullptr)) {
     if (!faces.regular) {
         throw std::invalid_argument("A font family needs a regular face.");
     }
@@ -151,11 +149,7 @@ std::shared_ptr<const Layout> FontFamily::layout(std::string_view text, const St
         layouts->dropWaitingForFonts();
     }
 
-    if (std::shared_ptr<const Layout> cached = layouts->find(text, style)) {
-        return cached;
-    }
-
-    return layouts->store(text, style, TextFit::layout(style, [this, text](const Style& laid) { return LayoutBuilder::layoutPlainText(text, laid, this, nullptr); }));
+    return layouts->layout(text, style);
 }
 
 math::Vec2 FontFamily::measure(std::string_view text, const Style& style) {

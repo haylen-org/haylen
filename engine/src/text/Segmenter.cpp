@@ -17,49 +17,59 @@ extern "C" {
 
 namespace haylen::text {
 
-std::vector<std::uint32_t> Segmenter::getScripts(std::u32string_view text) {
-    std::vector<std::uint32_t> scripts(text.size(), SBScriptGetUnicodeTag(SBScriptZYYY));
+struct Segmenter::Workspace {
+    std::unique_ptr<_SBScriptLocator, decltype(&SBScriptLocatorRelease)> locator{SBScriptLocatorCreate(), &SBScriptLocatorRelease};
+    std::vector<char> breaks;
+    std::string language;
+    std::vector<bool> thaiGraphemes;
+};
+
+Segmenter::Segmenter() : workspace(std::make_unique<Workspace>()) {}
+
+Segmenter::~Segmenter() = default;
+
+void Segmenter::findScripts(std::u32string_view text, std::vector<std::uint32_t>& scripts) {
+    scripts.assign(text.size(), SBScriptGetUnicodeTag(SBScriptZYYY));
     if (text.empty()) {
-        return scripts;
+        return;
     }
 
     const SBCodepointSequence sequence{SBStringEncodingUTF32, text.data(), text.size()};
-    const std::unique_ptr<_SBScriptLocator, decltype(&SBScriptLocatorRelease)> locator(SBScriptLocatorCreate(), &SBScriptLocatorRelease);
-    SBScriptLocatorLoadCodepoints(locator.get(), &sequence);
+    SBScriptLocatorRef locator = workspace->locator.get();
+    SBScriptLocatorLoadCodepoints(locator, &sequence);
 
-    while (SBScriptLocatorMoveNext(locator.get()) != 0) {
-        const SBScriptAgent& agent = *SBScriptLocatorGetAgent(locator.get());
+    while (SBScriptLocatorMoveNext(locator) != 0) {
+        const SBScriptAgent& agent = *SBScriptLocatorGetAgent(locator);
         std::fill_n(scripts.begin() + static_cast<std::ptrdiff_t>(agent.offset), agent.length, SBScriptGetUnicodeTag(agent.script));
     }
-
-    return scripts;
 }
 
 // The libunibreak segmenter writes a break after empty text, so empty text returns before it runs.
-std::vector<bool> Segmenter::getGraphemeStarts(std::u32string_view text) {
+void Segmenter::findGraphemeStarts(std::u32string_view text, std::vector<bool>& starts) {
+    starts.assign(text.size(), false);
     if (text.empty()) {
-        return {};
+        return;
     }
 
-    std::vector<char> breaks(text.size());
+    std::vector<char>& breaks = workspace->breaks;
+    breaks.resize(text.size());
     set_graphemebreaks_utf32(reinterpret_cast<const utf32_t*>(text.data()), text.size(), nullptr, breaks.data());
-    std::vector<bool> starts(text.size(), false);
     for (std::size_t index = 0; index < text.size(); ++index) {
         starts[index] = index == 0 || breaks[index - 1] == GRAPHEMEBREAK_BREAK;
     }
-
-    return starts;
 }
 
-std::vector<Segmenter::Break> Segmenter::getLineBreaks(std::u32string_view text, std::string_view language) {
+void Segmenter::findLineBreaks(std::u32string_view text, std::string_view language, std::vector<Break>& found) {
+    found.assign(text.size(), Break::Never);
     if (text.empty()) {
-        return {};
+        return;
     }
 
-    std::vector<char> breaks(text.size());
-    const std::string tag(language);
+    std::vector<char>& breaks = workspace->breaks;
+    std::string& tag = workspace->language;
+    breaks.resize(text.size());
+    tag.assign(language);
     set_linebreaks_utf32(reinterpret_cast<const utf32_t*>(text.data()), text.size(), tag.empty() ? nullptr : tag.c_str(), breaks.data());
-    std::vector<Break> found(text.size(), Break::Never);
     for (std::size_t index = 0; index < text.size(); ++index) {
         if (breaks[index] == LINEBREAK_MUSTBREAK) {
             found[index] = Break::Mandatory;
@@ -70,7 +80,6 @@ std::vector<Segmenter::Break> Segmenter::getLineBreaks(std::u32string_view text,
 
     keepNames(text, found);
     addThaiPhrases(text, found);
-    return found;
 }
 
 // A slash joins the parts of a path or an address, and a hyphen-minus between two letters or digits the parts of one name, such as an identifier, a file name or a date, so a line breaks there only when the whole name does not fit on it.
@@ -128,7 +137,8 @@ bool Segmenter::isLetterOrDigit(char32_t codePoint) noexcept {
 
 // Thai writes no spaces between words, which the Unicode rules leave unbroken, so its runs may also break between the phrases the Thai model finds, where a grapheme cluster starts.
 void Segmenter::addThaiPhrases(std::u32string_view text, std::vector<Break>& found) {
-    std::vector<bool> graphemes;
+    std::vector<bool>& graphemes = workspace->thaiGraphemes;
+    graphemes.clear();
     std::size_t begin = 0;
     while (begin < text.size()) {
         if (!PhraseBreaker::isThai(text[begin])) {
@@ -142,7 +152,7 @@ void Segmenter::addThaiPhrases(std::u32string_view text, std::vector<Break>& fou
         }
 
         if (graphemes.empty()) {
-            graphemes = getGraphemeStarts(text);
+            findGraphemeStarts(text, graphemes);
         }
 
         const std::vector<bool> phrases = PhraseBreaker::findThaiPhrases(text.substr(begin, end - begin));

@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
@@ -16,6 +17,7 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
 
@@ -82,6 +84,14 @@ class ShapingTest : public ::testing::Test {
         }
 
         return *glyph;
+    }
+
+    // Writes the number into the five digits of the text that start at the place, so the text changes without allocating.
+    static void number(std::string& text, std::size_t place, int value) {
+        for (std::size_t digit = 5; digit > 0; --digit) {
+            text[place + digit - 1] = static_cast<char>('0' + value % 10);
+            value /= 10;
+        }
     }
 
     static constexpr std::uint32_t kArab = 0x41726162U;
@@ -441,6 +451,34 @@ TEST_F(ShapingTest, CachesLayoutsByTextAndStyle) {
     }
 
     EXPECT_NE(font.layout("cached", {.size = 24.0F}), plain);
+}
+
+// Once a family holds as many layouts as it keeps, a new text takes the place and the storage of the layout used longest ago, and the family keeps the storage the layout works in, so laying out texts it has never seen allocates nothing, wrapped, in two directions, over two paragraphs and fitted in a box.
+TEST_F(ShapingTest, LaysOutNewTextWithoutAllocating) {
+    std::string wrapped = "Row 00000 שלום holds the name of a product\nand its price";
+    std::string fitted = "Row 00000 holds the name of a product";
+    const Style wrapping{.size = 24.0F, .maxWidth = 160.0F};
+    const Style fitting{.size = 24.0F, .maxWidth = 300.0F, .minScale = 0.25F, .wrap = false};
+    // clang-format off
+    const auto layOut = [&](int value) {
+        number(wrapped, 4, value);
+        number(fitted, 4, value);
+        return std::make_pair(family->layout(wrapped, wrapping)->lineCount, family->layout(fitted, fitting)->size.x);
+    };
+    // clang-format on
+
+    for (int value = 0; value < 600; ++value) {
+        static_cast<void>(layOut(value));
+    }
+
+    const test::AllocationTracker allocations;
+    for (int value = 600; value < 700; ++value) {
+        const auto [lines, width] = layOut(value);
+        EXPECT_GT(lines, 2U);
+        EXPECT_LE(width, 300.0F);
+    }
+
+    EXPECT_EQ(allocations.getAllocations(), 0U);
 }
 
 } // namespace haylen::text

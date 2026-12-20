@@ -293,7 +293,8 @@ std::size_t TextEditing::stepCharacter(const text::Document& content, std::size_
     }
 
     const std::u32string codePoints = core::Utf8::decode(content.getText(start, end));
-    const std::vector<bool> starts = text::Segmenter::getGraphemeStarts(codePoints);
+    std::vector<bool> starts;
+    text::Segmenter().findGraphemeStarts(codePoints, starts);
     const std::size_t index = core::Utf8::countCodePoints(content.getText(start, position));
     std::size_t reached = index;
     if (forward) {

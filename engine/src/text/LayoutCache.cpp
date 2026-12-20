@@ -1,10 +1,15 @@
 #include "text/LayoutCache.hpp"
 
 #include <cmath>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 
+#include "text/TextFit.hpp"
+
 namespace haylen::text {
+
+LayoutCache::LayoutCache(const FontFamily* textFamily, Font* textFont) : family(textFamily), font(textFont) {}
 
 std::size_t LayoutCache::KeyHash::operator()(const Key& key) const noexcept {
     std::size_t hash = std::hash<std::string_view>{}(key.text);
@@ -34,18 +39,45 @@ std::shared_ptr<const Layout> LayoutCache::find(std::string_view text, const Sty
     return found->second->layout;
 }
 
-std::shared_ptr<const Layout> LayoutCache::store(std::string_view text, const Style& style, Layout built) {
-    auto layout = std::make_shared<const Layout>(std::move(built));
-    Entry& entry = entries.emplace_front(std::string(text), style.language, makeKey(text, style), layout);
-    entry.key.text = entry.text;
-    entry.key.language = entry.language;
-    index.emplace(entry.key, entries.begin());
-    if (entries.size() > kCapacity) {
-        index.erase(entries.back().key);
-        entries.pop_back();
+std::shared_ptr<const Layout> LayoutCache::layout(std::string_view text, const Style& style) {
+    if (std::shared_ptr<const Layout> cached = find(text, style)) {
+        return cached;
     }
 
-    return layout;
+    if (!next) {
+        next = std::make_shared<Layout>();
+    }
+
+    TextFit::layout(text, style, family, font, workspace, *next);
+    return store(text, style);
+}
+
+// A layout that something outside the cache still holds keeps its lists, and the next text is laid out in a new layout instead.
+std::shared_ptr<const Layout> LayoutCache::store(std::string_view text, const Style& style) {
+    if (entries.size() < kCapacity) {
+        Entry& entry = entries.emplace_front(std::string(text), style.language, makeKey(text, style), std::move(next));
+        entry.key.text = entry.text;
+        entry.key.language = entry.language;
+        index.emplace(entry.key, entries.begin());
+        return entry.layout;
+    }
+
+    auto slot = index.extract(entries.back().key);
+    entries.splice(entries.begin(), entries, std::prev(entries.end()));
+    Entry& entry = entries.front();
+    entry.text.assign(text);
+    entry.language.assign(style.language);
+    entry.key = makeKey(entry.text, style);
+    entry.key.language = entry.language;
+    std::swap(entry.layout, next);
+    if (next.use_count() > 1) {
+        next.reset();
+    }
+
+    slot.key() = entry.key;
+    slot.mapped() = entries.begin();
+    index.insert(std::move(slot));
+    return entry.layout;
 }
 
 void LayoutCache::clear() noexcept {

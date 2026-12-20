@@ -226,7 +226,8 @@ std::vector<haylen::text::Font::ShapedGlyph> FontBinding::shapeText(haylen::text
         return shaped;
     }
 
-    const std::vector<std::uint32_t> scripts = haylen::text::Segmenter::getScripts(text);
+    std::vector<std::uint32_t> scripts;
+    haylen::text::Segmenter().findScripts(text, scripts);
     const auto firstParagraph = static_cast<std::size_t>(std::ranges::find_if(text, &haylen::text::Segmenter::isParagraphSeparator) - text.begin());
     const bool rightToLeft = haylen::text::BidiParagraph(text.substr(0, firstParagraph), direction).isRightToLeft();
     font.shape({.text = text, .begin = 0, .end = text.size(), .script = scripts.front(), .language = language, .rightToLeft = rightToLeft}, shaped);

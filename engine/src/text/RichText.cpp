@@ -156,7 +156,9 @@ RichText::CachedLayout& RichText::getCachedLayout(float maxWidth) {
 
     RichTextOptions at = options;
     at.maxWidth = maxWidth;
-    Layout built = LayoutBuilder(document, at, *registry).build();
+    LayoutBuilder::Workspace workspace;
+    Layout built;
+    LayoutBuilder(document, at, *registry, workspace, built).build();
     const std::uint64_t fontRevisions = built.waitingForFonts ? countFontRevisions(built) : 0;
     const std::size_t readyImages = built.waitingForImages ? countReadyImages() : 0;
     const std::uint64_t facesRevision = countFacesRevisions(built);
