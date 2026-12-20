@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <lua.hpp>
 
 #include <map>
 #include <string>
@@ -6,6 +7,8 @@
 
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextOptions.hpp"
@@ -286,6 +289,23 @@ TEST_F(TextLuaTest, KeepsTheImagesOfRichTextThatFramesKeepDrawing) {
     fixture.runLua("drawn = false");
     fixture.frames(3);
     EXPECT_EQ(log, (std::vector<std::string>{"loaded images/coin.png", "unloaded images/coin.png"}));
+}
+
+// The image of an `[img]` tag is the texture asset of its file, so a file that changes in development shows its new pixels in the rich text that holds it.
+TEST_F(TextLuaTest, ShowsTheNewPixelsOfAnImageWhoseFileChanges) {
+    fixture.runLua("label = graphics2d.newRichText('Coins [img=images/coin.png]') label:size()");
+    lua_State* L = fixture.lua();
+    lua_getglobal(L, "label");
+    haylen::text::RichText& label = Userdata::check<haylen::text::RichText>(L, -1);
+    lua_pop(L, 1);
+    ASSERT_EQ(label.getLayout().images.size(), 1U);
+    const haylen::graphics::Texture shown = label.getLayout().images[0].texture;
+    EXPECT_EQ(shown.getSize().x, 32.0F);
+
+    fixture.package().setFile("content/images/coin.png", test::TestFiles::pngImage(48, 16, 0xFF0000FFU));
+    EXPECT_EQ(fixture.engine().getAssets().reload("images/coin.png").inPlace, 1U);
+    EXPECT_EQ(label.getLayout().images[0].texture, shown);
+    EXPECT_EQ(shown.getSize().x, 48.0F);
 }
 
 // Rich text objects and immediate rich text draw with a tint, and objects also with a scale from the top-left corner.

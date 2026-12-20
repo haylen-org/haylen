@@ -13,9 +13,11 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Utf8.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -36,7 +38,7 @@ const std::shared_ptr<haylen::text::RichTextRegistry>& RichTextBinding::getRegis
 haylen::text::RichTextOptions RichTextBinding::readOptions(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> extraFields, std::vector<haylen::plugins::TextPlugin::FontName>* fontNames) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     haylen::plugins::TextPlugin& plugin = engine.getService<haylen::plugins::TextPlugin>();
-    haylen::text::RichTextOptions options{.family = plugin.getRegistry()->getDefaultFamily(), .images = [&engine, &plugin](std::string_view path) { return plugin.getImage(engine, path); }};
+    haylen::text::RichTextOptions options{.family = plugin.getRegistry()->getDefaultFamily(), .images = [&engine](std::string_view path) { return engine.getAssets().load<haylen::graphics::Texture>("texture", path); }};
     if (lua_isnoneornil(L, index)) {
         return options;
     }
