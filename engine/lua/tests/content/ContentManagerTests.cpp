@@ -285,7 +285,7 @@ TEST_F(ContentManagerTest, RejectsAPrefetchWithTheFailureThatDescribesIt) {
     ASSERT_EQ(luaL_dostring(L, R"lua(
         require('async').spawn(function()
             local done, message, failure = require('haylen.content').prefetch({'levels/forest.json'}):await()
-            prefetched = {done = done, message = message, code = failure.code, status = failure.httpStatus, retryable = failure.retryable, pack = failure.packId, record = failure.storedId, error = failure.error}
+            prefetched = {done = done, message = message, code = failure.code, status = failure.httpStatus, retryable = failure.retryable, pack = failure.packId, record = failure.storedId, text = failure.message}
         end)
     )lua"), LUA_OK) << lua_tostring(L, -1);
     ASSERT_TRUE(frameUntil([L] {
@@ -309,7 +309,7 @@ TEST_F(ContentManagerTest, RejectsAPrefetchWithTheFailureThatDescribesIt) {
     EXPECT_EQ(field("retryable"), "true");
     EXPECT_EQ(field("pack").size(), haylen::content::Digest::kSize * 2);
     EXPECT_EQ(field("record").size(), haylen::content::Digest::kSize * 2);
-    EXPECT_EQ(field("error"), field("message"));
+    EXPECT_EQ(field("text"), field("message"));
     lua_pop(L, 1);
 }
 
