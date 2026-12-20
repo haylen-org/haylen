@@ -1,0 +1,46 @@
+name: Plan
+description: Chooses the jobs of the run through "plan.py" and its one table of paths, and hands their list to the other jobs in the output "jobs". A pull request takes the scope "pull-request", which starts the format and the engine tests of the systems whose files the range touches, a push to the default branch takes the scope "push", which starts every job whose files the range touches, a run started by hand takes its scope and a run of the device tests the scope "devices" with its suite. The job checks out the whole history without the content of the files, which git needs to list the files of a range.
+
+inputs:
+  scope:
+    description: The scope of the run, "pull-request", "push", the input "scope" of a run started by hand or "devices".
+    required: true
+  suite:
+    description: The suite of a run of the device tests, empty in every other run.
+    required: true
+
+outputs:
+  jobs:
+    description: The JSON list of the jobs that the run starts.
+    value: ${{ steps.plan.outputs.jobs }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version-file: .python-version
+
+    # A pull request compares its head with its base, a push to the default branch the commits that it brings, and a run started by hand of the scope "full" on another branch the commits that the branch adds to the default branch. Every other run, and a push whose earlier commit git does not know, compares nothing and starts every job of its scope.
+    - name: Choose the jobs
+      id: plan
+      shell: bash
+      env:
+        SCOPE: ${{ inputs.scope }}
+        SUITE: ${{ inputs.suite }}
+        BASE: ${{ github.event.pull_request.base.sha }}
+        HEAD: ${{ github.event.pull_request.head.sha }}
+        BEFORE: ${{ github.event.before }}
+        BRANCH: ${{ github.ref_name }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: |
+        range=""
+        if [ "$SCOPE" = pull-request ]; then
+          range="$BASE...$HEAD"
+        elif [ "$SCOPE" = push ] && git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+          range="$BEFORE..$GITHUB_SHA"
+        elif [ "$SCOPE" = full ] && [ "$BRANCH" != "$DEFAULT_BRANCH" ]; then
+          range="origin/$DEFAULT_BRANCH...$GITHUB_SHA"
+        fi
+        python "$GITHUB_ACTION_PATH/plan.py" "$SCOPE" "$SUITE" $range | tee -a "$GITHUB_STEP_SUMMARY"

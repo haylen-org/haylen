@@ -8,24 +8,33 @@ class CiNamesTest:
     """Every job and step of CI has a short name that is a fixed string, so a skipped job never shows an expression, and every job of a platform follows the pattern of its platform and kind."""
 
     GITHUB = Repository.ROOT / ".github"
-    WORKFLOW = GITHUB / "workflows" / "ci.yml"
+    WORKFLOWS = sorted(GITHUB.glob("workflows/*.yml"))
     JOB = re.compile(r"^  (?P<job>[a-z0-9-]+):$")
     JOB_NAME = re.compile(r"^    name: (?P<name>.+)$")
     STEPS = re.compile(r"^(?P<indent> *)steps:$")
-    PLATFORM_JOB = re.compile(r"^(linux|windows|macos|web|android|apple|apple-simulator|carplay)-(sdk|apps|gpu|ui)$")
-    ENGINE_JOBS = ("format", "tests", "sanitizers", "gcc", "test-project", "fuzz", "port")
+    PLATFORM_JOB = re.compile(r"^(linux|windows|macos|web|android|apple|apple-simulator|carplay)-(sdk|tests|apps|gpu|ui)$")
+    ENGINE_JOBS = ("plan", "format", "sanitizers", "gcc", "test-project", "fuzz", "port")
+    # The job of the workflow "Device tests", which calls the workflow of CI with its suite.
+    CALLER_JOBS = ("devices",)
     EXPRESSION = "${{"
 
     @staticmethod
     def files() -> list[Path]:
-        return [CiNamesTest.WORKFLOW, *sorted(CiNamesTest.GITHUB.glob("actions/*/action.yml"))]
+        return [*CiNamesTest.WORKFLOWS, *sorted(CiNamesTest.GITHUB.glob("actions/*/action.yml"))]
 
     @staticmethod
     def read_jobs() -> dict[str, str | None]:
         jobs: dict[str, str | None] = {}
+        for workflow in CiNamesTest.WORKFLOWS:
+            jobs.update(CiNamesTest.read_workflow_jobs(workflow))
+        return jobs
+
+    @staticmethod
+    def read_workflow_jobs(workflow: Path) -> dict[str, str | None]:
+        jobs: dict[str, str | None] = {}
         inside_jobs = False
         job = None
-        for line in CiNamesTest.WORKFLOW.read_text(encoding="utf-8").splitlines():
+        for line in workflow.read_text(encoding="utf-8").splitlines():
             if line == "jobs:":
                 inside_jobs = True
                 continue
@@ -78,5 +87,5 @@ class CiNamesTest:
     def test_every_job_of_a_platform_follows_the_pattern_of_its_platform(self):
         jobs = CiNamesTest.read_jobs()
 
-        outside = [job for job in jobs if job not in CiNamesTest.ENGINE_JOBS and not CiNamesTest.PLATFORM_JOB.match(job)]
-        assert not outside, f"These jobs of CI are neither jobs of the engine nor named as <platform>-sdk, -apps, -gpu or -ui: {', '.join(outside)}."
+        outside = [job for job in jobs if job not in (*CiNamesTest.ENGINE_JOBS, *CiNamesTest.CALLER_JOBS) and not CiNamesTest.PLATFORM_JOB.match(job)]
+        assert not outside, f"These jobs of CI are neither jobs of the engine nor named as <platform>-sdk, -tests, -apps, -gpu or -ui: {', '.join(outside)}."

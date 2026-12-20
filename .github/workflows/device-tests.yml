@@ -1,0 +1,22 @@
+name: Device tests
+
+# The UI tests of the apps on devices, which prove what only a person sees on a device rather than the engine itself, so they start only by hand, never on a push or a schedule: the UI tests of the test project on the iOS and tvOS simulators, on the Mac and on the Android emulator, and the CarPlay UI tests of Haylen Music and Haylen Rides. The input "suite" picks one suite or all of them, and the run calls the workflow "CI" with it, whose plan starts only the jobs of the suite with the SDKs that they take.
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: The device tests of the run.
+        type: choice
+        options: [all, apple, carplay, mac, android]
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  devices:
+    name: Devices
+    uses: ./.github/workflows/ci.yml
+    with:
+      suite: ${{ inputs.suite }}
+    secrets: inherit
