@@ -21,6 +21,7 @@
 #include "haylen/ui/Theme.hpp"
 #include "ui/ClampedScroll.hpp"
 #include "ui/editing/TextFieldLayout.hpp"
+#include "ui/editing/TextHandles.hpp"
 
 struct ImGuiInputTextState;
 
@@ -130,8 +131,19 @@ class TextEditor final {
         int cursor = -1;
         int anchor = -1;
 
-        // Where a finger tapped the field that the tap began to edit, which places the caret once the field edits.
+        // Where a finger tapped the field that the tap began to edit, which places the caret once the field edits, or held it long, which selects the word there.
         std::optional<math::Vec2> tap{};
+        bool tapWord = false;
+
+        // Where a finger drags a handle of the field, which moves the end of the selection or the caret that the handle holds.
+        std::optional<TextHandles::Target> handle{};
+    };
+
+    // A press that asks the field to edit: where a mouse went down, a finger tapped or a finger held still long enough to select the word there.
+    struct EditingPress {
+        math::Vec2 position;
+        bool word = false;
+        double startTime = 0.0;
     };
 
     // Where the text of a frame lies and how it reads, in UI coordinates: its origin, and the edge where the placeholder of an empty field starts reading.
@@ -166,8 +178,8 @@ class TextEditor final {
     [[nodiscard]] static text::Style getTextStyle(Context& context, const Geometry& geometry, bool multiline);
     [[nodiscard]] static Input edit(Context& context, std::string& value, const Options& options, const Geometry& geometry, Editing& editing, ImGuiID id, bool focused);
 
-    // Where the press of the field asks it to start editing: a mouse where it went down and a finger where it tapped, or nothing.
-    [[nodiscard]] static std::optional<math::Vec2> findEditingPress(const Context& context, ImGuiID id);
+    // Where the press of the field asks it to edit: a mouse where it went down, a finger where it tapped or where it held still long enough, or nothing.
+    [[nodiscard]] static std::optional<EditingPress> findEditingPress(const Context& context, ImGuiID id);
 
     // Returns the scroll of the text in this frame, from the wheel, a finger, the caret of a focused field and the scroll bar.
     [[nodiscard]] static math::Vec2 scrollText(const Editing& editing, const Options& options, const Geometry& geometry, const TextFieldLayout* field, std::optional<std::size_t> caret, ImGuiID id, float overflow, bool barShown);
@@ -176,6 +188,7 @@ class TextEditor final {
     [[nodiscard]] static Placed placeValue(const Editing& editing, std::string_view shown, std::string_view placeholder, math::Vec2 origin, math::Vec2 offset, Look& look, bool& changed);
     [[nodiscard]] static bool keepSelection(Context& context, std::string_view value, const ImGuiInputTextState* state, const TextFieldLayout* field, math::Vec2 origin, Look& look);
     [[nodiscard]] static bool keepCaret(const Editing& editing, const ImGuiInputTextState* state, const TextFieldLayout* field, std::optional<std::size_t> position, const Placed& placed, math::Vec2 offset, Look& look);
+    static void placeHandles(const Editing& editing, const ImGuiInputTextState* state, std::string_view value, const TextFieldLayout* field, const Placed& placed, const Geometry& geometry, ImGuiID id, const Look& look);
     [[nodiscard]] static bool isSameFade(const std::optional<graphics2d::Renderer2D::Fade>& first, const std::optional<graphics2d::Renderer2D::Fade>& second) noexcept;
 
     static int callback(ImGuiInputTextCallbackData* data);

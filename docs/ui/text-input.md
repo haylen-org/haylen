@@ -90,6 +90,28 @@ ui.mount(ui.form{
 })
 ```
 
+## Touch editing
+
+A finger edits the text of a field the way the system of the device does it, with handles and a loupe that the engine draws:
+
+- A tap of a finger starts editing the field and places the caret under the finger. A finger held still on the field selects the word under it, which also starts editing a field that did not edit.
+- The ends of a selection have handles. On Apple platforms each end is a line with a round knob, above the start and below the end. Elsewhere each end hangs a drop under its line, and the caret has a drop of its own after a tap.
+- A finger that presses a handle drags the end it holds, from where it pressed, so the end never jumps to the finger. The area around the field never scrolls under a handle, and a tap on a handle never ends the editing.
+- While a handle drags, a loupe over the line shows the text under the finger magnified, with the field as it draws, its selection and its caret. The loupe slides along the edges of the screen and shows under the handles when the line is too close to the top.
+- Typing, a key and the mouse hide the handles, since the keyboard and the mouse took over the editing.
+
+Each handle presses in an area at least as large as a touch target, whatever the size of its knob. The handles draw over the GUIs, under the popups and the messages, so a popup over a field covers its handles as it covers the field.
+
+```lua
+local ui = require('haylen.ui')
+
+-- A tap places the caret, a finger held on a word selects it, and the handles drag the ends of the selection.
+ui.mount(ui.column{
+    ui.textField{value = 'The tide comes in twice a day'},
+    ui.textArea{rows = 4, value = 'Nets dry on the stones of the pier until noon.'},
+})
+```
+
 ## Web
 
 The page side of the web runtime, the `HaylenTextFields` of `engine/platform/web/haylen-page.js`, edits through fields of the browser, also in the [Worker mode](../tools/build.md#hosting-the-runtime), where it posts the edits to the worker:

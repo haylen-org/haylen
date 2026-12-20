@@ -446,6 +446,7 @@ class Backend final {
     std::optional<std::uint64_t> primaryTouch;
     bool touchShared = false;
     bool touchReachesImGui = false;
+    bool fingerOnHandle = false;
     std::uint64_t pressCount = 0;
     std::optional<math::Vec2> pointerPosition;
     std::string clipboard;
