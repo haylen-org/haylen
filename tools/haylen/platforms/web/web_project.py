@@ -10,7 +10,6 @@ from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
-from haylen.model.app_kind import AppKind
 from haylen.model.configuration import Configuration
 from haylen.model.plugin_list import PluginList
 from haylen.model.plugin_part import PluginPart
@@ -23,7 +22,7 @@ from haylen.platforms.web.web_splash import WebSplash
 
 @dataclass(frozen=True)
 class WebProject:
-    """The project of the site of an app, which the backend generates whole: the page files of the template at its root, with the files that the section `web` of `haylen.json` puts in their place, the page scripts of the app under `scripts/`, the web modules of the plugins under `plugins/<id>/` with `haylen-plugins.json`, which lists them in load order, the splash logo and `config.json` without the sizes of the downloads, which the build adds. A Debug build of a Lua app plays the zipped package in `app.zip` with the prebuilt web player, and a Release build or a C++ app links a runtime of its own in the CMake project of `runtime/` with `haylen_add_app`, with the protected release and its bootstrap for a release."""
+    """The project of the site of an app, which the backend generates whole: the page files of the template at its root, with the files that the section `web` of `haylen.json` puts in their place, the page scripts of the app under `scripts/`, the web modules of the plugins under `plugins/<id>/` with `haylen-plugins.json`, which lists them in load order, the splash logo and `config.json` without the sizes of the downloads, which the build adds. Every build links a runtime of the app in the CMake project of `runtime/` with `haylen_add_app`, which a Debug build hands the zipped package in `app.zip` and a release its protected release and its bootstrap."""
 
     TEMPLATE = Path(__file__).parent / "template"
     RUNTIME = "runtime"
@@ -40,11 +39,6 @@ class WebProject:
     product: ResolvedProduct
     content: Path | None
     bootstrap: bytes | None
-
-    @staticmethod
-    def links_runtime(product: ResolvedProduct) -> bool:
-        """Whether the build links a runtime for the app, which a release and a C++ app do, instead of taking the prebuilt web player."""
-        return product.configuration is Configuration.RELEASE or product.app.kind is AppKind.CPP
 
     def language(self) -> str:
         """The language of the page, the fallback language of the `localization` of `haylen.json` in the form of BCP 47 that the engine reads it in, such as `pt-BR` for `pt_br`, which screen readers and the translation of browsers read, or English for an app without one."""
@@ -87,8 +81,7 @@ class WebProject:
         config = {"name": self.product.app.name, "identifier": self.product.app.identifier, "transparent": splash.transparent, "splash": splash.describe()}
         files[WebSiteFiles.CONFIG] = ((json.dumps(config, indent=4) + "\n").encode(), None)
 
-        if WebProject.links_runtime(self.product):
-            files[f"{WebProject.RUNTIME}/CMakeLists.txt"] = (self.cmake().encode(), None)
+        files[f"{WebProject.RUNTIME}/CMakeLists.txt"] = (self.cmake().encode(), None)
         if self.product.configuration is Configuration.DEBUG:
             files[WebSiteFiles.ARCHIVE] = (WebProject.archive(self.product), None)
         if self.bootstrap is not None:

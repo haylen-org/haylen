@@ -429,7 +429,7 @@ The generated project holds:
 - `app/src/main/assets/haylen-plugins.json`: the plugins with a native Android part in [load order](../platform/plugins.md#load-order), with the values of their parameters.
 - `app/src/main/res/`: the splash resources of `haylen.json`.
 - `app/src/main/jniLibs/<abi>/`: the prebuilt native libraries of the app and its plugins.
-- `native/CMakeLists.txt`: the native code of the app, which the external native build of Gradle compiles for every ABI against the CMake package of the Android SDK of that ABI. It builds `haylen-app`, the library of the app that the activity loads, from the sources of the `cpp` section of a C++ app, or from the Lua player with the bootstrap of a Lua release, and the native libraries of the app and its plugins that build from a CMake project. A debug build of a Lua app compiles no app library, since it plays the package with the player of the `haylen` library.
+- `native/CMakeLists.txt`: the native code of the app, which the external native build of Gradle compiles for every ABI against the CMake package of the Android SDK of that ABI. It builds `haylen-app`, the library of the app that the activity loads in every configuration, from the sources of the `cpp` section of a C++ app or from the Lua player of the SDK, with the bootstrap in a release, and the native libraries of the app and its plugins that build from a CMake project.
 - `asset-packs/<name>/`: the asset packs of a release, as [release builds](#release-builds) describe.
 - `local.properties`: the Android SDK and the CMake of this machine, which the external native build takes instead of an older CMake of the Android SDK.
 
@@ -478,8 +478,8 @@ The web backend generates the project of the site into `project/` of the product
 - The page scripts of `platforms.web.scripts` under `scripts/`, which `index.html` loads after the loader where the template marks it.
 - The web module of every plugin with the files of its folder under `plugins/<id>/`, and `haylen-plugins.json`, which lists those plugins in load order.
 - The splash logo and `config.json`.
-- In the Debug configuration of a Lua app, `app.zip`, the zipped package that the prebuilt web player of the web SDK plays. Nothing compiles then.
-- In the Release configuration and for a C++ app, the CMake project of a runtime of its own in `runtime/`, which `haylen_add_app` links against the web SDK with the pinned Emscripten, with the protected release and the bootstrap of the app for a release.
+- In the Debug configuration, `app.zip`, the zipped package that the runtime of the app plays.
+- The CMake project of the runtime of the app in `runtime/`, which `haylen_add_app` links against the web SDK with the pinned Emscripten in every configuration, with the protected release and the bootstrap of the app for a release.
 
 The viewport, the canvas and the styles of the page are choices of the app, which it changes through its own `index.html` and `loader.css` in `files`. Some files stay with the backend: `config.json` and `runtime/CMakeLists.txt` come from `haylen.json` and the contract of the runtime, and the link options of the runtime, the version of Emscripten and the minification of the scripts of a release come from the web SDK and the verification of releases, so `files` replaces none of them.
 

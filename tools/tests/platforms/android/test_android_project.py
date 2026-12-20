@@ -70,7 +70,7 @@ class AndroidProjectTest:
         assert 'android:label="\\@Tiny &amp; Island"' in manifest
         assert 'android:screenOrientation="sensorPortrait"' in manifest
         assert 'android:value="dark"' in manifest
-        assert 'android:value="haylen"' in manifest, "A Lua debug build plays the package with the player of the haylen library."
+        assert 'android:value="haylen-app"' in manifest
         assert "{{" not in script + manifest
 
     def test_the_application_takes_the_category_that_android_has(self, tmp_path):
@@ -283,18 +283,15 @@ class AndroidProjectTest:
         with pytest.raises(InvalidManifestError, match=re.escape("names the Objective-C files `")):
             fixture.prepare(fixture.resolve(app, architectures=("arm64-v8a",)))
 
-    def test_a_lua_debug_app_compiles_only_its_native_libraries(self, tmp_path):
+    def test_a_lua_debug_app_compiles_its_own_library_with_its_native_libraries(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
-        bare = fixture.prepare(fixture.resolve(fixture.app({}, "bare")), "bare-product").project
         app = fixture.app({"native": {"physics": {"cmake": "physics", "platforms": ["android"]}}})
         (app / "physics").mkdir()
         (app / "physics" / "CMakeLists.txt").write_text("", encoding="utf-8")
         project = fixture.prepare(fixture.resolve(app)).project
 
-        assert not (bare / "native").exists()
-        assert "externalNativeBuild" not in (bare / "app" / "build.gradle.kts").read_text(encoding="utf-8")
-        assert 'targets += listOf("physics")' in (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
-        assert "haylen_add_app" not in (project / "native" / "CMakeLists.txt").read_text(encoding="utf-8")
+        assert 'targets += listOf("haylen-app", "physics")' in (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+        assert 'haylen_add_app(haylen-app LUA CONTENT "${CMAKE_CURRENT_LIST_DIR}/../app/src/main/assets/app")' in (project / "native" / "CMakeLists.txt").read_text(encoding="utf-8")
 
     def test_the_package_ships_in_the_assets_with_its_index(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
