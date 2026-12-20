@@ -6,11 +6,11 @@
 
 namespace haylen::lua::modules {
 
-// Installs `haylen.platform`, which calls the native parts of plugins and hears their events.
-class PlatformModule final : public Module {
+// Installs `haylen.bridge`, which calls the native parts of plugins and hears their events.
+class BridgeModule final : public Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {
-        return "haylen.platform";
+        return "haylen.bridge";
     }
     [[nodiscard]] std::string_view getPlugin() const noexcept override {
         return "haylen.platform";

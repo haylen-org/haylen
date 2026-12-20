@@ -16,14 +16,17 @@ class Task final : public std::enable_shared_from_this<Task> {
     // Receives the error of a task that failed, or nothing once it finished.
     using Completion = std::function<void(const std::optional<haylen::core::AppError>& error)>;
 
-    Task(lua_State* L, Completion onFinish);
+    // Runs once when the task stops before it finished: when `cancel` stops it, or when its code raises the failure of a cancellation, a table whose `code` is `cancelled`.
+    using Cancelled = std::function<void()>;
+
+    Task(lua_State* L, Completion onFinish, Cancelled onCancel);
     ~Task();
 
     Task(const Task&) = delete;
     Task& operator=(const Task&) = delete;
 
-    // Runs the function at index with the given number of arguments above it until it first waits. An owner index other than 0 gives the task to that owner before it runs, so a task that releases its own owner stops too.
-    static std::shared_ptr<Task> start(lua_State* L, int function, int arguments, int owner, Completion onFinish);
+    // Runs the function at index with the given number of arguments above it until it first waits. An owner index other than 0 gives the task to that owner before it runs, so a task that releases its own owner stops too. A task without `onCancel` reports a raised cancellation to `onFinish` as an error like any other.
+    static std::shared_ptr<Task> start(lua_State* L, int function, int arguments, int owner, Completion onFinish, Cancelled onCancel = {});
 
     // Stops the task for good the way `task.cancel()` of Varn stops a task: its code never runs again, even when a promise it waits for settles later, and its coroutine closes, which runs its pending to-be-closed variables. A task cancelled while its own code runs stops at its next wait.
     void cancel();
@@ -44,12 +47,14 @@ class Task final : public std::enable_shared_from_this<Task> {
 
     void run(lua_State* L, int function, int arguments);
     void finish(const std::optional<haylen::core::AppError>& error);
+    void stopCancelled();
     void release() noexcept;
 
     lua_State* main;
     lua_State* thread = nullptr;
     int threadReference = LUA_NOREF;
     Completion completion;
+    Cancelled cancellation;
     bool cancelled = false;
     bool finished = false;
 };

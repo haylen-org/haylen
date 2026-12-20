@@ -1,6 +1,6 @@
 -- The starter app of Haylen: a logo, a title, a button that counts the presses and the answer of the native code of the platform.
 local haylen = require('haylen')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
@@ -36,15 +36,15 @@ function Home:press()
     self.gui:set('presses', {text = text})
 end
 
--- Calls `app.greet` through the platform bridge, which the native code of the platform projects answers: `AppBridge.swift` on Apple platforms, `App.kt` on Android and `app.js` on the web. After each answer the native code sends `app.greeted` with the count of greetings.
+-- Calls `app.greet` through the bridge, which the native code of the platform projects answers: `AppBridge.swift` on Apple platforms, `App.kt` on Android and `app.js` on the web. After each answer the native code sends `app.greeted` with the count of greetings.
 function Home:greet()
-    platform.on('app.greeted', function(event)
+    bridge.on('app.greeted', function(event)
         self.greetings = event.count
         self:showGreeting()
     end, {owner = self})
     scene.spawn(self, function()
-        local answer, err = platform.call('app.greet', {name = 'Lua'}):await()
-        self.answer = answer and answer.message or ('The native code did not answer: ' .. err.message)
+        local answer, message = bridge.callAsync('app.greet', {name = 'Lua'}):await()
+        self.answer = answer and answer.message or ('The native code did not answer: ' .. message)
         self:showGreeting()
     end)
 end

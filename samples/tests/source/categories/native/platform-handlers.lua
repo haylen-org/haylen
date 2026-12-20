@@ -12,10 +12,11 @@ local expect = Checks.expect
 
 PlatformHandlers.code = [[
 local greeting = nativeSample.greet('Lua'):await()
-local _, failure = nativeSample.refuse():await()
+local _, _, failure = nativeSample.refuse():await()
 print(failure.code, failure.data.reason)
-local call = nativeSample.slow()
-call:cancel()  -- The handler hears it and stops.]]
+local cancellation = haylen.newCancellation()
+nativeSample.slow({cancel = cancellation})
+cancellation:cancel()  -- The handler hears it and stops.]]
 
 -- How the native part of the plugin `native-sample` registers its handlers on each platform.
 PlatformHandlers.registrations = {
@@ -53,15 +54,15 @@ function PlatformHandlers:run()
     self.checks:clear()
     self:spawn(function()
         local checks = self.checks
-        local greeting, err = nativeSample.greet('Lua'):await()
-        if err and err.code == 'noHandler' then
-            checks:skip('An async handler', 'No native part of the plugin runs here: ' .. err.message)
+        local greeting, message, failure = nativeSample.greet('Lua'):await()
+        if failure and failure.code == 'noHandler' then
+            checks:skip('An async handler', 'No native part of the plugin runs here: ' .. message)
             return
         end
 
         checks:run('An async handler', function()
-            if err then
-                error(err, 0)
+            if failure then
+                error(message, 0)
             end
             return 'The ' .. greeting.language .. ' handler answered "' .. expect(greeting.greeting, 'Hello, Lua', 'the greeting') .. '".'
         end)
@@ -78,9 +79,10 @@ function PlatformHandlers:run()
         end)
         checks:run('A cancel reaches the handler', function()
             local before = #self.stopped
-            local call = nativeSample.slow()
+            local cancellation = haylen.newCancellation()
+            nativeSample.slow({cancel = cancellation})
             Checks.waitFor(function() return false end, 0.2)
-            call:cancel()
+            cancellation:cancel()
             if not Checks.waitFor(function() return #self.stopped > before end, 2) then
                 error('The handler did not stop within two seconds.', 0)
             end
@@ -88,7 +90,7 @@ function PlatformHandlers:run()
         end)
         checks:run('A timeout reaches the handler', function()
             local before = #self.stopped
-            local _, failure = nativeSample.slow({timeout = 0.3}):await()
+            local _, _, failure = nativeSample.slow({timeout = 0.3}):await()
             expect(failure and failure.code, 'timeout', 'the code')
             if not Checks.waitFor(function() return #self.stopped > before end, 2) then
                 error('The handler did not stop within two seconds.', 0)

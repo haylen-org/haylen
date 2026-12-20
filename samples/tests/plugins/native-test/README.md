@@ -6,10 +6,10 @@ A local plugin of the [test project](../../README.md) that stands in for the tes
 
 ```lua
 local nativeTest = require('native-test')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
 print(nativeTest.call('add', {a = 20, b = 22}):await())
-local echo = platform.call(nativeTest.name('echo'), {word = 'hello'}):await()
+local echo = bridge.callAsync(nativeTest.name('echo'), {word = 'hello'}):await()
 ```
 
 | Function | Meaning |

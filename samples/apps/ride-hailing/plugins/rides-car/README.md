@@ -62,7 +62,7 @@ On the car display:
 - The previews tell the app which trip the driver looks at, through `preview`, as CarPlay asks a navigation app to show the trip of a preview on its map.
 - The third map button opens the panning interface of CarPlay. A pan of a finger, the arrows of the interface and the knob of the car reach the engine as the scroll of the display, which the app reads with `input.mouseScroll(car.displays.carplay)`, and `Done` closes the interface and sends `recenter`.
 
-The listeners return connections and take the `owner` of `options`, as [`handle:on`](../../../../../docs/lua-api/platform.md#handleonevent-listener-options) describes.
+The listeners return connections and take the `owner` of `options`, as [`handle:on`](../../../../../docs/lua-api/bridge.md#handleonevent-listener-options) describes.
 
 ## How the guidance fills each maneuver
 

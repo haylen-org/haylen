@@ -141,9 +141,9 @@ function Benchmark:roundTrip()
     self.results:set('roundTrip', 'waiting', name, 'Measuring.')
     local started = Benchmark.now()
     for index = 1, Benchmark.roundTrips do
-        local _, err = demo.echo(index):await()
-        if err then
-            self.results:failure('roundTrip', name, err)
+        local _, _, failure = demo.echo(index):await()
+        if failure then
+            self.results:failure('roundTrip', name, failure)
             return false
         end
     end
@@ -159,11 +159,11 @@ function Benchmark:throughput()
     local started = Benchmark.now()
     local calls = {}
     for index = 1, Benchmark.parallel do
-        calls[index] = demo.echo(index).promise
+        calls[index] = demo.echo(index)
     end
-    local _, err = async.all(calls):await()
-    if err then
-        self.results:set('throughput', 'fail', name, tostring(err.message or err))
+    local _, message = async.all(calls):await()
+    if message then
+        self.results:set('throughput', 'fail', name, tostring(message))
         return
     end
     local seconds = math.max(Benchmark.now() - started, 1) / 1000
@@ -181,7 +181,7 @@ function Benchmark:callsPerFrame()
         local pending = {}
         local work = Benchmark.frameWork(Benchmark.frames, function()
             for index = 1, count do
-                pending[#pending + 1] = demo.echo(index).promise
+                pending[#pending + 1] = demo.echo(index)
             end
         end)
         async.all(pending):await()
@@ -201,9 +201,9 @@ function Benchmark:eventsPerFrame()
     local parts = {string.format('no events %.2f ms', base)}
     for _, count in ipairs(Benchmark.events) do
         self.received = 0
-        local started, err = demo.burst(count, 60):await()
-        if err then
-            self.results:failure('events', name, err)
+        local started, _, failure = demo.burst(count, 60):await()
+        if failure then
+            self.results:failure('events', name, failure)
             return
         end
         local work = Benchmark.frameWork(Benchmark.frames)

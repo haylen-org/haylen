@@ -783,7 +783,8 @@ TEST_F(EngineTest, KeepsRunningWhileEveryRejectionIsObservedOrHandled) {
     // clang-format off
     fixture.runLua(R"(
         local async = require('async')
-        local platform = require('haylen.platform')
+        local bridge = require('haylen.bridge')
+        local cancellation = require('haylen').newCancellation()
         local function failing(message)
             return async.promise(function()
                 async.sleep(1):await()
@@ -791,8 +792,8 @@ TEST_F(EngineTest, KeepsRunningWhileEveryRejectionIsObservedOrHandled) {
             end)
         end
         caught = failing('A failure that does not matter.'):catch(function(message) return 'caught ' .. message end)
-        abandoned = platform.call('store.slow')
-        abandoned:cancel()
+        abandoned = bridge.callAsync('store.slow', nil, {cancel = cancellation})
+        cancellation:cancel()
         async.spawn(function()
             local results = async.allSettled({failing('First.'), failing('Second.')}):await()
             settled = tostring(results[1].ok) .. ' ' .. results[2].error

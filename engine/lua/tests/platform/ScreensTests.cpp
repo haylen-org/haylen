@@ -54,13 +54,16 @@ class ScreensTest : public ::testing::Test {
             {"source/main.lua", R"(
                 async = require('async')
                 haylen = require('haylen')
-                platform = require('haylen.platform')
-                shop = platform.plugin('shop')
+                bridge = require('haylen.bridge')
+                shop = bridge.plugin('shop')
                 function open(params, options)
                     answer, failure = nil, nil
-                    call = shop:openScreen('paywall', params, options)
-                    async.spawn(function() answer, failure = call:await() end)
-                    return call
+                    local promise = shop:openScreenAsync('paywall', params, options)
+                    async.spawn(function()
+                        local value, _, reason = promise:await()
+                        answer, failure = value, reason
+                    end)
+                    return promise
                 end
             )"},
         };
@@ -349,7 +352,7 @@ TEST_F(ScreensTest, HandsTheEndToTheNextAppWithTheStateAfterARestart) {
     // The screen outlives the app, so the restarted app is covered from its first frame and opens no other screen.
     fixture.restart();
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return tostring(haylen.appCovered()) .. ' ' .. tostring(platform.screenShowing())"), "true true");
+    EXPECT_EQ(fixture.lua("return tostring(haylen.appCovered()) .. ' ' .. tostring(bridge.screenShowing())"), "true true");
     fixture.runLua("open()");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return failure ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return failure.code"), "busy");
@@ -357,7 +360,7 @@ TEST_F(ScreensTest, HandsTheEndToTheNextAppWithTheStateAfterARestart) {
     // The end waits for the first listener of screenRestored, however late it connects, with the state the earlier app gave.
     haylen::platform::ScreenRelay::finish(id, true, R"({"bought": true, "receipt": {"$bytes": 0}})", {{std::byte{'o'}, std::byte{'k'}}});
     fixture.frames(2);
-    EXPECT_EQ(fixture.lua("return tostring(haylen.appCovered()) .. ' ' .. tostring(platform.screenShowing())"), "false false");
+    EXPECT_EQ(fixture.lua("return tostring(haylen.appCovered()) .. ' ' .. tostring(bridge.screenShowing())"), "false false");
     fixture.runLua("restored = {} shop:on('screenRestored', function(ending) restored[#restored + 1] = ending end)");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("local ending = restored[1] return table.concat({#restored, ending.screen, tostring(ending.result.bought), ending.result.receipt, ending.state.level, ending.state.deck[2], tostring(ending.error)}, ' ')"), "1 paywall true ok 3 b nil");
@@ -372,8 +375,8 @@ TEST_F(ScreensTest, HandsTheEndToTheNextAppWithTheStateAfterARestart) {
 
 TEST_F(ScreensTest, OpensScreensFromLuaWithOptions) {
     test::LuaFixture fixture(shopFiles());
-    fixture.runLua("first = open({offer = 'gold', image = platform.bytes('\\1\\2')}, {state = {level = 3}, opaque = false, timeout = 30})");
-    EXPECT_EQ(fixture.lua("return tostring(platform.screenShowing()) .. ' ' .. tostring(first.done) .. ' ' .. tostring(first.id > 0)"), "true false true");
+    fixture.runLua("first = open({offer = 'gold', image = bridge.bytes('\\1\\2')}, {state = {level = 3}, opaque = false, timeout = 30})");
+    EXPECT_EQ(fixture.lua("return tostring(bridge.screenShowing()) .. ' ' .. tostring(first:isDone())"), "true false");
     fixture.frames(1);
     ASSERT_EQ(fixture.host().getScreenRequests().size(), 1U);
     const haylen::platform::ScreenRequest& request = fixture.host().getScreenRequests()[0];
@@ -382,22 +385,22 @@ TEST_F(ScreensTest, OpensScreensFromLuaWithOptions) {
     EXPECT_EQ(request.state.dump(), R"({"level":3})");
     EXPECT_FALSE(request.opaque);
 
-    // The result settles the call, whose await returns it, with the bytes of the platform as a string.
+    // The result settles the promise, whose await returns it, with the bytes of the platform as a string.
     haylen::platform::ScreenRelay::finish(request.id, true, R"({"bought": true, "receipt": {"$bytes": 0}})", {{std::byte{'o'}, std::byte{'k'}}});
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return answer ~= nil") == "true"; }));
-    EXPECT_EQ(fixture.lua("return table.concat({tostring(first.done), tostring(answer.bought), answer.receipt, tostring(failure)}, ' ')"), "true true ok nil");
+    EXPECT_EQ(fixture.lua("return table.concat({tostring(first:isDone()), tostring(answer.bought), answer.receipt, tostring(failure)}, ' ')"), "true true ok nil");
 
-    // Cancelling fails the call with the code cancelled and dismisses the screen.
-    fixture.runLua("second = open() cancelled = second:cancel()");
+    // A cancellation rejects the promise with the code cancelled and dismisses the screen.
+    fixture.runLua("cancellation = haylen.newCancellation() second = open(nil, {cancel = cancellation}) cancellation:cancel()");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return failure ~= nil") == "true"; }));
-    EXPECT_EQ(fixture.lua("return table.concat({tostring(cancelled), tostring(second:cancel()), failure.code, failure.message}, ' ')"), "true false cancelled The screen \"paywall\" of \"shop\" was cancelled.");
+    EXPECT_EQ(fixture.lua("return table.concat({failure.code, failure.message}, ' ')"), "cancelled The screen \"paywall\" of \"shop\" was cancelled.");
     EXPECT_TRUE(fixture.host().getCancelledScreens().empty()) << "The screen never reached the platform.";
 
     // Options are checked like the options of every call.
-    EXPECT_NE(fixture.lua("return shop:openScreen('')").find("A screen of the plugin \"shop\" needs a name."), std::string::npos);
-    EXPECT_NE(fixture.lua("return shop:openScreen('paywall', nil, {modal = true})").find("modal"), std::string::npos);
-    EXPECT_NE(fixture.lua("return shop:openScreen('paywall', nil, {timeout = 0})").find("The timeout of a screen is a positive number of seconds."), std::string::npos);
-    EXPECT_NE(fixture.lua("return shop:openScreen('paywall', nil, {state = {image = platform.bytes('x')}})").find("The state of a screen is JSON without bytes."), std::string::npos);
+    EXPECT_NE(fixture.lua("return shop:openScreenAsync('')").find("A screen of the plugin \"shop\" needs a name."), std::string::npos);
+    EXPECT_NE(fixture.lua("return shop:openScreenAsync('paywall', nil, {modal = true})").find("modal"), std::string::npos);
+    EXPECT_NE(fixture.lua("return shop:openScreenAsync('paywall', nil, {timeout = 0})").find("The timeout of a screen is a positive number of seconds."), std::string::npos);
+    EXPECT_NE(fixture.lua("return shop:openScreenAsync('paywall', nil, {state = {image = bridge.bytes('x')}})").find("The state of a screen is JSON without bytes."), std::string::npos);
     EXPECT_FALSE(fixture.engine().getScreens().isShowing());
 }
 

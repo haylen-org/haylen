@@ -1,8 +1,8 @@
 -- Lua API of the stand-in of the test library of the engine in the browser, which loads no native libraries, so the web part of this plugin answers the functions and the handlers of the library as its own methods. The tests load it with `require('native-test')`.
 local native = require('haylen.native')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-local handle = platform.plugin('native-test')
+local handle = bridge.plugin('native-test')
 local nativeTest = {}
 
 -- The name of the handler or event `name` of the library on this platform: the library registers `native_test.<name>` where it loads, and this plugin answers `native-test.<name>` in the browser.
@@ -12,7 +12,7 @@ end
 
 -- Calls the function `name` of the library in the browser, such as `add`, `pointAdd` or `reportLater`, which the page answers with its result.
 function nativeTest.call(name, params)
-    return handle:call(name, params)
+    return handle:callAsync(name, params)
 end
 
 return nativeTest

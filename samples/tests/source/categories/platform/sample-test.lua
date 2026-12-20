@@ -1,6 +1,5 @@
 -- The base of the tests of the plugin `platform-sample`: the checks in a panel next to what the test shows, the language that answers on each platform and the state of the native code in the status line. The project builds the native code of the plugin on Apple platforms, Android and the web, so a check fails there when the native code is missing, while the desktop player runs no native code and marks the checks that need it as not applicable.
 local haylen = require('haylen')
-local platform = require('haylen.platform')
 local ui = require('haylen.ui')
 
 local Results = require('harness.results')
@@ -42,10 +41,7 @@ end
 
 function SampleTest:update(dt)
     SampleTest.super.update(self, dt)
-    local pending = platform.pendingCallCount()
-    local native = platformSample.available() and string.format('The %s code of "platform-sample" runs here', SampleTest.languages[haylen.platform]) or 'No native code of "platform-sample" runs here'
-    local calls = pending == 0 and 'no call waits for an answer' or string.format('%d %s for an answer', pending, pending == 1 and 'call waits' or 'calls wait')
-    self:status(string.format('%s, and %s.', native, calls))
+    self:status(platformSample.available() and string.format('The %s code of "platform-sample" runs here.', SampleTest.languages[haylen.platform]) or 'No native code of "platform-sample" runs here.')
 end
 
 return SampleTest

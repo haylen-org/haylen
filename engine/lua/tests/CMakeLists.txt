@@ -123,6 +123,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   core/MessagePackTests.cpp
   core/RedrawTests.cpp
   core/SceneLuaTests.cpp
+  core/TaskLuaTests.cpp
   core/TweenLuaTests.cpp
   core/TypesLuaTests.cpp
   debug/ConsoleTests.cpp
@@ -184,6 +185,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   platform/AccessibilityTests.cpp
   platform/AppCoverTests.cpp
   platform/AppPluginTests.cpp
+  platform/BridgeLuaTests.cpp
   platform/CrashGuardTests.cpp
   platform/DevelopmentConnectionTests.cpp
   platform/DisplayLuaTests.cpp
@@ -191,7 +193,6 @@ set(HAYLEN_LUA_TEST_SOURCES
   platform/HeadlessPlayerTests.cpp
   platform/native/NativeLuaTests.cpp
   platform/NativeViewsTests.cpp
-  platform/PlatformLuaTests.cpp
   platform/SafeAreaTests.cpp
   platform/ScreensTests.cpp
   platform/StreamTests.cpp

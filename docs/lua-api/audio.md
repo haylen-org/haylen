@@ -30,7 +30,7 @@ print(audio.active(voice))
 
 ### audio.newSound(bytes, options)
 
-Makes a [`Sound`](#sound) from bytes in memory, such as a recording that a plugin returns or audio the app downloaded or made itself. The value `bytes`, a string or a [data view](platform.md#data-views), holds either a whole WAV, Ogg Vorbis, MP3 or FLAC file, or raw samples when `options.format` is given. The table `options` is optional.
+Makes a [`Sound`](#sound) from bytes in memory, such as a recording that a plugin returns or audio the app downloaded or made itself. The value `bytes`, a string or a [data view](bridge.md#data-views), holds either a whole WAV, Ogg Vorbis, MP3 or FLAC file, or raw samples when `options.format` is given. The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -57,7 +57,7 @@ These errors can happen:
 ```lua
 local async = require('async')
 local audio = require('haylen.audio')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
 -- A quarter second of a 440 Hz tone, made in Lua as 16-bit samples at 22050 Hz.
 local samples = {}
@@ -69,7 +69,7 @@ audio.play(beep)
 
 async.spawn(function()
     -- The native part of a plugin answers with a recording as the bytes of a WAV file.
-    local recording = platform.call('recorder.lastRecording'):await()
+    local recording = bridge.callAsync('recorder.lastRecording'):await()
     if recording then
         audio.play(audio.newSound(recording.wav))
     end

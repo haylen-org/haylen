@@ -1,8 +1,7 @@
--- The base of the tests of the category: the checks in a panel next to what the test shows, the state of the native part of the plugin `native-demo` in the status line, and the calls that wait for it. Without the native part a test shows why and keeps only its explanation.
+-- The base of the tests of the category: the checks in a panel next to what the test shows and the state of the native part of the plugin `native-demo` in the status line. Without the native part a test shows why and keeps only its explanation.
 local async = require('async')
 local haylen = require('haylen')
 local json = require('json')
-local platform = require('haylen.platform')
 local ui = require('haylen.ui')
 
 local Results = require('harness.results')
@@ -37,10 +36,7 @@ end
 
 function DemoTest:update(dt)
     DemoTest.super.update(self, dt)
-    local pending = platform.pendingCallCount()
-    local native = demo.available() and 'The native part of "native-demo" runs here' or 'The native part of "native-demo" does not run here'
-    local calls = pending == 0 and 'no call waits for an answer' or string.format('%d %s for an answer', pending, pending == 1 and 'call waits' or 'calls wait')
-    self:status(string.format('%s, and %s.', native, calls))
+    self:status(demo.available() and 'The native part of "native-demo" runs here.' or 'The native part of "native-demo" does not run here.')
 end
 
 -- A frame that waits for what a test will show in it, such as a video or a map, with an icon and a line that says what comes there.

@@ -1,6 +1,6 @@
 # 📖 `haylen`
 
-The root module `haylen` tells an app about the engine and the device it runs on, and it controls the app as a whole. Use it to read the engine version, the platform, the graphics API and the settings of `haylen.json`, to read and scale the clock of the app, to pause the game, to follow the app state, to add autoloads and classes, and to quit, restart or stop the app with an error. The [Lua guide](../core/lua.md) and the [lifecycle guide](../core/lifecycle.md) explain the ideas behind it.
+The root module `haylen` tells an app about the engine and the device it runs on, and it controls the app as a whole. Use it to read the engine version, the platform, the graphics API and the settings of `haylen.json`, to read and scale the clock of the app, to pause the game, to follow the app state, to add autoloads and classes, to run tasks and give up asynchronous calls, and to quit, restart or stop the app with an error. The [Lua guide](../core/lua.md) and the [lifecycle guide](../core/lifecycle.md) explain the ideas behind it.
 
 ```lua
 local haylen = require('haylen')
@@ -293,7 +293,7 @@ end
 
 ### haylen.appCovered()
 
-Returns `true` while native UI of a plugin covers the app. Such UI is a full screen ad, a consent form, a sign-in sheet, a purchase dialog or a [screen](platform.md#screens) of a plugin. A covered app is `'inactive'`, halted and muted, whatever the lifecycle options say. It comes back as it was once the last cover ends, as the [lifecycle guide](../core/lifecycle.md#covered-by-native-ui) explains.
+Returns `true` while native UI of a plugin covers the app. Such UI is a full screen ad, a consent form, a sign-in sheet, a purchase dialog or a [screen](bridge.md#screens) of a plugin. A covered app is `'inactive'`, halted and muted, whatever the lifecycle options say. It comes back as it was once the last cover ends, as the [lifecycle guide](../core/lifecycle.md#covered-by-native-ui) explains.
 
 ```lua
 local events = require('haylen.events')
@@ -476,6 +476,91 @@ local ana = Hero('Ana')
 print(ana:describe(), ana:walk()) -- The hero Ana has 100 health. Ana walks.
 print(ana:is(Hero), ana:is(Unit), ana:is(Walker), Hero:is(Unit)) -- true true true true
 print(ana == Hero.new('Ana'), tostring(Hero)) -- true class Hero
+```
+
+## Tasks and cancellation
+
+Asynchronous calls of the engine, such as [`bridge.callAsync`](bridge.md#bridgecallasyncmethod-payload-options), return a promise that a coroutine awaits. A task runs such a coroutine for an owner, and a cancellation gives up the calls that take it. The [asynchronous code guide](../core/lua.md#asynchronous-code) explains promises and owners.
+
+### haylen.spawn(fn, options)
+
+Runs `fn` in a coroutine of its own, which may await promises, and returns its [`Task`](#task). The table `options` may hold an `owner`, such as a scene, and the task ends with it. A task without an owner, which a module starts at its top level in development, belongs to that module. A task that ends cancels the coroutine at the point where it waits, so no line of `fn` runs once the owner is gone.
+
+An error raised inside `fn` shows the error screen with its stack, and the promise of the task rejects with it too. A failure whose `code` is `cancelled`, such as the failure of a call that gave up, ends the task as cancelled instead, without the error screen. A value of `fn` that is no function raises a bad argument error, and an unknown option raises `Unknown option "<key>".`.
+
+```lua
+local bridge = require('haylen.bridge')
+local haylen = require('haylen')
+
+local Profile = haylen.class('Profile')
+
+function Profile:load()
+    self.loading = haylen.spawn(function()
+        local profile = bridge.callAsync('profile.load', {id = 'me'}, {owner = self}):await()
+        self.name = profile and profile.name or 'Guest'
+    end, {owner = self})
+end
+```
+
+### haylen.newCancellation()
+
+Returns a new [`Cancellation`](#cancellation), which gives up every call that takes it in its option `cancel` once the app cancels it.
+
+```lua
+local bridge = require('haylen.bridge')
+local haylen = require('haylen')
+
+local downloads = haylen.newCancellation()
+bridge.callAsync('store.downloadLevels', {pack = 2}, {cancel = downloads})
+bridge.callAsync('store.downloadLevels', {pack = 3}, {cancel = downloads})
+
+-- Both downloads fail with the code "cancelled", and the native handler hears that the app gave them up.
+downloads:cancel()
+```
+
+### Task
+
+A `Task`, named `haylen.Task` in messages, is a coroutine that [`haylen.spawn`](#haylenspawnfn-options) runs.
+
+| Member | Type | Meaning |
+| --- | --- | --- |
+| `task:cancel()` | method | Ends the task at the point where it waits. Its promise rejects with the failure `{code = 'cancelled', message = 'The task was cancelled.'}`, which never stops the app. Cancelling a task that ended changes nothing. |
+| `task.active` | boolean | Whether the task still runs. It is read-only. |
+| `task.promise` | promise | The promise of the task, which resolves with `true` once `fn` returns, and rejects with the error of `fn` or with the failure of its cancellation. It is read-only. |
+
+```lua
+local async = require('async')
+local haylen = require('haylen')
+
+local task = haylen.spawn(function()
+    async.sleep(1000):await()
+    print('One second passed.')
+end)
+
+haylen.spawn(function()
+    local done, message = task.promise:await()
+    print(done and 'The task finished.' or message)
+end)
+
+task:cancel()
+```
+
+### Cancellation
+
+A `Cancellation`, named `haylen.Cancellation` in messages, gives up the asynchronous calls that take it in their option `cancel`, such as [bridge calls](bridge.md#bridgecallasyncmethod-payload-options) and [plugin screens](bridge.md#screens).
+
+| Member | Type | Meaning |
+| --- | --- | --- |
+| `cancellation:cancel()` | method | Gives up every call that took the cancellation and has not settled. Each fails with the code `cancelled`, and a call that takes the cancellation later gives up at once. Cancelling again changes nothing. |
+| `cancellation.cancelled` | boolean | Whether the app cancelled it. It is read-only. |
+
+```lua
+local haylen = require('haylen')
+
+local cancellation = haylen.newCancellation()
+print(cancellation.cancelled) -- false
+cancellation:cancel()
+print(cancellation.cancelled) -- true
 ```
 
 ## Quitting, launching and restarting
@@ -691,7 +776,7 @@ end)
 
 ### haylen.requestRestart()
 
-Starts the app again from its package once the current frame ends, the way a hot reload of an edited `haylen.json` does. The scenes, the autoloads and the plugins stop, and a new Lua state runs `source/main.lua`. What belongs to the platform outlives the restart: the covers of native UI, the edges that native views reserve, the streams of plugins, and a [screen](platform.md#screens) that shows. The end of that screen reaches the restarted app as `screenRestored`.
+Starts the app again from its package once the current frame ends, the way a hot reload of an edited `haylen.json` does. The scenes, the autoloads and the plugins stop, and a new Lua state runs `source/main.lua`. What belongs to the platform outlives the restart: the covers of native UI, the edges that native views reserve, the streams of plugins, and a [screen](bridge.md#screens) that shows. The end of that screen reaches the restarted app as `screenRestored`.
 
 ```lua
 local haylen = require('haylen')
@@ -780,7 +865,7 @@ These messages are raised by the functions of the module.
 | Message | Cause |
 | --- | --- |
 | `The time scale must be a finite number.` | The scale of `haylen.setTimeScale` is not finite. |
-| `Unknown option "<key>".` | The table of `haylen.setLifecycle` or `haylen.quit` has a key that the function does not take. |
+| `Unknown option "<key>".` | The table of `haylen.setLifecycle`, `haylen.quit` or `haylen.spawn` has a key that the function does not take. |
 | `The option "status" of "quit" is invalid: <reason>.` | The `status` of `haylen.quit` is not an integer from `0` to `255`. |
 | `No app package is at "<path>". Launch a folder or a zip file that holds "haylen.json".` | Nothing is at the path of `haylen.launch`. |
 | `The address "<address>" of the launch holds no "://". Name the address that the package came from, such as "https://example.com/apps/garden.zip".` | The option `address` of `haylen.launch` is not an address. |

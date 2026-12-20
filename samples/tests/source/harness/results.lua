@@ -108,12 +108,12 @@ function Results:clear()
     end
 end
 
--- Sets the row from a failed call: an unsupported call does not apply to the platform, and any other failure fails the row.
-function Results:failure(key, name, err)
-    if err.code == 'unsupported' then
-        self:set(key, 'skip', name, 'Unsupported on this platform: ' .. err.message)
+-- Sets the row from the failure `{code, message, data}` of a bridge call: an unsupported call does not apply to the platform, and any other failure fails the row.
+function Results:failure(key, name, failure)
+    if failure.code == 'unsupported' then
+        self:set(key, 'skip', name, 'Unsupported on this platform: ' .. failure.message)
     else
-        self:set(key, 'fail', name, string.format('%s (code "%s")', err.message, tostring(err.code)))
+        self:set(key, 'fail', name, string.format('%s (code "%s")', failure.message, tostring(failure.code)))
     end
 end
 

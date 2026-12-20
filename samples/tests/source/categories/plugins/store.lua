@@ -9,7 +9,7 @@ local Store = haylen.class('Store', DemoTest)
 
 Store.code = [[
 local products = demo.products():await()
-local purchase, err = demo.purchase('coins.small'):await()
+local purchase, message = demo.purchase('coins.small'):await()
 demo.onPurchaseUpdated(function(update) print(update.state) end)
 local kept = demo.restorePurchases():await()]]
 
@@ -67,9 +67,9 @@ end
 function Store:loadProducts()
     self:act(function()
         local name = 'The store lists its products'
-        local products, err = demo.products():await()
-        if err then
-            self.results:failure('products', name, err)
+        local products, _, failure = demo.products():await()
+        if failure then
+            self.results:failure('products', name, failure)
             return
         end
         self.products = products
@@ -113,13 +113,13 @@ function Store:buy(product)
     self:act(function()
         local name = 'The purchase of "' .. product.id .. '" answers'
         self.results:set(product.id, 'waiting', name, 'The purchase sheet shows. Buy or cancel.')
-        local purchase, err = demo.purchase(product.id):await()
-        if err and err.code == 'cancelled' then
+        local purchase, _, failure = demo.purchase(product.id):await()
+        if failure and failure.code == 'cancelled' then
             self.results:set(product.id, 'pass', name, 'The person cancelled, and the call failed with the code "cancelled".')
             return
         end
-        if err then
-            self.results:failure(product.id, name, err)
+        if failure then
+            self.results:failure(product.id, name, failure)
             return
         end
         self.results:set(product.id, 'pass', name, string.format('%s bought it in the transaction "%s" with a receipt of %d characters.', purchase.language, purchase.transactionId, #purchase.receipt))
@@ -129,9 +129,9 @@ end
 function Store:restore()
     self:act(function()
         local name = 'The kept purchases come back'
-        local kept, err = demo.restorePurchases():await()
-        if err then
-            self.results:failure('restore', name, err)
+        local kept, _, failure = demo.restorePurchases():await()
+        if failure then
+            self.results:failure('restore', name, failure)
             return
         end
         local products = {}

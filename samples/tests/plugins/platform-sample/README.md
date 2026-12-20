@@ -7,8 +7,8 @@ A local plugin of the [test project](../../README.md) with the native code of th
 ```lua
 local platformSample = require('platform-sample')
 
-local answer, err = platformSample.echo('Hello'):await()
-print(answer and answer.language or err.message)
+local answer, message = platformSample.echo('Hello'):await()
+print(answer and answer.language or message)
 
 local connection = platformSample.onTick(function(tick) print(tick.count, tick.total, tick.source) end)
 platformSample.ticker(5, 500)

@@ -10,8 +10,8 @@ namespace haylen::lua::core {
 
 TEST(MessagePackLuaTest, EncodesAndDecodesOnTheFrameThreadAndOffIt) {
     test::LuaFixture fixture;
-    fixture.runLua("net = require('haylen.net') platform = require('haylen.platform')");
-    EXPECT_EQ(fixture.lua("local value = net.decodeMessagePack(net.encodeMessagePack({o = 30, t = 12, name = 'stone', list = {1, 2, 3}, raw = platform.bytes('\\0\\1\\2')})) return value.o .. ' ' .. value.t .. ' ' .. value.name .. ' ' .. #value.list .. ' ' .. #value.raw .. ' ' .. value.raw:byte(3)"), "30 12 stone 3 3 2");
+    fixture.runLua("net = require('haylen.net') bridge = require('haylen.bridge')");
+    EXPECT_EQ(fixture.lua("local value = net.decodeMessagePack(net.encodeMessagePack({o = 30, t = 12, name = 'stone', list = {1, 2, 3}, raw = bridge.bytes('\\0\\1\\2')})) return value.o .. ' ' .. value.t .. ' ' .. value.name .. ' ' .. #value.list .. ' ' .. #value.raw .. ' ' .. value.raw:byte(3)"), "30 12 stone 3 3 2");
 
     // clang-format off
     fixture.runLua(R"(

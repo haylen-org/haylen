@@ -52,9 +52,9 @@ function Cover:show()
         for _, row in ipairs(Cover.rows) do
             self.results:set(row.key, 'waiting', row.name, row.waiting)
         end
-        local closed, err = demo.showScreen('Haylen Tests'):await()
-        if err then
-            self.results:failure('screen', name, err)
+        local closed, _, failure = demo.showScreen('Haylen Tests'):await()
+        if failure then
+            self.results:failure('screen', name, failure)
             for _, row in ipairs(Cover.rows) do
                 self.results:set(row.key, 'skip', row.name, 'The platform shows no native screen.')
             end
