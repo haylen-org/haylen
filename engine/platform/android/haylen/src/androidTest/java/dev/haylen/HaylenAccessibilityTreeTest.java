@@ -31,7 +31,7 @@ public class HaylenAccessibilityTreeTest {
     // The tree tells the engine library that a service reads it, so the library that holds its natives loads first.
     @BeforeClass
     public static void loadLibrary() {
-        System.loadLibrary("haylen");
+        System.loadLibrary("haylen-android-tests");
     }
 
     @Before

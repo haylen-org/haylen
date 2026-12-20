@@ -13,7 +13,7 @@ set(HAYLEN_APPLE_FRAMEWORKS_MACCATALYST ${HAYLEN_APPLE_FRAMEWORKS_IOS} IOKit)
 set(HAYLEN_APPLE_FRAMEWORKS_TVOS ${HAYLEN_APPLE_FRAMEWORKS_IOS})
 set(HAYLEN_APPLE_FRAMEWORKS_VISIONOS ${HAYLEN_APPLE_FRAMEWORKS_IOS})
 
-# The system libraries that the engine needs on Android, which the engine port of the tooling checks against the libraries that the player library needs. The native activity, the window and the assets come from `android` and the log from `log`, the context of OpenGL ES comes from EGL, through which the device of OpenGL ES loads its functions, the video streams of plugins read the pixels of bitmaps through `jnigraphics`, and videos decode through `mediandk`, whose functions of Android 9 the runtime references weakly behind checks of the version, as `__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__` makes the headers of the NDK declare them.
+# The system libraries that the engine needs on Android, which the engine port of the tooling checks against the libraries that the library of each app needs. The native activity, the window and the assets come from `android` and the log from `log`, the context of OpenGL ES comes from EGL, through which the device of OpenGL ES loads its functions, the video streams of plugins read the pixels of bitmaps through `jnigraphics`, and videos decode through `mediandk`, whose functions of Android 9 the runtime references weakly behind checks of the version, as `__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__` makes the headers of the NDK declare them.
 set(HAYLEN_ANDROID_LIBRARIES android log EGL jnigraphics mediandk)
 
 # Adds the system libraries and link options every runtime needs, with PUBLIC for the runtime the engine builds and INTERFACE for the one an installed SDK imports.
@@ -241,6 +241,8 @@ function(haylen_add_app target)
   if(ANDROID)
     add_library(${target} SHARED ${sources})
     set_target_properties(${target} PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/${target}/$<0:>")
+    # The library of an app records only the system libraries whose symbols it uses, which the tooling checks against the libraries of the engine in `haylen-android.json` of the SDK.
+    target_link_options(${target} PRIVATE "LINKER:--as-needed")
   else()
     add_executable(${target} ${sources})
     set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/${target}/$<0:>")

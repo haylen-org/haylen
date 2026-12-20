@@ -17,7 +17,7 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(HAYLEN_ENGINE_DIR "${CMAKE_CURRENT_LIST_DIR}" CACHE INTERNAL "Haylen engine source directory.")
 set(HAYLEN_CMAKE_DIR "${CMAKE_CURRENT_LIST_DIR}/cmake" CACHE INTERNAL "Haylen CMake module directory.")
 
-option(HAYLEN_BUILD_PLAYER "Build the haylen player: the executable on desktop and web, and the library of the Android activity on Android." ${PROJECT_IS_TOP_LEVEL})
+option(HAYLEN_BUILD_PLAYER "Build the haylen player, the executable of the desktops, the web and ports, and the headless player of the desktops." ${PROJECT_IS_TOP_LEVEL})
 option(HAYLEN_BUILD_TESTS "Build the engine tests." ${PROJECT_IS_TOP_LEVEL})
 option(HAYLEN_BUILD_BENCHMARKS "Build the engine benchmarks." ${PROJECT_IS_TOP_LEVEL})
 option(HAYLEN_BUILD_TOOLS "Build the content tool haylen-content, which builds and publishes the protected releases of apps on desktop hosts." ${PROJECT_IS_TOP_LEVEL})
@@ -1504,8 +1504,7 @@ if(HAYLEN_DESKTOP OR (HAYLEN_GPU_TESTS_ALONE AND HAYLEN_BUILD_TESTS))
   haylen_enable_warnings(haylen-headless-runtime)
 endif()
 
-# The player runs any package: a folder or zip from the command line on desktop, or what the page loads through Module.haylen on the web.
-# On Android it is the library that HaylenActivity of the haylen Android library loads, and it plays the package in the APK assets.
+# The player runs any package: a folder or zip from the command line on desktop, or what the page loads through Module.haylen on the web. Every Android app links its own library, `haylen-app`, through `haylen_add_app`.
 if(HAYLEN_BUILD_PLAYER AND (HAYLEN_DESKTOP OR EMSCRIPTEN OR HAYLEN_PORT_PLATFORM))
   # The players of the SDK link no plugin of an app and load the libraries of the plugins that "--plugins" names.
   add_executable(haylen src/core/AppPlugins.cpp)
@@ -1529,11 +1528,10 @@ if(HAYLEN_BUILD_PLAYER AND (HAYLEN_DESKTOP OR EMSCRIPTEN OR HAYLEN_PORT_PLATFORM
     set_target_properties(haylen PROPERTIES BUILD_RPATH "$ORIGIN;$ORIGIN/lib")
     target_link_options(haylen PRIVATE "LINKER:--enable-new-dtags")
   endif()
-elseif(HAYLEN_BUILD_PLAYER AND ANDROID)
-  add_library(haylen SHARED src/core/AppPlugins.cpp)
-  target_link_libraries(haylen PRIVATE haylen::runtime haylen::player)
-  # The player library records only the system libraries whose symbols it uses, and the engine port of the tooling checks them against the list of the engine, which this tree writes for it.
-  target_link_options(haylen PRIVATE "LINKER:--as-needed")
+endif()
+
+# The tree of every Android ABI writes the system libraries that the engine needs, which the engine port of the tooling copies into the SDK and checks the library of each app against.
+if(ANDROID)
   set(libraries_json "[]")
   foreach(library IN LISTS HAYLEN_ANDROID_LIBRARIES)
     string(JSON length LENGTH "${libraries_json}")
@@ -1696,4 +1694,10 @@ if(HAYLEN_BUILD_TESTS AND HAYLEN_DESKTOP)
   add_subdirectory(lua/tests)
 elseif(HAYLEN_BUILD_TESTS AND HAYLEN_GPU_TESTS_ALONE)
   include("${CMAKE_CURRENT_LIST_DIR}/tests/gpu/gpu-tests.cmake")
+  # The instrumented tests of the Android library `haylen` load the runtime with the Lua player from a library of their own, whose native methods and tree of accessibility they reach as the library of an app holds them.
+  if(ANDROID)
+    add_library(haylen-android-tests SHARED src/core/AppPlugins.cpp)
+    target_link_libraries(haylen-android-tests PRIVATE haylen::runtime haylen::player)
+    haylen_enable_warnings(haylen-android-tests)
+  endif()
 endif()
