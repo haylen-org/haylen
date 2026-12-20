@@ -65,6 +65,7 @@ bool Accessibility::pump() {
 }
 
 // The interface of the engine describes the part of each element that shows, so every element is sent whole with its bounds in the content of its parent, which scrolls by no offset and clips none of its children.
+// The screen reader receives the whole tree the first time, and then only the elements that changed, in their place among the children of their parent and in the content of their parent, with the ids of the elements that went away.
 void Accessibility::send() {
     indices.clear();
     for (std::size_t index = 0; index < elements.size(); ++index) {
@@ -79,10 +80,44 @@ void Accessibility::send() {
         const math::Rect bounds{element.bounds.x - origin.x, element.bounds.y - origin.y, element.bounds.width, element.bounds.height};
         const std::uint32_t order = orders[element.parent]++;
         const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .role = AccessibilityMirror::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions};
+        const auto [entry, added] = delivered.try_emplace(element.id);
+        Delivered& last = entry->second;
+        if (!replacing && !added && isSame(last, described)) {
+            continue;
+        }
+
+        // The strings take the new text into the room they already hold, so an element that only moves allocates nothing.
+        last.parent = element.parent;
+        last.order = order;
+        last.bounds = bounds;
+        last.role = element.role;
+        last.label.assign(element.label);
+        last.value.assign(element.value);
+        last.hint.assign(element.hint);
+        last.states = element.states;
+        last.actions = element.actions;
         sent.push_back(AccessibilityClient::Element::toC(described));
     }
 
-    screenReader.update({.elements = sent, .replaces = true, .focused = focused});
+    removed.clear();
+    for (auto entry = delivered.begin(); entry != delivered.end();) {
+        if (indices.contains(entry->first)) {
+            ++entry;
+            continue;
+        }
+
+        removed.push_back(entry->first);
+        entry = delivered.erase(entry);
+    }
+
+    const bool replaces = std::exchange(replacing, false);
+    screenReader.update({.elements = sent, .removed = replaces ? std::span<const std::uint64_t>{} : std::span<const std::uint64_t>(removed), .replaces = replaces, .focused = focused});
+}
+
+bool Accessibility::isSame(const Delivered& last, const AccessibilityClient::Element& element) noexcept {
+    const bool place = last.parent == element.parent && last.order == element.order && last.bounds == element.bounds;
+    const bool content = AccessibilityMirror::toContract(last.role) == element.role && last.label == element.label && last.value == element.value && last.hint == element.hint;
+    return place && content && last.states == element.states && last.actions == element.actions;
 }
 
 void Accessibility::registerEvents(core::TypeRegistry& types) {
