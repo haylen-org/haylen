@@ -4,9 +4,12 @@ from types import MappingProxyType
 
 import pytest
 
+from haylen.cmake.cmake_tree import CMakeTree
+from haylen.cmake.engine_sdk_tree import EngineSdkTree
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
+from haylen.core.repository import Repository
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.model.configuration import Configuration
 from haylen.model.host_tool import HostTool
@@ -21,6 +24,7 @@ from haylen.platforms.web.web_backend import WebBackend
 from haylen.platforms.web.web_port import WebPort
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.sdk.sdk_selector import SdkSelector
+from tests.support.recorded_commands import RecordedCommands
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -43,6 +47,38 @@ class DesktopPortTest:
             "player": ("desktop", f"desktop-{Host.system()}"),
             "web": ("web", "web"),
         }
+
+    @staticmethod
+    def install(recorded: RecordedCommands, command: list[str]) -> None:
+        """Records a command and writes what an install of the SDK component would, the CMake package and the libraries."""
+        recorded.commands.append(command)
+        if command[:2] == ["cmake", "--install"]:
+            prefix = Path(command[command.index("--prefix") + 1])
+            for name in ("lib/cmake/haylen/haylen-config.cmake", "lib/libhaylen.a", "lib/libhaylen-runtime.a", "lib/libhaylen-lua.a", "lib/haylen-player.o"):
+                (prefix / name).parent.mkdir(parents=True, exist_ok=True)
+                (prefix / name).write_text(name, encoding="utf-8")
+
+    def test_the_desktop_sdk_holds_the_desktop_player_the_headless_player_and_the_content_tool(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path / "engine")
+        monkeypatch.setattr(EngineSdkTree, "is_current", lambda tree: True)
+        monkeypatch.setattr(CMakeTree, "cache_value", lambda tree, name: "opengl" if name == "HAYLEN_GRAPHICS_APIS" else None)
+        recorded = RecordedCommands(tmp_path)
+        recorded.context.process.run = lambda command, **options: DesktopPortTest.install(recorded, [str(part) for part in command])
+        programs = ("haylen", "haylen-headless", "haylen-content")
+        tree = tmp_path / "engine" / "desktop-release" / "bin"
+        tree.mkdir(parents=True)
+        for name in programs:
+            (tree / Host.executable(name)).write_text(name, encoding="utf-8")
+        request = SdkRequest((f"desktop-{Host.system()}",), Configuration.RELEASE, None, ToolingFixture.REVISION, tmp_path / "sdk")
+
+        manifest = DesktopPort(recorded.context).build_sdk(request)
+
+        built = next(command for command in recorded.commands if command[:2] == ["cmake", "--build"])
+        assert all(name in built for name in programs)
+        assert sorted(tool.name for tool in manifest.host_tools) == sorted(programs)
+        headless = manifest.slices[0].files["headless"]
+        assert (tmp_path / "sdk" / headless).read_text(encoding="utf-8") == "haylen-headless"
+        assert Path(headless).parent == Path(manifest.slices[0].files["player"]).parent
 
     def test_the_desktop_port_builds_only_the_sdk_of_this_machine(self, tmp_path: Path):
         fixture = ToolingFixture(tmp_path)
