@@ -106,16 +106,18 @@ void AccessibilityTree::addPart(const Context& context, ImGuiID target, const ma
     }
 }
 
-void AccessibilityTree::addValuePart(const Context& context, ImGuiID target, const math::Rect& bounds, Element::Role role, std::string_view label, std::string_view value, std::uint8_t actions) {
+void AccessibilityTree::addValuePart(const Context& context, const ValuePart& part) {
     const std::size_t before = count;
-    addPart(context, target, bounds, role, label, 0);
+    addElement(context, part.id, part.bounds, part.role, part.label);
     if (count == before) {
         return;
     }
 
     Element& element = elements[count - 1];
-    element.value.assign(value);
-    element.actions = static_cast<std::uint8_t>(Element::Focus | actions);
+    element.value.assign(part.value);
+    element.actions = static_cast<std::uint8_t>(Element::Focus | part.actions);
+    targets[count - 1] = part.target;
+    increases[count - 1] = part.increase;
 }
 
 void AccessibilityTree::addButton(const Context& context, ImGuiID item, const math::Rect& bounds, std::string_view label) {
@@ -157,19 +159,31 @@ void AccessibilityTree::endHidden() {
     levels.pop_back();
 }
 
+// Of the parts that share the focused target, the one that held the focus or that a screen reader acted on keeps it.
 void AccessibilityTree::endFrame(ImGuiID focusedItem) {
     pressed = 0;
     if (focusedItem == 0) {
         return;
     }
 
+    std::optional<std::size_t> found;
     for (std::size_t index = 0; index < count; ++index) {
-        if (targets[index] == focusedItem) {
-            elements[index].states |= Element::Focused;
-            focused = elements[index].id;
-            return;
+        if (targets[index] != focusedItem) {
+            continue;
+        }
+
+        if (!found || elements[index].id == kept) {
+            found = index;
         }
     }
+
+    if (!found) {
+        return;
+    }
+
+    elements[*found].states |= Element::Focused;
+    focused = elements[*found].id;
+    kept = focused;
 }
 
 void AccessibilityTree::appendParts(std::string& text, std::initializer_list<std::string_view> parts) {
@@ -197,11 +211,22 @@ std::optional<ImGuiID> AccessibilityTree::findTarget(std::uint64_t element) cons
     return std::nullopt;
 }
 
+std::optional<FocusDirection> AccessibilityTree::findIncrease(std::uint64_t element) const noexcept {
+    for (std::size_t index = 0; index < count; ++index) {
+        if (elements[index].id == element) {
+            return increases[index];
+        }
+    }
+
+    return std::nullopt;
+}
+
 // The bounds clamp into the clip of the window, which keeps the part that shows and turns bounds wholly outside it into a line on its nearest edge. Nodes that the transforms of the window scale to nothing show nowhere, so their element has no area.
 Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const math::Rect& bounds) {
     if (count == elements.size()) {
         elements.emplace_back();
         targets.push_back(0);
+        increases.emplace_back();
         buttons.push_back(0);
     }
 
@@ -219,6 +244,7 @@ Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const 
     element.states = 0;
     element.actions = 0;
     targets[count] = 0;
+    increases[count].reset();
     buttons[count] = 0;
     ++count;
     return element;

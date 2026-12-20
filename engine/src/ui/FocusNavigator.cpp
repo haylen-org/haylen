@@ -20,6 +20,21 @@ bool FocusNavigator::isManaged(const ImGuiWindow* window) noexcept {
     return window != nullptr && (window->Flags & ImGuiWindowFlags_NoNavInputs) != 0;
 }
 
+FocusDirection FocusNavigator::getOpposite(FocusDirection direction) noexcept {
+    switch (direction) {
+    case FocusDirection::Left:
+        return FocusDirection::Right;
+    case FocusDirection::Right:
+        return FocusDirection::Left;
+    case FocusDirection::Up:
+        return FocusDirection::Down;
+    case FocusDirection::Down:
+        return FocusDirection::Up;
+    }
+
+    return direction;
+}
+
 std::uint8_t FocusNavigator::toBit(FocusDirection direction) noexcept {
     return static_cast<std::uint8_t>(1U << static_cast<unsigned>(direction));
 }
@@ -215,20 +230,26 @@ void FocusNavigator::leave() {
 }
 
 void FocusNavigator::addTarget(ImGuiID item, const math::Rect& bounds) {
+    addTarget(item, bounds, Steps{});
+}
+
+void FocusNavigator::addTarget(ImGuiID item, const math::Rect& bounds, Steps steps) {
     const ImRect& clip = ImGui::GetCurrentWindow()->ClipRect;
     const bool shown = bounds.x < clip.Max.x && bounds.getRight() > clip.Min.x && bounds.y < clip.Max.y && bounds.getBottom() > clip.Min.y;
-    addItem(item, bounds, false, shown);
+    const unsigned horizontal = (steps.left ? toBit(FocusDirection::Left) : 0U) | (steps.right ? toBit(FocusDirection::Right) : 0U);
+    const unsigned vertical = (steps.up ? toBit(FocusDirection::Up) : 0U) | (steps.down ? toBit(FocusDirection::Down) : 0U);
+    addItem(item, bounds, false, shown, static_cast<std::uint8_t>(horizontal | vertical));
 }
 
 void FocusNavigator::addPlayArea(ImGuiID item, const math::Rect& bounds) {
-    addItem(item, bounds, true, true);
+    addItem(item, bounds, true, true, 0);
 }
 
 void FocusNavigator::addProxyTarget(ImGuiID item, const math::Rect& bounds) {
-    addItem(item, bounds, false, false);
+    addItem(item, bounds, false, false, 0);
 }
 
-void FocusNavigator::addItem(ImGuiID item, const math::Rect& bounds, bool play, bool shown) {
+void FocusNavigator::addItem(ImGuiID item, const math::Rect& bounds, bool play, bool shown, std::uint8_t steps) {
     if (suspended || levels.empty() || !levels.back().focusable || (GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) != 0) {
         return;
     }
@@ -240,7 +261,7 @@ void FocusNavigator::addItem(ImGuiID item, const math::Rect& bounds, bool play, 
     }
 
     const bool inputable = GImGui->LastItemData.ID == item && (GImGui->LastItemData.ItemFlags & ImGuiItemFlags_Inputable) != 0;
-    building.targets.push_back({.id = item, .window = ImGui::GetCurrentWindow(), .bounds = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown});
+    building.targets.push_back({.id = item, .window = ImGui::GetCurrentWindow(), .bounds = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .steps = steps});
 }
 
 // The nodes of a frame take the slots of the frame before the last one, so their names reuse the storage those names had.
@@ -756,7 +777,7 @@ void FocusNavigator::move(const Target& source, FocusDirection direction) {
     }
 
     const Node& node = drawn.nodes[source.node];
-    if ((node.usedDirections & toBit(direction)) != 0) {
+    if (((node.usedDirections | source.steps) & toBit(direction)) != 0) {
         pendingDirection = {node.id, direction};
         return;
     }
@@ -880,7 +901,7 @@ bool FocusNavigator::stepTarget(ImGuiID item, FocusDirection direction) {
     apply(*target);
 
     const Node& node = drawn.nodes[target->node];
-    if ((node.usedDirections & toBit(direction)) != 0) {
+    if (((node.usedDirections | target->steps) & toBit(direction)) != 0) {
         pendingDirection = {node.id, direction};
     }
 

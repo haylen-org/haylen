@@ -53,7 +53,10 @@
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
+#include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/AnchoredLayout.hpp"
+#include "haylen/ui/FocusDirection.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
@@ -398,8 +401,12 @@ void UiPlugin::perform(const platform::Accessibility::Request& request) {
         return;
     }
 
-    const ui::FocusDirection increase = context->isRightToLeft() ? ui::FocusDirection::Left : ui::FocusDirection::Right;
-    const ui::FocusDirection decrease = context->isRightToLeft() ? ui::FocusDirection::Right : ui::FocusDirection::Left;
+    tree.keepFocus(request.element);
+
+    // A part steps along the direction that raises its value, and every other control along the reading direction.
+    const ui::FocusDirection reading = context->isRightToLeft() ? ui::FocusDirection::Left : ui::FocusDirection::Right;
+    const ui::FocusDirection increase = tree.findIncrease(request.element).value_or(reading);
+    const ui::FocusDirection decrease = ui::FocusNavigator::getOpposite(increase);
     switch (request.action) {
     case Element::Focus:
         (void)focus.focusTarget(*target);

@@ -966,6 +966,62 @@ TEST_F(GameComponentTest, MovesTheFocusIntoThePickerThatTheKeyboardOpens) {
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFFF0000"}}));
 }
 
+// The square of the picker is one place of the focus, where left and right step the saturation and up and down the brightness, and a press toward an end that a channel reached moves the focus on, here from the square to the bar of hue.
+TEST_F(GameComponentTest, StepsTheSquareOfThePickerAlongBothAxesAndLeavesItAtItsEnds) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "colorField", "id": "tint", "value": "#FFFF0000"}]})");
+    frames(2);
+    focus(*gui, "tint");
+    key(input::Key::Enter);
+    frames(2);
+
+    key(input::Key::Left);
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFFF0D0D"}}));
+    key(input::Key::Down);
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFF20C0C"}}));
+    key(input::Key::Up);
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFFF0D0D"}}));
+    key(input::Key::Right);
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFFF0000"}}));
+    EXPECT_EQ(count("change"), 4U);
+
+    // The saturation is full, so right leaves the square for the bar of hue, whose down raises the hue.
+    key(input::Key::Right);
+    frames();
+    EXPECT_EQ(count("change"), 4U);
+    key(input::Key::Down);
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFFF1500"}}));
+}
+
+// Black has no brightness to lose, so down leaves the square for the text field of the picker, whose accept starts and ends editing, and up comes back to the square, where it raises the brightness.
+TEST_F(GameComponentTest, LeavesTheSquareOfThePickerAtTheEndOfItsBrightness) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "colorField", "id": "tint", "value": "#FF000000"}]})");
+    frames(2);
+    focus(*gui, "tint");
+    key(input::Key::Enter);
+    frames(2);
+
+    key(input::Key::Down);
+    frames();
+    key(input::Key::Enter);
+    frames();
+    EXPECT_TRUE(getUi().getFocus().isEditing());
+    key(input::Key::Enter);
+    frames();
+    EXPECT_FALSE(getUi().getFocus().isEditing());
+    EXPECT_EQ(count("change"), 0U);
+
+    key(input::Key::Up);
+    frames();
+    key(input::Key::Up);
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FF0D0D0D"}}));
+}
+
 // The text field of the picker changes the color once its text reads as a color, keeps the color and shows as invalid while it does not, and shows the color again once the editing ends.
 TEST_F(GameComponentTest, TypesTheColorIntoTheTextFieldOfThePicker) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "colorField", "id": "tint", "value": "#FFFF0000"}]})");

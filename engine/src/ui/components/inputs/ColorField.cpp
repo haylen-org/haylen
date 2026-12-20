@@ -57,7 +57,7 @@ void ColorField::render(Context& context, const math::Rect&) {
     }
 
     if (!ImGui::IsPopupOpen("##picker")) {
-        channelItems.fill(0);
+        channelTargets.fill(0);
         return;
     }
 
@@ -65,7 +65,7 @@ void ColorField::render(Context& context, const math::Rect&) {
     const float height = measureSquare(context) + context.getMetric(Theme::Metric::ItemSpacing) + context.getMetric(Theme::Metric::ControlHeight);
     const std::optional<math::Rect> box = popup.begin(context, "##picker", padding, {kPickerWidth, height}, field, kPickerWidth);
     if (!box) {
-        channelItems.fill(0);
+        channelTargets.fill(0);
         return;
     }
 
@@ -82,7 +82,8 @@ void ColorField::render(Context& context, const math::Rect&) {
     const bool pressed = pick(parts);
     const bool typed = type(context, parts.text);
     followValue();
-    context.getAccessibility().addValuePart(context, entryItem, parts.text, platform::AccessibilityElement::Role::TextField, "Color", entry, platform::AccessibilityElement::Activate);
+    const AccessibilityTree::ValuePart text{.id = entryItem, .target = entryItem, .bounds = parts.text, .role = platform::AccessibilityElement::Role::TextField, .label = "Color", .value = entry, .actions = platform::AccessibilityElement::Activate};
+    context.getAccessibility().addValuePart(context, text);
     if (stepped || pressed || typed) {
         invalidatePaint();
         context.emit(*this, Changed{.value = value.toHex()});
@@ -194,47 +195,80 @@ bool ColorField::pick(const Parts& parts) {
 bool ColorField::describeChannels(Context& context, const Parts& parts) {
     const std::array<std::optional<math::Rect>, kChannelCount> areas{parts.square, parts.square, parts.hue, parts.opacity};
     for (std::size_t index = 0; index < kChannelCount; ++index) {
-        channelItems[index] = 0;
+        channelTargets[index] = 0;
         if (!areas[index]) {
             continue;
         }
 
-        const ImGuiID item = ImGui::GetID(kChannelItems[index]);
-        channelItems[index] = item;
-        context.getFocus().addTarget(item, *areas[index]);
-
         const auto channel = static_cast<Channel>(index);
+        const ImGuiID target = ImGui::GetID(kChannelTargets[index]);
+        channelTargets[index] = target;
+        if (channel != Channel::Brightness) {
+            context.getFocus().addTarget(target, *areas[index], getSteps(channel));
+        }
+
         std::string& shown = context.getFrameText();
         writeChannel(shown, channel, getChannel(channel));
-        context.getAccessibility().addValuePart(context, item, *areas[index], platform::AccessibilityElement::Role::Slider, kChannelLabels[index], shown, platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement);
+        const AccessibilityTree::ValuePart part{
+            .id = ImGui::GetID(kChannelItems[index]),
+            .target = target,
+            .bounds = *areas[index],
+            .role = platform::AccessibilityElement::Role::Slider,
+            .label = kChannelLabels[index],
+            .value = shown,
+            .actions = platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement,
+            .increase = kChannelIncreases[index],
+        };
+        context.getAccessibility().addValuePart(context, part);
     }
 
     const std::optional<FocusDirection> direction = takeFocusDirection(context);
-    const std::optional<Channel> channel = getFocusedChannel();
-    if (!direction || !channel) {
+    if (!direction) {
         return false;
     }
 
-    const double step = *channel == Channel::Hue ? kHueStepDegrees / 360.0 : kShareStep;
-    const double moved = Widgets::snap(getChannel(*channel) + step * Widgets::getStep(context, *direction), 0.0, 1.0, step);
-    setChannel(*channel, static_cast<float>(moved));
+    const std::optional<Step> step = findStep(*direction);
+    if (!step) {
+        return false;
+    }
+
+    const double size = step->channel == Channel::Hue ? kHueStepDegrees / 360.0 : kShareStep;
+    const double moved = Widgets::snap(getChannel(step->channel) + size * step->sign, 0.0, 1.0, size);
+    setChannel(step->channel, static_cast<float>(moved));
     return commitPicked();
 }
 
-std::optional<ColorField::Channel> ColorField::getFocusedChannel() const noexcept {
+// A direction along the axis of a channel whose target holds the focus steps that channel, toward the end that the direction points at.
+std::optional<ColorField::Step> ColorField::findStep(FocusDirection direction) const noexcept {
     const ImGuiID focused = GImGui->NavId;
     for (std::size_t index = 0; index < kChannelCount; ++index) {
-        if (channelItems[index] != 0 && channelItems[index] == focused) {
-            return static_cast<Channel>(index);
+        const FocusDirection increase = kChannelIncreases[index];
+        if (channelTargets[index] != 0 && channelTargets[index] == focused && isAlong(direction, increase)) {
+            return Step{.channel = static_cast<Channel>(index), .sign = direction == increase ? 1 : -1};
         }
     }
 
     return std::nullopt;
 }
 
-// The picker takes left and right while it shows, before the focus reaches a channel, so the first step of a screen reader on a channel moves it.
-bool ColorField::usesFocusDirection(FocusDirection direction) const noexcept {
-    return (direction == FocusDirection::Left || direction == FocusDirection::Right) && channelItems[static_cast<std::size_t>(Channel::Hue)] != 0;
+// The target of a channel takes the directions along its axes while the channel can still move that way, so a press at the end of a channel moves the focus on, out of the square or across the bars.
+FocusNavigator::Steps ColorField::getSteps(Channel channel) const noexcept {
+    switch (channel) {
+    case Channel::Saturation:
+    case Channel::Brightness:
+        return {.left = picked.saturation > 0.0F, .right = picked.saturation < 1.0F, .up = picked.value < 1.0F, .down = picked.value > 0.0F};
+    case Channel::Hue:
+        return {.up = picked.hue > 0.0F, .down = picked.hue < 1.0F};
+    case Channel::Opacity:
+        return {.up = picked.alpha < 1.0F, .down = picked.alpha > 0.0F};
+    }
+
+    return {};
+}
+
+bool ColorField::isAlong(FocusDirection direction, FocusDirection axis) noexcept {
+    const bool across = direction == FocusDirection::Left || direction == FocusDirection::Right;
+    return across == (axis == FocusDirection::Left || axis == FocusDirection::Right);
 }
 
 float ColorField::getChannel(Channel channel) const noexcept {
@@ -355,8 +389,8 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
     // The rings of the channel and of the text that hold the focus paint over the picker, since the layers of the field lie under its popup.
     const std::array<std::optional<math::Rect>, kChannelCount> areas{parts.square, parts.square, parts.hue, parts.opacity};
     for (std::size_t index = 0; index < kChannelCount; ++index) {
-        if (areas[index]) {
-            paintFocusRing(painter, context, *areas[index], channelItems[index], 0.0F);
+        if (areas[index] && static_cast<Channel>(index) != Channel::Brightness) {
+            paintFocusRing(painter, context, *areas[index], channelTargets[index], 0.0F);
         }
     }
 

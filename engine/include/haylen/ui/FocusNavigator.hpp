@@ -74,8 +74,20 @@ class FocusNavigator final {
     void enter(const Component& component, ImGuiID node, const math::Rect& bounds);
     void leave();
 
-    // Registers an item of the component being drawn as a place the focus can go, unless it or a node around it cannot take the focus or it is disabled. A target outside the clip of its window did not show, so a direction or accept while it has the focus brings it into view first.
+    // The directions that a target uses itself while it has the focus, besides the directions of its component, such as the axes of a part that changes a value until the value reaches its end.
+    struct Steps {
+        bool left = false;
+        bool right = false;
+        bool up = false;
+        bool down = false;
+    };
+
+    // Registers an item of the component being drawn as a place the focus can go, unless it or a node around it cannot take the focus or it is disabled. A target outside the clip of its window did not show, so a direction or accept while it has the focus brings it into view first. The directions of its `steps` reach the component through `takeDirection` instead of moving the focus.
     void addTarget(ImGuiID item, const math::Rect& bounds);
+    void addTarget(ImGuiID item, const math::Rect& bounds, Steps steps);
+
+    // Returns the direction that points the other way.
+    [[nodiscard]] static FocusDirection getOpposite(FocusDirection direction) noexcept;
     void addPlayArea(ImGuiID item, const math::Rect& bounds);
     void endDraw();
 
@@ -255,6 +267,7 @@ class FocusNavigator final {
         bool inputable = false;
         bool play = false;
         bool shown = true;
+        std::uint8_t steps = 0;
     };
 
     struct GuiEntry {
@@ -315,7 +328,7 @@ class FocusNavigator final {
     [[nodiscard]] bool takeRevealing(const Target& current, bool accept);
     [[nodiscard]] bool takePageAction(const NavigationInput& navigation, const Target& current);
 
-    void addItem(ImGuiID item, const math::Rect& bounds, bool play, bool shown);
+    void addItem(ImGuiID item, const math::Rect& bounds, bool play, bool shown, std::uint8_t steps);
     [[nodiscard]] std::size_t addNode(const Level& level);
     void switchFocus(const Target* source);
     void move(const Target& source, FocusDirection direction);

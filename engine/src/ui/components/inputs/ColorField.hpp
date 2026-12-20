@@ -15,6 +15,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/FocusDirection.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/Popup.hpp"
@@ -45,9 +46,6 @@ class ColorField final : public Component {
         return true;
     }
 
-    // While the picker shows, left and right step the channel that has the focus.
-    [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override;
-
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
@@ -62,7 +60,7 @@ class ColorField final : public Component {
         math::Rect text;
     };
 
-    // The channels of the color that the picker shows as sliders to the focus and to screen readers, where saturation and brightness share the square, since no platform has a role for an area of two values.
+    // The channels of the color that the picker shows as sliders to screen readers, where saturation and brightness share the square, since no platform has a role for an area of two values. The square takes the focus once for both, along its width for the saturation and up its height for the brightness.
     enum class Channel : std::uint8_t {
         Saturation,
         Brightness,
@@ -73,6 +71,10 @@ class ColorField final : public Component {
     static constexpr std::size_t kChannelCount = 4;
     static constexpr std::array<std::string_view, kChannelCount> kChannelLabels{"Saturation", "Brightness", "Hue", "Opacity"};
     static constexpr std::array<const char*, kChannelCount> kChannelItems{"##saturation", "##brightness", "##hue", "##opacity"};
+    static constexpr std::array<const char*, kChannelCount> kChannelTargets{"##square", "##square", "##hue", "##opacity"};
+
+    // The direction that raises each channel as the picker draws it: the saturation grows to the right, the hue down its bar and the brightness and the opacity up theirs.
+    static constexpr std::array<FocusDirection, kChannelCount> kChannelIncreases{FocusDirection::Right, FocusDirection::Up, FocusDirection::Down, FocusDirection::Up};
 
     // A step of the focus or of a screen reader moves the hue by degrees and the other channels by a share of their range.
     static constexpr double kHueStepDegrees = 5.0;
@@ -94,9 +96,17 @@ class ColorField final : public Component {
     // Moves the color to where a press of a part of the picker holds the pointer, and returns whether the color changed.
     bool pick(const Parts& parts);
 
+    // A step of one channel, up or down its range.
+    struct Step {
+        Channel channel = Channel::Saturation;
+        int sign = 1;
+    };
+
     // Adds the channels and the field of the picker as focus targets and elements of screen readers, and moves the channel that has the focus by a step of the focus, and returns whether the color changed.
     bool describeChannels(Context& context, const Parts& parts);
-    [[nodiscard]] std::optional<Channel> getFocusedChannel() const noexcept;
+    [[nodiscard]] std::optional<Step> findStep(FocusDirection direction) const noexcept;
+    [[nodiscard]] FocusNavigator::Steps getSteps(Channel channel) const noexcept;
+    [[nodiscard]] static bool isAlong(FocusDirection direction, FocusDirection axis) noexcept;
     [[nodiscard]] float getChannel(Channel channel) const noexcept;
     void setChannel(Channel channel, float share) noexcept;
     static void writeChannel(std::string& written, Channel channel, float share);
@@ -118,7 +128,7 @@ class ColorField final : public Component {
     bool alpha = true;
     Popup popup;
     math::Color::Hsv picked{};
-    std::array<ImGuiID, kChannelCount> channelItems{};
+    std::array<ImGuiID, kChannelCount> channelTargets{};
     math::Color pickedColor = math::Color::white();
     std::string entry;
     ImGuiID entryItem = 0;

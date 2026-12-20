@@ -13,6 +13,7 @@
 
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/ui/FocusDirection.hpp"
 
 namespace haylen::ui {
 
@@ -43,8 +44,20 @@ class AccessibilityTree final {
     // Adds a part of the component being drawn as an element of its own, with the focus target that its actions reach, while the tree is enabled.
     void addPart(const Context& context, ImGuiID target, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::uint8_t states);
 
-    // Adds a part of the component being drawn that holds a value, such as a bar or the field of a picker, with the value as people read it and the actions that its focus target takes besides the focus, while the tree is enabled.
-    void addValuePart(const Context& context, ImGuiID target, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value, std::uint8_t actions);
+    // A part that holds a value, such as a channel or the field of a picker. Parts that share one focus target, such as two channels on one square, each name an element of their own in `id`. The actions reach `target` besides the focus, and a part that steps names the direction that raises its value in `increase`, which a part along the reading direction leaves out.
+    struct ValuePart {
+        std::uint64_t id = 0;
+        ImGuiID target = 0;
+        math::Rect bounds;
+        platform::AccessibilityElement::Role role = platform::AccessibilityElement::Role::Group;
+        std::string_view label;
+        std::string_view value;
+        std::uint8_t actions = 0;
+        std::optional<FocusDirection> increase;
+    };
+
+    // Adds a part of the component being drawn that holds a value as an element of its own, with the value as people read it, while the tree is enabled.
+    void addValuePart(const Context& context, const ValuePart& part);
 
     // Adds a button of the component being drawn that takes no focus, such as the grabber of a sheet or the action of a message, while the tree is enabled. A screen reader presses it through `press`, and the code that draws it hears the press from `takePress` in the next frame.
     void addButton(const Context& context, ImGuiID item, const math::Rect& bounds, std::string_view label);
@@ -70,11 +83,19 @@ class AccessibilityTree final {
         return focused;
     }
 
+    // Keeps the focus on the element that a screen reader acts on, over the other parts of its target.
+    void keepFocus(std::uint64_t element) noexcept {
+        kept = element;
+    }
+
     // Appends the parts of a label separated by commas without the empty ones to a text that keeps its storage, for what elements read aloud.
     static void appendParts(std::string& text, std::initializer_list<std::string_view> parts);
 
     // Returns the focus target that the actions of an element of the last frame reach.
     [[nodiscard]] std::optional<ImGuiID> findTarget(std::uint64_t element) const noexcept;
+
+    // Returns the direction that raises the value of a part of the last frame that names one.
+    [[nodiscard]] std::optional<FocusDirection> findIncrease(std::uint64_t element) const noexcept;
 
   private:
     struct Level {
@@ -89,11 +110,13 @@ class AccessibilityTree final {
 
     std::vector<platform::AccessibilityElement> elements;
     std::vector<ImGuiID> targets;
+    std::vector<std::optional<FocusDirection>> increases;
     std::vector<ImGuiID> buttons;
     std::vector<Level> levels;
     ImGuiID pressed = 0;
     std::size_t count = 0;
     std::uint64_t focused = 0;
+    std::uint64_t kept = 0;
     bool enabled = false;
 };
 

@@ -450,6 +450,15 @@ TEST_F(AccessibilityTreeTest, ReadsAndAdjustsTheChannelsOfTheColorPicker) {
     EXPECT_EQ(fixture.lua("return heard[#heard]"), "#F2FF1500");
     EXPECT_EQ(get("Opacity").value, "95%");
     EXPECT_EQ(get("Tint").value, "#F2FF1500");
+
+    // The brightness shares the square with the saturation, steps up and down it, and keeps the focus of the screen reader that stepped it.
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Brightness").id, .action = Element::Decrement});
+    fixture.frames(3);
+    EXPECT_EQ(get("Brightness").value, "95%");
+    EXPECT_EQ(get("Saturation").value, "100%");
+    EXPECT_TRUE(get("Brightness").has(Element::Focused));
+    EXPECT_FALSE(get("Saturation").has(Element::Focused));
+    EXPECT_EQ(get("Brightness").bounds, get("Saturation").bounds);
 }
 
 TEST_F(AccessibilityTreeTest, ReadsElementsAndAnnouncesFromLua) {
