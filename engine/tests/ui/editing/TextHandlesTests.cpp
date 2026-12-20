@@ -81,7 +81,7 @@ TEST_F(TextHandlesTest, MovesTheEndByTheWayTheFingerTravels) {
     ASSERT_TRUE(first);
     EXPECT_EQ(first->handle, Handle::End);
     EXPECT_TRUE(first->first);
-    EXPECT_EQ(first->point, kEnd.getCenter() + math::Vec2{30.0F, 0.0F});
+    EXPECT_EQ(first->point, (kEnd.getCenter() + math::Vec2{30.0F, 0.0F}));
     EXPECT_FALSE(handles.takeTarget());
 
     handles.drag(knob + math::Vec2{40.0F, 0.0F});
@@ -105,7 +105,7 @@ TEST_F(TextHandlesTest, KeepsBothHandlesWhileOneDragsAcrossTheOther) {
 // The loupe shows the line of the end that moves above it, centered on the point the finger names within the text, and stays on the screen, under the handles when the line is too close to the top.
 TEST_F(TextHandlesTest, PlacesTheLoupeOverTheLineAndOnTheScreen) {
     place(Style::Apple, kStart, kEnd);
-    EXPECT_FALSE(handles.getLoupe({0.0F, -200.0F, 800.0F, 600.0F}));
+    EXPECT_FALSE(handles.getLoupe(math::Rect{0.0F, -200.0F, 800.0F, 600.0F}));
 
     const math::Vec2 knob = handles.getShapes()[1].center;
     handles.press(Handle::End, knob);
