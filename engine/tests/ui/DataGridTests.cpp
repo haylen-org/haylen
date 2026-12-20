@@ -34,7 +34,7 @@ class DataGridTest : public ::testing::Test, public test::UiFixture {
         std::vector<CollectionItems::Item> rows(count);
         for (std::size_t index = 0; index < count; ++index) {
             const std::string number = std::to_string(index + 1);
-            rows[index] = {.id = "f" + number, .type = {}, .fields = {{"name", "File " + number}, {"size", index + 1}, {"kind", "Document"}}};
+            rows[index] = {.id = "f" + number, .type = {}, .fields = {{"name", "File " + number}, {"size", index + 1}, {"kind", "Text"}}};
         }
 
         auto source = std::make_shared<CollectionItems>();
@@ -67,7 +67,7 @@ TEST_F(DataGridTest, LinesUpTheTitlesWithTheCellsOfTheirColumns) {
     show(grid, 20);
 
     EXPECT_NEAR(findDrawnText(getUi(), "Name").origin.x, findDrawnText(getUi(), "File 1").origin.x, 0.5F);
-    EXPECT_NEAR(findDrawnText(getUi(), "Kind").origin.x, findDrawnText(getUi(), "Document").origin.x, 0.5F);
+    EXPECT_NEAR(findDrawnText(getUi(), "Kind").origin.x, findDrawnText(getUi(), "Text").origin.x, 0.5F);
     EXPECT_NEAR(findDrawnText(getUi(), "Kind").origin.x - getBounds(*gui, "grid").x, 250.0F + getUi().getTheme().getLength(Theme::Length::SpaceMedium), 0.5F);
 
     // The header is a band above the rows, so the first row is the first item.
@@ -80,7 +80,7 @@ TEST_F(DataGridTest, KeepsTheTitlesOverTheirCellsBesideTheScrollBar) {
     auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "scrollbar": true, "columns": [{"key": "name", "text": "Name"}, {"key": "kind", "text": "Kind"}]})");
     show(gui->getCollection("grid"), 1000);
     frames(3);
-    EXPECT_NEAR(findDrawnText(getUi(), "Kind").origin.x, findDrawnText(getUi(), "Document").origin.x, 0.5F);
+    EXPECT_NEAR(findDrawnText(getUi(), "Kind").origin.x, findDrawnText(getUi(), "Text").origin.x, 0.5F);
     EXPECT_LT(findDrawnText(getUi(), "Kind").origin.x - getBounds(*gui, "grid").x, 200.0F + getUi().getTheme().getLength(Theme::Length::SpaceMedium));
 }
 
