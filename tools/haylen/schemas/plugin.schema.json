@@ -115,7 +115,7 @@
             "description": "One thing that the plugin brings to the project of the platforms it lists, whose other fields the type defines.",
             "required": ["type", "platforms"],
             "properties": {
-                "type": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$"},
+                "type": {"type": "string", "pattern": "^([a-z][A-Za-z0-9]*\\.)?[a-z][A-Za-z0-9]*$", "description": "The type: a type of the core, such as urlScheme, or a type of a backend with the name of the backend in front, such as apple.infoPlist."},
                 "platforms": {"$ref": "#/$defs/platforms"}
             }
         }

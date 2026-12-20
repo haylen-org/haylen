@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 
 from haylen.model.contribution_type import ContributionType
+from haylen.model.core_contributions import CoreContributions
 from haylen.model.merge_mode import MergeMode
 from haylen.model.override_section import OverrideSection
 from haylen.model.plugin_part import PluginPart
@@ -11,11 +12,11 @@ from haylen.platforms.android.android_platform import AndroidPlatform
 class AndroidContributions:
     """The contribution types that plugins give the Android project, the part of plugins that the Android backend reads and the section `platforms.android` of `haylen.json`, with their JSON Schemas."""
 
-    MAVEN_REPOSITORY = "mavenRepository"
-    GRADLE_PLUGIN = "gradlePlugin"
-    MANIFEST_PLACEHOLDER = "manifestPlaceholder"
-    PROJECT_FILE = "projectFile"
-    ASSET_PACKS = "assetPacks"
+    MAVEN_REPOSITORY = "android.mavenRepository"
+    GRADLE_PLUGIN = "android.gradlePlugin"
+    MANIFEST_PLACEHOLDER = "android.manifestPlaceholder"
+    PROJECT_FILE = "android.projectFile"
+    ASSET_PACKS = "android.assetPacks"
     SECTION = "android"
     # The API level that the engine and the template compile against, with its minor level, which the `haylen` library needs at least, and the one that an app targets by default.
     COMPILE_SDK = 37
@@ -76,10 +77,12 @@ class AndroidContributions:
                 "Delivers the named packs of the content from Google Play, those of fastFollow right after the install and the others when the app asks for them.",
             ),
         )
-        return {
+        types = {
             name: ContributionType(name, AndroidContributions.PLATFORMS, MappingProxyType(AndroidContributions.object_schema(fields, required)), identity, merge, description)
             for name, fields, required, identity, merge, description in entries
         }
+        types[CoreContributions.URL_SCHEME] = CoreContributions.url_scheme(AndroidContributions.PLATFORMS, "joins the intent filters of the link activity of the app")
+        return types
 
     @staticmethod
     def parts() -> MappingProxyType[str, frozenset[str]]:

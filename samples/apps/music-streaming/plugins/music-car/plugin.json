@@ -11,16 +11,16 @@
         "android": {"module": "android", "class": "com.haylen.plugins.musiccar.MusicCarPlugin"}
     },
     "contributions": [
-        {"type": "framework", "platforms": ["ios"], "name": "CarPlay.framework"},
-        {"type": "framework", "platforms": ["ios"], "name": "MediaPlayer.framework"},
+        {"type": "apple.framework", "platforms": ["ios"], "name": "CarPlay.framework"},
+        {"type": "apple.framework", "platforms": ["ios"], "name": "MediaPlayer.framework"},
         {
-            "type": "appleScene",
+            "type": "apple.scene",
             "platforms": ["ios"],
             "role": "CPTemplateApplicationSceneSessionRoleApplication",
             "delegateClass": "MusicCarSceneDelegate",
             "sceneClass": "CPTemplateApplicationScene"
         },
-        {"type": "infoPlist", "platforms": ["ios"], "values": {"UIBackgroundModes": ["audio"]}},
-        {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-audio": true}}
+        {"type": "apple.infoPlist", "platforms": ["ios"], "values": {"UIBackgroundModes": ["audio"]}},
+        {"type": "apple.entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-audio": true}}
     ]
 }

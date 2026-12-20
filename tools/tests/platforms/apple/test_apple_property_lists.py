@@ -82,7 +82,7 @@ class ApplePropertyListsTest:
         app = apple.app({"plugins": {"links": {}}, "platforms": {"ios": {"infoPlist": {"CFBundleURLTypes": [{"CFBundleURLSchemes": ["own"]}], "UIBackgroundModes": ["fetch"]}}}})
         values = {"CFBundleURLTypes": [{"CFBundleURLSchemes": ["${scheme}"]}], "UIBackgroundModes": ["audio"]}
         parameters = {"scheme": {"type": "string", "default": "demo", "description": "The scheme."}}
-        apple.plugin(app, "links", {"platforms": ["ios"], "parameters": parameters, "contributions": [{"type": "infoPlist", "platforms": ["ios"], "values": values}]})
+        apple.plugin(app, "links", {"platforms": ["ios"], "parameters": parameters, "contributions": [{"type": "apple.infoPlist", "platforms": ["ios"], "values": values}]})
         info = AppleFixture.plist(apple.prepare(app), AppleProject.INFO_PLIST)
         assert info["CFBundleURLTypes"] == [{"CFBundleURLSchemes": ["demo"]}, {"CFBundleURLSchemes": ["own"]}]
         assert info["UIBackgroundModes"] == ["audio", "fetch"]
@@ -98,14 +98,14 @@ class ApplePropertyListsTest:
 
     def test_a_plugin_that_changes_a_key_of_the_engine_stops_the_preparation(self, apple):
         app = apple.app({"plugins": {"bar": {}}})
-        apple.plugin(app, "bar", {"platforms": ["ios"], "contributions": [{"type": "infoPlist", "platforms": ["ios"], "values": {"UIStatusBarHidden": False}}]})
+        apple.plugin(app, "bar", {"platforms": ["ios"], "contributions": [{"type": "apple.infoPlist", "platforms": ["ios"], "values": {"UIStatusBarHidden": False}}]})
         with pytest.raises(InvalidContributionError, match=r'"UIStatusBarHidden" is true for the engine from .* and false for "bar"'):
             apple.prepare(app)
 
     def test_the_entitlements_of_plugins_and_the_app_sign_the_app(self, apple):
         app = apple.app({"plugins": {"groups": {}}, "platforms": {"macos": {"entitlements": {"com.apple.security.network.client": True}}}})
         values = {"com.apple.security.application-groups": ["group.$(HAYLEN_BUNDLE_IDENTIFIER)"]}
-        apple.plugin(app, "groups", {"platforms": ["macos"], "contributions": [{"type": "entitlements", "platforms": ["macos"], "values": values}]})
+        apple.plugin(app, "groups", {"platforms": ["macos"], "contributions": [{"type": "apple.entitlements", "platforms": ["macos"], "values": values}]})
         prepared = apple.prepare(app, "macos")
         assert AppleFixture.plist(prepared, AppleProject.ENTITLEMENTS) == {**values, "com.apple.security.network.client": True}
         assert AppleFixture.spec(prepared)["targets"]["App"]["settings"]["base"]["CODE_SIGN_ENTITLEMENTS"] == str(prepared.folders.project / AppleProject.ENTITLEMENTS)

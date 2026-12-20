@@ -12,18 +12,6 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application>
-        <!-- Joins the link activity of the `haylen-links` library, so links with the `urlScheme` parameter of the plugin, such as `haylendemo://hello`, open the app or reach it while it runs, and the taps on the notifications of the plugin reach the app the same way. -->
-        <activity
-            android:name="dev.haylen.HaylenLinkActivity"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="${nativeDemoUrlScheme}" />
-            </intent-filter>
-        </activity>
-
         <!-- The confirm screen, which only the app starts. It keeps the orientation of the app under it, so it never turns the device away from the orientation of the app while it shows. -->
         <activity
             android:name="com.haylen.plugins.nativedemo.NativeDemoConfirmActivity"

@@ -5,7 +5,7 @@ from haylen.model.merged_contribution import MergedContribution
 
 
 class AppleScenes:
-    """The scenes of roles of the system that plugins run with their `appleScene` contributions, such as the car display of CarPlay, as layers of the scene manifest of the Info.plist. Each configuration takes the id of its plugin as its name, which the runtime gives the configuration that it answers UIKit with."""
+    """The scenes of roles of the system that plugins run with their `apple.scene` contributions, such as the car display of CarPlay, as layers of the scene manifest of the Info.plist. Each configuration takes the id of its plugin as its name, which the runtime gives the configuration that it answers UIKit with."""
 
     MANIFEST = "UIApplicationSceneManifest"
     CONFIGURATIONS = "UISceneConfigurations"
@@ -21,7 +21,7 @@ class AppleScenes:
             owner = scene.owners[0]
             if role in AppleScenes.ENGINE_ROLES:
                 raise InvalidContributionError(
-                    f'The plugin "{owner}" at `{scene.origins[0]}` declares a scene of the role "{role}", which the engine runs itself. Remove that "appleScene" contribution, since a plugin runs only the scenes of other roles, such as the car display of CarPlay.',
+                    f'The plugin "{owner}" at `{scene.origins[0]}` declares a scene of the role "{role}", which the engine runs itself. Remove that "apple.scene" contribution, since a plugin runs only the scenes of other roles, such as the car display of CarPlay.',
                     origin=scene.origins[0],
                 )
             configuration = {"UISceneConfigurationName": owner, "UISceneDelegateClassName": scene.fields["delegateClass"], "UISceneClassName": scene.fields["sceneClass"]}

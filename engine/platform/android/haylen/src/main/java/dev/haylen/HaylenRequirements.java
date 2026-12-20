@@ -72,10 +72,11 @@ public final class HaylenRequirements {
             return module(Kind.PROVIDER, authority, "a provider with the authority \"" + authority + "\"", MODULE_MANIFEST, "<provider android:name=\"" + className + "\" android:authorities=\"" + authority + "\" android:exported=\"false\" />");
         }
 
-        // Links with the scheme that open the app, which reach its plugins through `HaylenLinkActivity`.
+        // Links with the scheme that open the app, which reach its plugins through `HaylenLinkActivity` once a `urlScheme` contribution of the `plugin.json` of a plugin declares the scheme.
         public static Requirement urlScheme(String scheme) {
-            String filter = "<intent-filter><action android:name=\"android.intent.action.VIEW\" /><category android:name=\"android.intent.category.DEFAULT\" /><category android:name=\"android.intent.category.BROWSABLE\" /><data android:scheme=\"" + scheme + "\" /></intent-filter>";
-            return module(Kind.URL_SCHEME, scheme, "an activity that opens the links with the scheme \"" + scheme + "\"", MODULE_MANIFEST, "<activity android:name=\"dev.haylen.HaylenLinkActivity\" android:exported=\"true\">" + filter + "</activity>");
+            String snippet = "{\"type\": \"urlScheme\", \"platforms\": [\"android\"], \"scheme\": \"" + scheme + "\"}";
+            String instructions = "Add the contribution \"" + snippet + "\" to the \"contributions\" of \"plugin.json\" of the plugin.";
+            return new Requirement(Kind.URL_SCHEME, scheme, "an activity that opens the links with the scheme \"" + scheme + "\"", "plugin.json", snippet, instructions);
         }
 
         // What only the Android module of a plugin brings, with a file relative to the module.

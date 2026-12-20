@@ -409,7 +409,7 @@ Every platform ships the same protected release, built for its profile, and the 
 | Steam | The depot of the app with the executable or the bundle and its release, and a depot per pack. | Through SteamPipe, which updates changed files, and from the server of `updates.baseUrl` when the app names one. |
 | Web | The runtime of the app for WebGPU and WebGL2 and the whole release in `app/` of the site. | By byte range from `app/` of the site, into the browser store. |
 
-The release ships inside the app, only its required part when the app names a server. The named packs of the content may reach the app from a store. On Android, the asset packs of Google Play deliver them through a plugin that declares `assetPacks`, such as `play-asset-delivery`. On iOS, tvOS, visionOS and macOS 26 and later, Background Assets delivers them through a plugin such as `background-assets`. Each downloads a pack with the install or when the app loads one of its assets, while older systems take the pack from the content server.
+The release ships inside the app, only its required part when the app names a server. The named packs of the content may reach the app from a store. On Android, the asset packs of Google Play deliver them through a plugin that declares `android.assetPacks`, such as `play-asset-delivery`. On iOS, tvOS, visionOS and macOS 26 and later, Background Assets delivers them through a plugin such as `background-assets`. Each downloads a pack with the install or when the app loads one of its assets, while older systems take the pack from the content server.
 
 Stores limit the size of an app, and the release builds follow those limits on their own. An Apple release build warns when it passes the 4 GB uncompressed that the App Store accepts for iOS and tvOS apps. An Android release whose shards do not fit next to the code in the 500 MB of the base module of Google Play moves its content shards into install-time asset packs. The [distribution guide](../tools/distribution.md) describes every limit of the stores. Content beyond them goes on the content server with `onDemand` or `prefetch` rules, or into packs.
 
@@ -462,7 +462,7 @@ The generated project keeps `noCompress` of `hpak`, which the verification of a 
 
 ```text
 asset-packs/haylencontent1/src/main/assets/app/<id>.hpak   The content shards of a release larger than the share of the base module that the code leaves it, 384 MiB, in install-time asset packs of at most 1 GiB, which install with the app.
-asset-packs/chapter_2/src/main/assets/<id>.hpak            The pack "chapter-2" as an on-demand asset pack, with a plugin that declares "assetPacks", such as "play-asset-delivery".
+asset-packs/chapter_2/src/main/assets/<id>.hpak            The pack "chapter-2" as an on-demand asset pack, with a plugin that declares "android.assetPacks", such as "play-asset-delivery".
 asset-packs/intro_music/src/main/assets/<id>.hpak          The pack "intro.music" as a fast-follow asset pack, which the plugin lists in "fastFollow".
 ```
 

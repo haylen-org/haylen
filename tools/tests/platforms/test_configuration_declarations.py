@@ -62,8 +62,8 @@ class ConfigurationDeclarationsTest:
         monkeypatch.setattr(ReleaseTool, "of", staticmethod(lambda context, product: content.releases))
         app = fixture.app({"plugins": {"scanner": {}}, "platforms": {"apple": {"team": "ABCDE12345"}}})
         contributions = [
-            {"type": "infoPlist", "platforms": ["ios"], "values": {"NSCameraUsageDescription": "The app scans codes."}},
-            {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.associated-domains": ["applinks:haylen.dev"]}},
+            {"type": "apple.infoPlist", "platforms": ["ios"], "values": {"NSCameraUsageDescription": "The app scans codes."}},
+            {"type": "apple.entitlements", "platforms": ["ios"], "values": {"com.apple.developer.associated-domains": ["applinks:haylen.dev"]}},
         ]
         fixture.plugin(app, "scanner", {"platforms": ["ios"], "contributions": contributions})
         files = ("Info.plist", "App.entitlements", "PrivacyInfo.xcprivacy", "haylen-plugins.json")

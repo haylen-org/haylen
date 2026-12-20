@@ -38,6 +38,7 @@ class AndroidProject:
     # The application id of Android, which also names the package of the app, takes letters, digits and underscores in each part.
     APPLICATION_ID = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+")
     PACKAGE_INDEX = "haylen-package-index.json"
+    LINKS_LIBRARY = "haylen-links"
     LOCAL_PROPERTIES = "local.properties"
 
     @dataclass(frozen=True)
@@ -286,6 +287,9 @@ class AndroidProject:
     def dependencies(self) -> str:
         version = self.product.primary.sdk.manifest.engine_version
         lines = [f'    implementation("dev.haylen:{AndroidNativeBuild.PLAYER_LIBRARY}:{version}")']
+        # The link activity of the URL schemes comes from the `haylen-links` library.
+        if AndroidManifestFile.url_schemes(self.product):
+            lines.append(f'    implementation("dev.haylen:{AndroidProject.LINKS_LIBRARY}:{version}")')
         lines += [f"    implementation(project({AndroidTemplate.kotlin(':' + identifier)}))" for identifier, _ in self.plugins.modules]
         return "\n".join(lines)
 

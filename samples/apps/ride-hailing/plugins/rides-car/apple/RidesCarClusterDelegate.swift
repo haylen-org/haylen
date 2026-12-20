@@ -1,7 +1,7 @@
 import CarPlay
 import UIKit
 
-// The delegate of the scene of the instrument cluster of CarPlay, which the plugin declares with its "appleScene" contribution and the key "CPSupportsInstrumentClusterNavigationScene" of the scene manifest, so a car whose cluster shows maps shows the map of the app there, under the maneuvers of the guidance, which CarPlay draws itself. The cluster hands its window to the delegate of its controller once the car shows it, and its zoom comes from the controls of the car.
+// The delegate of the scene of the instrument cluster of CarPlay, which the plugin declares with its "apple.scene" contribution and the key "CPSupportsInstrumentClusterNavigationScene" of the scene manifest, so a car whose cluster shows maps shows the map of the app there, under the maneuvers of the guidance, which CarPlay draws itself. The cluster hands its window to the delegate of its controller once the car shows it, and its zoom comes from the controls of the car.
 @objc(RidesCarClusterDelegate)
 final class RidesCarClusterDelegate: UIResponder, CPTemplateApplicationInstrumentClusterSceneDelegate, CPInstrumentClusterControllerDelegate {
     private var style = UIUserInterfaceStyle.unspecified

@@ -48,10 +48,10 @@ typedef NS_ENUM(NSInteger, HaylenRequirementKind) {
     return [[self alloc] initWithType:HaylenRequirementKindUrlScheme name:scheme summary:[NSString stringWithFormat:@"the URL scheme \"%@\"", scheme] file:self.appManifest snippet:snippet];
 }
 
-// Only a plugin links a framework, through a `framework` contribution of its `plugin.json`.
+// Only a plugin links a framework, through an `apple.framework` contribution of its `plugin.json`.
 + (instancetype)className:(NSString*)name framework:(NSString*)framework {
     NSString* summary = [NSString stringWithFormat:@"the class \"%@\" of \"%@\"", name, framework];
-    NSString* snippet = [NSString stringWithFormat:@"{\"type\": \"framework\", \"platforms\": [\"%@\"], \"name\": %@}", self.platform, [self quoted:framework]];
+    NSString* snippet = [NSString stringWithFormat:@"{\"type\": \"apple.framework\", \"platforms\": [\"%@\"], \"name\": %@}", self.platform, [self quoted:framework]];
     return [[self alloc] initWithType:HaylenRequirementKindClass name:name summary:summary file:@"plugin.json" snippet:snippet];
 }
 

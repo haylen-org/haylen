@@ -17,7 +17,7 @@ class PluginManifestTest:
                 "platforms": ["fake", "web"],
                 "parts": {"lua": {}, "web": {"platforms": ["web"], "module": "web/camera.js"}},
                 "parameters": {"usage": {"type": "string", "default": "Scans.", "description": "The usage."}},
-                "contributions": [{"type": "package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "${usage}"}],
+                "contributions": [{"type": "fake.package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "${usage}"}],
             },
         )
 
@@ -41,7 +41,7 @@ class PluginManifestTest:
                 "parts": {"web": {"platforms": ["android"], "module": "web/camera.js"}},
                 "dependencies": {"camera": "1.0"},
                 "parameters": {"size": {"type": "integer", "default": "big", "description": "A size.", "platforms": ["android"]}},
-                "contributions": [{"type": "package", "platforms": ["ios"], "url": "${missing}"}],
+                "contributions": [{"type": "fake.package", "platforms": ["ios"], "url": "${missing}"}],
             },
         )
 
@@ -52,7 +52,7 @@ class PluginManifestTest:
         assert 'The parameter "size" names "android", which "platforms" does not list.' in message
         assert 'The default of the parameter "size" must be a whole number.' in message
         assert 'The part "web" of "parts" names "android", which "platforms" does not list.' in message
-        assert 'Contribution 1 of "contributions", of the type "package", names "ios", which "platforms" does not list.' in message
+        assert 'Contribution 1 of "contributions", of the type "fake.package", names "ios", which "platforms" does not list.' in message
         assert 'names the parameter "missing" in "${missing}", which "parameters" does not declare.' in message
         assert 'The plugin folder holds the Lua API "source/init.lua", and "parts" has no part "lua". Add "lua": {} to "parts".' in message
         assert "The plugin depends on itself" in message

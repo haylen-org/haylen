@@ -14,38 +14,38 @@
         "urlScheme": {"type": "string", "platforms": ["ios"], "default": "haylenridecar", "description": "URL scheme through which a shortcut of the CarPlay Dashboard brings the app to the car display."}
     },
     "contributions": [
-        {"type": "framework", "platforms": ["ios"], "name": "CarPlay.framework"},
-        {"type": "framework", "platforms": ["ios"], "name": "MapKit.framework"},
+        {"type": "apple.framework", "platforms": ["ios"], "name": "CarPlay.framework"},
+        {"type": "apple.framework", "platforms": ["ios"], "name": "MapKit.framework"},
         {
-            "type": "appleScene",
+            "type": "apple.scene",
             "platforms": ["ios"],
             "role": "CPTemplateApplicationSceneSessionRoleApplication",
             "delegateClass": "RidesCarSceneDelegate",
             "sceneClass": "CPTemplateApplicationScene"
         },
         {
-            "type": "appleScene",
+            "type": "apple.scene",
             "platforms": ["ios"],
             "role": "CPTemplateApplicationDashboardSceneSessionRoleApplication",
             "delegateClass": "RidesCarDashboardDelegate",
             "sceneClass": "CPTemplateApplicationDashboardScene"
         },
         {
-            "type": "appleScene",
+            "type": "apple.scene",
             "platforms": ["ios"],
             "role": "CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication",
             "delegateClass": "RidesCarClusterDelegate",
             "sceneClass": "CPTemplateApplicationInstrumentClusterScene"
         },
         {
-            "type": "infoPlist",
+            "type": "apple.infoPlist",
             "platforms": ["ios"],
             "values": {
-                "UIApplicationSceneManifest": {"CPSupportsDashboardNavigationScene": true, "CPSupportsInstrumentClusterNavigationScene": true},
-                "CFBundleURLTypes": [{"CFBundleURLName": "com.haylen.plugins.rides-car", "CFBundleURLSchemes": ["${urlScheme}"]}]
+                "UIApplicationSceneManifest": {"CPSupportsDashboardNavigationScene": true, "CPSupportsInstrumentClusterNavigationScene": true}
             }
         },
-        {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-maps": true}},
+        {"type": "urlScheme", "platforms": ["ios"], "scheme": "${urlScheme}"},
+        {"type": "apple.entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-maps": true}},
         {"type": "minimumSystemVersion", "platforms": ["android"], "version": "29"}
     ]
 }

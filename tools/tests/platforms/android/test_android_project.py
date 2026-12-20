@@ -106,13 +106,27 @@ class AndroidProjectTest:
         assert 'android:icon="@mipmap/own"' in text
         assert 'android:largeHeap="true"' in text
 
+    def test_the_url_schemes_of_plugins_open_the_link_activity_of_the_links_library(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        plain = fixture.prepare(fixture.resolve(fixture.app({}, "plain")), "plain").project
+        assert 'android:name="dev.haylen.HaylenLinkActivity"' not in (plain / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+        assert "haylen-links" not in (plain / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+
+        app = fixture.app({"plugins": {"links": {}}})
+        fixture.plugin(app, "links", {"contributions": [{"type": "urlScheme", "platforms": ["android"], "scheme": "island"}]})
+        project = fixture.prepare(fixture.resolve(app)).project
+        manifest = (project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+        assert 'android:name="dev.haylen.HaylenLinkActivity"' in manifest
+        assert '<data android:scheme="island" />' in manifest
+        assert 'implementation("dev.haylen:haylen-links:' in (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+
     def test_lua_and_cpp_apps_with_the_same_plugin_get_the_same_plugin_parts(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         plugin = {
             "parameters": {"scheme": {"type": "string", "default": "kit", "description": "The scheme."}},
             "contributions": [
-                {"type": "manifestPlaceholder", "platforms": ["android"], "name": "kitScheme", "value": "${scheme}"},
-                {"type": "mavenRepository", "platforms": ["android"], "url": "https://maven.example.com/kit"},
+                {"type": "android.manifestPlaceholder", "platforms": ["android"], "name": "kitScheme", "value": "${scheme}"},
+                {"type": "android.mavenRepository", "platforms": ["android"], "url": "https://maven.example.com/kit"},
             ],
         }
         lua = fixture.app({"plugins": {"kit": {"parameters": {"scheme": "game"}}}}, "lua")
@@ -191,7 +205,7 @@ class AndroidProjectTest:
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({"plugins": {"ads": {}, "maps": {}}})
         for identifier, urls in (("ads", ["https://maven.ads.example/releases", "https://maven.shared.example"]), ("maps", ["https://maven.shared.example"])):
-            fixture.plugin(app, identifier, {"contributions": [{"type": "mavenRepository", "platforms": ["android"], "url": url} for url in urls]})
+            fixture.plugin(app, identifier, {"contributions": [{"type": "android.mavenRepository", "platforms": ["android"], "url": url} for url in urls]})
 
         project = fixture.prepare(fixture.resolve(app)).project
 
@@ -212,8 +226,8 @@ class AndroidProjectTest:
             {
                 "parameters": {"services": {"type": "file", "description": "The services file."}},
                 "contributions": [
-                    {"type": "projectFile", "platforms": ["android"], "from": "${services}", "to": "app/services.json"},
-                    {"type": "projectFile", "platforms": ["android"], "from": "proguard.txt", "to": "app/cloud-rules.txt"},
+                    {"type": "android.projectFile", "platforms": ["android"], "from": "${services}", "to": "app/services.json"},
+                    {"type": "android.projectFile", "platforms": ["android"], "from": "proguard.txt", "to": "app/cloud-rules.txt"},
                 ],
             },
         )
@@ -228,7 +242,7 @@ class AndroidProjectTest:
     def test_a_plugin_file_never_replaces_a_generated_file(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({"plugins": {"rogue": {}}})
-        plugin = fixture.plugin(app, "rogue", {"contributions": [{"type": "projectFile", "platforms": ["android"], "from": "build.txt", "to": "app/build.gradle.kts"}]})
+        plugin = fixture.plugin(app, "rogue", {"contributions": [{"type": "android.projectFile", "platforms": ["android"], "from": "build.txt", "to": "app/build.gradle.kts"}]})
         (plugin / "build.txt").write_text("", encoding="utf-8")
 
         with pytest.raises(InvalidContributionError, match=re.escape('places "app/build.gradle.kts" in the Android project, which the project generates itself')):

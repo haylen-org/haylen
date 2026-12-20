@@ -32,7 +32,7 @@ TEST(PluginScenesTest, RefusesTheRolesOfTheEngine) {
             scenes.add("car", {.role = std::string(role), .delegateClass = "CarSceneDelegate", .sceneClass = "UIWindowScene"});
             FAIL() << "The role " << role << " of the engine went to a plugin.";
         } catch (const std::runtime_error& error) {
-            EXPECT_EQ(std::string(error.what()), "The plugin \"car\" declares a scene of the role \"" + std::string(role) + "\", which the engine runs itself, so its scene does not run. Remove the \"appleScene\" contribution of that role from its \"plugin.json\".");
+            EXPECT_EQ(std::string(error.what()), "The plugin \"car\" declares a scene of the role \"" + std::string(role) + "\", which the engine runs itself, so its scene does not run. Remove the \"apple.scene\" contribution of that role from its \"plugin.json\".");
         }
 
         EXPECT_EQ(scenes.find(role), nullptr);

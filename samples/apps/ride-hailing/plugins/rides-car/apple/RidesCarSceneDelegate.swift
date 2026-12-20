@@ -1,7 +1,7 @@
 import CarPlay
 import UIKit
 
-// The delegate of the scene of the car display, which the plugin declares with its "appleScene" contribution, so the runtime hands it every CarPlay scene and it shows the navigator there.
+// The delegate of the scene of the car display, which the plugin declares with its "apple.scene" contribution, so the runtime hands it every CarPlay scene and it shows the navigator there.
 @objc(RidesCarSceneDelegate)
 final class RidesCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene, didConnect interfaceController: CPInterfaceController, to window: CPWindow) {

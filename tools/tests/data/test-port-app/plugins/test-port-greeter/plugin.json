@@ -9,6 +9,6 @@
         "lua": {}
     },
     "contributions": [
-        {"type": "testPortPart", "platforms": ["test-port"], "sources": ["test-port/TestPortGreeter.cpp"], "symbols": ["test_port_greeter_greeting"]}
+        {"type": "testPort.part", "platforms": ["test-port"], "sources": ["test-port/TestPortGreeter.cpp"], "symbols": ["test_port_greeter_greeting"]}
     ]
 }

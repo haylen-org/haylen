@@ -14,7 +14,7 @@ from haylen.platforms.apple.xcode_target import XcodeTarget
 
 
 class BackgroundAssetPacks:
-    """Packs every named pack of the protected release of an app into an asset pack of Background Assets with `ba-package`, when a plugin delivers the packs from the App Store through its `assetPacks` contribution. The packs that it lists in `prefetch` download with the install and every update, the others when the app asks for them, and the shards of each lie in a folder named after the pack, which the plugin finds in the downloaded packs. The archives are for the upload of the app to App Store Connect."""
+    """Packs every named pack of the protected release of an app into an asset pack of Background Assets with `ba-package`, when a plugin delivers the packs from the App Store through its `apple.assetPacks` contribution. The packs that it lists in `prefetch` download with the install and every update, the others when the app asks for them, and the shards of each lie in a folder named after the pack, which the plugin finds in the downloaded packs. The archives are for the upload of the app to App Store Connect."""
 
     SYSTEMS: ClassVar[dict[str, str]] = {"ios": "iOS", "catalyst": "iOS", "tvos": "tvOS", "visionos": "visionOS", "macos": "macOS"}
 

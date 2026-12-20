@@ -29,7 +29,7 @@ class ProjectResolverTest:
         fixture.sdk()
         plugin = {
             "platforms": ["fake"],
-            "contributions": [{"type": "package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "1"}],
+            "contributions": [{"type": "fake.package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "1"}],
         }
         lua = fixture.app({"plugins": {"kit": {}}}, "lua")
         cpp = fixture.app({"kind": "cpp", "cpp": {"sources": ["src"]}, "plugins": {"kit": {}}}, "cpp")
@@ -90,7 +90,7 @@ class ProjectResolverTest:
                 "version": {"type": "string", "required": True, "description": "The version of the kit."},
                 "flag": {"type": "boolean", "default": False, "description": "A flag."},
             },
-            "contributions": [{"type": "package", "platforms": ["fake"], "url": "https://example.com/kit/${version}", "version": "${version}"}],
+            "contributions": [{"type": "fake.package", "platforms": ["fake"], "url": "https://example.com/kit/${version}", "version": "${version}"}],
         }
         missing = fixture.app({"plugins": {"kit": {"parameters": {"other": 1}}}}, "missing")
         fixture.plugin(missing, "kit", plugin)
@@ -103,7 +103,7 @@ class ProjectResolverTest:
         fixture.plugin(given, "kit", plugin)
         project = fixture.resolve(given).primary
         assert project.plugins[0].parameters == {"version": "2.1", "flag": False}
-        assert dict(project.of_type("package")[0].fields) == {"url": "https://example.com/kit/2.1", "version": "2.1"}
+        assert dict(project.of_type("fake.package")[0].fields) == {"url": "https://example.com/kit/2.1", "version": "2.1"}
 
     def test_refuses_contributions_that_no_backend_reads(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
@@ -114,7 +114,7 @@ class ProjectResolverTest:
             "kit",
             {
                 "platforms": ["fake"],
-                "contributions": [{"type": "gradleModule", "platforms": ["fake"], "path": "android"}, {"type": "package", "platforms": ["fake"], "url": 3}],
+                "contributions": [{"type": "gradleModule", "platforms": ["fake"], "path": "android"}, {"type": "fake.package", "platforms": ["fake"], "url": 3}],
             },
         )
 
@@ -150,19 +150,19 @@ class ProjectResolverTest:
         fixture.sdk()
         plugin = {
             "platforms": ["fake"],
-            "contributions": [{"type": "settings", "platforms": ["fake"], "values": {"schemes": ["kit"], "color": "red"}}],
+            "contributions": [{"type": "fake.settings", "platforms": ["fake"], "values": {"schemes": ["kit"], "color": "red"}}],
         }
         agreeing = fixture.app({"plugins": {"kit": {}}, "platforms": {"fake": {"settings": {"schemes": ["app"], "title": "App"}}}}, "agreeing")
         fixture.plugin(agreeing, "kit", plugin)
 
-        merged = fixture.resolve(agreeing).primary.of_type("settings")[0]
+        merged = fixture.resolve(agreeing).primary.of_type("fake.settings")[0]
 
         assert dict(merged.fields["values"]) == {"schemes": ("kit", "app"), "color": "red", "title": "App"}
         assert merged.owners == ("kit", "app")
 
         conflicting = fixture.app({"plugins": {"kit": {}}, "platforms": {"fake": {"settings": {"color": "blue"}}}}, "conflicting")
         fixture.plugin(conflicting, "kit", plugin)
-        with pytest.raises(InvalidContributionError, match=re.escape('The key "settings.values.color" is "red" for "kit" and "blue" for "app"')):
+        with pytest.raises(InvalidContributionError, match=re.escape('The key "fake.settings.values.color" is "red" for "kit" and "blue" for "app"')):
             fixture.resolve(conflicting)
 
     def test_two_owners_of_one_identity_must_agree(self, tmp_path):
@@ -175,11 +175,11 @@ class ProjectResolverTest:
                 identifier,
                 {
                     "platforms": ["fake"],
-                    "contributions": [{"type": "package", "platforms": ["fake"], "url": "https://example.com/kit", "version": version}],
+                    "contributions": [{"type": "fake.package", "platforms": ["fake"], "url": "https://example.com/kit", "version": version}],
                 },
             )
 
-        with pytest.raises(InvalidContributionError, match=re.escape('The contribution "package" with "url" "https://example.com/kit" differs in "version" between "a"')):
+        with pytest.raises(InvalidContributionError, match=re.escape('The contribution "fake.package" with "url" "https://example.com/kit" differs in "version" between "a"')):
             fixture.resolve(app)
 
     def test_two_owners_of_one_identity_join_the_lists_that_its_type_joins(self, tmp_path):
@@ -187,10 +187,10 @@ class ProjectResolverTest:
         fixture.sdk()
         app = fixture.app({"plugins": {"a": {}, "b": {}}})
         for identifier, products in (("a", ["Core", "Ads"]), ("b", ["Core", "Analytics"])):
-            contribution = {"type": "package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "2.0", "products": products}
+            contribution = {"type": "fake.package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "2.0", "products": products}
             fixture.plugin(app, identifier, {"platforms": ["fake"], "contributions": [contribution]})
 
-        merged = fixture.resolve(app).primary.of_type("package")
+        merged = fixture.resolve(app).primary.of_type("fake.package")
         assert len(merged) == 1
         assert merged[0].owners == ("a", "b")
         assert merged[0].fields["products"] == ("Core", "Ads", "Analytics")
@@ -201,9 +201,9 @@ class ProjectResolverTest:
         fixture.sdk()
         app = fixture.app({"plugins": {"a": {}, "b": {}}})
         for identifier in ("a", "b"):
-            fixture.plugin(app, identifier, {"platforms": ["fake"], "contributions": [{"type": "packs", "platforms": ["fake"], "packs": [identifier]}]})
+            fixture.plugin(app, identifier, {"platforms": ["fake"], "contributions": [{"type": "fake.packs", "platforms": ["fake"], "packs": [identifier]}]})
 
-        with pytest.raises(InvalidContributionError, match=re.escape('The contribution "packs" comes from one owner of an app')):
+        with pytest.raises(InvalidContributionError, match=re.escape('The contribution "fake.packs" comes from one owner of an app')):
             fixture.resolve(app)
 
     def test_settles_the_oldest_system_version(self, tmp_path):

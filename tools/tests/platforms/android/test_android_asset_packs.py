@@ -13,7 +13,7 @@ from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
 class AndroidAssetPacksTest:
     @staticmethod
     def delivery(fast: list[str]) -> MergedContribution:
-        return MergedContribution("assetPacks", Frozen.freeze({"fastFollow": fast}), ("delivery",), ("plugins/delivery/plugin.json",), ())
+        return MergedContribution("android.assetPacks", Frozen.freeze({"fastFollow": fast}), ("delivery",), ("plugins/delivery/plugin.json",), ())
 
     @staticmethod
     def release(folder, sizes: dict[str, int]):

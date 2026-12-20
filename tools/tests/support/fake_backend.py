@@ -47,16 +47,16 @@ class FakeBackend(PlatformBackend):
         dictionary = {"type": "object", "additionalProperties": False, "required": ["values"], "properties": {"values": {"type": "object"}}}
         exclusive = {"type": "object", "properties": {"packs": {"type": "array"}}}
         types = {
-            "package": ContributionType("package", platforms, MappingProxyType(package), ("url",), MergeMode.UNIQUE, "A package.", ("products",)),
-            "settings": ContributionType("settings", platforms, MappingProxyType(dictionary), (), MergeMode.DICTIONARY, "Settings."),
-            "packs": ContributionType("packs", platforms, MappingProxyType(exclusive), (), MergeMode.EXCLUSIVE, "Packs."),
+            "fake.package": ContributionType("fake.package", platforms, MappingProxyType(package), ("url",), MergeMode.UNIQUE, "A package.", ("products",)),
+            "fake.settings": ContributionType("fake.settings", platforms, MappingProxyType(dictionary), (), MergeMode.DICTIONARY, "Settings."),
+            "fake.packs": ContributionType("fake.packs", platforms, MappingProxyType(exclusive), (), MergeMode.EXCLUSIVE, "Packs."),
         }
         section = {
             "type": "object",
             "additionalProperties": False,
             "properties": {"settings": {"type": "object"}, "signing": {"type": "string"}, "screens": {"type": "array", "default": ["small", "large"]}},
         }
-        sections = {"fake": OverrideSection("fake", platforms, MappingProxyType(section), MappingProxyType({"settings": "settings"}), "The fake platform.")}
+        sections = {"fake": OverrideSection("fake", platforms, MappingProxyType(section), MappingProxyType({"settings": "fake.settings"}), "The fake platform.")}
         targets = (
             FakeBackend.target("fake", TargetEnvironment.DEVICE, {"arm64": "fake-arm64", "x86_64": "fake-x86_64"}, ("arm64",)),
             FakeBackend.target("fake-simulator", TargetEnvironment.SIMULATOR, {"arm64": "fake-arm64"}, ("arm64",)),
