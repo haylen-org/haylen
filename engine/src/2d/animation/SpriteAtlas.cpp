@@ -208,9 +208,13 @@ SpriteAtlas SpriteAtlas::parse(const Document& document, graphics::Texture image
             throw std::invalid_argument("The slice \"" + name + "\" reaches past the pixels its frame keeps in the atlas. Keep the slice inside the opaque pixels of the frame or export the atlas without trimming.");
         }
 
+        if (center.width < 0.0F || center.height < 0.0F || !math::Rect{0.0F, 0.0F, bounds.width, bounds.height}.contains(center)) {
+            throw std::invalid_argument("The center of the slice \"" + name + "\" must lie inside its bounds.");
+        }
+
         const math::Rect source{frame.source.x - frame.offset.x + bounds.x, frame.source.y - frame.offset.y + bounds.y, bounds.width, bounds.height};
         const math::Insets borders{.left = center.x, .top = center.y, .right = bounds.width - center.getRight(), .bottom = bounds.height - center.getBottom()};
-        atlas.slices.insert_or_assign(name, graphics2d::NineSlice::fromBorders(atlas.texture, source, borders));
+        atlas.slices.insert_or_assign(name, Slice{.source = source, .borders = borders});
     }
 
     for (const Document& tag : meta.value("frameTags", Document::array())) {
@@ -279,7 +283,7 @@ bool SpriteAtlas::hasSlice(std::string_view name) const {
     return slices.contains(name);
 }
 
-const graphics2d::NineSlice& SpriteAtlas::getSlice(std::string_view name) const {
+const SpriteAtlas::Slice& SpriteAtlas::getSlice(std::string_view name) const {
     const auto found = slices.find(name);
     if (found == slices.end()) {
         throw std::invalid_argument("The slice \"" + std::string(name) + "\" does not exist in this atlas.");

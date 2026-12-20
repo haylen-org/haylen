@@ -13,6 +13,8 @@
 #include "haylen/2d/animation/Animation.hpp"
 #include "haylen/2d/animation/Animator.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/2d/graphics/AtlasRegion2D.hpp"
+#include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/2d/nodes/Node.hpp"
 #include "haylen/core/Engine.hpp"
@@ -375,7 +377,8 @@ int Animation2DBinding::animatorStep(lua_State* L) {
 }
 
 int Animation2DBinding::animatorBox(lua_State* L) {
-    const std::optional<haylen::math::Rect> box = lua::Userdata::check<haylen::animation2d::Animator>(L, 1).getBox(lua::Stack::read<std::string_view>(L, 2), readSprite(L, 3));
+    const haylen::animation2d::SpriteFrame* shown = lua::Userdata::check<haylen::animation2d::Animator>(L, 1).getShownFrame();
+    const std::optional<haylen::math::Rect> box = shown != nullptr ? haylen::graphics2d::AtlasRegion2D(*shown).getBox(lua::Stack::read<std::string_view>(L, 2), readSprite(L, 3)) : std::nullopt;
     if (!box) {
         lua_pushnil(L);
         return 1;
@@ -386,7 +389,8 @@ int Animation2DBinding::animatorBox(lua_State* L) {
 }
 
 int Animation2DBinding::animatorPoint(lua_State* L) {
-    const std::optional<haylen::math::Vec2> point = lua::Userdata::check<haylen::animation2d::Animator>(L, 1).getPoint(lua::Stack::read<std::string_view>(L, 2), readSprite(L, 3));
+    const haylen::animation2d::SpriteFrame* shown = lua::Userdata::check<haylen::animation2d::Animator>(L, 1).getShownFrame();
+    const std::optional<haylen::math::Vec2> point = shown != nullptr ? haylen::graphics2d::AtlasRegion2D(*shown).getPoint(lua::Stack::read<std::string_view>(L, 2), readSprite(L, 3)) : std::nullopt;
     if (!point) {
         lua_pushnil(L);
         return 1;
@@ -400,14 +404,23 @@ int Animation2DBinding::animatorPoint(lua_State* L) {
 // Applies the frame to a sprite, or to the sprite a node shows.
 int Animation2DBinding::animatorApply(lua_State* L) {
     const haylen::animation2d::Animator& animator = lua::Userdata::check<haylen::animation2d::Animator>(L, 1);
-    if (haylen::nodes2d::Node* node = lua::Userdata::test<haylen::nodes2d::Node>(L, 2)) {
+    haylen::nodes2d::Node* node = lua::Userdata::test<haylen::nodes2d::Node>(L, 2);
+    haylen::graphics2d::Sprite* target = node != nullptr ? nullptr : &lua::Userdata::check<haylen::graphics2d::Sprite>(L, 2);
+    const haylen::animation2d::SpriteFrame* shown = animator.getShownFrame();
+    if (shown == nullptr) {
+        return 0;
+    }
+
+    const haylen::graphics2d::AtlasRegion2D region(*shown);
+    const haylen::graphics::Texture& texture = animator.getAnimation(animator.getCurrent()).texture;
+    if (node != nullptr) {
         haylen::graphics2d::Sprite sprite = node->getSprite();
-        animator.apply(sprite);
+        region.apply(sprite, texture, animator.pivot);
         node->setSprite(sprite);
         return 0;
     }
 
-    animator.apply(lua::Userdata::check<haylen::graphics2d::Sprite>(L, 2));
+    region.apply(*target, texture, animator.pivot);
     return 0;
 }
 
@@ -529,7 +542,9 @@ int Animation2DBinding::atlasAnimation(lua_State* L) {
 }
 
 int Animation2DBinding::atlasSlice(lua_State* L) {
-    lua::Userdata::emplace<haylen::graphics2d::NineSlice>(L, lua::Userdata::check<haylen::animation2d::SpriteAtlas>(L, 1).getSlice(lua::Stack::read<std::string_view>(L, 2)));
+    const haylen::animation2d::SpriteAtlas& atlas = lua::Userdata::check<haylen::animation2d::SpriteAtlas>(L, 1);
+    const haylen::animation2d::SpriteAtlas::Slice& slice = atlas.getSlice(lua::Stack::read<std::string_view>(L, 2));
+    lua::Userdata::emplace<haylen::graphics2d::NineSlice>(L, haylen::graphics2d::NineSlice::fromBorders(atlas.getTexture(), slice.source, slice.borders));
     return 1;
 }
 

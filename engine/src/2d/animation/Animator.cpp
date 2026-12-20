@@ -1,13 +1,9 @@
 #include "haylen/2d/animation/Animator.hpp"
 
-#include <array>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 #include <vector>
-
-#include "haylen/2d/graphics/Sprite.hpp"
-#include "haylen/math/Geometry2D.hpp"
 
 namespace haylen::animation2d {
 
@@ -194,69 +190,8 @@ void Animator::advance(const Animation& active, float amount) {
     }
 }
 
-const SpriteFrame* Animator::getShown() const {
+const SpriteFrame* Animator::getShownFrame() const {
     return current.empty() ? nullptr : &getAnimation(current).frames[frame];
-}
-
-void Animator::apply(graphics2d::Sprite& sprite) const {
-    const SpriteFrame* shown = getShown();
-    if (shown == nullptr) {
-        return;
-    }
-
-    sprite.texture = getAnimation(current).texture;
-    sprite.source = shown->source;
-    sprite.size = shown->source.getSize();
-    const math::Vec2 anchor = shown->pivot.value_or(pivot * shown->originalSize);
-    math::Vec2 placed = (anchor - shown->offset) / shown->source.getSize();
-    if (sprite.flip.horizontal) {
-        placed.x = 1.0F - placed.x;
-    }
-
-    if (sprite.flip.vertical) {
-        placed.y = 1.0F - placed.y;
-    }
-
-    sprite.pivot = placed;
-}
-
-// The point goes from the untrimmed frame to the drawn quad, mirrored as the sprite flips, then around the pivot of the sprite at its size, scale and rotation.
-math::Vec2 Animator::place(math::Vec2 point, const graphics2d::Sprite& sprite) const {
-    const SpriteFrame& shown = *getShown();
-    const math::Vec2 sourceSize = shown.source.getSize();
-    math::Vec2 share = (point - shown.offset) / sourceSize;
-    if (sprite.flip.horizontal) {
-        share.x = 1.0F - share.x;
-    }
-
-    if (sprite.flip.vertical) {
-        share.y = 1.0F - share.y;
-    }
-
-    const math::Vec2 size = (sprite.size.isZero() ? sourceSize : sprite.size) * sprite.scale;
-    return sprite.position + ((share - sprite.pivot) * size).rotated(sprite.rotation);
-}
-
-std::optional<math::Rect> Animator::getBox(std::string_view name, const graphics2d::Sprite& sprite) const {
-    const SpriteFrame* shown = getShown();
-    const SpriteFrame::Box* box = shown != nullptr ? shown->findBox(name) : nullptr;
-    if (box == nullptr) {
-        return std::nullopt;
-    }
-
-    const math::Rect& area = box->area;
-    const std::array<math::Vec2, 4> corners{place(area.getMin(), sprite), place({area.getRight(), area.y}, sprite), place(area.getMax(), sprite), place({area.x, area.getBottom()}, sprite)};
-    return math::Geometry2D::bounds(corners);
-}
-
-std::optional<math::Vec2> Animator::getPoint(std::string_view name, const graphics2d::Sprite& sprite) const {
-    const SpriteFrame* shown = getShown();
-    const SpriteFrame::Point* point = shown != nullptr ? shown->findPoint(name) : nullptr;
-    if (point == nullptr) {
-        return std::nullopt;
-    }
-
-    return place(point->position, sprite);
 }
 
 bool Animator::isFinished() const noexcept {

@@ -7,7 +7,6 @@
 
 #include "haylen/2d/animation/Animation.hpp"
 #include "haylen/2d/animation/Animator.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "support/EngineFixture.hpp"
@@ -105,17 +104,14 @@ TEST_F(AnimatorTest, PlaysAnimationsAndReportsProgress) {
     EXPECT_FALSE(animator.isPlaying());
     EXPECT_EQ(events, (std::vector<std::string>{"run:1", "attack:1", "attack:2", "attack:3", "attack:done"}));
 
-    graphics2d::Sprite sprite;
-    animator.apply(sprite);
-    EXPECT_EQ(sprite.texture, texture);
-    EXPECT_EQ(sprite.source, (math::Rect{48.0F, 0.0F, 16.0F, 16.0F}));
-    EXPECT_EQ(sprite.pivot, math::Vec2(0.5F, 0.5F));
+    ASSERT_NE(animator.getShownFrame(), nullptr);
+    EXPECT_EQ(animator.getShownFrame()->source, (math::Rect{48.0F, 0.0F, 16.0F, 16.0F}));
 
     // Replacing the animation that plays finds its frame again among the new frames.
     animator.add("attack", animation2d::Animation::fromGrid(texture, {.frameSize = {16.0F, 16.0F}, .cells = {2}, .framesPerSecond = 10.0F, .loop = animation2d::Animation::Loop::Once}));
     EXPECT_EQ(animator.getFrame(), 0U);
-    animator.apply(sprite);
-    EXPECT_EQ(sprite.source, (math::Rect{32.0F, 0.0F, 16.0F, 16.0F}));
+    ASSERT_NE(animator.getShownFrame(), nullptr);
+    EXPECT_EQ(animator.getShownFrame()->source, (math::Rect{32.0F, 0.0F, 16.0F, 16.0F}));
 
     animator.play("run");
     animator.stop();
@@ -123,10 +119,8 @@ TEST_F(AnimatorTest, PlaysAnimationsAndReportsProgress) {
     EXPECT_THROW(animator.play("fly"), std::invalid_argument);
     EXPECT_THROW(animator.add("", makeStrip(texture, animation2d::Animation::Loop::Loop)), std::invalid_argument);
 
-    animation2d::Animator empty;
-    graphics2d::Sprite untouched;
-    empty.apply(untouched);
-    EXPECT_FALSE(untouched.texture.isValid());
+    const animation2d::Animator empty;
+    EXPECT_EQ(empty.getShownFrame(), nullptr);
 }
 
 // A callback that replaces the animation that plays with a shorter one ends the step on the frame it was entering.

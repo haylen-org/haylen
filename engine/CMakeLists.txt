@@ -91,6 +91,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/SpriteAtlas.cpp
   src/2d/animation/StateGraph.cpp
   src/2d/animation/StateGraphPlayer.cpp
+  src/2d/graphics/AtlasRegion2D.cpp
   src/2d/graphics/Box2D.cpp
   src/2d/graphics/Filter2D.cpp
   src/2d/graphics/BoxInstance.cpp

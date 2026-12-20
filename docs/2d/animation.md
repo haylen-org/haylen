@@ -396,11 +396,12 @@ The command `haylen engine bench --suite animation` measures this on the headles
 
 ## From C++
 
-The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `Animation`, `SpriteFrame`, `Animator`, `AnimatedBatch`, `StateGraph`, `StateGraphPlayer`, `SkeletonData`, `Skeleton`, `SkeletonAnimation`, `SpriteAtlas`, `AtlasBuilder` and `Chain`.
+The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `Animation`, `SpriteFrame`, `Animator`, `AnimatedBatch`, `StateGraph`, `StateGraphPlayer`, `SkeletonData`, `Skeleton`, `SkeletonAnimation`, `SpriteAtlas`, `AtlasBuilder` and `Chain`. They keep the clips, the poses and the atlas data, and the renderer of 2D draws them: `graphics2d::AtlasRegion2D` shows a frame on a sprite, as the [graphics guide](graphics.md#atlas-frames-on-sprites) explains.
 
 ```cpp
 #include "haylen/2d/animation/Animation.hpp"
 #include "haylen/2d/animation/Animator.hpp"
+#include "haylen/2d/graphics/AtlasRegion2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
@@ -413,15 +414,15 @@ The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animatio
 class Runner final : public haylen::core::Scene {
   public:
     void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
-        const haylen::graphics::Texture sheet = engine.getAssets().texture("sprites/knight/run.png");
+        sheet = engine.getAssets().texture("sprites/knight/run.png");
         animator.add("run", haylen::animation2d::Animation::fromGrid(sheet, {.frameSize = {192.0F, 192.0F}, .framesPerSecond = 12.0F}));
         animator.play("run");
-        hero.texture = sheet;
     }
 
     void update(haylen::core::Engine& engine, float deltaSeconds) override {
         animator.update(deltaSeconds);
-        animator.apply(hero);
+        const haylen::animation2d::SpriteFrame* shown = animator.getShownFrame();
+        haylen::graphics2d::AtlasRegion2D(*shown).apply(hero, sheet, animator.pivot);
     }
 
     void render(haylen::core::Engine& engine) override {
@@ -430,6 +431,7 @@ class Runner final : public haylen::core::Scene {
     }
 
   private:
+    haylen::graphics::Texture sheet;
     haylen::animation2d::Animator animator;
     haylen::graphics2d::Sprite hero;
     haylen::graphics2d::Camera camera;

@@ -5,21 +5,16 @@
 #include <deque>
 #include <functional>
 #include <map>
-#include <optional>
 #include <string>
 #include <string_view>
 
 #include "haylen/2d/animation/Animation.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/2d/animation/SpriteFrame.hpp"
 #include "haylen/math/Vec2.hpp"
-
-namespace haylen::graphics2d {
-struct Sprite;
-}
 
 namespace haylen::animation2d {
 
-// Plays named animations and applies the current frame to sprites. Callbacks run inside `update` and `step`: for every frame the time enters, in order, even the frames a long step passes, with the events of each frame, and when a non-looping animation ends. The events of the first frame run with the first update after an animation starts.
+// Plays named animations, whose current frame a sprite shows through `graphics2d::AtlasRegion2D`. Callbacks run inside `update` and `step`: for every frame the time enters, in order, even the frames a long step passes, with the events of each frame, and when a non-looping animation ends. The events of the first frame run with the first update after an animation starts.
 class Animator final {
   public:
     using FrameCallback = std::function<void(std::string_view animation, std::size_t frame)>;
@@ -51,12 +46,8 @@ class Animator final {
     void update(float deltaSeconds);
     void step(std::uint32_t ticks);
 
-    // Sets the texture, source, size and pivot of the sprite from the current frame. The pivot is the pivot of the frame, or the pivot of the animator in the untrimmed frame, mirrored where the sprite flips.
-    void apply(graphics2d::Sprite& sprite) const;
-
-    // Returns the box of the current frame with the name in the world, around a sprite placed, sized, scaled, turned and flipped as the sprite is, or nothing when the frame has no such box. A turned box returns the rectangle around its corners.
-    [[nodiscard]] std::optional<math::Rect> getBox(std::string_view name, const graphics2d::Sprite& sprite) const;
-    [[nodiscard]] std::optional<math::Vec2> getPoint(std::string_view name, const graphics2d::Sprite& sprite) const;
+    // The frame the current animation shows, or nothing without a current animation.
+    [[nodiscard]] const SpriteFrame* getShownFrame() const;
 
     [[nodiscard]] const std::string& getCurrent() const noexcept {
         return current;
@@ -73,6 +64,8 @@ class Animator final {
     [[nodiscard]] bool isFinished() const noexcept;
 
     float speed = 1.0F;
+
+    // The point of the untrimmed frame a sprite stands on, as a share of its size, for the frames without a pivot of their own.
     math::Vec2 pivot{0.5F, 0.5F};
     FrameCallback onFrame;
     EventCallback onEvent;
@@ -82,10 +75,6 @@ class Animator final {
     // A step that spans more passes than this runs only the last ones, so one call never visits an unbounded number of frames.
     static constexpr float kMaxPasses = 2.0F;
 
-    [[nodiscard]] const SpriteFrame* getShown() const;
-
-    // Maps a point of the untrimmed current frame into the world through the sprite.
-    [[nodiscard]] math::Vec2 place(math::Vec2 point, const graphics2d::Sprite& sprite) const;
     void advance(const Animation& active, float amount);
     void enter(std::size_t shown);
     std::map<std::string, Animation, std::less<>> animations;
