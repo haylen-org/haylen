@@ -1283,6 +1283,7 @@ add_library(haylen-platform STATIC
   src/platform/NativeHost.cpp
   src/platform/Player.cpp
   src/platform/Process.cpp
+  src/platform/native/PluginLibraries.cpp
   src/platform/SystemFontReader.cpp
   src/platform/SystemFontsService.cpp
   src/platform/AccessibilityService.cpp
@@ -1506,7 +1507,8 @@ endif()
 # The player runs any package: a folder or zip from the command line on desktop, or what the page loads through Module.haylen on the web.
 # On Android it is the library that HaylenActivity of the haylen Android library loads, and it plays the package in the APK assets.
 if(HAYLEN_BUILD_PLAYER AND (HAYLEN_DESKTOP OR EMSCRIPTEN OR HAYLEN_PORT_PLATFORM))
-  add_executable(haylen)
+  # The players of the SDK link no plugin of an app and load the libraries of the plugins that "--plugins" names.
+  add_executable(haylen src/core/AppPlugins.cpp)
   target_link_libraries(haylen PRIVATE haylen::runtime haylen::player)
   # The desktop player sits in `bin` next to the headless player, as in the SDK, so both find the shader packages of 3D in `share` next to it, while the web player keeps its page and its files in a folder of their own. The generator expression keeps multi-config generators such as Xcode and Visual Studio from adding a folder per configuration.
   if(EMSCRIPTEN)
@@ -1528,7 +1530,7 @@ if(HAYLEN_BUILD_PLAYER AND (HAYLEN_DESKTOP OR EMSCRIPTEN OR HAYLEN_PORT_PLATFORM
     target_link_options(haylen PRIVATE "LINKER:--enable-new-dtags")
   endif()
 elseif(HAYLEN_BUILD_PLAYER AND ANDROID)
-  add_library(haylen SHARED)
+  add_library(haylen SHARED src/core/AppPlugins.cpp)
   target_link_libraries(haylen PRIVATE haylen::runtime haylen::player)
   # The player library records only the system libraries whose symbols it uses, and the engine port of the tooling checks them against the list of the engine, which this tree writes for it.
   target_link_options(haylen PRIVATE "LINKER:--as-needed")
@@ -1549,7 +1551,7 @@ if(HAYLEN_DESKTOP)
   haylen_enable_warnings(haylen-headless-player)
 endif()
 if(HAYLEN_BUILD_PLAYER AND HAYLEN_DESKTOP)
-  add_executable(haylen-headless)
+  add_executable(haylen-headless src/core/AppPlugins.cpp)
   target_link_libraries(haylen-headless PRIVATE haylen::headless-player haylen::player)
   set_target_properties(haylen-headless PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-headless)

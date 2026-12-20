@@ -1,10 +1,12 @@
 #include <cmath>
 #include <memory>
 #include <numbers>
+#include <span>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -88,3 +90,8 @@ std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
 }
 
 void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}
+
+// The app links no plugin of the contract.
+std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {
+    return {};
+}

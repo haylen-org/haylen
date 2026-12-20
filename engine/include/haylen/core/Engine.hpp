@@ -16,6 +16,7 @@
 
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -404,8 +405,8 @@ class Engine final {
     // The source-only service through which the plugins of C++ find the engine that starts them.
     static constexpr std::string_view kService = "haylen.core.Engine";
 
-    // Makes the plugin set of an engine of an app: the built-ins, then the plugins that the application adds in `Application::configurePlugins`, then the removals and choices of the `engine` section of `haylen.json`, which `AppConfig::readEnginePlugins` reads. The sections of `haylen.json` that the plugins read, which `AppConfig::fromPackage` keeps, come from `PluginSet::getConfigSections`. Throws `std::invalid_argument` for a removal of a plugin that the set does not hold.
-    [[nodiscard]] static PluginSet createPlugins(platform::Host& host, Application& application, const AppConfig::EnginePlugins& engine = {});
+    // Makes the plugin set of an engine of an app: the built-ins, then the plugins of the contract that the app links in or loads, through their entries, then the plugins that the application adds in `Application::configurePlugins`, then the removals and choices of the `engine` section of `haylen.json`, which `AppConfig::readEnginePlugins` reads. The sections of `haylen.json` that the plugins read, which `AppConfig::fromPackage` keeps, come from `PluginSet::getConfigSections`. Throws `std::invalid_argument` for a removal of a plugin that the set does not hold, and `PluginSet::Error` for an entry that fails.
+    [[nodiscard]] static PluginSet createPlugins(platform::Host& host, Application& application, const AppConfig::EnginePlugins& engine = {}, std::span<const AppPlugins::Entry> appPlugins = {});
 
     // Whether every engine provides the service to the plugins of its set, such as `haylen.core.Types`, which no plugin of the process reaches since it starts before any engine.
     [[nodiscard]] static bool provides(std::string_view service) noexcept;
