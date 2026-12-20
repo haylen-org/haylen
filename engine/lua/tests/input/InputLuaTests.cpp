@@ -381,7 +381,7 @@ TEST_F(InputLuaTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     fixture.engine().handleEvent(typed);
     fixture.frames(1);
     EXPECT_EQ(lua("local e = events[1] return e.field .. ' ' .. e.text .. ' ' .. e.selectionStart .. ' ' .. e.compositionStart .. ' ' .. e.compositionEnd"), "4294967296 Ana\xE3\x81\x82 4 3 4");
-    lua("input.editText({text = events[1].text, selectionStart = 4, x = 100, y = 200, width = 400, height = 60, keyboard = 'email', returnKey = 'done'})");
+    lua("input.editText({text = events[1].text, selectionStart = 4, x = 100, y = 200, width = 400, height = 60, keyboard = 'email', returnKey = 'done', contentType = 'username'})");
     EXPECT_EQ(published.size(), 1U);
     lua("input.editText({text = '', x = 100, y = 200, width = 400, height = 60})");
     ASSERT_EQ(published.size(), 2U);
