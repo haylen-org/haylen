@@ -672,6 +672,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/io/ZipArchive.cpp
   src/io/ZipPackage.cpp
   src/io/ZipReader.cpp
+  src/localization/Calendar.cpp
   src/localization/Catalog.cpp
   src/localization/CatalogSourcesService.cpp
   src/localization/CatalogsService.cpp

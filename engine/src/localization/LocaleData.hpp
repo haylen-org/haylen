@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "haylen/localization/Calendar.hpp"
+
 namespace haylen::localization {
 
 // The marks, patterns and names that numbers, dates and lists use in a curated set of languages, from the common data of each language. A language that the table lacks takes the table of its base language, and a base language that the table lacks takes English.
@@ -15,7 +17,7 @@ class LocaleData final {
         std::string_view suffix;
     };
 
-    // The patterns hold `{n}` for the number, `{s}` for the currency, and the fields of a date: `{d}`, `{dd}`, `{M}`, `{MM}`, `{MMM}`, `{MMMM}`, `{y}`, `{EEEE}`, `{H}`, `{HH}`, `{h}`, `{mm}` and `{a}`. Months and days hold the forms that dates use, with Sunday first.
+    // The patterns hold `{n}` for the number, `{s}` for the currency, and the fields of a date: `{d}`, `{dd}`, `{M}`, `{MM}`, `{MMM}`, `{MMMM}`, `{y}`, `{EEEE}`, `{H}`, `{HH}`, `{h}`, `{mm}` and `{a}`. Months and days hold the forms that dates use, with Sunday first, and the first day starts the weeks of the calendars of the language.
     struct Locale {
         std::string_view tag;
         std::string_view decimal;
@@ -31,6 +33,8 @@ class LocaleData final {
         std::array<std::string_view, 12> months{};
         std::array<std::string_view, 12> shortMonths{};
         std::array<std::string_view, 7> days{};
+        std::array<std::string_view, 7> shortDays{};
+        Calendar::Weekday firstDay = Calendar::Weekday::Monday;
         std::string_view listSeparator;
         std::string_view andTwo;
         std::string_view andLast;

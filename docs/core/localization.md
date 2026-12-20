@@ -189,6 +189,16 @@ A placeholder such as `{name}` takes the value of the argument of that name. A k
 
 The functions `formatNumber`, `formatDate` and `formatList` write values with the marks and the words of the current language, such as `1.234,5` in German and `1,234.5` in English. They also take a `language` option for a value in another language. The [reference](../lua-api/localization.md#plurals-numbers-dates-and-lists) lists the languages they know.
 
+## Calendars
+
+Each language also brings its calendar: the day that starts its weeks, the names of its days and months and whether its clock counts twelve or twenty-four hours. A date picker follows the calendar of its language, so a German week starts on Monday and an Arabic one on Saturday. The Gregorian calendar is the one calendar the engine supports. The [reference](../lua-api/localization.md#calendars) lists the functions that read it.
+
+```lua
+local localization = require('haylen.localization')
+
+print(localization.firstDay(), localization.hourCycle())
+```
+
 ## Assets per language
 
 Voiced lines and pictures with words can come in each language too. The function `localization.assetPath` looks for the asset under `i18n/<language>/` of the current language, then under its shorter tags, and gives the common path when no language has its own copy.

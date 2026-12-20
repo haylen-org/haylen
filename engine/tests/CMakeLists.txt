@@ -240,6 +240,7 @@ set(HAYLEN_TEST_SOURCES
   input/UsersTests.cpp
   io/ContractPackageTests.cpp
   io/IoTests.cpp
+  localization/CalendarTests.cpp
   localization/CatalogSourcesTests.cpp
   localization/CatalogTests.cpp
   localization/FormatTests.cpp
