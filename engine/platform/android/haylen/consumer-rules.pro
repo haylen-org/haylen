@@ -70,6 +70,11 @@
     static void setEnabled(boolean);
 }
 
+-keep class dev.haylen.HaylenBackgroundHolds {
+    static boolean begin();
+    static void end();
+}
+
 # The HTTP transport of Varn resolves its Kotlin classes, their fields and methods by name.
 -keep class com.varn.VarnHttp { *; }
 -keep class com.varn.VarnHttp$Outcome { *; }

@@ -6,10 +6,13 @@
 
 #include "content/FolderStoreFiles.hpp"
 #include "content/ReleasePackage.hpp"
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/content/BundledPackage.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/io/Package.hpp"
 #include "platform/AccessibilityService.hpp"
+#include "platform/BackgroundHoldsService.hpp"
 #include "platform/ClipboardService.hpp"
 #include "platform/CrashReportsService.hpp"
 #include "platform/DeviceScreenService.hpp"
@@ -17,6 +20,7 @@
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/OutputsService.hpp"
+#include "platform/Player.hpp"
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemFontReader.hpp"
@@ -29,6 +33,7 @@
 #include "platform/android/AndroidAssetPackage.hpp"
 #include "platform/android/AndroidAssetReader.hpp"
 #include "platform/android/AndroidBackgroundAudio.hpp"
+#include "platform/android/AndroidBackgroundTime.hpp"
 #include "platform/android/AndroidContext.hpp"
 #include "platform/android/AndroidDeviceInfo.hpp"
 #include "platform/android/AndroidDisplays.hpp"
@@ -74,6 +79,7 @@ void AndroidServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)));
     runtime.provide(port::Provision::of(std::make_shared<AndroidBackgroundAudio>()));
+    runtime.provide(port::Provision::of(std::make_shared<BackgroundHoldsService>(BackgroundHoldsService::Functions{.lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); }, .begin = &AndroidBackgroundTime::begin, .end = &AndroidBackgroundTime::end, .post = &AndroidBackgroundTime::post})));
     runtime.provide(port::Provision::of(std::make_shared<AndroidNetwork>()));
     runtime.provide(port::Provision::of(std::make_shared<AndroidTurnScreen>()));
 

@@ -93,6 +93,10 @@ class JavaBridge final {
 
     // Tells the activity whether the app plays audio in the background, which keeps the audio focus there.
     static void setBackgroundAudio(bool value);
+
+    // Asks Android for time in the background while the holds of the engine last, and answers whether it gives it. The end lets that time go, from any thread.
+    [[nodiscard]] static bool beginBackgroundHolds();
+    static void endBackgroundHolds();
     static void rumbleGamepad(std::int32_t device, float low, float high, std::int64_t milliseconds);
 
     // The clipboard of the system, which the frame thread reads and writes. A write answers unsupported while no activity exists or when Java fails.
@@ -193,6 +197,9 @@ class JavaBridge final {
     static jclass backgroundAudioClass;
     static jmethodID backgroundAudioDeclaredMethod;
     static jmethodID setBackgroundAudioMethod;
+    static jclass backgroundHoldsClass;
+    static jmethodID beginBackgroundHoldsMethod;
+    static jmethodID endBackgroundHoldsMethod;
     static jclass outputsClass;
     static jmethodID openOutputMethod;
     static jmethodID closeOutputMethod;
