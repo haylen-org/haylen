@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f48eddd1320830333410cfc869863552d836752cea4aaa0d98f22647e6d12155`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1fe0ec7e2472047374021d8977158852ce15ce5d3a73dc41749c0bc3ce216c72`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1202,7 +1202,7 @@ typedef struct HaylenPlatformTextInputTable {
     HaylenResult (*edit)(void* self, const HaylenPlatformTextInputField* field, HaylenError* error);
     // Ends editing and hides the keyboard.
     void (*finish)(void* self);
-    // Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped, and a system that fills the fields of a form fills those of the form at once, each as a `textAutofilled` event. A press taps a field only while it travels less than the slop.
+    // Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped, and a system that fills the fields of a form fills those of the form at once, each as a `textAutofilled` event. Each field carries its current text, so the system reads what a form holds, also in a password field, and keeps it once the form is sent. A press taps a field only while it travels less than the slop.
     HaylenResult (*setVisibleFields)(void* self, const HaylenPlatformTextInputField* fields, size_t fieldsCount, float tapSlop, HaylenError* error);
     // Tells the system that the person sent the form, so it offers to keep what the fields of the form hold, such as a new account. A system without such a service does nothing.
     void (*submitForm)(void* self, uint64_t form);

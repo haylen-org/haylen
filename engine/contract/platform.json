@@ -2193,11 +2193,11 @@
         },
         {
           "name": "setVisibleFields",
-          "documentation": "Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped, and a system that fills the fields of a form fills those of the form at once, each as a `textAutofilled` event. A press taps a field only while it travels less than the slop.",
+          "documentation": "Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped, and a system that fills the fields of a form fills those of the form at once, each as a `textAutofilled` event. Each field carries its current text, so the system reads what a form holds, also in a password field, and keeps it once the form is sent. A press taps a field only while it travels less than the slop.",
           "thread": "frame",
           "errors": ["unsupported"],
           "parameters": [
-            {"name": "fields", "type": "list<struct<Field>>", "documentation": "The fields on the screen."},
+            {"name": "fields", "type": "list<struct<Field>>", "documentation": "The fields on the screen, each with its current text."},
             {"name": "tapSlop", "type": "f32", "documentation": "The slop of a tap in framebuffer pixels."}
           ]
         },
