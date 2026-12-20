@@ -70,7 +70,14 @@ class PortBackend(PlatformBackend):
         architecture = Host.architecture()
         abis = MappingProxyType({architecture: f"{PortBackend.SYSTEM}-{architecture}"})
         target = AppTarget(
-            target=Target(PortBackend.TARGET, PortBackend.SYSTEM, TargetEnvironment.HOST, abis, PortBackend.TOOLCHAIN, PortBackend.MINIMUM_SYSTEM_VERSION),
+            target=Target(
+                name=PortBackend.TARGET,
+                system=PortBackend.SYSTEM,
+                environment=TargetEnvironment.HOST,
+                architectures=abis,
+                toolchain=PortBackend.TOOLCHAIN,
+                minimum_system_version=PortBackend.MINIMUM_SYSTEM_VERSION,
+            ),
             platform=PortBackend.SYSTEM,
             default_architectures=(architecture,),
             kinds=frozenset({AppKind.LUA}),
@@ -81,30 +88,31 @@ class PortBackend(PlatformBackend):
             description="A Lua app of the test port, built with CMake against the SDK of its engine port and played on this machine without a window.",
         )
         part = ContributionType(
-            LinkedParts.TYPE,
-            frozenset({PortBackend.SYSTEM}),
-            MappingProxyType(LinkedParts.SCHEMA),
-            (),
-            MergeMode.ACCUMULATE,
-            "The C++ sources of a plugin that the app links, with the C functions that Lua reaches through native.load.",
+            name=LinkedParts.TYPE,
+            platforms=frozenset({PortBackend.SYSTEM}),
+            schema=MappingProxyType(LinkedParts.SCHEMA),
+            identity=(),
+            merge=MergeMode.ACCUMULATE,
+            description="The C++ sources of a plugin that the app links, with the C functions that Lua reaches through native.load.",
         )
         section = OverrideSection(
-            PortAppProject.SECTION,
-            frozenset({PortBackend.SYSTEM}),
-            MappingProxyType(PortBackend.SECTION),
-            MappingProxyType({}),
-            "The executable of the app of the test port.",
+            name=PortAppProject.SECTION,
+            platforms=frozenset({PortBackend.SYSTEM}),
+            schema=MappingProxyType(PortBackend.SECTION),
+            contribution_keys=MappingProxyType({}),
+            description="The executable of the app of the test port.",
         )
         operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN})
         return PlatformDescription(
-            PortBackend.NAME,
-            Contract.BACKEND,
-            PortBackend.VERSION,
-            (target,),
-            operations,
-            ("cmake", "ninja"),
-            MappingProxyType({LinkedParts.TYPE: part}),
-            MappingProxyType({PortAppProject.SECTION: section}),
+            name=PortBackend.NAME,
+            contract=Contract.BACKEND,
+            version=PortBackend.VERSION,
+            targets=(target,),
+            operations=operations,
+            tools=("cmake", "ninja"),
+            contribution_types=MappingProxyType({LinkedParts.TYPE: part}),
+            plugin_parts=MappingProxyType({}),
+            override_sections=MappingProxyType({PortAppProject.SECTION: section}),
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:
@@ -117,7 +125,7 @@ class PortBackend(PlatformBackend):
         tools = [BuildTools.CMAKE.status(self.context.process)]
         if Host.system() != "windows":
             tools.append(BuildTools.NINJA.status(self.context.process))
-        return EnvironmentReport(tuple(tools), tuple(problems))
+        return EnvironmentReport(tools=tuple(tools), problems=tuple(problems))
 
     @staticmethod
     def cmake_folder(folders: ProductFolders) -> Path:
@@ -152,8 +160,8 @@ class PortBackend(PlatformBackend):
         Folders.remove(folders.products)
         shutil.copytree(tree.folder / "bin" / name, folders.products / name)
         executable = PortBackend.executable(prepared.product, folders)
-        components = tuple(ProductComponent(project.target, executable, "executable") for project in prepared.product.projects)
-        return BuildProduct(prepared, executable.parent, "app", components, ())
+        components = tuple(ProductComponent(target=project.target, path=executable, kind="executable") for project in prepared.product.projects)
+        return BuildProduct(prepared=prepared, path=executable.parent, kind="app", components=components, auxiliary=())
 
     @staticmethod
     def executable(product: ResolvedProduct, folders: ProductFolders) -> Path:
@@ -162,7 +170,7 @@ class PortBackend(PlatformBackend):
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         executable = PortBackend.executable(product.prepared.product, product.prepared.folders)
-        return VerificationReport(PortVerifier.checks(product, executable))
+        return VerificationReport(checks=PortVerifier.checks(product, executable))
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         """Plays the built app on this machine in development with its log in the terminal, and fails when the app quits with a status other than 0."""

@@ -41,7 +41,7 @@ class AndroidPort(EnginePort):
 
     def describe(self) -> PortDescription:
         tools = ("Android SDK", "Android NDK", "Android platform", "JDK", "Gradle", "cmake", "ninja")
-        return PortDescription(AndroidPort.NAME, Contract.ENGINE_PORT, AndroidPort.VERSION, (AndroidPlatform.ENGINE,), tools, (), frozenset())
+        return PortDescription(name=AndroidPort.NAME, contract=Contract.ENGINE_PORT, version=AndroidPort.VERSION, targets=(AndroidPlatform.ENGINE,), tools=tools, host_tools=(), operations=frozenset())
 
     def check_environment(self, target: str) -> EnvironmentReport:
         sdk = AndroidSdk(self.context.environment)
@@ -54,7 +54,7 @@ class AndroidPort(EnginePort):
             BuildTools.CMAKE.status(self.context.process),
             BuildTools.NINJA.status(self.context.process),
         )
-        return EnvironmentReport(tools, ())
+        return EnvironmentReport(tools=tools, problems=())
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
         abis = request.architectures or AndroidNdk.ABIS

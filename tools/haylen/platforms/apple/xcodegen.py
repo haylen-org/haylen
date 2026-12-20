@@ -31,6 +31,6 @@ class XcodeGen:
     def status() -> ToolStatus:
         """Tells whether the pinned XcodeGen is in `.tools` without downloading it, for `doctor`."""
         if XcodeGen.EXECUTABLE.exists():
-            return ToolStatus("XcodeGen", ToolStatus.Role.HOST, XcodeGen.VERSION, XcodeGen.EXECUTABLE, None)
+            return ToolStatus(name="XcodeGen", role=ToolStatus.Role.HOST, version=XcodeGen.VERSION, path=XcodeGen.EXECUTABLE, problem=None)
         problem = f'XcodeGen {XcodeGen.VERSION} is not in ".tools" yet. The first build that generates an Xcode project downloads it.'
-        return ToolStatus("XcodeGen", ToolStatus.Role.HOST, None, None, problem)
+        return ToolStatus(name="XcodeGen", role=ToolStatus.Role.HOST, version=None, path=None, problem=problem)

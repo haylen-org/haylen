@@ -45,7 +45,7 @@ class DesktopVerifier:
             source = ReleasePackage.of(resolved)
             checks += ReleaseTool.of(self.context, resolved).inspection(source).checks(ReleaseEntry.of_folder(product.path), layout.package)
             checks += self.symbols(product, layout)
-        return VerificationReport(tuple(checks))
+        return VerificationReport(checks=tuple(checks))
 
     def symbols(self, product: BuildProduct, layout: DesktopLayout) -> list[VerificationCheck]:
         """Checks that the executable of a release ships stripped on Linux and that its symbols resolve an address of the engine: the debug file on Linux, whose line tables the tooling reads, and the PDB with DbgHelp on Windows. On Linux the executable, the native libraries beside it and the debug file name no folder of this machine, while MSVC keeps the full paths of the sources of a Windows build, which no documented option maps."""

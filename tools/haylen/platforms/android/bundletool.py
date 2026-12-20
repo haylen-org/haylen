@@ -28,4 +28,4 @@ class Bundletool:
     @staticmethod
     def status() -> ToolStatus:
         """Tells whether the pinned bundletool is in `.tools` without downloading it. A missing jar is no problem, since the first install of a bundle downloads it."""
-        return ToolStatus("bundletool", ToolStatus.Role.HOST, Bundletool.VERSION, Bundletool.JAR if Bundletool.JAR.exists() else None, None)
+        return ToolStatus(name="bundletool", role=ToolStatus.Role.HOST, version=Bundletool.VERSION, path=Bundletool.JAR if Bundletool.JAR.exists() else None, problem=None)

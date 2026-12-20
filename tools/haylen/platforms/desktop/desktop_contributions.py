@@ -48,7 +48,11 @@ class DesktopContributions:
     def sections() -> MappingProxyType[str, OverrideSection]:
         sections = {
             name: OverrideSection(
-                name, frozenset({name}), MappingProxyType(DesktopContributions.SECTIONS[name]), MappingProxyType({}), f"The settings and the files of the {name.capitalize()} project of the app."
+                name=name,
+                platforms=frozenset({name}),
+                schema=MappingProxyType(DesktopContributions.SECTIONS[name]),
+                contribution_keys=MappingProxyType({}),
+                description=f"The settings and the files of the {name.capitalize()} project of the app.",
             )
             for name in DesktopContributions.PLATFORMS
         }

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Device:
     """A device, simulator or emulator that a backend launches apps on, with the identifier that `--device` takes, its name, its kind, the system it runs with its version, its state and the targets that run on it. The version is empty while the backend cannot read it, such as on an Android device that waits for its authorization."""
 

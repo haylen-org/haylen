@@ -47,27 +47,43 @@ class FakeBackend(PlatformBackend):
         dictionary = {"type": "object", "additionalProperties": False, "required": ["values"], "properties": {"values": {"type": "object"}}}
         exclusive = {"type": "object", "properties": {"packs": {"type": "array"}}}
         types = {
-            "fake.package": ContributionType("fake.package", platforms, MappingProxyType(package), ("url",), MergeMode.UNIQUE, "A package.", ("products",)),
-            "fake.settings": ContributionType("fake.settings", platforms, MappingProxyType(dictionary), (), MergeMode.DICTIONARY, "Settings."),
-            "fake.packs": ContributionType("fake.packs", platforms, MappingProxyType(exclusive), (), MergeMode.EXCLUSIVE, "Packs."),
+            "fake.package": ContributionType(
+                name="fake.package", platforms=platforms, schema=MappingProxyType(package), identity=("url",), merge=MergeMode.UNIQUE, description="A package.", joined=("products",)
+            ),
+            "fake.settings": ContributionType(name="fake.settings", platforms=platforms, schema=MappingProxyType(dictionary), identity=(), merge=MergeMode.DICTIONARY, description="Settings."),
+            "fake.packs": ContributionType(name="fake.packs", platforms=platforms, schema=MappingProxyType(exclusive), identity=(), merge=MergeMode.EXCLUSIVE, description="Packs."),
         }
         section = {
             "type": "object",
             "additionalProperties": False,
             "properties": {"settings": {"type": "object"}, "signing": {"type": "string"}, "screens": {"type": "array", "default": ["small", "large"]}},
         }
-        sections = {"fake": OverrideSection("fake", platforms, MappingProxyType(section), MappingProxyType({"settings": "fake.settings"}), "The fake platform.")}
+        sections = {
+            "fake": OverrideSection(
+                name="fake", platforms=platforms, schema=MappingProxyType(section), contribution_keys=MappingProxyType({"settings": "fake.settings"}), description="The fake platform."
+            )
+        }
         targets = (
             FakeBackend.target("fake", TargetEnvironment.DEVICE, {"arm64": "fake-arm64", "x86_64": "fake-x86_64"}, ("arm64",)),
             FakeBackend.target("fake-simulator", TargetEnvironment.SIMULATOR, {"arm64": "fake-arm64"}, ("arm64",)),
         )
         operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY})
-        return PlatformDescription("fake", self.CONTRACT, "1.0.0", targets, operations, (), MappingProxyType(types), MappingProxyType({PluginPart.ENGINE: platforms}), MappingProxyType(sections))
+        return PlatformDescription(
+            name="fake",
+            contract=self.CONTRACT,
+            version="1.0.0",
+            targets=targets,
+            operations=operations,
+            tools=(),
+            contribution_types=MappingProxyType(types),
+            plugin_parts=MappingProxyType({PluginPart.ENGINE: platforms}),
+            override_sections=MappingProxyType(sections),
+        )
 
     @staticmethod
     def target(name: str, environment: TargetEnvironment, abis: dict[str, str], defaults: tuple[str, ...]) -> AppTarget:
         return AppTarget(
-            target=Target(name, "fakeos", environment, MappingProxyType(abis), "fakecc", "1.0"),
+            target=Target(name=name, system="fakeos", environment=environment, architectures=MappingProxyType(abis), toolchain="fakecc", minimum_system_version="1.0"),
             platform=FakeBackend.PLATFORM,
             default_architectures=defaults,
             kinds=frozenset({AppKind.LUA, AppKind.CPP}),
@@ -82,7 +98,7 @@ class FakeBackend(PlatformBackend):
         """Every app suits the targets of this backend, whatever `haylen.json` chooses."""
 
     def check_environment(self, target: Target) -> EnvironmentReport:
-        return EnvironmentReport((), ())
+        return EnvironmentReport(tools=(), problems=())
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         raise NotImplementedError

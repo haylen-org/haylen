@@ -18,8 +18,8 @@ class AndroidVerifierTest:
         with zipfile.ZipFile(apk, "w") as archive:
             for entry in entries:
                 archive.writestr(entry, (libraries or {}).get(entry, NativeBinaries.elf(AndroidFixture.NATIVES)))
-        components = tuple(ProductComponent(project.target, apk, "abi") for project in prepared.product.projects)
-        return BuildProduct(prepared, apk, "apk", components, ())
+        components = tuple(ProductComponent(target=project.target, path=apk, kind="abi") for project in prepared.product.projects)
+        return BuildProduct(prepared=prepared, path=apk, kind="apk", components=components, auxiliary=())
 
     @staticmethod
     def outcomes(report) -> dict[str, list[tuple[str, str]]]:

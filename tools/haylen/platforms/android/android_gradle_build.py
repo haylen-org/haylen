@@ -65,9 +65,9 @@ class AndroidGradleBuild:
         if delivered:
             shutil.copy2(AndroidGradleBuild.newest(outputs / "bundle" / variant.lower(), "*.aab"), AndroidGradleBuild.bundle(prepared))
 
-        components = tuple(ProductComponent(project.target, apk, "abi") for project in product.projects)
+        components = tuple(ProductComponent(target=project.target, path=apk, kind="abi") for project in product.projects)
         symbols = (AndroidGradleBuild.symbols(prepared),) if product.configuration is Configuration.RELEASE else ()
-        return BuildProduct(prepared, apk, "apk", components, symbols)
+        return BuildProduct(prepared=prepared, path=apk, kind="apk", components=components, auxiliary=symbols)
 
     def bundle_only(self, prepared: PreparedProject) -> Path:
         """Builds the bundle of a project whose build made only its APK, since Google Play delivers none of its asset packs after the install, and returns it."""

@@ -97,24 +97,27 @@ class AppleContributions:
             (AppleContributions.BUILD_SCRIPT, schema(["name", "script"], script), (), MergeMode.ACCUMULATE, "A shell script that runs after the app builds."),
             (AppleContributions.ASSET_PACKS, schema([], {"prefetch": names}), (), MergeMode.EXCLUSIVE, "The delivery of the named packs of the content as asset packs of Background Assets."),
         )
-        types = {name: ContributionType(name, platforms, MappingProxyType(dict(schema_of)), identity, merge, description) for name, schema_of, identity, merge, description in kinds}
+        types = {
+            name: ContributionType(name=name, platforms=platforms, schema=MappingProxyType(dict(schema_of)), identity=identity, merge=merge, description=description)
+            for name, schema_of, identity, merge, description in kinds
+        }
         # Plugins that share a Swift package at one version link the products that each one needs.
         types[AppleContributions.SWIFT_PACKAGE] = ContributionType(
-            AppleContributions.SWIFT_PACKAGE,
-            platforms,
-            schema(["name", "url", "exactVersion", "products"], package),
-            ("url",),
-            MergeMode.UNIQUE,
-            "A Swift package at one exact version, whose products the app links.",
-            ("products",),
+            name=AppleContributions.SWIFT_PACKAGE,
+            platforms=platforms,
+            schema=schema(["name", "url", "exactVersion", "products"], package),
+            identity=("url",),
+            merge=MergeMode.UNIQUE,
+            description="A Swift package at one exact version, whose products the app links.",
+            joined=("products",),
         )
         types[AppleContributions.APP_EXTENSION] = ContributionType(
-            AppleContributions.APP_EXTENSION,
-            AppleContributions.EXTENSION_PLATFORMS,
-            schema(["name", "kind", "point", "sources"], extension),
-            ("name",),
-            MergeMode.UNIQUE,
-            "An app extension that the app embeds, built from sources of the plugin.",
+            name=AppleContributions.APP_EXTENSION,
+            platforms=AppleContributions.EXTENSION_PLATFORMS,
+            schema=schema(["name", "kind", "point", "sources"], extension),
+            identity=("name",),
+            merge=MergeMode.UNIQUE,
+            description="An app extension that the app embeds, built from sources of the plugin.",
         )
         class_name = {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_.]*$"}
         scene = {
@@ -128,12 +131,12 @@ class AppleContributions:
         }
         # One plugin owns each role, and the engine owns the roles of its own scenes, which the Apple project refuses.
         types[AppleContributions.SCENE] = ContributionType(
-            AppleContributions.SCENE,
-            AppleContributions.SCENE_PLATFORMS,
-            schema(["role", "delegateClass", "sceneClass"], scene),
-            ("role",),
-            MergeMode.EXCLUSIVE,
-            "A scene of a role of the system that the plugin runs with its own delegate, which joins the scene manifest of the Info.plist.",
+            name=AppleContributions.SCENE,
+            platforms=AppleContributions.SCENE_PLATFORMS,
+            schema=schema(["role", "delegateClass", "sceneClass"], scene),
+            identity=("role",),
+            merge=MergeMode.EXCLUSIVE,
+            description="A scene of a role of the system that the plugin runs with its own delegate, which joins the scene manifest of the Info.plist.",
         )
         types[CoreContributions.URL_SCHEME] = CoreContributions.url_scheme(platforms, "joins the URL types of the Info.plist")
         return MappingProxyType(types)
@@ -170,11 +173,11 @@ class AppleContributions:
         }
         sections = {
             AppleContributions.APPLE_SECTION: OverrideSection(
-                AppleContributions.APPLE_SECTION,
-                AppleContributions.PLATFORMS,
-                Frozen.freeze(apple),
-                MappingProxyType({"privacy": AppleContributions.PRIVACY}),
-                "The sources, team, build settings and privacy declarations of the apps of every Apple platform.",
+                name=AppleContributions.APPLE_SECTION,
+                platforms=AppleContributions.PLATFORMS,
+                schema=Frozen.freeze(apple),
+                contribution_keys=MappingProxyType({"privacy": AppleContributions.PRIVACY}),
+                description="The sources, team, build settings and privacy declarations of the apps of every Apple platform.",
             )
         }
         for name in AppleContributions.PLATFORM_SECTIONS:
@@ -184,10 +187,10 @@ class AppleContributions:
                 schema = {**platform, "properties": {**platform["properties"], IosDevices.KEY: IosDevices.SCHEMA}}
                 description = 'The devices, Info.plist keys and entitlements of the "ios" app.'
             sections[name] = OverrideSection(
-                name,
-                frozenset({name}),
-                Frozen.freeze(schema),
-                MappingProxyType({"infoPlist": AppleContributions.INFO_PLIST, "entitlements": AppleContributions.ENTITLEMENTS}),
-                description,
+                name=name,
+                platforms=frozenset({name}),
+                schema=Frozen.freeze(schema),
+                contribution_keys=MappingProxyType({"infoPlist": AppleContributions.INFO_PLIST, "entitlements": AppleContributions.ENTITLEMENTS}),
+                description=description,
             )
         return MappingProxyType(sections)

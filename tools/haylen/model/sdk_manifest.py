@@ -12,7 +12,7 @@ from haylen.model.host_tool import HostTool
 from haylen.model.sdk_slice import SdkSlice
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class SdkManifest:
     """The `haylen-sdk.json` of an installed engine SDK, which its engine port writes: the port and its version, the engine version and the revision of the engine sources it was built from, its configuration, its slices, its host tools and its shared files by name, relative to the SDK folder. The identity of an SDK is apart from the version of the backend contract, and its selection checks both."""
 

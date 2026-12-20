@@ -44,15 +44,24 @@ class PortEngine(EnginePort):
     FOLDER = Path(__file__).resolve().parents[1]
 
     def describe(self) -> PortDescription:
-        return PortDescription(PortEngine.NAME, Contract.ENGINE_PORT, PortEngine.VERSION, (PortEngine.engine_target(),), PortEngine.TOOLS, (), frozenset())
+        return PortDescription(
+            name=PortEngine.NAME, contract=Contract.ENGINE_PORT, version=PortEngine.VERSION, targets=(PortEngine.engine_target(),), tools=PortEngine.TOOLS, host_tools=(), operations=frozenset()
+        )
 
     @staticmethod
     def engine_target() -> EngineTarget:
         """The target of the engine of the test port on the architecture of this machine."""
         architecture = Host.architecture()
         abis = MappingProxyType({architecture: f"{PortEngine.PLATFORM}-{architecture}"})
-        target = Target(PortEngine.TARGET, PortEngine.PLATFORM, TargetEnvironment.HOST, abis, PortEngine.TOOLCHAIN, PortEngine.MINIMUM_SYSTEM_VERSION)
-        return EngineTarget(target, PortEngine.RUNTIME, PortEngine.GRAPHICS_APIS, PortEngine.SHADER_LANGUAGES, PortEngine.CAPABILITIES)
+        target = Target(
+            name=PortEngine.TARGET,
+            system=PortEngine.PLATFORM,
+            environment=TargetEnvironment.HOST,
+            architectures=abis,
+            toolchain=PortEngine.TOOLCHAIN,
+            minimum_system_version=PortEngine.MINIMUM_SYSTEM_VERSION,
+        )
+        return EngineTarget(target=target, runtime=PortEngine.RUNTIME, graphics_apis=PortEngine.GRAPHICS_APIS, shader_languages=PortEngine.SHADER_LANGUAGES, capabilities=PortEngine.CAPABILITIES)
 
     def check_environment(self, target: str) -> EnvironmentReport:
         problems = []
@@ -63,7 +72,7 @@ class PortEngine(EnginePort):
         tools = [BuildTools.CMAKE.status(self.context.process)]
         if Host.system() != "windows":
             tools.append(BuildTools.NINJA.status(self.context.process))
-        return EnvironmentReport(tuple(tools), tuple(problems))
+        return EnvironmentReport(tools=tuple(tools), problems=tuple(problems))
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
         foreign = [name for name in request.targets if name != PortEngine.TARGET]
@@ -89,7 +98,7 @@ class PortEngine(EnginePort):
             path = installed / "bin" / name
             if not path.is_file():
                 raise BuildError(f'The SDK installed into `{Repository.shown(installed)}` lacks the host tool "{name}" that its port declares. Build the SDK again.')
-            tools.append(HostTool(name, Host.system(), architecture, path.relative_to(request.folder).as_posix()))
+            tools.append(HostTool(name=name, system=Host.system(), architecture=architecture, path=path.relative_to(request.folder).as_posix()))
         package = EngineSdkTree.package_folder(installed)
         # The slice holds the graphics APIs that the engine tree built and the capabilities that the CMake port declares.
         built = dataclasses.replace(PortEngine.engine_target(), graphics_apis=tree.graphics_apis(), capabilities=record.capabilities)

@@ -43,14 +43,16 @@ class ApplePort(EnginePort):
 
     def describe(self) -> PortDescription:
         targets = tuple(target.engine_target() for target in ApplePlatform.ALL)
-        return PortDescription(ApplePort.NAME, Contract.ENGINE_PORT, ApplePort.VERSION, targets, ApplePort.TOOLS, (), frozenset({Operation.JOIN}))
+        return PortDescription(
+            name=ApplePort.NAME, contract=Contract.ENGINE_PORT, version=ApplePort.VERSION, targets=targets, tools=ApplePort.TOOLS, host_tools=(), operations=frozenset({Operation.JOIN})
+        )
 
     def check_environment(self, target: str) -> EnvironmentReport:
         if Host.system() != "macos":
-            return EnvironmentReport((), (f'The engine port "{ApplePort.NAME}" builds the Apple SDK only on macOS, and this machine runs "{Host.system()}".',))
+            return EnvironmentReport(tools=(), problems=(f'The engine port "{ApplePort.NAME}" builds the Apple SDK only on macOS, and this machine runs "{Host.system()}".',))
         apple = ApplePlatform.of_slice(target)
         tools = [XcodeTools.xcode(self.context.process), XcodeTools.sdk(self.context.process, apple.sdk, apple.xcode_platform), *XcodeTools.host_tools(self.context.process)]
-        return EnvironmentReport(tuple(tools), ())
+        return EnvironmentReport(tools=tuple(tools), problems=())
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
         targets = [ApplePlatform.of_slice(name) for name in request.targets]

@@ -30,4 +30,4 @@ class Java:
     def status(self) -> ToolStatus:
         found = self.find("java")
         problem = None if found else 'No JDK was found. Install JDK 17 or newer and set "JAVA_HOME" to its folder.'
-        return ToolStatus("JDK", ToolStatus.Role.HOST, None, found, problem)
+        return ToolStatus(name="JDK", role=ToolStatus.Role.HOST, version=None, path=found, problem=problem)

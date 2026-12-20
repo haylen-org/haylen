@@ -32,7 +32,15 @@ class DesktopPort(EnginePort):
 
     def describe(self) -> PortDescription:
         targets = tuple(system.engine_target() for system in DesktopSystem.all())
-        return PortDescription(DesktopPort.NAME, Contract.ENGINE_PORT, DesktopPort.VERSION, targets, DesktopPort.TOOLS, (DesktopPort.PLAYER, DesktopPort.CONTENT_TOOL), frozenset())
+        return PortDescription(
+            name=DesktopPort.NAME,
+            contract=Contract.ENGINE_PORT,
+            version=DesktopPort.VERSION,
+            targets=targets,
+            tools=DesktopPort.TOOLS,
+            host_tools=(DesktopPort.PLAYER, DesktopPort.CONTENT_TOOL),
+            operations=frozenset(),
+        )
 
     def check_environment(self, target: str) -> EnvironmentReport:
         engine = self.describe().target(target)
@@ -48,7 +56,7 @@ class DesktopPort(EnginePort):
             tools.extend((BuildTools.PERL.status(self.context.process), BuildTools.NASM.status(self.context.process)))
         else:
             tools.append(BuildTools.NINJA.status(self.context.process))
-        return EnvironmentReport(tuple(tools), tuple(problems))
+        return EnvironmentReport(tools=tuple(tools), problems=tuple(problems))
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
         system = DesktopSystem.host()
@@ -89,8 +97,8 @@ class DesktopPort(EnginePort):
         built = dataclasses.replace(system.engine_target(), graphics_apis=tree.graphics_apis())
         added = SdkSlice.of(built, (Host.architecture(),), EngineSdkTree.libraries(installed, request.folder), files)
         tools = (
-            HostTool(DesktopPort.CONTENT_TOOL, system.name, Host.architecture(), content_tool.relative_to(request.folder).as_posix()),
-            HostTool(DesktopPort.PLAYER, system.name, Host.architecture(), player.relative_to(request.folder).as_posix()),
+            HostTool(name=DesktopPort.CONTENT_TOOL, system=system.name, architecture=Host.architecture(), path=content_tool.relative_to(request.folder).as_posix()),
+            HostTool(name=DesktopPort.PLAYER, system=system.name, architecture=Host.architecture(), path=player.relative_to(request.folder).as_posix()),
         )
         return folder.save(added, tools)
 

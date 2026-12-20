@@ -113,7 +113,7 @@ class AppleVerifier:
             symbols = DsymSymbols(self.context)
             checks += [SymbolResolution.verify(symbols.resolve(dsym, bundle.executable.name, architecture), dsym, AppleVerifier.SOURCE) for architecture in sorted(built)]
             checks.append(self.machine_folders(product, bundle))
-        return VerificationReport(tuple(checks))
+        return VerificationReport(checks=tuple(checks))
 
     def machine_folders(self, product: BuildProduct, bundle: AppBundle) -> VerificationCheck:
         """Checks that the Mach-O files of the app and the debug information of its dSYMs name no folder of this machine, apart from two outputs of the tools of Apple that no option maps. The field `binary-path` of the relocation map that `dsymutil` writes into a dSYM names the binary that Xcode handed it by its full path in the build folder of the product, so the check reads every other file of the dSYMs. The Swift module of the app, which the dSYM carries for the debugger, keeps the full path of the bridging header and its preprocessed contents, which name the headers of the engine in the derived data, so the check leaves out those two records."""

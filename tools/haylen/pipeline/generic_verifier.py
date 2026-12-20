@@ -17,7 +17,7 @@ class GenericVerifier:
         shown = f"`{Repository.shown(product.path)}`"
         if not product.path.exists():
             checks.append(VerificationCheck.failed("product", f"The product {shown} does not exist, although the build succeeded.", GenericVerifier.SOURCE))
-            return VerificationReport(tuple(checks))
+            return VerificationReport(checks=tuple(checks))
         empty = (product.path.is_dir() and not any(product.path.iterdir())) or (product.path.is_file() and product.path.stat().st_size == 0)
         if empty:
             checks.append(VerificationCheck.failed("product", f"The product {shown} is empty.", GenericVerifier.SOURCE))
@@ -39,7 +39,7 @@ class GenericVerifier:
             if not path.exists():
                 checks.append(VerificationCheck.failed("files", f"The product declares `{Repository.shown(path)}`, which does not exist.", GenericVerifier.SOURCE))
         checks.append(GenericVerifier.shaders(product))
-        return VerificationReport(tuple(checks))
+        return VerificationReport(checks=tuple(checks))
 
     @staticmethod
     def shaders(product: BuildProduct) -> VerificationCheck:

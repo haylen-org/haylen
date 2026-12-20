@@ -76,16 +76,16 @@ class AndroidBackend(PlatformBackend):
         )
         operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.DEVICES, Operation.PACKAGE, Operation.SIGN, Operation.TEST, Operation.CHECK})
         return PlatformDescription(
-            AndroidBackend.NAME,
-            Contract.BACKEND,
-            AndroidBackend.VERSION,
-            (target,),
-            operations,
-            ("Android SDK", "Android NDK", "Android platform", "JDK", "Gradle", "bundletool", "cmake", "ninja", "adb"),
-            MappingProxyType(AndroidContributions.types()),
-            AndroidContributions.parts(),
-            MappingProxyType({AndroidContributions.SECTION: AndroidContributions.section()}),
-            (DeviceGroup(AndroidLauncher.SYSTEM, (AndroidLauncher.SYSTEM,)),),
+            name=AndroidBackend.NAME,
+            contract=Contract.BACKEND,
+            version=AndroidBackend.VERSION,
+            targets=(target,),
+            operations=operations,
+            tools=("Android SDK", "Android NDK", "Android platform", "JDK", "Gradle", "bundletool", "cmake", "ninja", "adb"),
+            contribution_types=MappingProxyType(AndroidContributions.types()),
+            plugin_parts=AndroidContributions.parts(),
+            override_sections=MappingProxyType({AndroidContributions.SECTION: AndroidContributions.section()}),
+            device_groups=(DeviceGroup(title=AndroidLauncher.SYSTEM, systems=(AndroidLauncher.SYSTEM,)),),
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:
@@ -103,7 +103,7 @@ class AndroidBackend(PlatformBackend):
             BuildTools.CMAKE.status(self.context.process),
             BuildTools.NINJA.status(self.context.process),
         )
-        return EnvironmentReport(tools, ())
+        return EnvironmentReport(tools=tools, problems=())
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         preparation = Preparation(self.context, product, folders, AndroidBackend.NAME, AndroidBackend.VERSION, AndroidTemplate.FOLDER)

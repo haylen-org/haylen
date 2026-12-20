@@ -47,7 +47,7 @@ class AndroidVerifier:
         if resolved.configuration is Configuration.RELEASE:
             checks += self.release(product, apk, entries)
             checks += self.symbols(product, apk, entries)
-        return VerificationReport(tuple(checks))
+        return VerificationReport(checks=tuple(checks))
 
     def symbols(self, product: BuildProduct, apk: AndroidApk, entries: set[str]) -> list[VerificationCheck]:
         """Checks for every ABI of a release that the APK ships the library of the app stripped, that the library as it links, which the symbols of the product keep, resolves an address of the engine through its line tables, that a bundle carries its debug information to Google Play, and that none of them names a folder of this machine."""

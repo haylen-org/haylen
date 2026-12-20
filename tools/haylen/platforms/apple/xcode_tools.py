@@ -27,32 +27,32 @@ class XcodeTools:
     def xcode(process: Process) -> ToolStatus:
         completed = XcodeTools.capture(process, ["xcodebuild", "-version"])
         if isinstance(completed, str):
-            return ToolStatus("Xcode", ToolStatus.Role.HOST, None, None, f"{completed} {XcodeTools.XCODE_HINT}")
+            return ToolStatus(name="Xcode", role=ToolStatus.Role.HOST, version=None, path=None, problem=f"{completed} {XcodeTools.XCODE_HINT}")
         if completed.code != 0:
             said = completed.error_text.strip().splitlines()
             reason = f', and it says "{said[0]}"' if said else ""
-            return ToolStatus("Xcode", ToolStatus.Role.HOST, None, None, f'The command "xcodebuild -version" failed{reason}. {XcodeTools.XCODE_HINT}')
+            return ToolStatus(name="Xcode", role=ToolStatus.Role.HOST, version=None, path=None, problem=f'The command "xcodebuild -version" failed{reason}. {XcodeTools.XCODE_HINT}')
 
         lines = completed.text.strip().splitlines()
         developer = XcodeTools.capture(process, ["xcode-select", "--print-path"])
         folder = developer.text.strip() if isinstance(developer, Process.Answer) else ""
-        return ToolStatus("Xcode", ToolStatus.Role.HOST, lines[0] if lines else None, Path(folder) if folder else None, None)
+        return ToolStatus(name="Xcode", role=ToolStatus.Role.HOST, version=lines[0] if lines else None, path=Path(folder) if folder else None, problem=None)
 
     @staticmethod
     def sdk(process: Process, name: str, platform: str) -> ToolStatus:
         """The SDK of Xcode that builds for a platform, such as `iphonesimulator`, which Xcode installs with the platform."""
         version = XcodeTools.capture(process, ["xcrun", "--sdk", name, "--show-sdk-version"])
         if isinstance(version, str):
-            return ToolStatus(f"SDK {name}", ToolStatus.Role.TARGET, None, None, version)
+            return ToolStatus(name=f"SDK {name}", role=ToolStatus.Role.TARGET, version=None, path=None, problem=version)
         path = XcodeTools.capture(process, ["xcrun", "--sdk", name, "--show-sdk-path"])
         if isinstance(path, str):
-            return ToolStatus(f"SDK {name}", ToolStatus.Role.TARGET, None, None, path)
+            return ToolStatus(name=f"SDK {name}", role=ToolStatus.Role.TARGET, version=None, path=None, problem=path)
 
         folder = path.text.strip()
         if version.code != 0 or path.code != 0 or not folder:
             problem = f'Xcode has no SDK "{name}". Install the platform "{platform}" in the components of the settings of Xcode, or with "xcodebuild -downloadPlatform {platform}".'
-            return ToolStatus(f"SDK {name}", ToolStatus.Role.TARGET, None, None, problem)
-        return ToolStatus(f"SDK {name}", ToolStatus.Role.TARGET, version.text.strip(), Path(folder), None)
+            return ToolStatus(name=f"SDK {name}", role=ToolStatus.Role.TARGET, version=None, path=None, problem=problem)
+        return ToolStatus(name=f"SDK {name}", role=ToolStatus.Role.TARGET, version=version.text.strip(), path=Path(folder), problem=None)
 
     @staticmethod
     def host_tools(process: Process) -> list[ToolStatus]:

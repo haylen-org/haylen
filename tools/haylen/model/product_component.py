@@ -4,7 +4,7 @@ from pathlib import Path
 from haylen.model.target import Target
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class ProductComponent:
     """A part of a built product that serves one target, such as the native library of one Android ABI or the slice of one architecture, which the verification checks against its target."""
 

@@ -23,12 +23,12 @@ class FakePort(EnginePort):
 
     def describe(self) -> PortDescription:
         abis = MappingProxyType({"arm64": "fake-arm64", "x86_64": "fake-x86_64"})
-        target = Target("fake-device", "fakeos", TargetEnvironment.DEVICE, abis, "fakecc", "1.0")
-        engine = EngineTarget(target, "libfake", ("fakeGl",), (), self.CAPABILITIES)
-        return PortDescription("fake", Contract.ENGINE_PORT, "1.0.0", (engine,), (), (), frozenset())
+        target = Target(name="fake-device", system="fakeos", environment=TargetEnvironment.DEVICE, architectures=abis, toolchain="fakecc", minimum_system_version="1.0")
+        engine = EngineTarget(target=target, runtime="libfake", graphics_apis=("fakeGl",), shader_languages=(), capabilities=self.CAPABILITIES)
+        return PortDescription(name="fake", contract=Contract.ENGINE_PORT, version="1.0.0", targets=(engine,), tools=(), host_tools=(), operations=frozenset())
 
     def check_environment(self, target: str) -> EnvironmentReport:
-        return EnvironmentReport((), ())
+        return EnvironmentReport(tools=(), problems=())
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
         raise NotImplementedError

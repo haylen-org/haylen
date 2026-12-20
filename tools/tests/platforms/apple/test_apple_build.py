@@ -64,8 +64,8 @@ class AppleBuildTest:
         architectures = " ".join(sorted({project.target.architecture for project in prepared.product.projects}))
         answers = {"lipo": f"{architectures}\n", "otool -L": linked, "otool -v": classes, "codesign": "", "segedit": ""}
         apple.recorded.answer = lambda command: next(answer for key, answer in answers.items() if " ".join(command).startswith(key))
-        components = tuple(ProductComponent(project.target, bundle / "Test App", "code") for project in prepared.product.projects)
-        return BuildProduct(prepared, bundle, "app", components, ())
+        components = tuple(ProductComponent(target=project.target, path=bundle / "Test App", kind="code") for project in prepared.product.projects)
+        return BuildProduct(prepared=prepared, path=bundle, kind="app", components=components, auxiliary=())
 
     def complete(self, apple: AppleFixture) -> BuildProduct:
         info = {

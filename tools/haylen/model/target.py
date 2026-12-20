@@ -6,7 +6,7 @@ from haylen.core.schema_validator import SchemaValidator
 from haylen.model.target_environment import TargetEnvironment
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Target:
     """A target of builds: the name that commands take, such as `ios-simulator`, its operating system, where it runs, its architectures with the binary interface of each, the toolchain that compiles it and the oldest version of its system that it runs on. Backends and engine ports declare their targets with it, and the target of a resolved project holds the one architecture it builds with the oldest system version that the resolution settled. A target of a backend and a target of an engine port serve each other when their system, environment, toolchain and binary interfaces match, whatever their names."""
 

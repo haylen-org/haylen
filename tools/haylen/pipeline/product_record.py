@@ -37,7 +37,7 @@ class ProductRecord:
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
             project = Path(document["project"])
-            components = tuple(ProductComponent(Target.parse(entry["target"]), Path(entry["path"]), entry["kind"]) for entry in document["components"])
+            components = tuple(ProductComponent(target=Target.parse(entry["target"]), path=Path(entry["path"]), kind=entry["kind"]) for entry in document["components"])
             product = (Path(document["path"]), document["kind"], tuple(Path(entry) for entry in document["auxiliary"]))
         except json.JSONDecodeError, KeyError, TypeError, ValueError:
             raise outdated from None
@@ -46,4 +46,4 @@ class ProductRecord:
             raise BuildError(f'The project `{Repository.shown(folders.project)}` of the last build is gone. Build the app again with "haylen app build".')
         prepared = PreparedProject(resolved, folders, project, backend, state, False)
         path, kind, auxiliary = product
-        return BuildProduct(prepared, path, kind, components, auxiliary)
+        return BuildProduct(prepared=prepared, path=path, kind=kind, components=components, auxiliary=auxiliary)
