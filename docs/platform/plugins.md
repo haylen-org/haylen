@@ -166,7 +166,7 @@ The runtime reads `plugin.json` from the package too, for the version, the depen
 
 ### Load order
 
-Plugins load in the order of `haylen.json`, except that every plugin loads after the plugins of its `dependencies` that the app lists. Two plugins that depend on each other fail the build. The same order loads the plugin classes on Apple platforms and Android and the web modules, which `haylen-plugins.json` of each product lists.
+Plugins load in the order of `haylen.json`, except that every plugin loads after the plugins of its `dependencies` that the app lists. Two plugins that depend on each other fail the build. The same order loads the plugin classes on Apple platforms, which `haylen-plugins.json` of the app bundle lists, and the plugin classes on Android, which `haylen-plugins.json` of the APK assets lists. It also orders the web modules that the page side of the runtime loads.
 
 ## Use plugins in an app
 
@@ -255,7 +255,7 @@ The manifest of every module merges into the app, with its permissions and its o
 
 The web backend copies the folder of the module that the web part of every plugin names to `plugins/<id>/` of the site. It lists `{id, version, parameters, module}` in `haylen-plugins.json` at the root of the site, in load order, where `parameters` holds the values of the parameters of the plugin with the defaults applied and `module` is the path of its module in the site. The page downloads the list together with `config.json`.
 
-The page side of the runtime, `haylen-page.js`, maps `haylen-plugin:<id>` to the module of every plugin in an import map of the page, so the module of a plugin imports the module of a plugin it depends on by that name. It imports every module while the runtime downloads. Once the runtime exists, and before the app starts, it calls the default export of each module, `load(context)`, in load order. It passes the context that `Module.haylen.createPluginContext(id, parameters)` of the runtime makes with the `parameters` of the plugin, which the module reads as `context.parameters`, and it waits for the promise that `load` may return. A module that fails to import, or a `load` that fails, keeps the app from starting and shows the error on the loading page. A page served with `Cross-Origin-Opener-Policy: same-origin` cuts the popups of screens off from the app. So `haylen app run --target web --coop same-origin` refuses to serve an app whose plugin modules register screens, and names them.
+The loader names the list as `Module.haylen.pluginList`, and the page side of the runtime reads it as soon as its script runs, while the module still downloads and compiles. It maps `haylen-plugin:<id>` to the module of every plugin in an import map of the page, so the module of a plugin imports the module of a plugin it depends on by that name. It imports every module at once, and before the app starts it calls the default export of each, `load(context)`, in load order, with the context that `Module.haylen.createPluginContext(id, parameters)` makes with the `parameters` of the plugin, which the module reads as `context.parameters`, and it waits for the promise that `load` may return. A list that cannot be read, a module that fails to import or a `load` that fails keeps the app from starting and shows the error on the loading page. A page served with `Cross-Origin-Opener-Policy: same-origin` cuts the popups of screens off from the app. So `haylen app run --target web --coop same-origin` refuses to serve an app whose plugin modules register screens, and names them.
 
 #### Native libraries
 
@@ -1521,7 +1521,7 @@ The consumer rules of the engine library keep every class that extends `HaylenPl
 
 ### Web modules
 
-The web module of a plugin exports the class of the plugin and `default function load(context)`, which hands the context to that class, so the module keeps its functions and its state in the class and nothing else at its top level. The loader calls `load` before the runtime starts, and awaits its promise. The function `Module.haylen.createPluginContext(id, parameters)` of the runtime makes the context, once per plugin.
+The web module of a plugin exports the class of the plugin and `default function load(context)`, which hands the context to that class, so the module keeps its functions and its state in the class and nothing else at its top level. The page side of the runtime calls `load` before the app starts, and awaits its promise. The function `Module.haylen.createPluginContext(id, parameters)` of the runtime makes the context, once per plugin.
 
 | Member | Meaning |
 | --- | --- |
