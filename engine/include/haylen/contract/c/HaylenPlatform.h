@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b96bb33a73190e9b5646e943fcb68a5660d72b4b0cf186a43f4b8bdcb7a61bcd`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3bb712d966da1e8eeb6408e488ff61450fe9cbaee5c08470993a8978295ade23`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -184,6 +184,15 @@ typedef struct HaylenPlatformAccessibilityUpdate {
 
 // The id of the type of `HaylenPlatformAccessibilityUpdate`, the hash of `haylen.platform.Accessibility.Update`.
 static const uint64_t HAYLEN_PLATFORM_ACCESSIBILITY_UPDATE_TYPE = 0x76284821FFEB12C2ULL;
+
+// What the expiry of a hold receives when the system ends the time in the background before the hold ends.
+typedef struct HaylenPlatformBackgroundHoldsExpired {
+    HaylenStruct header;
+    HaylenString reason;
+} HaylenPlatformBackgroundHoldsExpired;
+
+// The id of the type of `HaylenPlatformBackgroundHoldsExpired`, the hash of `haylen.platform.BackgroundHolds.Expired`.
+static const uint64_t HAYLEN_PLATFORM_BACKGROUND_HOLDS_EXPIRED_TYPE = 0xB26882BDA3D46392ULL;
 
 // The orientation that the person turns the device to.
 enum HaylenPlatformTurnScreenOrientation { HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_LANDSCAPE = 0, HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_PORTRAIT = 1 };
@@ -776,6 +785,12 @@ typedef struct HaylenPlatformWindowFullscreenTarget {
 // The id of the type of `HaylenPlatformWindowFullscreenTarget`, the hash of `haylen.platform.Window.FullscreenTarget`.
 static const uint64_t HAYLEN_PLATFORM_WINDOW_FULLSCREEN_TARGET_TYPE = 0x3793C76D56B39B7DULL;
 
+// One hold of the time in the background, which lasts until it is released.
+typedef struct HaylenPlatformBackgroundHoldTable {
+    // Ends the hold, which lets the system suspend the app once no other hold lasts. The provider releases the expiry of the hold on the frame thread, as it releases every callback.
+    void (*release)(void* self);
+} HaylenPlatformBackgroundHoldTable;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -841,6 +856,15 @@ typedef struct HaylenPlatformBackgroundAudioTable {
     // Keeps the frames of an app that plays audio in the background running there, or lets the system halt them, which the engine asks for only within what the app declared.
     void (*setEnabled)(void* self, bool value);
 } HaylenPlatformBackgroundAudioTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformBackgroundHoldsTable`.
+static const char HAYLEN_PLATFORM_BACKGROUND_HOLDS_SERVICE[] = "haylen.platform.BackgroundHolds";
+
+// The time that a platform which suspends apps in the background gives an app to finish what it started, such as the writes of the storage when the app goes to the background or stops. While any hold lasts, the platform keeps the process running in the background as far as its system allows, through the API that the system offers for it, and the system may end that time first, which the hold hears.
+typedef struct HaylenPlatformBackgroundHoldsTable {
+    // Keeps the process running in the background until the hold is released. The expiry runs at most once, on any thread, when the system ends the time in the background first, and never after `release` returned, and the holder still releases the hold after it.
+    HaylenResult (*hold)(void* self, HaylenString reason, HaylenCallback expired, HaylenObject* result, HaylenError* error);
+} HaylenPlatformBackgroundHoldsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNetworkTable`.
 static const char HAYLEN_PLATFORM_NETWORK_SERVICE[] = "haylen.platform.Network";
