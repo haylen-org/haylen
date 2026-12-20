@@ -5,8 +5,6 @@ from haylen.cmake.cmake_app import CMakeApp
 from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
-from haylen.model.app_kind import AppKind
-from haylen.model.configuration import Configuration
 from haylen.model.native_library import NativeLibrary
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.native.prefix_maps import PrefixMaps
@@ -16,38 +14,29 @@ from haylen.platforms.android.android_template import AndroidTemplate
 
 @dataclass(frozen=True)
 class AndroidNativeBuild:
-    """The native code of an Android app, which the external native build of Gradle compiles for every ABI of the product against the engine SDK of that ABI: the library `haylen-app` that the activity loads instead of the Lua player of the `haylen` library, with the sources of a C++ app or the Lua player with the bootstrap of a Lua release, and the native libraries of the app and its plugins that build from a CMake project. Prebuilt libraries go into `jniLibs` as they are. A Lua debug build compiles no app library, since it plays the package with the player of the `haylen` library."""
+    """The native code of an Android app, which the external native build of Gradle compiles for every ABI of the product against the engine SDK of that ABI: the library `haylen-app` that the activity loads, with the sources of a C++ app or the Lua player of the SDK, and with the bootstrap in a release, and the native libraries of the app and its plugins that build from a CMake project. Prebuilt libraries go into `jniLibs` as they are."""
 
     APP_LIBRARY = "haylen-app"
-    PLAYER_LIBRARY = "haylen"
     FOLDER = "native"
     CMAKE_LISTS = f"{FOLDER}/CMakeLists.txt"
     BOOTSTRAP = f"{FOLDER}/{ReleaseTool.BOOTSTRAP_FILE}"
     PACKAGE = "app/src/main/assets/app"
 
     product: ResolvedProduct
-    compiles_app: bool
     built: tuple[NativeLibrary, ...]
     prebuilt: tuple[NativeLibrary, ...]
 
     @staticmethod
     def of(product: ResolvedProduct) -> AndroidNativeBuild:
         libraries = product.primary.native_libraries
-        compiles_app = product.app.kind is AppKind.CPP or product.configuration is Configuration.RELEASE
         built = tuple(library for library in libraries if library.cmake is not None)
         prebuilt = tuple(library for library in libraries if library.cmake is None)
-        return AndroidNativeBuild(product, compiles_app, built, prebuilt)
-
-    @property
-    def library(self) -> str:
-        """The library that the activity loads."""
-        return AndroidNativeBuild.APP_LIBRARY if self.compiles_app else AndroidNativeBuild.PLAYER_LIBRARY
+        return AndroidNativeBuild(product, built, prebuilt)
 
     @property
     def targets(self) -> tuple[str, ...]:
-        """The CMake targets of the external native build, or none when the app compiles nothing."""
-        own = (AndroidNativeBuild.APP_LIBRARY,) if self.compiles_app else ()
-        return (*own, *(library.name for library in self.built))
+        """The CMake targets of the external native build."""
+        return (AndroidNativeBuild.APP_LIBRARY, *(library.name for library in self.built))
 
     @property
     def abis(self) -> tuple[str, ...]:
@@ -60,8 +49,6 @@ class AndroidNativeBuild:
         return AndroidTemplate.render(AndroidTemplate.NATIVE, tokens)
 
     def app_lines(self, release: bool) -> str:
-        if not self.compiles_app:
-            return ""
         # The package of the generated project is what the app ships, which Gradle takes into the assets itself.
         content = f'"${{CMAKE_CURRENT_LIST_DIR}}/../{AndroidNativeBuild.PACKAGE}"'
         bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ReleaseTool.BOOTSTRAP_FILE}"' if release else None

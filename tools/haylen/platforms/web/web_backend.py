@@ -37,7 +37,7 @@ from haylen.toolchains.build_tools import BuildTools
 
 
 class WebBackend(PlatformBackend):
-    """The backend of the target `web`, which makes the site of an app that a browser runs through WebGPU or WebGL2. A Debug build of a Lua app plays its zipped package in the prebuilt web player of the web SDK and compiles nothing, while a Release build and a C++ app link a runtime of their own against the web SDK with Emscripten, a release with the protected release of the app, whose content streams by range from `app/` of the site, and its bootstrap. The run serves the site, in development with the development server on the same port."""
+    """The backend of the target `web`, which makes the site of an app that a browser runs through WebGPU or WebGL2. Every build links a runtime of the app against the web SDK with Emscripten, a Debug build with the zipped package of the app and a Release build with the protected release of the app, whose content streams by range from `app/` of the site, and its bootstrap. The run serves the site, in development with the development server on the same port."""
 
     NAME = "web"
     VERSION = Repository.engine_version()
@@ -75,7 +75,7 @@ class WebBackend(PlatformBackend):
         return EnvironmentReport((BuildTools.CMAKE.status(self.context.process), BuildTools.NINJA.status(self.context.process)), ())
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
-        """Generates the site project, after the staged package of a C++ app in Debug, or the protected release with its bootstrap in Release, which the content tool builds every time, since the keys of the app are no input of the preparation."""
+        """Generates the site project, after the staged package in Debug, or the protected release with its bootstrap in Release, which the content tool builds every time, since the keys of the app are no input of the preparation."""
         preparation = Preparation(self.context, product, folders, WebBackend.NAME, WebBackend.VERSION, WebProject.TEMPLATE)
         release = product.configuration is Configuration.RELEASE
         content = None
@@ -84,9 +84,9 @@ class WebBackend(PlatformBackend):
             releases = ReleaseTool.of(self.context, product)
             content = releases.build(ReleasePackage.of(product), WebPlatform.RELEASE_PROFILE, product.request.previous_release).shipped
             bootstrap = releases.bootstrap_source(product.app, WebPlatform.RELEASE_PROFILE)
-        elif preparation.is_current() and (product.app.kind is AppKind.LUA or folders.package.is_dir()):
+        elif preparation.is_current() and folders.package.is_dir():
             return preparation.unchanged(folders.project)
-        elif product.app.kind is AppKind.CPP:
+        else:
             content = product.package.stage(folders.package)
 
         tree = GeneratedTree(folders.project)
@@ -94,13 +94,13 @@ class WebBackend(PlatformBackend):
         return preparation.finish(tree, folders.project)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:
-        """Makes the site in the products of the product: with the prebuilt web player, or with the runtime that Emscripten links from the CMake project of the site."""
+        """Makes the site in the products of the product with the runtime that Emscripten links from the CMake project of the site."""
         resolved = prepared.product
         folders = prepared.folders
         runtime = WebRuntime(self.context)
         release = None
         release_files: tuple[str, ...] = ()
-        page_runtime = runtime.link(prepared) if WebProject.links_runtime(resolved) else resolved.primary.sdk.file("player")
+        page_runtime = runtime.link(prepared)
         if resolved.configuration is Configuration.RELEASE:
             releases = ReleaseTool.of(self.context, resolved)
             source = ReleasePackage.of(resolved)

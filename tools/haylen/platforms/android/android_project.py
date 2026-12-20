@@ -38,6 +38,7 @@ class AndroidProject:
     # The application id of Android, which also names the package of the app, takes letters, digits and underscores in each part.
     APPLICATION_ID = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+")
     PACKAGE_INDEX = "haylen-package-index.json"
+    ENGINE_LIBRARY = "haylen"
     LINKS_LIBRARY = "haylen-links"
     LOCAL_PROPERTIES = "local.properties"
 
@@ -90,8 +91,7 @@ class AndroidProject:
             files[relative] = self.render(relative, packs).encode()
         files[AndroidProject.LOCAL_PROPERTIES] = self.local_properties().encode()
         files |= AndroidSplash.files(self.product.app)
-        if self.native.targets:
-            files[AndroidNativeBuild.CMAKE_LISTS] = self.native.cmake_lists(release is not None, PrefixMaps.of(self.product, self.folders)).encode()
+        files[AndroidNativeBuild.CMAKE_LISTS] = self.native.cmake_lists(release is not None, PrefixMaps.of(self.product, self.folders)).encode()
         files |= self.native.prebuilt_files()
         for destination, source in self.plugins.files().items():
             if destination in files:
@@ -174,7 +174,7 @@ class AndroidProject:
 
     def render(self, relative: str, packs: AndroidAssetPacks) -> str:
         if relative == AndroidManifestFile.PATH:
-            return AndroidManifestFile.render(self.product, self.native.library)
+            return AndroidManifestFile.render(self.product, AndroidNativeBuild.APP_LIBRARY)
         return AndroidTemplate.render(AndroidTemplate.PROJECT / relative, self.tokens(packs))
 
     def tokens(self, packs: AndroidAssetPacks) -> dict[str, str]:
@@ -240,8 +240,6 @@ class AndroidProject:
         return "\n".join(lines)
 
     def native_arguments(self) -> str:
-        if not self.native.targets:
-            return ""
         targets = ", ".join(AndroidTemplate.kotlin(target) for target in self.native.targets)
         options = ", ".join(AndroidTemplate.kotlin(option) for option in ("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON", CMakeTree.WITHOUT_MODULE_SCAN))
         lines = [
@@ -255,8 +253,6 @@ class AndroidProject:
         return "\n".join(lines)
 
     def native_build(self) -> str:
-        if not self.native.targets:
-            return ""
         staging = AndroidTemplate.kotlin((self.folders.build / "cxx").as_posix())
         lines = [
             "",
@@ -271,8 +267,6 @@ class AndroidProject:
         return "\n".join(lines)
 
     def packaging(self) -> str:
-        if not self.native.compiles_app:
-            return ""
         lines = [
             "",
             "    // The library of the app brings the engine itself, so the Lua player of the `haylen` library stays out of the APK.",
@@ -286,7 +280,7 @@ class AndroidProject:
 
     def dependencies(self) -> str:
         version = self.product.primary.sdk.manifest.engine_version
-        lines = [f'    implementation("dev.haylen:{AndroidNativeBuild.PLAYER_LIBRARY}:{version}")']
+        lines = [f'    implementation("dev.haylen:{AndroidProject.ENGINE_LIBRARY}:{version}")']
         # The link activity of the URL schemes comes from the `haylen-links` library.
         if AndroidManifestFile.url_schemes(self.product):
             lines.append(f'    implementation("dev.haylen:{AndroidProject.LINKS_LIBRARY}:{version}")')

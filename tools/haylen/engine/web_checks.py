@@ -262,7 +262,7 @@ class WebChecks:
         return {"graphicsApi": api, "memory": reports.get("memory"), "shard": shard.describe() if shard else None}
 
     def web_player(self) -> Path:
-        """The web player of the installed web SDK of the current engine sources, which the target of the web takes for a Debug build of a Lua app."""
+        """The web player of the installed web SDK of the current engine sources, which the checks of the web serve with the packages they play."""
         described = self.pipeline.registry.target(WebChecks.TARGET)
         target = described.target.of_architecture(described.default_architectures[0])
         selector = SdkSelector(tuple(SdkCatalog(self.context.environment).manifests()), Repository.engine_revision())

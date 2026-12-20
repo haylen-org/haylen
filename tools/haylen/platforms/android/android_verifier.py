@@ -98,7 +98,7 @@ class AndroidVerifier:
 
     def libraries(self, product: BuildProduct, entries: set[str]) -> list[VerificationCheck]:
         resolved = product.prepared.product
-        library = product.prepared.state.extra.get(AndroidGradleBuild.LIBRARY, AndroidNativeBuild.PLAYER_LIBRARY)
+        library = AndroidNativeBuild.APP_LIBRARY
         names = [library, *(native.name for native in resolved.primary.native_libraries)]
         missing = [f"lib/{project.target.abi}/lib{name}.so" for project in resolved.projects for name in names if f"lib/{project.target.abi}/lib{name}.so" not in entries]
         if missing:
@@ -110,7 +110,7 @@ class AndroidVerifier:
     def natives(self, product: BuildProduct, apk: AndroidApk, entries: set[str]) -> list[VerificationCheck]:
         """Checks that the library that the activity loads defines, for every ABI, `JNI_OnLoad` and the JNI function of every native method that the classes of the engine in the Android libraries of the SDK declare, since Java looks a native up only when it first calls it, and a missing one crashes the app then."""
         resolved = product.prepared.product
-        library = product.prepared.state.extra.get(AndroidGradleBuild.LIBRARY, AndroidNativeBuild.PLAYER_LIBRARY)
+        library = AndroidNativeBuild.APP_LIBRARY
         sdk = resolved.primary.sdk.manifest
         methods = AndroidNativeMethods.of_sdk(sdk.file(AndroidPlatform.MAVEN_FILE), sdk.engine_version)
 

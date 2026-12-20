@@ -21,7 +21,6 @@ class AndroidGradleBuild:
     # The preparation records the asset packs of the project in its state, by their delivery.
     INSTALL_PACKS = "installTimePacks"
     DELIVERED_PACKS = "deliveredPacks"
-    LIBRARY = "library"
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
