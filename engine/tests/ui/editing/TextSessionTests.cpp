@@ -11,6 +11,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "platform/headless/HeadlessTextInput.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -145,6 +146,19 @@ TEST_F(TextSessionTest, FillsTheFieldsOfAFormWithTheValuesOfTheSystem) {
     const test::RecordedEvent& changed = ui.findLastEvent("change");
     EXPECT_EQ(changed.id, "password");
     EXPECT_EQ(changed.value.at("value"), "tide-42");
+}
+
+// A field being edited blinks its caret frame after frame without allocating, so a form that waits for the person costs nothing.
+TEST_F(TextSessionTest, BlinksTheCaretWithoutAllocating) {
+    ui.getFixture().device().setNativeTextInput(true);
+    auto gui = ui.mount(R"({"kind": "textField", "id": "name", "value": "Island", "width": 400})");
+    ui.frames(2);
+    static_cast<void>(focus(*gui, "name"));
+    ui.frames(120);
+
+    const test::AllocationTracker tracker;
+    ui.frames(150);
+    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 } // namespace haylen::ui

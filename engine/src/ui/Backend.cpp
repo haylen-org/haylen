@@ -609,7 +609,7 @@ void Backend::handleMouse(const PointerEvent& event) {
     }
 }
 
-// ImGui follows one pointer, so the first finger down drives it until it lifts and other fingers stay with the app. While a field edits, a finger that presses outside it is held from the pointer of the UI, so the editing never ends at the press: the areas scroll under it and the field keeps editing, and only a finger that lifts within the slop presses, as a tap that ends the editing and presses what it tapped.
+// ImGui follows one pointer, so the first finger down drives it until it lifts and other fingers stay with the app. While a field edits, a finger that presses outside it is held from the pointer of the UI, so the editing never ends at the press: the areas scroll under it and the field keeps editing, and only a finger that lifts within the slop presses, as a tap that ends the editing and presses what it tapped. A finger on a handle of the field belongs to the handle alone and never presses.
 void Backend::handleTouch(const PointerEvent& event) {
     const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = PointerEvent::Device::Touch, .position = event.position};
     const PointerFrame::Input press{.kind = PointerFrame::Input::Kind::Button, .device = PointerEvent::Device::Touch, .down = true};
@@ -626,6 +626,11 @@ void Backend::handleTouch(const PointerEvent& event) {
             touchReachesImGui = queueingForImGui;
             pointerPosition = event.framebufferPosition;
             pushPointer(place);
+
+            fingerOnHandle = textSession->isOnHandle(event.position);
+            if (fingerOnHandle) {
+                break;
+            }
 
             if (textSession->getActiveField() != 0 && !textSession->getFieldBounds().contains(event.position)) {
                 scrollArbiter->holdFinger(event.position);
@@ -650,6 +655,15 @@ void Backend::handleTouch(const PointerEvent& event) {
         }
 
         // The release happens where the finger lifted, and the pointer leaves with the finger in the next frame, so nothing stays hovered. A held finger that lifts within the slop presses there as a tap, and each release keeps whether it taps until a frame reads it.
+        if (fingerOnHandle) {
+            pushPointer(place);
+            pushPointer({.kind = PointerFrame::Input::Kind::Position, .device = PointerEvent::Device::Touch});
+            pointerPosition.reset();
+            primaryTouch.reset();
+            fingerOnHandle = false;
+            break;
+        }
+
         const bool lifted = event.kind == PointerEvent::Kind::Up;
         const bool held = scrollArbiter->isHoldingFinger();
         const bool tapped = scrollArbiter->releaseFinger() && !touchShared && lifted;

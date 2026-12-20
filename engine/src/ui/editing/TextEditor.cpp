@@ -19,6 +19,7 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollFade.hpp"
@@ -99,7 +100,7 @@ int TextEditor::callback(ImGuiInputTextCallbackData* data) {
     return 0;
 }
 
-// ImGui places the caret by its own glyphs, which know no shaping or direction, so the caret moves again here by the shaped text: a press, or the tap of a finger that began the editing, puts it at the character under the pointer, a second press selects the word there, a drag of the mouse selects up to the pointer, and the arrow keys move it one character on screen. Word jumps with a modifier key keep the reading order of ImGui.
+// ImGui places the caret by its own glyphs, which know no shaping or direction, so the caret moves again here by the shaped text: a press, or the tap of a finger that began the editing, puts it at the character under the pointer, a second press or a finger held still selects the word there, a drag of the mouse selects up to the pointer, a handle moves the end it holds, and the arrow keys move it one character on screen. Word jumps with a modifier key keep the reading order of ImGui. A finger shows the handles of touch editing, and the mouse and the keys hide them.
 void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& editing) {
     const ImGuiIO& io = ImGui::GetIO();
     const PointerFrame& frame = editing.context->getBackend().getPointer();
@@ -113,7 +114,7 @@ void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& edi
     const bool right = arrows && ImGui::IsKeyPressed(ImGuiKey_RightArrow);
     const bool up = arrows && editing.multiline && ImGui::IsKeyPressed(ImGuiKey_UpArrow);
     const bool down = arrows && editing.multiline && ImGui::IsKeyPressed(ImGuiKey_DownArrow);
-    if (!pressed && !dragged && left == right && up == down) {
+    if (!pressed && !dragged && !editing.handle && left == right && up == down) {
         return;
     }
 
@@ -133,10 +134,27 @@ void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& edi
     };
     // clang-format on
 
+    TextHandles& handles = editing.session->getHandles();
+    if (editing.handle) {
+        const int caret = toBytes(field.hitTest(editing.handle->point - origin));
+        const bool start = editing.handle->handle == TextHandles::Handle::Start;
+        const int stays = start ? std::max(data.SelectionStart, data.SelectionEnd) : std::min(data.SelectionStart, data.SelectionEnd);
+        const bool moving = editing.handle->handle != TextHandles::Handle::Caret;
+        select(moving ? (editing.handle->first ? stays : data.SelectionStart) : caret, caret);
+        return;
+    }
+
     if (pressed) {
         editing.session->notePress();
+        const bool finger = editing.tap.has_value() || frame.isTouch();
+        if (finger) {
+            handles.show();
+        } else {
+            handles.hide();
+        }
+
         const int caret = toBytes(field.hitTest(point - origin));
-        if (!editing.tap && press.clicks == 2) {
+        if (editing.tapWord || (!editing.tap && press.clicks == 2)) {
             const auto [begin, end] = field.getWord(toPosition(buffer, caret));
             select(toBytes(begin), toBytes(end));
             return;
@@ -146,6 +164,7 @@ void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& edi
         return;
     }
 
+    handles.hide();
     if (dragged) {
         select(data.SelectionStart, toBytes(field.hitTest(frame.getLastPosition() - origin)));
         return;
@@ -156,7 +175,7 @@ void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& edi
     select(io.KeyShift ? editing.anchor : caret, caret);
 }
 
-std::optional<math::Vec2> TextEditor::findEditingPress(const Context& context, ImGuiID id) {
+std::optional<TextEditor::EditingPress> TextEditor::findEditingPress(const Context& context, ImGuiID id) {
     const Component* node = context.getDrawingNode();
     const std::optional<PointerState::Press>* press = node != nullptr ? &node->getPointerState().getPress() : nullptr;
     if (press == nullptr || !*press || (*press)->part != id || (*press)->button != input::MouseButton::Left) {
@@ -165,8 +184,13 @@ std::optional<math::Vec2> TextEditor::findEditingPress(const Context& context, I
 
     const PointerState::Press& found = **press;
     const bool touch = found.device == PointerEvent::Device::Touch;
-    const bool starts = touch ? found.tapped && found.over == id : found.began;
-    return starts ? std::optional(found.position) : std::nullopt;
+    const bool word = touch && found.isHeld() && found.won == GestureArena::Gesture::LongPress;
+    const bool starts = touch ? (found.tapped && found.over == id) || word : found.began;
+    if (!starts) {
+        return std::nullopt;
+    }
+
+    return EditingPress{.position = found.position, .word = word, .startTime = found.startTime};
 }
 
 // The bar keeps inside the frame of the field, and the text and the ImGui field leave its lane.
@@ -216,10 +240,12 @@ TextEditor::Input TextEditor::edit(Context& context, std::string& value, const O
     const ImGuiID tapped = ImGui::GetID("##tapped");
     const ImGuiID tapX = ImGui::GetID("##tapX");
     const ImGuiID tapY = ImGui::GetID("##tapY");
-    if (const std::optional<math::Vec2> place = focused ? std::nullopt : findEditingPress(context, id)) {
+    const ImGuiID tapWord = ImGui::GetID("##tapWord");
+    if (const std::optional<EditingPress> place = focused ? std::nullopt : findEditingPress(context, id)) {
         storage.SetBool(tapped, true);
-        storage.SetFloat(tapX, place->x);
-        storage.SetFloat(tapY, place->y);
+        storage.SetFloat(tapX, place->position.x);
+        storage.SetFloat(tapY, place->position.y);
+        storage.SetBool(tapWord, place->word);
     }
 
     const Component* node = context.getDrawingNode();
@@ -229,7 +255,7 @@ TextEditor::Input TextEditor::edit(Context& context, std::string& value, const O
 
     const PointerFrame& pointer = context.getBackend().getPointer();
     const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? pointer.getPosition() : std::nullopt;
-    if (focused && began && !editing.bounds.contains(*began)) {
+    if (focused && began && !editing.bounds.contains(*began) && !editing.session->isOnHandle(*began)) {
         ImGui::ClearActiveID();
     }
 
@@ -238,6 +264,7 @@ TextEditor::Input TextEditor::edit(Context& context, std::string& value, const O
         storage.SetBool(tapped, false);
     } else if (storage.GetBool(tapped)) {
         editing.tap = math::Vec2{storage.GetFloat(tapX), storage.GetFloat(tapY)};
+        editing.tapWord = storage.GetBool(tapWord);
         editing.session->noteFocusRequest();
         ImGui::SetKeyboardFocusHere();
     } else if (options.focus) {
@@ -392,6 +419,26 @@ bool TextEditor::keepCaret(const Editing& editing, const ImGuiInputTextState* st
     return true;
 }
 
+// The handles follow the ends of the selection, or the caret without one, as the field shows them in UI coordinates, within the area that shows its text.
+void TextEditor::placeHandles(const Editing& editing, const ImGuiInputTextState* state, std::string_view value, const TextFieldLayout* field, const Placed& placed, const Geometry& geometry, ImGuiID id, const Look& look) {
+    if (state == nullptr || field == nullptr) {
+        return;
+    }
+
+    const math::Rect caret = editing.session->getCaretRect();
+    if (!state->HasSelection()) {
+        editing.session->placeHandles(id, {.start = caret, .end = caret, .moving = caret, .clip = geometry.inner}, look);
+        return;
+    }
+
+    const std::size_t anchor = toPosition(value, state->GetSelectionStart());
+    const std::size_t cursor = toPosition(value, state->GetCursorPos());
+    const math::Rect start = field->getCaret(std::min(anchor, cursor)).translated(placed.origin);
+    const math::Rect end = field->getCaret(std::max(anchor, cursor)).translated(placed.origin);
+    const math::Rect moving = field->getCaret(cursor).translated(placed.origin);
+    editing.session->placeHandles(id, {.start = start, .end = end, .moving = moving, .clip = geometry.inner}, look);
+}
+
 bool TextEditor::isSameFade(const std::optional<graphics2d::Renderer2D::Fade>& first, const std::optional<graphics2d::Renderer2D::Fade>& second) noexcept {
     if (!first || !second) {
         return first.has_value() == second.has_value();
@@ -430,10 +477,27 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
         editing.anchor = stored->HasSelection() ? stored->GetSelectionStart() : editing.cursor;
     }
 
+    // A finger held still on the field being edited selects the word under it once, and a handle that a finger drags moves the end it holds.
+    if (focused) {
+        const ImGuiID wordPress = ImGui::GetID("##wordPress");
+        const std::optional<EditingPress> held = findEditingPress(context, id);
+        const auto heldSince = held ? static_cast<float>(held->startTime) : 0.0F;
+        if (held && held->word && storage.GetFloat(wordPress) != heldSince) {
+            storage.SetFloat(wordPress, heldSince);
+            editing.tap = held->position;
+            editing.tapWord = true;
+        }
+
+        editing.handle = session.getHandles().takeTarget();
+    }
+
     const bool filled = !focused && session.takeAutofill(id, value);
     const Input input = edit(context, value, options, geometry, editing, id, focused);
     const bool shortened = limit(value, options.input.maxLength);
     session.setFieldText(id, value);
+    if (input.edited) {
+        session.getHandles().hide();
+    }
 
     // The field shows its text from the shaped layout, scrolled so the caret stays in view, and a focused field also its selection and caret from the code points of the text.
     const std::string_view shown = password ? writeBullets(value, context.getFrameText()) : std::string_view(value);
@@ -491,6 +555,7 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
     result.fieldChanged = result.fieldChanged || composed;
     result.selectionChanged = keepSelection(context, value, state, laidField, origin - offset, look);
     result.caretChanged = keepCaret(editing, state, laidField, caret, placed, offset, look);
+    placeHandles(editing, state, value, laidField, placed, geometry, id, look);
 
     context.getFocus().addTarget(id, bounds);
     Widgets::showFocusRing(context, bounds, id, context.getMetric(Theme::Metric::ControlRadius));

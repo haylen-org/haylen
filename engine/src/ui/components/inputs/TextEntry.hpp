@@ -42,6 +42,7 @@ class TextEntry : public Component {
     };
 
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
