@@ -369,13 +369,18 @@ using haylen::platform::TextInput;
     return std::ranges::any_of(menuCommands, [action](TextInput::EditCommand command) { return AppleTextInput::getSelector(command) == action; });
 }
 
-// The commands that UIKit suggests carry the titles and images of the system in the language of the person, and each one the person picks goes to the engine, which carries it out on the field.
+// The commands that UIKit suggests carry the titles and images of the system in the language of the person, and each one the person picks goes to the engine, which carries it out on the field. Paste stays the command of the system, which pastes into the hidden view that edits, since UIKit reads the pasteboard without asking the person only for a paste that the person picked in a control of the system.
 - (UIMenu*)editMenuInteraction:(UIEditMenuInteraction*)interaction menuForConfiguration:(UIEditMenuConfiguration*)configuration suggestedActions:(NSArray<UIMenuElement*>*)suggestedActions {
     NSMutableArray<UIMenuElement*>* children = [NSMutableArray array];
     const std::uint64_t menuField = field;
     for (const TextInput::EditCommand command : menuCommands) {
         UICommand* suggested = [HaylenTextEditor findCommand:AppleTextInput::getSelector(command) in:suggestedActions];
         if (suggested == nil) {
+            continue;
+        }
+
+        if (command == TextInput::EditCommand::Paste) {
+            [children addObject:suggested];
             continue;
         }
 
