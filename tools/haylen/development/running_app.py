@@ -3,6 +3,7 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
+from haylen.content.content_tool import ContentTool
 from haylen.core.child import Child
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.tooling_context import ToolingContext
@@ -46,7 +47,7 @@ class RunningApp:
 
         resolved = self.product.prepared.product
         address = DevelopmentAddress.of(self.reach, self.launch.host, self.peer)
-        development = DevelopmentServer(self.context, resolved.package, DevelopmentServer.folder_manifest(self.shipped), resolved.primary.sdk)
+        development = DevelopmentServer(self.context, resolved.package, DevelopmentServer.folder_manifest(self.shipped), ContentTool(self.context, resolved.content_tool), resolved.primary.sdk)
         handler = functools.partial(DevelopmentHandler, development=development)
         try:
             listener = LocalServer((address.listen, self.launch.port), handler)

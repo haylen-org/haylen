@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/core/Json.hpp"
 
@@ -60,6 +61,8 @@ class Features3D final {
     // The first feature of the app that the features of a variant need and the app lacks, the first that would keep it where several would, or nothing when the app keeps the variant.
     [[nodiscard]] std::optional<std::string_view> findMissing(std::span<const std::string_view> shaderFeatures) const noexcept;
 
+    // The features of the shaders of 3D that the app lacks, in the order of `kShaderFeatures`, none for an app without the key, whose variants the compiler of the surface and raw shaders of the app leaves out.
+    [[nodiscard]] std::vector<std::string_view> getLeftOutShaderFeatures() const;
     // The feature of the app that a shader package of 3D needs and the app lacks, or nothing when the app carries the package. Throws `std::invalid_argument` for a name that is no package of 3D.
     [[nodiscard]] std::optional<std::string_view> findMissingPackage(std::string_view package) const;
 

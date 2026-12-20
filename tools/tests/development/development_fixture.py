@@ -21,6 +21,7 @@ from haylen.model.package_layout import PackageLayout
 from haylen.model.preparation_state import PreparationState
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_folders import ProductFolders
+from tests.content.recording_content_tool import RecordingContentTool
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -58,7 +59,7 @@ class DevelopmentFixture:
         os.utime(file, ns=(status.st_atime_ns, status.st_mtime_ns + 5_000_000_000))
 
     def server(self) -> DevelopmentServer:
-        return DevelopmentServer(self.context, self.layout, self.manifest)
+        return DevelopmentServer(self.context, self.layout, self.manifest, RecordingContentTool(self.context))
 
     def product(self, configuration: str = "Debug") -> BuildProduct:
         """A built product of the app for the fake backend, as `app run` hands it to a backend."""

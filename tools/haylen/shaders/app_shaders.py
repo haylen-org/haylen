@@ -11,11 +11,12 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.product_folders import ProductFolders
 from haylen.model.selected_sdk import SelectedSdk
+from haylen.model.shader_features import ShaderFeatures
 from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class AppShaders:
-    """Compiles the shaders under `content/shaders` of an app into `.shader` packages with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, a post material of 3D with the vertex stage `haylen_post3d_vs`, a surface of 3D that includes `haylen/surface3d.glsl`, whose library declares its program, or a raw shader of 3D that includes `haylen/raw3d.glsl` and declares the program `raw3d`, for every shader language of the engine, whenever the inputs of a package, which are its source, every source of the app that it may include, the shader library, the compiler and the shader tool of a port, or the package itself differ from what the build folder of the app records for it. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
+    """Compiles the shaders under `content/shaders` of an app into `.shader` packages with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, a post material of 3D with the vertex stage `haylen_post3d_vs`, a surface of 3D that includes `haylen/surface3d.glsl`, whose library declares its program, or a raw shader of 3D that includes `haylen/raw3d.glsl` and declares the program `raw3d`, for every shader language of the engine, a surface or raw shader without the variants of the features of 3D that the app leaves out and none at all for an app that draws nothing in 3D, whenever the inputs of a package, which are its source, every source of the app that it may include, the shader library, the features of 3D of the app, the compiler and the shader tool of a port, or the package itself differ from what the build folder of the app records for it. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
 
     LIBRARY = Repository.ENGINE / "shaders" / "include"
     # The vertex stages that name the kinds of sources, a material of 2D, a tone mapping of 3D and a post material of 3D, whose libraries declare the variants of the program of a source.
@@ -34,8 +35,9 @@ class AppShaders:
     # The bound of one compilation, which writes every variant of a source and runs the shader tool of a port on each stage.
     COMPILE_SECONDS = 600
 
-    def __init__(self, context: ToolingContext, sdk: SelectedSdk | None = None) -> None:
+    def __init__(self, context: ToolingContext, features: ShaderFeatures, sdk: SelectedSdk | None = None) -> None:
         self.context = context
+        self.features = features
         self.sdk = sdk
 
     @staticmethod
@@ -48,6 +50,15 @@ class AppShaders:
                 if re.search(r"^\s*@program\b", text, re.MULTILINE) or AppShaders.SURFACE.search(text):
                     sources.append(path)
         return sources
+
+    @staticmethod
+    def is_3d(source: Path) -> bool:
+        """Whether a source is a surface or a raw shader of 3D, whose variants follow the features of 3D of the app."""
+        try:
+            text = source.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return False
+        return AppShaders.SURFACE.search(text) is not None or AppShaders.RAW.search(text) is not None
 
     @staticmethod
     def source_digest(app: Path) -> str:
@@ -97,10 +108,18 @@ class AppShaders:
         shared = self.inputs_digest(app, port_tool)
         kept = {}
         compiled = []
+        skipped = []
         for source in AppShaders.sources(app):
             output = source.with_suffix(".shader")
             name = source.relative_to(shaders).as_posix()
-            inputs = hashlib.sha256(f"{shared}:{name}".encode()).hexdigest()
+            is_3d = AppShaders.is_3d(source)
+            if is_3d and not self.features.draws3d:
+                output.unlink(missing_ok=True)
+                skipped.append(source)
+                continue
+            # The package of a shader of 3D also follows the features of 3D that the app leaves out.
+            left_out = ",".join(self.features.left_out) if is_3d else ""
+            inputs = hashlib.sha256(f"{shared}:{name}:{left_out}".encode()).hexdigest()
             entry = {"inputs": inputs, "package": AppShaders.package_digest(output)}
             if force or entry["package"] is None or record.get(name) != entry:
                 self.compile(source, output, port_tool)
@@ -111,6 +130,11 @@ class AppShaders:
         if kept != record:
             record_file.parent.mkdir(parents=True, exist_ok=True)
             record_file.write_text(json.dumps(kept, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        if skipped:
+            shown = ", ".join(f"`{Repository.shown(source)}`" for source in skipped)
+            self.context.terminal.note(
+                f'The app draws nothing in 3D, since "graphics3d.features" of `haylen.json` is empty, so its shaders of 3D {shown} do not compile and the app carries none of them.'
+            )
         return compiled
 
     @staticmethod
@@ -140,7 +164,9 @@ class AppShaders:
                 f'The shader `{Repository.shown(source)}` must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl", "haylen_output3d_vs" from "haylen/output3d.glsl" or "haylen_post3d_vs" from "haylen/post3d.glsl", include "haylen/surface3d.glsl" for a surface of 3D, or include "haylen/raw3d.glsl" and declare the program "raw3d" for a raw shader of 3D.'
             )
         port = self.port_arguments(port_tool) if port_tool is not None else []
-        command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *port]
+        # A surface or raw shader leaves out the variants of the features of 3D that the app does not draw with, as the content tool keeps the shaders of 3D of the engine.
+        without = [part for feature in self.features.left_out for part in ("--without", feature)] if raw or AppShaders.SURFACE.search(text) else []
+        command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *port, *without]
         compiled = self.context.process.attempt(command, seconds=AppShaders.COMPILE_SECONDS)
         if compiled.code != 0:
             raise BuildError(

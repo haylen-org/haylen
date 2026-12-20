@@ -15,6 +15,7 @@ from haylen.core.process import Process
 from haylen.core.repository import Repository
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.selected_sdk import SelectedSdk
+from haylen.model.shader_features import ShaderFeatures
 from haylen.shaders.app_shaders import AppShaders
 from haylen.toolchains.shader_compiler import ShaderCompiler
 from tests.support.tooling_fixture import ToolingFixture
@@ -23,6 +24,8 @@ from tests.support.tooling_fixture import ToolingFixture
 class AppShadersTest:
     """The shaders of an app compile with the shader compiler and, for the target of a port, through the shader tool that the SDK of the port carries, which here is the one of the test port."""
 
+    # The features of 3D of an app without the key, which keeps every variant.
+    EVERY_FEATURE = ShaderFeatures(draws3d=True, left_out=())
     # A compiler of the tests that writes the arguments it took as its package, so the tests read what the tooling asked for.
     COMPILER = "import json, sys\noutput = sys.argv[sys.argv.index('--output') + 1]\nopen(output, 'w', encoding='utf-8').write(json.dumps(sys.argv[1:]))\n"
 
@@ -80,11 +83,11 @@ class AppShadersTest:
     def test_the_shader_tool_of_a_port_runs_through_the_compiler_on_the_language_of_the_port(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = AppShadersTest.app(fixture, monkeypatch)
-        AppShaders(fixture.context).update(app)
+        AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(app)
         assert "--port-from" not in AppShadersTest.arguments(app)
 
         port = AppShadersTest.port_sdk(fixture)
-        assert AppShaders(fixture.context, port).update(app, force=True) == [app / "content" / "shaders" / "glow.glsl"]
+        assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE, port).update(app, force=True) == [app / "content" / "shaders" / "glow.glsl"]
         arguments = AppShadersTest.arguments(app)
         assert arguments[arguments.index("--port-from") + 1] == "spirv"
         command = [arguments[index + 1] for index, part in enumerate(arguments) if part == "--port-command"]
@@ -114,7 +117,7 @@ class AppShadersTest:
 
         assert AppShaders.sources(app) == [shaders / "glow.glsl"]
         digest = AppShaders.source_digest(app)
-        AppShaders(fixture.context).compile(gone, gone.with_suffix(".shader"), None)
+        AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(gone, gone.with_suffix(".shader"), None)
         assert not gone.with_suffix(".shader").exists()
         monkeypatch.undo()
         assert AppShaders.source_digest(app) == digest, "A source that goes away adds nothing to the digest of the sources."
@@ -152,7 +155,7 @@ class AppShadersTest:
         pin = AppShadersTest.pin(fixture, monkeypatch)
         shaders = app / "content" / "shaders"
         glow = [shaders / "glow.glsl"]
-        assert AppShaders(fixture.context).update(app) == glow
+        assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(app) == glow
 
         changes = {
             "the source": lambda: (shaders / "glow.glsl").write_text("@program glow haylen_vs bright_fs\n", encoding="utf-8"),
@@ -164,11 +167,11 @@ class AppShadersTest:
         for change, apply in changes.items():
             apply()
             AppShadersTest.times_ahead(shaders)
-            assert AppShaders(fixture.context).update(app) == glow, f"A change of {change} compiles the package again."
+            assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(app) == glow, f"A change of {change} compiles the package again."
 
         AppShadersTest.times_ahead(library)
-        assert AppShaders(fixture.context).update(app) == [], "A package whose inputs did not change stays as it is, whatever the dates of its files."
-        assert AppShaders(fixture.context, AppShadersTest.port_sdk(fixture)).update(app) == glow, "The shader tool of a port compiles the package again."
+        assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(app) == [], "A package whose inputs did not change stays as it is, whatever the dates of its files."
+        assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE, AppShadersTest.port_sdk(fixture)).update(app) == glow, "The shader tool of a port compiles the package again."
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
     def test_a_package_whose_inputs_did_not_change_never_compiles_again(self, tmp_path, monkeypatch):
@@ -177,13 +180,13 @@ class AppShadersTest:
         AppShadersTest.library(fixture, monkeypatch)
         AppShadersTest.pin(fixture, monkeypatch)
         shaders = app / "content" / "shaders"
-        assert AppShaders(fixture.context).update(app) == [shaders / "glow.glsl"]
+        assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(app) == [shaders / "glow.glsl"]
 
         (shaders / "glow.glsl").touch()
         package = (shaders / "glow.shader").stat().st_mtime - 3600
         os.utime(shaders / "glow.shader", (package, package))
-        assert AppShaders(fixture.context).update(app) == []
-        assert AppShaders(fixture.context).update(app, force=True) == [shaders / "glow.glsl"]
+        assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(app) == []
+        assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(app, force=True) == [shaders / "glow.glsl"]
 
     @staticmethod
     def compiler_path(context: object) -> Path:
@@ -215,12 +218,42 @@ class AppShadersTest:
         assert AppShaders.sources(app) == [shaders / name for name in ("glow.glsl", "lava.glsl", "lines.glsl", "misnamed.glsl", "other.glsl", "soft.glsl", "stars.glsl", "twice.glsl")]
         for name in ("soft", "glow", "lines", "lava", "stars"):
             recorded.clear()
-            AppShaders(fixture.context).compile(shaders / f"{name}.glsl", shaders / f"{name}.shader", None)
+            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / f"{name}.glsl", shaders / f"{name}.shader", None)
             assert recorded[recorded.index("--include") + 1] == str(AppShaders.LIBRARY)
             assert "--variant" not in recorded
         with pytest.raises(BuildError, match=re.escape('"haylen_post3d_vs" from "haylen/post3d.glsl"')):
-            AppShaders(fixture.context).compile(shaders / "other.glsl", shaders / "other.shader", None)
+            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "other.glsl", shaders / "other.shader", None)
         with pytest.raises(BuildError, match=re.escape('"haylen/surface3d.glsl" declares the program of every surface shader')):
-            AppShaders(fixture.context).compile(shaders / "twice.glsl", shaders / "twice.shader", None)
+            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "twice.glsl", shaders / "twice.shader", None)
         with pytest.raises(BuildError, match=re.escape('must declare exactly one "@program", named "raw3d"')):
-            AppShaders(fixture.context).compile(shaders / "misnamed.glsl", shaders / "misnamed.shader", None)
+            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "misnamed.glsl", shaders / "misnamed.shader", None)
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
+    def test_the_shaders_of_3d_leave_out_the_variants_of_the_features_of_3d_that_the_app_lacks(self, tmp_path, monkeypatch):
+        fixture = ToolingFixture(tmp_path)
+        app = AppShadersTest.app(fixture, monkeypatch)
+        shaders = app / "content" / "shaders"
+        (shaders / "lava.glsl").write_text("@include haylen/surface3d.glsl\n", encoding="utf-8")
+        (shaders / "stars.glsl").write_text("@include haylen/raw3d.glsl\n@program raw3d stars_vs stars_fs\n", encoding="utf-8")
+        shadows = ShaderFeatures(draws3d=True, left_out=("skin", "morph"))
+        assert AppShaders(fixture.context, shadows).update(app) == [shaders / name for name in ("glow.glsl", "lava.glsl", "stars.glsl")]
+
+        for name in ("lava", "stars"):
+            arguments = json.loads((shaders / f"{name}.shader").read_text(encoding="utf-8"))
+            assert arguments[arguments.index("--without") :] == ["--without", "skin", "--without", "morph"], f"The shader of 3D {name} leaves out the features that the app lacks."
+        assert "--without" not in AppShadersTest.arguments(app), "A material of 2D takes every variant of its library."
+
+        skinned = ShaderFeatures(draws3d=True, left_out=("morph",))
+        assert AppShaders(fixture.context, skinned).update(app) == [shaders / "lava.glsl", shaders / "stars.glsl"], "Other features of 3D compile only the shaders of 3D again."
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
+    def test_an_app_that_draws_nothing_in_3d_compiles_and_carries_none_of_its_shaders_of_3d(self, tmp_path, monkeypatch):
+        fixture = ToolingFixture(tmp_path)
+        app = AppShadersTest.app(fixture, monkeypatch)
+        shaders = app / "content" / "shaders"
+        (shaders / "lava.glsl").write_text("@include haylen/surface3d.glsl\n", encoding="utf-8")
+        assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(app) == [shaders / "glow.glsl", shaders / "lava.glsl"]
+
+        assert AppShaders(fixture.context, ShaderFeatures(draws3d=False, left_out=())).update(app) == []
+        assert not (shaders / "lava.shader").exists(), "The package of a shader of 3D that an earlier build compiled leaves the app."
+        assert (shaders / "glow.shader").is_file()

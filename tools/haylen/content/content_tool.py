@@ -1,3 +1,4 @@
+import json
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.model.configuration import Configuration
 from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.shader_features import ShaderFeatures
 from haylen.model.target_environment import TargetEnvironment
 from haylen.sdk.sdk_catalog import SdkCatalog
 
@@ -83,3 +85,8 @@ class ContentTool:
     def capture(self, arguments: Sequence[object]) -> str:
         """Runs a command of the tool whose report the developer reads, such as a verification, and returns it."""
         return self.context.process.capture([self.executable, *arguments])
+
+    def shader_features(self, app: Path) -> ShaderFeatures:
+        """The features of the shaders of 3D that the features of 3D of the `haylen.json` of an app leave out, and whether it draws in 3D, which the compiler of its surface and raw shaders takes."""
+        report = json.loads(self.capture(["features", "--app", app, "--json"]))
+        return ShaderFeatures(draws3d=bool(report["draws3d"]), left_out=tuple(str(name) for name in report["leftOut"]))
