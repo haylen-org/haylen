@@ -13,10 +13,10 @@ namespace haylen::platform {
 // The plugin of the process `haylen.platform.<runtime>`, through which the runtime of a platform provides the `haylen.platform` services of the capabilities that it has, such as the reports of native crashes. A capability that the runtime lacks has no provider, so its client answers `unsupported` with the sentence of its description. As the provider of `haylen.platform.System`, it follows the system from the launch phase `haylen.launch.platform`, once the platform can tell its theme, its battery and its languages, until the process stops.
 class RuntimePlugin final : public core::Plugin {
   public:
-    // How the runtime follows the system, which it reports through `haylen.platform.SystemState`, and stops following it.
-    struct Following {
-        std::function<void()> start;
-        std::function<void()> stop;
+    // The work of the runtime in the launch phase `haylen.launch.platform`, such as following the system that it reports through `haylen.platform.SystemState`, and at the end of a process that reached that phase, such as releasing what the platform holds for the process.
+    struct Phases {
+        std::function<void()> launch;
+        std::function<void()> end;
     };
 
     explicit RuntimePlugin(std::string_view runtime);
@@ -33,17 +33,17 @@ class RuntimePlugin final : public core::Plugin {
 
     [[nodiscard]] bool provides(std::string_view service) const noexcept;
 
-    void setFollowing(Following value) {
-        following = std::move(value);
+    void setPhases(Phases value) {
+        phases = std::move(value);
     }
 
   private:
-    void follow(core::Kernel& kernel);
+    void launchPlatform(core::Kernel& kernel);
 
     std::string id;
     std::vector<port::Provision> provisions;
-    Following following;
-    bool followed = false;
+    Phases phases;
+    bool launched = false;
 };
 
 } // namespace haylen::platform
