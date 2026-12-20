@@ -148,7 +148,8 @@ function Barrels:update(dt)
     self.camera:update(dt)
     self.booms:update(dt)
     if self.pointer.pressed and not ui.usingPointer() then
-        for _, shape in ipairs(self.world:pick(self.camera, self.pointer.x, self.pointer.y, {radius = 12})) do
+        local x, y = self.camera:screenToWorld(self.pointer.x, self.pointer.y)
+        for _, shape in ipairs(self.world:pick(x, y, {radius = 12 / self.camera.zoom.x})) do
             if shape.body.data and shape.body.data.barrel then
                 self:light(shape.body, 1, 0)
                 break

@@ -342,7 +342,7 @@ Besides events, the app can ask the world what lies somewhere. These questions n
 | You want to | Use |
 | --- | --- |
 | Find the shapes in a rectangle, around a circle or under a point | [`world:queryRect`](../lua-api/physics2d.md#worldqueryrectrect-filter), `world:queryCircle` and `world:queryPoint` |
-| Select bodies with a tap or a click, with a margin for a finger | [`world:pick`](../lua-api/physics2d.md#worldpickcamera-x-y-filter) |
+| Select bodies with a tap or a click, with a margin for a finger | [`world:pick`](../lua-api/physics2d.md#worldpickx-y-filter) |
 | Find what a line hits first, or every hit along it | [`world:raycast`](../lua-api/physics2d.md#worldraycastx1-y1-x2-y2-filter) and `world:raycastAll` |
 | Move a circle, a box, a capsule or a polygon along a path and find its first hit | `world:castCircle`, `world:castBox`, `world:castCapsule` and `world:castPolygon` |
 | Bounce a laser between mirrors, or spread a cone of vision | `world:bounceRay` and `world:rayFan` |
@@ -752,7 +752,7 @@ print(#points, hit and hit.body)
 
 ### Picking thin or small bodies
 
-A tap or a click finds a body only when the point lies inside one of its shapes. That misses a thin rope or a small coin under a finger. The filter of [`world:pick(camera, x, y, filter)`](../lua-api/physics2d.md#worldpickcamera-x-y-filter) takes a `radius` in design coordinates. The pick then finds the shapes within that distance of the point too, nearest first, with the shapes that contain the point before the others. A grabber takes the same kind of radius in world units, as `pickRadius`. Every test that drags bodies uses it.
+A tap or a click finds a body only when the point lies inside one of its shapes. That misses a thin rope or a small coin under a finger. The filter of [`world:pick(x, y, filter)`](../lua-api/physics2d.md#worldpickx-y-filter) takes a `radius` in world units, and a radius in design coordinates divided by the zoom of the camera keeps the reach of a finger the same at every zoom. The pick then finds the shapes within that distance of the point too, nearest first, with the shapes that contain the point before the others. A grabber takes the same radius, as `pickRadius`. Every test that drags bodies uses it.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -760,7 +760,8 @@ local graphics2d = require('haylen.graphics2d')
 
 local world = physics2d.newWorld()
 local camera = graphics2d.newCamera()
-local picked = world:pick(camera, 400, 300, {radius = 16})
+local x, y = camera:screenToWorld(400, 300)
+local picked = world:pick(x, y, {radius = 16 / camera.zoom.x})
 print(#picked)
 ```
 

@@ -6,12 +6,10 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/spatial/AabbTree.hpp"
 #include "haylen/2d/spatial/HashGrid.hpp"
 #include "haylen/2d/spatial/KdTree.hpp"
 #include "haylen/2d/spatial/QuadTree.hpp"
-#include "haylen/2d/spatial/ScreenPicker.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Raycast.hpp"
 
@@ -234,31 +232,6 @@ TEST(KdTreeTest, TreatsEntriesWithRadiusAsCircles) {
     tree.clear();
     EXPECT_TRUE(tree.isBuilt());
     EXPECT_FALSE(tree.contains(2));
-}
-
-TEST(ScreenPickerTest, MapsScreenPointsThroughTheCameraViewport) {
-    haylen::graphics2d::Camera camera;
-    camera.position = {1000.0F, 500.0F};
-    camera.viewport = haylen::math::Rect{400.0F, 0.0F, 400.0F, 600.0F};
-    camera.setZoom({2.0F, 2.0F});
-    const ScreenPicker picker(camera, {0.0F, 0.0F, 800.0F, 600.0F});
-
-    EXPECT_NEAR(picker.toWorld({600.0F, 300.0F}).x, 1000.0F, 1e-3F);
-    EXPECT_NEAR(picker.toWorld({700.0F, 300.0F}).x, 1050.0F, 1e-3F);
-    EXPECT_NEAR(picker.toWorld({700.0F, 300.0F}).y, 500.0F, 1e-3F);
-
-    const haylen::math::Ray2D aim = picker.toRay({700.0F, 300.0F});
-    EXPECT_NEAR(aim.origin.x, 1000.0F, 1e-3F);
-    EXPECT_NEAR(aim.direction.x, 1.0F, 1e-5F);
-    EXPECT_NEAR(aim.length, 50.0F, 1e-3F);
-
-    HashGrid grid(32.0F);
-    grid.set(7, {1045.0F, 495.0F, 10.0F, 10.0F});
-    std::vector<std::uint64_t> ids;
-    picker.pick(grid, {700.0F, 300.0F}, ids);
-    EXPECT_EQ(ids, std::vector<std::uint64_t>{7});
-    picker.pick(grid, {600.0F, 300.0F}, ids);
-    EXPECT_TRUE(ids.empty());
 }
 
 // Builds each structure under test and checks that it answers like the reference.

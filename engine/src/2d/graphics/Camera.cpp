@@ -33,8 +33,6 @@ Camera Camera::blend(const Camera& from, const Camera& to, float amount) {
         result.viewport = math::Rect::fromMinMax(math::Vec2::lerp(from.viewport->getMin(), to.viewport->getMin(), amount), math::Vec2::lerp(from.viewport->getMax(), to.viewport->getMax(), amount));
     }
 
-    result.goal = result.position;
-    result.following = false;
     return result;
 }
 
@@ -64,42 +62,16 @@ void Camera::setMaxZoom(float value) {
     setZoom(zoom);
 }
 
-math::Vec2 Camera::getWorldView(const math::Rect& screen) const noexcept {
+math::Vec2 Camera::getWorldViewSize(const math::Rect& screen) const noexcept {
     return getViewRect(screen).getSize() / zoom;
 }
 
-math::Insets Camera::getSlack(math::Vec2 worldView) const noexcept {
-    const math::Vec2 half = worldView * 0.5F;
-    const math::Vec2 dead = deadZone * 0.5F;
-    const math::Insets drag = dragMargins;
-    return {
-        .left = dead.x + (dragHorizontal ? half.x * drag.left : 0.0F),
-        .top = dead.y + (dragVertical ? half.y * drag.top : 0.0F),
-        .right = dead.x + (dragHorizontal ? half.x * drag.right : 0.0F),
-        .bottom = dead.y + (dragVertical ? half.y * drag.bottom : 0.0F),
-    };
-}
-
-math::Vec2 Camera::getRestingPoint(math::Vec2 target, math::Vec2 worldView) const noexcept {
-    const math::Vec2 half = worldView * 0.5F;
-    math::Vec2 resting = target;
-    if (!dragHorizontal) {
-        resting.x += half.x * (dragOffset.x < 0.0F ? dragMargins.right : dragMargins.left) * dragOffset.x;
-    }
-
-    if (!dragVertical) {
-        resting.y += half.y * (dragOffset.y < 0.0F ? dragMargins.bottom : dragMargins.top) * dragOffset.y;
-    }
-
-    return resting;
-}
-
-math::Vec2 Camera::clampPoint(math::Vec2 point, math::Vec2 worldView) const noexcept {
+math::Vec2 Camera::limitPosition(math::Vec2 point, const math::Rect& screen) const noexcept {
     if (!limits) {
         return point;
     }
 
-    // A limit smaller than the view centers the view on it instead.
+    const math::Vec2 worldView = getWorldViewSize(screen);
     const math::Vec2 before = anchor == Anchor::Center ? worldView * 0.5F : math::Vec2{};
     const math::Rect& area = *limits;
     const float x = area.width <= worldView.x ? area.getCenter().x - worldView.x * 0.5F + before.x : std::clamp(point.x, area.getLeft() + before.x, area.getRight() - worldView.x + before.x);
@@ -109,60 +81,6 @@ math::Vec2 Camera::clampPoint(math::Vec2 point, math::Vec2 worldView) const noex
 
 float Camera::getViewRotation() const noexcept {
     return rotationSmoothing ? smoothedRotation : rotation;
-}
-
-// The goal is where the view heads before smoothing and limits. It stays put while the target moves inside the slack around its resting point.
-void Camera::moveGoal(math::Vec2 target, math::Vec2 worldView) noexcept {
-    if (anchor == Anchor::TopLeft) {
-        goal = target;
-        return;
-    }
-
-    const math::Vec2 resting = getRestingPoint(target, worldView);
-    const math::Insets slack = getSlack(worldView);
-    goal.x = std::clamp(goal.x, resting.x - slack.right, resting.x + slack.left);
-    goal.y = std::clamp(goal.y, resting.y - slack.bottom, resting.y + slack.top);
-}
-
-void Camera::follow(math::Vec2 target, float deltaSeconds, const math::Rect& screen) noexcept {
-    const math::Vec2 worldView = getWorldView(screen);
-
-    if (!following) {
-        following = true;
-        lastTarget = target;
-        lead = {};
-        goal = position;
-    }
-
-    // The look-ahead leads the target by its velocity and eases, so a sudden stop does not jerk the view back.
-    if (deltaSeconds > 0.0F) {
-        const math::Vec2 wanted = ((target - lastTarget) * (lookAheadTime / deltaSeconds)).clampedLength(maxLookAhead);
-        lead += (wanted - lead) * math::Math::dampFactor(lookAheadSmoothingSpeed, deltaSeconds);
-    }
-
-    lastTarget = target;
-    moveGoal(target + lead, worldView);
-
-    const math::Vec2 wanted = limitSmoothing ? clampPoint(goal, worldView) : goal;
-    position = positionSmoothing ? position + (wanted - position) * math::Math::dampFactor(positionSmoothingSpeed, deltaSeconds) : wanted;
-    if (!positionSmoothing || !limitSmoothing) {
-        position = clampPoint(position, worldView);
-    }
-}
-
-void Camera::frame(std::span<const math::Vec2> points, float padding, float deltaSeconds, const math::Rect& screen) {
-    if (points.empty()) {
-        throw std::invalid_argument("Framing needs at least one point.");
-    }
-
-    const math::Rect bounds = math::Geometry2D::bounds(points).expanded(padding);
-    const math::Vec2 viewSize = getViewRect(screen).getSize();
-    const float fit = std::min(viewSize.x / std::max(bounds.width, 1e-3F), viewSize.y / std::max(bounds.height, 1e-3F));
-    const math::Vec2 wanted{fit, fit};
-    setZoom(positionSmoothing ? zoom + (wanted - zoom) * math::Math::dampFactor(positionSmoothingSpeed, deltaSeconds) : wanted);
-
-    const math::Vec2 center = bounds.getCenter();
-    follow(anchor == Anchor::TopLeft ? center - getWorldView(screen) * 0.5F : center, deltaSeconds, screen);
 }
 
 void Camera::update(float deltaSeconds) noexcept {
@@ -190,44 +108,22 @@ void Camera::update(float deltaSeconds) noexcept {
 }
 
 void Camera::clampToLimits(const math::Rect& screen) noexcept {
-    position = clampPoint(position, getWorldView(screen));
+    position = limitPosition(position, screen);
 }
 
-void Camera::resetSmoothing(const math::Rect& screen) noexcept {
-    if (following) {
-        position = clampPoint(goal, getWorldView(screen));
-    }
-
+void Camera::resetSmoothing() noexcept {
     smoothedRotation = rotation;
 }
 
-void Camera::align(const math::Rect& screen) noexcept {
-    const math::Vec2 worldView = getWorldView(screen);
-
-    if (!following) {
-        following = true;
-        lastTarget = position;
-        lead = {};
-    }
-
-    goal = anchor == Anchor::TopLeft ? lastTarget + lead : getRestingPoint(lastTarget + lead, worldView);
-}
-
 void Camera::snapTo(math::Vec2 point, const math::Rect& screen) noexcept {
-    following = true;
-    lastTarget = point;
-    lead = {};
-    goal = point;
-    position = clampPoint(point, getWorldView(screen));
+    position = limitPosition(point, screen);
     smoothedRotation = rotation;
 }
 
 void Camera::zoomAt(float factor, math::Vec2 screenPoint, const math::Rect& screen) {
     const math::Vec2 before = screenToWorld(screenPoint, screen);
     setZoom(zoom * factor);
-    const math::Vec2 moved = before - screenToWorld(screenPoint, screen);
-    position += moved;
-    goal += moved;
+    position += before - screenToWorld(screenPoint, screen);
 }
 
 void Camera::addTrauma(float amount) noexcept {
@@ -301,6 +197,10 @@ math::Rect Camera::visibleBounds(const math::Rect& screen) const noexcept {
     return math::Geometry2D::bounds(getViewCorners(screen));
 }
 
+math::Ray2D Camera::screenRay(math::Vec2 point, const math::Rect& screen) const noexcept {
+    return math::Ray2D::between(screenToWorld(getViewRect(screen).getCenter(), screen), screenToWorld(point, screen));
+}
+
 void Camera::drawDebug(Renderer2D& renderer, const math::Rect& screen, const DrawOrder& order) const {
     const float thickness = kDebugThickness * renderer.getCanvasUnitSize();
     const std::array<math::Vec2, 4> corners = getViewCorners(screen);
@@ -308,24 +208,6 @@ void Camera::drawDebug(Renderer2D& renderer, const math::Rect& screen, const Dra
 
     if (limits) {
         renderer.drawRectOutline(*limits, thickness, math::Color::fromHex(0xFF5A4AE0U), order);
-    }
-
-    if (anchor == Anchor::TopLeft) {
-        return;
-    }
-
-    // The target moves inside this box without moving the goal, which the view follows.
-    const math::Vec2 worldView = getWorldView(screen);
-    const math::Insets slack = getSlack(worldView);
-    const math::Vec2 rest = getRestingPoint({}, worldView);
-    const math::Vec2 anchorPoint = following ? goal : position;
-    const math::Rect box = math::Rect::fromMinMax(anchorPoint - math::Vec2{slack.left, slack.top} - rest, anchorPoint + math::Vec2{slack.right, slack.bottom} - rest);
-    renderer.drawRectOutline(box, thickness, math::Color::fromHex(0xFFD84AE0U), order);
-
-    if (following) {
-        const float arm = thickness * 6.0F;
-        renderer.drawLine(lastTarget - math::Vec2{arm, 0.0F}, lastTarget + math::Vec2{arm, 0.0F}, thickness, math::Color::fromHex(0x4AD8FFFFU), order);
-        renderer.drawLine(lastTarget - math::Vec2{0.0F, arm}, lastTarget + math::Vec2{0.0F, arm}, thickness, math::Color::fromHex(0x4AD8FFFFU), order);
     }
 }
 

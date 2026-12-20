@@ -73,7 +73,7 @@ TEST(WorldRaycastLuaTest, CastsRaysAndShapesFromLua) {
     EXPECT_NE(fixture.lua("world:raycast(0, 0, 1000, 0, {accept = function() error('filter failed') end})").find("filter failed"), std::string::npos);
     EXPECT_NE(fixture.lua("batch:hit(9)").find("outside the batch"), std::string::npos);
 
-    // Recorded casts and single rays draw inside a world canvas, and screen points pick the shapes under them.
+    // Recorded casts and single rays draw inside a world canvas, and the world point under a screen point picks the shapes there.
     // clang-format off
     fixture.runLua(R"(
         local graphics2d = require('haylen.graphics2d')
@@ -97,9 +97,10 @@ TEST(WorldRaycastLuaTest, CastsRaysAndShapesFromLua) {
     const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
     EXPECT_GT(stats.instances, stats.sprites);
 
-    EXPECT_EQ(fixture.lua("camera.position = {200, 0} local picked = world:pick(camera, cx, cy) return #picked .. ' ' .. picked[1].body.data.name"), "1 post2");
-    EXPECT_EQ(fixture.lua("return #world:pick(camera, cx, cy - 200) .. ' ' .. #world:pick(camera, cx, cy, {mask = 1})"), "0 0");
-    EXPECT_NE(fixture.lua("world:pick(camera, cx, cy, {group = 1})").find("Unknown option \"group\""), std::string::npos);
+    EXPECT_EQ(fixture.lua("camera.position = {200, 0} local picked = world:pick(camera:screenToWorld(cx, cy)) return #picked .. ' ' .. picked[1].body.data.name"), "1 post2");
+    EXPECT_EQ(fixture.lua("local x, y = camera:screenToWorld(cx, cy) return #world:pick(x, y - 200) .. ' ' .. #world:pick(x, y, {mask = 1})"), "0 0");
+    EXPECT_NE(fixture.lua("world:pick(200, 0, {group = 1})").find("Unknown option \"group\""), std::string::npos);
+    EXPECT_NE(fixture.lua("world:pick(200, 0, {radius = -1})").find("the radius must be zero or more"), std::string::npos);
 }
 
 } // namespace haylen::lua::physics2d

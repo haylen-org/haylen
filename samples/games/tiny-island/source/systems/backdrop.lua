@@ -45,10 +45,9 @@ function backdrop.new()
 
     self.camera = graphics2d.newCamera()
     self.camera.limits = self.island.bounds
-    self.camera.positionSmoothing = true
-    self.camera.positionSmoothingSpeed = 3
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, positionSmoothingSpeed = 3})
     local start = self:drift()
-    self.camera:snapTo(start[1], start[2])
+    self.rig:snapTo(start[1], start[2])
     return self
 end
 
@@ -88,7 +87,7 @@ function backdrop:update(dt)
     if self.focused then
         target = {self.focused.x + 250, self.focused.y - 70}
     end
-    self.camera:follow(target[1], target[2], dt)
+    self.rig:update(target[1], target[2], dt)
     self.camera:update(dt)
 end
 

@@ -408,9 +408,10 @@ scene.push({
     enter = function(self)
         self.player = {x = 0, y = 0}
         self.camera = graphics2d.newCamera()
+        self.rig = graphics2d.newCameraRig('follow', self.camera)
     end,
     update = function(self, dt)
-        self.camera:follow(self.player.x, self.player.y, dt)
+        self.rig:update(self.player.x, self.player.y, dt)
         audio.setListener(self.camera:audioListener())
     end,
     chop = function(self, tree)

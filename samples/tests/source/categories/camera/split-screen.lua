@@ -27,13 +27,13 @@ SplitScreen.players = {
 function SplitScreen:init(entry)
     SplitScreen.super.init(self, entry)
     self.world = World()
-    self.walkers, self.cameras = {}, {}
+    self.walkers, self.cameras, self.rigs = {}, {}, {}
     for index, player in ipairs(SplitScreen.players) do
         self.walkers[index] = Walker(player.x, player.y, {action = player.action, route = player.route, color = player.color})
         local camera = graphics2d.newCamera()
-        camera.positionSmoothing = true
         camera.limits = World.bounds
-        camera:snapTo(player.x, player.y)
+        self.rigs[index] = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true})
+        self.rigs[index]:snapTo(player.x, player.y)
         self.cameras[index] = camera
     end
     self.vertical = true
@@ -70,7 +70,7 @@ function SplitScreen:update(dt)
     self:layout(self.stage)
     for index, walker in ipairs(self.walkers) do
         walker:update(dt, self.world, self.cameras[index])
-        self.cameras[index]:follow(walker.x, walker.y, dt)
+        self.rigs[index]:update(walker.x, walker.y, dt)
         self.cameras[index]:update(dt)
     end
     local distance = math.sqrt((self.walkers[1].x - self.walkers[2].x) ^ 2 + (self.walkers[1].y - self.walkers[2].y) ^ 2)

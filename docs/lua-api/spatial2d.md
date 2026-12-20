@@ -12,7 +12,7 @@ The four structures are [`HashGrid2D`](#hashgrid2d), [`QuadTree`](#quadtree), [`
 
 - A structure stores any Lua value except `nil`, usually the table of an entity. Queries return the values themselves.
 - Values are compared by identity, the way table keys are. A structure keeps every stored value alive until it is removed or the structure is cleared.
-- Every query returns a new list. The methods `query`, `queryCircle`, `queryPoint` and `pick` list the values in the order they were added, so results never depend on how the entries moved. The methods `raycast` and `kNearest` list them by distance, and a tie goes to the value added first. A value that is removed and stored again counts as added again.
+- Every query returns a new list. The methods `query`, `queryCircle` and `queryPoint` list the values in the order they were added, so results never depend on how the entries moved. The methods `raycast` and `kNearest` list them by distance, and a tie goes to the value added first. A value that is removed and stored again counts as added again.
 - Bounds that touch count as overlapping, so a rectangle of size zero works as a point.
 
 The structures `HashGrid2D`, `QuadTree` and `AabbTree2D` store rectangles. A rectangle is a `Rect`, a table `{x, y, width, height}` or a table `{x = 0, y = 0, width = 0, height = 0}`. A rectangle with a negative size or a component that is not finite raises `Spatial bounds must be finite and have a non-negative size.` A `KdTree2D` stores points with an optional radius instead, and its queries treat each point as a circle.
@@ -37,7 +37,6 @@ The module has these functions. Each one is described in the section of what it 
 | [`spatial2d.components(grid, options)`](#spatial2dcomponentsgrid-options) | A grid of regions and their count | [Grid algorithms](#grid-algorithms) |
 | [`spatial2d.newCellGrid(width, height, value)`](#spatial2dnewcellgridwidth-height-value) | A grid of integer cells | [CellGrid](#cellgrid) |
 | [`spatial2d.newUnionFind(count)`](#spatial2dnewunionfindcount) | A union-find of elements | [UnionFind](#unionfind) |
-| [`spatial2d.screenRay(camera, x, y)`](#spatial2dscreenraycamera-x-y) | The world ray under a screen point | [Screen picking](#screen-picking) |
 | [`spatial2d.newOverlapWorld(options)`](#spatial2dnewoverlapworldoptions) | An overlap world | [OverlapWorld](#overlapworld) |
 
 ## Structure methods
@@ -135,14 +134,28 @@ end
 
 ### structure:queryPoint(x, y)
 
-Returns the list of values whose bounds contain or touch the point `x`, `y`.
+Returns the list of values whose bounds contain or touch the point `x`, `y`. To find the values under the pointer, turn its screen point into a world point first with [`camera:screenToWorld`](graphics2d.md#camerascreentoworldx-y), and a ray cast takes the ray of [`camera:screenRay`](graphics2d.md#camerascreenrayx-y).
 
 ```lua
+local graphics2d = require('haylen.graphics2d')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
 local spatial2d = require('haylen.spatial2d')
 
 local hash = spatial2d.newHashGrid(64)
 hash:set({name = 'button'}, {100, 100, 200, 60})
 print(hash:queryPoint(150, 120)[1].name) -- button
+
+local camera = graphics2d.newCamera()
+scene.push({
+    update = function(self, dt)
+        if input.mousePressed() then
+            for _, entry in ipairs(hash:queryPoint(camera:screenToWorld(input.mousePosition()))) do
+                print('Selected the ' .. entry.name .. '.')
+            end
+        end
+    end,
+})
 ```
 
 ### structure:raycast(x1, y1, x2, y2, limit)
@@ -202,31 +215,6 @@ for _, well in ipairs(wells:kNearest(300, 100, 3)) do
 end
 ```
 
-### structure:pick(camera, x, y)
-
-Returns the values whose bounds contain the world point under the screen point `x`, `y`, as `camera` of [`haylen.graphics2d`](graphics2d.md#camera) sees it. Screen points are in design coordinates, like the pointer positions of [`haylen.input`](input.md#inputmouseposition).
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local input = require('haylen.input')
-local scene = require('haylen.scene')
-local spatial2d = require('haylen.spatial2d')
-
-local units = spatial2d.newHashGrid(64)
-units:set({name = 'knight'}, {-20, -20, 40, 40})
-local camera = graphics2d.newCamera()
-
-scene.push({
-    update = function(self, dt)
-        if input.mousePressed() then
-            for _, unit in ipairs(units:pick(camera, input.mousePosition())) do
-                print('Selected the ' .. unit.name .. '.')
-            end
-        end
-    end,
-})
-```
-
 ### structure:clear()
 
 Removes every value.
@@ -242,7 +230,7 @@ print(hash.size) -- 0
 
 ## HashGrid2D
 
-A `HashGrid2D` is a spatial hash that [`spatial2d.newHashGrid`](#spatial2dnewhashgridcellsize) returns. Moving an entry costs about the same as storing it, so it suits many entries of a similar size that move every frame. It has the [structure methods](#structure-methods) `hash:set`, `hash:remove`, `hash:has`, `hash:bounds`, `hash:query`, `hash:queryCircle`, `hash:queryPoint`, `hash:raycast`, `hash:nearest`, `hash:kNearest`, `hash:pick` and `hash:clear`.
+A `HashGrid2D` is a spatial hash that [`spatial2d.newHashGrid`](#spatial2dnewhashgridcellsize) returns. Moving an entry costs about the same as storing it, so it suits many entries of a similar size that move every frame. It has the [structure methods](#structure-methods) `hash:set`, `hash:remove`, `hash:has`, `hash:bounds`, `hash:query`, `hash:queryCircle`, `hash:queryPoint`, `hash:raycast`, `hash:nearest`, `hash:kNearest` and `hash:clear`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -272,7 +260,7 @@ print(hash.cellSize) -- 64.0
 
 ## QuadTree
 
-A `QuadTree` is a quadtree that [`spatial2d.newQuadTree`](#spatial2dnewquadtreearea-options) returns. It suits entries of very different sizes spread over a known area. It has the [structure methods](#structure-methods) `tree:set`, `tree:remove`, `tree:has`, `tree:bounds`, `tree:query`, `tree:queryCircle`, `tree:queryPoint`, `tree:raycast`, `tree:nearest`, `tree:kNearest`, `tree:pick` and `tree:clear`.
+A `QuadTree` is a quadtree that [`spatial2d.newQuadTree`](#spatial2dnewquadtreearea-options) returns. It suits entries of very different sizes spread over a known area. It has the [structure methods](#structure-methods) `tree:set`, `tree:remove`, `tree:has`, `tree:bounds`, `tree:query`, `tree:queryCircle`, `tree:queryPoint`, `tree:raycast`, `tree:nearest`, `tree:kNearest` and `tree:clear`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -310,7 +298,7 @@ print(tree.area.width, tree.nodeCount) -- 4096.0 1
 
 ## AabbTree2D
 
-An `AabbTree2D` is a dynamic tree of bounding boxes that [`spatial2d.newAabbTree`](#spatial2dnewaabbtreemargin) returns. It suits many moving entries of any size over an area without limits. It has the [structure methods](#structure-methods) `tree:set`, `tree:remove`, `tree:has`, `tree:bounds`, `tree:query`, `tree:queryCircle`, `tree:queryPoint`, `tree:raycast`, `tree:nearest`, `tree:kNearest`, `tree:pick` and `tree:clear`.
+An `AabbTree2D` is a dynamic tree of bounding boxes that [`spatial2d.newAabbTree`](#spatial2dnewaabbtreemargin) returns. It suits many moving entries of any size over an area without limits. It has the [structure methods](#structure-methods) `tree:set`, `tree:remove`, `tree:has`, `tree:bounds`, `tree:query`, `tree:queryCircle`, `tree:queryPoint`, `tree:raycast`, `tree:nearest`, `tree:kNearest` and `tree:clear`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -341,7 +329,7 @@ print(tree.margin, tree.height) -- 8.0 0
 
 ## KdTree2D
 
-A `KdTree2D` is a tree of points that [`spatial2d.newKdTree`](#spatial2dnewkdtree) returns. It suits points that rarely change, when nearest queries come most often. Its points change freely, but a query needs a [`kdTree:build`](#kdtreebuild) after a change. It has the [structure methods](#structure-methods) `kdTree:remove`, `kdTree:has`, `kdTree:query`, `kdTree:queryCircle`, `kdTree:queryPoint`, `kdTree:raycast`, `kdTree:nearest`, `kdTree:kNearest`, `kdTree:pick` and `kdTree:clear`, and the methods below.
+A `KdTree2D` is a tree of points that [`spatial2d.newKdTree`](#spatial2dnewkdtree) returns. It suits points that rarely change, when nearest queries come most often. Its points change freely, but a query needs a [`kdTree:build`](#kdtreebuild) after a change. It has the [structure methods](#structure-methods) `kdTree:remove`, `kdTree:has`, `kdTree:query`, `kdTree:queryCircle`, `kdTree:queryPoint`, `kdTree:raycast`, `kdTree:nearest`, `kdTree:kNearest` and `kdTree:clear`, and the methods below.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -691,31 +679,6 @@ local islands = spatial2d.newUnionFind(100)
 islands:unite(1, 2)
 islands:reset(50)
 print(islands.size, islands.setCount, islands:connected(1, 2)) -- 50 50 false
-```
-
-## Screen picking
-
-### spatial2d.screenRay(camera, x, y)
-
-Returns the ray from the world point at the center of the view of `camera` to the world point under the screen point `x`, `y`, as four numbers `x1, y1, x2, y2`, ready for any ray cast. Screen points are in design coordinates, like the pointer positions of [`haylen.input`](input.md#inputmouseposition), and `camera` is the camera of [`haylen.graphics2d`](graphics2d.md#camera) that draws the world. To turn a screen point into a world point alone, use [`camera:screenToWorld`](graphics2d.md#camerascreentoworldx-y).
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local input = require('haylen.input')
-local physics2d = require('haylen.physics2d')
-local scene = require('haylen.scene')
-local spatial2d = require('haylen.spatial2d')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local camera = graphics2d.newCamera()
-
-scene.push({
-    update = function(self, dt)
-        local x1, y1, x2, y2 = spatial2d.screenRay(camera, input.mousePosition())
-        local hit = world:raycast(x1, y1, x2, y2)
-        self.aim = hit and {hit.x, hit.y} or {x2, y2}
-    end,
-})
 ```
 
 ## Overlap worlds

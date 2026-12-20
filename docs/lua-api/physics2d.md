@@ -49,7 +49,7 @@ A world has many methods. This section describes those that step and read the wo
 | Bodies | [`world:createBody`](#worldcreatebodyoptions) |
 | Joints | [`world:createJoint`](#worldcreatejointtype-a-b-options) |
 | Tiled maps | [`world:addTileCollision`](#worldaddtilecollisionmap-options) |
-| Queries | [`world:queryRect`](#worldqueryrectrect-filter), [`world:queryCircle`](#worldquerycirclex-y-radius-filter), [`world:queryPoint`](#worldquerypointx-y-filter) and [`world:pick`](#worldpickcamera-x-y-filter) |
+| Queries | [`world:queryRect`](#worldqueryrectrect-filter), [`world:queryCircle`](#worldquerycirclex-y-radius-filter), [`world:queryPoint`](#worldquerypointx-y-filter) and [`world:pick`](#worldpickx-y-filter) |
 | Ray and shape casts | [`world:raycast`](#worldraycastx1-y1-x2-y2-filter), [`world:raycastAll`](#worldraycastallx1-y1-x2-y2-filter), [`world:castCircle`](#worldcastcirclex-y-radius-dx-dy-filter), [`world:castBox`](#worldcastboxx-y-width-height-rotation-dx-dy-filter), [`world:castCapsule`](#worldcastcapsulex1-y1-x2-y2-radius-dx-dy-filter), [`world:castPolygon`](#worldcastpolygonpoints-dx-dy-filter), [`world:bounceRay`](#worldbouncerayx-y-dx-dy-length-bounces-filter), [`world:rayFan`](#worldrayfanx-y-angle-spread-count-length-filter), [`world:lineOfSight`](#worldlineofsightx1-y1-x2-y2-filter), [`world:raycastBatch`](#worldraycastbatchbatch-filter), [`world:predictPath`](#worldpredictpathx-y-vx-vy-options) and [`world:debugDrawRays`](#worlddebugdrawraysorder) |
 | Events | [`world.onContactBegin`](#worldoncontactbegina-b-contact), [`world.onContactEnd`](#worldoncontactenda-b-contact), [`world.onHit`](#worldonhita-b-contact), [`world.onSensorBegin`](#worldonsensorbeginsensor-visitor-shapes), [`world.onSensorEnd`](#worldonsensorendsensor-visitor-shapes) and [`world.onJointBreak`](#worldonjointbreakjoint-info) |
 | Properties | [World properties](#world-properties), such as `gravity`, `subSteps` and `debugRays` |
@@ -1546,11 +1546,11 @@ scene.push({
 })
 ```
 
-### world:pick(camera, x, y, filter)
+### world:pick(x, y, filter)
 
-Returns the list of shapes under or near the screen point `x, y`, seen through `camera`, nearest first. This is how a click or a tap selects bodies. Screen points are in design coordinates, like the pointer positions of [`haylen.input`](input.md).
+Returns the list of shapes under or near the world point `x, y`, nearest first. This is how a click or a tap selects bodies: [`camera:screenToWorld`](graphics2d.md#camerascreentoworldx-y) turns the pointer position of [`haylen.input`](input.md) into the world point first.
 
-The optional filter takes `category` and `mask`, like a [query filter](#query-filters). It also takes `radius`, the distance in design coordinates around the point within which shapes count, 0 by default. So a finger finds thin and small bodies near it. Shapes that contain the point come first, then the others by their distance from it. An unknown key raises `Unknown option "<key>".`. A negative radius raises a bad argument error with `the radius must be zero or more`.
+The optional filter takes `category` and `mask`, like a [query filter](#query-filters). It also takes `radius`, the distance in world units around the point within which shapes count, 0 by default. So a finger finds thin and small bodies near it, and a radius of design units divided by the zoom of the camera keeps the same reach on the screen at every zoom. Shapes that contain the point come first, then the others by their distance from it. An unknown key raises `Unknown option "<key>".`. A negative radius raises a bad argument error with `the radius must be zero or more`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1568,8 +1568,8 @@ local camera = graphics2d.newCamera()
 scene.push({
     update = function(self, dt)
         if input.mousePressed() then
-            local x, y = input.mousePosition()
-            local picked = world:pick(camera, x, y, {radius = 16})
+            local x, y = camera:screenToWorld(input.mousePosition())
+            local picked = world:pick(x, y, {radius = 16 / camera.zoom.x})
             if picked[1] then
                 print('Picked', picked[1].body == crate, picked[1].body == rod)
             end

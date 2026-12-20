@@ -17,7 +17,7 @@ local pieces = physics2d.fracture(body, {pieces = 10, impact = {x, y}, seed = 1}
 world.onHit = function(a, b, contact)
     if contact.speed > 500 and a.valid then physics2d.fracture(a, {pieces = 10, impact = {contact.x, contact.y}}) end
 end
-local shape = world:pick(camera, pointerX, pointerY)[1]  -- The object under a tap.]]
+local shape = world:pick(camera:screenToWorld(pointerX, pointerY))[1]  -- The object under a tap.]]
 
 Fracture.ground = 330
 Fracture.breakSpeed = 500
@@ -124,7 +124,7 @@ function Fracture:update(dt)
         self:build()
     end
     if self.pointer.pressed then
-        for _, shape in ipairs(self.world:pick(self.camera, self.pointer.x, self.pointer.y)) do
+        for _, shape in ipairs(self.world:pick(self.camera:screenToWorld(self.pointer.x, self.pointer.y))) do
             if shape.body.data and shape.body.data.material then
                 self:shatter(shape.body, self.pointer.worldX, self.pointer.worldY)
                 break

@@ -30,6 +30,7 @@ function Shake:init(entry)
     self.camera.maxShakeOffset = 40
     self.camera.maxShakeAngle = 0.06
     self.camera:snapTo(self.walker.x, self.walker.y - 120)
+    self.rig = graphics2d.newCameraRig('follow', self.camera)
     self.time = Shake.beat - 0.6
     self.shown = -1
 end
@@ -87,7 +88,7 @@ function Shake:update(dt)
         end
     end
     self.walker:update(dt, self.world)
-    camera:follow(self.walker.x, self.walker.y - 120, dt)
+    self.rig:update(self.walker.x, self.walker.y - 120, dt)
     camera:update(dt)
 
     local trauma = camera.trauma

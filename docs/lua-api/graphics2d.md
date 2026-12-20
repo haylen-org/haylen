@@ -59,7 +59,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.popLayerOffset()`](#graphics2dpoplayeroffset) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.newCamera()`](#graphics2dnewcamera) | A camera | [Camera](#camera) |
 | [`graphics2d.blendCameras(from, to, amount)`](#graphics2dblendcamerasfrom-to-amount) | A camera between two views | [Camera](#camera) |
-| [`graphics2d.newCameraRig(options)`](#graphics2dnewcamerarigoptions) | A camera rig | [CameraRig](#camerarig) |
+| [`graphics2d.newCameraRig(kind, camera, options)`](#graphics2dnewcamerarigkind-camera-options) | A camera rig | [CameraRig2D](#camerarig2d) |
 | [`graphics2d.newPixelCanvas(width, height, options)`](#graphics2dnewpixelcanvaswidth-height-options) | A pixel canvas | [PixelCanvas](#pixelcanvas) |
 | [`graphics2d.newParallax(texture, properties)`](#graphics2dnewparallaxtexture-properties) | A parallax layer | [Parallax](#parallax) |
 | [`graphics2d.draw(texture, x, y, options)`](#graphics2ddrawtexture-x-y-options) | Nothing | [Sprite](#sprite) |
@@ -593,7 +593,7 @@ scene.push({
 
 ## Camera
 
-A `Camera` shows a part of the world for `graphics2d.beginWorld` and `graphics2d.beginTarget`. Its `position` is the point of the world it shows. The method `camera:follow` moves that position toward a target through the dead zone, the drag margins, the look-ahead, the smoothing and the limits, and `camera:update` advances the shake and the rotation smoothing. The [rendering guide](../2d/graphics.md#cameras-and-parallax) explains how following works. Vector and rectangle properties return copies, so assign a new value instead of changing a field of the returned one.
+A `Camera` shows a part of the world for `graphics2d.beginWorld` and `graphics2d.beginTarget`. Its `position` is the point of the world it shows. A [camera rig](#camerarig2d) moves that position after a target, and `camera:update` advances the shake and the rotation smoothing. The [rendering guide](../2d/graphics.md#cameras-and-parallax) explains how following works. Vector and rectangle properties return copies, so assign a new value instead of changing a field of the returned one.
 
 The methods measure the view with the screen, the visible design area of `viewport.visibleRect()`, and a `viewport` is a rectangle of that screen in design coordinates. Screen points, such as the pointer positions of [`haylen.input`](input.md), are in the same design coordinates. A render target canvas measures the view with the target instead, so for a camera used with `graphics2d.beginTarget` the methods describe the screen view unless the camera has a viewport.
 
@@ -648,25 +648,15 @@ scene.push({
 | `position` | Vec2 | `{0, 0}` | The point of the world the view shows at its anchor. |
 | `x`, `y` | number | `0` | The parts of the position. |
 | `offset` | Vec2 | `{0, 0}` | Moves the view in world units after the limits, so it can show past them, for a look around or a nudge of a cutscene. |
-| `anchor` | string | `'center'` | The value `'center'` puts the position at the center of the view, which zooms and turns around it. The value `'topLeft'` puts it at the top-left corner, and following then ignores the dead zone and the drag margins. |
+| `anchor` | string | `'center'` | The value `'center'` puts the position at the center of the view, which zooms and turns around it. The value `'topLeft'` puts it at the top-left corner, and a camera rig then ignores its dead zone and drag margins. |
 | `zoom` | Vec2 | `{1, 1}` | The scale of the view on each axis: 2 shows half the area at twice the size. It stays between `minZoom` and `maxZoom`, and an axis that is not a number raises `The camera zoom must be a number.`. |
 | `minZoom`, `maxZoom` | number | `0.05`, `20` | The limits of every zoom change. The smallest zoom must be above 0 and not above the largest, or the assignment raises `The smallest zoom must be above 0 and not above the largest zoom.` or `The largest zoom must not be below the smallest zoom.`. |
 | `rotation` | number | `0` | The rotation of the view in radians. |
 | `ignoreRotation` | boolean | `false` | Keeps the view upright, ignoring `rotation` and the rotation of the shake. |
 | `viewport` | Rect or nil | `nil` | The part of the screen the camera draws into, in design coordinates, for split screens and minimaps. It may reach past the edges of the screen, and the canvas then draws only the part on the screen with the view of the whole viewport. The value `nil` covers the whole visible area. |
-| `limits` | Rect or nil | `nil` | The world area the view stays inside while following or clamping. A limit smaller than the view centers the view on it. |
-| `limitSmoothing` | boolean | `false` | With position smoothing, eases the view into the limits instead of stopping it at them. |
-| `positionSmoothing` | boolean | `false` | Eases the position toward the target at `positionSmoothingSpeed`, and the zoom of `camera:frame` too. |
-| `positionSmoothingSpeed` | number | `5` | The rate of the position smoothing per second. |
+| `limits` | Rect or nil | `nil` | The world area the view stays inside while a rig follows, a snap or a clamp. A limit smaller than the view centers the view on it. |
 | `rotationSmoothing` | boolean | `false` | Eases the drawn rotation toward `rotation` at `rotationSmoothingSpeed`, the short way around. |
 | `rotationSmoothingSpeed` | number | `5` | The rate of the rotation smoothing per second. |
-| `deadZone` | Vec2 | `{0, 0}` | The width and height in world units of the area around the view center where the target moves without moving the view. A negative value raises `The dead zone of a camera cannot be negative.`. |
-| `dragHorizontal`, `dragVertical` | boolean | `false` | Let the target move inside the drag margins on that axis before the view follows. |
-| `dragMargins` | table | `{0.2, 0.2, 0.2, 0.2}` | How far the target moves from the view center on each side, in shares of half the view, as `{left, top, right, bottom}` or `{left = 0.2, ...}`. Reading it returns a table with named fields, and a negative margin raises `The drag margins of a camera cannot be negative.`. |
-| `dragOffset` | Vec2 | `{0, 0}` | Where the target rests on an axis that does not drag, from -1 on the right or bottom margin to 1 on the left or top margin, such as ahead of a character that faces right. |
-| `lookAheadTime` | number | `0` | Seconds of target velocity that the view leads the target by. |
-| `maxLookAhead` | number | `200` | The largest look-ahead distance in world units. |
-| `lookAheadSmoothingSpeed` | number | `4` | The rate at which the look-ahead follows the velocity, so a sudden stop does not jerk the view back. |
 | `trauma` | number | `0` | The amount of shake, from 0 to 1, which decays over time. Assigning it sets the trauma directly. |
 | `maxShakeOffset` | number | `24` | The shake offset in world units at full trauma. |
 | `maxShakeAngle` | number | `0.05` | The shake rotation in radians at full trauma. |
@@ -686,88 +676,17 @@ camera.ignoreRotation = false
 camera.minZoom = 0.5
 camera.maxZoom = 3
 camera.limits = {0, 0, 3584, 2304}
-camera.limitSmoothing = true
-camera.positionSmoothing = true
-camera.positionSmoothingSpeed = 6
 camera.rotationSmoothing = true
 camera.rotationSmoothingSpeed = 4
-camera.deadZone = {64, 32}
-camera.dragVertical = true
-camera.dragOffset = {0.5, 0}
-camera.lookAheadTime = 0.3
-camera.maxLookAhead = 160
-camera.lookAheadSmoothingSpeed = 3
 camera.maxShakeAngle = 0.03
 camera.traumaDecay = 2
 camera.pixelSnap = true
 print(camera.viewSize.x, camera.viewSize.y)
 ```
 
-### camera:follow(x, y, dt)
-
-Moves the camera toward the target `x`, `y` for a frame of `dt` seconds. The goal of the view stays put while the target moves inside the dead zone and the drag margins. It leads the target by its velocity with the look-ahead and rests at the drag offset on axes that do not drag. The position eases toward the goal with position smoothing and stays inside the limits. Like `camera:update` and `camera:frame`, it raises `A camera moves forward by a number of seconds that is finite and not negative.` for any other `dt`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local camera = graphics2d.newCamera()
-camera.limits = {0, 0, 3584, 2304}
-camera.positionSmoothing = true
-camera.positionSmoothingSpeed = 6
-camera.dragHorizontal = true
-camera.dragMargins = {0.3, 0.2, 0.3, 0.2}
-camera.lookAheadTime = 0.3
-local player = {x = 400, y = 300}
-camera:snapTo(player.x, player.y)
-
-scene.push({
-    update = function(self, dt)
-        player.x = player.x + 200 * dt
-        camera:follow(player.x, player.y, dt)
-        camera:update(dt)
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        graphics2d.drawCircle(player.x, player.y, 24, '#FFFFFFFF')
-        camera:drawDebug({layer = 10})
-    end,
-})
-```
-
-### camera:frame(points, padding, dt)
-
-Follows the middle of a list of points and zooms until they fit inside the view with `padding` world units around them, within the zoom limits. Use it for games that keep several players, or a player and a boss, in view. The zoom eases like the position when position smoothing is on. An empty list raises `Framing needs at least one point.`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local camera = graphics2d.newCamera()
-camera.positionSmoothing = true
-camera.minZoom = 0.25
-camera.maxZoom = 2
-local players = {{x = 0, y = 0}, {x = 600, y = 200}}
-local time = 0
-
-scene.push({
-    update = function(self, dt)
-        time = time + dt
-        players[2].x = 600 + math.sin(time) * 900
-        camera:frame({{players[1].x, players[1].y}, {players[2].x, players[2].y}}, 120, dt)
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        for _, player in ipairs(players) do
-            graphics2d.drawCircle(player.x, player.y, 32, '#FF40A0FF')
-        end
-    end,
-})
-```
-
 ### camera:update(dt)
 
-Decays the trauma by `traumaDecay` per second, computes the shake of this frame, fades the flash and eases the drawn rotation with rotation smoothing. Call it once per frame.
+Decays the trauma by `traumaDecay` per second, computes the shake of this frame, fades the flash and eases the drawn rotation with rotation smoothing. Call it once per frame. A `dt` that is not finite or is negative raises `A camera moves forward by a number of seconds that is finite and not negative.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -822,7 +741,7 @@ scene.push({
 
 ### camera:snapTo(x, y)
 
-Moves the view to `x`, `y` at once, inside the limits, without smoothing or look-ahead, such as after a teleport or when a level starts.
+Moves the view to `x`, `y` at once, inside the limits, and puts the drawn rotation on `rotation`, such as when a level starts. A camera that a rig follows snaps with [`rig:snapTo`](#rigsnaptox-y), which moves the goal of the rig too.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -835,30 +754,16 @@ print(camera.x, camera.y)
 
 ### camera:resetSmoothing()
 
-Puts the view where following wants it now, without easing the position or the rotation.
+Puts the drawn rotation on `rotation` at once, without easing it.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
 local camera = graphics2d.newCamera()
-camera.positionSmoothing = true
-camera:follow(900, 600, 0.016)
+camera.rotationSmoothing = true
+camera.rotation = 1.2
 camera:resetSmoothing()
-print(camera.x, camera.y)
-```
-
-### camera:align()
-
-Recenters following on the last target, as if the target had just been reached, and lets the smoothing ease the view there. Use it when the drag margins should stop holding the view back.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-
-local camera = graphics2d.newCamera()
-camera.positionSmoothing = true
-camera.dragHorizontal = true
-camera:follow(300, 0, 0.016)
-camera:align()
+print(camera:renderRotation())
 ```
 
 ### camera:clampToLimits()
@@ -1004,7 +909,7 @@ local camera = graphics2d.newCamera()
 
 scene.push({
     update = function(self, dt)
-        camera:follow(640, 360, dt)
+        camera.position = {640, 360}
         audio.setListener(camera:audioListener())
     end,
 })
@@ -1078,9 +983,29 @@ scene.push({
 })
 ```
 
+### camera:screenRay(x, y)
+
+Returns the world ray from the center of the view to the world point under the screen point `x`, `y`, as `x1, y1, x2, y2`. A raycast of [`haylen.spatial2d`](spatial2d.md) or [`haylen.physics2d`](physics2d.md) takes it to find what lies along the line of sight from the middle of the view to the pointer.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        local x1, y1, x2, y2 = camera:screenRay(input.mousePosition())
+        graphics2d.drawLine(x1, y1, x2, y2, 2, '#FFFFFF00')
+    end,
+})
+```
+
 ### camera:drawDebug(order)
 
-Draws the view as the screen shows it, the limits and the box where the target moves without moving the view, with a cross on the last target. It draws in world coordinates, so it belongs in a world canvas, usually one of a camera that is zoomed out or of the camera itself. The table `order` is an optional [draw order](#draw-order).
+Draws the view as the screen shows it and the limits. It draws in world coordinates, so it belongs in a world canvas, usually one of a camera that is zoomed out or of the camera itself, and [`rig:drawDebug`](#rigdrawdebugorder) adds what a rig follows. The table `order` is an optional [draw order](#draw-order).
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1088,7 +1013,6 @@ local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
 camera.limits = {-600, -400, 1200, 800}
-camera.deadZone = {200, 120}
 local overview = graphics2d.newCamera()
 overview.zoom = {0.4, 0.4}
 overview.viewport = {1500, 20, 400, 240}
@@ -1097,7 +1021,8 @@ local time = 0
 scene.push({
     update = function(self, dt)
         time = time + dt
-        camera:follow(math.cos(time) * 500, math.sin(time) * 300, dt)
+        camera.position = {math.cos(time) * 500, math.sin(time) * 300}
+        camera:clampToLimits()
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
@@ -1120,6 +1045,8 @@ local viewport = require('haylen.viewport')
 
 local left = graphics2d.newCamera()
 local right = graphics2d.newCamera()
+local leftRig = graphics2d.newCameraRig('follow', left)
+local rightRig = graphics2d.newCameraRig('follow', right)
 local minimap = graphics2d.newCamera()
 minimap.zoom = {0.1, 0.1}
 local players = {{x = -300, y = 0}, {x = 300, y = 100}}
@@ -1138,8 +1065,8 @@ scene.push({
         left.viewport = {area.x, area.y, area.width / 2, area.height}
         right.viewport = {area.x + area.width / 2, area.y, area.width / 2, area.height}
         minimap.viewport = {area.x + area.width / 2 - 150, area.y + 20, 300, 180}
-        left:follow(players[1].x, players[1].y, dt)
-        right:follow(players[2].x, players[2].y, dt)
+        leftRig:update(players[1].x, players[1].y, dt)
+        rightRig:update(players[2].x, players[2].y, dt)
         players[1].x = players[1].x - 60 * dt
     end,
     render = function(self)
@@ -1154,13 +1081,28 @@ scene.push({
 })
 ```
 
-## CameraRig
+## CameraRig2D
 
-A `CameraRig` directs a camera through zones and along a rail, as the [rendering guide](../2d/graphics.md#cameras-and-parallax) explains. A zone gives the camera its own limits, zoom and offset while the target is inside it, and the camera eases into a zone it enters. A rail is a line that the camera follows the target along.
+A `CameraRig2D` moves a camera after a target, as the [rendering guide](../2d/graphics.md#cameras-and-parallax) explains. Its kind decides how. A rig of the kind `'follow'` follows the target through the dead zone, the drag margins, the look-ahead, the smoothing and the limits of the camera, and frames several targets. A rig of the kind `'zones'` follows the same way and gives the camera the limits, zoom and offset of the zone the target is in, easing into a zone it enters. A rig of the kind `'rail'` follows the point of its rail nearest to the target. The rig keeps its camera alive, and the camera keeps its own shake and rotation, which `camera:update` advances.
 
-### graphics2d.newCameraRig(options)
+### graphics2d.newCameraRig(kind, camera, options)
 
-Returns a new `CameraRig`. The table `options` is optional:
+Returns a new `CameraRig2D` of the kind `kind`, `'follow'`, `'zones'` or `'rail'`, that moves `camera`. The table `options` is optional. Every kind takes the options of following, which are also properties of the rig:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `positionSmoothing` | boolean | `false` | Eases the position toward the goal at `positionSmoothingSpeed`, and the zoom of `rig:frame` too. |
+| `positionSmoothingSpeed` | number | `5` | The rate of the position smoothing per second. |
+| `limitSmoothing` | boolean | `false` | With position smoothing, eases the view into the limits of the camera instead of stopping it at them. |
+| `deadZone` | Vec2 | `{0, 0}` | The width and height in world units of the area around the view center where the target moves without moving the view. A negative value raises `The dead zone of a camera rig cannot be negative.`. |
+| `dragHorizontal`, `dragVertical` | boolean | `false` | Let the target move inside the drag margins on that axis before the view follows. |
+| `dragMargins` | table | `{0.2, 0.2, 0.2, 0.2}` | How far the target moves from the view center on each side, in shares of half the view, as `{left, top, right, bottom}` or `{left = 0.2, ...}`. Reading it returns a table with named fields, and a negative margin raises `The drag margins of a camera rig cannot be negative.`. |
+| `dragOffset` | Vec2 | `{0, 0}` | Where the target rests on an axis that does not drag, from -1 on the right or bottom margin to 1 on the left or top margin, such as ahead of a character that faces right. |
+| `lookAheadTime` | number | `0` | Seconds of target velocity that the view leads the target by. |
+| `maxLookAhead` | number | `200` | The largest look-ahead distance in world units. |
+| `lookAheadSmoothingSpeed` | number | `4` | The rate at which the look-ahead follows the velocity, so a sudden stop does not jerk the view back. |
+
+A rig of the kind `'zones'` also takes these options:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1168,18 +1110,65 @@ Returns a new `CameraRig`. The table `options` is optional:
 | `zoom` | number or Vec2 | `1` | The zoom of the camera outside every zone. |
 | `blendTime` | number | `0.5` | The seconds the camera takes to ease into a zone it enters. |
 | `zones` | list | none | Zones to add, as `rig:addZone` takes them. |
-| `rail` | list or FloatBuffer | none | The points of the rail as `x1, y1, x2, y2, ...`. |
 
-A negative blend time or a zoom that is not positive raises `A camera rig needs a blend time of zero or more and a positive zoom.`.
+A rig of the kind `'rail'` also takes `rail`, the points of its rail as a list `{x1, y1, x2, y2, ...}` or a float buffer, as `rig:setRail` takes them. Without a rail it follows the target itself. An option of another kind raises `Unknown option "<key>".`, and a negative blend time or a zoom that is not positive raises `A camera rig needs a blend time of zero or more and a positive zoom.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-camera.positionSmoothing = true
-camera.limitSmoothing = true
-local rig = graphics2d.newCameraRig({limits = {0, 0, 4000, 1200}, zones = {
+camera.limits = {0, 0, 3584, 2304}
+local rig = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true, positionSmoothingSpeed = 6, dragHorizontal = true, dragMargins = {0.3, 0.2, 0.3, 0.2}, lookAheadTime = 0.3})
+local player = {x = 400, y = 300}
+rig:snapTo(player.x, player.y)
+
+scene.push({
+    update = function(self, dt)
+        player.x = player.x + 200 * dt
+        rig:update(player.x, player.y, dt)
+        camera:update(dt)
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        graphics2d.drawCircle(player.x, player.y, 24, '#FFFFFFFF')
+        rig:drawDebug({layer = 10})
+    end,
+})
+```
+
+### Properties
+
+Besides the options of following, a rig has these properties:
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `kind` | string | read | The kind of the rig: `'follow'`, `'zones'` or `'rail'`. |
+| `camera` | Camera | read | The camera the rig moves. |
+| `zone` | string or nil | read | The name of the zone the target is in, always `nil` for a rig without zones. |
+| `zoneCount` | integer | read | The number of zones, always 0 for a rig without zones. |
+| `blendTime` | number | read and write | The seconds the camera takes to ease into a zone. Setting it on a rig of another kind raises `Only a camera rig of the kind "zones" has zones.`. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local camera = graphics2d.newCamera()
+local rig = graphics2d.newCameraRig('zones', camera, {zones = {{name = 'cave', area = {0, 0, 900, 600}}}})
+rig.blendTime = 0.8
+rig.positionSmoothing = true
+print(rig.kind, rig.camera == camera, rig.zone, rig.zoneCount, rig.blendTime)
+```
+
+### rig:update(x, y, dt)
+
+Moves the camera after the target `x`, `y` for a frame of `dt` seconds. The goal of the view stays put while the target moves inside the dead zone and the drag margins. It leads the target by its velocity with the look-ahead and rests at the drag offset on axes that do not drag. The position eases toward the goal with position smoothing and stays inside the limits of the camera. A rig of the kind `'zones'` first picks the zone of the target and eases the limits, zoom and offset of the camera toward it, and a rig of the kind `'rail'` follows the point of its rail nearest to the target. Like `rig:frame` and `camera:update`, it raises `A camera moves forward by a number of seconds that is finite and not negative.` for any other `dt`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+local rig = graphics2d.newCameraRig('zones', camera, {positionSmoothing = true, limitSmoothing = true, limits = {0, 0, 4000, 1200}, zones = {
     {name = 'cave', area = {0, 0, 900, 600}, zoom = 1.5},
     {name = 'arena', area = {1800, 0, 1200, 900}, zoom = 0.75, offset = {0, -80}},
 }})
@@ -1188,7 +1177,7 @@ local player = {x = 100, y = 300}
 scene.push({
     update = function(self, dt)
         player.x = player.x + 120 * dt
-        rig:update(camera, player.x, player.y, dt)
+        rig:update(player.x, player.y, dt)
         camera:update(dt)
     end,
     render = function(self)
@@ -1198,25 +1187,112 @@ scene.push({
 })
 ```
 
-### Properties
+### rig:frame(points, padding, dt)
 
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `zone` | string or nil | read | The name of the zone the target is in. |
-| `zoneCount` | integer | read | The number of zones. |
-| `blendTime` | number | read and write | The seconds the camera takes to ease into a zone. |
+Follows the middle of a list of points and zooms the camera until they fit inside the view with `padding` world units around them, within the zoom limits of the camera. Use it for games that keep several players, or a player and a boss, in view. The zoom eases like the position when position smoothing is on. Only a rig of the kind `'follow'` frames, and another kind raises `Only a camera rig of the kind "follow" frames points.`. An empty list raises `Framing needs at least one point.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+camera.minZoom = 0.25
+camera.maxZoom = 2
+local rig = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true})
+local players = {{x = 0, y = 0}, {x = 600, y = 200}}
+local time = 0
+
+scene.push({
+    update = function(self, dt)
+        time = time + dt
+        players[2].x = 600 + math.sin(time) * 900
+        rig:frame({{players[1].x, players[1].y}, {players[2].x, players[2].y}}, 120, dt)
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        for _, player in ipairs(players) do
+            graphics2d.drawCircle(player.x, player.y, 32, '#FF40A0FF')
+        end
+    end,
+})
+```
+
+### rig:snapTo(x, y)
+
+Moves the view to `x`, `y` at once, inside the limits of the camera, without smoothing or look-ahead, and makes `x`, `y` the goal and the last target of the rig, such as after a teleport or when a level starts.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local rig = graphics2d.newCameraRig({zones = {{name = 'cave', area = {0, 0, 900, 600}}}})
-rig.blendTime = 0.8
-print(rig.zone, rig.zoneCount, rig.blendTime)
+local camera = graphics2d.newCamera()
+camera.limits = {0, 0, 2000, 1200}
+local rig = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true})
+rig:snapTo(-500, -500)
+print(camera.x, camera.y)
+```
+
+### rig:resetSmoothing()
+
+Puts the view where the rig wants it now, without easing the position or the rotation.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local camera = graphics2d.newCamera()
+local rig = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true})
+rig:update(900, 600, 0.016)
+rig:resetSmoothing()
+print(camera.x, camera.y)
+```
+
+### rig:align()
+
+Recenters the rig on the last target, as if the target had just been reached, and lets the smoothing ease the view there. Use it when the drag margins should stop holding the view back.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local camera = graphics2d.newCamera()
+local rig = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true, dragHorizontal = true})
+rig:update(300, 0, 0.016)
+rig:align()
+```
+
+### rig:drawDebug(order)
+
+Draws the box where the target moves without moving the view, with a cross on the last target. It draws in world coordinates, so it belongs in a world canvas, next to [`camera:drawDebug`](#cameradrawdebugorder), and draws nothing for a camera anchored at its top-left corner. The table `order` is an optional [draw order](#draw-order).
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+camera.limits = {-600, -400, 1200, 800}
+local rig = graphics2d.newCameraRig('follow', camera, {deadZone = {200, 120}})
+local overview = graphics2d.newCamera()
+overview.zoom = {0.4, 0.4}
+overview.viewport = {1500, 20, 400, 240}
+local time = 0
+
+scene.push({
+    update = function(self, dt)
+        time = time + dt
+        rig:update(math.cos(time) * 500, math.sin(time) * 300, dt)
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        graphics2d.drawRect({-600, -400, 1200, 800}, '#FF3A7D44')
+        graphics2d.beginWorld(overview, {order = 1})
+        graphics2d.drawRect({-600, -400, 1200, 800}, '#FF3A7D44')
+        camera:drawDebug()
+        rig:drawDebug()
+    end,
+})
 ```
 
 ### rig:addZone(zone)
 
-Adds a zone, in place of the zone of the same name, from a table with these keys:
+Adds a zone to a rig of the kind `'zones'`, in place of the zone of the same name, from a table with these keys:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1227,12 +1303,12 @@ Adds a zone, in place of the zone of the same name, from a table with these keys
 | `offset` | Vec2 | `{0, 0}` | The offset of the camera inside the zone. |
 | `priority` | number | `0` | Where zones overlap, the zone of higher priority wins. |
 
-A zone without a name or without an area of a positive size raises `A camera zone needs a name and an area of a positive size.`, and a zoom that is not positive raises `The camera zone "<name>" needs a positive zoom.`.
+A zone without a name or without an area of a positive size raises `A camera zone needs a name and an area of a positive size.`, a zoom that is not positive raises `The camera zone "<name>" needs a positive zoom.`, and a rig of another kind raises `Only a camera rig of the kind "zones" has zones.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local rig = graphics2d.newCameraRig()
+local rig = graphics2d.newCameraRig('zones', graphics2d.newCamera())
 rig:addZone({name = 'shop', area = {2400, 0, 600, 400}, zoom = 2, priority = 1})
 ```
 
@@ -1243,7 +1319,7 @@ Removes the zone named `name`.
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local rig = graphics2d.newCameraRig({zones = {{name = 'cave', area = {0, 0, 900, 600}}}})
+local rig = graphics2d.newCameraRig('zones', graphics2d.newCamera(), {zones = {{name = 'cave', area = {0, 0, 900, 600}}}})
 rig:removeZone('cave')
 print(rig.zoneCount)
 ```
@@ -1255,51 +1331,30 @@ Removes every zone.
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local rig = graphics2d.newCameraRig({zones = {{name = 'cave', area = {0, 0, 900, 600}}}})
+local rig = graphics2d.newCameraRig('zones', graphics2d.newCamera(), {zones = {{name = 'cave', area = {0, 0, 900, 600}}}})
 rig:clearZones()
 ```
 
 ### rig:setRail(points)
 
-Sets the rail from a list `{x1, y1, x2, y2, ...}` or a float buffer, and `nil` takes it away. A single point raises `A camera rail needs two points or more, or none to take it away.`.
+Sets the rail of a rig of the kind `'rail'` from a list `{x1, y1, x2, y2, ...}` or a float buffer. A rail of fewer than two points raises `A camera rail needs two points or more.`, and a rig of another kind raises `Only a camera rig of the kind "rail" has a rail.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local rig = graphics2d.newCameraRig()
+local rig = graphics2d.newCameraRig('rail', graphics2d.newCamera())
 rig:setRail({0, 600, 2000, 600, 3000, 300})
-rig:setRail(nil)
 ```
 
 ### rig:project(x, y)
 
-Returns the point of the rail nearest to `x`, `y`, or the point itself without a rail.
+Returns the point of the rail nearest to `x`, `y`, or the point itself for a rig without a rail.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local rig = graphics2d.newCameraRig({rail = {0, 600, 2000, 600}})
+local rig = graphics2d.newCameraRig('rail', graphics2d.newCamera(), {rail = {0, 600, 2000, 600}})
 print(rig:project(500, 100))
-```
-
-### rig:update(camera, x, y, dt)
-
-Picks the zone of the target `x`, `y`, eases the limits, zoom and offset of `camera` toward it, and follows the target, or its point on the rail, with `camera:follow`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local camera = graphics2d.newCamera()
-local rig = graphics2d.newCameraRig({rail = {0, 600, 4000, 600}})
-local player = {x = 0, y = 500}
-
-scene.push({
-    update = function(self, dt)
-        player.x = player.x + 100 * dt
-        rig:update(camera, player.x, player.y, dt)
-    end,
-})
 ```
 
 ## PixelCanvas
@@ -4564,14 +4619,17 @@ These messages come from the functions and methods of the module, besides the er
 | `The camera zoom must be a number.` | A zoom of a camera is not a number. |
 | `The smallest zoom must be above 0 and not above the largest zoom.` | The `minZoom` of a camera is out of range. |
 | `The largest zoom must not be below the smallest zoom.` | The `maxZoom` of a camera is out of range. |
-| `The dead zone of a camera cannot be negative.` | The `deadZone` of a camera is negative. |
-| `The drag margins of a camera cannot be negative.` | A drag margin of a camera is negative. |
-| `A camera moves forward by a number of seconds that is finite and not negative.` | The `dt` of `camera:follow`, `camera:frame` or `camera:update` is wrong. |
-| `Framing needs at least one point.` | The list of `camera:frame` is empty. |
+| `The dead zone of a camera rig cannot be negative.` | The `deadZone` of a camera rig is negative. |
+| `The drag margins of a camera rig cannot be negative.` | A drag margin of a camera rig is negative. |
+| `A camera moves forward by a number of seconds that is finite and not negative.` | The `dt` of `camera:update`, `rig:update` or `rig:frame` is wrong. |
+| `Framing needs at least one point.` | The list of `rig:frame` is empty. |
+| `Only a camera rig of the kind "follow" frames points.` | A rig of another kind was asked to frame. |
 | `A camera rig needs a blend time of zero or more and a positive zoom.` | An option of `graphics2d.newCameraRig` is out of range. |
+| `Only a camera rig of the kind "zones" has zones.` | A rig of another kind was given zones or a blend time. |
 | `A camera zone needs a name and an area of a positive size.` | A zone lacks a name or an area. |
 | `The camera zone "<name>" needs a positive zoom.` | The zoom of a zone is not positive. |
-| `A camera rail needs two points or more, or none to take it away.` | The rail of a rig has one point. |
+| `Only a camera rig of the kind "rail" has a rail.` | A rig of another kind was given a rail. |
+| `A camera rail needs two points or more.` | The rail of a rig has fewer than two points. |
 | `A pixel canvas needs a width and a height of one pixel or more.` | The size of `graphics2d.newPixelCanvas` is under one pixel. |
 | `A pixel canvas has at most <largest> pixels on a side on this device, and <width> by <height> pixels is larger.` | A side of `graphics2d.newPixelCanvas` with its border is longer than the largest texture of the device. |
 | `A parallax layer needs a texture to draw.` | A parallax layer has no texture. |

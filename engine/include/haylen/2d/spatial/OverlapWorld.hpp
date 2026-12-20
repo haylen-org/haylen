@@ -8,13 +8,13 @@
 #include <unordered_map>
 #include <vector>
 
-#include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/spatial/HashGrid.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
-namespace haylen::graphics2d {
-class Renderer2D;
+namespace haylen::debug {
+class DebugDraw;
 }
 
 namespace haylen::spatial2d {
@@ -75,11 +75,12 @@ class OverlapWorld final {
         return sets.size();
     }
 
-    // Outlines every placed box with the color of its kind in the active canvas of the renderer.
-    void debugDraw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& drawOrder) const;
+    // Outlines every placed box with the color of its kind, inside its rectangle with lines two world units thick.
+    void debugDraw(debug::DebugDraw& target) const;
 
   private:
     static constexpr std::size_t kMaxKinds = 256;
+    static constexpr float kDebugThickness = 2.0F;
 
     struct Set {
         std::vector<Box> boxes;
@@ -95,6 +96,7 @@ class OverlapWorld final {
     };
 
     [[nodiscard]] static std::uint64_t pairKey(std::uint32_t source, std::uint32_t target) noexcept;
+    static void drawOutline(debug::DebugDraw& target, const math::Rect& rect, math::Color color);
     [[nodiscard]] Entity& find(std::uint32_t entity);
     [[nodiscard]] math::Rect placeBox(const Entity& entity, const math::Rect& rect) const noexcept;
     [[nodiscard]] bool overlaps(const math::Rect& first, const math::Rect& second) const noexcept;

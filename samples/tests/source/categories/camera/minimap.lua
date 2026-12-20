@@ -30,8 +30,8 @@ function Minimap:init(entry)
     self.world:chart()
     self.walker = Walker(-1000, 60, {action = 'move', route = Minimap.route})
     self.camera = graphics2d.newCamera()
-    self.camera.positionSmoothing = true
-    self.camera:snapTo(self.walker.x, self.walker.y)
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true})
+    self.rig:snapTo(self.walker.x, self.walker.y)
     self.minimap = graphics2d.newCamera()
     self.minimap.zoom = {Minimap.zoom, Minimap.zoom}
     self.details = false
@@ -61,7 +61,7 @@ function Minimap:update(dt)
     local width, height = World.bounds.width * Minimap.zoom, World.bounds.height * Minimap.zoom
     self.minimap.viewport = {self.stage:right() - width - Minimap.margin, self.stage:bottom() - height - Minimap.margin, width, height}
     self.walker:update(dt, self.world, self.camera)
-    self.camera:follow(self.walker.x, self.walker.y, dt)
+    self.rig:update(self.walker.x, self.walker.y, dt)
     self.camera:update(dt)
     self:status(self.details and 'The mask of the map takes the bits of its flat colors and of the props.' or 'The mask of the map takes only the bit of its flat colors, so it leaves the painted ground and the props out.')
 end

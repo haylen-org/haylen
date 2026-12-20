@@ -2,11 +2,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
 #include "haylen/2d/spatial/OverlapWorld.hpp"
+#include "haylen/debug/DebugDraw.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::spatial2d {
 
@@ -15,6 +18,31 @@ class OverlapWorldTest : public ::testing::Test {
   protected:
     static constexpr OverlapWorld::Box kBody{.rect = {-18.0F, -78.0F, 36.0F, 78.0F}, .layers = 1, .depth = 12.0F};
     static constexpr OverlapWorld::Box kHit{.rect = {12.0F, -62.0F, 34.0F, 14.0F}, .kind = 1, .layers = 0, .mask = 1};
+
+    // Keeps the lines and the closed outlines that a debug drawing receives.
+    class Recording final : public debug::DebugDraw {
+      public:
+        std::vector<std::vector<math::Vec3>> outlines;
+        std::vector<float> lineWidths;
+
+        [[nodiscard]] Destination getDestination() const override {
+            return Destination::World;
+        }
+        [[nodiscard]] float getUnitSize() const override {
+            return 1.0F;
+        }
+        void drawLine(math::Vec3, math::Vec3, float thickness, math::Color) override {
+            lineWidths.push_back(thickness);
+        }
+        void drawPolyline(std::span<const math::Vec3> points, bool closed, float, math::Color) override {
+            if (closed) {
+                outlines.emplace_back(points.begin(), points.end());
+            }
+        }
+        void drawCircle(math::Vec3, float, math::Color) override {}
+        void drawRing(math::Vec3, float, float, math::Color) override {}
+        void drawArc(math::Vec3, float, float, float, float, math::Color) override {}
+    };
 
     [[nodiscard]] static std::vector<OverlapWorld::Contact> contactsOf(const OverlapWorld& world) {
         std::vector<OverlapWorld::Contact> contacts;
@@ -44,6 +72,23 @@ TEST_F(OverlapWorldTest, MirrorsBoxesAndReachesOnlyByMask) {
     // Facing right, the punch goes the other way and misses.
     world.place(hero, {200.0F, 0.0F}, 0.0F, false, punching);
     EXPECT_TRUE(contactsOf(world).empty());
+}
+
+// Each placed box draws inside its rectangle, and a box thinner than two lines draws as one line as wide as the box.
+TEST_F(OverlapWorldTest, OutlinesThePlacedBoxesInsideTheirRectangles) {
+    OverlapWorld world({.kinds = {"body", "hit"}});
+    const std::uint32_t thin = world.defineSet(std::vector{OverlapWorld::Box{.rect = {0.0F, 0.0F, 40.0F, 3.0F}}});
+    const std::uint32_t punching = world.defineSet(std::vector{kBody, kHit});
+    world.place(world.add(), {100.0F, 0.0F}, 0.0F, false, punching);
+    world.place(world.add(), {0.0F, 0.0F}, 0.0F, false, thin);
+    static_cast<void>(world.add());
+
+    Recording recording;
+    world.debugDraw(recording);
+    ASSERT_EQ(recording.outlines.size(), 2U);
+    EXPECT_EQ(recording.outlines[0].front(), (math::Vec3{83.0F, -77.0F, 0.0F}));
+    EXPECT_EQ(recording.outlines[0][2], (math::Vec3{117.0F, -1.0F, 0.0F}));
+    EXPECT_EQ(recording.lineWidths, std::vector<float>{3.0F});
 }
 
 TEST_F(OverlapWorldTest, MeetsWithinTheSumOfTheDepthReaches) {

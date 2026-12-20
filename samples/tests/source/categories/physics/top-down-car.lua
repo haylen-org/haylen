@@ -75,8 +75,7 @@ function TopDownCar:enter()
     self.lawnSource = {0, 0, 0, 0}
     self.lawnOptions = {width = 0, height = 0, pivotX = 0, pivotY = 0, source = self.lawnSource, layer = -20}
     self:buildGround()
-    self.camera.positionSmoothing = true
-    self.camera.positionSmoothingSpeed = 5
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, positionSmoothingSpeed = 5})
     self:build()
 end
 
@@ -163,7 +162,7 @@ function TopDownCar:place(start)
     end
     self.car = physics2d.newTopDownVehicle(self.world, {x = x, y = y, rotation = rotation, length = TopDownCar.length, width = TopDownCar.width, frontAxle = TopDownCar.axle, rearAxle = -TopDownCar.axle, drive = self.drive, grip = self.grip, topSpeed = 1100, acceleration = 800})
     if start then
-        self.camera:snapTo(x, y)
+        self.rig:snapTo(x, y)
     end
 end
 
@@ -189,7 +188,7 @@ function TopDownCar:update(dt)
     car.handbrake = input.down('handbrake')
 
     local body = car.body
-    self.camera:follow(body.x + body.velocity.x * 0.25, body.y + body.velocity.y * 0.25, dt)
+    self.rig:update(body.x + body.velocity.x * 0.25, body.y + body.velocity.y * 0.25, dt)
     local speed = math.floor(math.abs(car.speed) / 64 * 3.6 + 0.5)
     self:status(string.format('The car %s at %d km/h with the wheels turned %d degrees.', car.drifting and 'drifts' or 'grips the road', speed, math.abs(PhysicsTest.degrees(car.steeringAngle))))
 end

@@ -1,4 +1,4 @@
--- Framing several targets: `camera:frame` follows the middle of a list of points and zooms until they all fit with padding, within the zoom limits.
+-- Framing several targets: `rig:frame` of a follow rig follows the middle of a list of points and zooms until they all fit with padding, within the zoom limits.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
@@ -11,11 +11,10 @@ local actions = require('categories.camera.actions')
 local Framing = haylen.class('Framing', CameraTest)
 
 Framing.code = [[
-camera.positionSmoothing = true
-camera.minZoom = 0.4
-camera.maxZoom = 1.4
+local rig = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true})
+camera.minZoom, camera.maxZoom = 0.4, 1.4
 local points = {{yellow.x, yellow.y}, {blue.x, blue.y}, {red.x, red.y}}
-camera:frame(points, 220, dt)  -- Fits every point with 220 units around.
+rig:frame(points, 220, dt)  -- Fits every point with 220 units around.
 camera:update(dt)]]
 
 Framing.padding = 220
@@ -35,11 +34,10 @@ function Framing:init(entry)
         self.framed[index] = true
     end
     self.camera = graphics2d.newCamera()
-    self.camera.positionSmoothing = true
-    self.camera.positionSmoothingSpeed = 3
     self.camera.minZoom = 0.4
     self.camera.maxZoom = 1.4
-    self.camera:snapTo(-350, 230)
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, positionSmoothingSpeed = 3})
+    self.rig:snapTo(-350, 230)
 end
 
 function Framing:enter()
@@ -76,7 +74,7 @@ function Framing:update(dt)
     end
     local points = self:points()
     if #points > 0 then
-        self.camera:frame(points, Framing.padding, dt)
+        self.rig:frame(points, Framing.padding, dt)
     end
     self.camera:update(dt)
     local zoom = math.floor(self.camera.zoom.x * 100 + 0.5)

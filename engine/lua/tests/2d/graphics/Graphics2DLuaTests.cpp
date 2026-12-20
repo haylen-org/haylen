@@ -199,26 +199,19 @@ TEST_F(Graphics2DLuaTest, ControlsCameras) {
     lua("camera.limits = {0, 0, 1000, 1000} camera:clampToLimits() camera.pixelSnap = true");
     EXPECT_EQ(lua("return camera.x .. ',' .. camera.y"), "480.0,400.0");
 
-    // A target inside the dead zone leaves the camera in place, and one past its edge moves it by the overshoot.
-    lua("camera.limits = nil camera.deadZone = {100, 60} camera:snapTo(0, 0)");
-    EXPECT_EQ(lua("camera:follow(40, 25, 1) return camera.deadZone.x .. ' ' .. camera.deadZone.y .. ' ' .. camera.x .. ',' .. camera.y"), "100.0 60.0 0.0,0.0");
-    EXPECT_EQ(lua("camera:follow(70, 25, 1) return camera.x .. ',' .. camera.y"), "20.0,0.0");
-
-    // Smoothing, drag margins, look-ahead and the zoom limits are properties.
-    lua("camera.positionSmoothing = true camera.positionSmoothingSpeed = 2 camera.limitSmoothing = true camera.rotationSmoothing = true camera.rotationSmoothingSpeed = 3");
-    lua("camera.dragHorizontal = true camera.dragVertical = true camera.dragMargins = {0.125, 0.25, 0.5, 0.75} camera.dragOffset = {0.5, 0} camera.lookAheadTime = 0.2 camera.maxLookAhead = 50 camera.lookAheadSmoothingSpeed = 6");
-    EXPECT_EQ(lua("local d = camera.dragMargins return d.left .. d.top .. d.right .. d.bottom .. ' ' .. camera.dragOffset.x .. ' ' .. camera.maxLookAhead .. ' ' .. camera.positionSmoothingSpeed .. tostring(camera.limitSmoothing)"), "0.1250.250.50.75 0.5 50.0 2.0true");
+    // A screen ray runs in the world from the middle of the view to the point under the screen point.
+    EXPECT_EQ(lua("camera.pixelSnap = false camera.zoom = {2, 2} local x1, y1, x2, y2 = camera:screenRay(1060, 540) local ox, oy = camera:screenToWorld(960, 540) return tostring(x1 == ox and y1 == oy) .. ' ' .. (x2 - x1) .. ' ' .. (y2 - y1)"), "true 50.0 0.0");
+    lua("camera.rotationSmoothing = true camera.rotationSmoothingSpeed = 3");
     lua("camera.maxZoom = 3 camera.minZoom = 0.5 camera.zoom = {10, 0.1}");
     EXPECT_EQ(lua("return camera.zoom.x .. ' ' .. camera.zoom.y .. ' ' .. camera.minZoom .. ' ' .. camera.maxZoom"), "3.0 0.5 0.5 3.0");
     EXPECT_NE(lua("camera.minZoom = 4").find("The smallest zoom must be above 0"), std::string::npos);
     EXPECT_NE(lua("camera.zoom = {0 / 0, 1}").find("The camera zoom must be a number."), std::string::npos);
     EXPECT_NE(lua("camera:zoomAt(0 / 0, 960, 540)").find("The camera zoom must be a number."), std::string::npos);
-    lua("camera.zoom = {1, 1} camera:zoomAt(2, 960, 540) camera:align() camera:resetSmoothing()");
+    lua("camera.zoom = {1, 1} camera:zoomAt(2, 960, 540) camera:resetSmoothing()");
     EXPECT_EQ(lua("return camera.zoom.x"), "2.0");
-    lua("camera:frame({{0, 0}, {100, 100}}, 10, 0.1) camera.offset = {5, 0} camera.anchor = 'topLeft' camera.ignoreRotation = true camera.viewport = {0, 0, 960, 540}");
+    lua("camera.offset = {5, 0} camera.anchor = 'topLeft' camera.ignoreRotation = true camera.viewport = {0, 0, 960, 540}");
     EXPECT_EQ(lua("return camera.offset.x .. ' ' .. camera.anchor .. ' ' .. tostring(camera.ignoreRotation) .. ' ' .. camera.viewSize.x"), "5.0 topLeft true 960.0");
     EXPECT_NE(lua("camera.anchor = 'middle'").find("unknown value 'middle'"), std::string::npos);
-    EXPECT_NE(lua("camera:frame({}, 0, 1)").find("Framing needs at least one point."), std::string::npos);
 
     lua("camera.anchor = 'center' camera.viewport = nil camera.maxShakeOffset = 10 camera.maxShakeAngle = 0.1 camera.traumaDecay = 1 camera.shakeFrequency = 30 camera.rotationSmoothing = false camera.ignoreRotation = false camera:addTrauma(0.5)");
     EXPECT_EQ(lua("return camera.trauma .. ' ' .. tostring(camera:shakeOffset().x == 0) .. ' ' .. camera:renderRotation() .. ' ' .. camera.shakeFrequency"), "0.5 true 0.0 30.0");
@@ -231,14 +224,12 @@ TEST_F(Graphics2DLuaTest, ControlsCameras) {
     EXPECT_EQ(lua("return tostring(camera:shakeOffset().y == 0 and camera:shakeOffset().x ~= 0)"), "true");
     EXPECT_NE(lua("camera.viewSize = {1, 1}").find("no writable property \"viewSize\""), std::string::npos);
 
-    // Seconds that are not finite or go back, and a dead zone or drag margins below zero, never reach the view, which keeps a place to rest.
-    for (const char* call : {"camera:update(0 / 0)", "camera:update(-1)", "camera:follow(0, 0, 1 / 0)", "camera:frame({{0, 0}}, 0, 0 / 0)"}) {
+    // Seconds that are not finite or go back never reach the view.
+    for (const char* call : {"camera:update(0 / 0)", "camera:update(-1)"}) {
         EXPECT_NE(lua(call).find("A camera moves forward by a number of seconds that is finite and not negative."), std::string::npos) << call;
     }
 
-    EXPECT_NE(lua("camera.deadZone = {-20, 0}").find("The dead zone of a camera cannot be negative."), std::string::npos);
-    EXPECT_NE(lua("camera.dragMargins = {0.2, -0.1, 0.2, 0.2}").find("The drag margins of a camera cannot be negative."), std::string::npos);
-    EXPECT_EQ(lua("return tostring(camera:renderRotation() == camera:renderRotation()) .. ' ' .. camera.deadZone.x"), "true 100.0");
+    EXPECT_EQ(lua("return tostring(camera:renderRotation() == camera:renderRotation())"), "true");
 
     EXPECT_EQ(lua("local a, b = graphics2d.newCamera(), graphics2d.newCamera() b.position = {100, 0} b.zoom = {4, 4} local c = graphics2d.blendCameras(a, b, 0.5) return c.x .. ' ' .. c.zoom.x"), "50.0 2.0");
     EXPECT_EQ(render("graphics2d.beginWorld(camera) camera:drawDebug({layer = 5})"), "nil");
@@ -254,7 +245,7 @@ TEST_F(Graphics2DLuaTest, KeepsCamerasInStepWithTheVisibleArea) {
     EXPECT_EQ(lua("return camera.viewSize.x .. 'x' .. camera.viewSize.y .. ' ' .. camera:visibleBounds().width"), "2400.0x1080.0 2400.0");
     EXPECT_EQ(lua("camera.position = {0, 500} camera:clampToLimits() return camera.x"), "1200.0");
     EXPECT_EQ(lua("camera.position = {0, 0} local x = camera:worldToScreen(0, 0) local wx = camera:screenToWorld(-240, 0) return x .. ' ' .. wx"), "960.0 -1200.0");
-    EXPECT_EQ(lua("camera:follow(0, 500, 1) return camera.x"), "1200.0");
+    EXPECT_EQ(lua("graphics2d.newCameraRig('follow', camera):update(0, 500, 1) return camera.x"), "1200.0");
 }
 
 TEST_F(Graphics2DLuaTest, SortsMasksOffsetsAndCapturesCanvases) {
@@ -663,26 +654,10 @@ TEST_F(Graphics2DLuaTest, DrawsGroupsAndMasks) {
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawRect({0, 0, 4, 4}, '#FFFFFFFF', {blend = 'dodge'})").find("dodge"), std::string::npos);
 }
 
-TEST_F(Graphics2DLuaTest, DirectsCamerasThroughZonesAndRailsAndScrollsPixelCanvases) {
+TEST_F(Graphics2DLuaTest, ScrollsPixelCanvases) {
     // clang-format off
     fixture.runLua(R"(
         camera = graphics2d.newCamera()
-        rig = graphics2d.newCameraRig({limits = {0, 0, 3000, 1000}, blendTime = 0, zones = {
-            {name = 'cave', area = {0, 0, 500, 400}, zoom = 2, offset = {0, -10}},
-            {name = 'peak', area = {400, 0, 300, 300}, limits = {400, -200, 300, 500}, priority = 1},
-        }})
-        rig:update(camera, 100, 100, 1 / 60)
-        first = rig.zone .. ' ' .. camera.zoom.x .. ' ' .. camera.offset.y
-        rig:update(camera, 450, 100, 1 / 60)
-        second = rig.zone .. ' ' .. camera.limits.y
-        rig:setRail({0, 500, 3000, 500})
-        rig:update(camera, 1500, 900, 1 / 60)
-        local x, y = rig:project(10, 20)
-        third = tostring(rig.zone) .. ' ' .. camera.y .. ' ' .. x .. ',' .. y .. ' ' .. rig.zoneCount
-        rig:addZone({name = 'shore', area = {0, 0, 10, 10}})
-        rig:removeZone('cave')
-        rig:clearZones()
-        rig.blendTime = 0.25
         pixels = graphics2d.newPixelCanvas(160, 90, {smooth = true})
         camera.x, camera.y = 0.5, 0.25
         require('haylen.scene').push({render = function()
@@ -695,21 +670,14 @@ TEST_F(Graphics2DLuaTest, DirectsCamerasThroughZonesAndRailsAndScrollsPixelCanva
     // clang-format on
     fixture.frames(1);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
-    EXPECT_EQ(lua("return first .. ' | ' .. second .. ' | ' .. third .. ' | ' .. rig.zoneCount .. ' ' .. rig.blendTime"), "cave 2.0 -10.0 | peak -200.0 | nil 500.0 10.0,500.0 2 | 0 0.25");
     EXPECT_EQ(lua("local x, y = pixels:fraction() return pixels.width .. 'x' .. pixels.height .. ' ' .. pixels.texture.width .. ' ' .. x .. ' ' .. y"), "160x90 162 -0.5 0.25");
 
-    EXPECT_NE(lua("graphics2d.newCameraRig({zones = {{name = 'x', area = {0, 0, 0, 0}}}})").find("A camera zone needs a name and an area of a positive size."), std::string::npos);
-    EXPECT_NE(lua("graphics2d.newCameraRig({speed = 1})").find("Unknown option \"speed\"."), std::string::npos);
-    EXPECT_NE(lua("rig:addZone({name = 'x', area = {0, 0, 1, 1}, size = 3})").find("Unknown option \"size\"."), std::string::npos);
-    EXPECT_NE(lua("rig:setRail({1, 2})").find("A camera rail needs two points or more"), std::string::npos);
-    EXPECT_NE(lua("rig.blendTime = -1").find("A camera rig needs a blend time of zero or more and a positive zoom."), std::string::npos);
     EXPECT_NE(lua("graphics2d.newPixelCanvas(0, 90)").find("A pixel canvas needs a width and a height of one pixel or more."), std::string::npos);
     EXPECT_NE(lua("graphics2d.newPixelCanvas(2147483647, 90)").find("A pixel canvas has at most"), std::string::npos);
     EXPECT_NE(lua("graphics2d.newPixelCanvas(4294967312, 90)").find("integer out of range"), std::string::npos);
     EXPECT_NE(lua("graphics2d.newPixelCanvas(10, 10, {crisp = true})").find("Unknown option \"crisp\"."), std::string::npos);
 }
 
-// Transforms and tints pushed around draws place and color them until their pop, a clip takes a corner radius, and a text that `haylen.text` laid out draws with the paint and the draw order of its style.
 TEST_F(Graphics2DLuaTest, PlacesTintsAndClipsDraws) {
     // clang-format off
     const std::string body = R"(
@@ -749,7 +717,7 @@ TEST_F(Graphics2DLuaTest, DrawsEveryKindOfDrawWithoutAllocating) {
         batch = graphics2d.newSpriteBatch(hero) batch:add({x = 1, y = 2}) batch:add({x = 3, y = 4}) baked = batch:bake()
         path = graphics2d.newPath() path:moveTo(0, 0) path:lineTo(40, 0) path:quadraticTo(50, 20, 40, 40) path:close()
         mesh = graphics2d.newMesh(hero, {{x = 0, y = 0}, {x = 10, y = 0}, {x = 0, y = 10}}, {1, 2, 3})
-        camera = graphics2d.newCamera()
+        camera = graphics2d.newCamera() rig = graphics2d.newCameraRig('follow', camera)
         parallax = graphics2d.newParallax(hero, {repeatX = true})
         slice = graphics2d.newNineSlice(hero, {borders = {2, 2, 2, 2}})
         tiles = graphics2d.newTileLayer(hero, {cellWidth = 4, cellHeight = 4}) tiles:defineFrame(1, {source = {0, 0, 4, 4}}) tiles:setCell(0, 0, 1)
@@ -765,7 +733,7 @@ TEST_F(Graphics2DLuaTest, DrawsEveryKindOfDrawWithoutAllocating) {
         laid = require('haylen.text').layout(nil, 'Laid out', {size = 16}) placement = m.transform2d({4, 4}, 0.3, {2, 2})
     )");
     const std::string frame = R"(
-        camera:frame({{0, 0}, {10, 10}}, 4, 0.016)
+        rig:frame({{0, 0}, {10, 10}}, 4, 0.016)
         batch:writeFields(buffer, {'x', 'y'}, 1)
         batch:readFields(buffer, {'x', 'y'}, 1)
         mesh:setPositions({0, 0, 10, 0, 0, 10})
@@ -780,6 +748,7 @@ TEST_F(Graphics2DLuaTest, DrawsEveryKindOfDrawWithoutAllocating) {
         tiles:draw()
         parallax:draw(camera)
         camera:drawDebug()
+        rig:drawDebug()
         graphics2d.beginScreen()
         graphics2d.draw(hero, 10, 10, {width = 20, height = 20, rotation = 0.5, color = '#FF0000FF', layer = 1, effect = {outlineWidth = 1, outlineColor = '#FF0000FF'}})
         graphics2d.drawVector(icon, 10, 10, {width = 32, height = 32})

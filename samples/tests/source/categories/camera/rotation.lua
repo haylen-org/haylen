@@ -31,6 +31,7 @@ function Rotation:init(entry)
     self.camera.maxShakeAngle = 0.15
     self.camera.rotation = 0.35
     self.camera:snapTo(self.walker.x, self.walker.y - 100)
+    self.rig = graphics2d.newCameraRig('follow', self.camera)
     self.time = 0
     self.turning = true
 end
@@ -78,7 +79,7 @@ function Rotation:update(dt)
         end
     end
     self.walker:update(dt, self.world, camera)
-    camera:follow(self.walker.x, self.walker.y - 100, dt)
+    self.rig:update(self.walker.x, self.walker.y - 100, dt)
     camera:update(dt)
     if camera.ignoreRotation then
         self:status('The view stays upright whatever its rotation.')
