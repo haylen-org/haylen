@@ -70,15 +70,14 @@ void EmbeddingService::shutdown() noexcept {
 
 // The service holds the callback before anything can fail, so a refused listener is released too.
 void EmbeddingService::listen(HaylenCallback listener, const core::EmbeddingClient::ListenOptions& options) {
-    auto held = std::make_shared<core::ContractCallback>(listener);
-    if (!held->isPresent()) {
+    core::ContractCallback callback(listener);
+    if (!callback.isPresent()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A listener of the reports of the player needs a callback.");
     }
 
     core::LifetimesService& lifetimes = Player::getKernel().getLifetimes();
     const core::Lifetime owner = lifetimes.toLifetime(options.owner);
-    listeners.push_back({.callback = held, .owner = owner});
-    lifetimes.releaseOnEnd(options.owner, held);
+    listeners.push_back({.callback = lifetimes.releaseOnEnd(options.owner, std::move(callback)), .owner = owner});
 }
 
 std::int32_t EmbeddingService::getExitStatus() noexcept {

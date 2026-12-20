@@ -53,8 +53,8 @@ void TimersService::forgetEnded() {
 
 // The callback lives in the function of the timer, so the scheduler releases it on the frame thread once the timer ended, whichever way it ended, and the end of the owner releases it at once.
 std::function<void()> TimersService::makeRun(HaylenCallback fired, HaylenHandle id, float seconds, HaylenOwner owner) {
-    auto callback = std::make_shared<core::ContractCallback>(fired);
-    if (!callback->isPresent()) {
+    core::ContractCallback held(fired);
+    if (!held.isPresent()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A timer needs a callback.");
     }
 
@@ -62,7 +62,7 @@ std::function<void()> TimersService::makeRun(HaylenCallback fired, HaylenHandle 
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A timer needs a finite number of seconds.");
     }
 
-    lifetimes->releaseOnEnd(owner, callback);
+    const std::shared_ptr<core::ContractCallback> callback = lifetimes->releaseOnEnd(owner, std::move(held));
 
     // clang-format off
     return [callback, id] {
