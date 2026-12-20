@@ -54,6 +54,7 @@ class ImageLibrary;
 class MessageView;
 class PresentationView;
 class SoundLibrary;
+class TextEditMenuView;
 class TextHandlesView;
 } // namespace haylen::ui
 
@@ -376,6 +377,7 @@ class UiPlugin final : public core::Plugin {
     bool backRequested = false;
     std::unique_ptr<ui::PresentationView> presentationView;
     std::unique_ptr<ui::TextHandlesView> textHandlesView;
+    std::unique_ptr<ui::TextEditMenuView> textEditMenuView;
     std::unique_ptr<ui::MessageView> messageView;
     ui::LayerStack layers;
     ui::InputRouter router{layers};

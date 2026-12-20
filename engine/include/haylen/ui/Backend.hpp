@@ -18,11 +18,13 @@
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/TextInput.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/NavigationInput.hpp"
@@ -281,6 +283,9 @@ class Backend final {
     // The text fields of the UI edit through this session, which keeps the focused field in step with the text input of the window.
     [[nodiscard]] TextSession& getTextSession() noexcept;
 
+    // Carries out a command of an edit menu on the field being edited, which the edit menu of the system or the one of the UI picked. A paste reads the clipboard of the system, which may ask the person first, and pastes its text once the system answers, and the other commands apply as the field draws next.
+    void runEditCommand(std::uint64_t field, platform::TextInput::EditCommand command);
+
     // How far up the UI moves so the focused text field stays above the on-screen keyboard, in UI units.
     [[nodiscard]] float getKeyboardOffset() const noexcept;
 
@@ -446,7 +451,7 @@ class Backend final {
     std::optional<std::uint64_t> primaryTouch;
     bool touchShared = false;
     bool touchReachesImGui = false;
-    bool fingerOnHandle = false;
+    bool fingerOnEditingControl = false;
     std::uint64_t pressCount = 0;
     std::optional<math::Vec2> pointerPosition;
     std::string clipboard;
@@ -455,6 +460,9 @@ class Backend final {
     bool frameActive = false;
     ImGuiDir tooltipSide = ImGuiDir_None;
     int tooltipFrame = -1;
+
+    // Ends with the backend, so a read of the clipboard that the system answers later pastes into no field of a UI that is gone.
+    core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::ui

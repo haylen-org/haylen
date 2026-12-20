@@ -6,9 +6,11 @@
 #include <cfloat>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <optional>
 #include <ranges>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include <imgui_internal.h>
@@ -534,7 +536,31 @@ void Backend::handleText(const TextEvent& event) {
     case TextEvent::Kind::Autofill:
         textSession->receiveAutofill(event.edit);
         break;
+    case TextEvent::Kind::Command:
+        runEditCommand(event.edit.field, event.command);
+        break;
     }
+}
+
+// A command answers only the field that edits when the person picks it.
+void Backend::runEditCommand(std::uint64_t field, platform::TextInput::EditCommand command) {
+    if (field == 0 || field != textSession->getActiveField()) {
+        return;
+    }
+
+    if (command != platform::TextInput::EditCommand::Paste) {
+        textSession->receiveCommand(command);
+        return;
+    }
+
+    // clang-format off
+    std::function<void(platform::SystemAnswer, std::string)> paste = [this, field](platform::SystemAnswer answer, std::string text) {
+        if (answer.state == platform::SystemAnswer::State::Granted) {
+            textSession->receivePaste(field, std::move(text));
+        }
+    };
+    // clang-format on
+    system.readClipboard(lifetime.getLifetime().guard(std::move(paste)));
 }
 
 // A window that loses the focus never hears the fingers leave the trackpad, so they count as gone.
@@ -609,7 +635,7 @@ void Backend::handleMouse(const PointerEvent& event) {
     }
 }
 
-// ImGui follows one pointer, so the first finger down drives it until it lifts and other fingers stay with the app. While a field edits, a finger that presses outside it is held from the pointer of the UI, so the editing never ends at the press: the areas scroll under it and the field keeps editing, and only a finger that lifts within the slop presses, as a tap that ends the editing and presses what it tapped. A finger on a handle of the field belongs to the handle alone and never presses.
+// ImGui follows one pointer, so the first finger down drives it until it lifts and other fingers stay with the app. While a field edits, a finger that presses outside it is held from the pointer of the UI, so the editing never ends at the press: the areas scroll under it and the field keeps editing, and only a finger that lifts within the slop presses, as a tap that ends the editing and presses what it tapped. A finger on a handle of the field or on the edit menu of the UI belongs to that control alone and never presses.
 void Backend::handleTouch(const PointerEvent& event) {
     const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = PointerEvent::Device::Touch, .position = event.position};
     const PointerFrame::Input press{.kind = PointerFrame::Input::Kind::Button, .device = PointerEvent::Device::Touch, .down = true};
@@ -627,8 +653,8 @@ void Backend::handleTouch(const PointerEvent& event) {
             pointerPosition = event.framebufferPosition;
             pushPointer(place);
 
-            fingerOnHandle = textSession->isOnHandle(event.position);
-            if (fingerOnHandle) {
+            fingerOnEditingControl = textSession->isOnEditingControl(event.position);
+            if (fingerOnEditingControl) {
                 break;
             }
 
@@ -655,12 +681,12 @@ void Backend::handleTouch(const PointerEvent& event) {
         }
 
         // The release happens where the finger lifted, and the pointer leaves with the finger in the next frame, so nothing stays hovered. A held finger that lifts within the slop presses there as a tap, and each release keeps whether it taps until a frame reads it.
-        if (fingerOnHandle) {
+        if (fingerOnEditingControl) {
             pushPointer(place);
             pushPointer({.kind = PointerFrame::Input::Kind::Position, .device = PointerEvent::Device::Touch});
             pointerPosition.reset();
             primaryTouch.reset();
-            fingerOnHandle = false;
+            fingerOnEditingControl = false;
             break;
         }
 
@@ -738,7 +764,7 @@ void Backend::takePointerInputs(float seconds) {
     pointer.advance(seconds);
 }
 
-// Moving on presses tab, as a physical keyboard would, while the editor of the field applies a submit, cancel or dismiss itself. A return key labelled `next` moves on too.
+// Tab moves on to the next control, as a physical keyboard does, while the editor of the field applies a submit, cancel or dismiss itself. A return key labelled `next` moves the editing to the next field of the form, as the keyboards of phones do, and submits the field that is the last of its form.
 void Backend::handleTextAction(const TextEvent& event) {
     const ImGuiID field = textSession->getActiveField();
     if (field == 0 || event.edit.field != field) {
@@ -746,8 +772,12 @@ void Backend::handleTextAction(const TextEvent& event) {
     }
 
     const platform::TextInput::Action action = event.action;
-    const bool next = action == platform::TextInput::Action::Next || (action == platform::TextInput::Action::Submit && textSession->getOptions().returnKey == platform::TextInput::ReturnKey::Next);
-    if (!next) {
+    const bool returnsToNext = action == platform::TextInput::Action::Submit && textSession->getOptions().returnKey == platform::TextInput::ReturnKey::Next;
+    if (returnsToNext && textSession->focusNextField()) {
+        return;
+    }
+
+    if (action != platform::TextInput::Action::Next) {
         textSession->receiveAction(action);
         return;
     }

@@ -1,0 +1,38 @@
+#pragma once
+
+#include <array>
+#include <memory>
+#include <string_view>
+
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "ui/editing/TextSession.hpp"
+
+namespace haylen::ui {
+
+class Context;
+class GuiLayer;
+class PointerRegion;
+
+// Draws the edit menu of the field being edited above the GUIs where the system shows none for it: a row of commands over the selection for a finger, and a column of commands at the pointer for a right click. Each command is a pointer region, so a press on the menu neither ends nor moves the editing, and the command that the person picks reaches the field through the backend.
+class TextEditMenuView final {
+  public:
+    TextEditMenuView(Context& drawingContext, GuiLayer& pointerLayer, TextSession& textSession);
+
+    // Draws the menu, which keeps inside `screen`, in UI coordinates.
+    void draw(const math::Rect& screen);
+
+  private:
+    // The labels of the commands, in the order of their values.
+    static constexpr std::array<std::string_view, 4> kLabels{"Cut", "Copy", "Paste", "Select All"};
+
+    // Returns the frame of the menu of the size inside the screen: centered above the target of a row, or below it where the room above runs out, and hanging from the point of a column toward the end of the UI, or toward its start where the room runs out.
+    [[nodiscard]] math::Rect place(const math::Rect& screen, math::Vec2 size, const TextSession::EditMenu& menu) const;
+
+    Context& context;
+    GuiLayer& layer;
+    TextSession& session;
+    std::array<std::shared_ptr<PointerRegion>, kLabels.size()> regions;
+};
+
+} // namespace haylen::ui

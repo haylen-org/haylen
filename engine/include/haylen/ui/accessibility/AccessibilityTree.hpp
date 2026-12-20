@@ -37,6 +37,12 @@ class AccessibilityTree final {
     void enter(Context& context, const Component& component, ImGuiID node, const math::Rect& bounds);
     void leave(const FocusNavigator& focus);
 
+    // Names the first element that describes itself from here on with the label of a field around it, such as the control inside a form field, until `endFieldLabel` brings back the label that named elements before. Returns that label.
+    [[nodiscard]] std::string_view beginFieldLabel(std::string_view label) noexcept;
+    void endFieldLabel(std::string_view previous) noexcept {
+        fieldLabel = previous;
+    }
+
     // Adds an element that no focus target answers, such as a message that the navigation draws over every GUI, while the tree is enabled.
     void addElement(const Context& context, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label);
 
@@ -92,6 +98,7 @@ class AccessibilityTree final {
     std::vector<ImGuiID> buttons;
     std::vector<Level> levels;
     ImGuiID pressed = 0;
+    std::string_view fieldLabel;
     std::size_t count = 0;
     std::uint64_t focused = 0;
     bool enabled = false;

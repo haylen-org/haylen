@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <string>
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 
@@ -192,6 +194,9 @@ void TextSession::synchronize(ImGuiInputTextCallbackData& data) {
         pressed = false;
         pending.reset();
         action.reset();
+        command.reset();
+        pasted.reset();
+        hideEditMenus();
         compositionStart = -1;
         compositionEnd = -1;
         caretRect = entry->bounds;
@@ -225,6 +230,10 @@ void TextSession::synchronize(ImGuiInputTextCallbackData& data) {
         applied = true;
     }
 
+    if (!activated) {
+        runCommand(data);
+    }
+
     // The UI changed the field when ImGui edited it, when the limit cut it, or when the caret moved without an edit of the platform, as a click in the field moves it.
     const bool cut = limit(data, options.maxLength);
     const std::string_view current(data.Buf, static_cast<std::size_t>(data.BufTextLen));
@@ -234,11 +243,145 @@ void TextSession::synchronize(ImGuiInputTextCallbackData& data) {
         revision = ++lastRevision;
         compositionStart = -1;
         compositionEnd = -1;
+        hideEditMenus();
     }
 
     text.assign(current);
     selectionStart = start;
     selectionEnd = end;
+}
+
+void TextSession::receivePaste(std::uint64_t field, std::string value) {
+    if (field != active) {
+        return;
+    }
+
+    if (options.keyboard != platform::TextInput::Keyboard::Multiline) {
+        std::erase_if(value, [](char character) { return character == '\n' || character == '\r'; });
+    }
+
+    pasted = std::move(value);
+}
+
+// A secret field never hands its text to the clipboard, so its cut and copy do nothing, as its edit menu never offers them.
+void TextSession::runCommand(ImGuiInputTextCallbackData& data) {
+    if (pasted) {
+        replaceSelection(data, *pasted);
+        pasted.reset();
+    }
+
+    if (!command) {
+        return;
+    }
+
+    const platform::TextInput::EditCommand picked = *std::exchange(command, std::nullopt);
+    if (picked == platform::TextInput::EditCommand::SelectAll) {
+        data.SelectAll();
+        data.CursorPos = data.BufTextLen;
+        return;
+    }
+
+    const int first = std::min(data.SelectionStart, data.SelectionEnd);
+    const int last = std::max(data.SelectionStart, data.SelectionEnd);
+    const bool secret = options.keyboard == platform::TextInput::Keyboard::Password;
+    if (secret || first == last || picked == platform::TextInput::EditCommand::Paste) {
+        return;
+    }
+
+    copied.assign(data.Buf + first, static_cast<std::size_t>(last - first));
+    ImGui::SetClipboardText(copied.c_str());
+    if (picked == platform::TextInput::EditCommand::Cut) {
+        data.DeleteChars(first, last - first);
+        data.SelectionStart = first;
+        data.SelectionEnd = first;
+        data.CursorPos = first;
+    }
+}
+
+void TextSession::replaceSelection(ImGuiInputTextCallbackData& data, std::string_view value) {
+    const int first = data.HasSelection() ? std::min(data.SelectionStart, data.SelectionEnd) : data.CursorPos;
+    const int last = data.HasSelection() ? std::max(data.SelectionStart, data.SelectionEnd) : data.CursorPos;
+    data.DeleteChars(first, last - first);
+    if (!value.empty()) {
+        data.InsertChars(first, value.data(), value.data() + value.size());
+    }
+
+    const int caret = first + static_cast<int>(value.size());
+    data.SelectionStart = caret;
+    data.SelectionEnd = caret;
+    data.CursorPos = caret;
+}
+
+// The fields of a form follow each other in the order they drew, and so do the fields outside every form.
+bool TextSession::focusNextField() {
+    const auto current = std::ranges::find(fields, active, &Entry::id);
+    if (current == fields.end()) {
+        return false;
+    }
+
+    const auto next = std::find_if(current + 1, fields.end(), [this](const Entry& entry) { return entry.form == form; });
+    if (next == fields.end()) {
+        return false;
+    }
+
+    focusTarget = next->id;
+    return true;
+}
+
+bool TextSession::takeFocus(ImGuiID id) noexcept {
+    if (id == 0 || id != focusTarget) {
+        return false;
+    }
+
+    focusTarget = 0;
+    return true;
+}
+
+void TextSession::placeEditMenu(const math::Rect& selection) noexcept {
+    if (menuRequest) {
+        menuRequest->target = menuRequest->point ? math::Rect{menuRequest->point->x, menuRequest->point->y, 0.0F, 0.0F} : selection;
+    }
+}
+
+// The menu offers what the field can do with its selection: cut and copy while it selects text that is no secret, paste always, and select all while some of the text is not selected. The menu of the system takes the field as the platform has it, so it shows once the field was published with its selection, and a system without a menu for the field leaves it to the UI.
+void TextSession::showEditMenu() {
+    const MenuRequest request = *std::exchange(menuRequest, std::nullopt);
+    if (!request.target) {
+        return;
+    }
+
+    std::vector<platform::TextInput::EditCommand> commands;
+    const bool secret = options.keyboard == platform::TextInput::Keyboard::Password;
+    if (!secret && selectionStart != selectionEnd) {
+        commands.push_back(platform::TextInput::EditCommand::Cut);
+        commands.push_back(platform::TextInput::EditCommand::Copy);
+    }
+
+    commands.push_back(platform::TextInput::EditCommand::Paste);
+    const auto length = static_cast<int>(core::Utf8::countCodePoints(text));
+    if (length > 0 && (selectionStart > 0 || selectionEnd < length)) {
+        commands.push_back(platform::TextInput::EditCommand::SelectAll);
+    }
+
+    try {
+        input.showEditMenu(active, toFramebuffer(*request.target), commands);
+        systemMenuShown = true;
+        editMenu.reset();
+    } catch (const core::ContractError& error) {
+        if (error.getResult() != HAYLEN_RESULT_UNSUPPORTED) {
+            throw;
+        }
+
+        editMenu = EditMenu{.field = active, .target = *request.target, .atPoint = request.point.has_value(), .commands = std::move(commands)};
+    }
+}
+
+void TextSession::hideEditMenus() {
+    if (std::exchange(systemMenuShown, false)) {
+        input.hideEditMenu();
+    }
+
+    closeEditMenu();
 }
 
 std::optional<platform::TextInput::Action> TextSession::takeAction(ImGuiID id) {
@@ -264,6 +407,10 @@ void TextSession::publish(bool plainKeyboard) {
         active = 0;
         pending.reset();
         action.reset();
+        command.reset();
+        pasted.reset();
+        menuRequest.reset();
+        hideEditMenus();
         compositionStart = -1;
         compositionEnd = -1;
 
@@ -287,6 +434,10 @@ void TextSession::publish(bool plainKeyboard) {
             input.edit(field);
             published = std::move(field);
         }
+
+        if (menuRequest) {
+            showEditMenu();
+        }
     }
 
     publishVisibleFields();
@@ -294,8 +445,9 @@ void TextSession::publish(bool plainKeyboard) {
         input.submitForm(submittedForm);
     }
 
-    // A value for a field that did not draw since the system filled it answers a field that is gone, and the handles go with a field that stopped editing or drawing.
+    // A value for a field that did not draw since the system filled it answers a field that is gone, as does a focus for a field that did not draw, and the handles go with a field that stopped editing or drawing.
     autofills.clear();
+    focusTarget = 0;
     if (handleLook == nullptr) {
         handles.hide();
     }

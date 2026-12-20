@@ -2,12 +2,15 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/input/MouseButton.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "platform/headless/HeadlessTextInput.hpp"
@@ -146,6 +149,74 @@ TEST_F(TextSessionTest, FillsTheFieldsOfAFormWithTheValuesOfTheSystem) {
     const test::RecordedEvent& changed = ui.findLastEvent("change");
     EXPECT_EQ(changed.id, "password");
     EXPECT_EQ(changed.value.at("value"), "tide-42");
+}
+
+// A return key labelled `next` moves the editing to the next field of the form, past a control that is no field, and the last field of the form submits it, while the fields outside every form walk among themselves.
+TEST_F(TextSessionTest, MovesTheReturnKeyNextToTheNextFieldOfItsForm) {
+    ui.getFixture().device().setNativeTextInput(true);
+    // clang-format off
+    auto gui = ui.mount(R"({"kind": "column", "children": [
+        {"kind": "textField", "id": "search", "returnKey": "next"},
+        {"kind": "form", "id": "signIn", "children": [
+            {"kind": "textField", "id": "user", "returnKey": "next"},
+            {"kind": "checkbox", "id": "remember", "text": "Remember me"},
+            {"kind": "secretField", "id": "password", "returnKey": "next"}
+        ]},
+        {"kind": "textField", "id": "notes", "returnKey": "next"}
+    ]})");
+    // clang-format on
+    ui.frames(2);
+    const std::vector<platform::TextInput::Field> visible = getInput().getVisibleFields();
+    ASSERT_EQ(visible.size(), 4U);
+
+    const platform::TextInput::Field user = focus(*gui, "user");
+    ui.getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = user.id}, .textAction = platform::TextInput::Action::Submit});
+    ui.frames(3);
+    ASSERT_TRUE(getInput().isEditing());
+    EXPECT_EQ(getInput().getPublished().back().id, visible[2].id);
+
+    ui.getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = visible[2].id}, .textAction = platform::TextInput::Action::Submit});
+    ui.frames(3);
+    EXPECT_FALSE(getInput().isEditing());
+    EXPECT_EQ(getInput().getSubmittedForms(), std::vector<std::uint64_t>{user.form});
+
+    const platform::TextInput::Field search = focus(*gui, "search");
+    ui.getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = search.id}, .textAction = platform::TextInput::Action::Submit});
+    ui.frames(3);
+    EXPECT_EQ(getInput().getPublished().back().id, visible[3].id);
+}
+
+// A right click opens the edit menu of the system at the pointer and starts the editing of the field, and a secret field offers only paste and select all, since it hands nothing to the clipboard. The menu hides once the editing ends.
+TEST_F(TextSessionTest, OpensTheEditMenuOfTheSystemAtARightClick) {
+    ui.getFixture().device().setNativeTextInput(true);
+    auto gui = ui.mount(R"({"kind": "column", "children": [{"kind": "secretField", "id": "password", "value": "tide-42", "width": 400}, {"kind": "button", "id": "send", "text": "Send"}]})");
+    ui.frames(2);
+    const math::Vec2 point = ui.getBounds(*gui, "password").getCenter();
+    ui.pointer(platform::Event::Type::MouseMove, point);
+    ui.frames(1);
+    ui.pointer(platform::Event::Type::MouseDown, point, input::MouseButton::Right);
+    ui.pointer(platform::Event::Type::MouseUp, point, input::MouseButton::Right);
+    ui.frames(4);
+
+    ASSERT_TRUE(getInput().isEditing());
+    const std::optional<platform::HeadlessTextInput::EditMenu>& menu = getInput().getEditMenu();
+    ASSERT_TRUE(menu.has_value());
+    EXPECT_EQ(menu->field, getInput().getPublished().back().id);
+    EXPECT_EQ(menu->commands, (std::vector{platform::TextInput::EditCommand::Paste, platform::TextInput::EditCommand::SelectAll}));
+    EXPECT_FLOAT_EQ(menu->target.width, 0.0F);
+
+    const std::uint64_t field = menu->field;
+    ui.getEngine().handleEvent({.type = platform::Event::Type::TextCommand, .textEdit = {.field = field}, .textCommand = platform::TextInput::EditCommand::SelectAll});
+    ui.frames(2);
+    ui.getEngine().handleEvent({.type = platform::Event::Type::TextCommand, .textEdit = {.field = field}, .textCommand = platform::TextInput::EditCommand::Copy});
+    ui.frames(2);
+    EXPECT_EQ(getInput().getPublished().back().selectionEnd, 7);
+    EXPECT_EQ(ui.getFixture().device().getClipboard(), "");
+
+    ui.click(*gui, "send");
+    ui.frames(2);
+    EXPECT_FALSE(getInput().isEditing());
+    EXPECT_FALSE(getInput().getEditMenu().has_value());
 }
 
 // A field being edited blinks its caret frame after frame without allocating, so a form that waits for the person costs nothing.
