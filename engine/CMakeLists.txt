@@ -1043,6 +1043,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/style/TextStyle.cpp
   src/ui/Surfaces.cpp
   src/ui/Theme.cpp
+  src/ui/tools/FuzzyMatch.cpp
+  src/ui/tools/UndoStack.cpp
   src/ui/Typography.cpp
   src/ui/Widgets.cpp
 )
