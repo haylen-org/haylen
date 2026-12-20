@@ -17,8 +17,8 @@ void AudioModule::install(haylen::core::Engine& engine, lua_State* L) {
 
     // clang-format off
     AssetsModule& assets = engine.getService<ScriptPlugin>().getModule<AssetsModule>();
-    assets.registerPusher("sound", [](lua_State* state, const std::shared_ptr<void>& asset) {
-        lua::Stack::push(state, haylen::audio::Sound(std::static_pointer_cast<const haylen::audio::SoundData>(asset)));
+    assets.addPusher<std::shared_ptr<haylen::audio::SoundData>>("sound", [](lua_State* state, const std::shared_ptr<haylen::audio::SoundData>& asset) {
+        lua::Stack::push(state, haylen::audio::Sound(asset));
     });
     // clang-format on
 }

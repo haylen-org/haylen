@@ -747,7 +747,7 @@ A C++ project can add Lua modules of its own, backed by a plugin of its own, whi
 | `Module.hpp` | `Module`, the interface of a Lua module, which installs its `haylen.<module>` modules into the Lua state. |
 | `Modules.hpp` | `Modules`, which keeps the modules of the app in the order they install and finds them by type. |
 | `ScriptPlugin.hpp` | `ScriptPlugin`, the engine plugin that runs the Lua of an app, with `ScriptPlugin::addModule`, `ScriptPlugin::getModule`, `ScriptPlugin::getState` and `ScriptPlugin::getRuntime`. |
-| `modules/AssetsModule.hpp` | `modules::AssetsModule`, the module of `haylen.assets`, whose `registerPusher` tells how the assets of a type that a plugin adds reach Lua. |
+| `modules/AssetsModule.hpp` | `modules::AssetsModule`, the module of `haylen.assets`, whose `addPusher<T>` tells how the assets of a type that a plugin adds reach Lua, for the value `T` that the typed loads of the type hand out. |
 
 ### A module of your own
 

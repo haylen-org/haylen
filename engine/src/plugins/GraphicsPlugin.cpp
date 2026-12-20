@@ -63,7 +63,7 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, graphics::Device& devi
 // An image file read into pixels on the CPU, decoded on the worker pool, which the app composes and packs before it becomes a texture.
 void GraphicsPlugin::addImages(assets::Manager& assets) {
     // clang-format off
-    assets.addType<std::shared_ptr<const graphics::Image>>({
+    assets.addType<std::shared_ptr<graphics::Image>>({
         .name = "image",
         .extensions = {},
         .normalize = [](const core::Json& options) {
@@ -74,7 +74,7 @@ void GraphicsPlugin::addImages(assets::Manager& assets) {
             return std::make_shared<graphics::Image>(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path));
         },
         .finalize = [](std::shared_ptr<void> decoded, const assets::Manager::Request&) { return decoded; },
-    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<const graphics::Image>(asset); }, getLifetime());
+    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<graphics::Image>(asset); }, getLifetime());
     // clang-format on
 }
 

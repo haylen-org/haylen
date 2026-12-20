@@ -20,11 +20,11 @@ void Animation2DModule::install(haylen::core::Engine& engine, lua_State* L) {
 
     // clang-format off
     AssetsModule& assets = engine.getService<ScriptPlugin>().getModule<AssetsModule>();
-    assets.registerPusher("atlas", [](lua_State* state, const std::shared_ptr<void>& asset) {
-        lua::Stack::push(state, std::static_pointer_cast<haylen::animation2d::SpriteAtlas>(asset));
+    assets.addPusher<std::shared_ptr<haylen::animation2d::SpriteAtlas>>("atlas", [](lua_State* state, const std::shared_ptr<haylen::animation2d::SpriteAtlas>& asset) {
+        lua::Stack::push(state, asset);
     });
-    assets.registerPusher("skeleton", [](lua_State* state, const std::shared_ptr<void>& asset) {
-        lua::animation2d::SkeletonBinding::pushData(state, std::static_pointer_cast<haylen::animation2d::SkeletonData>(asset));
+    assets.addPusher<std::shared_ptr<haylen::animation2d::SkeletonData>>("skeleton", [](lua_State* state, const std::shared_ptr<haylen::animation2d::SkeletonData>& asset) {
+        lua::animation2d::SkeletonBinding::pushData(state, asset);
     });
     // clang-format on
 }
