@@ -28,6 +28,9 @@ class Path final {
     [[nodiscard]] static std::string plugin(std::string_view id, std::string_view relative);
 
     [[nodiscard]] static std::string_view extension(std::string_view path) noexcept;
+
+    // The extension in lowercase, such as `.png` for `art/Hero.PNG`, which the asset types match files by.
+    [[nodiscard]] static std::string lowercaseExtension(std::string_view path);
     [[nodiscard]] static std::string_view directory(std::string_view path) noexcept;
     [[nodiscard]] static std::string join(std::string_view folder, std::string_view relative);
 

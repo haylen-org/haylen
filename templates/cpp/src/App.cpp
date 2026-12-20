@@ -36,7 +36,7 @@ class App final : public haylen::core::Application {
     class HomeScene final : public haylen::core::Scene {
       public:
         void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
-            logo = engine.getAssets().texture("logo.png");
+            logo = engine.getAssets().load<haylen::graphics::Texture>("texture", "logo.png");
 
             // The listener ends with the scene, and the call holds the greeting weakly, so neither runs once the scene is gone.
             Bridge& bridge = engine.getPlatform();

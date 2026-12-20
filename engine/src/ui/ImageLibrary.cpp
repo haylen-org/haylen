@@ -11,6 +11,9 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
+#include "haylen/graphics/VectorImage.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::ui {
@@ -183,12 +186,12 @@ ImageLibrary::File& ImageLibrary::requestFile(std::string_view path, graphics::T
     File& file = loaded.emplace(std::string(path), File{}).first->second;
 
     // clang-format off
-    assets.textureAsync(path, [this, key = std::string(path), filter](graphics::Texture texture, std::string error) {
+    assets.loadAsync<graphics::Texture>("texture", path, [this, key = std::string(path), filter](graphics::Texture texture, std::string error) {
         File& entry = files[static_cast<std::size_t>(filter)][key];
         entry.texture = std::move(texture);
         entry.error = std::move(error);
         ++arrivals;
-    }, {.filter = filter}, lifetime.getLifetime());
+    }, graphics::TextureAssetOptions::write({.filter = filter}), lifetime.getLifetime());
     // clang-format on
 
     return file;

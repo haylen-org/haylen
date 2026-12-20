@@ -11,6 +11,9 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/VectorImage.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -20,6 +23,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/modules/AssetsModule.hpp"
+#include "haylen/text/Font.hpp"
 #include "runtime/Owners.hpp"
 #include "varn/async/Promise.h"
 
@@ -43,7 +47,7 @@ std::string AssetsBinding::readType(lua_State* L, int typeIndex, std::string_vie
 }
 
 int AssetsBinding::texture(lua_State* L) {
-    lua::Stack::push(L, haylen::graphics::Texture(std::static_pointer_cast<haylen::graphics::TextureResource>(getAssets(L).load("texture", lua::Stack::read<std::string_view>(L, 1), readOptions(L, 2)))));
+    lua::Stack::push(L, getAssets(L).load<haylen::graphics::Texture>("texture", lua::Stack::read<std::string_view>(L, 1), readOptions(L, 2)));
     return 1;
 }
 
@@ -52,22 +56,22 @@ int AssetsBinding::font(lua_State* L) {
     const std::string_view path = lua::Stack::read<std::string_view>(L, 1);
     const std::string type = getAssets(L).getTypeForPath(path);
     luaL_argcheck(L, type == "font" || type == "bitmapFont", 1, "expected a .ttf, .otf, .ttc or .fnt file");
-    lua::Stack::push(L, std::static_pointer_cast<haylen::text::Font>(getAssets(L).load(type, path, readOptions(L, 2))));
+    lua::Stack::push(L, getAssets(L).load<std::shared_ptr<haylen::text::Font>>(type, path, readOptions(L, 2)));
     return 1;
 }
 
 int AssetsBinding::shader(lua_State* L) {
-    lua::Stack::push(L, getAssets(L).shader(lua::Stack::read<std::string_view>(L, 1)));
+    lua::Stack::push(L, getAssets(L).load<haylen::graphics::Shader>("shader", lua::Stack::read<std::string_view>(L, 1)));
     return 1;
 }
 
 int AssetsBinding::vectorImage(lua_State* L) {
-    lua::Stack::push(L, getAssets(L).vectorImage(lua::Stack::read<std::string_view>(L, 1)));
+    lua::Stack::push(L, getAssets(L).load<haylen::graphics::VectorImage>("vectorImage", lua::Stack::read<std::string_view>(L, 1)));
     return 1;
 }
 
 int AssetsBinding::json(lua_State* L) {
-    lua::JsonConverter::push(L, getAssets(L).json(lua::Stack::read<std::string_view>(L, 1)));
+    lua::JsonConverter::push(L, *getAssets(L).load<std::shared_ptr<const haylen::core::Json>>("json", lua::Stack::read<std::string_view>(L, 1)));
     return 1;
 }
 
@@ -169,7 +173,7 @@ int AssetsBinding::loadAsync(lua_State* L) {
 
 int AssetsBinding::defineGroups(lua_State* L) {
     haylen::assets::Manager& manager = getAssets(L);
-    manager.defineGroups(lua_type(L, 1) == LUA_TSTRING ? manager.json(lua::Stack::read<std::string_view>(L, 1)) : lua::JsonConverter::read(L, 1));
+    manager.defineGroups(lua_type(L, 1) == LUA_TSTRING ? *manager.load<std::shared_ptr<const haylen::core::Json>>("json", lua::Stack::read<std::string_view>(L, 1)) : lua::JsonConverter::read(L, 1));
     return 0;
 }
 

@@ -82,7 +82,7 @@ void ActionMapBinding::pushDevices(lua_State* L, const haylen::input::ActionMap:
 
 // Takes a document table or the path of a JSON file in the content folder.
 int ActionMapBinding::load(lua_State* L, haylen::input::ActionMap& map, int first) {
-    map.load(lua_type(L, first) == LUA_TSTRING ? lua::Runtime::getEngine(L).getAssets().json(lua::Stack::read<std::string_view>(L, first)) : lua::JsonConverter::read(L, first));
+    map.load(lua_type(L, first) == LUA_TSTRING ? *lua::Runtime::getEngine(L).getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", lua::Stack::read<std::string_view>(L, first)) : lua::JsonConverter::read(L, first));
     return 0;
 }
 

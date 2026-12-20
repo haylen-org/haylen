@@ -1,0 +1,33 @@
+#pragma once
+
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/graphics/Texture.hpp"
+
+namespace haylen::graphics {
+class ColorLut;
+class Device;
+} // namespace haylen::graphics
+
+namespace haylen::plugins {
+
+// The built-in plugin `haylen.graphics`, which owns the asset types of the graphics that both dimensions draw: `texture`, `image`, `colorLut`, `shader` and `vectorImage`, whose typed loads hand out a `graphics::Texture`, a `graphics::Image`, a `graphics::Texture`, a `graphics::Shader` and a `graphics::VectorImage`.
+class GraphicsPlugin final : public core::Plugin {
+  public:
+    void define(core::PluginDefinition& definition) override;
+    void start(core::Engine& engine) override;
+
+  private:
+    // The table of a color table asset by the extension of its file: a `.cube` file, a `.3dl` file, or an image that holds a strip of tiles.
+    [[nodiscard]] static graphics::ColorLut decodeColorLut(const assets::Manager::Request& request);
+    [[nodiscard]] static graphics::Texture makeColorLutTexture(graphics::Device& device, const graphics::ColorLut& lut);
+
+    void addTextures(assets::Manager& assets, graphics::Device& device);
+    void addImages(assets::Manager& assets);
+    void addColorLuts(assets::Manager& assets, graphics::Device& device);
+    void addShaders(assets::Manager& assets, graphics::Device& device);
+    void addVectorImages(assets::Manager& assets);
+};
+
+} // namespace haylen::plugins
