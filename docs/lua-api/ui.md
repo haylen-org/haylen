@@ -29,7 +29,7 @@ scene.push({
 
 ## Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 67 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 68 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -1708,7 +1708,7 @@ end})
 
 ## Tools
 
-Tools kinds build editors, such as the editor of a cutscene, a level or a sound. The [tools guide](../ui/tools.md) shows them with the data grid and the tree table.
+Tools kinds build editors, such as the editor of a cutscene, a level or a sound, and the palette that runs their commands. The [tools guide](../ui/tools.md) shows them with the data grid and the tree table.
 
 ### ui.timeline(properties)
 
@@ -1765,6 +1765,56 @@ end, onResizeClip = function(event)
 end})
 
 gui:set('cut', {time = 4})
+```
+
+### ui.commandPalette(properties)
+
+A command palette is a field that finds commands by their text over the list of the commands that match, as the palette of an editor that runs any of its commands from the keyboard. The field takes the theme `controlHeight` at the top, and each command takes a row of the theme `listRowHeight` below it, with its `text` on the side where the UI starts and its `group` and `shortcut` dimmed toward the end. The palette fills the width it gets and is as tall as its field and a row for each command, up to eight rows. The rows that do not fit scroll under the wheel, the trackpad and a finger, and fade along the edges past which they continue.
+
+A command matches the `query` when its text holds the characters of the query in order, without regard to case. The best match comes first: a character that starts the text or a word and characters that follow each other weigh most, and commands of the same score keep their order. With an empty query, the list shows the commands of `recent` first, in their order, and then the others in the order of `commands`. Every change of the query, the commands or the recent commands puts the highlight on the first row.
+
+The palette takes the focus through its field, which edits once it has the focus, as with `autofocus`. Up and down move the highlight, from the arrow keys of a keyboard and the directions of a gamepad or a remote while the field edits, and from the focus while the field has it without editing. Return runs the highlighted command, and a press on a row runs its command. A run reports `run`, plays the press sound and moves the command to the front of `recent`, within `recentLimit`. Escape or the cancel of a gamepad or a remote while the field edits reports `dismiss`. A command with `enabled = false` shows dimmed and never runs. On Apple platforms, Android and the web, the native field of the platform keeps the arrow keys of a keyboard while the field edits, as the [tools guide](../ui/tools.md#command-palettes) explains. Screen readers read the palette as a group named by its `placeholder`, with the field as a text field and the rows that show as the buttons of a list, which run their commands.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `commands` | list of commands | empty | The commands, at most 10000. Setting them again ranks the list again. |
+| `query` | string | `''` | The text of the field, which the list matches. The person types it afterwards. |
+| `recent` | list of strings | empty | The ids of the commands that ran last, the newest first, at most 50 and at most `recentLimit`. Ids that no command has stay and show nothing. The person changes it by running commands. |
+| `recentLimit` | integer from 0 to 50 | `5` | How many ids `recent` keeps. |
+| `placeholder` | text | `'Type a command'` | What the empty field shows, which screen readers read as the name of the palette. |
+
+A command is a table with an `id` unique in the palette, a `text` that its row shows and that the query matches, and an optional `group` text, `shortcut` string and `enabled` boolean, `true` by default.
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `run` | `command` | The person ran the command with this id, with return or a press on its row. |
+| `dismiss` | none | The person cancelled the field while it edited, such as with escape. |
+
+The palette checks its commands:
+
+- Commands that are not a list raise `The property "commands" of a "commandPalette" must be a list.`, and more than 10000 commands raise `The property "commands" of a "commandPalette" holds more than 10000 commands.`.
+- A command without an id raises `The property "commands" of a "commandPalette" must hold objects with a non-empty string id.`, and a repeated id raises `The property "commands" of a "commandPalette" uses the command id "<id>" more than once.`.
+- A command without a text raises `The property "commands" of a "commandPalette" gives the command "<id>" no text.`.
+- A shortcut that is not a string raises `The property "commands" of a "commandPalette" gives the command "<id>" a shortcut that is not a string.`, and an `enabled` that is not a boolean raises `The property "commands" of a "commandPalette" gives the command "<id>" an "enabled" that is not a boolean.`.
+- An unknown key raises `Unknown key "<key>" in "commandPalette.commands".`.
+- A `recent` that is not a list of non-empty strings raises `The property "recent" of a "commandPalette" must be a list of command ids.`, and more than 50 ids raise `The property "recent" of a "commandPalette" holds more than 50 command ids.`.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.commandPalette{id = 'commands', autofocus = true, recent = {'save'}, commands = {
+    {id = 'open', text = 'Open project', group = 'File', shortcut = 'Ctrl+O'},
+    {id = 'save', text = 'Save', group = 'File', shortcut = 'Ctrl+S'},
+    {id = 'build', text = 'Build the level', group = 'Level'},
+    {id = 'publish', text = 'Publish', enabled = false},
+}, onRun = function(event)
+    print('Run the command ' .. event.command .. '.')
+end, onDismiss = function()
+    print('The person closed the palette.')
+end})
+
+gui:set('commands', {query = 'bu'})
+print(gui:get('commands').recent[1])
 ```
 
 ## Settings
@@ -4069,7 +4119,7 @@ ui.mount(card)
 
 ### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 67 kinds of this page, and the kinds that C++ plugins register.
+Returns a sorted list of the names of every component kind: the 68 kinds of this page, and the kinds that C++ plugins register.
 
 ```lua
 local ui = require('haylen.ui')

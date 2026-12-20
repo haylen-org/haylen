@@ -1,6 +1,6 @@
 # 🧰 Tools
 
-This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, and the timeline, which lays clips and keys along tracks of time under a playhead. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
+This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, the timeline, which lays clips and keys along tracks of time under a playhead, and the command palette, which finds a command by a few of its letters and runs it from the keyboard. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
 
 ## Data grids
 
@@ -155,6 +155,40 @@ end, onMoveClip = function(event)
 end})
 
 gui:set('cut', {time = 4})
+```
+
+## Command palettes
+
+A [`commandPalette`](../lua-api/ui.md#uicommandpaletteproperties) is a field over a list of commands, as the palette of an editor that runs any of its commands from the keyboard. Each command has an `id`, the `text` that its row shows and that the search reads, and an optional `group`, such as `File`, and `shortcut`, such as `Ctrl+S`, which its row shows dimmed toward its end.
+
+The search is fuzzy. A command matches when its text holds the characters of the query in order, without regard to case, so `op` finds `Open project` and `Stop`. A match ranks higher when its characters start the text or its words and follow each other, so `Open project` comes before `Stop`. Commands of the same score keep their order. With an empty field, the list shows the commands that ran last first, the newest at the top, and then the others in their order.
+
+The person picks and runs a command this way:
+
+- Typing ranks the list again, and the highlight goes back to the first row.
+- Up and down move the highlight. While the field edits, the arrow keys of a keyboard and the directions of a gamepad or a remote reach the list, since a field of one line takes neither.
+- Return runs the highlighted command, and a press on a row runs its command. Each run reports `run` with the `command` id, and moves the command to the front of `recent`.
+- Escape, or the cancel of a gamepad or a remote, while the field edits reports `dismiss`, and the app closes the palette.
+
+A command with `enabled = false` shows dimmed and never runs. The property `recent` holds the ids of the commands that ran, the newest first, at most `recentLimit` of them. The app keeps it between runs of the app, such as in its storage, and gives it back when it builds the palette. The list ranks again only when the query, the commands or the recent commands change, so a palette that nobody touches allocates nothing in a frame.
+
+The arrow keys of a hardware keyboard reach the list only where the text input of SDL reads the keys of the field, on Windows and Linux. On Apple platforms, Android and the web, the hidden native field of the platform reads them while the field edits, and it reports return, tab and escape alone, as the [text input guide](text-input.md) explains. There, the directions of a gamepad or a remote move the highlight while the field edits, and the arrow keys move it once the field stops editing and keeps the focus.
+
+```lua
+local ui = require('haylen.ui')
+
+local recent = {'save'}
+
+local gui = ui.mount(ui.commandPalette{id = 'commands', autofocus = true, recent = recent, commands = {
+    {id = 'open', text = 'Open project', group = 'File', shortcut = 'Ctrl+O'},
+    {id = 'save', text = 'Save', group = 'File', shortcut = 'Ctrl+S'},
+    {id = 'build', text = 'Build the level', group = 'Level'},
+    {id = 'publish', text = 'Publish', enabled = false},
+}, onRun = function(event)
+    print('Run the command ' .. event.command .. '.')
+end, onDismiss = function()
+    print('The person closed the palette.')
+end})
 ```
 
 ## Kinds of your own

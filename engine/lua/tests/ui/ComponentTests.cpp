@@ -410,6 +410,29 @@ TEST_F(ComponentTest, TakesTheTracksOfATimelineFromLuaAndReportsItsMoves) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+TEST_F(ComponentTest, RunsTheCommandsOfACommandPaletteFromLua) {
+    // clang-format off
+    getLuaFixture().runLua(R"(
+        ui = require('haylen.ui')
+        gui = ui.mount(ui.column{ui.commandPalette{id = 'palette', query = 's', commands = {
+            {id = 'open', text = 'Open project', group = 'File', shortcut = 'Ctrl+O'},
+            {id = 'save', text = 'Save', shortcut = 'Ctrl+S'},
+            {id = 'stop', text = 'Stop', group = 'Run'},
+        }, onRun = function(event) ran = event.command end}}, {placement = 'screen'})
+    )");
+    // clang-format on
+    frames(2);
+    getLuaFixture().runLua("gui:command('palette', 'focus')");
+    frames(2);
+
+    // The query keeps the two commands that hold an "s", in their order, and down moves the highlight to the second.
+    key(haylen::input::Key::Down);
+    key(haylen::input::Key::Enter);
+    EXPECT_EQ(getLuaFixture().lua("local palette = gui:get('palette') return ran .. ' ' .. palette.query .. ' ' .. #palette.recent .. ' ' .. palette.recent[1]"), "stop s 1 stop");
+    EXPECT_NE(getLuaFixture().lua("gui:set('palette', {commands = {{id = 'save'}}})").find("The property \"commands\" of a \"commandPalette\" gives the command \"save\" no text."), std::string::npos);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 // Typing reports only numbers inside the range, and the end of the editing brings any other number into it. Text that is not a finite number changes nothing. The value shows centered, so a click on the field lands inside it and End moves the caret past it.
 TEST_F(ComponentTest, CommitsTypedNumbersInsideTheRange) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "numberField", "id": "count", "value": 20, "min": 10, "max": 100}]})");

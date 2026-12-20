@@ -331,9 +331,14 @@ TextEditor::Input TextEditor::edit(Context& context, std::string& value, const O
 
     input.edited = ImGui::IsItemEdited();
 
+    // ImGui ends the editing of the field on the escape key and on the cancel of a gamepad, which it hears while the field edits.
+    const bool cancelKey = ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+    input.cancelled = focused && ImGui::GetActiveID() != id && !input.submitted && cancelKey;
+
     // A submit, cancel or dismiss of the platform ends the editing of the field, and only a submit reports the text. The native field reports it after the person may have pressed another item already, such as the dismiss that a tap on the next field makes, so the action ends the editing only while the field still edits and never takes the press of that item.
     if (const std::optional<platform::TextInput::Action> action = editing.session->takeAction(id)) {
         input.submitted = input.submitted || action == platform::TextInput::Action::Submit;
+        input.cancelled = input.cancelled || action == platform::TextInput::Action::Cancel;
         if (ImGui::GetActiveID() == id) {
             ImGui::ClearActiveID();
         }
@@ -574,7 +579,7 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
         session.submit(id);
     }
 
-    Result result{.changed = input.edited || shortened || filled, .submitted = input.submitted, .item = id};
+    Result result{.changed = input.edited || shortened || filled, .submitted = input.submitted, .cancelled = input.cancelled, .item = id};
     if (look.surface != surface || look.focused != focused || look.invalid != options.invalid || look.bounds != painted || look.inner != inner || look.barShown != barShown || !isSameFade(look.fade, fade)) {
         look.surface = surface;
         look.focused = focused;

@@ -82,10 +82,11 @@ class TextEditor final {
         math::Vec2 offset;
     };
 
-    // What the person did to the editor in a frame, and which parts of its look changed: the field, which its node paints again, the scroll bar, which its highlight paints, and the selection and the caret, whose layers it records again.
+    // What the person did to the editor in a frame, and which parts of its look changed: the field, which its node paints again, the scroll bar, which its highlight paints, and the selection and the caret, whose layers it records again. A cancel is the escape key, the cancel of a gamepad or the cancel of the native field of the platform, which ends the editing.
     struct Result {
         bool changed = false;
         bool submitted = false;
+        bool cancelled = false;
         bool fieldChanged = false;
         bool barChanged = false;
         bool selectionChanged = false;
@@ -171,6 +172,7 @@ class TextEditor final {
     struct Input {
         bool edited = false;
         bool submitted = false;
+        bool cancelled = false;
     };
 
     // The caret keeps this far from the edges of the field while the text scrolls under it.
