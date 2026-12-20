@@ -838,6 +838,7 @@ jobs:
           device: iPhone 16 Pro
           jobs: ${{ env.JOBS }}
           lock-seconds: "2700"
+          simulator-xcode: "26.6"
       - name: Keep the results of the UI tests
         if: failure()
         uses: actions/upload-artifact@v7
