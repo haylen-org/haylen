@@ -401,7 +401,7 @@
         },
         {
           "name": "Ended",
-          "documentation": "An owner that ended, which a callback of `onEnd` receives.",
+          "documentation": "An owner that ended, which a callback of `addEndAction` receives.",
           "fields": [
             {
               "name": "target",
@@ -463,7 +463,7 @@
           }
         },
         {
-          "name": "onEnd",
+          "name": "addEndAction",
           "documentation": "Calls a callback once on the frame thread when an owner ends and releases it then, so the provider of a registry ends the entries of an owner with it.",
           "thread": "frame",
           "errors": [
@@ -480,6 +480,23 @@
               "name": "callback",
               "type": "callback<Ended>",
               "documentation": "The callback, which receives the owner that ended."
+            }
+          ],
+          "returns": {
+            "type": "handle<EndAction>",
+            "documentation": "The handle of the action, which `removeEndAction` takes."
+          }
+        },
+        {
+          "name": "removeEndAction",
+          "documentation": "Removes an action before its owner ends and releases its callback at once, so an owner that lives long keeps nothing of a registration that left before it. Removing an action that ran or left does nothing.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "action",
+              "type": "handle<EndAction>",
+              "documentation": "The action."
             }
           ]
         }

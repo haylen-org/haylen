@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -9,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -16,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/EventsClient.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/Plugin.hpp"
@@ -161,6 +164,29 @@ TEST_F(ContractRegistryTest, KeepsThePaintersOfPluginsUntilTheirOwnersEndOrTheyA
     EXPECT_NE(third, first);
     EXPECT_NE(third, second);
     EXPECT_EQ(painters.paintAll(1, "again"), 1U);
+}
+
+TEST_F(ContractRegistryTest, LeavesNothingInAnOwnerThatOutlivesThePaintersItRemoved) {
+    Fixture fixture;
+    Engine& engine = fixture.engine();
+    const test::PaintersClient painters = find<test::PaintersClient>(engine);
+    const LifetimesClient lifetimes = find<LifetimesClient>(engine);
+    const LifetimesService& service = engine.getKernel().getLifetimes();
+    const std::size_t before = service.getEndActionCount();
+
+    Brush brush;
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    for (int round = 0; round < 1000; ++round) {
+        painters.remove(painters.add(brush.getClient(), owner));
+    }
+
+    EXPECT_EQ(service.getEndActionCount(), before);
+
+    const HaylenHandle kept = painters.add(brush.getClient(), owner);
+    EXPECT_EQ(service.getEndActionCount(), before + 1);
+    lifetimes.end(owner);
+    EXPECT_EQ(service.getEndActionCount(), before);
+    EXPECT_EQ(resultOf([&] { painters.remove(kept); }), HAYLEN_RESULT_STALE);
 }
 
 TEST_F(ContractRegistryTest, PublishesTheEventOfTheDescriptionToCppAndToTheContractWithEveryField) {

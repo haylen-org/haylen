@@ -14,15 +14,19 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 
 namespace haylen::core {
 
-// Keeps the entries of a registry of the contract, each the client of an object that a plugin implements, such as a backend or a kind of asset, under the owner that the plugin names. The provider of the registry answers `add` with a handle and `remove` by it, and the end of an owner removes its entries through `haylen.core.Lifetimes`. A handle holds the place of its entry plus one in its low half and the generation of the place in its high half, so the handle of an entry that left fails with `HAYLEN_RESULT_STALE`. The registry lives on the frame thread, as the functions of a registry do.
+// Keeps the entries of a registry of the contract, each the client of an object that a plugin implements, such as a backend or a kind of asset, under the owner that the plugin names. The provider of the registry answers `add` with a handle and `remove` by it, and the end of an owner removes its entries through an end action of `haylen.core.Lifetimes`, which an entry that leaves first takes out of its owner, so an owner that lives long keeps nothing of the entries that left. A handle holds the place of its entry plus one in its low half and the generation of the place in its high half, so the handle of an entry that left fails with `HAYLEN_RESULT_STALE`. The registry lives on the frame thread, as the functions of a registry do.
 template <typename Client> class ContractRegistry final {
   public:
     ContractRegistry(std::string_view service, LifetimesClient owners) : name(service), lifetimes(owners) {}
+    ~ContractRegistry() {
+        for (const Slot& slot : slots) {
+            lifetimes.removeEndAction(slot.ending);
+        }
+    }
 
     ContractRegistry(const ContractRegistry&) = delete;
     ContractRegistry& operator=(const ContractRegistry&) = delete;
@@ -48,16 +52,9 @@ template <typename Client> class ContractRegistry final {
             return handle;
         }
 
-        // clang-format off
-        std::function<void(const LifetimesClient::Ended&)> ended = [this, alive = source.getLifetime(), handle](const LifetimesClient::Ended&) {
-            if (!alive.isEnded() && locate(handle)) {
-                remove(handle);
-            }
-        };
-        // clang-format on
-
+        std::function<void(const LifetimesClient::Ended&)> ended = [this, handle](const LifetimesClient::Ended&) { remove(handle); };
         try {
-            lifetimes.onEnd(owner, ContractCallback::make<LifetimesClient::Ended>(std::move(ended)));
+            slots[index].ending = lifetimes.addEndAction(owner, ContractCallback::make<LifetimesClient::Ended>(std::move(ended)));
         } catch (...) {
             remove(handle);
             throw;
@@ -73,6 +70,7 @@ template <typename Client> class ContractRegistry final {
         slot.entry.reset();
         ++slot.generation;
         vacant.push_back(index);
+        lifetimes.removeEndAction(std::exchange(slot.ending, 0));
     }
 
     // Returns the client of the entry of the handle. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an entry that left.
@@ -102,6 +100,7 @@ template <typename Client> class ContractRegistry final {
     struct Slot {
         std::uint32_t generation = 0;
         std::optional<Client> entry;
+        HaylenHandle ending = 0;
     };
 
     [[nodiscard]] static HaylenHandle encode(std::size_t index, std::uint32_t generation) noexcept {
@@ -133,7 +132,6 @@ template <typename Client> class ContractRegistry final {
     LifetimesClient lifetimes;
     std::vector<Slot> slots;
     std::vector<std::size_t> vacant;
-    LifetimeSource source;
 };
 
 } // namespace haylen::core

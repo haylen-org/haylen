@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8735d00b0befeb4aeb17b2f22571a6940b2752a18e5d58861053b8867ae345c4`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e1776d8fb196957bc69e05d7afbabfd39832f60138db8d0fde7b0ceb8a63729a`.
 #pragma once
 
 #include <cstdint>
@@ -33,7 +33,7 @@ class LifetimesClient final {
         }
     };
 
-    // An owner that ended, which a callback of `onEnd` receives.
+    // An owner that ended, which a callback of `addEndAction` receives.
     struct Ended {
         HaylenOwner target{};
         const HaylenStruct* next = nullptr;
@@ -82,10 +82,16 @@ class LifetimesClient final {
         return table->isEnded(self, target);
     }
 
-    void onEnd(HaylenOwner target, HaylenCallback callback) const {
+    [[nodiscard]] HaylenHandle addEndAction(HaylenOwner target, HaylenCallback callback) const {
+        HaylenHandle result{};
         core::ContractGuard::Collector failure;
-        const HaylenResult code = table->onEnd(self, target, callback, failure.getError());
-        failure.check(code, kName, "onEnd");
+        const HaylenResult code = table->addEndAction(self, target, callback, &result, failure.getError());
+        failure.check(code, kName, "addEndAction");
+        return result;
+    }
+
+    void removeEndAction(HaylenHandle action) const noexcept {
+        table->removeEndAction(self, action);
     }
 
   private:
