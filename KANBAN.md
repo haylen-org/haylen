@@ -18099,7 +18099,7 @@ Primeira fase do desenho `structure-v2.md`. Ela destrava as linhas paralelas.
 - **Complexity:** 7
 - **Parent:** [KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)
 - **Dependencies:** [KB-371](#kb-371), [KB-376](#kb-376)
-- **Progress:** O `plugin.json` com partes e os leitores da Apple, da web e do Android estão escritos, e `config` virou `parameters` em toda parte (`kb-675-android-1`, `kb-675-native-params-2`). Uma falha da plataforma de teste achada na CI foi corrigida em `kb-675-4`, que troca o `kb-675-3`, com a descrição das plataformas por nome em vez de por posição. Entra no trem 8.
+- **Progress:** O `plugin.json` com partes e os leitores da Apple, da web e do Android estão escritos, e os valores do app chegam como `parameters` em toda parte (`kb-675-android-1`, `kb-675-native-params-2`). Uma falha da plataforma de teste achada na CI foi corrigida em `kb-675-4`, que troca o `kb-675-3`, com a descrição das plataformas por nome em vez de por posição. Entra no trem 8.
 
 #### Description
 
