@@ -13,7 +13,7 @@
 
 namespace haylen::plugins {
 
-// Registers the particle effect asset type for `.particles` files, whose textures load as textures of the cache before the effect is finalized, and the `imageShape` asset type that image shapes of emitters load as. It follows the emitters, systems and trails that the app creates, so an app that redraws on change draws while one of them lives.
+// Registers the `particles2d` asset type for the particle effects of `.particles` files, whose textures load as textures of the cache before the effect is finalized, and the `imageShape2d` asset type that image shapes of emitters load as. It follows the emitters, systems and trails that the app creates, so an app that redraws on change draws while one of them lives.
 class Particles2DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.particles2d.Particles2D";

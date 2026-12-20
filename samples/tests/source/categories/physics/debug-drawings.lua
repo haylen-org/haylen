@@ -1,4 +1,4 @@
--- Debug drawings: crates drawn as sprites fall on the ground next to a barrel that swings from a wooden post and a pair of coins on a spring, while the drawings of "haylen.debug" switch on and off. The test opens with the drawing "physics", which outlines every body, shape, joint and contact of the world, and the drawer of the test, which marks the center of every body, switched on. The drawing "bounds" outlines every sprite with the path of its texture, all over the canvas they belong to, and the full statistics show the debug overlay with the scenes of the stack and a checkbox for every drawing.
+-- Debug drawings: crates drawn as sprites fall on the ground next to a barrel that swings from a wooden post and a pair of coins on a spring, while the drawings of "haylen.debug" switch on and off. The test opens with the drawing "physics2d", which outlines every body, shape, joint and contact of the world, and the drawer of the test, which marks the center of every body, switched on. The drawing "bounds2d" outlines every sprite with the path of its texture, all over the canvas they belong to, and the full statistics show the debug overlay with the scenes of the stack and a checkbox for every drawing.
 local assets = require('haylen.assets')
 local debugging = require('haylen.debug')
 local graphics2d = require('haylen.graphics2d')
@@ -24,9 +24,9 @@ DebugDrawings.pivot = {520, -300}
 -- The barrel hangs from the arm of a wooden post that stands on the ground at this place.
 DebugDrawings.post = 770
 DebugDrawings.modes = {{id = 'off', text = 'Off'}, {id = 'compact', text = 'Compact'}, {id = 'full', text = 'Full'}}
-DebugDrawings.names = {physics = 'the physics shapes', bounds = 'the sprite bounds', centers = 'the centers'}
+DebugDrawings.names = {physics2d = 'the physics shapes', bounds2d = 'the sprite bounds', centers = 'the centers'}
 DebugDrawings.code = [[
-debugging.setDrawing('physics', true)  -- Or press F4, or list it in "debug.drawings" of "haylen.json".
+debugging.setDrawing('physics2d', true)  -- Or press F4, or list it in "debug.drawings" of "haylen.json".
 debugging.addDrawer('centers', function(kind) graphics2d.drawCircle(x, y, 6, '#FFFF4080') end, {owner = self})
 debugging.setStatsMode('full')  -- The overlay lists the scenes and the drawings.]]
 
@@ -45,14 +45,14 @@ function DebugDrawings:enter()
             graphics2d.drawCircle(body.x, body.y, 6, '#FFFF4080', {layer = 30})
         end
     end, {owner = self})
-    debugging.setDrawing('physics', true)
+    debugging.setDrawing('physics2d', true)
     debugging.setDrawing(DebugDrawings.drawer, true)
     self:frame{
         code = DebugDrawings.code,
         hint = 'Drag any body. F4 switches every drawing on desktops, and F3 cycles the statistics.',
         controls = {
-            ui.checkbox{id = 'physics', text = 'Physics shapes', checked = true, onChange = function(event) debugging.setDrawing('physics', event.checked) end},
-            ui.checkbox{id = 'bounds', text = 'Sprite bounds', checked = debugging.drawing('bounds'), onChange = function(event) debugging.setDrawing('bounds', event.checked) end},
+            ui.checkbox{id = 'physics', text = 'Physics shapes', checked = true, onChange = function(event) debugging.setDrawing('physics2d', event.checked) end},
+            ui.checkbox{id = 'bounds', text = 'Sprite bounds', checked = debugging.drawing('bounds2d'), onChange = function(event) debugging.setDrawing('bounds2d', event.checked) end},
             ui.checkbox{id = 'centers', text = 'Centers, drawn by the test', checked = true, onChange = function(event) debugging.setDrawing(DebugDrawings.drawer, event.checked) end},
             ui.formField{label = 'Statistics', ui.segmentedControl{id = 'stats', items = DebugDrawings.modes, selected = self.mode, onChange = function(event) debugging.setStatsMode(event.value) end}},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
@@ -115,7 +115,7 @@ end
 -- Checks the names of the drawings and that switching one on and off reads back.
 function DebugDrawings:check()
     local names = '"' .. table.concat(debugging.drawingNames(), '", "') .. '"'
-    local listed = names:find('physics', 1, true) and names:find('bounds', 1, true) and names:find(DebugDrawings.drawer, 1, true)
+    local listed = names:find('physics2d', 1, true) and names:find('bounds2d', 1, true) and names:find(DebugDrawings.drawer, 1, true)
     self.results:set('names', listed and 'pass' or 'fail', 'Drawing names', string.format('The engine and the test name the drawings %s.', names))
     local before = debugging.drawing(DebugDrawings.drawer)
     debugging.setDrawing(DebugDrawings.drawer, true)

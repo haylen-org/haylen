@@ -87,7 +87,7 @@ A large map loads in the background with `assets.loadAsync`, which parses the ma
 ```json
 {
     "groups": {
-        "menu": [{"path": "maps/island.tmj", "options": {"filter": "linear"}}, {"path": "world/props.json", "type": "atlas", "options": {"filter": "linear"}}]
+        "menu": [{"path": "maps/island.tmj", "options": {"filter": "linear"}}, {"path": "world/props.json", "type": "spriteAtlas2d", "options": {"filter": "linear"}}]
     }
 }
 ```

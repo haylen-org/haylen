@@ -18,10 +18,10 @@ class World;
 
 namespace haylen::plugins {
 
-// Keeps the Box2D worlds of the app and draws the bodies, shapes, joints and contacts of every live world for the `physics` debug drawing.
+// Keeps the Box2D worlds of the app and draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing.
 class Physics2DPlugin final : public core::Plugin {
   public:
-    static constexpr std::string_view kDrawing = "physics";
+    static constexpr std::string_view kDrawing = "physics2d";
 
     // A world that the debug drawing shows until it is destroyed, gone or its link ends, which the owner of the world ends when it ends, so the world of a scene that unloaded or a world that `destroy` ended never draws again, even before the collector frees it. A blocked world skips the drawing.
     class TrackedWorld final : public core::Connection::Link {

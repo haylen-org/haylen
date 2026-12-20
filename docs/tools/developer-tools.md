@@ -39,7 +39,7 @@ The section `debug` of `haylen.json` also starts an app with tools on, such as t
 {
     "name": "Crowd Test",
     "identifier": "com.example.crowdtest",
-    "debug": {"stats": "compact", "statsItems": ["frameRate", "drawCalls", "counters"], "drawings": ["physics"]}
+    "debug": {"stats": "compact", "statsItems": ["frameRate", "drawCalls", "counters"], "drawings": ["physics2d"]}
 }
 ```
 
@@ -113,7 +113,7 @@ end, {help = 'Records a trace of the next frames.', args = {'integer'}})
 
 ## Debug drawings
 
-A debug drawing draws over the canvases of the app what it does not show, in the coordinates of each canvas and above everything else. The engine has two drawings. The drawing `physics` draws the bodies, shapes, joints and contacts of every physics world, colored by their state, which shows at once a collider that does not match its sprite or a body that never sleeps. The drawing `bounds` outlines every sprite with the path of its texture and every block of text, which finds a sprite drawn off screen or a text box larger than its words.
+A debug drawing draws over the canvases of the app what it does not show, in the coordinates of each canvas and above everything else. The engine has two drawings. The drawing `physics2d` draws the bodies, shapes, joints and contacts of every 2D physics world, colored by their state, which shows at once a collider that does not match its sprite or a body that never sleeps. The drawing `bounds2d` outlines every sprite with the path of its texture and every block of text, which finds a sprite drawn off screen or a text box larger than its words.
 
 An app adds drawings of its own with [`debug.addDrawer`](../lua-api/debug.md#debugadddrawername-fn-options), such as the path an enemy follows, the cells of a grid or the range of a tower. The drawer draws with the functions of `haylen.graphics2d` and runs only while its drawing is on, so it costs nothing otherwise.
 

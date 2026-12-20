@@ -49,7 +49,7 @@ function Dijkstra:enter()
     self.random = m.random(59)
     self.board = Board(kColumns, kRows, kCell, 0, -30)
     self.art = Art()
-    self.slime = assets.load('sprites/atlases/slime.json', 'atlas', {filter = 'linear'})
+    self.slime = assets.load('sprites/atlases/slime.json', 'spriteAtlas2d', {filter = 'linear'})
     self.bunny = assets.texture('sprites/images/bunny.png', {filter = 'linear'})
     local ramp = graphics.newImage(256, 4)
     local stops = {}

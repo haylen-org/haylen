@@ -20,7 +20,7 @@ void Nodes2DPlugin::define(core::PluginDefinition& definition) {
 void Nodes2DPlugin::start(core::Engine& engine) {
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<nodes2d::Prefab>, std::shared_ptr<nodes2d::Prefab>, nodes2d::Prefab>({
-        .name = "prefab",
+        .name = "prefab2d",
         .extensions = {".prefab"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) {

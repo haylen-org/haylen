@@ -34,12 +34,13 @@ class StatsDisplay final {
         Geometry,
         Memory,
         Counters,
-        Physics,
-        Particles,
+        Physics2D,
+        Physics3D,
+        Particles2D,
         Audio,
     };
 
-    static constexpr std::size_t kItemCount = 8;
+    static constexpr std::size_t kItemCount = 9;
 
     [[nodiscard]] static std::vector<Item> getDefaultItems();
 
@@ -65,7 +66,7 @@ class StatsDisplay final {
     void format(core::Engine& engine, const Counters& rendering);
     [[nodiscard]] static std::uint64_t countAlive(std::string_view counter);
 
-    std::array<bool, kItemCount> showing{true, true, true, false, false, false, false, false};
+    std::array<bool, kItemCount> showing{true, true, true, false, false, false, false, false, false};
     std::array<std::string, kItemCount> lines;
     std::size_t lineCount = 0;
     std::uint64_t drawnFrame = 0;
@@ -82,7 +83,7 @@ template <> struct EnumNames<haylen::debug::StatsDisplay::Mode> : EnumTable<hayl
 };
 
 template <> struct EnumNames<haylen::debug::StatsDisplay::Item> : EnumTable<haylen::debug::StatsDisplay::Item> {
-    static constexpr std::array<Entry, 8> kNames{{{"frameRate", Value::FrameRate}, {"drawCalls", Value::DrawCalls}, {"geometry", Value::Geometry}, {"memory", Value::Memory}, {"counters", Value::Counters}, {"physics", Value::Physics}, {"particles", Value::Particles}, {"audio", Value::Audio}}};
+    static constexpr std::array<Entry, 9> kNames{{{"frameRate", Value::FrameRate}, {"drawCalls", Value::DrawCalls}, {"geometry", Value::Geometry}, {"memory", Value::Memory}, {"counters", Value::Counters}, {"physics2d", Value::Physics2D}, {"physics3d", Value::Physics3D}, {"particles2d", Value::Particles2D}, {"audio", Value::Audio}}};
 };
 
 } // namespace haylen::core

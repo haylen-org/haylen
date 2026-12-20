@@ -1,4 +1,4 @@
--- Image shapes: `assets.load` with the type `imageShape` reads the visible pixels of a sprite, and emitters of the `image` shape spawn on them, scaled to `shapeSize`, so sparkles run over the hero and, with `colorFromImage`, the hero breaks apart into pieces in the colors of its own pixels.
+-- Image shapes: `assets.load` with the type `imageShape2d` reads the visible pixels of a sprite, and emitters of the `image` shape spawn on them, scaled to `shapeSize`, so sparkles run over the hero and, with `colorFromImage`, the hero breaks apart into pieces in the colors of its own pixels.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -10,7 +10,7 @@ local ParticleTest = require('categories.particles.particle-test')
 local ImageShapes = haylen.class('ImageShapes', ParticleTest)
 
 ImageShapes.code = [[
-local shape = assets.load('sprites/images/hero.png', 'imageShape', {alphaThreshold = 0.5})
+local shape = assets.load('sprites/images/hero.png', 'imageShape2d', {alphaThreshold = 0.5})
 local sparkles = particles2d.newEmitter({texture = sparkle, shape = 'image', shapeImage = shape})
 sparkles:configure({shapeSize = {384, 384}, blend = 'additive'})
 local pieces = particles2d.newEmitter({texture = pixel, shape = 'image', shapeImage = shape})
@@ -28,7 +28,7 @@ function ImageShapes:init(entry)
     ImageShapes.super.init(self, entry)
     self.pieceCount = 1600
     self.ownColors = true
-    self.shape = assets.load(ImageShapes.path, 'imageShape', {alphaThreshold = 0.5})
+    self.shape = assets.load(ImageShapes.path, 'imageShape2d', {alphaThreshold = 0.5})
     self.hero = assets.texture(ImageShapes.path)
     self.style = {width = ImageShapes.size, height = ImageShapes.size, layer = 1}
     self.shown = true

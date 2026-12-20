@@ -19,10 +19,10 @@ Atlases.ink = '#FFE8EAF2'
 Atlases.frameLine = '#FF6C7FC8'
 
 Atlases.code = [[
-local gems = assets.load('sprites/atlases/gems.json', 'atlas')
+local gems = assets.load('sprites/atlases/gems.json', 'spriteAtlas2d')
 gems:apply(sprite, 'gem-red.png')  -- A trimmed frame keeps the center of its whole frame.
 local coin = gems:animationFromFrames(coinFrames, {framesPerSecond = 10})
-animator:add('hop', assets.load('sprites/atlases/slime.json', 'atlas'):animation('hop'))
+animator:add('hop', assets.load('sprites/atlases/slime.json', 'spriteAtlas2d'):animation('hop'))
 graphics2d.drawNineSlice(slime:slice('bubble'), {x, y, 270, 120}, '#FFFFFFFF', {borderScale = 1.4})
 local run = animation2d.fromGrid(walker, {frameWidth = 256, frameHeight = 256, cells = runCells})]]
 

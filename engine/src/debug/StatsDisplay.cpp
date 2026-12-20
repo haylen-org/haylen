@@ -84,11 +84,14 @@ void StatsDisplay::format(core::Engine& engine, const Counters& rendering) {
         case Item::Counters:
             std::format_to(out, "Scenes {}, tweens {}, timers {}", engine.getService<core::SceneManager>().size(), engine.getService<core::TweenManager>().size(), engine.getService<core::TimerScheduler>().size());
             break;
-        case Item::Physics:
-            std::format_to(out, "Bodies {}, contacts {}", countAlive("PhysicsBody2D") + countAlive("PhysicsBody3D"), countAlive("PhysicsContact2D"));
+        case Item::Physics2D:
+            std::format_to(out, "Bodies 2D {}, contacts 2D {}", countAlive("PhysicsBody2D"), countAlive("PhysicsContact2D"));
             break;
-        case Item::Particles:
-            std::format_to(out, "Particles {}", countAlive("Particle"));
+        case Item::Physics3D:
+            std::format_to(out, "Bodies 3D {}", countAlive("PhysicsBody3D"));
+            break;
+        case Item::Particles2D:
+            std::format_to(out, "Particles 2D {}", countAlive("Particle"));
             break;
         case Item::Audio:
             std::format_to(out, "Voices {}", engine.getAudio().getVoiceCount());

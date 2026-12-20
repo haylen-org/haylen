@@ -225,7 +225,7 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
     lua_setfield(L, -2, "memory");
 
     const haylen::debug::Stats::Counts& counts = snapshot.counts;
-    lua_createtable(L, 0, 10);
+    lua_createtable(L, 0, 11);
     lua::Stack::push(L, counts.scenes);
     lua_setfield(L, -2, "scenes");
     lua::Stack::push(L, counts.tweens);
@@ -240,12 +240,14 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
     lua_setfield(L, -2, "assetsPending");
     lua::Stack::push(L, counts.sockets);
     lua_setfield(L, -2, "sockets");
-    lua::Stack::push(L, counts.bodies);
-    lua_setfield(L, -2, "bodies");
-    lua::Stack::push(L, counts.contacts);
-    lua_setfield(L, -2, "contacts");
-    lua::Stack::push(L, counts.particles);
-    lua_setfield(L, -2, "particles");
+    lua::Stack::push(L, counts.bodies2d);
+    lua_setfield(L, -2, "bodies2d");
+    lua::Stack::push(L, counts.bodies3d);
+    lua_setfield(L, -2, "bodies3d");
+    lua::Stack::push(L, counts.contacts2d);
+    lua_setfield(L, -2, "contacts2d");
+    lua::Stack::push(L, counts.particles2d);
+    lua_setfield(L, -2, "particles2d");
     lua_setfield(L, -2, "counts");
 
     const haylen::ui::LayoutStats& layout = snapshot.layout;

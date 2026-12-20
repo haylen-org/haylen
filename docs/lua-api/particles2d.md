@@ -45,7 +45,7 @@ The function `particles2d.newEmitter`, its overrides table and `emitter:configur
 | `shapeArc` | range | `{0, 6.2832}` | The start and end angle of the `arc` shape. |
 | `shapePoints` | table | none | A list of `Vec2` points. The `polygon` shape spawns inside them and the `polyline` shape along them. The method `emitter:setShapePoints` replaces them. |
 | `shapeThickness` | number | `0` | Spreads the outline shapes `ring`, `arc`, `rectangleEdge` and `polyline` across this width. |
-| `shapeImage` | ImageShape | none | The visible pixels of an image for the `image` shape, from `assets.load(path, 'imageShape', options)`. |
+| `shapeImage` | ImageShape | none | The visible pixels of an image for the `image` shape, from `assets.load(path, 'imageShape2d', options)`. |
 | `colorFromImage` | boolean | `false` | Tints every particle of the `image` shape with the color of its pixel. |
 | `localSpace` | boolean | `false` | Keeps live particles relative to the emitter, so they move with it. |
 
@@ -231,7 +231,7 @@ scene.push({
 
 ## Effect files
 
-A `.particles` file is a JSON object with the [emitter options](#emitter-options). Load it with [`haylen.assets`](assets.md), which maps the extension to the `particles` asset type and returns a [`ParticleEffect`](#particleeffect). The file names the `filter` and `wrap` of its textures, `'nearest'` and `'clamp'` by default. The optional third argument of `assets.load` and `assets.loadAsync` replaces the keys it names, as in `assets.load('effects/sparks.particles', nil, {filter = 'nearest'})`. The textures share the texture cache with `assets.texture`.
+A `.particles` file is a JSON object with the [emitter options](#emitter-options). Load it with [`haylen.assets`](assets.md), which maps the extension to the `particles2d` asset type and returns a [`ParticleEffect`](#particleeffect). The file names the `filter` and `wrap` of its textures, `'nearest'` and `'clamp'` by default. The optional third argument of `assets.load` and `assets.loadAsync` replaces the keys it names, as in `assets.load('effects/sparks.particles', nil, {filter = 'nearest'})`. The textures share the texture cache with `assets.texture`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -799,7 +799,7 @@ scene.push({
 
 ## ImageShape
 
-An `ImageShape` holds the visible pixels of an image, which the `image` shape spawns on. Load it from an image file with `assets.load(path, 'imageShape', options)`, or decode it on a worker thread with `assets.loadAsync`. Two values compare equal with `==` when they are the same shape. The table `options` takes:
+An `ImageShape` holds the visible pixels of an image, which the `image` shape spawns on. Load it from an image file with `assets.load(path, 'imageShape2d', options)`, or decode it on a worker thread with `assets.loadAsync`. Two values compare equal with `==` when they are the same shape. The table `options` takes:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -820,7 +820,7 @@ local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local particles2d = require('haylen.particles2d')
 
-local hero = assets.load('sprites/hero.png', 'imageShape', {source = {0, 0, 64, 64}})
+local hero = assets.load('sprites/hero.png', 'imageShape2d', {source = {0, 0, 64, 64}})
 print(hero.count, hero.width, hero.height)
 local dissolve = particles2d.newEmitter({
     texture = graphics.whiteTexture(), rate = 0, lifetime = {0.5, 1}, speed = {20, 80}, spread = 0.6, gravity = {0, -200},

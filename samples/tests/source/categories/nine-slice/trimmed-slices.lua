@@ -12,12 +12,12 @@ TrimmedSlices.preview = 2
 -- The panels draw their borders larger than the 19 pixels of the small frame, so they keep its proportions at their size.
 TrimmedSlices.borderScale = 2.5
 TrimmedSlices.code = [[
-local atlas = assets.load('nine-slice/cards.json', 'atlas')
+local atlas = assets.load('nine-slice/cards.json', 'spriteAtlas2d')
 local slice = atlas:slice('card')  -- Bounds 16, 16, 96 by 96 on a frame trimmed by 16 on every side.
 local frame = atlas:frame('card')  -- The pixels the slice must read: frame.source.]]
 
 function TrimmedSlices:enter()
-    self.atlas = assets.load('nine-slice/cards.json', 'atlas', {filter = 'linear'})
+    self.atlas = assets.load('nine-slice/cards.json', 'spriteAtlas2d', {filter = 'linear'})
     self.fromAtlas = self.atlas:slice('card')
     self.frameOfCard = self.atlas:frame('card')
     local source = self.frameOfCard.source

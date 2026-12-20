@@ -35,7 +35,7 @@ function CompositionTest:enter()
     local function onHit(entity, taken)
         self.labels:spawn(entity.x, entity.y - entity.lift - entity:height() - 40, taken > 0 and ('-' .. math.floor(taken + 0.5)) or 'Down', taken > 0 and 'damage' or 'miss')
     end
-    local gems = assets.load('sprites/atlases/gems.json', 'atlas', {filter = 'linear'})
+    local gems = assets.load('sprites/atlases/gems.json', 'spriteAtlas2d', {filter = 'linear'})
     self.orbs = picture('bullets')
     self.meadow = assets.texture('tiled/tiles/terrain.png', {filter = 'linear', mipmaps = true})
 

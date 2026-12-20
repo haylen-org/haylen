@@ -105,8 +105,8 @@ These options start the values of [`haylen.lifecycle()`](../lua-api/haylen.md#ha
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `debug.stats` | string | `"off"` | The debug statistics that the app starts with: `"off"`, `"compact"` for a line of each compact item in a corner, or `"full"` for the debug overlay, as [`haylen.debug`](../lua-api/debug.md) describes. |
-| `debug.statsItems` | list of strings | `["frameRate", "drawCalls", "geometry"]` | The [items](../lua-api/debug.md#compact-items) that the compact statistics show: `"frameRate"`, `"drawCalls"`, `"geometry"`, `"memory"`, `"counters"`, `"physics"`, `"particles"` and `"audio"`. |
-| `debug.drawings` | list of strings | `[]` | The [debug drawings](../lua-api/debug.md#drawings) that the app starts with, such as `["physics", "bounds"]`. |
+| `debug.statsItems` | list of strings | `["frameRate", "drawCalls", "geometry"]` | The [items](../lua-api/debug.md#compact-items) that the compact statistics show: `"frameRate"`, `"drawCalls"`, `"geometry"`, `"memory"`, `"counters"`, `"physics2d"`, `"physics3d"`, `"particles2d"` and `"audio"`. |
+| `debug.drawings` | list of strings | `[]` | The [debug drawings](../lua-api/debug.md#drawings) that the app starts with, such as `["physics2d", "bounds2d"]`. |
 | `debug.objectEvents` | boolean | `false` | Publishes `objectCreated` and `objectDestroyed` for every counted object, as [`haylen.debug`](../lua-api/debug.md#object-counts-and-events) describes. |
 | `debug.console` | boolean | `false` | Turns the [developer console](../lua-api/debug.md#console) on outside development runs, so it runs the lines of the web page and the [inspector](../lua-api/debug.md#inspector) opens. Development runs always have it. |
 | `debug.safeArea` | string, number or array | Absent | A safe area to simulate instead of the one of the device: a device name such as `"iphoneDynamicIsland"`, or insets in window points, one number for every side, two for the top and bottom and the sides, or four for the top, right, bottom and left, as [`viewport.setSafeAreaSimulation`](../lua-api/viewport.md#viewportsetsafeareasimulationvalue) describes. |
@@ -212,7 +212,7 @@ The engine checks `haylen.json` before any Lua runs. A package whose `haylen.jso
 | `The "ui.scaleMode" value "<value>" in "haylen.json" is unknown. It is "design" or "physical".` | The scale mode has another value. |
 | `The "ui.scale" value in "haylen.json" must be from 0.25 to 4.` | The scale of the interface is out of its range. |
 | `The "debug.stats" value "<value>" in "haylen.json" is unknown. It is "off", "compact" or "full".` | The debug statistics have another value. |
-| `The "debug.statsItems" item "<item>" in "haylen.json" is unknown. It is "frameRate", "drawCalls", "geometry", "memory", "counters", "physics", "particles" or "audio".` | An item of the compact statistics is unknown. |
+| `The "debug.statsItems" item "<item>" in "haylen.json" is unknown. It is "frameRate", "drawCalls", "geometry", "memory", "counters", "physics2d", "physics3d", "particles2d" or "audio".` | An item of the compact statistics is unknown. |
 | `The "debug.drawings" list in "haylen.json" has an empty drawing name.` | A debug drawing has an empty name. |
 | `The "debug.safeArea" in "haylen.json" is invalid. <reason>` | The simulated safe area is wrong, for the reason that follows. |
 | `The "debug.fold" in "haylen.json" is invalid. <reason>` | The simulated fold is wrong, for the reason that follows. |

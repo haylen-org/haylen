@@ -43,10 +43,10 @@ TEST(Animation2DLuaTest, AnimatesSpritesFromLua) {
     EXPECT_EQ(fixture.lua("local a = animator:animation('slash') return a.frameCount .. ' ' .. a.loop .. ' ' .. string.format('%.2f %.2f', run.cycleDuration, animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16, loop = 'pingPong'}).cycleDuration)"), "2 once 0.80 1.40");
     EXPECT_NE(fixture.lua("animator:animation('fly')").find("The animation \"fly\" does not exist in this animator."), std::string::npos);
 
-    fixture.runLua("atlas = assets.load('ui/hero.json', 'atlas')");
+    fixture.runLua("atlas = assets.load('ui/hero.json', 'spriteAtlas2d')");
     EXPECT_EQ(fixture.lua("return #atlas:frameNames() .. ' ' .. table.concat(atlas:animationNames(), ',') .. ' ' .. table.concat(atlas:sliceNames(), ',')"), "4 back,bounce,hit,walk panel");
     EXPECT_EQ(fixture.lua("return atlas:animation('walk').frameCount .. ' ' .. atlas:source('hero 1').x .. ' ' .. tostring(atlas.texture == assets.texture('ui/hero.png'))"), "3 8.0 true");
-    EXPECT_EQ(fixture.lua("return tostring(atlas == assets.load('ui/hero.json', 'atlas')) .. ' ' .. tostring(atlas == assets.load('ui/hero.json', 'atlas', {filter = 'linear'})) .. ' ' .. tostring(atlas == atlas.texture)"), "true false false");
+    EXPECT_EQ(fixture.lua("return tostring(atlas == assets.load('ui/hero.json', 'spriteAtlas2d')) .. ' ' .. tostring(atlas == assets.load('ui/hero.json', 'spriteAtlas2d', {filter = 'linear'})) .. ' ' .. tostring(atlas == atlas.texture)"), "true false false");
     EXPECT_EQ(fixture.lua("local s = graphics2d.newSprite(atlas.texture) atlas:apply(s, 'hero 0') return s.width .. ' ' .. s.pivotX"), "8.0 0.5");
     EXPECT_EQ(fixture.lua("return atlas:animationFromFrames({'hero 1', 'hero 2'}, {framesPerSecond = 2, loop = 'pingPong'}).duration"), "1.0");
     EXPECT_EQ(fixture.lua("return type(atlas:slice('panel'))"), "userdata");
