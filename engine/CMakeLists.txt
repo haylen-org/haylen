@@ -879,6 +879,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/buttons/ImageButton.cpp
   src/ui/components/buttons/MenuButton.cpp
   src/ui/components/ChoiceItem.cpp
+  src/ui/components/charts/Chart.cpp
   src/ui/components/DragAndDrop.cpp
   src/ui/components/choices/Checkbox.cpp
   src/ui/components/choices/Combo.cpp
@@ -887,6 +888,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/choices/Toggle.cpp
   src/ui/components/collections/CellTemplate.cpp
   src/ui/components/collections/CellTypes.cpp
+  src/ui/components/collections/DataGrid.cpp
+  src/ui/components/collections/GridCollection.cpp
+  src/ui/components/collections/GridColumns.cpp
   src/ui/components/collections/GridLayout.cpp
   src/ui/components/collections/LinearLayout.cpp
   src/ui/components/collections/List.cpp
@@ -895,6 +899,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/collections/SlotGrid.cpp
   src/ui/components/collections/Table.cpp
   src/ui/components/collections/Tree.cpp
+  src/ui/components/collections/TreeTable.cpp
   src/ui/components/containers/Accordion.cpp
   src/ui/components/containers/Carousel.cpp
   src/ui/components/containers/Divider.cpp

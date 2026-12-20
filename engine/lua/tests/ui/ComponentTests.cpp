@@ -376,6 +376,15 @@ TEST_F(ComponentTest, RefusesTableRowsWithMoreCellsThanColumns) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// A chart takes its series from a Lua table and reads them back as the app gave them.
+TEST_F(ComponentTest, TakesTheSeriesOfAChartFromLua) {
+    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.chart{id = 'sales', height = 200, text = 'Sales by month', series = {{id = 'units', type = 'bar', values = {3, 5, 2}}, {id = 'goal', values = {4, 4, 4}, color = '#FF2E7D32'}}}}, {placement = 'screen'})");
+    frames(2);
+    EXPECT_EQ(getLuaFixture().lua("local series = gui:get('sales').series return #series .. ' ' .. series[1].type .. ' ' .. tostring(series[1].values[2] == 5) .. ' ' .. series[2].type .. ' ' .. type(series[2].color)"), "2 bar true line string");
+    EXPECT_NE(getLuaFixture().lua("gui:set('sales', {series = {{id = 'units', values = {'many'}}}})").find("The property \"series\" of a \"chart\" gives the series \"units\" a value that is not a number from -1e30 to 1e30."), std::string::npos);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 // Typing reports only numbers inside the range, and the end of the editing brings any other number into it. Text that is not a finite number changes nothing. The value shows centered, so a click on the field lands inside it and End moves the caret past it.
 TEST_F(ComponentTest, CommitsTypedNumbersInsideTheRange) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "numberField", "id": "count", "value": 20, "min": 10, "max": 100}]})");

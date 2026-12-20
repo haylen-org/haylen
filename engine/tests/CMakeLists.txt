@@ -358,10 +358,12 @@ set(HAYLEN_TEST_SOURCES
   tweens/TweensTests.cpp
   ui/AnchoredLayoutTests.cpp
   ui/BackendTests.cpp
+  ui/ChartTests.cpp
   ui/CollectionDiffTests.cpp
   ui/CollectionTests.cpp
   ui/ComponentAssetTests.cpp
   ui/ConstraintsTests.cpp
+  ui/DataGridTests.cpp
   ui/DirectionalInsetsTests.cpp
   ui/DisplayListTests.cpp
   ui/editing/TextEditingTests.cpp
@@ -402,6 +404,7 @@ set(HAYLEN_TEST_SOURCES
   ui/style/StyleKeyTests.cpp
   ui/style/ThemeTokenTests.cpp
   ui/ThemeTests.cpp
+  ui/TreeTableTests.cpp
   ui/UiRedrawTests.cpp
   ui/WheelTests.cpp
   viewport/ViewportTests.cpp

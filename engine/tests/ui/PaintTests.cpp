@@ -14,7 +14,9 @@
 #include <imgui_internal.h>
 
 #include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
@@ -24,6 +26,7 @@
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
@@ -203,6 +206,20 @@ TEST_F(PaintTest, ScalesANodeEveryFrameWithoutRecordingOrAllocating) {
 }
 
 // The line under the header of a table lies inside the header, so the highlight of a selected first row, which paints under the content, shows whole and the line never cuts into it.
+TEST_F(PaintTest, RecordsAPolylineOnlyWithTwoPointsAWidthAndAColor) {
+    DrawList list;
+    Painter painter(list);
+    const std::vector<math::Vec2> one{{0.0F, 0.0F}};
+    const std::vector<math::Vec2> two{{0.0F, 0.0F}, {10.0F, 10.0F}};
+    painter.drawPolyline(one, {});
+    painter.drawPolyline(two, {.width = 0.0F});
+    painter.drawPolyline(two, {.color = math::Color::transparent()});
+    EXPECT_TRUE(list.empty());
+
+    painter.drawPolyline(two, {.width = 2.0F});
+    EXPECT_EQ(list.size(), 1U);
+}
+
 TEST_F(PaintTest, KeepsTheHeaderLineOfATableOutOfItsRows) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [

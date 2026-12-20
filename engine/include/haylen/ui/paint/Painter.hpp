@@ -12,6 +12,7 @@
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Stroke.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
@@ -38,6 +39,14 @@ class Painter final {
         math::Color color = math::Color::black();
     };
 
+    // How a line through points draws: its width and color, how its segments join and how its ends cap.
+    struct Line {
+        float width = 1.0F;
+        math::Color color = math::Color::white();
+        graphics2d::Stroke::Join join = graphics2d::Stroke::Join::Round;
+        graphics2d::Stroke::Cap cap = graphics2d::Stroke::Cap::Round;
+    };
+
     // How a clip meets the clips around it: inside them, or in their place, such as a shadow or a focus ring that reaches past the area of the window it draws in.
     enum class ClipMode : std::uint8_t {
         Intersect,
@@ -61,6 +70,9 @@ class Painter final {
 
     // Draws a filled polygon through the points in order, such as the arrow that points from a GUI toward what it names.
     void drawPolygon(std::span<const math::Vec2> points, math::Color color);
+
+    // Draws one line through the points in order as one stroke of the renderer, so its segments meet at joins instead of overlapping and a translucent line shows no seam where they meet, such as the line of a chart. Fewer than two points draw nothing.
+    void drawPolyline(std::span<const math::Vec2> points, const Line& line);
 
     // Draws a box with its background, border, corners, shadows and outline through the box program of the renderer.
     void drawBox(const math::Rect& rect, const graphics2d::Box2D& box);

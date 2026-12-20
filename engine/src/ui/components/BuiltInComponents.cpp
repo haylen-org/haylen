@@ -6,15 +6,18 @@
 #include "ui/components/buttons/Chip.hpp"
 #include "ui/components/buttons/ImageButton.hpp"
 #include "ui/components/buttons/MenuButton.hpp"
+#include "ui/components/charts/Chart.hpp"
 #include "ui/components/choices/Checkbox.hpp"
 #include "ui/components/choices/Combo.hpp"
 #include "ui/components/choices/RadioGroup.hpp"
 #include "ui/components/choices/SegmentedControl.hpp"
 #include "ui/components/choices/Toggle.hpp"
+#include "ui/components/collections/DataGrid.hpp"
 #include "ui/components/collections/List.hpp"
 #include "ui/components/collections/SlotGrid.hpp"
 #include "ui/components/collections/Table.hpp"
 #include "ui/components/collections/Tree.hpp"
+#include "ui/components/collections/TreeTable.hpp"
 #include "ui/components/containers/Accordion.hpp"
 #include "ui/components/containers/Card.hpp"
 #include "ui/components/containers/Carousel.hpp"
@@ -122,6 +125,9 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<Table>("table");
     registry.add<SlotGrid>("slotGrid");
     registry.add<Collection>("collection");
+    registry.add<DataGrid>("dataGrid");
+    registry.add<TreeTable>("treeTable");
+    registry.add<Chart>("chart");
     registry.add<SettingsForm>("settingsForm");
     registry.add<SettingsRow>("settingsRow");
     registry.add<SettingsActions>("settingsActions");

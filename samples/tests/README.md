@@ -967,6 +967,7 @@ Every component of "haylen.ui" with its themes, focus navigation, tweens, text e
 | `GUI-042` | Layout motion | A list whose items fade in as they come, fade out as they leave and slide to their new places with one layout for each change, and a grid of photos that grow into their detail through a shared element. |  |
 | `GUI-043` | Effects | A photo card whose filter functions follow sliders, a blurred backdrop and a frosted one over the moving landscape, a list that a gradient mask fades at its ends, a tile for each blend mode, and a plain opacity beside one that fades its card as one image. |  |
 | `GUI-044` | Gestures | The node under the pointer from the hit test of the display list, a panel that lets the pointer through, a list of shelves that scroll sideways inside it, a card whose long press opens a menu, a slider and touch controls that keep their finger while the list scrolls under every other drag, with the last decisions of the gesture arena. |  |
+| `GUI-048` | Data grids and charts | A grid of ten thousand voyages that the app sorts by the column whose title the person presses, a tree table of the stores of the island whose folders open and close, and a chart of the fish caught each day with the line of the goal. |  |
 
 #### Accessibility (ACC)
 

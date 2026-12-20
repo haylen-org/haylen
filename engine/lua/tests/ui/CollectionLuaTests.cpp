@@ -25,10 +25,15 @@ class CollectionLuaTest : public ::testing::Test {
 
     // Clicks the middle of a row of the list, from 1.
     void clickRow(int row, float x = 100.0F) {
+        click(x, 60.0F * static_cast<float>(row) - 30.0F);
+    }
+
+    // Clicks a point of the list, from its top left corner.
+    void click(float x, float y) {
         const std::string top = fixture.lua("return gui:bounds('list').y");
         const std::string left = fixture.lua("return gui:bounds('list').x");
         const haylen::math::Vec2 origin = getEngine().getViewport().getVisibleRect().getMin();
-        const haylen::math::Vec2 point = haylen::math::Vec2{std::stof(left) + x, std::stof(top) + 60.0F * static_cast<float>(row) - 30.0F} - origin;
+        const haylen::math::Vec2 point = haylen::math::Vec2{std::stof(left) + x, std::stof(top) + y} - origin;
         for (const haylen::platform::Event::Type type : {haylen::platform::Event::Type::MouseMove, haylen::platform::Event::Type::MouseDown, haylen::platform::Event::Type::MouseUp}) {
             haylen::platform::Event event;
             event.type = type;
@@ -554,6 +559,57 @@ TEST_F(CollectionLuaTest, StopsTheAppOnAPageOfTheWrongLength) {
     fixture.runLua("ui = require('haylen.ui') pages = ui.mount(ui.collection{id = 'pages', height = 600, types = {entry = {template = ui.label{}}}}):collection('pages')");
     fixture.runLua("pages:setPages({count = 100, pageSize = 10, load = function() return {{id = 'only'}} end})");
     EXPECT_NE(waitForError().find("The page loader of the collection \"pages\" returned 1 items for a page of 10."), std::string::npos);
+}
+
+// A data grid shows the list of the app under its header, which reports the sort that a press on a title asks, so the app orders its list and sets it again.
+TEST_F(CollectionLuaTest, SortsTheListOfADataGridWhenAPressOnATitleAsks) {
+    fixture.runLua("ui = require('haylen.ui') files = {} for i = 1, 1000 do files[i] = {id = 'f' .. i, name = 'File ' .. i, size = i} end");
+    // clang-format off
+    fixture.runLua(R"(
+        local function sortFiles(event)
+            table.sort(files, function(a, b)
+                if event.descending then
+                    return a.size > b.size
+                end
+                return a.size < b.size
+            end)
+            gui:set('list', {sortColumn = event.column, sortDescending = event.descending})
+            list:setItems(files)
+        end
+        gui = ui.mount(ui.column{ui.dataGrid{id = 'list', width = 400, height = 600, prefetch = 0, onSort = sortFiles, columns = {{key = 'name', text = 'Name'}, {key = 'size', text = 'Size', width = 100, align = 'end'}}}}, {placement = 'screen'})
+        list = gui:collection('list')
+        list:setItems(files)
+    )");
+    // clang-format on
+    fixture.frames(3);
+
+    click(350.0F, 12.0F);
+    click(350.0F, 12.0F);
+    EXPECT_EQ(fixture.lua("return list:indexOf('f1000') .. ' ' .. gui:get('list').sortColumn .. ' ' .. tostring(gui:get('list').sortDescending)"), "1 size true");
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
+// A tree table shows the items of its property, so the collection that it is reports where it stands and takes no list of the app.
+TEST_F(CollectionLuaTest, ShowsTheRowsOfATreeTableFromItsProperties) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        gui = ui.mount(ui.column{ui.treeTable{id = 'list', height = 600, expanded = {'docs'}, onToggle = function(event) toggled = event.item .. ' ' .. tostring(event.expanded) end, columns = {{key = 'name', text = 'Name'}, {key = 'size', text = 'Size', width = 100}}, items = {
+            {id = 'docs', name = 'Docs', size = 2, children = {{id = 'a', name = 'Alpha', size = 1}, {id = 'b', name = 'Beta', size = 1}}},
+            {id = 'music', name = 'Music', size = 0},
+        }}}, {placement = 'screen'})
+        list = gui:collection('list')
+    )");
+    // clang-format on
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return list.count .. ' ' .. list:indexOf('music')"), "4 4");
+    EXPECT_NE(fixture.lua("list:setItems({})").find("The \"treeTable\" \"list\" shows the items of its property \"items\", so it takes no list or pages of items."), std::string::npos);
+    EXPECT_NE(fixture.lua("list:insert(1, {{id = 'x'}})").find("The collection \"list\" has no list of items. Give it one with \"setItems\"."), std::string::npos);
+
+    fixture.runLua("gui:set('list', {expanded = {}})");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return list.count .. ' ' .. list:indexOf('music')"), "2 2");
+    EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
 } // namespace haylen::lua::ui

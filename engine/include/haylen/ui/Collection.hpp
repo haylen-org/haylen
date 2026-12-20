@@ -37,7 +37,8 @@ class Scroller;
 class SizeCache;
 
 // Shows any number of items of several types in a list or a grid that scrolls along one axis. It builds a few cells from the templates of its types, binds them to the items in view and reuses them as the player scrolls, so its cost follows the visible items, not the item count. A reorderable collection lets the player drag an item or carry it with accept to another place and reports the move, which the app makes. Its one child, such as an empty state, shows while it has no items. Indices count from zero in C++ and from one in its events.
-class Collection final : public Component {
+// Kinds of plugins and of the engine, such as a data grid, build on a collection by deriving from it: they describe its properties with `describeBehavior` and `describeItems`, give it the types they generate with `setTypes`, and act on the presses and paint the cells through the hooks, while the virtualization, the pools, the selection, the focus, the scrolling and the events stay those of the collection.
+class Collection : public Component {
   public:
     enum class Axis : std::uint8_t {
         Vertical,
@@ -203,6 +204,42 @@ class Collection final : public Component {
 
     static void describe(KindBuilder<Collection>& builder);
 
+    // Describes the events of a collection and the properties of its scrolling, selection, focus, refresh and changes, for a kind that builds on it.
+    template <typename Kind> static void describeBehavior(KindBuilder<Kind>& builder) {
+        const core::TypeDescriptor::Flags inspected{.inspect = true};
+        builder.event<Selected>().event<ItemFocused>().event<Reordered>().event<DragStarted>().event<Refreshed>().event<VisibleChanged>().event<EndReached>().event<StartReached>().event<ScrollEnded>();
+        builder.template property<&Collection::padding>("padding", {.invalidation = Invalidation::kLayout});
+        builder.template property<&Collection::stickToEnd>("stickToEnd", {.flags = inspected});
+        builder.template choice<kSnaps, &Collection::snap>("snap", {.flags = inspected});
+        builder.template property<&Collection::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template property<&Collection::prefetch>("prefetch", {.minimum = 0.0, .maximum = kMaxPrefetch, .flags = inspected});
+        builder.template property<&Collection::poolSize>("poolSize", {.minimum = 0, .maximum = kMaxPool, .flags = inspected});
+        builder.template choice<kSelections, &Collection::selection>("selection", {.invalidation = Invalidation::kPaint, .flags = inspected});
+        builder.template custom<&Collection::readSelected, &Collection::writeSelected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility});
+        builder.template property<&Collection::selectionFollowsFocus>("selectionFollowsFocus", {.flags = inspected});
+        builder.template choice<kScrollAligns, &Collection::focusAlign>("focusAlign", {.flags = inspected});
+        builder.template property<&Collection::rememberFocus>("rememberFocus", {.flags = inspected});
+        builder.template property<&Collection::refreshable>("refreshable", {.flags = inspected});
+        builder.template property<&Collection::refreshing>("refreshing", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template property<&Collection::endThreshold>("endThreshold", {.minimum = 0, .maximum = 10000, .flags = inspected});
+        builder.template property<&Collection::animateChanges>("animateChanges", {.flags = inspected});
+        builder.template property<&Collection::reorderable>("reorderable", {.flags = inspected});
+    }
+
+    // Describes the properties that choose the types of the items and how the collection lays them out, for a kind whose app gives it the types of its items.
+    template <typename Kind> static void describeItems(KindBuilder<Kind>& builder) {
+        const core::TypeDescriptor::Flags inspected{.inspect = true};
+        const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+        builder.template choice<kAxes, &Collection::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template choice<kArrangements, &Collection::arrangement>("layout", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template property<&Collection::lanes>("lanes", {.invalidation = Invalidation::kLayout, .minimum = 1, .maximum = kMaxLanes, .flags = inspected});
+        builder.template property<&Collection::minCellSize>("minCellSize", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 10000.0, .flags = animated});
+        builder.template property<&Collection::cellAspect>("cellAspect", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 100.0, .flags = animated});
+        builder.template property<&Collection::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 10000.0, .flags = {.inspect = true}});
+        builder.template custom<&Collection::readTypeDefinitions, &Collection::writeTypeDefinitions>("types", {.invalidation = Invalidation::kStructure});
+        builder.template property<&Collection::placeholder>("placeholder", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
+    }
+
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
         return 1;
     }
@@ -216,7 +253,7 @@ class Collection final : public Component {
     }
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
 
-    // Shows the items of a source, comparing them by id with the items shown before.
+    // Shows the items of a source, comparing them by id with the items shown before. Throws for a kind that makes the items it shows itself.
     void setSource(std::shared_ptr<CollectionSource> value);
     [[nodiscard]] const std::shared_ptr<CollectionSource>& getSource() const noexcept {
         return source;
@@ -265,6 +302,28 @@ class Collection final : public Component {
     [[nodiscard]] bool hasPreparation() const noexcept override {
         return true;
     }
+
+    // Whether the kind makes the items it shows itself, such as a tree table from its property `items`, so the app gives it no source.
+    [[nodiscard]] virtual bool makesItems() const noexcept {
+        return false;
+    }
+
+    // Shows the items that a kind makes, comparing them by id with the items shown before.
+    void showItems(std::shared_ptr<CollectionSource> value);
+
+    // Gives the collection the types that a kind generates, such as the type of the rows of a data grid from its columns, in the form of the property `types`. They take effect as the next frame prepares the collection, and a type that an item still uses fails as the property does.
+    void setTypes(core::Json definitions);
+
+    // Returns the part of an area where the cells of a vertical collection lie across it, inside the padding and beside the lane of the scroll bar while it shows, such as the part that the header of a data grid lines its columns up with.
+    [[nodiscard]] math::Rect getCellSpan(const Context& context, const math::Rect& area) const;
+
+    // Lets a kind take a press of an interactive cell before the collection selects the item and reports it, such as the press on the arrow of a row of a tree table that opens the row, and returns whether it took the press. The point is where the pointer pressed in UI coordinates, and empty for a press of accept. The collection asks while it draws its cells, so a kind changes its items only once the collection drew.
+    [[nodiscard]] virtual bool takePress(Context&, std::size_t, const math::Rect&, std::optional<math::Vec2>) {
+        return false;
+    }
+
+    // Lets a kind paint over the surface of an interactive cell and under its parts, every frame the cell draws, such as the arrow of a row of a tree table.
+    virtual void paintCell(Painter&, Context&, const CollectionCell&, const math::Rect&) {}
     void compile(const ComponentRegistry& components) override;
     void checkReplacement(const Component& replacement) const override;
     void prepare(Context& context) override;

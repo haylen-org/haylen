@@ -12,6 +12,7 @@
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Stroke.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
@@ -48,6 +49,15 @@ class DrawList final {
     struct Polygon {
         std::vector<math::Vec2> points;
         math::Color color;
+    };
+
+    // A line through the points, whose segments meet at the joins of one stroke and whose edges fade over one pixel, with its points kept in storage that the next recording of the command reuses.
+    struct Polyline {
+        std::vector<math::Vec2> points;
+        float width = 1.0F;
+        math::Color color;
+        graphics2d::Stroke::Join join = graphics2d::Stroke::Join::Round;
+        graphics2d::Stroke::Cap cap = graphics2d::Stroke::Cap::Round;
     };
 
     // A text laid out once, drawn with the top left of its block at the position, with the characters it shows kept for tools that read what the UI drew.
@@ -105,7 +115,7 @@ class DrawList final {
         PaintLayer layer = PaintLayer::Highlight;
     };
 
-    using Command = std::variant<Shape, Glass, Box, Polygon, Text, RichText, NineSlice, Image, PushClip, PopClip, PushFade, PopFade, Children, Layer>;
+    using Command = std::variant<Shape, Glass, Box, Polygon, Polyline, Text, RichText, NineSlice, Image, PushClip, PopClip, PushFade, PopFade, Children, Layer>;
 
     // Forgets the commands and keeps the storage they used.
     void clear() noexcept {

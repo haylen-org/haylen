@@ -70,6 +70,7 @@ class DrawListPlayer final {
         std::vector<DrawnText> texts;
         std::vector<DrawList::Image> images;
         std::vector<DrawList::NineSlice> nineSlices;
+        std::vector<DrawList::Polyline> polylines;
 
         // The clips of the places of the segments and the clips their lists push.
         std::vector<math::Rect> clips;

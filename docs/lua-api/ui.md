@@ -29,7 +29,7 @@ scene.push({
 
 ## Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 63 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 66 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -41,6 +41,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`button`](#uibuttonproperties) | [Buttons](#buttons) | A button that reports `click`, in six looks. |
 | [`card`](#uicardproperties) | [Containers](#containers) | A column on a raised surface with a border. |
 | [`carousel`](#uicarouselproperties) | [Containers](#containers) | Pages shown one at a time that slide sideways. |
+| [`chart`](#uichartproperties) | [Indicators](#indicators) | Lines and bars of series of numbers. |
 | [`checkbox`](#uicheckboxproperties) | [Choices](#choices) | A box with a check mark and a label. |
 | [`chip`](#uichipproperties) | [Buttons](#buttons) | A small rounded tag that toggles, and can be removable. |
 | [`circularProgress`](#uicircularprogressproperties) | [Indicators](#indicators) | A ring that fills, or the cooldown shade over a picture. |
@@ -49,6 +50,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`column`](#uicolumnproperties) | [Containers](#containers) | Children from top to bottom. |
 | [`combo`](#uicomboproperties) | [Choices](#choices) | A field that opens a list of choices. |
 | [`contextMenu`](#uicontextmenuproperties) | [Overlays](#overlays) | A menu that opens over its child on a right click or a long press. |
+| [`dataGrid`](#uidatagridproperties) | [Lists and grids](#lists-and-grids) | Rows of the list of the app under a header of sortable columns, with recycled cells. |
 | [`dialog`](#uidialogproperties) | [Overlays](#overlays) | The card of a dialog with a message and answer buttons. |
 | [`divider`](#uidividerproperties) | [Containers](#containers) | A thin line between parts of a layout. |
 | [`emptyState`](#uiemptystateproperties) | [Text](#text) | A placeholder for a view with nothing to show yet. |
@@ -95,6 +97,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`touchButton`](#uitouchbuttonproperties) | [Touch controls](#touch-controls) | An on-screen button that drives a virtual button of the action map. |
 | [`touchStick`](#uitouchstickproperties) | [Touch controls](#touch-controls) | An on-screen stick that drives a virtual stick of the action map. |
 | [`tree`](#uitreeproperties) | [Lists and grids](#lists-and-grids) | Nested items that open and close. |
+| [`treeTable`](#uitreetableproperties) | [Lists and grids](#lists-and-grids) | Nested items that open and close, in rows of values under a header of columns. |
 | [`window`](#uiwindowproperties) | [Overlays](#overlays) | A floating panel that the player drags by its title bar. |
 
 ## Containers
@@ -1188,6 +1191,55 @@ end
 showCooldown(2.5, 4)
 ```
 
+### ui.chart(properties)
+
+A chart draws series of numbers on a plot, as lines, as bars or both, such as the sales of each month with a line of the goal. Each value of a series takes one slot along the plot, from the side where the UI starts, so a right-to-left UI runs them from the right. Bars of several series stand side by side in each slot, from the baseline of zero, with the corners away from the baseline rounded. Lines draw over the bars as one stroke without seams, through the middle of the slots when the chart has bars, and from one edge of the plot to the other otherwise. A line of one value draws nothing.
+
+The plot reaches from the lowest to the highest value of every series, and always holds zero, so the bars grow from a baseline in view. The properties `minimum` and `maximum` fix either end, and values past an end stop at it. A chart fills the width it gets and is three theme `listRowHeight` tall unless the app sizes it. Its part `plot` is a panel of the `raised` color, rounded by the theme `cellRadius` metric, whose padding keeps the lines and bars off its edges. A chart does not take the focus, and screen readers read it as a picture whose label is its `text`.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `series` | list of series | empty | The series, at most 16. |
+| `minimum` | number | `0`, or the lowest value below it | The value at the bottom of the plot. |
+| `maximum` | number | `0`, or the highest value above it | The value at the top of the plot, which must be greater than `minimum`. |
+| `lineWidth` | number from 0.5 to 32 | `2` | The width of the lines. |
+| `text` | text | none | What the chart shows, which screen readers read. |
+
+A series is a table with these keys.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | string | required | The name of the series, unique in the chart. |
+| `type` | string | `'line'` | The value `'line'` or `'bar'`. |
+| `values` | list of numbers | required | At most 10000 numbers from -1e30 to 1e30. |
+| `color` | color | the palette | The color of the series. Without it, the series take the theme colors `accent`, `success`, `warning`, `danger` and `information` in turn. |
+
+The chart checks its series and keeps what it had when they are wrong:
+
+- A series without an id or a list of values raises `The property "series" of a "chart" must hold objects with an id and a list of values.`.
+- More than 16 series raise `The property "series" of a "chart" holds more than 16 series.`.
+- A repeated id raises `The property "series" of a "chart" uses the series id "<id>" more than once.`.
+- An unknown type raises `The property "series" of a "chart" has a "type" other than "line" or "bar".`.
+- More than 10000 values raise `The property "series" of a "chart" gives the series "<id>" more than 10000 values.`.
+- A value that is not such a number raises `The property "series" of a "chart" gives the series "<id>" a value that is not a number from -1e30 to 1e30.`.
+- A color that does not parse raises `The property "series" of a "chart" gives the series "<id>" a color that is not a color such as "#FF2E7D32".`.
+- An unknown key raises `Unknown key "<key>" in "chart.series".`.
+- A `maximum` that is not greater than `minimum` raises `The property "maximum" of a "chart" must leave "maximum" greater than "minimum".`, or names `minimum` when only it changes.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.chart{id = 'sales', height = 240, text = 'Sales of each month and the goal', series = {
+    {id = 'sold', type = 'bar', values = {120, 180, 90, 210}},
+    {id = 'goal', values = {150, 150, 150, 150}, color = '#FFE0A030'},
+}})
+
+gui:set('sales', {series = {
+    {id = 'sold', type = 'bar', values = {120, 180, 90, 210, 175}},
+    {id = 'goal', values = {150, 150, 150, 150, 160}, color = '#FFE0A030'},
+}})
+```
+
 ### ui.icon(properties)
 
 An icon is a small square picture, such as an item or a resource. A theme color can tint it.
@@ -1250,7 +1302,7 @@ ui.mount(ui.row{
 
 ## Lists and grids
 
-Lists and grids show many entries and let the player pick them. The entries of lists, trees, slot grids and collections take the focus. The kinds `list` and `tree` take [items](#items).
+Lists and grids show many entries and let the player pick them. The entries of lists, trees, slot grids, collections, data grids and tree tables take the focus. The kinds `list` and `tree` take [items](#items).
 
 ### ui.list(properties)
 
@@ -1483,6 +1535,114 @@ end, onClick = function(event)
 end, ui.emptyState{title = 'No quests yet'}})
 
 gui:collection('quests'):setItems({{id = 'q1', name = 'Find the lighthouse'}, {id = 'q2', name = 'Build a raft'}})
+```
+
+### ui.dataGrid(properties)
+
+A data grid shows the rows of a list of the app under a header of columns. It is a [`collection`](#uicollectionproperties) whose one type of rows its columns make, so it binds only the rows in view, and a grid of a hundred thousand rows costs about what a grid of a hundred does. The app gives it its rows through the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns, with `setItems` or `setPages`, and each column shows the field of each item that its `key` names, as text or a number. The one child of the node, such as an `emptyState`, shows under the header while the grid has no rows.
+
+The header is a band above the rows, not an item, so index 1 is the first row in every event and method of the grid. Columns with a `width` keep it, and the other columns share the rest. The titles stand over the cells of their columns, beside the lane of the scroll bar while it shows.
+
+A press on the title of a sortable column reports `sort`, with the `key` of the column as `column` and whether the rows go from the highest value down as `descending`. A press on the title of the column that the rows go by from the lowest value asks for the highest first, and any other press asks for the lowest first. The grid never orders its rows itself. The app orders its list, sets it again and sets `sortColumn` and `sortDescending`, which the header shows with an arrow. A new order keeps the row at the top of the view in place, as every change of the list does, and [`scrollTo(1)`](#collectionscrolltotarget-options) brings the view back to the first row. The title of every sortable column takes the focus, and screen readers read it as a button that is selected while the rows go by its column.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `columns` | list of columns | required | The columns, at least one. |
+| `sortColumn` | string | none | The `key` of the column whose title shows the arrow of the order. |
+| `sortDescending` | boolean | `false` | Points the arrow down, for rows that go from the highest value down. |
+
+It takes the properties of a collection that choose how it scrolls, selects, takes the focus, refreshes and shows changes: `padding`, `stickToEnd`, `snap`, `scrollbar`, `prefetch`, `poolSize`, `selection`, `selected`, `selectionFollowsFocus`, `focusAlign`, `rememberFocus`, `refreshable`, `refreshing`, `endThreshold`, `animateChanges` and `reorderable`. It reports every event of a collection besides `sort`, and its part `header` styles the band of the titles.
+
+A column is a table with these keys.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `key` | string | required | The field of each item that the column shows, unique in the grid. Keys that start with `#` belong to the engine. |
+| `text` | text | none | The title. |
+| `width` | number from 0 to 10000 | shared | A fixed width for the column. |
+| `align` | string | `'start'` | The value `'start'`, `'center'` or `'end'` for the title and the cells. |
+| `sortable` | boolean | `true` | Lets a press on the title report `sort`. |
+
+The grid checks its columns:
+
+- A grid without columns raises `The property "columns" of a "dataGrid" must hold at least one column.`.
+- A column without a key raises `The property "columns" of a "dataGrid" must hold objects with a non-empty string key.`.
+- A repeated key raises `The property "columns" of a "dataGrid" uses the key "<key>" more than once.`.
+- A key that starts with `#` raises `The property "columns" of a "dataGrid" uses the key "<key>", but keys that start with "#" belong to the engine.`.
+- A width out of range raises `The property "columns" of a "dataGrid" has a width that is not a number from 0 to 10000.`.
+- An unknown alignment raises `The property "columns" of a "dataGrid" has an "align" other than "start", "center" or "end".`.
+- A `sortable` that is not a boolean raises `The property "columns" of a "dataGrid" has a "sortable" that is not a boolean.`.
+- An unknown key raises `Unknown key "<key>" in "dataGrid.columns".`.
+- A `sortColumn` that no column has raises `The property "sortColumn" of a "dataGrid" names the column "<key>", which "columns" does not hold.`, or names `columns` when only the columns change.
+
+```lua
+local ui = require('haylen.ui')
+
+local files = {
+    {id = 'notes', name = 'Notes', size = 12},
+    {id = 'photo', name = 'Photo', size = 2048},
+    {id = 'song', name = 'Song', size = 512},
+}
+
+local function sortFiles(event)
+    table.sort(files, function(a, b)
+        if event.descending then
+            return a[event.column] > b[event.column]
+        end
+        return a[event.column] < b[event.column]
+    end)
+    event.gui:collection('files'):setItems(files)
+    event.gui:set('files', {sortColumn = event.column, sortDescending = event.descending})
+end
+
+local gui = ui.mount(ui.dataGrid{id = 'files', height = 480, selection = 'single', onSort = sortFiles, columns = {
+    {key = 'name', text = 'Name'},
+    {key = 'size', text = 'Size', width = 120, align = 'end'},
+}, ui.emptyState{title = 'No files yet'}})
+
+gui:collection('files'):setItems(files)
+```
+
+### ui.treeTable(properties)
+
+A tree table shows nested items that open and close, in rows of values under a header of columns. It is a [`collection`](#uicollectionproperties) of the rows that show, so it binds only the rows in view. Like `tree`, it takes its items from its property `items`, which it compares by id with the items it had, so the rows that stay keep their place, selection and focus.
+
+Each item is a table with a unique `id` string, an optional `children` list of items, and the fields that the columns show, named by the `key` of each column. The first column leaves the room of the depth of each row, the theme `iconSize` for each level, with the arrow of an item that holds others in the last level. Pressing the arrow opens or closes the item and reports `toggle`, with the item id as `item` and the new state as `expanded`. Right opens and left closes the focused row, from the side where the UI starts. Pressing the rest of a row reports `select`, as in a collection.
+
+The indices of its events and of the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns count the rows that show, from the top. That `UiCollection` scrolls, moves the focus, reads and changes the selection and reads the view. Its `setItems` and `setPages` raise `The "treeTable" "<id>" shows the items of its property "items", so it takes no list or pages of items.`, and the methods that change a list raise `The collection "<id>" has no list of items. Give it one with "setItems".`, since the items come from the property.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `columns` | list of columns | required | The columns, at least one, with the keys of the columns of a [`dataGrid`](#uidatagridproperties) besides `sortable`. |
+| `items` | list of items | empty | The items. |
+| `expanded` | list of strings | none | The ids of the open items. The player opens and closes items afterwards, and setting it again replaces the open items. |
+
+It takes the same properties of a collection as a `dataGrid`, reports every event of a collection besides `toggle`, and its part `header` styles the band of the titles. A GUI that builds the node again keeps the items that the player opened, unless the new node names `expanded`.
+
+The table checks its items:
+
+- An item without an id raises `The property "items" of a "treeTable" must hold objects with a non-empty string id.`.
+- A repeated id anywhere in the tree raises `The property "items" of a "treeTable" uses the item id "<id>" more than once.`.
+- Children that are not a list raise `The property "items" of a "treeTable" gives the item "<id>" children that are not a list of items.`.
+- A field that starts with `#` raises `The property "items" of a "treeTable" gives the item "<id>" the field "<field>", but fields that start with "#" belong to the engine.`.
+- Items nested deeper than 64 levels raise `The property "items" of a "treeTable" nests items deeper than 64 levels.`.
+- A value of `expanded` that is not a list of strings raises `The property "expanded" of a "treeTable" must be a list of item ids.`.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.treeTable{id = 'files', height = 480, expanded = {'docs'}, columns = {
+    {key = 'name', text = 'Name'},
+    {key = 'size', text = 'Size', width = 120, align = 'end'},
+}, items = {
+    {id = 'docs', name = 'Documents', size = 2, children = {
+        {id = 'plan', name = 'Plan', size = 1},
+        {id = 'notes', name = 'Notes', size = 1},
+    }},
+    {id = 'music', name = 'Music', size = 0},
+}, onToggle = function(event)
+    print(event.item .. ' is now ' .. (event.expanded and 'open' or 'closed') .. '.')
+end})
 ```
 
 ## Settings
@@ -3079,7 +3239,7 @@ The collection reports these errors when the GUI mounts or a `set` changes it:
 - `A collection template takes no handlers. Handle the events of its parts on the collection, where they arrive with "part" and "cell".`
 - `The part "<part>" is used more than once in the template of the type "<type>".`
 - `The "bind" of a "<kind>" in the template of the type "<type>" must map property names to field names.`
-- `The template of the type "<type>" cannot hold a "scroll" or a "collection".`
+- `The template of the type "<type>" cannot hold a "scroll" or a kind of collection, such as "collection" or "dataGrid".`
 - `The template of the type "<type>" has a problem.`, followed by the error of the node, such as `The property "width" of a "label" must be a non-negative number or "auto".`
 - `The property "placeholder" of a "collection" names the type "<type>", which it does not declare.`
 - `The sticky type "<type>" of a grid collection must span the whole line.`
@@ -3787,7 +3947,7 @@ ui.mount(card)
 
 ### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 63 kinds of this page, and the kinds that C++ plugins register.
+Returns a sorted list of the names of every component kind: the 66 kinds of this page, and the kinds that C++ plugins register.
 
 ```lua
 local ui = require('haylen.ui')
@@ -4910,11 +5070,11 @@ Sends the command `name` to the node `id`. The table `arguments` is optional, an
 - The command `'open'` opens a `contextMenu` below its child, as a right click would.
 - The command `'scrollTo'` scrolls a `scroll` to a place, as described below.
 
-These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection` and a `richText` with links. Some of them choose an entry:
+These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable` and a `richText` with links. Some of them choose an entry:
 
 - A radio group, a list, a tree and a slot grid focus their selected entry. They focus their first entry that can be picked when none is selected, or when the selected one cannot take the focus, such as an item of a closed branch.
 - An accordion focuses its first header.
-- A collection keeps the focus on its focused item, or focuses its first item in view.
+- A collection, a data grid and a tree table keep the focus on their focused item, or focus their first item in view.
 - Rich text focuses its first link. Rich text written as plain markup takes the focus as soon as it is mounted or set, and translated rich text once it has drawn.
 
 The command `'scrollTo'` takes either `offset`, the distance from the start of the content in design units, or `node`, the id of a node inside the scroll, which the scroll follows while it moves. Every scroll around this one that holds the node brings it into view too, in the same frame and with the same `align` and `animated`, so the node shows on the screen and not only inside this scroll. The argument `align` places the node. The default `'nearest'` scrolls the least that shows the whole node, and nothing when it already shows. The values `'start'`, `'center'` and `'end'` align that part of the node with that part of the view. The argument `animated`, `true` by default, moves there smoothly, and the wheel, a press or a drag of the player end the move.
