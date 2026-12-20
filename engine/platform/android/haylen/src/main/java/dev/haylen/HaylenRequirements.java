@@ -303,8 +303,7 @@ public final class HaylenRequirements {
         }
     }
 
-    // Android 13 takes the flags of package queries as objects and deprecates the integer flags.
-    @SuppressWarnings("deprecation")
+    // Android 13 takes the flags of package queries as objects and deprecates the integer flags, which older versions take alone.
     private PackageInfo queryPackage() {
         PackageManager manager = context.getPackageManager();
         try {
@@ -312,19 +311,24 @@ public final class HaylenRequirements {
                 return manager.getPackageInfo(context.getPackageName(), PackageManager.PackageInfoFlags.of(PACKAGE_FLAGS));
             }
 
-            return manager.getPackageInfo(context.getPackageName(), PACKAGE_FLAGS);
+            // Only Android 12L and older reach the integer flags, below the check of Android 13.
+            @SuppressWarnings("deprecation")
+            PackageInfo info = manager.getPackageInfo(context.getPackageName(), PACKAGE_FLAGS);
+            return info;
         } catch (PackageManager.NameNotFoundException error) {
             throw new IllegalStateException("The package of the app is not installed.", error);
         }
     }
 
-    @SuppressWarnings("deprecation")
     private List<ResolveInfo> queryActivities(Intent intent) {
         PackageManager manager = context.getPackageManager();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             return manager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0));
         }
 
-        return manager.queryIntentActivities(intent, 0);
+        // Only Android 12L and older reach the integer flags, below the check of Android 13.
+        @SuppressWarnings("deprecation")
+        List<ResolveInfo> activities = manager.queryIntentActivities(intent, 0);
+        return activities;
     }
 }

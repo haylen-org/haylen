@@ -352,12 +352,14 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Hiding the interface is the only trim level that says nothing about memory pressure. The levels at which the system ends processes soon are critical, a running app whose device is about to end background processes and a cached app that comes first in the list of those that end. Android 14 and later send only the levels of the hidden interface and of the background, and earlier versions send every level.
     @Override
-    @SuppressWarnings("deprecation")
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
 
+        // The SDK of API level 37 deprecates every level but the hidden interface and the background and offers no replacement for them, which the SDK of API level 38 brings.
+        @SuppressWarnings("deprecation")
+        boolean critical = level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE;
         if (level != TRIM_MEMORY_UI_HIDDEN) {
-            nativeLowMemory(level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE);
+            nativeLowMemory(critical);
         }
 
         HaylenPlugins.trimMemory(level);
@@ -527,8 +529,9 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     }
 
     // Android before 12 has no vibrator manager on input devices and reaches the motors of a controller only as one vibrator.
-    @SuppressWarnings("deprecation")
     private static void rumbleBeforeVibratorManagers(InputDevice device, boolean stop, float intensity, long milliseconds) {
+        // Only Android 11 and older reach the one vibrator, below the check of Android 12 in `rumbleGamepad`.
+        @SuppressWarnings("deprecation")
         Vibrator vibrator = device.getVibrator();
         if (!vibrator.hasVibrator()) {
             return;
