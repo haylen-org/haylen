@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <memory>
 #include <span>
 #include <string>
@@ -18,7 +17,6 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
-#include "haylen/graphics/Texture.hpp"
 #include "haylen/platform/SystemFontsClient.hpp"
 #include "haylen/text/BitmapFont.hpp"
 #include "haylen/text/RichText.hpp"
@@ -48,9 +46,6 @@ class TextPlugin final : public core::Plugin {
     [[nodiscard]] const std::shared_ptr<text::SystemFonts>& getSystemFonts() const noexcept {
         return systemFonts;
     }
-
-    // Returns the image of an `[img]` tag, loaded through the assets. An image stays loaded while frames keep drawing it, so text laid out again every frame loads it once, and it goes back to the assets after a frame that does not use it.
-    [[nodiscard]] graphics::Texture getImage(core::Engine& engine, std::string_view path);
 
     // A name of a `[font]` tag and the family the options of a drawn text give it, sorted by name, whose text the caller keeps while it draws.
     using FontName = std::pair<std::string_view, std::shared_ptr<text::FontFamily>>;
@@ -101,11 +96,6 @@ class TextPlugin final : public core::Plugin {
     [[nodiscard]] static std::size_t hashDrawn(std::string_view markup, const text::RichTextOptions& options) noexcept;
     [[nodiscard]] static bool isSameDrawn(const DrawnText& drawn, std::string_view markup, const text::RichTextOptions& options, std::span<const FontName> fonts) noexcept;
 
-    struct CachedImage {
-        graphics::Texture texture;
-        bool used = false;
-    };
-
     // The paths of the fonts of the faces that a font family file names, empty for the faces it leaves out.
     struct FamilyFile {
         std::string regular;
@@ -131,7 +121,6 @@ class TextPlugin final : public core::Plugin {
 
     // Lives from the start of the plugin to its stop, so a lookup that ends after the stop changes nothing.
     core::LifetimeSource running;
-    std::map<std::string, CachedImage, std::less<>> images;
     std::unordered_multimap<std::size_t, DrawnText> drawnTexts;
     std::vector<FontName> drawnFonts;
 };

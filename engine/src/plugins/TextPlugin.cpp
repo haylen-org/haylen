@@ -260,7 +260,6 @@ std::vector<std::string> TextPlugin::listFamilyFonts(const FamilyFile& file) {
 void TextPlugin::stop(core::Engine&) {
     drawnTexts.clear();
     registry->clear();
-    images.clear();
     systemFonts.reset();
     running.end();
     lookingUp = false;
@@ -358,12 +357,6 @@ void TextPlugin::addSystemFonts(core::Engine& engine, core::JobSystem::Result<Sy
 }
 
 void TextPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
-    std::erase_if(images, [](const auto& entry) { return !entry.second.used; });
-
-    for (auto& [path, image] : images) {
-        image.used = false;
-    }
-
     std::erase_if(drawnTexts, [](const auto& entry) { return !entry.second.used; });
 
     for (auto& [hash, drawn] : drawnTexts) {
@@ -438,16 +431,6 @@ void TextPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageCo
 
 bool TextPlugin::isMoving() const {
     return std::ranges::any_of(drawnTexts, [](const auto& entry) { return entry.second.text->isAnimating(); });
-}
-
-graphics::Texture TextPlugin::getImage(core::Engine& engine, std::string_view path) {
-    auto found = images.find(path);
-    if (found == images.end()) {
-        found = images.emplace(std::string(path), CachedImage{.texture = engine.getAssets().load<graphics::Texture>("texture", path)}).first;
-    }
-
-    found->second.used = true;
-    return found->second.texture;
 }
 
 const std::shared_ptr<text::RichTextRegistry>& TextPlugin::getRegistry() const {
