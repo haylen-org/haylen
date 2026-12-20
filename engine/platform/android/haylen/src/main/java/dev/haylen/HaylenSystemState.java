@@ -47,7 +47,8 @@ final class HaylenSystemState implements ComponentCallbacks {
         displays.report();
     }
 
-    // The activity hears of the memory that runs low, through the levels of its trims, and tells the engine and the plugins.
+    // Android 14 and later never call it, and the activity hears of the memory that runs low through the levels of its trims, so it does nothing, as the deprecation of the callback asks.
+    @Deprecated
     @Override
     public void onLowMemory() {}
 

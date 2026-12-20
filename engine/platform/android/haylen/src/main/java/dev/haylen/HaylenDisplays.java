@@ -10,6 +10,7 @@ import android.os.Looper;
 import android.view.Display;
 import android.view.Surface;
 import android.view.WindowInsets;
+import androidx.core.content.ContextCompat;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -48,14 +49,12 @@ final class HaylenDisplays implements DisplayManager.DisplayListener {
         report();
     }
 
-    @SuppressWarnings("deprecation")
     private static int getWindowDisplay(Activity activity) {
         if (activity == null) {
             return NO_WINDOW;
         }
 
-        Display display = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? activity.getDisplay() : activity.getWindowManager().getDefaultDisplay();
-        return display.getDisplayId();
+        return ContextCompat.getDisplayOrDefault(activity).getDisplayId();
     }
 
     void report() {
