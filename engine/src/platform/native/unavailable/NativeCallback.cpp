@@ -8,7 +8,7 @@ namespace haylen::platform {
 struct NativeCallback::Closure {};
 
 std::shared_ptr<NativeCallback> NativeCallback::create(NativeSignature, Thread, Link) {
-    throw std::runtime_error("This platform makes no native callback, since it writes no code into memory for the function pointer that native code would call.");
+    throw std::runtime_error("This platform makes no native callback, since it writes no code into memory for the function pointer that native code would call. A web app reaches JavaScript through \"haylen.platform\" instead.");
 }
 
 NativeCallback::~NativeCallback() = default;
