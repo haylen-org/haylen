@@ -433,6 +433,7 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
     const bool filled = !focused && session.takeAutofill(id, value);
     const Input input = edit(context, value, options, geometry, editing, id, focused);
     const bool shortened = limit(value, options.input.maxLength);
+    session.setFieldText(id, value);
 
     // The field shows its text from the shaped layout, scrolled so the caret stays in view, and a focused field also its selection and caret from the code points of the text.
     const std::string_view shown = password ? writeBullets(value, context.getFrameText()) : std::string_view(value);
