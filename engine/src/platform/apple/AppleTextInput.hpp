@@ -6,7 +6,9 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/platform/TextInput.hpp"
 
@@ -15,6 +17,7 @@
 #else
 @class HaylenTextEditor;
 #endif
+@class HaylenFormFields;
 
 namespace haylen::platform {
 
@@ -31,6 +34,8 @@ class AppleTextInput final : public TextInput {
     }
     void edit(const Field& field) override;
     void finish() override;
+    void setVisibleFields(std::span<const Field> fields, float tapSlop) override;
+    void submitForm(std::uint64_t form) override;
 #if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
     void showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) override;
     void hideEditMenu() override;
@@ -44,6 +49,7 @@ class AppleTextInput final : public TextInput {
     static void report(std::uint64_t field, std::uint64_t revision, NSString* text, NSRange selection, NSRange marked);
     static void act(std::uint64_t field, Action action);
     static void command(std::uint64_t field, EditCommand command);
+    static void autofill(std::uint64_t field, std::string text);
 
     // The action of the responder chain that carries out a command of the edit menu.
     [[nodiscard]] static SEL getSelector(EditCommand command) noexcept;
@@ -58,6 +64,11 @@ class AppleTextInput final : public TextInput {
 #else
     HaylenTextEditor* editor;
 #endif
+    HaylenFormFields* formFields;
+
+    // The fields on the screen and the field that edits, which the fields of forms leave out.
+    std::vector<Field> visible;
+    std::uint64_t edited = kKeyboardField;
 };
 
 } // namespace haylen::platform

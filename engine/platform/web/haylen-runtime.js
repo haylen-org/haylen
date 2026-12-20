@@ -1456,6 +1456,10 @@ class HaylenTextFieldsLink {
     setFields(fields, tapSlop) {
         this.link.callPage("textFields.setFields", [fields, tapSlop]);
     }
+
+    submitForm(form) {
+        this.link.callPage("textFields.submitForm", [form]);
+    }
 }
 
 // The WebGL2 context of the canvas of the app through a loss, on the page and on the `OffscreenCanvas` of the Worker mode alike. A browser restores a lost context only when the page prevents the default of the event `webglcontextlost`, after which it clears the loss of the context and fires `webglcontextrestored`, and the engine makes its GPU device again on the restored context. The runtime counts the losses of each canvas, so the engine also sees a loss that the browser restored before a frame of the app ran, as in a page whose frames stopped in the background.

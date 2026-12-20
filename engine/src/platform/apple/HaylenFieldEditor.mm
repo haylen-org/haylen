@@ -102,7 +102,6 @@ using haylen::platform::TextInput;
     }
 }
 
-// The kind of text that the password and autofill services of the system offer for the field.
 + (NSTextContentType)contentType:(TextInput::ContentType)type {
     switch (type) {
     case TextInput::ContentType::Username:
