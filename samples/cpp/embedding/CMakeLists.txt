@@ -26,6 +26,6 @@ file(GLOB_RECURSE package_files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/c
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/haylen.json" ${package_files})
 
 haylen_add_app(main CPP
-  SOURCES src/EmbeddingApp.cpp
+  SOURCES src/EmbeddingApp.cpp cmake/AppPlugins.cpp
   CONTENT "${package}"
 )

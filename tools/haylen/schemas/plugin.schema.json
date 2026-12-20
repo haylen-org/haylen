@@ -24,13 +24,13 @@
                 },
                 "engine": {
                     "type": "object",
-                    "description": "The C++ library of the plugin, a CMake project that the backend builds against the SDK and places next to the app.",
+                    "description": "The C or C++ code of the plugin that joins the plugin set through the plugin contract, a CMake project whose target haylen-plugin-<id> the backend builds against the SDK and links into the app, statically on every target but the players of the SDK, which load it as a shared library.",
                     "additionalProperties": false,
                     "required": ["cmake", "entry"],
                     "properties": {
                         "platforms": {"$ref": "#/$defs/platforms"},
                         "cmake": {"$ref": "#/$defs/path", "description": "The folder of the CMake project of the library."},
-                        "entry": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "The function of C linkage that starts the library."}
+                        "entry": {"type": "string", "pattern": "^haylen_plugin_[a-z][a-z0-9]*(_[a-z0-9]+)*$", "description": "The entry of the plugin contract, haylen_plugin_ followed by the id of the plugin with underscores, which fills the definition of the plugin."}
                     }
                 },
                 "apple": {
@@ -72,6 +72,12 @@
             "description": "The plugins that the app must also list, by id, with the oldest version that this plugin works with in the same major version.",
             "propertyNames": {"pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},
             "additionalProperties": {"type": "string", "pattern": "^\\d+(\\.\\d+){0,2}$"}
+        },
+        "native": {
+            "type": "object",
+            "description": "The native libraries of the plugin that Lua loads with native.load, by their names, with the keys of the native section of haylen.json and their paths relative to the plugin folder.",
+            "propertyNames": {"pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},
+            "additionalProperties": {"$ref": "haylen.schema.json#/$defs/nativeLibrary"}
         },
         "permissions": {
             "type": "array",

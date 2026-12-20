@@ -32,7 +32,7 @@ class AndroidBackendTest:
             "android.projectFile",
             "urlScheme",
         ]
-        assert registry.plugin_parts() == {"android": frozenset({"android"})}
+        assert registry.plugin_parts() == {"android": frozenset({"android"}), "engine": frozenset({"android"})}
         assert list(registry.override_sections()) == ["android"]
 
     def test_the_port_keeps_the_slices_of_the_same_sources_and_drops_the_others(self, tmp_path):

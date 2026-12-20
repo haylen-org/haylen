@@ -2,10 +2,11 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
+from haylen.model.engine_part import EnginePart
 
 
 class CMakeApp:
-    """Writes the CMake text that builds the binary of an app with `haylen_add_app` in the projects that backends generate: the folder of the app, which the binary names as `app/`, the kind of the app, the C++ sources of a C++ app with its include folders and definitions and the Lua layer for one that runs Lua, the content that the app ships and, for a release, its bootstrap. Values reach CMake as bracket arguments, which keep every character as it is."""
+    """Writes the CMake text that builds the binary of an app with `haylen_add_app` in the projects that backends generate: the folder of the app, which the binary names as `app/`, the kind of the app, the C++ sources of a C++ app with its include folders and definitions and the Lua layer for one that runs Lua, the content that the app ships, for a release its bootstrap, and the list of the engine parts of its plugins with their static libraries. Values reach CMake as bracket arguments, which keep every character as it is."""
 
     # Objective-C compiles only on Apple platforms, whose projects take it from the section `apple`.
     OBJECTIVE_C = frozenset({".m", ".mm"})
@@ -19,8 +20,24 @@ class CMakeApp:
         return f"[{'=' * level}[{value}]{'=' * level}]"
 
     @staticmethod
-    def lines(app: AppManifest, target: str, content: str, bootstrap: str | None, *, console: bool = False) -> list[str]:
-        """The call of `haylen_add_app` for a target, with `content` and `bootstrap` as CMake expressions, the console subsystem of Windows when `console` asks for it, and the include folders and definitions of a C++ app."""
+    def lines(app: AppManifest, target: str, content: str, bootstrap: str | None, plugins: str, parts: tuple[EnginePart, ...], *, console: bool = False) -> list[str]:
+        """The call of `haylen_add_app` for a target, with `content`, `bootstrap` and the list `plugins` of the engine parts as CMake expressions, the console subsystem of Windows when `console` asks for it, the include folders and definitions of a C++ app, and the engine parts that link statically."""
+        app_lines = CMakeApp.app_lines(app, target, content, bootstrap, console)
+        engine_lines = [f"target_sources({target} PRIVATE {plugins})", *CMakeApp.engine_parts(parts, shared=False)]
+        engine_lines += [f"target_link_libraries({target} PRIVATE {part.target})" for part in parts]
+        return [*app_lines, *engine_lines]
+
+    @staticmethod
+    def engine_parts(parts: tuple[EnginePart, ...], *, shared: bool) -> list[str]:
+        """Adds the CMake project of every engine part, whose target `haylen-plugin-<id>` builds as a static library that the app links in, or as a shared library that the players load, in a block that keeps `BUILD_SHARED_LIBS` from the rest of the project."""
+        if not parts:
+            return []
+        lines = ["block()", f"  set(BUILD_SHARED_LIBS {'ON' if shared else 'OFF'})"]
+        lines += [f"  add_subdirectory({CMakeApp.text(part.cmake.as_posix())} {CMakeApp.text('haylen-plugins/' + part.id)})" for part in parts]
+        return [*lines, "endblock()"]
+
+    @staticmethod
+    def app_lines(app: AppManifest, target: str, content: str, bootstrap: str | None, console: bool) -> list[str]:
         release = f" BOOTSTRAP {bootstrap}" if bootstrap is not None else ""
         subsystem = " CONSOLE" if console else ""
         # The binary names the folder of the app as `app/`, which `haylen_add_app` maps.

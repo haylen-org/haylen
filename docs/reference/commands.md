@@ -72,7 +72,7 @@ haylen app build [app] [--target] [--config] [--engine-config] [--architecture] 
 
 Prepares the project, builds it with the native tools of the target and verifies the product. The build of the app never compiles the engine. A target whose SDK is missing, was built from other engine sources or has another configuration gets its SDK first, as for `app prepare`, and an SDK that serves no app of the target, such as one that runs only on newer systems than the app, stops the command with the reason. The option `--previous-release` works as for `app prepare`.
 
-Result: `product` and `verification`. The product holds `identity`, `path`, `kind`, `components` (the `target`, `path` and `kind` of each architecture) and `auxiliary` (other files of the build, such as symbol files). The verification holds `passed` and `checks`, each with `name`, `outcome` (`passed`, `warning` or `failed`), `detail` and `source`.
+Result: `product` and `verification`. The product holds `identity`, `path`, `kind`, `components` (the `target`, `path` and `kind` of each architecture) and `auxiliary` (other files of the build, such as symbol files, and for the target `player` the player of the SDK, the folder of the native libraries of the app and the list of its engine parts, in that order). The verification holds `passed` and `checks`, each with `name`, `outcome` (`passed`, `warning` or `failed`), `detail` and `source`.
 
 ### app verify
 

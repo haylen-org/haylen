@@ -38,12 +38,15 @@ class PluginManifestTest:
             "camera",
             {
                 "platforms": ["fake", "web"],
-                "parts": {"web": {"platforms": ["android"], "module": "web/camera.js"}},
+                "parts": {"web": {"platforms": ["android"], "module": "web/camera.js"}, "engine": {"cmake": "engine", "entry": "haylen_plugin_scanner"}},
+                "native": {"camera": {"cmake": "native", "platforms": ["android"]}},
                 "dependencies": {"camera": "1.0"},
                 "parameters": {"size": {"type": "integer", "default": "big", "description": "A size.", "platforms": ["android"]}},
                 "contributions": [{"type": "fake.package", "platforms": ["ios"], "url": "${missing}"}],
             },
         )
+        (folder / "native").mkdir()
+        (folder / "native" / "CMakeLists.txt").write_text("", encoding="utf-8")
 
         with pytest.raises(InvalidManifestError) as raised:
             PluginManifest.load(folder)
@@ -56,6 +59,8 @@ class PluginManifestTest:
         assert 'names the parameter "missing" in "${missing}", which "parameters" does not declare.' in message
         assert 'The plugin folder holds the Lua API "source/init.lua", and "parts" has no part "lua". Add "lua": {} to "parts".' in message
         assert "The plugin depends on itself" in message
+        assert 'The part "engine" of "parts" names the entry "haylen_plugin_scanner", and the entry of the plugin "camera" is "haylen_plugin_camera".' in message
+        assert 'The native library "camera" of "native" names "android", which "platforms" does not list.' in message
 
     def test_a_lua_part_needs_the_lua_api(self, tmp_path):
         folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera", {})
@@ -71,3 +76,19 @@ class PluginManifestTest:
         message = raised.value.message
         assert 'The file has the unknown keys "implementations".' in message
         assert "desktop" in message
+
+    def test_reads_the_native_libraries_of_the_plugin(self, tmp_path):
+        folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera-kit", {"native": {"camera-kit": {"cmake": "native", "platforms": ["fake"]}}})
+        (folder / "native").mkdir()
+        (folder / "native" / "CMakeLists.txt").write_text("", encoding="utf-8")
+
+        manifest = PluginManifest.load(folder)
+
+        assert manifest.entry == "haylen_plugin_camera_kit"
+        assert [(library.name, library.owner, library.cmake, library.platforms) for library in manifest.native] == [("camera-kit", "camera-kit", folder / "native", ("fake",))]
+
+    def test_the_entry_of_an_engine_part_is_an_entry_of_the_contract(self, tmp_path):
+        folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera", {"parts": {"lua": {}, "engine": {"cmake": "engine", "entry": "camera_haylen_init"}}})
+        with pytest.raises(InvalidManifestError) as raised:
+            PluginManifest.load(folder)
+        assert "entry" in raised.value.message

@@ -11,13 +11,14 @@ from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
 from haylen.core.version import Version
 from haylen.model.contribution import Contribution
+from haylen.model.native_library import NativeLibrary
 from haylen.model.plugin_parameter import PluginParameter
 from haylen.model.plugin_part import PluginPart
 
 
 @dataclass(frozen=True)
 class PluginManifest:
-    """The `plugin.json` of a plugin folder, read and checked once: the oldest version of the plugin contract it was written for, its identity, the platforms it supports, its parts, the plugins it depends on, the permissions it owns, its parameters and its typed contributions. The engine reads its version, its dependencies and the defaults of its parameters from the package."""
+    """The `plugin.json` of a plugin folder, read and checked once: the oldest version of the plugin contract it was written for, its identity, the platforms it supports, its parts, its native libraries, which Lua loads with `native.load` until the engine part takes their place, the plugins it depends on, the permissions it owns, its parameters and its typed contributions. The engine reads its version, its dependencies and the defaults of its parameters from the package."""
 
     FILE = "plugin.json"
     # A placeholder of a parameter in a value of a contribution. Build settings such as `$(NAME)` and shell expansions such as `${BUILD_DIR%/Build/*}` are no placeholders.
@@ -31,6 +32,7 @@ class PluginManifest:
     description: str
     platforms: tuple[str, ...]
     parts: Mapping[str, PluginPart]
+    native: tuple[NativeLibrary, ...]
     dependencies: Mapping[str, Version]
     permissions: tuple[str, ...]
     parameters: Mapping[str, PluginParameter]
@@ -48,6 +50,7 @@ class PluginManifest:
         SchemaValidator.of("plugin.schema.json").require(document, origin)
 
         parts = {name: PluginManifest.part(name, entry) for name, entry in document.get("parts", {}).items()}
+        native = tuple(NativeLibrary.parse(name, entry, folder, document["id"], origin) for name, entry in document.get("native", {}).items())
         parameters = {name: PluginParameter.parse(name, entry) for name, entry in document.get("parameters", {}).items()}
         contributions = tuple(PluginManifest.contribution(document["id"], entry, origin, folder) for entry in document.get("contributions", []))
         manifest = PluginManifest(
@@ -59,6 +62,7 @@ class PluginManifest:
             description=document["description"],
             platforms=tuple(document["platforms"]),
             parts=MappingProxyType(parts),
+            native=native,
             dependencies=Frozen.freeze({identifier: Version.parse(version) for identifier, version in document.get("dependencies", {}).items()}),
             permissions=tuple(document.get("permissions", ())),
             parameters=Frozen.freeze(parameters),
@@ -82,6 +86,11 @@ class PluginManifest:
         return Contribution(str(entry["type"]), tuple(entry["platforms"]), Frozen.freeze(fields), owner, origin, folder.resolve())
 
     @property
+    def entry(self) -> str:
+        """The entry of the plugin contract that the engine part of the plugin exports, `haylen_plugin_` and the id with underscores."""
+        return "haylen_plugin_" + self.id.replace("-", "_")
+
+    @property
     def origin(self) -> str:
         return Repository.shown(self.folder / PluginManifest.FILE)
 
@@ -97,6 +106,11 @@ class PluginManifest:
 
         for part in self.parts.values():
             problems += self.outside(f'The part "{part.name}" of "parts"', part.platforms or ())
+        engine = self.parts.get(PluginPart.ENGINE)
+        if engine is not None and engine.field("entry") != self.entry:
+            problems.append(f'The part "engine" of "parts" names the entry "{engine.field("entry")}", and the entry of the plugin "{self.id}" is "{self.entry}".')
+        for library in self.native:
+            problems += self.outside(f'The native library "{library.name}" of "native"', library.platforms)
         has_lua = (self.folder / "source" / "init.lua").is_file()
         if PluginPart.LUA in self.parts and not has_lua:
             problems.append('The part "lua" of "parts" names the Lua API of the plugin, and the plugin folder has no "source/init.lua".')

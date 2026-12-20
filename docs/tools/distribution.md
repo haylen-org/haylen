@@ -357,6 +357,7 @@ The Apple backend serves macOS, Mac Catalyst, iOS and iPadOS, tvOS and visionOS,
 | `HaylenBootstrap.cpp` | The bootstrap of the app. In the Release configuration the content tool writes it from the key folder of the app, with its sealed content keys. In the Debug configuration it holds only a check that stops a release build of the development package. |
 | `HaylenBridgeAsync.swift` | The [Swift helpers](../platform/plugins.md#swift-helpers) of the bridge and of plugin contexts, from the Apple SDK. |
 | `HaylenNativeSymbols.mm` | The table of the symbols of the static [native libraries](#native-libraries), when the app links any. |
+| `HaylenAppPlugins.cpp` | The list of the [engine parts](#engine-parts) of the plugins, which the app links in. |
 | `extensions/<name>/` | The `Info.plist` and entitlements of each app extension of the plugins. |
 
 The build settings of the app target come from the backend: C++20, the bridging header, the device families of the platform, the ad hoc signing of what runs on this Mac, the hardened runtime of macOS and the architectures of the product. The project compiles the Swift of the app and of the app extensions of the plugins in the Swift 6 language mode, as the [platform bridge guide](../platform/platform-bridge.md#swift) describes. The `buildSettings` of the `apple` section apply to every configuration and win over the settings of the backend, such as `CODE_SIGN_IDENTITY` for a manual signing or `SWIFT_VERSION`, the flags of `OTHER_CFLAGS` join the compile options of the SDK, such as `-ffp-contract=off`, which keeps the rounding of the engine in the C, C++ and Objective-C of the app, and the flags of `OTHER_LDFLAGS` join the flags of the SDK and the native libraries. A setting whose value another owner settles takes the value of that owner and stops the preparation with both owners named when it gives another one:
@@ -429,7 +430,8 @@ The generated project holds:
 - `app/src/main/assets/haylen-plugins.json`: the plugins with a native Android part in [load order](../platform/plugins.md#load-order), with the values of their parameters.
 - `app/src/main/res/`: the splash resources of `haylen.json`.
 - `app/src/main/jniLibs/<abi>/`: the prebuilt native libraries of the app and its plugins.
-- `native/CMakeLists.txt`: the native code of the app, which the external native build of Gradle compiles for every ABI against the CMake package of the Android SDK of that ABI. It builds `haylen-app`, the library of the app that the activity loads in every configuration, from the sources of the `cpp` section of a C++ app or from the Lua player of the SDK, with the bootstrap in a release, and the native libraries of the app and its plugins that build from a CMake project.
+- `native/CMakeLists.txt`: the native code of the app, which the external native build of Gradle compiles for every ABI against the CMake package of the Android SDK of that ABI. It builds `haylen-app`, the library of the app that the activity loads in every configuration, from the sources of the `cpp` section of a C++ app or from the Lua player of the SDK, with the bootstrap in a release and the [engine parts](#engine-parts) of the plugins, and the native libraries of the app and its plugins that build from a CMake project.
+- `native/HaylenAppPlugins.cpp`: the list of the engine parts that the library links in, as [engine parts](#engine-parts) describe.
 - `asset-packs/<name>/`: the asset packs of a release, as [release builds](#release-builds) describe.
 - `local.properties`: the Android SDK and the CMake of this machine, which the external native build takes instead of an older CMake of the Android SDK.
 
@@ -479,7 +481,7 @@ The web backend generates the project of the site into `project/` of the product
 - The web module of every plugin with the files of its folder under `plugins/<id>/`, and `haylen-plugins.json`, which lists those plugins in load order.
 - The splash logo and `config.json`.
 - In the Debug configuration, `app.zip`, the zipped package that the runtime of the app plays.
-- The CMake project of the runtime of the app in `runtime/`, which `haylen_add_app` links against the web SDK with the pinned Emscripten in every configuration, with the protected release and the bootstrap of the app for a release.
+- The CMake project of the runtime of the app in `runtime/`, which `haylen_add_app` links against the web SDK with the pinned Emscripten in every configuration, with the [engine parts](#engine-parts) of the plugins and their list `runtime/HaylenAppPlugins.cpp`, and with the protected release and the bootstrap of the app for a release.
 
 The viewport, the canvas and the styles of the page are choices of the app, which it changes through its own `index.html` and `loader.css` in `files`. Some files stay with the backend: `config.json` and `runtime/CMakeLists.txt` come from `haylen.json` and the contract of the runtime, and the link options of the runtime, the version of Emscripten and the minification of the scripts of a release come from the web SDK and the verification of releases, so `files` replaces none of them.
 
@@ -496,6 +498,7 @@ The desktop backend generates the CMake project of a Windows or Linux app from t
 | `CMakeLists.txt` | The project of the template, which includes `app.cmake`, installs the app and describes its packages for CPack. |
 | `app.cmake` | The values of `haylen.json` as `HAYLEN_APP_NAME`, `HAYLEN_APP_IDENTIFIER`, `HAYLEN_APP_VERSION`, `HAYLEN_APP_DESCRIPTION`, `HAYLEN_APP_COMPANY`, `HAYLEN_APP_COPYRIGHT`, `HAYLEN_APP_WEBSITE` and `HAYLEN_APP_EXECUTABLE`, the content and the native libraries that the app ships in `HAYLEN_APP_CONTENT` and `HAYLEN_APP_NATIVE`, the desktop SDK through `find_package(haylen)`, and the target `main` that `haylen_add_app` builds. |
 | `HaylenBootstrap.cpp` | In the Release configuration, the bootstrap of the app, which the executable compiles in. |
+| `HaylenAppPlugins.cpp` | The list of the [engine parts](#engine-parts) of the plugins, which `app.cmake` links into the executable. |
 | `resources/` | On Windows, the icon, the resource script, the application manifest and `HaylenApp.h`, the values of `haylen.json` as strings of the resource script. On Linux, the desktop entry, the AppStream metainfo and the icons. |
 | `signing.cmake` | On Windows, the signing of the executable, the installer and the uninstaller, as [signing](#signing) describes. |
 | `links.iss` | On Windows, for an app whose plugins declare URL schemes, the registry entries that the installer adds for them. |
@@ -820,7 +823,7 @@ The engine reads no user defaults, no active keyboards and no system boot time t
 
 ## Native libraries
 
-The `native` section of `haylen.json` lists the native libraries that an app ships, by the name that `native.load` takes. Each one is prebuilt files for each platform, or a CMake project that the backend of each platform it lists builds. The [native code guide](../platform/native.md#packaging-libraries-with-an-app) describes the section. The `engine` part of a plugin adds one more library, named after the plugin id, which the backends of macOS, Windows and Linux build and place in the same way. A library ships only to the platforms it names, so a library for iPhones and iPads that also serves Mac Catalyst and visionOS lists `catalyst` and `visionos` too.
+The `native` section of `haylen.json` lists the native libraries that an app ships, by the name that `native.load` takes. Each one is prebuilt files for each platform, or a CMake project that the backend of each platform it lists builds. The [native code guide](../platform/native.md#packaging-libraries-with-an-app) describes the section. A plugin lists its own libraries with the same keys in the [`native`](../reference/plugin-json.md#native-libraries) of its `plugin.json`, which the backends build and place in the same way, and no two libraries of an app and its plugins share a name. A library ships only to the platforms it names, so a library for iPhones and iPads that also serves Mac Catalyst and visionOS lists `catalyst` and `visionos` too.
 
 ```json
 {
@@ -842,6 +845,23 @@ A CMake library builds against the CMake package of the SDK of the target, whose
 | Windows | The folder of the native libraries of the product, which the project installs next to the executable. |
 | Linux | The same, installed into `lib/` next to the executable, whose `RUNPATH` is `$ORIGIN:$ORIGIN/lib`. |
 | Web | Nothing, because the browser loads no native libraries. |
+
+## Engine parts
+
+The engine part of a plugin is a plugin of the [plugin contract](../core/plugins.md) that every app of the plugin links in, which the [`engine` part](../reference/plugin-json.md#parts) of its `plugin.json` names with the folder of its CMake project and its entry, `haylen_plugin_` followed by the id of the plugin with underscores. The backend of every target writes `HaylenAppPlugins.cpp`, which defines `haylen::core::AppPlugins::getEntries` with the id and the entry of every engine part in load order, and an app without engine parts lists none. Every engine of the app adds those plugins after the built-ins, so the `engine` section of `haylen.json` removes them or chooses their services like any plugin.
+
+| Target | How the app takes the engine parts |
+| --- | --- |
+| The player | The backend builds the target `haylen-plugin-<id>` of each part as a shared library into `build/plugins/` of the product, with the list `haylen-plugins.json`, `{"plugins": [{"id", "library", "entry"}]}`, which is empty for an app without engine parts and which the player loads through `--plugins`. The result of `app build --target player` names the player, the folder of the native libraries and the list in its `auxiliary`, in that order. |
+| Apple platforms | The backend builds the target as a static library for every architecture of the product, joins them with `lipo` and links the library into the app, which compiles `HaylenAppPlugins.cpp`. |
+| Android, the web, Windows and Linux | The CMake project of the app adds the CMake project of each part with `BUILD_SHARED_LIBS` off and links its target into `haylen-app`, the runtime of the page or the executable, next to `HaylenAppPlugins.cpp`. |
+
+```json
+"parts": {
+    "lua": {},
+    "engine": {"cmake": "engine", "entry": "haylen_plugin_camera_scanner"}
+}
+```
 
 ## Engine SDKs of each platform
 

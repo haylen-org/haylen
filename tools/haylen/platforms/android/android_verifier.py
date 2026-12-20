@@ -140,7 +140,7 @@ class AndroidVerifier:
         """Checks for every ABI that the library of the app needs the system libraries that the engine lists for Android in its SDK, as `AndroidLibraryCheck` describes."""
         resolved = product.prepared.product
         library = f"lib{AndroidNativeBuild.APP_LIBRARY}.so"
-        engine_only = resolved.app.kind is AppKind.LUA
+        engine_only = resolved.app.kind is AppKind.LUA and not resolved.primary.engine_parts
         problems = []
         for project in resolved.projects:
             entry = f"lib/{project.target.abi}/{library}"
