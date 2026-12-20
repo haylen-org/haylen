@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -184,14 +185,20 @@ ImageLibrary::File& ImageLibrary::requestFile(std::string_view path, graphics::T
     }
 
     File& file = loaded.emplace(std::string(path), File{}).first->second;
+    file.load = assets.loadAsync<graphics::Texture>("texture", path, {.options = graphics::TextureAssetOptions::write({.filter = filter})});
 
     // clang-format off
-    assets.loadAsync<graphics::Texture>("texture", path, [this, key = std::string(path), filter](graphics::Texture texture, std::string error) {
+    file.load->onDone([this, key = std::string(path), filter](const assets::Handle<graphics::Texture>& done) {
         File& entry = files[static_cast<std::size_t>(filter)][key];
-        entry.texture = std::move(texture);
-        entry.error = std::move(error);
+        if (const assets::LoadError* error = done.getError()) {
+            entry.error = error->what();
+        } else {
+            entry.texture = done.get();
+        }
+
+        entry.load.reset();
         ++arrivals;
-    }, graphics::TextureAssetOptions::write({.filter = filter}), lifetime.getLifetime());
+    }, lifetime.getLifetime());
     // clang-format on
 
     return file;
@@ -207,14 +214,20 @@ ImageLibrary::Vector& ImageLibrary::requestVector(std::string_view path) {
     }
 
     Vector& vector = vectors.emplace(std::string(path), Vector{}).first->second;
+    vector.load = assets.loadAsync<graphics::VectorImage>("vectorImage", path);
 
     // clang-format off
-    assets.loadAsync("vectorImage", path, [this, key = std::string(path)](std::shared_ptr<void> asset, std::string error) {
+    vector.load->onDone([this, key = std::string(path)](const assets::Handle<graphics::VectorImage>& done) {
         Vector& entry = vectors[key];
-        entry.image = asset ? graphics::VectorImage(std::static_pointer_cast<graphics::VectorImageResource>(asset)) : graphics::VectorImage{};
-        entry.error = std::move(error);
+        if (const assets::LoadError* error = done.getError()) {
+            entry.error = error->what();
+        } else {
+            entry.image = done.get();
+        }
+
+        entry.load.reset();
         ++arrivals;
-    }, core::Json::object(), lifetime.getLifetime());
+    }, lifetime.getLifetime());
     // clang-format on
 
     return vector;

@@ -234,24 +234,26 @@ std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request&
 }
 
 void Manager::loadAsync(std::string_view typeName, std::string_view path, Callback callback, const core::Json& options, core::Lifetime owner) {
+    const auto isWanted = [owner] { return !owner.isEnded(); };
     // clang-format off
-    startLoad(makeRequest(typeName, path, options), [callback = owner.guard(std::move(callback))](std::shared_ptr<void> asset, const std::optional<LoadError>& error) {
+    const auto done = [callback = owner.guard(std::move(callback))](std::shared_ptr<void> asset, const std::optional<LoadError>& error) {
         callback(std::move(asset), error ? std::string(error->what()) : std::string());
-    });
+    };
     // clang-format on
+    startLoad(makeRequest(typeName, path, options), {.done = done, .isWanted = isWanted});
 }
 
-void Manager::startLoad(Request request, Done callback) {
+void Manager::startLoad(Request request, Waiter waiter) {
     const std::string key = cacheKey(request.type, request.path, request.options);
 
     // Callbacks always run later on the frame thread, so callers never see them run inside the call itself.
     if (std::shared_ptr<void> cached = findCached(key)) {
-        jobs.postToFrame([callback = std::move(callback), cached] { callback(cached, std::nullopt); });
+        jobs.postToFrame([done = std::move(waiter.done), cached] { done(cached, std::nullopt); });
         return;
     }
 
     const bool alreadyLoading = pending.contains(key);
-    pending[key].callbacks.push_back(std::move(callback));
+    pending[key].waiters.push_back(std::move(waiter));
 
     if (alreadyLoading) {
         return;
@@ -327,6 +329,12 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
 
 // The dependencies load like direct loads, whose callbacks run later on the frame thread, and the asset waits for the last of them, failing with the error of the first one that fails.
 void Manager::queueUpload(Upload upload) {
+    // A load that nothing waits for anymore is given up before it loads its dependencies or makes its asset.
+    if (!isWanted(upload.key)) {
+        pending.erase(upload.key);
+        return;
+    }
+
     const Type& assetType = upload.source->type;
     std::vector<Dependency> needed;
     if (assetType.dependencies && upload.decoded) {
@@ -365,7 +373,7 @@ void Manager::queueUpload(Upload upload) {
     // clang-format on
     for (const Dependency& dependency : needed) {
         try {
-            startLoad(makeRequest(dependency.type, dependency.path, dependency.options), arrive);
+            startLoad(makeRequest(dependency.type, dependency.path, dependency.options), {.done = arrive});
         } catch (const LoadError& failure) {
             arrive(nullptr, failure);
         }
@@ -461,15 +469,24 @@ void Manager::requireLocal(std::string_view path) const {
 }
 
 void Manager::finish(const std::string& key, const std::shared_ptr<void>& asset, const std::optional<LoadError>& error) {
-    std::vector<Done> callbacks;
+    std::vector<Waiter> waiters;
     if (const auto found = pending.find(key); found != pending.end()) {
-        callbacks = std::move(found->second.callbacks);
+        waiters = std::move(found->second.waiters);
         pending.erase(found);
     }
 
-    for (const Done& callback : callbacks) {
-        callback(asset, error);
+    for (const Waiter& waiter : waiters) {
+        waiter.done(asset, error);
     }
+}
+
+bool Manager::isWanted(const std::string& key) const {
+    const auto found = pending.find(key);
+    if (found == pending.end()) {
+        return false;
+    }
+
+    return std::ranges::any_of(found->second.waiters, [](const Waiter& waiter) { return !waiter.isWanted || waiter.isWanted(); });
 }
 
 std::string Manager::text(std::string_view path) const {
@@ -700,7 +717,7 @@ void Manager::loadGroup(const std::string& groupName, std::uint64_t generation, 
     for (Request& request : requests) {
         const std::string path = request.path;
         // clang-format off
-        startLoad(std::move(request), [this, groupName, generation, path](std::shared_ptr<void> asset, const std::optional<LoadError>& error) {
+        const auto arrive = [this, groupName, generation, path](std::shared_ptr<void> asset, const std::optional<LoadError>& error) {
             Group& target = groups.at(groupName);
             if (target.generation != generation) {
                 return;
@@ -718,8 +735,9 @@ void Manager::loadGroup(const std::string& groupName, std::uint64_t generation, 
             if (target.completed == target.total) {
                 completeGroup(groupName, generation);
             }
-        });
+        };
         // clang-format on
+        startLoad(std::move(request), {.done = arrive});
     }
 }
 
@@ -835,6 +853,10 @@ bool Manager::finalizePending() {
 
         Upload upload = std::move(uploads.front());
         uploads.pop_front();
+        if (!isWanted(upload.key)) {
+            pending.erase(upload.key);
+            continue;
+        }
 
         // A synchronous load may have cached the asset while this one decoded, and every load of an asset shares that one object.
         std::shared_ptr<void> asset = findCached(upload.key);
