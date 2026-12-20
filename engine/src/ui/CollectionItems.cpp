@@ -136,10 +136,15 @@ std::string_view CollectionItems::getType(std::size_t index) const {
     return items[index].type;
 }
 
-core::Json CollectionItems::getValue(std::size_t index, std::string_view field) const {
+void CollectionItems::readValue(std::size_t index, std::string_view field, core::Json& value) const {
     const core::Json& fields = items[index].fields;
     const auto found = fields.find(field);
-    return found != fields.end() ? *found : core::Json();
+    if (found == fields.end()) {
+        value = nullptr;
+        return;
+    }
+
+    storeValue(value, *found);
 }
 
 void CollectionItems::setValue(std::size_t index, std::string_view field, const core::Json& value) {

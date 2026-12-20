@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/ui/PropertyReader.hpp"
 #include "ui/MessageContent.hpp"
@@ -30,7 +32,8 @@ void Message::Content::read(PropertyReader& reader) {
 // The style sets where a message stacks before its own properties do: a banner at the top under the status bar, and a toast and a snackbar at the bottom.
 Message::Message(const core::Json& properties) : content(std::make_unique<Content>()) {
     checkKeys(properties, true);
-    PropertyReader reader(properties, "message");
+    std::vector<std::string_view> used;
+    PropertyReader reader(properties, "message", used);
     reader.readChoice<Style>("style", Invalidation::kStyle, style, kStyleNames);
     reader.readChoice<Priority>("priority", Invalidation::kLayout, priority, kPriorityNames);
     content->position = style == Style::Banner ? MessageStack::Position::Top : MessageStack::Position::Bottom;
@@ -71,7 +74,8 @@ void Message::checkText(const Content& checked) {
 void Message::update(const core::Json& properties) {
     checkKeys(properties, false);
     Content changed = *content;
-    PropertyReader reader(properties, "message");
+    std::vector<std::string_view> used;
+    PropertyReader reader(properties, "message", used);
     changed.read(reader);
     reader.finish();
     checkText(changed);

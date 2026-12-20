@@ -198,6 +198,7 @@ std::shared_ptr<CollectionCell> CellTemplate::build() const {
     cell->touched.assign(nodes.size(), 0);
     cell->changedKeys.resize(nodes.size());
     cell->transformed.assign(nodes.size(), 0);
+    cell->bound.resize(nodes.size());
     cell->root = create(0, cell->nodes);
     return cell;
 }
@@ -283,10 +284,9 @@ std::string CellTemplate::describeNode(std::size_t node) const {
     return nodes[node].part.empty() ? PropertyReader::describeKind(nodes[node].kind) + " of its cell" : "the part \"" + nodes[node].part + "\"";
 }
 
-// A field the item lacks takes the template value, and a node without one is built again, so no value of the previous item stays.
+// A field the item lacks takes the template value, and a node without one is built again, so no value of the previous item stays. The values of a node live in the cell and every bind writes them in place, so binding item after item allocates nothing once each value has room.
 void CellTemplate::applyBindings(CollectionCell& cell, const CollectionSource* source, std::size_t index, bool selected, std::optional<Source> only) const {
     std::size_t current = kNoParent;
-    core::Json values;
     bool fresh = false;
     // clang-format off
     const auto flush = [&] {
@@ -300,7 +300,7 @@ void CellTemplate::applyBindings(CollectionCell& cell, const CollectionSource* s
 
         try {
             Component& node = *cell.nodes[current];
-            node.invalidate(node.apply(values));
+            node.invalidate(node.apply(cell.bound[current]));
         } catch (const std::exception& error) {
             throw std::invalid_argument("The item \"" + cell.item + "\" gives " + describeNode(current) + " a value it does not accept. " + error.what());
         }
@@ -315,31 +315,34 @@ void CellTemplate::applyBindings(CollectionCell& cell, const CollectionSource* s
         if (binding.node != current) {
             flush();
             current = binding.node;
-            values = core::Json::object();
             fresh = false;
         }
 
-        core::Json value;
+        core::Json& values = cell.bound[binding.node];
+        if (!values.is_object()) {
+            values = core::Json::object();
+        }
+
+        core::Json& value = values[binding.property];
         if (binding.source == Source::Index) {
             value = index + 1;
         } else if (binding.source == Source::Selected) {
             value = selected;
         } else {
-            value = source->getValue(index, binding.field);
+            source->readValue(index, binding.field, value);
         }
 
         if (value.is_null()) {
             const core::Json& properties = nodes[binding.node].properties;
             const auto found = properties.find(binding.property);
             if (found == properties.end()) {
+                values.erase(binding.property);
                 fresh = true;
                 continue;
             }
 
             value = *found;
         }
-
-        values[binding.property] = std::move(value);
     }
 
     flush();

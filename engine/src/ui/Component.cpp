@@ -318,7 +318,7 @@ bool Component::pushWriting(Context& context) const {
 }
 
 Invalidation Component::apply(const core::Json& properties) {
-    PropertyReader reader(properties, getKind());
+    PropertyReader reader(properties, getKind(), appliedKeys);
     kindDescriptor->read(reader, *this);
     completeProperties(reader);
     reader.finish();

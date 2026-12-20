@@ -39,9 +39,9 @@ class CollectionTest : public ::testing::Test, public test::UiFixture {
     // A source that counts the fields its cells read, which tells how many items were bound.
     class CountingSource final : public CollectionItems {
       public:
-        [[nodiscard]] core::Json getValue(std::size_t index, std::string_view field) const override {
+        void readValue(std::size_t index, std::string_view field, core::Json& value) const override {
             ++reads;
-            return CollectionItems::getValue(index, field);
+            CollectionItems::readValue(index, field, value);
         }
 
         mutable std::size_t reads = 0;
@@ -274,13 +274,13 @@ TEST_F(CollectionTest, ReplacesUpdatesAndMovesItemsFromCpp) {
     frames(2);
     EXPECT_GT(source->reads, reads);
     EXPECT_EQ(list.findCell(2), cell);
-    EXPECT_EQ(source->getValue(2, "title"), "Changed");
+    EXPECT_EQ(source->getItem(2).fields.at("title"), "Changed");
 
     reads = source->reads;
     source->replace(2, {.id = "i3", .type = "row", .fields = {{"title", "Same id"}}});
     frames(2);
     EXPECT_GT(source->reads, reads);
-    EXPECT_EQ(source->getValue(2, "title"), "Same id");
+    EXPECT_EQ(source->getItem(2).fields.at("title"), "Same id");
     source->replace(3, {.id = "other", .type = "row", .fields = {{"title", "Other"}}});
     frames(2);
     EXPECT_EQ(source->getId(3), "other");

@@ -5,7 +5,9 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -77,7 +79,8 @@ Scroll::Request Scroll::readRequest(const core::Json& arguments) const {
     }
 
     core::JsonValidator::requireKnownKeys(arguments, {"node", "offset", "align", "animated"}, "the \"scrollTo\" command of a \"scroll\"");
-    PropertyReader reader(arguments, getKind());
+    std::vector<std::string_view> used;
+    PropertyReader reader(arguments, getKind(), used);
     Request next;
     float offset = 0.0F;
     reader.read("node", Invalidation::kNone, next.node);

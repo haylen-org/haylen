@@ -390,6 +390,7 @@ set(HAYLEN_TEST_SOURCES
   ui/NodeTableTests.cpp
   ui/OverlayTests.cpp
   ui/PaintTests.cpp
+  ui/PropertyReaderTests.cpp
   ui/RichTextComponentTests.cpp
   ui/RightToLeftTests.cpp
   ui/ScalingTests.cpp

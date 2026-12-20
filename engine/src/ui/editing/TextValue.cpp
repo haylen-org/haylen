@@ -1,5 +1,7 @@
 #include "haylen/ui/editing/TextValue.hpp"
 
+#include <array>
+#include <charconv>
 #include <cmath>
 #include <stdexcept>
 
@@ -8,33 +10,51 @@
 
 namespace haylen::ui {
 
-std::string TextValue::formatNumber(const core::Json& value) {
+void TextValue::formatNumber(const core::Json& value, std::string& out) {
     const double number = value.get<double>();
-    if (std::trunc(number) == number && std::abs(number) < 1e15) {
-        return std::to_string(static_cast<long long>(number));
+    if (std::trunc(number) != number || std::abs(number) >= 1e15) {
+        out = value.dump();
+        return;
     }
 
-    return value.dump();
+    std::array<char, 24> digits{};
+    const std::to_chars_result written = std::to_chars(digits.data(), digits.data() + digits.size(), static_cast<long long>(number));
+    out.assign(digits.data(), written.ptr);
 }
 
 TextValue TextValue::fromJson(const core::Json& value, std::string_view context) {
+    TextValue text;
+    read(value, context, text);
+    return text;
+}
+
+void TextValue::read(const core::Json& value, std::string_view context, TextValue& out) {
     if (value.is_string()) {
-        return {.literal = value.get<std::string>()};
+        out.literal.assign(value.get_ref<const std::string&>());
+        out.key.clear();
+        out.arguments = nullptr;
+        return;
     }
 
     if (value.is_number()) {
-        return {.literal = formatNumber(value)};
+        formatNumber(value, out.literal);
+        out.key.clear();
+        out.arguments = nullptr;
+        return;
     }
 
     if (value.is_object()) {
         core::JsonValidator::requireKnownKeys(value, {"key", "args"}, "\"" + std::string(context) + "\"");
         const auto keyField = value.find("key");
         const auto argumentsField = value.find("args");
-        if (keyField == value.end() || !keyField->is_string() || keyField->get<std::string>().empty() || (argumentsField != value.end() && !argumentsField->is_object())) {
+        if (keyField == value.end() || !keyField->is_string() || keyField->get_ref<const std::string&>().empty() || (argumentsField != value.end() && !argumentsField->is_object())) {
             throw std::invalid_argument(PropertyReader::describeProperty(context) + " needs a translation key and an optional \"args\" object.");
         }
 
-        return {.literal = {}, .key = keyField->get<std::string>(), .arguments = argumentsField != value.end() ? *argumentsField : core::Json::object()};
+        out.literal.clear();
+        out.key.assign(keyField->get_ref<const std::string&>());
+        out.arguments = argumentsField != value.end() ? *argumentsField : core::Json::object();
+        return;
     }
 
     throw std::invalid_argument(PropertyReader::describeProperty(context) + " must be text, a number or a translation such as \"{key = 'menu.play'}\".");

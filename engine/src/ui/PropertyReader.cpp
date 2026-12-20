@@ -12,15 +12,19 @@
 
 namespace haylen::ui {
 
-PropertyReader::PropertyReader(const core::Json& values, std::string_view componentKind) : properties(values), kind(componentKind) {
+PropertyReader::PropertyReader(const core::Json& values, std::string_view componentKind, std::vector<std::string_view>& usedKeys) : properties(values), kind(componentKind), used(&usedKeys) {
     if (!values.is_object()) {
         throw std::invalid_argument("The properties of " + describeKind(kind) + " must be an object.");
     }
-
-    used.insert(kStructuralKeys.begin(), kStructuralKeys.end());
 }
 
 PropertyReader::PropertyReader(std::string_view componentKind, std::string_view changedProperty) noexcept : properties(getNoValues()), kind(componentKind), changed(changedProperty) {}
+
+PropertyReader::~PropertyReader() {
+    if (used != nullptr) {
+        used->clear();
+    }
+}
 
 const core::Json& PropertyReader::getNoValues() noexcept {
     static const core::Json values;
@@ -41,7 +45,7 @@ const core::Json* PropertyReader::take(std::string_view key, Invalidation what) 
         return nullptr;
     }
 
-    used.emplace(key);
+    used->push_back(found.key());
     invalidation |= what;
     return &*found;
 }
@@ -170,7 +174,7 @@ void PropertyReader::read(std::string_view key, Invalidation what, math::Color& 
 
 void PropertyReader::read(std::string_view key, Invalidation what, TextValue& out) {
     if (const core::Json* value = take(key, what)) {
-        out = TextValue::fromJson(*value, getQualifiedName(key));
+        TextValue::read(*value, getQualifiedName(key), out);
     }
 }
 
@@ -331,8 +335,9 @@ void PropertyReader::readLength(std::string_view key, Invalidation what, std::op
 }
 
 void PropertyReader::finish() const {
-    for (const auto& [key, value] : properties.items()) {
-        if (!used.contains(key)) {
+    for (auto entry = properties.begin(); entry != properties.end(); ++entry) {
+        const std::string& key = entry.key();
+        if (std::ranges::find(kStructuralKeys, key) == kStructuralKeys.end() && std::ranges::find(*used, key) == used->end()) {
             fail(key, "does not exist");
         }
     }

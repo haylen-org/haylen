@@ -49,7 +49,7 @@ class ScriptedPageSource final : public haylen::ui::CollectionSource, public std
     }
     [[nodiscard]] std::string_view getId(std::size_t index) const override;
     [[nodiscard]] std::string_view getType(std::size_t index) const override;
-    [[nodiscard]] haylen::core::Json getValue(std::size_t index, std::string_view field) const override;
+    void readValue(std::size_t index, std::string_view field, haylen::core::Json& value) const override;
     void setValue(std::size_t index, std::string_view field, const haylen::core::Json& value) override;
     void request(std::size_t first, std::size_t count) override;
 

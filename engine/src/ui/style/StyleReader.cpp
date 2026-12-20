@@ -9,9 +9,11 @@
 #include <numbers>
 #include <span>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include <fast_float/fast_float.h>
 
@@ -40,7 +42,8 @@ void StyleReader::read(const core::Json& value, std::string_view path, Component
 
 // A key is a value, a block of states and conditions, the values of an edge of the life of the node or, at the top of the style, a section of theme roles or a part, whose table holds values and blocks of its own.
 void StyleReader::readPart(const core::Json& table, const std::string& path, PartStyle& part, ComponentStyle* style) {
-    PropertyReader reader(table, path);
+    std::vector<std::string_view> used;
+    PropertyReader reader(table, path, used);
     readValues(reader, part.getBase());
 
     for (const auto& [key, value] : table.items()) {
@@ -60,7 +63,8 @@ void StyleReader::readPart(const core::Json& table, const std::string& path, Par
             }
 
             const std::string blockPath = path + "." + key;
-            PropertyReader block(value, blockPath);
+            std::vector<std::string_view> blockUsed;
+            PropertyReader block(value, blockPath, blockUsed);
             readValues(block, part.getBlock(*blockKey));
             for (const auto& [inner, ignored] : value.items()) {
                 if (!isValueKey(inner)) {
@@ -96,7 +100,8 @@ void StyleReader::readEdge(const core::Json& value, const std::string& path, Par
         throw std::invalid_argument(PropertyReader::describeProperty(path) + " must be a table of the style values the node moves from as it appears or to as it disappears.");
     }
 
-    PropertyReader reader(value, path);
+    std::vector<std::string_view> used;
+    PropertyReader reader(value, path, used);
     StyleBlock values;
     readValues(reader, values);
     for (const auto& [inner, ignored] : value.items()) {
