@@ -65,6 +65,7 @@
 #include "ui/components/text/PageHeader.hpp"
 #include "ui/components/text/RichText.hpp"
 #include "ui/components/text/SectionTitle.hpp"
+#include "ui/components/tools/Timeline.hpp"
 #include "ui/components/touch/TouchButton.hpp"
 #include "ui/components/touch/TouchStick.hpp"
 
@@ -128,6 +129,7 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<DataGrid>("dataGrid");
     registry.add<TreeTable>("treeTable");
     registry.add<Chart>("chart");
+    registry.add<Timeline>("timeline");
     registry.add<SettingsForm>("settingsForm");
     registry.add<SettingsRow>("settingsRow");
     registry.add<SettingsActions>("settingsActions");

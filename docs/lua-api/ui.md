@@ -29,7 +29,7 @@ scene.push({
 
 ## Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 66 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 67 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -93,6 +93,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`tabs`](#uitabsproperties) | [Containers](#containers) | A strip of tabs over the child of the selected tab. |
 | [`textArea`](#uitextareaproperties) | [Inputs](#inputs) | A text entry of several lines. |
 | [`textField`](#uitextfieldproperties) | [Inputs](#inputs) | A text entry of one line. |
+| [`timeline`](#uitimelineproperties) | [Tools](#tools) | Clips and keys along tracks of time under a playhead. |
 | [`toggle`](#uitoggleproperties) | [Choices](#choices) | A switch with a label. |
 | [`touchButton`](#uitouchbuttonproperties) | [Touch controls](#touch-controls) | An on-screen button that drives a virtual button of the action map. |
 | [`touchStick`](#uitouchstickproperties) | [Touch controls](#touch-controls) | An on-screen stick that drives a virtual stick of the action map. |
@@ -1539,7 +1540,7 @@ gui:collection('quests'):setItems({{id = 'q1', name = 'Find the lighthouse'}, {i
 
 ### ui.dataGrid(properties)
 
-A data grid shows the rows of a list of the app under a header of columns. It is a [`collection`](#uicollectionproperties) whose one type of rows its columns make, so it binds only the rows in view, and a grid of a hundred thousand rows costs about what a grid of a hundred does. The app gives it its rows through the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns, with `setItems` or `setPages`, and each column shows the field of each item that its `key` names. The one child of the node, such as an `emptyState`, shows under the header while the grid has no rows.
+A data grid shows the rows of a list of the app under a header of columns. It is a [`collection`](#uicollectionproperties) whose one type of rows its columns make, so it binds only the rows in view, and a grid of a hundred thousand rows costs about what a grid of a hundred does. The app gives it its rows through the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns, with `setItems` or `setPages`, and each column shows the field of each item that its `key` names. The one child of the node, such as an `emptyState`, shows under the header while the grid has no rows. The [tools guide](../ui/tools.md#data-grids) explains how the parts fit together.
 
 The header is a band above the rows, not an item, so index 1 is the first row in every event and method of the grid. Columns with a `width` keep it, and the other columns share the rest, each one no narrower than its `minWidth`. The titles stand over the cells of their columns, beside the lane of the scroll bar while it shows. Pinned columns stay at the start of every row, and the others scroll sideways while they are wider than the grid.
 
@@ -1703,6 +1704,67 @@ end, onLoad = function(event)
     items[2].children = {{id = 'backup', name = 'Backup', size = 4}}
     gui:set('files', {items = items})
 end})
+```
+
+## Tools
+
+Tools kinds build editors, such as the editor of a cutscene, a level or a sound. The [tools guide](../ui/tools.md) shows them with the data grid and the tree table.
+
+### ui.timeline(properties)
+
+A timeline lays clips and keys along tracks of time, from zero to its `duration` in seconds, under a playhead at its `time`. A ruler of seconds runs along the top, with marks as far apart as their labels need, and each track takes a row of the theme `listRowHeight` below it, with its label in the `labelWidth` on the side where the UI starts. A clip is a rounded bar from its `start` for its `length`, in its `color` or in the colors of the palette by track, with its text inside, and a key is a diamond at its `time`. The timeline fills the width it gets and is as tall as its ruler and its tracks.
+
+A press or a drag on the ruler moves the playhead and reports `seek`, as a tap on an empty place of a lane does. A drag of a clip moves it along its track and onto the track under the pointer, a drag of either end of a clip changes that end alone, and a drag of a key moves it along its track. Each move snaps to whole steps of `snap` seconds when it is set, stays within the duration, shows at once and reports its event as the press ends. A tap on a clip or a key picks it, which an outline shows. A `zoom` above 1 makes the lanes that many times longer than the timeline, and they then scroll sideways under the wheel, the trackpad and a finger, fading along the edges past which they continue, while the labels stay.
+
+The timeline takes the focus as a whole. Up and down pick the clips and keys of each track in the order of their times, or nothing before the first, and left and right move the one picked by one step, or the playhead while nothing is picked. A step is `snap`, or a hundredth of the duration without one. Screen readers read the timeline as a slider of the playhead, with its `text` as the label and the time as the value, and read the text of each clip and key that shows in the lanes.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `tracks` | list of tracks | empty | The tracks, at most 256, with at most 10000 clips and keys in all. The person moves clips and keys afterwards, and setting them again replaces them. |
+| `duration` | number from 0.001 to 1000000 | `10` | The length of the timeline in seconds. |
+| `time` | number | `0` | The time of the playhead, within the duration. The person moves it afterwards, and tweens animate it. |
+| `zoom` | number from 1 to 1000 | `1` | How many times longer than the timeline its lanes are. |
+| `snap` | number | `0` | The step in seconds that every move snaps to, or `0` for none. |
+| `labelWidth` | number | `120` | The width of the labels of the tracks. |
+| `text` | text | none | What the timeline shows, which screen readers read. |
+
+Its part `ruler` styles the band of the ruler. A track is a table with an `id` unique in the timeline, a `text` for its label and lists of `clips` and `keys`. A clip is a table with an `id`, a `start` and a `length` in seconds, and an optional `text` and `color`, and a key is a table with an `id`, a `time` in seconds and an optional `text`. The ids of the clips and keys are unique in the timeline.
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `seek` | `time` | The person moved the playhead. |
+| `moveClip` | `clip`, `track`, `start` | The person moved a clip, to the track `track` from the time `start`. |
+| `resizeClip` | `clip`, `start`, `length` | The person moved an end of a clip. |
+| `moveKey` | `key`, `track`, `time` | The person moved a key. |
+
+The timeline checks its tracks:
+
+- Tracks that are not a list raise `The property "tracks" of a "timeline" must be a list.`, and more than 256 tracks raise `The property "tracks" of a "timeline" holds more than 256 tracks.`.
+- A track without an id raises `The property "tracks" of a "timeline" must hold objects with a non-empty string id.`, and a repeated track id raises `The property "tracks" of a "timeline" uses the track id "<id>" more than once.`.
+- Clips or keys that are not a list raise `The property "tracks" of a "timeline" gives the track "<id>" clips that are not a list.`, or the same with keys.
+- A clip without an id, a start and a length raises `The property "tracks" of a "timeline" gives the track "<id>" a clip without a non-empty string id, a start and a length.`, and a key without an id and a time raises `The property "tracks" of a "timeline" gives the track "<id>" a key without a non-empty string id and a time.`.
+- A negative start or a length that is not above zero raises `The property "tracks" of a "timeline" gives the clip "<id>" a start below zero or a length that is not above zero.`, and a negative time raises `The property "tracks" of a "timeline" gives the key "<id>" a time below zero.`.
+- A color that does not parse raises `The property "tracks" of a "timeline" gives the clip "<id>" a color that is not a color such as "#FF2E7D32".`.
+- An id that two clips or keys share raises `The property "tracks" of a "timeline" uses the id "<id>" for more than one clip or key.`, and more than 10000 clips and keys raise `The property "tracks" of a "timeline" holds more than 10000 clips and keys.`.
+- A clip or a key past the end raises `The property "tracks" of a "timeline" leaves the clip "<id>" past the end of "duration".`, or the same with the key, or names `duration` when only the duration changes.
+- An unknown key raises `Unknown key "<key>" in "timeline.tracks".`, or names `timeline.tracks.clips` or `timeline.tracks.keys`.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.timeline{id = 'cut', duration = 30, snap = 0.5, zoom = 2, text = 'Cutscene', tracks = {
+    {id = 'camera', text = 'Camera', clips = {
+        {id = 'wide', start = 0, length = 8, text = 'Wide shot'},
+        {id = 'close', start = 8, length = 6, text = 'Close up', color = '#FFE0A030'},
+    }},
+    {id = 'sound', text = 'Sound', keys = {{id = 'thunder', time = 12, text = 'Thunder'}}},
+}, onMoveClip = function(event)
+    print(event.clip .. ' now starts at ' .. event.start .. ' on ' .. event.track .. '.')
+end, onResizeClip = function(event)
+    print(event.clip .. ' now lasts ' .. event.length .. ' seconds.')
+end})
+
+gui:set('cut', {time = 4})
 ```
 
 ## Settings
@@ -4007,7 +4069,7 @@ ui.mount(card)
 
 ### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 66 kinds of this page, and the kinds that C++ plugins register.
+Returns a sorted list of the names of every component kind: the 67 kinds of this page, and the kinds that C++ plugins register.
 
 ```lua
 local ui = require('haylen.ui')

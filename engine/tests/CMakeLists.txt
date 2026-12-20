@@ -406,6 +406,7 @@ set(HAYLEN_TEST_SOURCES
   ui/style/StyleKeyTests.cpp
   ui/style/ThemeTokenTests.cpp
   ui/ThemeTests.cpp
+  ui/TimelineTests.cpp
   ui/TreeTableTests.cpp
   ui/UiRedrawTests.cpp
   ui/WheelTests.cpp

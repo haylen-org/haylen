@@ -1090,41 +1090,17 @@ A frame at rest binds nothing, calls no binder and creates no cell. The engine t
 
 ### Data grids and tree tables
 
-Two kinds build on the collection and add a header of columns above the rows. Every column names the field of an item that it shows with its `key`, so the app writes no template, and the columns make the one type of the rows. The header is not an item, so the indices of their events and of their `UiCollection` count the rows alone.
-
-A [`dataGrid`](../lua-api/ui.md#uidatagridproperties) shows the list of the app, which it gives with `setItems` or `setPages` as it gives a collection its items. So it scales like a collection, and a change of the list crosses into the engine only for the items it touches. A press on a sortable title reports `sort` and orders nothing. The app keeps the order of its data, sorts its own list, sets it again and tells the header which column and direction it shows. A grid over a server that sorts on its side asks for the pages in the new order the same way.
-
-The person also filters, resizes and moves the columns and edits the cells of editable columns in place, and each change reports an event, so the app filters and changes its own list the same way. Pinned columns stay at the start of every row while the others scroll sideways.
+Two kinds build on the collection and add a header of columns above the rows, which the [tools guide](tools.md) explains. A [`dataGrid`](../lua-api/ui.md#uidatagridproperties) shows the list of the app, which it gives with `setItems` or `setPages` as it gives a collection its items, and a [`treeTable`](../lua-api/ui.md#uitreetableproperties) shows nested items that open and close. Every column names the field of an item that it shows with its `key`, so the app writes no template.
 
 ```lua
 local ui = require('haylen.ui')
 
-local scores = {}
-for index = 1, 10000 do
-    scores[index] = {id = 'p' .. index, player = 'Player ' .. index, points = (index * 7919) % 10000}
-end
-
-local function sortScores(event)
-    table.sort(scores, function(a, b)
-        if event.descending then
-            return a[event.column] > b[event.column]
-        end
-        return a[event.column] < b[event.column]
-    end)
-    event.gui:collection('scores'):setItems(scores)
-    event.gui:set('scores', {sortColumn = event.column, sortDescending = event.descending})
-end
-
-local gui = ui.mount(ui.dataGrid{id = 'scores', height = 640, scrollbar = true, onSort = sortScores, columns = {
+local gui = ui.mount(ui.dataGrid{id = 'scores', height = 640, columns = {
     {key = 'player', text = 'Player'},
-    {key = 'points', text = 'Points', width = 140, align = 'end'},
+    {key = 'points', text = 'Points', type = 'number', width = 140},
 }})
-gui:collection('scores'):setItems(scores)
+gui:collection('scores'):setItems({{id = 'p1', player = 'Ada', points = 120}, {id = 'p2', player = 'Ben', points = 95}})
 ```
-
-A [`treeTable`](../lua-api/ui.md#uitreetableproperties) holds nested items in its property `items`, like a `tree`, and lists the rows of the items that show as the items of its collection. Opening an item adds the rows of its children below it, and the rows that stay keep their cells, their selection and the focus. An item whose children live elsewhere, such as on a server, sets `hasChildren`, and once it opens the table shows a row that loads under it and asks the app for them once with `load`. Since the open items decide which rows exist, its `UiCollection` reads and moves the view but never takes a list.
-
-A C++ plugin builds a kind of its own on the collection the same way. It derives from `ui::Collection`, describes the properties it keeps with `describeBehavior` and `describeItems`, gives the collection the types it generates with `setTypes`, and paints over its cells and takes their presses through `paintCell` and `takePress`. The virtualization, the pools, the selection, the focus, the scrolling and the events stay those of the collection.
 
 ## Redraw only when something changes
 
@@ -1392,7 +1368,7 @@ ui.mount(ui.row{gap = 24,
 
 ## Component catalog
 
-The engine ships 66 component kinds, and `ui.kinds()` lists them. This table groups them by purpose, and each group links to its section of the reference.
+The engine ships 67 component kinds, and `ui.kinds()` lists them. This table groups them by purpose, and each group links to its section of the reference.
 
 | Purpose | Kinds |
 | --- | --- |
@@ -1403,6 +1379,7 @@ The engine ships 66 component kinds, and `ui.kinds()` lists them. This table gro
 | [Inputs](../lua-api/ui.md#inputs) | `textField`, `secretField`, `textArea`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `colorField`, `keyCapture` |
 | [Indicators](../lua-api/ui.md#indicators) | `badge`, `statusIndicator`, `busyIndicator`, `progress`, `circularProgress`, `chart` (lines and bars of series of numbers), `icon`, `image`, `avatar` |
 | [Lists and grids](../lua-api/ui.md#lists-and-grids) | `list` (with draggable rows), `tree`, `table`, `slotGrid`, `collection` (any number of items of several types, as [long lists](#long-lists) explains), `dataGrid` and `treeTable` (rows of values under a header of columns, as [data grids and tree tables](#data-grids-and-tree-tables) explains) |
+| [Tools](../lua-api/ui.md#tools) | `timeline` (clips and keys along tracks of time under a playhead, as the [tools guide](tools.md#timelines) explains) |
 | [Settings](../lua-api/ui.md#settings) | `settingsForm`, `settingsRow`, `settingsActions` |
 | [Overlays](../lua-api/ui.md#overlays) | `dialog`, `window`, `contextMenu` |
 | [Touch controls](../lua-api/ui.md#touch-controls) | `touchStick`, `touchButton` |
