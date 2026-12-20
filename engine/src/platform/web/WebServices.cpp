@@ -33,6 +33,7 @@
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/WindowService.hpp"
 #include "platform/web/BrowserAudioOutput.hpp"
+#include "platform/web/BrowserWebSockets.hpp"
 #include "platform/web/WebDisplays.hpp"
 #include "platform/web/WebOutputs.hpp"
 #include "platform/web/WebPage.hpp"
@@ -179,6 +180,7 @@ void WebServices::provide(RuntimePlugin& runtime, port::Provision window) {
     runtime.provide(port::Provision::of(nativeCalls));
     runtime.provide(port::Provision::of(screens));
     runtime.provide(port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()));
+    runtime.provide(port::Provision::of(std::make_shared<net::BrowserWebSockets>()));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)));
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce)));
     runtime.setPhases({.launch = &WebServices::launchPlatform, .end = &WebServices::endProcess});

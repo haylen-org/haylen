@@ -18,6 +18,7 @@ void NetPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Network");
     definition.provide(*this);
     definition.require(platform::NetworkClient::kName, networkObject, core::PluginDefinition::Need::Optional);
+    definition.require(platform::WebSocketsClient::kName, webSocketsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&NetPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&NetPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
@@ -30,6 +31,7 @@ void NetPlugin::start(core::Engine& engine) {
     events = &engine.getEvents();
     jobs = &engine.getJobs();
     network = platform::NetworkClient(networkObject);
+    webSockets = platform::WebSocketsClient(webSocketsObject);
 }
 
 std::shared_ptr<net::WebSocket> NetPlugin::connectWebSocket(std::string url, net::WebSocket::Options options) {
@@ -37,6 +39,7 @@ std::shared_ptr<net::WebSocket> NetPlugin::connectWebSocket(std::string url, net
         options.failureHint = network.getRequirement();
     }
 
+    options.platformWebSockets = webSockets;
     auto socket = std::make_shared<net::WebSocket>(*jobs, std::move(url), std::move(options));
     if (events != nullptr) {
         publishEvents(*socket);

@@ -727,11 +727,14 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Triangle.cpp
   src/math/Triangulator.cpp
   src/math/WeightedChoice.cpp
+  src/net/ContractWebSocket.cpp
   src/net/HttpClient.cpp
+  src/net/NativeWebSocket.cpp
   src/net/Socket.cpp
   src/net/SocketLink.cpp
   src/net/WebSocket.cpp
   src/net/WebSocketProtocol.cpp
+  src/net/WebSocketTransport.cpp
   src/platform/Accessibility.cpp
   src/platform/AccessibilityElement.cpp
   src/platform/AccessibilityElements.cpp
@@ -1105,11 +1108,9 @@ else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/content/posix/StoreFile.cpp src/localization/posix/LocalTime.cpp)
 endif()
 
-# The browser build talks WebSocket through the page and plays audio through it, while native builds speak WebSocket on the sockets of the event loop of the engine.
+# The browser build plays audio through the page.
 if(EMSCRIPTEN)
-  list(APPEND HAYLEN_ENGINE_SOURCES src/platform/web/BrowserAudioOutput.cpp src/platform/web/BrowserWebSocket.cpp)
-else()
-  list(APPEND HAYLEN_ENGINE_SOURCES src/net/NativeWebSocket.cpp)
+  list(APPEND HAYLEN_ENGINE_SOURCES src/platform/web/BrowserAudioOutput.cpp)
 endif()
 
 set(HAYLEN_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/include")
@@ -1433,7 +1434,7 @@ elseif(ANDROID)
   set_source_files_properties(src/platform/android/AndroidVideoDecoder.cpp PROPERTIES COMPILE_DEFINITIONS "__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__")
 elseif(EMSCRIPTEN)
   # The web runs on the page through the platform layer of SDL, or in a dedicated worker through the worker layer, which `platform::WebMain` picks as the page asks.
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/web/WebDisplays.cpp src/platform/web/WebGlContextLoss.cpp src/platform/web/WebMain.cpp src/platform/web/WebOutputs.cpp src/platform/web/WebPage.cpp src/platform/web/WebServices.cpp src/platform/web/WebStoreFiles.cpp src/platform/web/WebTextInput.cpp src/platform/web/WebVideoDecoder.cpp src/platform/worker/GlContext.cpp src/platform/worker/Host.cpp src/platform/worker/Runtime.cpp src/platform/worker/Window.cpp src/platform/worker/WindowService.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/web/BrowserWebSockets.cpp src/platform/web/WebDisplays.cpp src/platform/web/WebGlContextLoss.cpp src/platform/web/WebMain.cpp src/platform/web/WebOutputs.cpp src/platform/web/WebPage.cpp src/platform/web/WebServices.cpp src/platform/web/WebStoreFiles.cpp src/platform/web/WebTextInput.cpp src/platform/web/WebVideoDecoder.cpp src/platform/worker/GlContext.cpp src/platform/worker/Host.cpp src/platform/worker/Runtime.cpp src/platform/worker/Window.cpp src/platform/worker/WindowService.cpp)
 else()
   list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/linux/LinuxAccessibility.cpp src/platform/linux/LinuxAccessibilitySettings.cpp src/platform/linux/LinuxBattery.cpp src/platform/linux/X11Desktop.cpp src/platform/linux/LinuxFonts.cpp src/platform/linux/LinuxGlib.cpp src/platform/linux/LinuxLanguages.cpp src/platform/linux/LinuxLinks.cpp src/platform/linux/LinuxMain.cpp src/platform/linux/LinuxMemory.cpp src/platform/linux/LinuxNetwork.cpp src/platform/linux/LinuxPowerSaving.cpp src/platform/linux/LinuxServices.cpp src/platform/linux/LinuxSessionBus.cpp src/platform/linux/LinuxSignal.cpp src/platform/linux/LinuxSystem.cpp src/platform/linux/LinuxTheme.cpp src/platform/linux/LinuxTimeZone.cpp src/platform/linux/LinuxToldElements.cpp)
 endif()

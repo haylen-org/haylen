@@ -486,8 +486,8 @@ A web page lives inside the rules of the browser. They keep a page from acting a
 
 - A page cannot accept connections. So the browser build has no HTTP server, no WebSocket server and no listener.
 - Browsers open no raw TCP or UDP sockets. So the browser build has no `socket` module.
-- A socket of `haylen.net` is a WebSocket of the page. A page served over HTTPS reaches only `wss://` addresses. The browser limits the size of messages instead of `maxMessageSize`, and the close codes come from the browser.
-- A page cannot send pings and never sees pongs. So `socket:ping` raises `Browsers cannot send WebSocket ping frames.`, and the event `pong` never comes. Every other event comes as on native builds, on the next frame of the app.
+- A socket of `haylen.net` is a WebSocket of the page, which the web platform provides to the engine as the service `haylen.platform.WebSockets` of the [plugin contract](../reference/contract.md). A page served over HTTPS reaches only `wss://` addresses. The browser limits the size of messages instead of `maxMessageSize`, and the close codes come from the browser.
+- A page cannot send pings and never sees pongs. So `socket:ping` raises `The WebSockets of this platform cannot send ping frames.`, and the event `pong` never comes. Every other event comes as on native builds, on the next frame of the app.
 - Browsers hide the cause of a failed connection from pages on purpose. A failed connection reports `The WebSocket connection to "<url>" failed.` without a cause. When the browser refuses to open the address at all, its own reason follows.
 - The option `connectTimeout`, the reconnection, the owners and `socket.bufferedAmount` work as on native builds.
 - Requests of `http.client` follow the rules of `fetch`, the request function of the browser. CORS is the set of rules by which a server lets pages of other sites read its answers. A server on another origin answers only when it allows the origin of the page through CORS. A page served over HTTPS requests only `https://` addresses.

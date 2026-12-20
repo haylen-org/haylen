@@ -1,0 +1,101 @@
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `406fb0eedd7d11bab71b174f010fa2b9abd069470ecb1a1dbabd07c737f08ecc`.
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/platform/WebSocketConnectionClient.hpp"
+
+namespace haylen::platform {
+
+// The client of the service `haylen.platform.WebSockets`, which calls the table of its provider. The WebSocket client of a platform whose apps open no connection of their own on the event loop of the engine, such as the page of a browser, which the WebSockets of the engine connect through instead. The runtime of the platform provides it, and a port brings its own.
+class WebSocketsClient final {
+  public:
+    // What happened to a connection.
+    enum class EventKind : std::uint32_t {
+        Opened,
+        Received,
+        Failed,
+        Closed,
+    };
+
+    // What happened to a connection, with what it carries.
+    struct Event {
+        WebSocketsClient::EventKind kind{};
+        std::span<const std::byte> data{};
+        WebSocketConnectionClient::MessageKind message{};
+        std::int32_t code{};
+        std::string_view text{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformWebSocketsEvent toC(const Event& value) noexcept {
+            HaylenPlatformWebSocketsEvent result{};
+            result.header.type = HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_TYPE;
+            result.header.next = value.next;
+            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.data = core::ContractValues::toC(value.data);
+            result.message = static_cast<std::uint32_t>(value.message);
+            result.code = value.code;
+            result.text = core::ContractValues::toC(value.text);
+            return result;
+        }
+        [[nodiscard]] static Event fromC(const HaylenPlatformWebSocketsEvent& value) noexcept {
+            Event result;
+            result.kind = static_cast<WebSocketsClient::EventKind>(value.kind);
+            result.data = core::ContractValues::fromC(value.data);
+            result.message = static_cast<WebSocketConnectionClient::MessageKind>(value.message);
+            result.code = value.code;
+            result.text = core::ContractValues::fromC(value.text);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.platform.WebSockets";
+    static constexpr std::string_view kAbsent = "This platform runs the WebSockets of the engine on the sockets of the event loop of the engine.";
+
+    WebSocketsClient() = default;
+    explicit WebSocketsClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformWebSocketsTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    [[nodiscard]] WebSocketConnectionClient open(std::string_view url, std::span<const HaylenString> protocols, HaylenCallback events) const {
+        if (table == nullptr) {
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        HaylenObject result{};
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->open(self, core::ContractValues::toC(url), protocols.data(), protocols.size(), events, &result, failure.getError());
+        failure.check(code, kName, "open");
+        return WebSocketConnectionClient(result);
+    }
+
+  private:
+    const HaylenPlatformWebSocketsTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::WebSocketsClient::EventKind> : EnumTable<haylen::platform::WebSocketsClient::EventKind> {
+    static constexpr std::array<Entry, 4> kNames{{{"opened", Value::Opened}, {"received", Value::Received}, {"failed", Value::Failed}, {"closed", Value::Closed}}};
+};
+
+} // namespace haylen::core

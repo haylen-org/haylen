@@ -14,6 +14,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/platform/WebSocketsClient.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -24,7 +25,7 @@ namespace haylen::net {
 class WebSocketTransport;
 
 // A WebSocket client connection to a `ws://` or `wss://` address, which throws `std::invalid_argument` for an address it cannot read. It connects in the background, and its signals fire on the thread that pumps it, which is the thread that polls the event loop of the job system it was given. After the close event it drops its listeners.
-// Native builds run the connection on that event loop and check certificates against the roots of the system, while the browser build uses the WebSocket of the page. Reconnection works the same way on both.
+// The socket runs its connection on that event loop and checks certificates against the roots of the system, unless the platform provides `haylen.platform.WebSockets`, such as the browser, whose WebSocket of the page it connects through. Reconnection works the same way on both.
 class WebSocket final {
   public:
     // Reconnecting waits between a lost connection or a failed attempt and the next attempt.
@@ -49,7 +50,7 @@ class WebSocket final {
     // Returns the current time in seconds, which tests replace to drive the delays. Without one, the socket reads the steady clock.
     using Clock = std::function<double()>;
 
-    // Native builds refuse a message of the server larger than the maximum size in bytes, at most 2147483647, and close the connection with status 1009. An attempt that does not open within the connect timeout, above 0 and at most 3600 seconds, fails on every platform, and on native builds it also bounds the connection, the TLS handshake and the upgrade request. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access. On native builds a connection that the platform blocked, such as one that Local Network Protection of Android drops, fails at once with the reason of the platform instead of at its timeout.
+    // A connection on the event loop refuses a message of the server larger than the maximum size in bytes, at most 2147483647, and closes the connection with status 1009. An attempt that does not open within the connect timeout, above 0 and at most 3600 seconds, fails on every platform, and on the event loop it also bounds the connection, the TLS handshake and the upgrade request. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access. On the event loop a connection that the platform blocked, such as one that Local Network Protection of Android drops, fails at once with the reason of the platform instead of at its timeout.
     struct Options {
         std::vector<std::string> protocols{};
         std::size_t maxMessageSize = 16U * 1024U * 1024U;
@@ -58,6 +59,9 @@ class WebSocket final {
         std::string failureHint{};
         Clock clock{};
         std::uint64_t seed = 0;
+
+        // The service `haylen.platform.WebSockets` of a platform whose apps open no connection of their own, such as the page of a browser, which the socket connects through. Without it, the socket connects on the event loop of the job system.
+        platform::WebSocketsClient platformWebSockets{};
     };
 
     WebSocket(core::JobSystem& jobSystem, std::string address, Options options = kDefaultOptions);
@@ -75,7 +79,7 @@ class WebSocket final {
     void send(std::string_view text);
     void sendBinary(std::span<const std::uint8_t> bytes);
 
-    // Sends a ping frame with a payload of at most 125 bytes, which the server answers with a pong that `ponged` reports. Browsers cannot send ping frames, so the browser build throws `std::logic_error`.
+    // Sends a ping frame with a payload of at most 125 bytes, which the server answers with a pong that `ponged` reports. Browsers cannot send ping frames, so a socket that connects through the WebSockets of the platform throws `std::logic_error`.
     void ping(std::string_view payload = {});
 
     // Starts the closing handshake, or ends a wait for the next attempt. The code is 1000 or between 3000 and 4999 and the reason fits in 123 bytes, as browsers require. A socket closed while it connects never opens.
@@ -151,6 +155,7 @@ class WebSocket final {
     float connectTimeout = 0.0F;
     Reconnect reconnect;
     std::string failureHint;
+    platform::WebSocketsClient platformWebSockets;
     core::JobSystem& jobs;
     Clock clock;
     math::Random random;

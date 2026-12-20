@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 42 of the contract.
+The engine follows version 43 of the contract.
 
 ## The context core
 
@@ -917,13 +917,25 @@ A surface that the GPU device of the app draws into, with the size of its drawab
 | `transparent` | `bool` | Whether the window shows what lies behind it through the alpha of its pixels. |
 | `detached` | `bool` | Whether the window of the surface is gone for now, such as the window of an Android activity in the background. A device that draws through the context of the window starts on it without a drawable, any other device starts without a surface, and the runtime hands the device the window once it comes back. |
 
-### `haylen.platform.BackgroundHold`
+### `haylen.platform.WebSocketConnection`
 
-An interface. One hold of the time in the background, which lasts until its owner ends or it is released. The C++ layer calls it through `platform::BackgroundHoldClient` and implements it through `platform::BackgroundHoldProvider`.
+An interface. One connection of `haylen.platform.WebSockets`, which sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that. The C++ layer calls it through `platform::WebSocketConnectionClient` and implements it through `platform::WebSocketConnectionProvider`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `release()` | Nothing | `any` | None | Ends the hold, unless its owner ended it first, which lets the system suspend the app once no other hold lasts, and lets the object go. The provider releases the expiry of the hold on the frame thread, as it releases every callback. |
+| `send(data: bytes, kind: enum<MessageKind>)` | Nothing | `frame` | `failed` | Sends a message on the open connection. |
+| `close(code: i32, reason: string)` | Nothing | `frame` | None | Starts the closing handshake, or ends a connection that has not opened yet, which then reports its closed event. |
+| `getBufferedAmount()` | `u64` | `frame` | None | Returns the bytes of the messages sent that still wait to be written to the network. |
+| `release()` | Nothing | `frame` | None | Ends the connection without reporting anything more and lets the object go. |
+
+#### The enum `WebSocketConnection.MessageKind` of platform
+
+The kind of a message.
+
+| Value | Description |
+| --- | --- |
+| `text` | A message of text in UTF-8. |
+| `binary` | A message of bytes. |
 
 ### `haylen.platform.VideoDecoder`
 
@@ -1182,6 +1194,39 @@ Without a provider: This platform does not gate the network access of an app in 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getRequirement()` | `string` | `frame` | None | Answers the sentence that the network failures of the engine end with while the project of the app lacks what network access needs, or an empty text. |
+
+### `haylen.platform.WebSockets`
+
+A singleton service. The WebSocket client of a platform whose apps open no connection of their own on the event loop of the engine, such as the page of a browser, which the WebSockets of the engine connect through instead. The runtime of the platform provides it, and a port brings its own. The C++ layer calls it through `platform::WebSocketsClient` and implements it through `platform::WebSocketsProvider`.
+
+Without a provider: This platform runs the WebSockets of the engine on the sockets of the event loop of the engine.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(url: string, protocols: list<string>, events: callback<Event>)` | `object<WebSocketConnection>` | `frame` | `failed`, `unsupported` | Opens a connection to a `ws://` or `wss://` address that offers the subprotocols, and reports what happens to it through the callback on the frame thread until the connection closes or the one who opened it releases it. |
+
+#### The enum `WebSockets.EventKind` of platform
+
+What happened to a connection.
+
+| Value | Description |
+| --- | --- |
+| `opened` | The connection opened with the subprotocol that the server chose. |
+| `received` | A message of the server arrived whole. |
+| `failed` | The connection failed, which a closed event follows. |
+| `closed` | The connection ended, after which it reports nothing more. |
+
+#### The struct `WebSockets.Event` of platform
+
+What happened to a connection, with what it carries.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `data` | `bytes` | The bytes of a message that arrived, which stay valid while the callback runs. |
+| `message` | `enum<WebSocketConnection.MessageKind>` | Whether a message that arrived is text or binary. |
+| `code` | `i32` | The status that a closed connection ended with. |
+| `text` | `string` | The subprotocol of an opened connection, the reason of a closed one or the sentence of a failure, which stays valid while the callback runs. |
 
 ### `haylen.platform.TurnScreen`
 

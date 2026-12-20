@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "haylen/platform/WebSocketsClient.hpp"
+
 namespace varn::runtime {
 class Scheduler;
 }
@@ -43,8 +45,8 @@ class WebSocketTransport {
     // The bytes of messages that were sent and still wait to be written to the network.
     [[nodiscard]] virtual std::size_t getBufferedAmount() const noexcept = 0;
 
-    // Opens the transport of the platform: a socket of the event loop of the scheduler on native builds, which refuses messages larger than the maximum size and gives up on a connection that has not opened within the connect timeout in seconds, and the WebSocket of the page in the browser, which applies the limits of the browser and leaves the timeout to the socket.
-    [[nodiscard]] static std::unique_ptr<WebSocketTransport> open(varn::runtime::Scheduler& scheduler, const std::string& url, const std::vector<std::string>& protocols, std::size_t maxMessageSize, float connectTimeout, Sink sink);
+    // Opens the transport of the platform: the service `haylen.platform.WebSockets` where the platform provides one, such as the WebSocket of the page in the browser, which applies its own limits and leaves the timeout to the socket, and otherwise a socket of the event loop of the scheduler, which refuses messages larger than the maximum size and gives up on a connection that has not opened within the connect timeout in seconds.
+    [[nodiscard]] static std::unique_ptr<WebSocketTransport> open(varn::runtime::Scheduler& scheduler, platform::WebSocketsClient service, const std::string& url, const std::vector<std::string>& protocols, std::size_t maxMessageSize, float connectTimeout, Sink sink);
 };
 
 } // namespace haylen::net

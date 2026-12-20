@@ -44,7 +44,7 @@ bool WebSocket::isToken(std::string_view text) noexcept {
     return !text.empty() && std::ranges::all_of(text, visible);
 }
 
-WebSocket::WebSocket(core::JobSystem& jobSystem, std::string address, Options options) : url(std::move(address)), protocols(std::move(options.protocols)), maxMessageSize(options.maxMessageSize), connectTimeout(options.connectTimeout), reconnect(options.reconnect), failureHint(std::move(options.failureHint)), jobs(jobSystem), clock(options.clock ? std::move(options.clock) : Clock(&getSteadySeconds)), random(options.seed != 0 ? options.seed : std::random_device{}()), inbox(std::make_shared<Inbox>()) {
+WebSocket::WebSocket(core::JobSystem& jobSystem, std::string address, Options options) : url(std::move(address)), protocols(std::move(options.protocols)), maxMessageSize(options.maxMessageSize), connectTimeout(options.connectTimeout), reconnect(options.reconnect), failureHint(std::move(options.failureHint)), platformWebSockets(options.platformWebSockets), jobs(jobSystem), clock(options.clock ? std::move(options.clock) : Clock(&getSteadySeconds)), random(options.seed != 0 ? options.seed : std::random_device{}()), inbox(std::make_shared<Inbox>()) {
     std::ignore = WebSocketProtocol::parseAddress(url);
 
     for (auto offered = protocols.begin(); offered != protocols.end(); ++offered) {
@@ -80,7 +80,7 @@ void WebSocket::connect() {
     attemptStartedAt = clock();
     bufferedAmount = 0;
     // clang-format off
-    transport = WebSocketTransport::open(jobs.getScheduler(), url, protocols, maxMessageSize, connectTimeout, [delivery = inbox](WebSocketTransport::Event event) {
+    transport = WebSocketTransport::open(jobs.getScheduler(), platformWebSockets, url, protocols, maxMessageSize, connectTimeout, [delivery = inbox](WebSocketTransport::Event event) {
         const std::scoped_lock lock(delivery->mutex);
         delivery->events.push_back(std::move(event));
     });

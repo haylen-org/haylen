@@ -161,7 +161,7 @@ end)
 
 Sends a ping frame with the string `payload`, an empty string by default. The server answers with a pong frame that carries the same payload to the `pong` event. A ping without an answer tells a dead connection apart from a quiet one. Native builds send the ping themselves.
 
-Browsers answer the pings of a server on their own, but they give pages no way to send one. So in the browser build `ping` raises `Browsers cannot send WebSocket ping frames.`, and an app that needs a heartbeat there sends an ordinary message that its server answers. Pinging while the socket is not open raises `The WebSocket to "<url>" is not open.`, and a payload longer than 125 bytes raises `A WebSocket ping carries at most 125 bytes.`.
+Browsers answer the pings of a server on their own, but they give pages no way to send one. So in the browser build `ping` raises `The WebSockets of this platform cannot send ping frames.`, and an app that needs a heartbeat there sends an ordinary message that its server answers. Pinging while the socket is not open raises `The WebSocket to "<url>" is not open.`, and a payload longer than 125 bytes raises `A WebSocket ping carries at most 125 bytes.`.
 
 ```lua
 local net = require('haylen.net')
@@ -392,7 +392,7 @@ These messages are raised by the functions and methods.
 | `Unknown WebSocket event "<event>". Sockets report "open", "message", "pong", "disconnect", "reconnecting", "close" and "error".` | The method `socket:on` names another event. |
 | `The WebSocket to "<url>" is not open.` | The methods `send`, `sendBinary` or `ping` ran while the socket was not open. |
 | `A WebSocket ping carries at most 125 bytes.` | The payload of `socket:ping` is longer. |
-| `Browsers cannot send WebSocket ping frames.` | The method `socket:ping` ran in the browser build. |
+| `The WebSockets of this platform cannot send ping frames.` | The method `socket:ping` ran in the browser build, or on a port whose WebSockets the platform carries. |
 | `A WebSocket closes with code 1000 or a code between 3000 and 4999.` | The method `socket:close` got another code. |
 | `bad argument #1 to 'close' (integer out of range)` | The code of `socket:close` is beyond the 32-bit integers. |
 | `A WebSocket close reason fits in 123 bytes.` | The reason of `socket:close` is longer. |

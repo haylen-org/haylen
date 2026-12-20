@@ -9,6 +9,7 @@
 #include "io/OverlayPackage.hpp"
 #include "platform/DevelopmentConnection.hpp"
 #include "platform/Host.hpp"
+#include "platform/RuntimeServices.hpp"
 
 namespace haylen::platform {
 
@@ -19,7 +20,7 @@ DevelopmentSession::DevelopmentSession(Host& owner, std::optional<std::filesyste
     }
 
     if (!server.empty()) {
-        connection = std::make_unique<DevelopmentConnection>(std::move(server), *this);
+        connection = std::make_unique<DevelopmentConnection>(std::move(server), *this, RuntimeServices::find<WebSocketsClient>(host.getKernel()));
         addReporter([target = connection.get()](const core::Json& value) { target->report(value); });
     }
 }
