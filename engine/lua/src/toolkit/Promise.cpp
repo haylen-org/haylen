@@ -13,7 +13,7 @@
 
 namespace haylen::lua {
 
-Promise::Promise(haylen::core::Engine& engine) : promise(std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime())), tied(std::make_shared<Tie>()) {}
+Promise::Promise(haylen::core::Engine& engine) : promise(std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime())), call(std::make_shared<Cancellation::Call>()) {}
 
 bool Promise::isPromise(lua_State* L, int index) {
     return luaL_testudata(L, index, kVarnType) != nullptr;
@@ -27,7 +27,7 @@ void Promise::push(lua_State* L) const {
 void Promise::tie(lua_State* L, int options, std::string_view function, std::function<void()> stop) const {
     Failure cancelled{.code = "cancelled", .message = std::format("The call \"{}\" was cancelled.", function)};
     // clang-format off
-    tied->call = std::make_shared<Cancellation::Call>([target = promise, cancelled = std::move(cancelled), stop = std::move(stop)] {
+    call->setGiveUp([target = promise, cancelled = std::move(cancelled), stop = std::move(stop)] {
         if (stop) {
             stop();
         }
@@ -35,13 +35,11 @@ void Promise::tie(lua_State* L, int options, std::string_view function, std::fun
         rejectDescribed(target, cancelled, true);
     });
     // clang-format on
-    Cancellation::tie(L, options, tied->call);
+    Cancellation::tie(L, options, call);
 }
 
-void Promise::finishTie() const noexcept {
-    if (tied->call) {
-        tied->call->finish();
-    }
+bool Promise::claim() const noexcept {
+    return call->finish();
 }
 
 // A value Lua cannot hold would fail while the awaiting coroutines resume and leave them waiting forever, so it rejects the promise instead.
@@ -53,39 +51,57 @@ void Promise::resolve(haylen::core::Json value) const {
         return;
     }
 
-    finishTie();
+    if (!claim()) {
+        return;
+    }
+
     promise->resolveCustom([value = std::move(value)](lua_State* L) { JsonConverter::push(L, value); });
 }
 
 void Promise::resolveWith(std::function<void(lua_State* L)> pushValue) const {
-    finishTie();
+    if (!claim()) {
+        return;
+    }
+
     promise->resolveCustom(std::move(pushValue));
 }
 
 void Promise::reject(std::string message) const {
-    finishTie();
+    if (!claim()) {
+        return;
+    }
+
     promise->reject(std::move(message));
 }
 
 void Promise::rejectHandled(std::string message) const {
-    finishTie();
+    if (!claim()) {
+        return;
+    }
+
     promise->rejectReported(std::move(message));
 }
 
 void Promise::reject(Failure failure) const {
-    finishTie();
+    JsonConverter::validate(failure.data);
+    if (!claim()) {
+        return;
+    }
+
     rejectDescribed(promise, std::move(failure), false);
 }
 
 void Promise::rejectHandled(Failure failure) const {
-    finishTie();
+    JsonConverter::validate(failure.data);
+    if (!claim()) {
+        return;
+    }
+
     rejectDescribed(promise, std::move(failure), true);
 }
 
 // Native code may fail from any thread, so the table of the failure is made on the frame thread for each coroutine that awaits the promise.
 void Promise::rejectDescribed(const std::shared_ptr<varn::async::Promise>& target, Failure failure, bool handled) {
-    JsonConverter::validate(failure.data);
-
     std::string message = failure.message;
     const auto described = std::make_shared<const Failure>(std::move(failure));
     target->rejectCustom(std::move(message), [described](lua_State* L) { pushFailure(L, *described); }, handled);
@@ -105,12 +121,20 @@ void Promise::pushFailure(lua_State* L, const Failure& failure) {
 }
 
 void Promise::rejectFailure(lua_State* L) const {
-    finishTie();
+    if (!claim()) {
+        lua_pop(L, 1);
+        return;
+    }
+
     promise->rejectFailure(L, "The promise failed.");
 }
 
 void Promise::rejectHandledFailure(lua_State* L) const {
-    finishTie();
+    if (!claim()) {
+        lua_pop(L, 1);
+        return;
+    }
+
     promise->rejectFailure(L, "The promise failed.", true);
 }
 

@@ -396,6 +396,37 @@ TEST(PromiseTest, GivesUpWhenItsOwnerOrItsCancellationEndsItFirst) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The rejection of a call that was given up reaches Lua through the loop, so a result that arrives in between finds the promise settled and does nothing.
+TEST(PromiseTest, DropsAResultThatArrivesAfterTheCallWasGivenUp) {
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    fixture.runLua("cancellation = require('haylen').newCancellation()");
+    const Promise late(fixture.engine());
+    lua_createtable(L, 0, 1);
+    lua_getglobal(L, "cancellation");
+    lua_setfield(L, -2, "cancel");
+    late.tie(L, -1, "test.late");
+    lua_pop(L, 1);
+    late.push(L);
+    lua_setglobal(L, "late");
+
+    // clang-format off
+    fixture.runLua(R"(
+        require('async').spawn(function()
+            local value, message, failure = late:await()
+            result = value and tostring(value) or (message .. ' ' .. failure.code)
+        end)
+        cancellation:cancel()
+    )");
+    // clang-format on
+    late.resolve(7);
+    late.rejectHandled("Too late.");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(result)") != "nil"; }));
+    EXPECT_EQ(fixture.lua("return result"), "The call \"test.late\" was cancelled. cancelled");
+    EXPECT_TRUE(late.isSettled());
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // Varn copies the function that pushes the value every time a coroutine awaits, so a large reply must never be copied with it.
 TEST(PromiseTest, SharesTheResolvedValueWithEveryAwait) {
     test::LuaFixture fixture;
