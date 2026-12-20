@@ -1464,6 +1464,27 @@ local serif = graphics.newFontFamily({
 })
 ```
 
+### Font family files
+
+A file with the extension `.fontfamily` describes a family as JSON, and `assets.load` reads it as the `fontFamily` asset. Its keys are those of `graphics.newFontFamily`, with the path of a `.ttf`, `.otf`, `.ttc` or `.fnt` file of the package in place of each font. Its fonts load as the assets of their files, so a family and the code that loads one of its fonts share that font. A family file that changes in development leaves the cache, so the next load reads it again.
+
+```json
+{
+    "regular": "fonts/serif.ttf",
+    "bold": "fonts/serif-bold.ttf",
+    "mono": "fonts/mono.ttf",
+    "fallbacks": ["fonts/cjk.ttf", "fonts/symbols.ttf"]
+}
+```
+
+```lua
+local assets = require('haylen.assets')
+
+local serif = assets.load('fonts/serif.fontfamily')
+```
+
+A file without `regular` raises `The font family "<path>" lacks the key "regular".`, a key that is not one of the keys above raises `Unknown key "<key>" in the font family "<path>".`, a path of a file that is no font raises `The font family "<path>" names "<font>", which is no font. Name a .ttf, .otf, .ttc or .fnt file.`, and an empty fallback raises `The font family "<path>" names a fallback without a path. Give every fallback the path of its font.`.
+
 ### Properties
 
 | Property | Type | Access | Meaning |

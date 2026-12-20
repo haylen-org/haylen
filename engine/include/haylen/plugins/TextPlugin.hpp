@@ -28,7 +28,7 @@
 
 namespace haylen::plugins {
 
-// Owns the text services the engine shares: the registry of the effects and icons rich text markup names, the fonts of the system that families draw what none of their fonts holds with, which `haylen.platform.SystemFonts` finds where the platform provides it, and the `bitmapFont` asset type for BMFont files and the `gridFont` type for images of equal cells.
+// Owns the text services the engine shares: the registry of the effects and icons rich text markup names, the fonts of the system that families draw what none of their fonts holds with, which `haylen.platform.SystemFonts` finds where the platform provides it, and the `bitmapFont` asset type for BMFont files, the `gridFont` type for images of equal cells and the `fontFamily` type for files that name the fonts of a family.
 class TextPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.text.Text";
@@ -106,6 +106,19 @@ class TextPlugin final : public core::Plugin {
         bool used = false;
     };
 
+    // The paths of the fonts of the faces that a font family file names, empty for the faces it leaves out.
+    struct FamilyFile {
+        std::string regular;
+        std::string bold;
+        std::string italic;
+        std::string boldItalic;
+        std::string mono;
+        std::vector<std::string> fallbacks;
+        bool systemFonts = true;
+    };
+
+    [[nodiscard]] static FamilyFile readFamily(const assets::Manager::Request& request);
+    [[nodiscard]] static std::vector<std::string> listFamilyFonts(const FamilyFile& file);
     [[nodiscard]] static core::Json normalizeGrid(const core::Json& options);
     [[nodiscard]] static text::BitmapFont::Grid readGrid(const core::Json& options);
 
