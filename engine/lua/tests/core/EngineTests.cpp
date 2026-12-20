@@ -813,6 +813,18 @@ TEST_F(EngineTest, KeepsRunningWhileEveryRejectionIsObservedOrHandled) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A raised table describes its failure, so a cancellation never reaches the error screen, and any other code shows its message.
+TEST_F(EngineTest, ShowsTheFailuresOfRaisedTablesExceptCancellations) {
+    test::LuaFixture fixture;
+    fixture.runLua("require('async').promise(function() error({code = 'cancelled', message = 'The download stopped.'}) end)");
+    fixture.frames(3);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    fixture.runLua("require('async').promise(function() error({code = 'broken', message = 'The download broke.', data = {retry = 2}}) end)");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
+    EXPECT_EQ(fixture.engine().getError()->getMessage(), "A promise rejected, and nothing awaited or caught it. The download broke.");
+}
+
 TEST_F(EngineTest, StopsTheAppWhenARejectionOfNativeCodeIsNotObserved) {
     test::LuaFixture fixture({{"source/main.lua", "require('haylen.jobs').spawn(function() error('The job that nobody awaits failed.', 0) end)"}});
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
