@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <format>
 #include <memory>
+#include <span>
 #include <optional>
 #include <string>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Engine.hpp"
@@ -240,3 +242,8 @@ std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
 }
 
 void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}
+
+// The benchmark times the engine alone, so it links no plugin of an app.
+std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {
+    return {};
+}

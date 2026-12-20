@@ -196,7 +196,7 @@ set.add(std::make_unique<Audio>());        // An id such as "haylen.audio" throw
 
 ## The plugin set
 
-The plugins of an engine form one `core::PluginSet`, which `Engine::createPlugins` builds before any plugin starts: the built-in plugins of the engine first, in the order that `plugins::BuiltInPlugins` adds them, then the plugins that the application adds in `Application::configurePlugins`, and then the removals and choices of the `engine` section of `haylen.json`. There the application adds plugins, removes built-ins and chooses the provider of a service that several plugins provide.
+The plugins of an engine form one `core::PluginSet`, which `Engine::createPlugins` builds before any plugin starts: the built-in plugins of the engine first, in the order that `plugins::BuiltInPlugins` adds them, then the [plugins of the app](#plugins-of-the-app) through their entries, then the plugins that the application adds in `Application::configurePlugins`, and then the removals and choices of the `engine` section of `haylen.json`. There the application adds plugins, removes built-ins and chooses the provider of a service that several plugins provide.
 
 ```cpp
 class App final : public haylen::core::Application {
@@ -243,6 +243,28 @@ An app removes plugins of the engine and chooses providers in the `engine` secti
 ```
 
 A removal of a plugin that neither the engine nor the app adds stops the app with a sentence that names `engine.remove`, and a choice of a plugin that does not provide the service fails the check of the set with the problem `Choice`. Scripts read the section as `haylen.config.engine`, and the [manifest reference](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins) lists its keys. A built app still links every plugin of the engine.
+
+### Plugins of the app
+
+The native libraries of an app and its plugins bring plugins of the contract, each through its entry `haylen_plugin_<id>`. The executable of the app lists them in `core::AppPlugins`, whose `getEntries` it defines once, as it defines `Application::create`, and every engine of the app adds them with `PluginSet::add` after the built-ins and before `Application::configurePlugins`. So the `remove` and `choose` of the `engine` section apply to them as to every plugin. The generated project of an app writes that definition from the plugins of its native libraries, and a C++ project that builds its app itself defines it next to `create`:
+
+```cpp
+#include "haylen/core/AppPlugins.hpp"
+#include "CounterPlugin.h"
+
+std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {
+    static constexpr std::array<Entry, 1> kEntries{Entry{.id = "c-counter", .entry = &haylen_plugin_c_counter}};
+    return kEntries;
+}
+```
+
+The players of the SDK, `haylen` and `haylen-headless`, link no plugin of an app, so their `getEntries` lists none. They load the libraries of the plugins of the app that the file of `--plugins` lists instead, which `haylen app run` writes into the build folder of the app:
+
+```json
+{"plugins": [{"id": "c-counter", "library": "libraries/libplugin-test.dylib", "entry": "haylen_plugin_c_counter"}]}
+```
+
+A `library` without a folder of its own is relative to the folder of the list. The player loads each library when it starts, keeps it loaded for the rest of the process and adds the plugin of its entry to every engine after the plugins that the executable links in. A library that does not load, or that lacks its entry, stops the player with a sentence that names the plugin and the file. A release build links its plugins in and ignores `--plugins` with a warning.
 
 Plugins start after the plugins that provide what they require, and otherwise in the order of the set, and they stop in reverse. The engine publishes `pluginStarted` with the id of each plugin after it started and `pluginStopped` after it stopped, so a plugin that started earlier hears the plugins that start after it.
 

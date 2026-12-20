@@ -86,8 +86,17 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
         launchOptions.package.clear();
     }
 
+    if (!launchOptions.plugins.empty() && content::Bootstrap::find() != nullptr) {
+        core::Log::warning("The release build of the app ignores the plugins of \"{}\", since it links in the plugins of its app.", launchOptions.plugins);
+        launchOptions.plugins.clear();
+    }
+
     for (const std::string& folder : launchOptions.nativeFolders) {
         NativeLibraries::addSearchFolder(folder);
+    }
+
+    if (!launchOptions.plugins.empty()) {
+        process.loadPluginLibraries(launchOptions.plugins);
     }
 
     runtime.host->getLaunches().setArguments(std::move(launchOptions.arguments));
@@ -375,7 +384,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
         app.package = withOverlay(open());
         app.application = Process::getCurrent().createApplication();
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*app.package);
-        app.plugins.emplace(core::Engine::createPlugins(*host, *app.application, enginePlugins));
+        app.plugins.emplace(core::Engine::createPlugins(*host, *app.application, enginePlugins, Process::getCurrent().getAppPlugins()));
         app.plugins->check(core::PluginDefinition::Scope::Engine);
         app.config = core::AppConfig::fromPackage(*app.package, app.plugins->getConfigSections());
         app.application->configure(app.config);

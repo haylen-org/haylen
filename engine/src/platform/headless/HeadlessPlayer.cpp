@@ -31,6 +31,8 @@ std::optional<HeadlessPlayer::Options> HeadlessPlayer::parse(int argc, char** ar
 
         if (argument == "--dev") {
             options.development = true;
+        } else if (argument == "--plugins" && index + 1 < argc) {
+            options.plugins = argv[++index];
         } else if (argument == "--frames" && index + 1 < argc) {
             const std::string_view count = argv[++index];
             long long value = 0;
@@ -110,6 +112,11 @@ std::vector<std::string> HeadlessPlayer::getCommandLine(const Options& options) 
     std::vector<std::string> commandLine{"haylen-headless", options.package.string()};
     if (options.development) {
         commandLine.emplace_back("--dev");
+    }
+
+    if (options.plugins) {
+        commandLine.emplace_back("--plugins");
+        commandLine.push_back(options.plugins->string());
     }
 
     commandLine.emplace_back("--");

@@ -59,7 +59,8 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
     // clang-format off
     std::function<void(core::PluginSet&)> configureProcess = options.processPlugins ? std::move(options.processPlugins) : [](core::PluginSet&) {};
     // clang-format on
-    process = std::make_unique<platform::Process>(headlessDevice.getRuntime([this] { return createApplication(); }, std::move(configureProcess)));
+    // The process copies the entries as it starts, while the runtime that holds them lives.
+    process = std::make_unique<platform::Process>(headlessDevice.getRuntime([this] { return createApplication(); }, std::move(configureProcess), [appPlugins = std::move(options.appPlugins)] { return std::span<const core::AppPlugins::Entry>(appPlugins); }));
 
     platform::EmbeddingService& embedding = process->getEmbedding();
     if (!embedding.launch(core::EmbeddingClient::Phase::Early) || !embedding.launch(core::EmbeddingClient::Phase::Platform)) {

@@ -3,7 +3,9 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <span>
 
+#include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -31,6 +33,7 @@ class BenchmarkApp final {
 
   private:
     static void configureProcess(core::PluginSet& set);
+    [[nodiscard]] static std::span<const core::AppPlugins::Entry> getAppPlugins();
 
     platform::HeadlessDevice device;
     std::unique_ptr<platform::Process> process;
