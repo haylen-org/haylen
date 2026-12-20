@@ -1,6 +1,6 @@
 # 🧰 Tools
 
-This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, the timeline, which lays clips and keys along tracks of time under a playhead, and the command palette, which finds a command by a few of its letters and runs it from the keyboard. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
+This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, the timeline, which lays clips and keys along tracks of time under a playhead, the chart, which plots series of numbers that the person reads, zooms and pans, and the command palette, which finds a command by a few of its letters and runs it from the keyboard. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
 
 ## Data grids
 
@@ -155,6 +155,37 @@ end, onMoveClip = function(event)
 end})
 
 gui:set('cut', {time = 4})
+```
+
+## Charts
+
+A [`chart`](../lua-api/ui.md#uichartproperties) plots series of numbers, such as the frame times of a profiler, the sales of each month or the spread of the scores of a level. Each series has a type:
+
+- A `line`, an `area` or `bar` series gives one value for each slot along the plot. Several of them share the slots, so the bars of a month and the point of its line stand together. The slots take their names from `labels`.
+- A `scatter` series gives points with their own `x` and `y`, such as the time and the score of each run.
+- A `histogram` series gives samples, and the chart counts them into `bins` bars of equal width, such as how many runs ended within each band of times.
+
+The plot holds zero when bars, areas or histograms show, so they grow from a baseline in view, and otherwise fits the values, unless the app fixes `minimum` or `maximum`. The property `axes` adds round marks up the side and the labels of the slots along the bottom, and `legend` adds the names of the series along the top.
+
+The person reads the chart with every device. The mouse shows the values of the slot under it in a box beside a line across the plot, a finger shows them while it holds still, and a tap keeps them shown. With the focus, left and right step through the slots. The wheel and the trackpad zoom around the pointer and report `zoom`, and the zoomed plot moves sideways under the horizontal wheel, the trackpad and a finger. Only what shows paints, and a chart that nothing changes records nothing, so a profiler that feeds a chart every frame pays for one recording of its paint for each change.
+
+```lua
+local ui = require('haylen.ui')
+
+local times = {}
+for run = 1, 200 do
+    times[run] = 40 + math.random() * 20
+end
+
+ui.mount(ui.column{
+    ui.chart{id = 'spread', height = 200, axes = true, bins = 12, text = 'Times of the runs', series = {
+        {id = 'runs', type = 'histogram', text = 'Runs', values = times},
+    }},
+    ui.chart{id = 'weeks', height = 200, axes = true, legend = true, labels = {'Mon', 'Tue', 'Wed', 'Thu', 'Fri'}, series = {
+        {id = 'players', type = 'area', text = 'Players', values = {120, 160, 140, 210, 260}},
+        {id = 'goal', text = 'Goal', values = {150, 150, 180, 180, 200}, color = '#FFE0A030'},
+    }},
+})
 ```
 
 ## Command palettes

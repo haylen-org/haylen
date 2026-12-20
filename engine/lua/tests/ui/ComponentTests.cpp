@@ -381,6 +381,9 @@ TEST_F(ComponentTest, TakesTheSeriesOfAChartFromLua) {
     getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.chart{id = 'sales', height = 200, text = 'Sales by month', series = {{id = 'units', type = 'bar', values = {3, 5, 2}}, {id = 'goal', values = {4, 4, 4}, color = '#FF2E7D32'}}}}, {placement = 'screen'})");
     frames(2);
     EXPECT_EQ(getLuaFixture().lua("local series = gui:get('sales').series return #series .. ' ' .. series[1].type .. ' ' .. tostring(series[1].values[2] == 5) .. ' ' .. series[2].type .. ' ' .. type(series[2].color)"), "2 bar true line string");
+    getLuaFixture().runLua("gui:set('sales', {zoom = 4, series = {{id = 'trips', type = 'scatter', points = {{x = 1, y = 2}, {x = 3, y = 5}}}}})");
+    frames(2);
+    EXPECT_EQ(getLuaFixture().lua("local sales = gui:get('sales') return tostring(sales.zoom == 4) .. ' ' .. sales.series[1].type .. ' ' .. tostring(sales.series[1].points[2].y == 5)"), "true scatter true");
     EXPECT_NE(getLuaFixture().lua("gui:set('sales', {series = {{id = 'units', values = {'many'}}}})").find("The property \"series\" of a \"chart\" gives the series \"units\" a value that is not a number from -1e30 to 1e30."), std::string::npos);
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
