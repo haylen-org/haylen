@@ -211,7 +211,7 @@ local world = physics2d.newWorld({gravity = {0, 980}, pixelsPerMeter = 64})
 local walls = world:addTileCollision(map)
 -- Digs one cell out of the ground, and the collision follows before the next step.
 map:setTile('ground', 12, 9, 0)
-print(#walls.bodies)
+print(#walls:bodies())
 ```
 
 ## Spawning objects

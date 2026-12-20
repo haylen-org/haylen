@@ -15,7 +15,7 @@ local walls = world:addTileCollision(map)  -- Touching solid tiles merge into ch
 local column, row = map:worldToCell(x, y)
 map:setTile('walls', column, row, 0)  -- Digs the cell, and the loops around it trace again before the next step.
 map:setTile('walls', column, row, wallGid)  -- Builds a wall back.
-print(#walls.bodies[2]:outlines())]]
+print(#walls:bodies()[2]:outlines())]]
 
 local kWallLayer = 'walls'
 local kBalls = 24
@@ -48,7 +48,7 @@ function Digging:build()
     self.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
     self.collision = self.world:addTileCollision(self.map)
     -- The bodies come in map order, one per tile layer that collides and one per object layer with collision objects, so the walls layer gives the second one.
-    self.walls = self.collision.bodies[2]
+    self.walls = self.collision:bodies()[2]
     self.changes = 0
     self.balls = {}
     -- The balls start spread over the open cells of the yard, one cell apart, and fly off in every direction.

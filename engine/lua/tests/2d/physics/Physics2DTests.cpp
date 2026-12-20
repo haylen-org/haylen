@@ -212,7 +212,7 @@ TEST(Physics2DLuaTest, FollowsTheCollisionOfATiledMap) {
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("local bodies = collision.bodies return #bodies .. ' ' .. bodies[1].type .. ' ' .. tostring(bodies[1].world == world) .. ' ' .. tostring(collision.valid) .. ' ' .. world.bodyCount"), "5 static true true 10");
+    EXPECT_EQ(fixture.lua("local bodies = collision:bodies() return #bodies .. ' ' .. bodies[1].type .. ' ' .. tostring(bodies[1].world == world) .. ' ' .. tostring(collision.valid) .. ' ' .. world.bodyCount"), "5 static true true 10");
 
     // An edit of the map collides once the world steps.
     EXPECT_EQ(fixture.lua("map:setTile('ground', 3, 0, 1) local before = #world:queryPoint(56, 8) world:step(1 / 60) return before .. ' ' .. #world:queryPoint(56, 8)"), "0 1");
@@ -221,7 +221,7 @@ TEST(Physics2DLuaTest, FollowsTheCollisionOfATiledMap) {
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(owned.valid) .. ' ' .. world.bodyCount"), "false 5");
-    EXPECT_EQ(fixture.lua("local first = collision.bodies[1] collision:remove() return tostring(collision.valid) .. ' ' .. world.bodyCount .. ' ' .. #collision.bodies .. ' ' .. tostring(first.valid)"), "false 0 0 false");
+    EXPECT_EQ(fixture.lua("local first = collision:bodies()[1] collision:remove() return tostring(collision.valid) .. ' ' .. world.bodyCount .. ' ' .. #collision:bodies() .. ' ' .. tostring(first.valid)"), "false 0 0 false");
     EXPECT_NE(fixture.lua("world:addTileCollision(require('haylen.assets').load('maps/island.tmj'))").find("haylen.Map expected, got haylen.MapAsset"), std::string::npos);
     EXPECT_NE(fixture.lua("world:addTileCollision(map, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
