@@ -120,14 +120,20 @@ int Environment::readInteger(lua_State* L, int index, const char* key) {
     return value;
 }
 
-// Receives the value that was raised, the traceback as text, the frames of where it was raised and the kind of the failure. A callback called from another thread, a closing variable of a cancelled task and a promise that native code rejected carry no frames.
+// Receives the value that was raised, the traceback as text, the frames of where it was raised, the kind of the failure and its table `{code, message, data}`. A callback called from another thread, a closing variable of a cancelled task and a promise that native code rejected carry no frames. A failure whose code is `cancelled` is one that the app asked for, so it never reaches the error screen, whoever raised it or rejected a promise with it.
 int Environment::reportFailure(lua_State* L) {
+    if (readText(L, 5, "code") == "cancelled") {
+        return 0;
+    }
+
     std::vector<haylen::core::AppError::Frame> frames;
     if (lua_istable(L, 3)) {
         frames = readFrames(L, 3);
     }
 
-    haylen::core::AppError error = ErrorReader::read(Runtime::describeValue(L, 1), std::move(frames));
+    // A raised table describes its failure with its message, while any other value describes itself.
+    const std::string message = lua_istable(L, 1) ? readText(L, 5, "message") : Runtime::describeValue(L, 1);
+    haylen::core::AppError error = ErrorReader::read(message, std::move(frames));
     if (lua_type(L, 4) == LUA_TSTRING && std::string_view(lua_tostring(L, 4)) == "rejection") {
         error = describeRejection(error);
     }

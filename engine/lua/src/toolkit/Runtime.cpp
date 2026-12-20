@@ -241,7 +241,7 @@ int Runtime::keepFailure(lua_State* L) {
 
         lua_createtable(L, 0, 3);
         lua_pushvalue(L, 1);
-        lua_setfield(L, -2, "error");
+        lua_setfield(L, -2, "raised");
         lua_pushvalue(L, 2);
         lua_setfield(L, -2, "failure");
         lua_pushvalue(L, 3);
@@ -273,7 +273,7 @@ bool Runtime::takeKept(lua_State* L, int index) {
     lua_pushnil(L);
     lua_setfield(L, LUA_REGISTRYINDEX, kKeptFailureKey);
 
-    lua_getfield(L, -1, "error");
+    lua_getfield(L, -1, "raised");
     const bool kept = lua_rawequal(L, -1, value) != 0;
     lua_pop(L, 1);
     if (!kept) {
