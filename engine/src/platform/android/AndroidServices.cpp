@@ -7,15 +7,19 @@
 
 #include "content/FolderStoreFiles.hpp"
 #include "content/ReleasePackage.hpp"
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/content/Bootstrap.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/io/Package.hpp"
 #include "platform/AccessibilityService.hpp"
+#include "platform/BackgroundHoldsService.hpp"
 #include "platform/ClipboardService.hpp"
 #include "platform/DeviceScreenService.hpp"
 #include "platform/GamepadsService.hpp"
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/OutputsService.hpp"
+#include "platform/Player.hpp"
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemFontReader.hpp"
@@ -28,6 +32,7 @@
 #include "platform/android/AndroidAssetPackage.hpp"
 #include "platform/android/AndroidAssetReader.hpp"
 #include "platform/android/AndroidBackgroundAudio.hpp"
+#include "platform/android/AndroidBackgroundTime.hpp"
 #include "platform/android/AndroidContext.hpp"
 #include "platform/android/AndroidDeviceInfo.hpp"
 #include "platform/android/AndroidDisplays.hpp"
@@ -60,7 +65,7 @@ port::Services AndroidServices::create() {
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AndroidGamepads::poll, .motion = &AndroidServices::setGamepadMotion, .rumble = &AndroidGamepads::rumble});
     const auto textInput = std::make_shared<TextInputService>(&AndroidTextInput::getShared);
     const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &AndroidServices::openOutput, .close = &AndroidOutputs::close, .report = &AndroidServices::getOutputReport, .prepare = &AndroidServices::prepareOutput, .release = &AndroidOutputs::releaseProvided});
-    port::Services registered{.platform = services, .provisions = {port::Provision::of(std::make_shared<AndroidWindowService>()), port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
+    port::Services registered{.platform = services, .provisions = {port::Provision::of(std::make_shared<AndroidWindowService>()), port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<BackgroundHoldsService>(BackgroundHoldsService::Functions{.lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); }, .begin = &AndroidBackgroundTime::begin, .end = &AndroidBackgroundTime::end})), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
 
     // Android 8.1 lacks the media data source that the decoder reads the package through, so it decodes no video.
     if (AndroidVideoDecoder::isAvailable()) {

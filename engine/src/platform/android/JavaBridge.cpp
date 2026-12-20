@@ -58,6 +58,9 @@ jmethodID JavaBridge::announceMethod = nullptr;
 jclass JavaBridge::backgroundAudioClass = nullptr;
 jmethodID JavaBridge::backgroundAudioDeclaredMethod = nullptr;
 jmethodID JavaBridge::setBackgroundAudioMethod = nullptr;
+jclass JavaBridge::backgroundHoldsClass = nullptr;
+jmethodID JavaBridge::beginBackgroundHoldsMethod = nullptr;
+jmethodID JavaBridge::endBackgroundHoldsMethod = nullptr;
 jmethodID JavaBridge::relaunchingMethod = nullptr;
 std::atomic<bool> JavaBridge::accessibilityWanted{false};
 
@@ -76,10 +79,11 @@ jint JavaBridge::load(JavaVM* vm) {
     screensClass = findClass(*env, "dev/haylen/HaylenScreens");
     accessibilityClass = findClass(*env, "dev/haylen/HaylenAccessibilityTree");
     backgroundAudioClass = findClass(*env, "dev/haylen/HaylenBackgroundAudio");
+    backgroundHoldsClass = findClass(*env, "dev/haylen/HaylenBackgroundHolds");
     networkClass = findClass(*env, "dev/haylen/HaylenNetwork");
     outputsClass = findClass(*env, "dev/haylen/HaylenOutputs");
     turnScreenClass = findClass(*env, "dev/haylen/HaylenTurnScreen");
-    if (byteArrayClass == nullptr || bridgeClass == nullptr || pluginsClass == nullptr || textInputClass == nullptr || activityClass == nullptr || screensClass == nullptr || accessibilityClass == nullptr || backgroundAudioClass == nullptr || networkClass == nullptr || outputsClass == nullptr || turnScreenClass == nullptr) {
+    if (byteArrayClass == nullptr || bridgeClass == nullptr || pluginsClass == nullptr || textInputClass == nullptr || activityClass == nullptr || screensClass == nullptr || accessibilityClass == nullptr || backgroundAudioClass == nullptr || backgroundHoldsClass == nullptr || networkClass == nullptr || outputsClass == nullptr || turnScreenClass == nullptr) {
         return JNI_ERR;
     }
 
@@ -107,6 +111,8 @@ jint JavaBridge::load(JavaVM* vm) {
     announceMethod = findMethod(*env, accessibilityClass, "announce", "([BZ)V");
     backgroundAudioDeclaredMethod = findMethod(*env, backgroundAudioClass, "isDeclared", "()Z");
     setBackgroundAudioMethod = findMethod(*env, backgroundAudioClass, "setEnabled", "(Z)V");
+    beginBackgroundHoldsMethod = findMethod(*env, backgroundHoldsClass, "begin", "()Z");
+    endBackgroundHoldsMethod = findMethod(*env, backgroundHoldsClass, "end", "()V");
     localNetworkAllowedMethod = findMethod(*env, networkClass, "isLocalNetworkAllowed", "()Z");
     openOutputMethod = findMethod(*env, outputsClass, "open", "(II[B)V");
     closeOutputMethod = findMethod(*env, outputsClass, "close", "(I)V");
@@ -115,7 +121,7 @@ jint JavaBridge::load(JavaVM* vm) {
     const jmethodID idsMethod = findMethod(*env, pluginsClass, "ids", "()[B");
     const jmethodID attachNativeMethod = findMethod(*env, bridgeClass, "attachNative", "()V");
 
-    for (const jmethodID method : {dispatchMethod, cancelMethod, reportErrorMethod, editMethod, finishMethod, lockOrientationMethod, setStatusBarMethod, setSystemGesturesMethod, keepScreenOnMethod, captureBackMethod, systemInfoMethod, rumbleGamepadMethod, setClipboardMethod, clipboardMethod, networkRequirementMethod, developmentServerMethod, launchArgumentsMethod, openScreenMethod, cancelScreenMethod, updateAccessibilityMethod, announceMethod, backgroundAudioDeclaredMethod, setBackgroundAudioMethod, localNetworkAllowedMethod, relaunchingMethod, openOutputMethod, closeOutputMethod, showTurnScreenMethod, hideTurnScreenMethod, idsMethod, attachNativeMethod}) {
+    for (const jmethodID method : {dispatchMethod, cancelMethod, reportErrorMethod, editMethod, finishMethod, lockOrientationMethod, setStatusBarMethod, setSystemGesturesMethod, keepScreenOnMethod, captureBackMethod, systemInfoMethod, rumbleGamepadMethod, setClipboardMethod, clipboardMethod, networkRequirementMethod, developmentServerMethod, launchArgumentsMethod, openScreenMethod, cancelScreenMethod, updateAccessibilityMethod, announceMethod, backgroundAudioDeclaredMethod, setBackgroundAudioMethod, beginBackgroundHoldsMethod, endBackgroundHoldsMethod, localNetworkAllowedMethod, relaunchingMethod, openOutputMethod, closeOutputMethod, showTurnScreenMethod, hideTurnScreenMethod, idsMethod, attachNativeMethod}) {
         if (method == nullptr) {
             return JNI_ERR;
         }
@@ -358,6 +364,22 @@ bool JavaBridge::isBackgroundAudioDeclared() {
 void JavaBridge::setBackgroundAudio(bool value) {
     JNIEnv& env = getEnv();
     env.CallStaticVoidMethod(backgroundAudioClass, setBackgroundAudioMethod, value ? JNI_TRUE : JNI_FALSE);
+    clearException(env);
+}
+
+bool JavaBridge::beginBackgroundHolds() {
+    JNIEnv& env = getEnv();
+    const jboolean given = env.CallStaticBooleanMethod(backgroundHoldsClass, beginBackgroundHoldsMethod);
+    if (clearException(env)) {
+        return false;
+    }
+
+    return given == JNI_TRUE;
+}
+
+void JavaBridge::endBackgroundHolds() {
+    JNIEnv& env = getEnv();
+    env.CallStaticVoidMethod(backgroundHoldsClass, endBackgroundHoldsMethod);
     clearException(env);
 }
 

@@ -12,6 +12,7 @@
 #include "platform/ScreenRelay.hpp"
 #include "platform/android/AndroidAccessibility.hpp"
 #include "platform/android/AndroidActivity.hpp"
+#include "platform/android/AndroidBackgroundTime.hpp"
 #include "platform/android/AndroidBatteryStatus.hpp"
 #include "platform/android/AndroidContext.hpp"
 #include "platform/android/AndroidDeviceInfo.hpp"
@@ -43,6 +44,10 @@ JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenPayload_nativeShare(JNIEnv*, jclas
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenBridge_nativeEmit(JNIEnv* env, jclass, jbyteArray event, jbyteArray payload, jobjectArray buffers, jboolean retain, jboolean batched) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::BridgeRelay::emitOrKeep({.name = haylen::platform::JavaBridge::toString(*env, event), .json = haylen::platform::JavaBridge::toString(*env, payload), .buffers = haylen::platform::JavaBridge::toBuffers(*env, buffers), .options = {.retain = retain == JNI_TRUE, .batched = batched == JNI_TRUE}}); });
+}
+
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenBackgroundHolds_nativeExpired(JNIEnv*, jclass) {
+    haylen::platform::BoundaryGuard::run(__func__, [] { haylen::platform::AndroidBackgroundTime::expire(); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenOverlayLayer_nativeReserveInsets(JNIEnv* env, jclass, jbyteArray key, jint left, jint top, jint right, jint bottom) {
