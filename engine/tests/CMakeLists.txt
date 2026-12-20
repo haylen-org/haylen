@@ -407,6 +407,7 @@ set(HAYLEN_TEST_SOURCES
   ui/TimelineTests.cpp
   ui/TreeTableTests.cpp
   ui/tools/FuzzyMatchTests.cpp
+  ui/tools/PropertyEditorsTests.cpp
   ui/tools/UndoStackTests.cpp
   ui/UiRedrawTests.cpp
   ui/WheelTests.cpp
