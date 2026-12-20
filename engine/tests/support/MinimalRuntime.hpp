@@ -24,17 +24,17 @@ namespace haylen::test {
 // A platform with nothing but what every port must give: what it is, the folders of the user data of its apps and one screen.
 class MinimalRuntime final {
   public:
-    // The runtime of the platform, which leaves out the service that the name gives, if any, and follows the system as the following says.
-    [[nodiscard]] static platform::Process::Runtime get(std::string_view missing = {}, platform::RuntimePlugin::Following following = {}) {
+    // The runtime of the platform, which leaves out the service that the name gives, if any, and runs the work of the phases that it names.
+    [[nodiscard]] static platform::Process::Runtime get(std::string_view missing = {}, platform::RuntimePlugin::Phases phases = {}) {
         // clang-format off
-        return {.name = "tests", .provide = [missing, following](platform::RuntimePlugin& runtime) { provide(runtime, missing, following); }, .openBundledPackage = &MinimalRuntime::openBundledPackage};
+        return {.name = "tests", .provide = [missing, phases](platform::RuntimePlugin& runtime) { provide(runtime, missing, phases); }, .openBundledPackage = &MinimalRuntime::openBundledPackage};
         // clang-format on
     }
 
   private:
     static constexpr math::Rect kScreen{0.0F, 0.0F, 1920.0F, 1080.0F};
 
-    static void provide(platform::RuntimePlugin& runtime, std::string_view missing, const platform::RuntimePlugin::Following& following) {
+    static void provide(platform::RuntimePlugin& runtime, std::string_view missing, const platform::RuntimePlugin::Phases& phases) {
         const auto system = std::make_shared<platform::SystemService>("minimal", [] { return platform::SystemInfo{.os = platform::SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; });
         const auto userData = std::make_shared<platform::UserDataService>([](std::string_view identifier) { return std::filesystem::path("data") / std::string(identifier); }, nullptr, nullptr);
         const auto displays = std::make_shared<platform::SystemDisplaysService>([] { return std::vector<platform::Display>{{.id = "screen", .bounds = kScreen, .workArea = kScreen, .scale = 1.0F, .primary = true}}; }, [] { return std::string("screen"); }, [] { return kScreen; });
@@ -45,7 +45,7 @@ class MinimalRuntime final {
             }
         }
 
-        runtime.setFollowing(following);
+        runtime.setPhases(phases);
     }
 
     static std::shared_ptr<io::Package> openBundledPackage() {
