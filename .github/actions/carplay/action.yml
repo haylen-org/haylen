@@ -8,6 +8,9 @@ inputs:
   jobs:
     description: The count of the jobs of the builds of the apps.
     required: true
+  simulator-xcode:
+    description: The version of the Xcode whose Simulator app shows the simulator and attaches its CarPlay display, an Xcode 26, since the Simulator app of Xcode 27 attaches no CarPlay display.
+    required: true
   lock-seconds:
     description: The longest time that the job waits for the lock of the simulators.
     required: true
@@ -17,4 +20,4 @@ runs:
   steps:
     - name: UI tests of CarPlay
       shell: bash
-      run: lockf -t "${{ inputs.lock-seconds }}" "$HOME/haylen-batch/simulator.lock" bash "$GITHUB_ACTION_PATH/carplay.sh" "${{ inputs.device }}" "${{ inputs.jobs }}"
+      run: lockf -t "${{ inputs.lock-seconds }}" "$HOME/haylen-batch/simulator.lock" bash "$GITHUB_ACTION_PATH/carplay.sh" "${{ inputs.device }}" "${{ inputs.jobs }}" "${{ inputs.simulator-xcode }}"

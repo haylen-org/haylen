@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from haylen.core.errors.build_error import BuildError
@@ -35,6 +37,20 @@ class SimulatorMenuTest:
         with pytest.raises(BuildError, match="System & App Protection Override") as raised:
             SimulatorMenu(process).lock("iPhone 16 Pro")
         assert raised.value.details == "Not authorized to send Apple events to System Events."
+
+    @staticmethod
+    def refuse(commands: list[list[object]], command: list[object]) -> Process.Answer:
+        commands.append(command)
+        return Process.Answer(1, b"", b"The Simulator app showed no window of the simulator.")
+
+    def test_showing_a_simulator_chooses_it_in_its_runtime_and_names_that_menu_when_it_fails(self, tmp_path, monkeypatch):
+        process = ToolingFixture(tmp_path).context.process
+        commands: list[list[object]] = []
+        monkeypatch.setattr(process, "attempt", lambda command, **options: SimulatorMenuTest.refuse(commands, command))
+        with pytest.raises(BuildError, match=re.escape('"File > Open Simulator > iOS 18.6 > iPhone 16 Pro"')) as raised:
+            SimulatorMenu(process).show("iPhone 16 Pro", "iOS 18.6")
+        assert commands == [["osascript", "-e", SimulatorMenu.SHOW_SCRIPT, "iPhone 16 Pro", "iOS 18.6"]]
+        assert raised.value.details == "The Simulator app showed no window of the simulator."
 
     @staticmethod
     def expire(command: list[object], **options: object) -> Process.Answer:
