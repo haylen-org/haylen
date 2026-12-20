@@ -17,10 +17,10 @@ namespace haylen::graphics2d {
 
 const TileMapRenderer2D::DrawOptions& TileMapRenderer2D::kDefaultOptions = *new const DrawOptions();
 
-TileMapRenderer2D::TileMapRenderer2D(std::shared_ptr<const tiled::Map> source, std::shared_ptr<text::Font> textFont) : map(std::move(source)), font(std::move(textFont)), revision(map->getRevision()) {}
+TileMapRenderer2D::TileMapRenderer2D(std::shared_ptr<const tiled::Map2D> source, std::shared_ptr<text::Font> textFont) : map(std::move(source)), font(std::move(textFont)), revision(map->getRevision()) {}
 
 SpriteFlip TileMapRenderer2D::flipsOf(std::uint32_t gid, bool diagonal) noexcept {
-    return {.horizontal = (gid & tiled::Map::kFlipHorizontal) != 0, .vertical = (gid & tiled::Map::kFlipVertical) != 0, .diagonal = diagonal && (gid & tiled::Map::kFlipDiagonal) != 0};
+    return {.horizontal = (gid & tiled::Map2D::kFlipHorizontal) != 0, .vertical = (gid & tiled::Map2D::kFlipVertical) != 0, .diagonal = diagonal && (gid & tiled::Map2D::kFlipDiagonal) != 0};
 }
 
 math::Rect TileMapRenderer2D::instanceBounds(const SpriteInstance& instance) noexcept {
@@ -172,13 +172,13 @@ void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer& layer, co
             return;
         }
 
-        const tiled::Map::TilesetReference* reference = map->findTileset(gid);
+        const tiled::Map2D::TilesetReference* reference = map->findTileset(gid);
         if (reference == nullptr) {
-            throw std::invalid_argument("A tile layer uses the tile \"" + std::to_string(tiled::Map::tileId(gid)) + "\", which no tileset of the map holds.");
+            throw std::invalid_argument("A tile layer uses the tile \"" + std::to_string(tiled::Map2D::tileId(gid)) + "\", which no tileset of the map holds.");
         }
 
         const tiled::Tileset& tileset = *reference->tileset;
-        const std::uint32_t localId = tiled::Map::tileId(gid) - reference->firstGid;
+        const std::uint32_t localId = tiled::Map2D::tileId(gid) - reference->firstGid;
         SpriteInstance instance = tileInstance(tileset, localId, gid, anchor);
         instance.color = color;
 
@@ -303,13 +303,13 @@ void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer& la
             continue;
         }
 
-        const tiled::Map::TilesetReference* reference = map->findTileset(object->gid);
+        const tiled::Map2D::TilesetReference* reference = map->findTileset(object->gid);
         if (reference == nullptr) {
-            throw std::invalid_argument("A tile object uses the tile \"" + std::to_string(tiled::Map::tileId(object->gid)) + "\", which no tileset of the map holds.");
+            throw std::invalid_argument("A tile object uses the tile \"" + std::to_string(tiled::Map2D::tileId(object->gid)) + "\", which no tileset of the map holds.");
         }
 
         const tiled::Tileset& tileset = *reference->tileset;
-        std::uint32_t localId = tiled::Map::tileId(object->gid) - reference->firstGid;
+        std::uint32_t localId = tiled::Map2D::tileId(object->gid) - reference->firstGid;
         if (const tiled::Tile* tile = tileset.findTile(localId); tile != nullptr && !tile->animation.empty()) {
             localId = animatedTileId(*tile);
         }
@@ -369,7 +369,7 @@ void TileMapRenderer2D::followMap() {
         return;
     }
 
-    const std::optional<std::span<const tiled::Map::Change>> changes = map->getChangesSince(revision);
+    const std::optional<std::span<const tiled::Map2D::Change>> changes = map->getChangesSince(revision);
     revision = map->getRevision();
     if (!changes) {
         caches.clear();
@@ -377,8 +377,8 @@ void TileMapRenderer2D::followMap() {
         return;
     }
 
-    for (const tiled::Map::Change& change : *changes) {
-        if (change.kind == tiled::Map::Change::Kind::Cells) {
+    for (const tiled::Map2D::Change& change : *changes) {
+        if (change.kind == tiled::Map2D::Change::Kind::Cells) {
             markStale(change);
             continue;
         }
@@ -390,7 +390,7 @@ void TileMapRenderer2D::followMap() {
 }
 
 // Only the regions of the changed cells bake again, in every cache of the layer that baked already.
-void TileMapRenderer2D::markStale(const tiled::Map::Change& change) {
+void TileMapRenderer2D::markStale(const tiled::Map2D::Change& change) {
     for (const bool rows : {false, true}) {
         const auto cache = caches.find({change.layer, rows});
         if (cache == caches.end() || !cache->second.baked) {
@@ -406,7 +406,7 @@ void TileMapRenderer2D::markStale(const tiled::Map::Change& change) {
 }
 
 SpriteInstance TileMapRenderer2D::tileInstance(const tiled::Tileset& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const {
-    const tiled::Map::PlacedTile placed = map->placeTile(tileset, localId, gid, anchor);
+    const tiled::Map2D::PlacedTile placed = map->placeTile(tileset, localId, gid, anchor);
     return {
         .position = placed.center,
         .size = placed.size,

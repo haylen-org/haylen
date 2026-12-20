@@ -39,7 +39,7 @@ The file extension picks the asset type, and the type decides what Lua receives.
 | `particles2d` | `.particles` | A particle effect for `particles2d.newEmitter()` and `particles2d.newSystem()` from [`haylen.particles2d`](particles2d.md). | The `filter` and `wrap` of its textures, which replace the ones that the file names. |
 | `imageShape2d` | None, so load an image with the type `'imageShape2d'` | An `ImageShape` from [`haylen.particles2d`](particles2d.md#imageshape), the visible pixels of the image for the `image` shape of emitters. | The option `source` is the `{x, y, width, height}` part of the image to read, the whole image by default. The option `alphaThreshold` is the alpha that a pixel needs to count, `0.5` by default. |
 | `navMesh3d` | `.navmesh` | `NavMesh3D` from [`haylen.navigation3d`](navigation3d.md#navmesh3d), a baked navigation mesh that [`mesh:encode`](navigation3d.md#meshencode) wrote, checked and assembled on a worker thread. | None. |
-| `tiled` | `.tmj` | A `MapAsset`, Tiled map data for `tiled.newMap()` from [`haylen.tiled`](tiled.md). | The `filter` and `wrap` of its tileset and layer images, and the `project` file whose classes fill in default members. |
+| `tiled` | `.tmj` | A `MapAsset2D`, Tiled map data for `tiled.newMap()` from [`haylen.tiled`](tiled.md). | The `filter` and `wrap` of its tileset and layer images, and the `project` file whose classes fill in default members. |
 | `tiledWorld` | `.world` | A list of the maps of a Tiled world. | None. |
 | `tiledRules` | None, so load a rules file or a rule map with the type `'tiledRules'` | Automapping rules for `map:automap()` from [`haylen.tiled`](tiled.md#automapping). | The `filter` and `wrap` of the tileset images of its rule maps. |
 

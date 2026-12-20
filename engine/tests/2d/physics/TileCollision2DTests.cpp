@@ -9,7 +9,7 @@
 #include "haylen/2d/physics/TileCollision2D.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/2d/spatial/CellGrid.hpp"
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "support/EngineFixture.hpp"
@@ -20,7 +20,7 @@ namespace haylen::physics2d {
 
 TEST(TileCollision2DTest, BuildsCollisionBodies) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    const auto data = std::static_pointer_cast<tiled::Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj"));
+    const auto data = std::static_pointer_cast<tiled::Map2D>(fixture.engine().getAssets().load("tiled", "maps/island.tmj"));
     World world({.gravity = {}});
     const TileCollision2D collision(world, data);
 
@@ -58,7 +58,7 @@ TEST(TileCollision2DTest, TracesTileCollisionAgainAfterSetTile) {
         {"id": 1, "image": "props/rock.png", "imagewidth": 16, "imageheight": 16, "objectgroup": {"objects": [{"id": 1, "x": 0, "y": 0, "width": 16, "height": 4, "properties": [{"name": "oneWay", "type": "bool", "value": true}]}]}}
     ]})"));
     // clang-format on
-    const auto map = std::make_shared<tiled::Map>(tiled::Map::parse(document, "maps/island.tmj", test::TiledMaps::reader()));
+    const auto map = std::make_shared<tiled::Map2D>(tiled::Map2D::parse(document, "maps/island.tmj", test::TiledMaps::reader()));
     World world({.gravity = {}});
     TileCollision2D collision(world, map);
     const Body ground = collision.getBodies().front();
@@ -96,7 +96,7 @@ TEST(TileCollision2DTest, TracesTileCollisionAgainAfterSetTile) {
 }
 
 TEST(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
-    const auto map = std::make_shared<tiled::Map>(tiled::Map::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader()));
+    const auto map = std::make_shared<tiled::Map2D>(tiled::Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader()));
     World world({.gravity = {}});
     TileCollision2D collision(world, map);
     ASSERT_EQ(collision.getBodies().size(), 5U);
@@ -114,7 +114,7 @@ TEST(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     EXPECT_EQ(collision.getBodies().back(), joined.back());
 
     // More edits than the map keeps build every body again, and removing the collision destroys its bodies.
-    for (std::size_t edit = 0; edit <= tiled::Map::kMaxChanges; ++edit) {
+    for (std::size_t edit = 0; edit <= tiled::Map2D::kMaxChanges; ++edit) {
         map->setTile("extra", 3, 0, 0);
     }
 
@@ -129,7 +129,7 @@ TEST(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
 }
 
 TEST(TileCollision2DTest, BuildsObliqueAndCapsuleCollision) {
-    const auto map = std::make_shared<tiled::Map>(tiled::Map::parse(test::TiledMaps::obliqueMap(), "maps/oblique.tmj", test::TiledMaps::reader()));
+    const auto map = std::make_shared<tiled::Map2D>(tiled::Map2D::parse(test::TiledMaps::obliqueMap(), "maps/oblique.tmj", test::TiledMaps::reader()));
     World world({.gravity = {}});
     const TileCollision2D collision(world, map);
     ASSERT_EQ(collision.getBodies().size(), 5U);
@@ -146,7 +146,7 @@ TEST(TileCollision2DTest, BuildsObliqueAndCapsuleCollision) {
     core::Json upright = test::TiledMaps::orthogonalMap();
     upright["layers"][4]["objects"] = core::Json::parse(R"([{"id": 1, "type": "collision", "x": 100, "y": 0, "width": 10, "height": 40, "capsule": true}, {"id": 2, "type": "collision", "x": 200, "y": 0, "width": 12, "height": 12, "capsule": true}])");
     World other({.gravity = {}});
-    const TileCollision2D straight(other, std::make_shared<tiled::Map>(tiled::Map::parse(upright, "maps/upright.tmj", test::TiledMaps::reader())));
+    const TileCollision2D straight(other, std::make_shared<tiled::Map2D>(tiled::Map2D::parse(upright, "maps/upright.tmj", test::TiledMaps::reader())));
     EXPECT_FALSE(other.queryPoint({105.0F, 1.0F}).empty());
     EXPECT_FALSE(other.queryPoint({105.0F, 39.0F}).empty());
     EXPECT_TRUE(other.queryPoint({100.5F, 0.5F}).empty());
@@ -160,7 +160,7 @@ TEST(TileCollision2DTest, PlacesTileObjectCollisionLikeTheirImagesAndReadsLayerF
     document["layers"][4]["objects"] = core::Json::parse(R"([{"id": 1, "type": "collision", "x": 16, "y": 48, "width": 16, "height": 32, "gid": 100}])");
     document["layers"][4]["properties"] = core::Json::parse(R"([{"name": "category", "type": "int", "value": 4}, {"name": "mask", "type": "int", "value": 6}])");
     World world({.gravity = {}});
-    const TileCollision2D collision(world, std::make_shared<tiled::Map>(tiled::Map::parse(document, "maps/island.tmj", test::TiledMaps::reader())));
+    const TileCollision2D collision(world, std::make_shared<tiled::Map2D>(tiled::Map2D::parse(document, "maps/island.tmj", test::TiledMaps::reader())));
     const std::vector<Body> bodies = collision.getBodies();
     ASSERT_EQ(bodies.size(), 5U);
 
@@ -174,7 +174,7 @@ TEST(TileCollision2DTest, PlacesTileObjectCollisionLikeTheirImagesAndReadsLayerF
 
     // Collision bits are integers of at least 0, which a negative mask is not.
     document["layers"][4]["properties"][1]["value"] = -1;
-    const auto negative = std::make_shared<tiled::Map>(tiled::Map::parse(document, "maps/island.tmj", test::TiledMaps::reader()));
+    const auto negative = std::make_shared<tiled::Map2D>(tiled::Map2D::parse(document, "maps/island.tmj", test::TiledMaps::reader()));
     World other({.gravity = {}});
     try {
         const TileCollision2D refused(other, negative);
@@ -201,7 +201,7 @@ TEST(TileCollision2DTest, ScalesTheOffsetsAndCollisionShapesOfGridSizedTiles) {
     })");
     // clang-format on
     World world({.gravity = {}});
-    const TileCollision2D collision(world, std::make_shared<tiled::Map>(tiled::Map::parse(document, "maps/painted.tmj", test::TiledMaps::reader())));
+    const TileCollision2D collision(world, std::make_shared<tiled::Map2D>(tiled::Map2D::parse(document, "maps/painted.tmj", test::TiledMaps::reader())));
     const Body ground = collision.getBodies().front();
 
     // The two full tiles of the first row fill their cells and merge into one loop, and the half tile covers the lower half of its cell.

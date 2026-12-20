@@ -2481,7 +2481,7 @@ A `TileMapRenderer2D`, named `haylen.TileMapRenderer2D` in messages, draws a map
 
 ### graphics2d.newTileMapRenderer(map)
 
-Returns a new `TileMapRenderer2D` of a [`Map`](tiled.md#map) of `haylen.tiled`, which draws the text objects of the map with the default font of the engine. A loaded map asset is no map, so make one with [`tiled.newMap`](tiled.md#tilednewmapasset) first. Several renderers of one map draw it independently, such as a minimap and the main view.
+Returns a new `TileMapRenderer2D` of a [`Map2D`](tiled.md#map2d) of `haylen.tiled`, which draws the text objects of the map with the default font of the engine. A loaded map asset is no map, so make one with [`tiled.newMap`](tiled.md#tilednewmapasset) first. Several renderers of one map draw it independently, such as a minimap and the main view.
 
 ```lua
 local assets = require('haylen.assets')

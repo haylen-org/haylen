@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "haylen/2d/tiled/Layer.hpp"
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/Rect.hpp"
@@ -37,7 +37,7 @@ class MapQuery final {
 
     using SolidTile = std::function<bool(std::uint32_t gid)>;
 
-    explicit MapQuery(const Map& target) noexcept : map(target) {}
+    explicit MapQuery(const Map2D& target) noexcept : map(target) {}
 
     // Fills `points` with the world outline of an object whose layers shift it by the offset: the corners of rectangles, the corners of tile objects where their image draws, placed by the object alignment of their tileset, the points of polygons and polylines, and many-sided outlines of ellipses and capsules. Points and text have no outline and leave `points` empty.
     void getOutline(const Object& object, math::Vec2 offset, std::vector<math::Vec2>& points) const;
@@ -57,10 +57,10 @@ class MapQuery final {
     [[nodiscard]] static math::Vec2 rotateAround(math::Vec2 point, math::Vec2 origin, float angle) noexcept;
 
     // Returns the point of a tile object image that sits on the object position, as fractions of the image size. Unspecified alignment is bottom left on most maps and bottom center on isometric ones.
-    [[nodiscard]] static math::Vec2 alignmentPivot(std::string_view alignment, Map::Orientation orientation) noexcept;
+    [[nodiscard]] static math::Vec2 alignmentPivot(std::string_view alignment, Map2D::Orientation orientation) noexcept;
 
   private:
-    friend class Map;
+    friend class Map2D;
 
     using ObjectVisitor = std::function<void(const Object& object, math::Vec2 offset)>;
 
@@ -87,7 +87,7 @@ class MapQuery final {
     [[nodiscard]] math::Vec2 worldToCell(math::Vec2 point) const noexcept;
     [[nodiscard]] math::Vec2 cellToWorldVector(math::Vec2 vector) const noexcept;
 
-    const Map& map;
+    const Map2D& map;
 };
 
 } // namespace haylen::tiled

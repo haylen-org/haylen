@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/tiled/AutoMapper.hpp"
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Random.hpp"
 #include "support/TiledHelper.hpp"
@@ -58,15 +58,15 @@ class AutoMapperTest : public ::testing::Test {
         return {{"type", "map"}, {"orientation", "orthogonal"}, {"renderorder", "right-down"}, {"width", width}, {"height", height}, {"tilewidth", 16}, {"tileheight", 16}, {"tilesets", tilesets}, {"layers", std::move(layers)}, {"properties", std::move(properties)}};
     }
 
-    [[nodiscard]] static Map parse(const core::Json& json, const std::string& path = "maps/level.tmj") {
-        return Map::parse(json, path, [](const std::string& file) -> core::Json { throw std::runtime_error("The file \"" + file + "\" is not here."); });
+    [[nodiscard]] static Map2D parse(const core::Json& json, const std::string& path = "maps/level.tmj") {
+        return Map2D::parse(json, path, [](const std::string& file) -> core::Json { throw std::runtime_error("The file \"" + file + "\" is not here."); });
     }
 
     [[nodiscard]] static AutoMapper mapper(const core::Json& rules, std::string filter = {}) {
-        return AutoMapper({{.map = std::make_shared<Map>(parse(rules, "maps/rule.tmj")), .filter = std::move(filter)}});
+        return AutoMapper({{.map = std::make_shared<Map2D>(parse(rules, "maps/rule.tmj")), .filter = std::move(filter)}});
     }
 
-    [[nodiscard]] static std::vector<std::uint32_t> row(const Map& map, std::string_view name, int y) {
+    [[nodiscard]] static std::vector<std::uint32_t> row(const Map2D& map, std::string_view name, int y) {
         std::vector<std::uint32_t> cells;
         const Layer& found = test::TiledHelper::layer(map, name);
         for (int x = 0; x < map.width; ++x) {
@@ -81,7 +81,7 @@ class AutoMapperTest : public ::testing::Test {
 
 // A rule writes its output wherever its input matches, onto an output layer it creates when the map lacks it.
 TEST_F(AutoMapperTest, WritesTheOutputWhereTheInputMatches) {
-    Map map = parse(document(5, 1, core::Json::array({layer("ground", 5, 1, {kGrass, 0, kGrass, kGrass, kRock})})));
+    Map2D map = parse(document(5, 1, core::Json::array({layer("ground", 5, 1, {kGrass, 0, kGrass, kGrass, kRock})})));
     const AutoMapper rules = mapper(document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kGrass}), layer("output_decor", 1, 1, {kFlower})})));
     const AutoMapper::Result result = rules.apply(map, random);
     EXPECT_EQ(result.matches, 3U);
@@ -91,7 +91,7 @@ TEST_F(AutoMapperTest, WritesTheOutputWhereTheInputMatches) {
 
 // The special tiles match an empty cell, any tile, and any tile the rule does not use, and the empty tile also erases.
 TEST_F(AutoMapperTest, MatchesTheSpecialTiles) {
-    Map map = parse(document(5, 1, core::Json::array({layer("ground", 5, 1, {kGrass, kGrass, kGrass, 0, kRock})})));
+    Map2D map = parse(document(5, 1, core::Json::array({layer("ground", 5, 1, {kGrass, kGrass, kGrass, 0, kRock})})));
     // A grass cell whose right neighbour is empty becomes an edge.
     mapper(document(2, 1, core::Json::array({layer("input_ground", 2, 1, {kGrass, kEmpty}), layer("output_ground", 2, 1, {kEdge, 0})}))).apply(map, random);
     EXPECT_EQ(row(map, "ground", 0), (std::vector<std::uint32_t>{kGrass, kGrass, kEdge, 0, kRock}));
@@ -105,7 +105,7 @@ TEST_F(AutoMapperTest, MatchesTheSpecialTiles) {
 
 // An inverted input forbids its tiles, a negated cell turns the conditions around, and inputs of different indexes are alternatives.
 TEST_F(AutoMapperTest, CombinesInvertedNegatedAndAlternativeInputs) {
-    Map map = parse(document(4, 1, core::Json::array({layer("ground", 4, 1, {kGrass, kRock, kSand, kWater})})));
+    Map2D map = parse(document(4, 1, core::Json::array({layer("ground", 4, 1, {kGrass, kRock, kSand, kWater})})));
     mapper(document(1, 1, core::Json::array({layer("inputnot_ground", 1, 1, {kGrass}), layer("output_marks", 1, 1, {kMark})}))).apply(map, random);
     EXPECT_EQ(row(map, "marks", 0), (std::vector<std::uint32_t>{0, kMark, kMark, kMark}));
 
@@ -118,7 +118,7 @@ TEST_F(AutoMapperTest, CombinesInvertedNegatedAndAlternativeInputs) {
 
 // One indexed output is picked at random by its probability, and outputs without an index always write.
 TEST_F(AutoMapperTest, PicksOneIndexedOutputByItsProbability) {
-    Map map = parse(document(64, 1, core::Json::array({layer("ground", 64, 1, std::vector<std::uint32_t>(64, kGrass))})));
+    Map2D map = parse(document(64, 1, core::Json::array({layer("ground", 64, 1, std::vector<std::uint32_t>(64, kGrass))})));
     const core::Json heavy = core::Json::array({{{"name", "Probability"}, {"type", "float"}, {"value", 3.0}}});
     mapper(document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kGrass}), layer("output1_decor", 1, 1, {kFlower}), layer("output2_decor", 1, 1, {kRock}, heavy), layer("output_marks", 1, 1, {kMark})}))).apply(map, random);
     std::map<std::uint32_t, int> counts;
@@ -135,18 +135,18 @@ TEST_F(AutoMapperTest, PicksOneIndexedOutputByItsProbability) {
 // Rules match the map as it was unless the rule map matches in order, where each rule sees what the rules before it wrote.
 TEST_F(AutoMapperTest, MatchesInOrderOnlyWhenAsked) {
     const auto rules = [](core::Json properties) { return document(3, 1, core::Json::array({layer("input_ground", 3, 1, {kGrass, 0, kSand}), layer("output_ground", 3, 1, {kSand, 0, kWater})}), std::move(properties)); };
-    Map concurrent = parse(document(2, 1, core::Json::array({layer("ground", 2, 1, {kGrass, kRock})})));
+    Map2D concurrent = parse(document(2, 1, core::Json::array({layer("ground", 2, 1, {kGrass, kRock})})));
     mapper(rules(core::Json::array())).apply(concurrent, random);
     EXPECT_EQ(row(concurrent, "ground", 0), (std::vector<std::uint32_t>{kSand, kRock}));
 
-    Map ordered = parse(document(2, 1, core::Json::array({layer("ground", 2, 1, {kGrass, kRock})})));
+    Map2D ordered = parse(document(2, 1, core::Json::array({layer("ground", 2, 1, {kGrass, kRock})})));
     mapper(rules(core::Json::array({{{"name", "MatchInOrder"}, {"type", "bool"}, {"value", true}}}))).apply(ordered, random);
     EXPECT_EQ(row(ordered, "ground", 0), (std::vector<std::uint32_t>{kWater, kRock}));
 }
 
 // Options place a rule every few cells and keep its outputs apart, and the border of the map matches outside it when asked.
 TEST_F(AutoMapperTest, PlacesRulesByTheirOptionsAndTheBorderOfTheMap) {
-    Map map = parse(document(6, 1, core::Json::array({layer("ground", 6, 1, std::vector<std::uint32_t>(6, kGrass))})));
+    Map2D map = parse(document(6, 1, core::Json::array({layer("ground", 6, 1, std::vector<std::uint32_t>(6, kGrass))})));
     const core::Json every = core::Json::array({{{"name", "ModX"}, {"type", "int"}, {"value", 2}}, {{"name", "OffsetX"}, {"type", "int"}, {"value", 1}}});
     mapper(document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kGrass}), layer("output_decor", 1, 1, {kFlower})}), every)).apply(map, random);
     EXPECT_EQ(row(map, "decor", 0), (std::vector<std::uint32_t>{0, kFlower, 0, kFlower, 0, kFlower}));
@@ -160,7 +160,7 @@ TEST_F(AutoMapperTest, PlacesRulesByTheirOptionsAndTheBorderOfTheMap) {
     const core::Json edge = document(2, 1, core::Json::array({layer("input_ground", 2, 1, {kEmpty, kGrass}), layer("output_edges", 2, 1, {0, kEdge})}), core::Json::array({{{"name", "MatchOutsideMap"}, {"type", "bool"}, {"value", true}}}));
     mapper(edge).apply(map, random);
     EXPECT_EQ(row(map, "edges", 0), (std::vector<std::uint32_t>{kEdge, 0, 0, 0, 0, 0}));
-    Map wrapped = parse(document(3, 1, core::Json::array({layer("ground", 3, 1, {kGrass, kGrass, 0})})));
+    Map2D wrapped = parse(document(3, 1, core::Json::array({layer("ground", 3, 1, {kGrass, kGrass, 0})})));
     core::Json wrapping = edge;
     wrapping["properties"] = core::Json::array({{{"name", "WrapBorder"}, {"type", "bool"}, {"value", true}}});
     mapper(wrapping).apply(wrapped, random);
@@ -169,7 +169,7 @@ TEST_F(AutoMapperTest, PlacesRulesByTheirOptionsAndTheBorderOfTheMap) {
 
 // Deleting tiles clears the output layers where the input lies before the rule writes, and objects of an output layer are placed with the rule.
 TEST_F(AutoMapperTest, DeletesTilesAndPlacesObjects) {
-    Map map = parse(document(3, 1, core::Json::array({layer("ground", 3, 1, {kGrass, kRock, kGrass}), layer("decor", 3, 1, {kFlower, kFlower, kFlower})})));
+    Map2D map = parse(document(3, 1, core::Json::array({layer("ground", 3, 1, {kGrass, kRock, kGrass}), layer("decor", 3, 1, {kFlower, kFlower, kFlower})})));
     core::Json rules = document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kGrass}), layer("output_decor", 1, 1, {kIgnore})}), core::Json::array({{{"name", "DeleteTiles"}, {"type", "bool"}, {"value", true}}}));
     rules["layers"].push_back({{"id", 9}, {"type", "objectgroup"}, {"name", "output_spawns"}, {"objects", core::Json::array({{{"id", 1}, {"name", "slime"}, {"x", 4}, {"y", 8}, {"width", 0}, {"height", 0}, {"point", true}}, {{"id", 2}, {"name", "post"}, {"gid", kMark}, {"x", 0}, {"y", 16}, {"width", 16}, {"height", 16}}})}});
     const AutoMapper::Result result = mapper(rules).apply(map, random);
@@ -190,7 +190,7 @@ TEST_F(AutoMapperTest, BringsTheTilesetOfAnOutputTheMapLacks) {
     core::Json lonely = document(2, 1, core::Json::array({layer("ground", 2, 1, {kGrass, 0})}));
     lonely["tilesets"][0]["name"] = "meadow";
     lonely["tilesets"][0]["image"] = "meadow.png";
-    Map map = parse(lonely);
+    Map2D map = parse(lonely);
     mapper(document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kNonEmpty}), layer("output_decor", 1, 1, {kRock})}))).apply(map, random);
     ASSERT_EQ(map.tilesets.size(), 3U);
     EXPECT_EQ(map.tilesets[2].tileset->name, "terrain");
@@ -199,7 +199,7 @@ TEST_F(AutoMapperTest, BringsTheTilesetOfAnOutputTheMapLacks) {
 
 // Each rule takes only the input layers that hold its tiles, so the input layers of other rules, of other indexes, never let it match everywhere.
 TEST_F(AutoMapperTest, KeepsTheInputsOfEachRuleToItsOwnCells) {
-    Map map = parse(document(3, 1, core::Json::array({layer("ground", 3, 1, {kGrass, kRock, kSand})})));
+    Map2D map = parse(document(3, 1, core::Json::array({layer("ground", 3, 1, {kGrass, kRock, kSand})})));
     const AutoMapper rules = mapper(document(3, 1, core::Json::array({layer("input1_ground", 3, 1, {kGrass, 0, 0}), layer("input2_ground", 3, 1, {0, 0, kSand}), layer("output_marks", 3, 1, {kMark, 0, kWater})})));
     EXPECT_EQ(rules.apply(map, random).matches, 2U);
     EXPECT_EQ(row(map, "marks", 0), (std::vector<std::uint32_t>{kMark, 0, kWater}));
@@ -210,7 +210,7 @@ TEST_F(AutoMapperTest, MatchesTilesByTheirTilesetsWhateverTheirGlobalIds) {
     core::Json shifted = document(3, 1, core::Json::array({layer("ground", 3, 1, {kGrass + 20, kRock + 20, kGrass + 20})}));
     shifted["tilesets"][0]["firstgid"] = 21;
     shifted["tilesets"].push_back({{"firstgid", 1}, {"name", "extra"}, {"tilewidth", 16}, {"tileheight", 16}, {"tilecount", 20}, {"columns", 20}, {"image", "extra.png"}, {"imagewidth", 320}, {"imageheight", 16}});
-    Map map = parse(shifted);
+    Map2D map = parse(shifted);
     const AutoMapper::Result result = mapper(document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kGrass}), layer("output_decor", 1, 1, {kFlower})}))).apply(map, random);
     EXPECT_EQ(result.matches, 2U);
     EXPECT_EQ(row(map, "decor", 0), (std::vector<std::uint32_t>{kFlower + 20, 0, kFlower + 20}));
@@ -224,7 +224,7 @@ TEST_F(AutoMapperTest, FiltersMapsAndRefusesBrokenRuleMaps) {
     EXPECT_FALSE(AutoMapper::matchesFilter("town*", "maps/cave.tmj"));
     EXPECT_FALSE(AutoMapper::matchesFilter("*.tmx", "maps/cave.tmj"));
 
-    Map cave = parse(document(1, 1, core::Json::array({layer("ground", 1, 1, {kGrass})})), "maps/cave.tmj");
+    Map2D cave = parse(document(1, 1, core::Json::array({layer("ground", 1, 1, {kGrass})})), "maps/cave.tmj");
     EXPECT_EQ(mapper(document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kGrass}), layer("output_decor", 1, 1, {kFlower})})), "town*").apply(cave, random).matches, 0U);
 
     EXPECT_THROW((void)mapper(document(1, 1, core::Json::array({layer("output_decor", 1, 1, {kFlower})}))), std::invalid_argument);
@@ -254,8 +254,8 @@ TEST_F(AutoMapperTest, LoadsRulesFilesWithFilters) {
     ASSERT_EQ(loaded.getRuleMaps().size(), 2U);
     EXPECT_EQ(loaded.getRuleMaps()[1].filter, "town*");
 
-    Map town = parse(document(1, 1, core::Json::array({layer("ground", 1, 1, {kGrass})})), "maps/town-square.tmj");
-    Map cave = parse(document(1, 1, core::Json::array({layer("ground", 1, 1, {kGrass})})), "maps/cave.tmj");
+    Map2D town = parse(document(1, 1, core::Json::array({layer("ground", 1, 1, {kGrass})})), "maps/town-square.tmj");
+    Map2D cave = parse(document(1, 1, core::Json::array({layer("ground", 1, 1, {kGrass})})), "maps/cave.tmj");
     EXPECT_EQ(loaded.apply(town, random).matches, 2U);
     EXPECT_EQ(loaded.apply(cave, random).matches, 1U);
     EXPECT_EQ(cave.findLayer("decor"), nullptr);

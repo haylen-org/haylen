@@ -17,7 +17,7 @@
 namespace haylen::tiled {
 
 struct AutoMapper::Target {
-    Map& map;
+    Map2D& map;
     Result& result;
     std::uint32_t nextLayerId = 1;
     std::uint32_t nextObjectId = 1;
@@ -106,7 +106,7 @@ struct AutoMapper::Target {
         }
 
         // clang-format off
-        const auto same = std::ranges::find_if(map.tilesets, [tileset](const Map::TilesetReference& candidate) {
+        const auto same = std::ranges::find_if(map.tilesets, [tileset](const Map2D::TilesetReference& candidate) {
             const Tileset& other = *candidate.tileset;
             return !tileset->path.empty() ? other.path == tileset->path : other.name == tileset->name && other.image == tileset->image && other.tileCount == tileset->tileCount;
         });
@@ -115,17 +115,17 @@ struct AutoMapper::Target {
     }
 
     // A tile of the input of a rule map takes the global id of its tileset in the map, and a tile of a tileset the map lacks matches nothing there.
-    [[nodiscard]] std::uint32_t lookup(const Map& rules, std::uint32_t gid) const {
-        const Map::TilesetReference* reference = rules.findTileset(gid);
+    [[nodiscard]] std::uint32_t lookup(const Map2D& rules, std::uint32_t gid) const {
+        const Map2D::TilesetReference* reference = rules.findTileset(gid);
         const std::optional<std::uint32_t> firstGid = reference != nullptr ? findFirstGid(reference->tileset.get()) : std::nullopt;
-        return firstGid ? (*firstGid + (Map::tileId(gid) - reference->firstGid)) | (gid & Map::kFlagMask) : kMissingTile;
+        return firstGid ? (*firstGid + (Map2D::tileId(gid) - reference->firstGid)) | (gid & Map2D::kFlagMask) : kMissingTile;
     }
 
     // A tile of the output of a rule map takes the global id of its tileset in the map, which joins the map when the map lacks it.
-    [[nodiscard]] std::uint32_t translate(const Map& rules, std::uint32_t gid) {
-        const Map::TilesetReference* reference = rules.findTileset(gid);
+    [[nodiscard]] std::uint32_t translate(const Map2D& rules, std::uint32_t gid) {
+        const Map2D::TilesetReference* reference = rules.findTileset(gid);
         if (reference == nullptr) {
-            throw std::invalid_argument("A rule map outputs the tile \"" + std::to_string(Map::tileId(gid)) + "\", which no tileset of the rule map holds.");
+            throw std::invalid_argument("A rule map outputs the tile \"" + std::to_string(Map2D::tileId(gid)) + "\", which no tileset of the rule map holds.");
         }
 
         const Tileset* tileset = reference->tileset.get();
@@ -136,7 +136,7 @@ struct AutoMapper::Target {
                 firstGid = *same;
             } else {
                 firstGid = 1;
-                for (const Map::TilesetReference& existing : map.tilesets) {
+                for (const Map2D::TilesetReference& existing : map.tilesets) {
                     const std::uint32_t highest = existing.tileset->tiles.empty() ? 0U : existing.tileset->tiles.rbegin()->first + 1U;
                     firstGid = std::max(firstGid, existing.firstGid + std::max(static_cast<std::uint32_t>(existing.tileset->tileCount), highest));
                 }
@@ -147,7 +147,7 @@ struct AutoMapper::Target {
             found = firstGids.emplace(tileset, firstGid).first;
         }
 
-        return (found->second + (Map::tileId(gid) - reference->firstGid)) | (gid & Map::kFlagMask);
+        return (found->second + (Map2D::tileId(gid) - reference->firstGid)) | (gid & Map2D::kFlagMask);
     }
 
     void markLayer(const Layer& layer) {
@@ -174,21 +174,21 @@ AutoMapper::AutoMapper(std::vector<RuleMap> maps) : ruleMaps(std::move(maps)) {
     }
 }
 
-AutoMapper AutoMapper::load(std::string_view path, const TextReader& readText, const Map::JsonReader& readJson) {
+AutoMapper AutoMapper::load(std::string_view path, const TextReader& readText, const Map2D::JsonReader& readJson) {
     std::vector<RuleMap> found;
     loadRules(path, readText, readJson, {}, found, 0);
     return AutoMapper(std::move(found));
 }
 
 // A rules file lists rule maps and other rules files relative to itself, a line in square brackets filters the map names of the lines after it, and lines that start with "#" or "//" are comments.
-void AutoMapper::loadRules(std::string_view path, const TextReader& readText, const Map::JsonReader& readJson, std::string filter, std::vector<RuleMap>& found, int depth) {
+void AutoMapper::loadRules(std::string_view path, const TextReader& readText, const Map2D::JsonReader& readJson, std::string filter, std::vector<RuleMap>& found, int depth) {
     if (depth > kMaxRulesDepth) {
         throw std::invalid_argument("The automapping rules file \"" + std::string(path) + "\" includes itself.");
     }
 
     const std::string file = io::Path::normalize(path);
     if (!file.ends_with(".txt")) {
-        found.push_back({.map = std::make_shared<Map>(Map::parse(readJson(file), file, readJson)), .filter = std::move(filter)});
+        found.push_back({.map = std::make_shared<Map2D>(Map2D::parse(readJson(file), file, readJson)), .filter = std::move(filter)});
         return;
     }
 
@@ -256,9 +256,9 @@ AutoMapper::Cell AutoMapper::objectCell(const Object& object, math::Vec2 tileSiz
     return {static_cast<int>(std::floor(object.position.x / tileSize.x)), static_cast<int>(std::floor(y / tileSize.y))};
 }
 
-AutoMapper::Match AutoMapper::matchOf(const Map& map, std::uint32_t gid) {
-    const Map::TilesetReference* reference = map.findTileset(gid);
-    const Tile* tile = reference != nullptr ? reference->tileset->findTile(Map::tileId(gid) - reference->firstGid) : nullptr;
+AutoMapper::Match AutoMapper::matchOf(const Map2D& map, std::uint32_t gid) {
+    const Map2D::TilesetReference* reference = map.findTileset(gid);
+    const Tile* tile = reference != nullptr ? reference->tileset->findTile(Map2D::tileId(gid) - reference->firstGid) : nullptr;
     if (tile == nullptr || !tile->properties.has("MatchType")) {
         return Match::Tile;
     }
@@ -285,7 +285,7 @@ AutoMapper::Options AutoMapper::readOptions(const Properties& properties, Option
 
 // A rule is a group of cells that touch, on any side or corner, and hold a tile of an input or output layer, or the origin of an output object.
 AutoMapper::CompiledMap AutoMapper::compile(const RuleMap& ruleMap) {
-    Map& map = *ruleMap.map;
+    Map2D& map = *ruleMap.map;
     CompiledMap result{.source = ruleMap.map, .filter = ruleMap.filter};
     result.deleteTiles = map.properties.getBool("DeleteTiles", false);
     result.overflowBorder = map.properties.getBool("OverflowBorder", false);
@@ -414,7 +414,7 @@ AutoMapper::CompiledMap AutoMapper::compile(const RuleMap& ruleMap) {
                 target = index->targets.end() - 1;
             }
 
-            const std::uint32_t ignored = (input.layer->properties.getBool("IgnoreHorizontalFlip", false) ? Map::kFlipHorizontal : 0U) | (input.layer->properties.getBool("IgnoreVerticalFlip", false) ? Map::kFlipVertical : 0U) | (input.layer->properties.getBool("IgnoreDiagonalFlip", false) ? Map::kFlipDiagonal : 0U) | (input.layer->properties.getBool("IgnoreHexRotate120", false) ? Map::kRotateHexagonal : 0U);
+            const std::uint32_t ignored = (input.layer->properties.getBool("IgnoreHorizontalFlip", false) ? Map2D::kFlipHorizontal : 0U) | (input.layer->properties.getBool("IgnoreVerticalFlip", false) ? Map2D::kFlipVertical : 0U) | (input.layer->properties.getBool("IgnoreDiagonalFlip", false) ? Map2D::kFlipDiagonal : 0U) | (input.layer->properties.getBool("IgnoreHexRotate120", false) ? Map2D::kRotateHexagonal : 0U);
             const bool strictEmpty = input.layer->properties.getBool("AutoEmpty", false) || input.layer->properties.getBool("StrictEmpty", false);
             for (const Cell cell : rule.region) {
                 const std::uint32_t gid = input.layer->getGid(cell.x, cell.y);
@@ -450,7 +450,7 @@ AutoMapper::CompiledMap AutoMapper::compile(const RuleMap& ruleMap) {
                     for (const std::vector<Entry>* entries : {&condition.wanted, &condition.unwanted}) {
                         for (const Entry& entry : *entries) {
                             if (entry.match == Match::Tile) {
-                                used[target.layer].first.push_back(Map::tileId(entry.gid));
+                                used[target.layer].first.push_back(Map2D::tileId(entry.gid));
                             } else if (entry.match == Match::Empty) {
                                 used[target.layer].second = true;
                             }
@@ -554,7 +554,7 @@ bool AutoMapper::matches(const Entry& entry, std::uint32_t gid, const TargetCond
     case Match::NonEmpty:
         return gid != 0;
     case Match::Other:
-        return gid == 0 ? !target.usesEmpty : std::ranges::find(target.used, Map::tileId(gid)) == target.used.end();
+        return gid == 0 ? !target.usesEmpty : std::ranges::find(target.used, Map2D::tileId(gid)) == target.used.end();
     case Match::Ignore:
     case Match::Negate:
         break;
@@ -586,7 +586,7 @@ bool AutoMapper::satisfies(const CompiledMap& compiled, const Rule& rule, const 
     return false;
 }
 
-AutoMapper::Result AutoMapper::apply(Map& map, math::Random& random) const {
+AutoMapper::Result AutoMapper::apply(Map2D& map, math::Random& random) const {
     Result result;
     Target target{.map = map, .result = result};
     std::vector<Layer*> layers;
@@ -618,7 +618,7 @@ AutoMapper::Result AutoMapper::apply(Map& map, math::Random& random) const {
     // What follows the map takes the layers the rules created and the object layers they wrote as a whole, and the tile layers they wrote over their whole area.
     for (const std::uint32_t id : result.layers) {
         if (id >= firstCreatedLayer) {
-            map.recordChange(Map::Change::Kind::Layer, id);
+            map.recordChange(Map2D::Change::Kind::Layer, id);
             continue;
         }
 
@@ -634,11 +634,11 @@ AutoMapper::Result AutoMapper::apply(Map& map, math::Random& random) const {
             bottom = std::max(bottom, chunk.y + chunk.height);
         }
 
-        map.recordChange(Map::Change::Kind::Cells, id, left, top, right - left, bottom - top);
+        map.recordChange(Map2D::Change::Kind::Cells, id, left, top, right - left, bottom - top);
     }
 
     for (const std::uint32_t id : result.objectLayers) {
-        map.recordChange(Map::Change::Kind::Layer, id);
+        map.recordChange(Map2D::Change::Kind::Layer, id);
     }
 
     return result;
@@ -646,7 +646,7 @@ AutoMapper::Result AutoMapper::apply(Map& map, math::Random& random) const {
 
 // Rules match against the map as it was before the rule map and then write in order, or match and write one by one in order when the rule map matches in order. Finite maps place rules inside themselves unless they match outside, and infinite maps place them around the chunks they have.
 void AutoMapper::applyMap(const CompiledMap& source, Target& target, math::Random& random) const {
-    Map& map = target.map;
+    Map2D& map = target.map;
     const CompiledMap rules = translateInputs(source, target);
     int left = 0;
     int top = 0;
@@ -738,7 +738,7 @@ AutoMapper::CompiledMap AutoMapper::translateInputs(const CompiledMap& compiled,
                 }
 
                 for (std::uint32_t& used : condition.used) {
-                    used = Map::tileId(target.lookup(*compiled.source, used));
+                    used = Map2D::tileId(target.lookup(*compiled.source, used));
                 }
             }
         }
@@ -790,7 +790,7 @@ void AutoMapper::write(const CompiledMap& rules, const Rule& rule, Target& targe
     written.insert(written.end(), cells.begin(), cells.end());
     ++target.result.matches;
 
-    const Map& source = *rules.source;
+    const Map2D& source = *rules.source;
     const math::Vec2 shift{static_cast<float>(offset.x) * target.map.tileSize.x, static_cast<float>(offset.y) * target.map.tileSize.y};
 
     if (rules.deleteTiles) {

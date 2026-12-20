@@ -9,7 +9,7 @@
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/LightFlicker.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::lighting2d {
@@ -314,7 +314,7 @@ TEST(OccluderTest, PlacesPointsAndBuildsFromMaps) {
     EXPECT_THROW((Occluder{.points = {{0.0F, 0.0F}}, .closed = false}).validate(), std::invalid_argument);
 
     // A map gives one occluder per object with an outline, with polylines open and points left out.
-    haylen::tiled::Map map;
+    haylen::tiled::Map2D map;
     map.width = 4;
     map.height = 4;
     map.tileSize = {16.0F, 16.0F};

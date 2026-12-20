@@ -4,7 +4,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 
 namespace haylen::tiled {
 
@@ -30,7 +30,7 @@ bool ObjectFactories::has(std::string_view type) const noexcept {
     return factories.find(type) != factories.end();
 }
 
-std::size_t ObjectFactories::spawn(const Map& map, std::string_view layer) const {
+std::size_t ObjectFactories::spawn(const Map2D& map, std::string_view layer) const {
     // The factories run after the walk over the map on copies of its objects, since a factory may change the map, and a factory may add or remove factories, its own too, so each one runs from a copy.
     std::vector<std::pair<Object, math::Vec2>> objects;
     map.forEachObject(layer, [&objects](const Object& object, math::Vec2 position) { objects.emplace_back(object, position); });

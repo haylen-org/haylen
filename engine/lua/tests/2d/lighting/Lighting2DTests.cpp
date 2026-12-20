@@ -83,7 +83,7 @@ TEST(Lighting2DLuaTest, BuildsOccludersFromTheObjectsOfAMap) {
 
     // The fence of the objects is a polyline, which gives the one open occluder.
     EXPECT_EQ(fixture.lua("local open = 0 for _, occluder in ipairs(lighting2d.occludersFromMap(map, 'things')) do if not occluder.closed then open = open + 1 end end return open"), "1");
-    EXPECT_NE(fixture.lua("lighting2d.occludersFromMap(asset, 'things')").find("haylen.Map expected, got haylen.MapAsset"), std::string::npos);
+    EXPECT_NE(fixture.lua("lighting2d.occludersFromMap(asset, 'things')").find("haylen.Map2D expected, got haylen.MapAsset2D"), std::string::npos);
 }
 
 } // namespace haylen::lua::lighting2d

@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "haylen/2d/tiled/Layer.hpp"
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/2d/tiled/Properties.hpp"
 #include "haylen/2d/tiled/Tileset.hpp"
@@ -27,7 +27,7 @@ namespace haylen::tiled {
 // Reads maps in the current Tiled JSON format, loading external tilesets and templates through the reader of the map.
 class MapParser final {
   public:
-    [[nodiscard]] static Map parse(const core::Json& document, std::string_view file, const Map::JsonReader& reader);
+    [[nodiscard]] static Map2D parse(const core::Json& document, std::string_view file, const Map2D::JsonReader& reader);
 
     // Resolves a path relative to the file in `directory`, keeping an empty path empty.
     [[nodiscard]] static std::string resolve(std::string_view directory, std::string_view relative);
@@ -37,12 +37,12 @@ class MapParser final {
 
   private:
     // A layer holds as many cells as a map does.
-    static constexpr std::size_t kMaxCells = static_cast<std::size_t>(Map::kMaxCells);
+    static constexpr std::size_t kMaxCells = static_cast<std::size_t>(Map2D::kMaxCells);
 
     // Compressed data grows its output by this many bytes at a time, so a layer whose size claims more cells than its data holds never allocates them.
     static constexpr std::size_t kDecompressStep = std::size_t{1} << 16U;
 
-    MapParser(const Map::JsonReader& reader, Map& target) noexcept : read(reader), map(target) {}
+    MapParser(const Map2D::JsonReader& reader, Map2D& target) noexcept : read(reader), map(target) {}
 
     [[nodiscard]] static std::size_t countCells(int width, int height, std::string_view layer);
     [[nodiscard]] static std::vector<std::uint8_t> inflate(const std::vector<std::uint8_t>& compressed, bool gzip, std::size_t expected);
@@ -53,8 +53,8 @@ class MapParser final {
     [[nodiscard]] static graphics::BlendMode::Type readBlendMode(const std::string& mode, std::string_view layer);
     [[nodiscard]] static core::Json resolveValue(std::string_view type, core::Json value, std::string_view directory, int depth);
     [[nodiscard]] static Properties readProperties(const core::Json& owner, std::string_view directory);
-    [[nodiscard]] static Map::Orientation readOrientation(const std::string& name);
-    [[nodiscard]] static Map::RenderOrder readRenderOrder(const std::string& name);
+    [[nodiscard]] static Map2D::Orientation readOrientation(const std::string& name);
+    [[nodiscard]] static Map2D::RenderOrder readRenderOrder(const std::string& name);
     [[nodiscard]] static std::vector<math::Vec2> readPoints(const core::Json& points);
 
     [[nodiscard]] Object readObject(const core::Json& source, std::string_view directory) const;
@@ -63,8 +63,8 @@ class MapParser final {
     [[nodiscard]] Layer readLayer(const core::Json& entry, std::string_view directory, int depth);
     void takeCells(std::size_t cells);
 
-    const Map::JsonReader& read;
-    Map& map;
+    const Map2D::JsonReader& read;
+    Map2D& map;
     std::size_t totalCells = 0;
 };
 

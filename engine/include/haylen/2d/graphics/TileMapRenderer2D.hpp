@@ -14,7 +14,7 @@
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/graphics/StaticSpriteBatch.hpp"
 #include "haylen/2d/tiled/Layer.hpp"
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Tile.hpp"
 #include "haylen/2d/tiled/Tileset.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -47,9 +47,9 @@ class TileMapRenderer2D final {
     };
 
     // The font draws the text objects of the map.
-    explicit TileMapRenderer2D(std::shared_ptr<const tiled::Map> source, std::shared_ptr<text::Font> textFont = nullptr);
+    explicit TileMapRenderer2D(std::shared_ptr<const tiled::Map2D> source, std::shared_ptr<text::Font> textFont = nullptr);
 
-    [[nodiscard]] const tiled::Map& getMap() const noexcept {
+    [[nodiscard]] const tiled::Map2D& getMap() const noexcept {
         return *map;
     }
 
@@ -113,7 +113,7 @@ class TileMapRenderer2D final {
 
     // Catches up with the edits of the map since the last draw: changed cells mark their regions stale, changed and removed layers drop what they baked, and a map that fell too far behind bakes everything again.
     void followMap();
-    void markStale(const tiled::Map::Change& change);
+    void markStale(const tiled::Map2D::Change& change);
 
     [[nodiscard]] SpriteInstance tileInstance(const tiled::Tileset& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const;
 
@@ -130,7 +130,7 @@ class TileMapRenderer2D final {
     [[nodiscard]] math::Vec2 parallaxOffset(const Inherited& state, const View& view) const noexcept;
     [[nodiscard]] std::uint32_t animatedTileId(const tiled::Tile& tile) const noexcept;
 
-    std::shared_ptr<const tiled::Map> map;
+    std::shared_ptr<const tiled::Map2D> map;
     std::shared_ptr<text::Font> font;
     std::uint64_t revision = 0;
     std::map<std::pair<std::uint32_t, bool>, LayerCache> caches;
