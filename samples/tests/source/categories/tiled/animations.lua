@@ -1,4 +1,5 @@
--- Tile animations of the tileset playing on tile layers and on tile objects as `map:update` advances the map time, with the frames of the tile under the pointer.
+-- Tile animations of the tileset playing on tile layers and on tile objects as `renderer:update` of the renderer of the map advances the time of its tiles, with the frames of the tile under the pointer.
+local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local ui = require('haylen.ui')
@@ -8,14 +9,16 @@ local MapTest = require('categories.tiled.map-test')
 local Animations = haylen.class('Animations', MapTest)
 
 Animations.code = [[
-local map = tiled.newMapRenderer(assets.load('tiled/maps/animations.tmj', nil, {filter = 'linear'}))
-map:update(dt * speed)  -- Advances the time of every animated tile.
+local map = tiled.newMap(assets.load('tiled/maps/animations.tmj', nil, {filter = 'linear'}))
+local renderer = graphics2d.newTileMapRenderer(map)
+renderer:update(dt * speed)  -- Advances the time of every animated tile.
 local info = map:tileInfo(map:tile('ground', column, row))
 for _, frame in ipairs(info.animation) do print(frame.tileId, frame.duration) end
-map:draw(camera)]]
+renderer:draw(camera)]]
 
 function Animations:enter()
     self.map = MapTest.loadMap('tiled/maps/animations.tmj')
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     local bounds = self.map.pixelBounds
     self:frame{
         hint = 'Water, lava and torches animate on tile layers, and the coins and slimes are animated tile objects. Point at a tile to read its frames. R or the X button sets the speed back to 1.',
@@ -59,7 +62,7 @@ function Animations:update(dt)
     end
     if self.playing then
         local step = dt * self.speed
-        self.map:update(step)
+        self.renderer:update(step)
         self.time = self.time + step
     end
     local where, info = self:describe(self.pointer.worldX, self.pointer.worldY)
@@ -73,7 +76,7 @@ function Animations:update(dt)
 end
 
 function Animations:draw(area)
-    self.map:draw(self.camera)
+    self.renderer:draw(self.camera)
     MapTest.frameMap(self.map.pixelBounds)
 end
 

@@ -69,6 +69,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.drawBatch(texture, buffer, layout, order)`](#graphics2ddrawbatchtexture-buffer-layout-order) | Nothing | [SpriteBatch](#spritebatch) |
 | [`graphics2d.drawStatic(batch, x, y, order)`](#graphics2ddrawstaticbatch-x-y-order) | Nothing | [StaticSpriteBatch](#staticspritebatch) |
 | [`graphics2d.newTileLayer(textures, options)`](#graphics2dnewtilelayertextures-options) | A tile layer | [TileLayer](#tilelayer) |
+| [`graphics2d.newTileMapRenderer(map)`](#graphics2dnewtilemaprenderermap) | A renderer of a Tiled map | [TileMapRenderer2D](#tilemaprenderer2d) |
 | [`graphics2d.drawRect(rect, color, order)`](#graphics2ddrawrectrect-color-order) | Nothing | [Shapes and lines](#shapes-and-lines) |
 | [`graphics2d.drawRectOutline(rect, thickness, color, order)`](#graphics2ddrawrectoutlinerect-thickness-color-order) | Nothing | [Shapes and lines](#shapes-and-lines) |
 | [`graphics2d.drawLine(x1, y1, x2, y2, thickness, color, order)`](#graphics2ddrawlinex1-y1-x2-y2-thickness-color-order) | Nothing | [Shapes and lines](#shapes-and-lines) |
@@ -2261,7 +2262,7 @@ print(batch:bake():texture() == graphics.whiteTexture())
 
 ## TileLayer
 
-A `TileLayer` shows a frame in each of its cells: a region of one of its textures named by an id from 1, where 0 is an empty cell. Cells are kept in chunks of `chunkSize` by `chunkSize` cells in a hash map, so negative cells work, and a sparse or endless world costs memory only where cells were set. Each chunk bakes into one static batch for each texture its cells use, the first time it draws after one of its cells changed. So changing a cell bakes only its chunk again, and a draw leaves out the chunks outside the area the open canvas shows. Chunks draw row by row from the top. Maps made in the Tiled editor use [`haylen.tiled`](tiled.md) instead, which adds orientations, animated tiles, objects and collision.
+A `TileLayer` shows a frame in each of its cells: a region of one of its textures named by an id from 1, where 0 is an empty cell. Cells are kept in chunks of `chunkSize` by `chunkSize` cells in a hash map, so negative cells work, and a sparse or endless world costs memory only where cells were set. Each chunk bakes into one static batch for each texture its cells use, the first time it draws after one of its cells changed. So changing a cell bakes only its chunk again, and a draw leaves out the chunks outside the area the open canvas shows. Chunks draw row by row from the top. Maps made in the Tiled editor draw through a [`TileMapRenderer2D`](#tilemaprenderer2d) instead, which adds orientations, animated tiles and objects.
 
 ### graphics2d.newTileLayer(textures, options)
 
@@ -2415,6 +2416,143 @@ scene.push({
     render = function(self)
         graphics2d.beginWorld(camera)
         layer:draw({layer = -1}, camera.x * 0.5, 0)
+    end,
+})
+```
+
+## TileMapRenderer2D
+
+A `TileMapRenderer2D`, named `haylen.TileMapRenderer2D` in messages, draws a map of [`haylen.tiled`](tiled.md). It follows the edits of its map, so a game edits the map and the renderer draws what changed, and a [`world:addTileCollision`](physics2d.md#worldaddtilecollisionmap-options) of the same map collides with it. The [Tiled guide](../2d/tiled.md) explains how maps are drawn.
+
+### graphics2d.newTileMapRenderer(map)
+
+Returns a new `TileMapRenderer2D` of a [`Map`](tiled.md#map) of `haylen.tiled`, which draws the text objects of the map with the default font of the engine. A loaded map asset is no map, so make one with [`tiled.newMap`](tiled.md#tilednewmapasset) first. Several renderers of one map draw it independently, such as a minimap and the main view.
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local tiled = require('haylen.tiled')
+
+local map = tiled.newMap(assets.load('maps/island.tmj'))
+local renderer = graphics2d.newTileMapRenderer(map)
+local camera = graphics2d.newCamera()
+camera.limits = map.pixelBounds
+camera:snapTo(map.pixelBounds.width / 2, map.pixelBounds.height / 2)
+
+scene.push({
+    update = function(self, dt)
+        renderer:update(dt)
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        renderer:draw(camera)
+    end,
+})
+```
+
+### Drawing rules
+
+The methods `renderer:draw` and `renderer:drawLayer` follow these rules:
+
+- **Tile layers** bake into static batches, in regions of 32 by 32 cells, the first time they draw. When a camera is given, only the regions inside the area that the active canvas shows are drawn. That is the visible area around the camera on a world canvas, and the size of the target around it on a render target canvas. An edit of the map, such as `map:setTile`, bakes only the regions of the cells it changed again, on the next draw, and a layer that joins or leaves the map joins or leaves the drawing. Animated tiles are drawn every frame, with the frame that matches the time of the renderer.
+- **Object layers** draw their visible tile objects and text objects. Other shapes are data for the app and for collision. Objects sort by their y position, unless the draw order of the layer is `index`. Tile objects are placed by the object alignment of their tileset, which is bottom-left by default, or bottom-center on isometric maps.
+- **Text objects** use the default font of the engine, with their size, color, wrapping, alignment, rotation, opacity, bold, italic, underline and strikeout. Their font family names a font that the renderer does not hold, and their kerning stays on.
+- **Image layers** draw their image at the offset of the layer. A layer that repeats on an axis covers the visible area of the camera, so it needs a camera. Without one, drawing raises `Repeated image layers need the visible area of the view.`.
+- **Parallax**: A layer with a parallax factor other than 1 shifts by the distance between the camera position and the parallax origin of the map, times one minus the factor. On a map drawn with an offset, the parallax origin moves with the map.
+- **Order and blends**: Every layer draws with the draw order given to `renderer:draw` or `renderer:drawLayer`, with the blend replaced by the blend mode of the layer. Later map layers cover earlier ones, because they draw later. A layer whose blend mode mixes with the colors below it draws into a [group](#graphics2dbegingroupoptions), which works only in a canvas without ambient light. In a lit canvas, such a layer raises `A group that blends with what lies below draws in a canvas without ambient light.`.
+- **Y sorting**: With the option `ysort`, tile layers bake and draw row by row, where a row is the cells that stand on the same y. That is a row of an orthogonal map and a diagonal of an isometric one. Object layers draw object by object. Every row and every object takes as its depth the y it stands on, the bottom of its cells or of its object. It also sorts by that y in canvases that sort by `'y'`. So entities drawn in the same layer of a canvas that sorts by y or by depth pass behind and in front of trees, walls and other map objects.
+- **Placement**: The options `x` and `y` place the origin of the map in the world, so several maps share one camera. Culling, parallax and repeated images follow the placed map.
+
+### renderer:draw(camera, options)
+
+Draws every visible layer of the map, in map order, into the active canvas, as the [drawing rules](#drawing-rules) describe.
+
+The argument `camera` is optional. With it, parallax layers follow its position, and culling and repeated images use the area that the active canvas shows. Without it, nothing is culled, and parallax layers shift as if the camera stood at the world origin.
+
+The table `options` is optional. It takes the [draw order](#draw-order) keys `layer`, `depth`, `sortOffset`, `visibility` and `blend` where each layer replaces `blend` with its own blend mode. It also takes `x` and `y`, the world position of the origin of the map, 0 by default, and `ysort`, which draws tile and object layers sorted by the y they stand on. Another key raises `Unknown option "<key>".`.
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local tiled = require('haylen.tiled')
+
+local renderer = graphics2d.newTileMapRenderer(tiled.newMap(assets.load('maps/island.tmj')))
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        renderer:draw(camera, {layer = 0, x = 0, y = 0})
+    end,
+})
+```
+
+### renderer:drawLayer(name, camera, options)
+
+Draws one layer, with the children of a group layer. The layer keeps the offset, parallax, tint and visibility that it inherits from the groups above it. The arguments `camera` and `options` work as in `renderer:draw`. Drawing layers one by one lets the app place its own sprites between them. An unknown name raises `The map has no layer named "<name>".`.
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local tiled = require('haylen.tiled')
+
+local renderer = graphics2d.newTileMapRenderer(tiled.newMap(assets.load('maps/island.tmj')))
+local camera = graphics2d.newCamera()
+local hero = graphics2d.newSprite(assets.texture('sprites/knight/idle.png'), {source = {0, 0, 192, 192}, x = 800, y = 600, layer = 1})
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        renderer:drawLayer('ground', camera, {layer = 0})
+        hero:draw()
+        renderer:drawLayer('decorations', camera, {layer = 2})
+    end,
+})
+```
+
+With `ysort`, a layer of trees and walls shares one layer with the entities, and every entity sorts among its rows by its feet:
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local tiled = require('haylen.tiled')
+
+local renderer = graphics2d.newTileMapRenderer(tiled.newMap(assets.load('maps/island.tmj')))
+local camera = graphics2d.newCamera()
+local hero = graphics2d.newSprite(assets.texture('sprites/knight/idle.png'), {source = {0, 0, 192, 192}, x = 800, y = 600, pivotY = 0.7, sortOffset = 50, layer = 1})
+
+scene.push({
+    update = function(self, dt)
+        hero.y = 600 + math.sin(os.clock()) * 200
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera, {sort = 'y'})
+        renderer:drawLayer('ground', camera, {layer = 0})
+        renderer:drawLayer('decorations', camera, {layer = 1, ysort = true})
+        hero:draw()
+    end,
+})
+```
+
+### renderer:update(dt)
+
+Moves the time of animated tiles on by `dt` seconds. Call it from the `update` callback of a scene.
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local tiled = require('haylen.tiled')
+
+local renderer = graphics2d.newTileMapRenderer(tiled.newMap(assets.load('maps/island.tmj')))
+
+scene.push({
+    update = function(self, dt)
+        renderer:update(dt)
     end,
 })
 ```
@@ -4451,3 +4589,7 @@ These messages come from the functions and methods of the module, besides the er
 | `A stroke needs at least two points.` | A stroke has fewer than two points. |
 | `The type "haylen.<Type>" has no member "<key>".` | A script read a key that the value does not have. |
 | `The type "haylen.<Type>" has no writable property "<key>".` | A script wrote a key that the value does not have or that is read only. |
+| `The map has no layer named "<name>".` | The method `renderer:drawLayer` got an unknown layer. |
+| `Repeated image layers need the visible area of the view.` | A repeating image layer of a map was drawn without a camera. |
+| `A tile layer uses the tile "<id>", which no tileset of the map holds.` | A `TileMapRenderer2D` met a cell whose gid no tileset holds. |
+| `A tile object uses the tile "<id>", which no tileset of the map holds.` | A `TileMapRenderer2D` met a tile object whose tile no tileset holds. |

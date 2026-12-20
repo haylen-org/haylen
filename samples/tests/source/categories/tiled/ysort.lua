@@ -12,8 +12,8 @@ local YSort = haylen.class('YSort', MapTest)
 YSort.code = [[
 local hero = graphics2d.newSprite(texture, {pivotY = 1, width = 32, height = 48, layer = 1})  -- Sorts by its feet.
 graphics2d.beginWorld(camera, {sort = 'y'})
-map:drawLayer('ground', camera, {layer = -1})
-map:drawLayer('props', camera, {layer = 1, ysort = true})
+renderer:drawLayer('ground', camera, {layer = -1})
+renderer:drawLayer('props', camera, {layer = 1, ysort = true})
 hero:draw()]]
 
 local kSpeed = 220
@@ -23,6 +23,7 @@ local kStart = {574, 340}
 
 function YSort:enter()
     self.map = MapTest.loadMap('tiled/maps/ysort.tmj')
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     self.hero = graphics2d.newSprite(assets.texture('tiled/sprites/hero.png', {filter = 'linear'}), {pivotY = 1, width = 32, height = 48, layer = 1})
     local bounds = self.map.pixelBounds
     self:frame{
@@ -88,11 +89,11 @@ end
 -- The map draws in a canvas of its own that sorts by y, over the stage the frame drew.
 function YSort:draw(area)
     graphics2d.beginWorld(self.camera, {sort = self.sorting and 'y' or 'layer'})
-    local map, camera = self.map, self.camera
-    map:drawLayer('ground', camera, {layer = -2})
-    map:drawLayer('paths', camera, {layer = -1})
-    map:drawLayer('fences', camera, {layer = 1, ysort = self.sorting})
-    map:drawLayer('props', camera, {layer = 1, ysort = self.sorting})
+    local renderer, camera = self.renderer, self.camera
+    renderer:drawLayer('ground', camera, {layer = -2})
+    renderer:drawLayer('paths', camera, {layer = -1})
+    renderer:drawLayer('fences', camera, {layer = 1, ysort = self.sorting})
+    renderer:drawLayer('props', camera, {layer = 1, ysort = self.sorting})
     self.hero:draw()
     if self.showFeet then
         for _, object in ipairs(map:objects('props')) do

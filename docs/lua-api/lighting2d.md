@@ -174,7 +174,7 @@ scene.push({
 
 ### lighting2d.occludersFromMap(map, layer)
 
-Returns a list of occluders, one for each object of the named object layer of a [Tiled](tiled.md) map renderer, or of every object layer when `layer` is `nil`. The occluders are in world coordinates, with the offsets of the layer and its groups. Rectangles, tile objects, ellipses, capsules and polygons make closed occluders, and polylines open ones. A tile object outlines its image where it draws. Points and text have no outline and make no occluder. A name that is not an object layer raises `The map has no object layer named "<name>".`
+Returns a list of occluders, one for each object of the named object layer of a [Tiled](tiled.md#map) map, or of every object layer when `layer` is `nil`. The occluders are in world coordinates, with the offsets of the layer and its groups. Rectangles, tile objects, ellipses, capsules and polygons make closed occluders, and polylines open ones. A tile object outlines its image where it draws. Points and text have no outline and make no occluder. A name that is not an object layer raises `The map has no object layer named "<name>".`
 
 ```lua
 local assets = require('haylen.assets')
@@ -183,7 +183,8 @@ local lighting2d = require('haylen.lighting2d')
 local scene = require('haylen.scene')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/level.tmj'))
+local map = tiled.newMap(assets.load('maps/level.tmj'))
+local renderer = graphics2d.newTileMapRenderer(map)
 local walls = lighting2d.occludersFromMap(map, 'walls')
 local camera = graphics2d.newCamera()
 local lamp = lighting2d.newLight({x = 200, y = 150, radius = 500, shadows = true})
@@ -191,7 +192,7 @@ local lamp = lighting2d.newLight({x = 200, y = 150, radius = 500, shadows = true
 scene.push({
     render = function(self)
         graphics2d.beginWorld(camera, {ambientLight = '#FF101018'})
-        map:draw(camera)
+        renderer:draw(camera)
         for _, wall in ipairs(walls) do
             graphics2d.drawOccluder(wall)
         end

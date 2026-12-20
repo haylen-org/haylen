@@ -1,4 +1,5 @@
 -- A map built in code with `tiled.newMap`: a ground layer filled from a grid of generated tiles and a water layer painted with a corner Wang set, whose shores follow the corners each stroke touches, described again as Tiled JSON with `map:toJson`.
+local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local json = require('json')
@@ -14,7 +15,7 @@ local BuiltMap = haylen.class('BuiltMap', MapTest)
 BuiltMap.pathRow = 5
 
 BuiltMap.code = [[
-local map = tiled.newMapRenderer(tiled.newMap({width = 40, height = 20, tileWidth = 32, tileHeight = 32}))
+local map = tiled.newMap({width = 40, height = 20, tileWidth = 32, tileHeight = 32})
 local first = map:addTileset(terrain)  -- {image = 'tiled/tiles/terrain.png', tileWidth = 128, renderGridSize = true}
 map:addLayer({name = 'ground'})
 map:fill('ground', grid, first)  -- A CellGrid of local tile ids.
@@ -72,7 +73,8 @@ function BuiltMap:enter()
 end
 
 function BuiltMap:build()
-    self.map = tiled.newMapRenderer(tiled.newMap({width = kColumns, height = kRows, tileWidth = kTile, tileHeight = kTile}))
+    self.map = tiled.newMap({width = kColumns, height = kRows, tileWidth = kTile, tileHeight = kTile})
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     self.terrain = self.map:addTileset(BuiltMap.painted('terrain'))
     self.map:addTileset(BuiltMap.painted('transitions', {
         {name = 'path', type = 'corner', colors = {'path'}, tiles = BuiltMap.pathTiles()},
@@ -143,7 +145,7 @@ function BuiltMap:update(dt)
 end
 
 function BuiltMap:draw(area)
-    self.map:draw(self.camera)
+    self.renderer:draw(self.camera)
     MapTest.frameMap(self.map.pixelBounds)
 end
 

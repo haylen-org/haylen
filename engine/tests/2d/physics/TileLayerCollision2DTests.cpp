@@ -3,19 +3,19 @@
 #include <algorithm>
 #include <vector>
 
+#include "2d/physics/TileLayerCollision2D.hpp"
 #include "haylen/2d/physics/World.hpp"
-#include "haylen/2d/tiled/TileCollision.hpp"
 #include "haylen/math/Geometry2D.hpp"
 
-namespace haylen::tiled {
+namespace haylen::physics2d {
 
-class TileCollisionTest : public ::testing::Test {
+class TileLayerCollision2DTest : public ::testing::Test {
   protected:
     static constexpr float kCell = 32.0F;
 
     // Returns the outlines of the body sorted by their signed area, holes first.
-    [[nodiscard]] std::vector<physics2d::Shape::Outline> outlines() const {
-        std::vector<physics2d::Shape::Outline> result = floor.getOutlines();
+    [[nodiscard]] std::vector<Shape::Outline> outlines() const {
+        std::vector<Shape::Outline> result = floor.getOutlines();
         std::sort(result.begin(), result.end(), [](const auto& lhs, const auto& rhs) { return math::Geometry2D::signedArea(lhs.points) < math::Geometry2D::signedArea(rhs.points); });
         return result;
     }
@@ -26,15 +26,15 @@ class TileCollisionTest : public ::testing::Test {
         }
     }
 
-    physics2d::World world;
-    physics2d::Body floor = world.createBody({.type = physics2d::Body::Type::Static});
-    TileCollision collision{floor, 1, {}, {kCell, kCell}, {}};
+    World world;
+    Body floor = world.createBody({.type = Body::Type::Static});
+    TileLayerCollision2D collision{floor, 1, {}, {kCell, kCell}, {}};
 };
 
-TEST_F(TileCollisionTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
+TEST_F(TileLayerCollision2DTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
     // A box sliding over a floor of one box per tile catches on the first joint, and over the merged floor it keeps its speed.
-    physics2d::World separate;
-    physics2d::Body tiles = separate.createBody({.type = physics2d::Body::Type::Static});
+    World separate;
+    Body tiles = separate.createBody({.type = Body::Type::Static});
     for (int column = -5; column < 100; ++column) {
         (void)tiles.addBox({kCell, kCell}, {.offset = {static_cast<float>(column) * kCell + kCell * 0.5F, 10.0F * kCell + kCell * 0.5F}});
     }
@@ -42,8 +42,8 @@ TEST_F(TileCollisionTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
     fillRow(10, -5, 99);
     collision.update();
 
-    for (physics2d::World* space : {&separate, &world}) {
-        physics2d::Body box = space->createBody({.position = {0.0F, 10.0F * kCell - 15.0F}, .velocity = {600.0F, 0.0F}, .locks = {.rotation = true}});
+    for (World* space : {&separate, &world}) {
+        Body box = space->createBody({.position = {0.0F, 10.0F * kCell - 15.0F}, .velocity = {600.0F, 0.0F}, .locks = {.rotation = true}});
         (void)box.addBox({30.0F, 30.0F}, {.friction = 0.0F});
 
         for (int step = 0; step < 120; ++step) {
@@ -54,7 +54,7 @@ TEST_F(TileCollisionTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
     }
 }
 
-TEST_F(TileCollisionTest, MergesTouchingCellsAndTracesHoles) {
+TEST_F(TileLayerCollision2DTest, MergesTouchingCellsAndTracesHoles) {
     // A ring of eight cells around an empty one gives a loop around the ring and a loop around the hole, and a lone cell gives its own loop.
     fillRow(0, 0, 2);
     collision.setCell(0, 1, {.full = true});
@@ -64,21 +64,21 @@ TEST_F(TileCollisionTest, MergesTouchingCellsAndTracesHoles) {
     collision.update();
     EXPECT_EQ(collision.getRegionCount(), 2U);
 
-    const std::vector<physics2d::Shape::Outline> loops = outlines();
+    const std::vector<Shape::Outline> loops = outlines();
     ASSERT_EQ(loops.size(), 3U);
     EXPECT_NEAR(math::Geometry2D::signedArea(loops[0].points), -kCell * kCell, 0.1F);
     EXPECT_NEAR(math::Geometry2D::signedArea(loops[1].points), kCell * kCell, 0.1F);
     EXPECT_NEAR(math::Geometry2D::signedArea(loops[2].points), 9.0F * kCell * kCell, 0.1F);
 
-    for (const physics2d::Shape::Outline& loop : loops) {
+    for (const Shape::Outline& loop : loops) {
         EXPECT_TRUE(loop.closed);
         EXPECT_EQ(loop.points.size(), 4U);
     }
 
     // The loop around the hole holds a ball thrown inside it.
-    physics2d::World space({.gravity = {}});
-    physics2d::Body ground = space.createBody({.type = physics2d::Body::Type::Static});
-    TileCollision ring(ground, 1, {}, {kCell, kCell}, {});
+    World space({.gravity = {}});
+    Body ground = space.createBody({.type = Body::Type::Static});
+    TileLayerCollision2D ring(ground, 1, {}, {kCell, kCell}, {});
     for (int row = 0; row < 3; ++row) {
         for (int column = 0; column < 3; ++column) {
             ring.setCell(column, row, {.full = row != 1 || column != 1});
@@ -86,7 +86,7 @@ TEST_F(TileCollisionTest, MergesTouchingCellsAndTracesHoles) {
     }
 
     ring.update();
-    physics2d::Body ball = space.createBody({.position = {kCell * 1.5F, kCell * 1.5F}, .velocity = {900.0F, 400.0F}});
+    Body ball = space.createBody({.position = {kCell * 1.5F, kCell * 1.5F}, .velocity = {900.0F, 400.0F}});
     (void)ball.addCircle(4.0F, {.restitution = 1.0F});
 
     for (int step = 0; step < 120; ++step) {
@@ -96,18 +96,18 @@ TEST_F(TileCollisionTest, MergesTouchingCellsAndTracesHoles) {
     }
 }
 
-TEST_F(TileCollisionTest, CellsTouchingAtACornerKeepSeparateLoops) {
+TEST_F(TileLayerCollision2DTest, CellsTouchingAtACornerKeepSeparateLoops) {
     collision.setCell(0, 0, {.full = true});
     collision.setCell(1, 1, {.full = true});
     collision.update();
     EXPECT_EQ(collision.getRegionCount(), 1U);
-    const std::vector<physics2d::Shape::Outline> loops = outlines();
+    const std::vector<Shape::Outline> loops = outlines();
     ASSERT_EQ(loops.size(), 2U);
     EXPECT_EQ(loops[0].points.size(), 4U);
     EXPECT_EQ(loops[1].points.size(), 4U);
 }
 
-TEST_F(TileCollisionTest, SplitsAndJoinsRegionsWhenCellsChange) {
+TEST_F(TileLayerCollision2DTest, SplitsAndJoinsRegionsWhenCellsChange) {
     fillRow(4, 0, 9);
     collision.update();
     EXPECT_EQ(collision.getRegionCount(), 1U);
@@ -125,18 +125,18 @@ TEST_F(TileCollisionTest, SplitsAndJoinsRegionsWhenCellsChange) {
     collision.setCell(2, 3, {.full = true});
     collision.update();
     EXPECT_EQ(collision.getRegionCount(), 1U);
-    const std::vector<physics2d::Shape::Outline> loops = outlines();
+    const std::vector<Shape::Outline> loops = outlines();
     ASSERT_EQ(loops.size(), 1U);
     EXPECT_EQ(loops[0].points.size(), 8U);
 }
 
-TEST_F(TileCollisionTest, MergesSlopesWithTheGround) {
+TEST_F(TileLayerCollision2DTest, MergesSlopesWithTheGround) {
     // A slope rising to the right on top of a floor of three cells becomes one outline, so a body walks from the floor up the slope without meeting a joint.
     fillRow(1, 0, 2);
     collision.setCell(1, 0, {.outlines = {{{kCell, kCell}, {kCell * 2.0F, 0.0F}, {kCell * 2.0F, kCell}}}});
     collision.update();
     EXPECT_EQ(collision.getRegionCount(), 1U);
-    const std::vector<physics2d::Shape::Outline> loops = outlines();
+    const std::vector<Shape::Outline> loops = outlines();
     ASSERT_EQ(loops.size(), 1U);
     EXPECT_EQ(loops[0].points.size(), 7U);
     EXPECT_NEAR(math::Geometry2D::signedArea(loops[0].points), 3.5F * kCell * kCell, 0.1F);
@@ -146,11 +146,11 @@ TEST_F(TileCollisionTest, MergesSlopesWithTheGround) {
     collision.update();
     EXPECT_EQ(collision.getRegionCount(), 2U);
     ASSERT_EQ(world.queryPoint({8.8F * kCell, 0.8F * kCell}).size(), 1U);
-    EXPECT_EQ(world.queryPoint({8.8F * kCell, 0.8F * kCell}).front().getKind(), physics2d::Shape::Kind::Polygon);
+    EXPECT_EQ(world.queryPoint({8.8F * kCell, 0.8F * kCell}).front().getKind(), Shape::Kind::Polygon);
 }
 
-TEST_F(TileCollisionTest, DestroysTheSeparateShapesOfACellThatChanges) {
-    physics2d::Shape sensor = floor.addBox({kCell, kCell}, {.sensor = true, .offset = {kCell * 0.5F, kCell * 0.5F}});
+TEST_F(TileLayerCollision2DTest, DestroysTheSeparateShapesOfACellThatChanges) {
+    Shape sensor = floor.addBox({kCell, kCell}, {.sensor = true, .offset = {kCell * 0.5F, kCell * 0.5F}});
     collision.setCell(0, 0, {.shapes = {sensor}});
     collision.update();
     EXPECT_EQ(collision.getRegionCount(), 0U);
@@ -161,4 +161,4 @@ TEST_F(TileCollisionTest, DestroysTheSeparateShapesOfACellThatChanges) {
     EXPECT_EQ(collision.getRegionCount(), 1U);
 }
 
-} // namespace haylen::tiled
+} // namespace haylen::physics2d

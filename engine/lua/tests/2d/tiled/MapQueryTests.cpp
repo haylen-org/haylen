@@ -25,7 +25,7 @@ TEST(MapQueryLuaTest, CastsRaysOverMapsFromLua) {
     test::LuaFixture fixture({{"content/maps/query.tmj", map}, {"content/maps/tiles.png", std::string(image.begin(), image.end())}});
     fixture.runLua(R"(
         tiled = require('haylen.tiled')
-        map = tiled.newMapRenderer(require('haylen.assets').load('maps/query.tmj'))
+        map = tiled.newMap(require('haylen.assets').load('maps/query.tmj'))
     )");
     // clang-format on
 

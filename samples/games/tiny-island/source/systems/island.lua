@@ -1,5 +1,6 @@
 -- The island map with its physics walls, walkable grid and the gameplay points placed in Tiled.
 local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
 local mathx = require('haylen.math')
 local navigation2d = require('haylen.navigation2d')
 local physics2d = require('haylen.physics2d')
@@ -15,9 +16,10 @@ local groundLayers = {'water', 'foam', 'sand', 'grass', 'path', 'shadow', 'cliff
 
 function island.new()
     local self = setmetatable({}, island)
-    self.map = tiled.newMapRenderer(assets.load('maps/island.tmj', nil, art.options))
+    self.map = tiled.newMap(assets.load('maps/island.tmj', nil, art.options))
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     self.world = physics2d.newWorld({gravity = {0, 0}, pixelsPerMeter = 64})
-    self.map:buildCollision(self.world)
+    self.collision = self.world:addTileCollision(self.map)
     self.bounds = self.map.pixelBounds
 
     -- Cells under a collision rectangle are water, cliff or plateau, so paths go around them.
@@ -112,18 +114,18 @@ function island:path(fromX, fromY, toX, toY)
 end
 
 function island:update(dt)
-    self.map:update(dt)
+    self.renderer:update(dt)
 end
 
 function island:drawGround(camera)
     for index, name in ipairs(groundLayers) do
-        self.map:drawLayer(name, camera, {layer = config.layer.ground, depth = index})
+        self.renderer:drawLayer(name, camera, {layer = config.layer.ground, depth = index})
     end
-    self.map:drawLayer('decorations', camera, {layer = config.layer.ground, depth = #groundLayers + 1})
+    self.renderer:drawLayer('decorations', camera, {layer = config.layer.ground, depth = #groundLayers + 1})
 end
 
 function island:drawClouds(camera)
-    self.map:drawLayer('clouds', camera, {layer = config.layer.clouds})
+    self.renderer:drawLayer('clouds', camera, {layer = config.layer.clouds})
 end
 
 return island

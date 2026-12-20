@@ -24,6 +24,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/RendererStateTests.cpp
   2d/graphics/Renderer2DTests.cpp
   2d/graphics/TextPainterTests.cpp
+  2d/graphics/TileMapRenderer2DTests.cpp
   2d/graphics/VectorAtlasTests.cpp
   2d/lighting/Lighting2DTests.cpp
   2d/navigation/CrowdTests.cpp
@@ -44,6 +45,8 @@ set(HAYLEN_TEST_SOURCES
   2d/physics/MoverTests.cpp
   2d/physics/RaycasterTests.cpp
   2d/physics/SensesTests.cpp
+  2d/physics/TileCollision2DTests.cpp
+  2d/physics/TileLayerCollision2DTests.cpp
   2d/physics/VehicleTests.cpp
   2d/physics/WorldTests.cpp
   2d/physics/WorldTuningTests.cpp
@@ -55,7 +58,6 @@ set(HAYLEN_TEST_SOURCES
   2d/spatial/Spatial2DTests.cpp
   2d/tiled/AutoMapperTests.cpp
   2d/tiled/MapQueryTests.cpp
-  2d/tiled/TileCollisionTests.cpp
   2d/tiled/TiledTests.cpp
   3d/animation/Animation3DRedrawTests.cpp
   3d/animation/Animator3DTests.cpp

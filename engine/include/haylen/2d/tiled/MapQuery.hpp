@@ -16,7 +16,7 @@
 
 namespace haylen::tiled {
 
-// Answers geometric questions about a map without a physics world: the world outlines of its objects, which also feed navigation meshes and the collision that `MapRenderer` builds, and ray casts against its tile layers and object layers. Positions include the offsets of layers and their groups.
+// Answers geometric questions about a map without a physics world: the world outlines of its objects, which also feed navigation meshes, the collision of maps and their occluders, and ray casts against its tile layers and object layers. Positions include the offsets of layers and their groups.
 class MapQuery final {
   public:
     struct TileHit {
@@ -51,8 +51,16 @@ class MapQuery final {
     // Casts a ray against the objects of the named object layer, or of every object layer when the name is empty, and returns the closest hit. Closed shapes are solid and polylines are hit from both sides.
     [[nodiscard]] std::optional<ObjectHit> castObjects(std::string_view layer, const math::Ray2D& ray) const;
 
+    // Fills `points` with the outline of an object in the coordinates of the map file, turned around the object position by its rotation. Tile objects stand on their position the way their image draws.
+    void traceOutline(const Object& object, std::vector<math::Vec2>& points) const;
+
+    [[nodiscard]] static math::Vec2 rotateAround(math::Vec2 point, math::Vec2 origin, float angle) noexcept;
+
+    // Returns the point of a tile object image that sits on the object position, as fractions of the image size. Unspecified alignment is bottom left on most maps and bottom center on isometric ones.
+    [[nodiscard]] static math::Vec2 alignmentPivot(std::string_view alignment, Map::Orientation orientation) noexcept;
+
   private:
-    friend class MapRenderer;
+    friend class Map;
 
     using ObjectVisitor = std::function<void(const Object& object, math::Vec2 offset)>;
 
@@ -66,16 +74,8 @@ class MapQuery final {
 
     static constexpr int kCurveSegments = 16;
 
-    [[nodiscard]] static math::Vec2 rotateAround(math::Vec2 point, math::Vec2 origin, float angle) noexcept;
-
-    // Returns the point of a tile object image that sits on the object position, as fractions of the image size. Unspecified alignment is bottom left on most maps and bottom center on isometric ones.
-    [[nodiscard]] static math::Vec2 alignmentPivot(std::string_view alignment, Map::Orientation orientation) noexcept;
-
     // Returns the cells a tile layer holds as a rectangle in cell coordinates, which spans every chunk of an infinite map.
     [[nodiscard]] static math::Rect getCellBounds(const Layer& layer) noexcept;
-
-    // Fills `points` with the outline of an object in the coordinates of the map file, turned around the object position by its rotation. Tile objects stand on their position the way their image draws.
-    void traceOutline(const Object& object, std::vector<math::Vec2>& points) const;
 
     // Finds a layer by name depth first, together with the sum of its own offset and those of its groups.
     [[nodiscard]] std::optional<std::pair<const Layer*, math::Vec2>> findLayer(std::string_view name) const;

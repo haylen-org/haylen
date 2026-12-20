@@ -130,7 +130,7 @@ for index, room in ipairs(dungeon.rooms) do
 end
 
 -- Each wall takes the tile of the sides it shares with other walls, one of 16 tiles.
-local map = tiled.newMapRenderer(tiled.newMap({width = width, height = height, tileWidth = 16, tileHeight = 16}))
+local map = tiled.newMap({width = width, height = height, tileWidth = 16, tileHeight = 16})
 local firstWall = map:addTileset({name = 'walls', image = 'tiles/walls.png', tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'walls'})
 map:fill('walls', procedural2d.autotile4(dungeon.grid, 1), firstWall)
@@ -398,7 +398,7 @@ local procedural2d = require('haylen.procedural2d')
 local tiled = require('haylen.tiled')
 
 local cave = procedural2d.cellularAutomaton({width = 64, height = 64, seed = 3})
-local map = tiled.newMapRenderer(tiled.newMap({width = 64, height = 64, tileWidth = 32, tileHeight = 32}))
+local map = tiled.newMap({width = 64, height = 64, tileWidth = 32, tileHeight = 32})
 local firstGid = map:addTileset({name = 'cliffs', image = 'tiles/cliffs-blob.png', tileWidth = 32, tileHeight = 32})
 map:addLayer({name = 'cliffs'})
 map:fill('cliffs', procedural2d.autotile8(cave, 1), firstGid)

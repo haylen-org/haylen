@@ -1,4 +1,4 @@
--- Physics collision built by `map:buildCollision` from the collision shapes of tiles and from collision objects, with the pond and the lava pit as sensors and fences in a category of their own. The collision draws as the merged outlines of the tile layers and the outlines of the objects, and a rope gives the polyline its art.
+-- Physics collision built by `world:addTileCollision` from the collision shapes of tiles and from collision objects, with the pond and the lava pit as sensors and fences in a category of their own. The collision draws as the merged outlines of the tile layers and the outlines of the objects, and a rope gives the polyline its art.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -14,7 +14,7 @@ local Collision = haylen.class('Collision', MapTest)
 
 Collision.code = [[
 local world = physics2d.newWorld({gravity = {0, 0}})
-local walls = map:buildCollision(world)  -- One static body per tile layer that collides and per object layer with collision.
+local walls = world:addTileCollision(map)  -- Holds one static body per tile layer that collides and per object layer with collision.
 world.onSensorBegin = function(sensor, visitor) visitor.data.wet = true end  -- The pond and the pit are sensors.
 local ball = world:createBody({x = x, y = y, vx = 320, linearDamping = 0.3})
 ball:addCircle(10, {restitution = 0.8, mask = ~2})  -- Passes the fences of category 2.]]
@@ -26,6 +26,7 @@ local kColors = {red = '#FFF0473E', blue = '#FF2F86F6', wet = '#FFFFC93C'}
 
 function Collision:enter()
     self.map = MapTest.loadMap('tiled/maps/collision.tmj')
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     local bounds = self.map.pixelBounds
     self:frame{
         hint = 'Tap or click to throw a ball from there. Blue balls pass the fences, whose layer puts them in their own category. Balls in the pond or the lava pit turn gold while they overlap the sensor. R or the X button clears the balls.',
@@ -52,7 +53,8 @@ function Collision:build()
         self.world:destroy()
     end
     self.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
-    self.walls = self.map:buildCollision(self.world)
+    self.collision = self.world:addTileCollision(self.map)
+    self.walls = self.collision.bodies
     self.balls = {}
     -- Only balls carry data, while the shapes of the map that touch a sensor count for nothing.
     self.world.onSensorBegin = function(sensor, visitor)
@@ -125,7 +127,7 @@ function Collision:drawCollision()
 end
 
 function Collision:draw(area)
-    self.map:draw(self.camera)
+    self.renderer:draw(self.camera)
     MapTest.frameMap(self.map.pixelBounds)
     for _, object in ipairs(self.shapes) do
         if object.shape == 'polyline' then

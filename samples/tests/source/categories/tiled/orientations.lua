@@ -1,4 +1,4 @@
--- The five map orientations of Tiled drawn by the same `map:draw`, with the cell under the pointer found by `map:worldToCell` and outlined from `map:cellToWorld`.
+-- The five map orientations of Tiled drawn by the same `renderer:draw`, with the cell under the pointer found by `map:worldToCell` and outlined from `map:cellToWorld`.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -9,12 +9,12 @@ local MapTest = require('categories.tiled.map-test')
 local Orientations = haylen.class('Orientations', MapTest)
 
 Orientations.code = [[
-local map = tiled.newMapRenderer(assets.load('tiled/maps/' .. name .. '.tmj', nil, {filter = 'linear'}))
+local map = tiled.newMap(assets.load('tiled/maps/' .. name .. '.tmj', nil, {filter = 'linear'}))
 print(map.orientation, map.width, map.height, map.tileWidth, map.tileHeight)
 print(map.staggerX, map.staggerEven, map.hexSideLength, map.skewX)  -- What staggered, hexagonal and oblique maps add.
 local column, row = map:worldToCell(x, y)  -- The nearest cell center on staggered and hexagonal maps.
 local cornerX, cornerY = map:cellToWorld(column, row)
-map:draw(camera)]]
+graphics2d.newTileMapRenderer(map):draw(camera)]]
 
 local kMaps = {
     {id = 'orthogonal', text = 'Orthogonal'},
@@ -28,7 +28,8 @@ local kMargin = 40
 function Orientations:enter()
     self.maps = {}
     for _, entry in ipairs(kMaps) do
-        self.maps[entry.id] = MapTest.loadMap('tiled/maps/' .. entry.id .. '.tmj')
+        local map = MapTest.loadMap('tiled/maps/' .. entry.id .. '.tmj')
+        self.maps[entry.id] = {map = map, renderer = graphics2d.newTileMapRenderer(map)}
     end
     self:frame{
         hint = 'Move the pointer over the map to see the cell under it. Q and E or the shoulder buttons switch the map.',
@@ -44,7 +45,8 @@ end
 
 function Orientations:show(id)
     self.current = id
-    self.map = self.maps[id]
+    self.map = self.maps[id].map
+    self.renderer = self.maps[id].renderer
     local bounds = self.map.pixelBounds
     self.view = {bounds.width + kMargin * 2, bounds.height + kMargin * 2}
     self.camera:snapTo(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
@@ -114,7 +116,7 @@ function Orientations:cellOutline()
 end
 
 function Orientations:draw(area)
-    self.map:draw(self.camera)
+    self.renderer:draw(self.camera)
     if self.map.orientation == 'orthogonal' then
         MapTest.frameMap(self.map.pixelBounds)
     end

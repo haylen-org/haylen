@@ -4,8 +4,14 @@
 #include <cmath>
 #include <limits>
 #include <set>
+#include <stdexcept>
+#include <string>
 
 #include "2d/tiled/MapParser.hpp"
+#include "haylen/2d/spatial/CellGrid.hpp"
+#include "haylen/2d/tiled/MapQuery.hpp"
+#include "haylen/2d/tiled/MapWriter.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::tiled {
 
@@ -120,6 +126,24 @@ const Map::TilesetReference* Map::findTileset(std::uint32_t gid) const noexcept 
 
 const Layer* Map::findLayer(std::string_view name) const noexcept {
     return findIn(layers, name);
+}
+
+const Layer* Map::findLayerById(std::uint32_t id) const noexcept {
+    return findLayerIn(layers, id);
+}
+
+const Layer* Map::findLayerIn(const std::vector<Layer>& candidates, std::uint32_t id) noexcept {
+    for (const Layer& layer : candidates) {
+        if (layer.id == id) {
+            return &layer;
+        }
+
+        if (const Layer* found = findLayerIn(layer.layers, id)) {
+            return found;
+        }
+    }
+
+    return nullptr;
 }
 
 Layer* Map::findLayer(std::string_view name) noexcept {
@@ -278,6 +302,335 @@ void Map::applyToLayer(Layer& layer, const PropertyTypes& types) {
     for (Layer& child : layer.layers) {
         applyToLayer(child, types);
     }
+}
+
+std::optional<std::span<const Map::Change>> Map::getChangesSince(std::uint64_t since) const noexcept {
+    if (since == revision) {
+        return std::span<const Change>{};
+    }
+
+    if (since > revision || changes.empty() || since + 1 < changes.front().revision) {
+        return std::nullopt;
+    }
+
+    return std::span<const Change>(changes).subspan(static_cast<std::size_t>(since + 1 - changes.front().revision));
+}
+
+void Map::recordChange(Change::Kind kind, std::uint32_t layer, int column, int row, int columns, int rows) {
+    if (changes.size() == kMaxChanges) {
+        changes.erase(changes.begin());
+    }
+
+    ++revision;
+    changes.push_back({.revision = revision, .kind = kind, .layer = layer, .column = column, .row = row, .width = columns, .height = rows});
+}
+
+void Map::recordRemoved(const Layer& layer) {
+    recordChange(Change::Kind::Removed, layer.id);
+    for (const Layer& child : layer.layers) {
+        recordRemoved(child);
+    }
+}
+
+Layer& Map::requireTileLayer(std::string_view name) {
+    Layer* found = findLayer(name);
+    if (found == nullptr || found->kind != Layer::Kind::Tile) {
+        throw std::invalid_argument("The map has no tile layer named \"" + std::string(name) + "\".");
+    }
+
+    return *found;
+}
+
+std::uint32_t Map::requireTile(std::int32_t value, std::uint32_t firstGid) const {
+    const std::uint32_t gid = value < 0 ? 0U : firstGid + static_cast<std::uint32_t>(value);
+    if (gid != 0 && findTileset(gid) == nullptr) {
+        throw std::invalid_argument("The tile \"" + std::to_string(gid) + "\" belongs to no tileset of the map.");
+    }
+
+    return gid;
+}
+
+std::uint32_t Map::getTile(std::string_view layer, int column, int row) const {
+    const Layer* found = findLayer(layer);
+    if (found == nullptr || found->kind != Layer::Kind::Tile) {
+        throw std::invalid_argument("The map has no tile layer named \"" + std::string(layer) + "\".");
+    }
+
+    return found->getGid(column, row);
+}
+
+void Map::setTile(std::string_view layer, int column, int row, std::uint32_t gid) {
+    Layer& found = requireTileLayer(layer);
+    if (gid != 0 && findTileset(gid) == nullptr) {
+        throw std::invalid_argument("The tile \"" + std::to_string(tileId(gid)) + "\" belongs to no tileset of the map.");
+    }
+
+    found.setGid(column, row, gid);
+    recordChange(Change::Kind::Cells, found.id, column, row, 1, 1);
+}
+
+// The visibility of a layer is read where the map draws, so it records no change.
+void Map::setLayerVisible(std::string_view layer, bool visible) {
+    Layer* found = findLayer(layer);
+    if (found == nullptr) {
+        throw std::invalid_argument("The map has no layer named \"" + std::string(layer) + "\".");
+    }
+
+    found->visible = visible;
+}
+
+std::uint32_t Map::nextLayerId() const noexcept {
+    std::uint32_t highest = 0;
+    // clang-format off
+    const auto visit = [&highest](const auto& self, const std::vector<Layer>& candidates) -> void {
+        for (const Layer& layer : candidates) {
+            highest = std::max(highest, layer.id);
+            self(self, layer.layers);
+        }
+    };
+    // clang-format on
+    visit(visit, layers);
+    return highest + 1;
+}
+
+std::uint32_t Map::addTileset(std::shared_ptr<Tileset> tileset) {
+    if (!tileset || !(tileset->tileSize.x > 0.0F && tileset->tileSize.y > 0.0F) || tileset->tileCount <= 0) {
+        throw std::invalid_argument("A tileset needs a positive tile size and at least one tile.");
+    }
+
+    std::uint32_t firstGid = 1;
+    for (const TilesetReference& reference : tilesets) {
+        firstGid = std::max(firstGid, reference.firstGid + static_cast<std::uint32_t>(reference.tileset->tileCount));
+    }
+
+    tilesets.push_back({firstGid, std::move(tileset)});
+    return firstGid;
+}
+
+Layer& Map::addLayer(Layer layer) {
+    if (layer.name.empty() || findLayer(layer.name) != nullptr) {
+        throw std::invalid_argument("A layer of a map needs a name of its own, and \"" + layer.name + "\" is empty or taken.");
+    }
+
+    layer.id = nextLayerId();
+    layer.infinite = layer.kind == Layer::Kind::Tile && infinite;
+    if (layer.kind == Layer::Kind::Tile && !infinite) {
+        layer.width = width;
+        layer.height = height;
+        layer.gids.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 0U);
+    }
+
+    layers.push_back(std::move(layer));
+    recordChange(Change::Kind::Layer, layers.back().id);
+    return layers.back();
+}
+
+void Map::removeLayer(std::string_view name) {
+    const auto found = std::ranges::find(layers, name, &Layer::name);
+    if (found == layers.end()) {
+        throw std::invalid_argument("The map has no layer named \"" + std::string(name) + "\" at its top level.");
+    }
+
+    recordRemoved(*found);
+    layers.erase(found);
+}
+
+void Map::fill(std::string_view name, const spatial2d::CellGrid& grid, std::uint32_t firstGid, int column, int row) {
+    Layer& layer = requireTileLayer(name);
+    for (int y = 0; y < grid.getHeight(); ++y) {
+        for (int x = 0; x < grid.getWidth(); ++x) {
+            layer.setGid(column + x, row + y, requireTile(grid[{x, y}], firstGid));
+        }
+    }
+
+    recordChange(Change::Kind::Cells, layer.id, column, row, grid.getWidth(), grid.getHeight());
+}
+
+void Map::setChunk(std::string_view name, int column, int row, const spatial2d::CellGrid& grid, std::uint32_t firstGid) {
+    Layer& layer = requireTileLayer(name);
+
+    if (!infinite) {
+        throw std::invalid_argument("Only the tile layers of an infinite map have chunks.");
+    }
+
+    if (!Layer::isChunkInReach(column, row, grid.getWidth(), grid.getHeight())) {
+        throw std::invalid_argument("The chunk at " + std::to_string(column) + ", " + std::to_string(row) + " reaches farther than " + std::to_string(Layer::kMaxChunkReach) + " cells from the origin.");
+    }
+
+    Layer::Chunk chunk{.x = column, .y = row, .width = grid.getWidth(), .height = grid.getHeight()};
+    for (const std::int32_t value : grid.getValues()) {
+        chunk.gids.push_back(requireTile(value, firstGid));
+    }
+
+    std::erase_if(layer.chunks, [column, row](const Layer::Chunk& existing) { return existing.x == column && existing.y == row; });
+    layer.chunks.push_back(std::move(chunk));
+    recordChange(Change::Kind::Cells, layer.id, column, row, grid.getWidth(), grid.getHeight());
+}
+
+void Map::removeChunk(std::string_view name, int column, int row) {
+    Layer& layer = requireTileLayer(name);
+    const auto found = std::ranges::find_if(layer.chunks, [column, row](const Layer::Chunk& chunk) { return chunk.x == column && chunk.y == row; });
+    if (found == layer.chunks.end()) {
+        return;
+    }
+
+    const Layer::Chunk removed = std::move(*found);
+    layer.chunks.erase(found);
+    recordChange(Change::Kind::Cells, layer.id, removed.x, removed.y, removed.width, removed.height);
+}
+
+// The cell takes the color on every corner and edge, its neighbours on the corners and edges they share with it, and each of the nine cells takes the tile of the set whose colors match the most, among the corners for a corner set, the edges for an edge set and both for a mixed one.
+void Map::paintTerrain(std::string_view name, std::string_view wangSet, int column, int row, int color) {
+    Layer& layer = requireTileLayer(name);
+    const TilesetReference* owner = nullptr;
+    const WangSet* set = nullptr;
+    for (const TilesetReference& reference : tilesets) {
+        for (const WangSet& candidate : reference.tileset->wangSets) {
+            if (candidate.name == wangSet) {
+                owner = &reference;
+                set = &candidate;
+            }
+        }
+    }
+
+    if (set == nullptr) {
+        throw std::invalid_argument("No tileset of the map has the Wang set \"" + std::string(wangSet) + "\".");
+    }
+
+    if (color < 0 || static_cast<std::size_t>(color) > set->colors.size()) {
+        throw std::invalid_argument("The Wang set \"" + std::string(wangSet) + "\" has the colors 1 to " + std::to_string(set->colors.size()) + ", and 0 erases.");
+    }
+
+    const bool corners = set->kind != "edge";
+    const bool edges = set->kind != "corner";
+    const auto paintedVertex = [column, row](int x, int y) { return (x == column || x == column + 1) && (y == row || y == row + 1); };
+
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const int x = column + dx;
+            const int y = row + dy;
+            if (!layer.contains(x, y)) {
+                continue;
+            }
+
+            std::array<std::uint8_t, 8> wang{};
+            const std::uint32_t gid = tileId(layer.getGid(x, y));
+            if (gid >= owner->firstGid) {
+                const auto known = std::ranges::find(set->tiles, gid - owner->firstGid, &WangSet::Tile::tileId);
+                if (known != set->tiles.end()) {
+                    wang = known->wangId;
+                }
+            }
+
+            const auto value = static_cast<std::uint8_t>(color);
+            if (corners) {
+                const std::array<std::pair<int, std::array<int, 2>>, 4> vertices{{{1, {x + 1, y}}, {3, {x + 1, y + 1}}, {5, {x, y + 1}}, {7, {x, y}}}};
+                for (const auto& [index, vertex] : vertices) {
+                    if (paintedVertex(vertex[0], vertex[1])) {
+                        wang[static_cast<std::size_t>(index)] = value;
+                    }
+                }
+            }
+
+            if (edges) {
+                const bool center = dx == 0 && dy == 0;
+                const std::array<std::pair<int, bool>, 4> shared{{{0, center || (dx == 0 && dy == 1)}, {2, center || (dx == -1 && dy == 0)}, {4, center || (dx == 0 && dy == -1)}, {6, center || (dx == 1 && dy == 0)}}};
+                for (const auto& [index, touches] : shared) {
+                    if (touches) {
+                        wang[static_cast<std::size_t>(index)] = value;
+                    }
+                }
+            }
+
+            std::uint32_t chosen = 0;
+            int best = -1;
+            for (const WangSet::Tile& tile : set->tiles) {
+                int score = 0;
+                for (std::size_t index = 0; index < 8; ++index) {
+                    const bool counted = index % 2 == 1 ? corners : edges;
+                    score += counted && tile.wangId[index] == wang[index] ? 1 : 0;
+                }
+
+                if (score > best) {
+                    best = score;
+                    chosen = owner->firstGid + tile.tileId;
+                }
+            }
+
+            const bool empty = std::ranges::all_of(wang, [](std::uint8_t entry) { return entry == 0; });
+            setTile(name, x, y, empty ? 0U : chosen);
+        }
+    }
+}
+
+core::Json Map::toJson(std::string_view file) const {
+    return MapWriter::write(*this, file);
+}
+
+void Map::forEachObject(std::string_view layer, const ObjectVisitor& visit) const {
+    MapQuery(*this).forEachObject(layer, [&](const Object& object, math::Vec2 offset) { visit(object, objectToWorld(object.position) + offset); });
+}
+
+math::Vec2 Map::getCellAnchor(int column, int row) const noexcept {
+    const math::Vec2 cell = cellToWorld(column, row);
+    if (orientation == Orientation::Isometric) {
+        return {cell.x - tileSize.x * 0.5F, cell.y + tileSize.y};
+    }
+
+    if (orientation == Orientation::Oblique) {
+        return cellToWorld(column, row + 1);
+    }
+
+    return {cell.x, cell.y + tileSize.y};
+}
+
+math::Vec2 Map::drawSize(const Tileset& tileset, math::Rect source, math::Vec2 grid) noexcept {
+    if (!tileset.renderGridSize) {
+        return source.getSize();
+    }
+
+    if (!tileset.preserveAspect) {
+        return grid;
+    }
+
+    const float scale = std::min(grid.x / source.width, grid.y / source.height);
+    return source.getSize() * scale;
+}
+
+Map::PlacedTile Map::placeTile(const Tileset& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const {
+    const math::Rect source = tileset.getSource(localId);
+    const math::Vec2 imageSize = drawSize(tileset, source, tileSize);
+    const math::Vec2 scale{imageSize.x / source.width, imageSize.y / source.height};
+    const bool diagonal = (gid & kFlipDiagonal) != 0;
+    const math::Vec2 footprint = diagonal ? math::Vec2{imageSize.y, imageSize.x} : imageSize;
+    const math::Vec2 topLeft = anchor + math::Vec2{0.0F, -footprint.y} + tileset.tileOffset * scale;
+    return {
+        .source = source,
+        .center = topLeft + footprint * 0.5F,
+        .size = footprint,
+        .imageSize = imageSize,
+        .scale = scale,
+        .rotation = (gid & kRotateHexagonal) != 0 ? math::Math::kTau / 3.0F : 0.0F,
+    };
+}
+
+math::Vec2 Map::flipInTile(math::Vec2 point, math::Vec2 extent, std::uint32_t gid) noexcept {
+    math::Vec2 result = point;
+    math::Vec2 size = extent;
+    if ((gid & kFlipDiagonal) != 0) {
+        result = {result.y, result.x};
+        size = {size.y, size.x};
+    }
+
+    if ((gid & kFlipHorizontal) != 0) {
+        result.x = size.x - result.x;
+    }
+
+    if ((gid & kFlipVertical) != 0) {
+        result.y = size.y - result.y;
+    }
+
+    return result;
 }
 
 } // namespace haylen::tiled

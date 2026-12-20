@@ -38,7 +38,7 @@ local assets = require('haylen.assets')
 local navigation2d = require('haylen.navigation2d')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local grid = navigation2d.newGrid(map.width, map.height)
 
 -- Every cell of the water layer is blocked, and every cell of the sand layer is slow.

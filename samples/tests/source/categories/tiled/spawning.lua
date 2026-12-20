@@ -21,6 +21,7 @@ Spawning.flagTile = 24
 
 function Spawning:enter()
     self.map = MapTest.loadMap('tiled/maps/spawning.tmj')
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     self.texture = self.map:tilesets()[1].texture
     self.flag = Spawning.flagTile
     local bounds = self.map.pixelBounds
@@ -141,7 +142,7 @@ end
 
 -- The start is a flag, and the other entities draw with the frames of their tiles, standing on their shadows.
 function Spawning:draw(area)
-    self.map:draw(self.camera)
+    self.renderer:draw(self.camera)
     MapTest.frameMap(self.map.pixelBounds)
     for _, entity in ipairs(self.entities) do
         if entity.kind == 'start' then

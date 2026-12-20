@@ -11,14 +11,15 @@ local Pan = require('categories.tiled.pan')
 local Infinite = haylen.class('Infinite', MapTest)
 
 Infinite.code = [[
-local map = tiled.newMapRenderer(assets.load('tiled/maps/infinite.tmj', nil, {filter = 'linear'}))
+local map = tiled.newMap(assets.load('tiled/maps/infinite.tmj', nil, {filter = 'linear'}))
 for _, chunk in ipairs(map:layer('ground').chunks) do print(chunk.x, chunk.y, chunk.width, chunk.height) end
 local column, row = map:worldToCell(x, y)  -- Negative left of and above the origin.
 local gid = tiled.tileId(map:tile('ground', column, row))
-map:draw(camera)  -- Draws only the chunks the camera sees.]]
+graphics2d.newTileMapRenderer(map):draw(camera)  -- Draws only the chunks the camera sees.]]
 
 function Infinite:enter()
     self.map = MapTest.loadMap('tiled/maps/infinite.tmj')
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     self.chunks = self.map:layer('ground').chunks
     self.empty = nil
     self:frame{
@@ -86,7 +87,7 @@ end
 function Infinite:draw(area)
     local map = self.map
     local unit = graphics2d.canvasUnitSize()
-    map:draw(self.camera)
+    self.renderer:draw(self.camera)
     if self.showChunks then
         self.empty = self.empty or self:slots()
         for _, slot in ipairs(self.empty) do

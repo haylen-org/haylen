@@ -1241,14 +1241,14 @@ scene.push({
 })
 ```
 
-Maps of the Tiled editor draw through `tiled::MapRenderer::draw(renderer, view, order)`, which Lua calls as `map:draw(camera, order)`, as the [Tiled guide](tiled.md#drawing) explains. These are the parts that matter for the renderer:
+Maps of the Tiled editor draw through `graphics2d::TileMapRenderer2D::draw(renderer, view, options)`, which Lua calls as `renderer:draw(camera, options)`, as the [Tiled guide](tiled.md#drawing) explains. These are the parts that matter for the renderer:
 
 - A tile layer bakes into static batches the first time it draws, one for each region of 32 by 32 cells and each run of tiles that share a texture. The tint and opacity of the layer are baked into the colors of the instances.
 - With a camera, a region draws only when its bounds, moved by the parallax of the layer, meet the area the open canvas shows. That is the visible design area for world canvases and the size of the target for render target canvases. Tile objects are culled one by one, image layers that repeat draw only the copies that cover the visible area, and other image layers draw whole. Without a camera nothing is culled.
 - Parallax moves a layer by the distance between the camera position and the parallax origin of the map, times one minus the parallax factor, through the offset of `drawStatic`. So parallax never bakes again.
-- The methods that build maps at run time, such as `map:fill`, drop the baked batches of their layer.
+- The edits of a map, such as `map:fill` and `map:setTile`, raise its revision, and the renderer bakes again only the regions of the cells that changed. A layer that joins or leaves the map gains or drops its batches.
 - Every layer uses the given draw order with its blend replaced by the blend mode of the layer. Later layers cover earlier ones because they are recorded later.
-- The option `MapRenderer::DrawOptions::ysort`, `{ysort = true}` in Lua, bakes tile layers into rows of cells that stand on the same y. That is a row of an orthogonal map or a diagonal of an isometric one, split every 32 columns for culling. Object layers then draw object by object. Each row and object gets the y it stands on as its depth and as its sort point. The `ysort` bake is kept apart from the regular one, so a map can draw one layer both ways.
+- The option `TileMapRenderer2D::DrawOptions::ysort`, `{ysort = true}` in Lua, bakes tile layers into rows of cells that stand on the same y. That is a row of an orthogonal map or a diagonal of an isometric one, split every 32 columns for culling. Object layers then draw object by object. Each row and object gets the y it stands on as its depth and as its sort point. The `ysort` bake is kept apart from the regular one, so a map can draw one layer both ways.
 
 ## Debug drawings
 

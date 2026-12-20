@@ -1,10 +1,13 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,9 +24,13 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
+namespace haylen::spatial2d {
+class CellGrid;
+}
+
 namespace haylen::tiled {
 
-// A Tiled map in the current JSON format, with external tilesets and templates already merged in.
+// A Tiled map in the current JSON format, with external tilesets and templates already merged in. Its methods edit it at run time and record each edit as a change with a growing revision, so what follows the map, such as its drawing and its collision, catches up with only what changed.
 class Map final {
   public:
     // The most cells of a finite map and of one layer, 64 MiB of tile ids.
@@ -61,8 +68,39 @@ class Map final {
         std::optional<math::Color> transparentColor;
     };
 
+    // What one edit changed: the cells of a rectangle of a tile layer, a layer that joined the map or whose objects changed as a whole, or a layer that left it.
+    struct Change {
+        enum class Kind : std::uint8_t {
+            Cells,
+            Layer,
+            Removed,
+        };
+
+        std::uint64_t revision = 0;
+        Kind kind = Kind::Cells;
+        std::uint32_t layer = 0;
+        int column = 0;
+        int row = 0;
+        int width = 0;
+        int height = 0;
+    };
+
+    // Where the tile of a cell draws: the part of its tileset image, the center and size of the area it covers once flipped, the size its image draws at, the scale from the pixels of the image to that size, which Tiled applies to tile offsets and collision shapes as well, and the turn of hexagonal tiles.
+    struct PlacedTile {
+        math::Rect source{};
+        math::Vec2 center{};
+        math::Vec2 size{};
+        math::Vec2 imageSize{};
+        math::Vec2 scale{};
+        float rotation = 0.0F;
+    };
+
     using JsonReader = std::function<core::Json(const std::string& path)>;
     using TextureLoader = std::function<graphics::Texture(const std::string& path)>;
+    using ObjectVisitor = std::function<void(const Object& object, math::Vec2 position)>;
+
+    // The most changes a map keeps, so what falls further behind builds everything again.
+    static constexpr std::size_t kMaxChanges = 256;
 
     static constexpr std::uint32_t kFlipHorizontal = 0x80000000U;
     static constexpr std::uint32_t kFlipVertical = 0x40000000U;
@@ -91,6 +129,53 @@ class Map final {
     [[nodiscard]] const TilesetReference* findTileset(std::uint32_t gid) const noexcept;
     [[nodiscard]] const Layer* findLayer(std::string_view name) const noexcept;
     [[nodiscard]] Layer* findLayer(std::string_view name) noexcept;
+    [[nodiscard]] const Layer* findLayerById(std::uint32_t id) const noexcept;
+
+    // Reads and writes the global tile id of a cell of a tile layer, where 0 is an empty cell. Throws `std::invalid_argument` for a layer that is no tile layer of the map and for a tile that no tileset of the map holds.
+    [[nodiscard]] std::uint32_t getTile(std::string_view layer, int column, int row) const;
+    void setTile(std::string_view layer, int column, int row, std::uint32_t gid);
+    void setLayerVisible(std::string_view layer, bool visible);
+
+    // Builds the map at run time: a tileset joins after the tilesets the map has and returns its first global tile id, a layer joins on top with a new id and, for tile layers of finite maps, the size of the map, and a layer of the top level leaves with the layers it groups.
+    std::uint32_t addTileset(std::shared_ptr<Tileset> tileset);
+    Layer& addLayer(Layer layer);
+    void removeLayer(std::string_view name);
+
+    // Sets the cells of a rectangle of a tile layer from a grid, where each value plus `firstGid` becomes the global tile id of its cell and negative values leave cells empty. A chunk of an infinite map takes the place of the chunk it covers, and an empty grid area removes nothing.
+    void fill(std::string_view layer, const spatial2d::CellGrid& grid, std::uint32_t firstGid, int column = 0, int row = 0);
+    void setChunk(std::string_view layer, int column, int row, const spatial2d::CellGrid& grid, std::uint32_t firstGid);
+    void removeChunk(std::string_view layer, int column, int row);
+
+    // Paints the terrain color of a Wang set, counted from 1 or 0 to erase, on a cell, and gives the cell and its eight neighbours the tiles of the set whose corners and edges match their new colors best.
+    void paintTerrain(std::string_view layer, std::string_view wangSet, int column, int row, int color);
+
+    // Describes the map as the Tiled JSON of a file at the package path, which the loader and the Tiled editor read back.
+    [[nodiscard]] core::Json toJson(std::string_view file) const;
+
+    // Visits the objects of the named object layer, or of every object layer when the name is empty, in map order. The position is the object origin in world coordinates, including the offsets of its layer and groups.
+    void forEachObject(std::string_view layer, const ObjectVisitor& visit) const;
+
+    // Visits the cells of a tile layer that hold a tile in the order the map renders them, calling `visit(column, row, gid)`.
+    template <typename Visit> void forEachCell(const Layer& layer, Visit&& visit) const;
+
+    // Returns the bottom-left corner where a cell places its tile image.
+    [[nodiscard]] math::Vec2 getCellAnchor(int column, int row) const noexcept;
+
+    // Places a tile of a tileset with its global tile id, flip flags included, on the corner that `getCellAnchor` gives.
+    [[nodiscard]] PlacedTile placeTile(const Tileset& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const;
+
+    // Mirrors a point inside a tile the way Tiled flips the tile image, with the diagonal swap first.
+    [[nodiscard]] static math::Vec2 flipInTile(math::Vec2 point, math::Vec2 extent, std::uint32_t gid) noexcept;
+
+    [[nodiscard]] std::uint64_t getRevision() const noexcept {
+        return revision;
+    }
+
+    // Returns the changes after a revision, oldest first, or nothing when the map no longer keeps all of them, so the caller builds everything again.
+    [[nodiscard]] std::optional<std::span<const Change>> getChangesSince(std::uint64_t since) const noexcept;
+
+    // Records an edit with the next revision. Code that changes the fields of the map directly records what it changed, so what follows the map catches up.
+    void recordChange(Change::Kind kind, std::uint32_t layer, int column = 0, int row = 0, int columns = 0, int rows = 0);
 
     // Converts between tile cells and world positions. The world position of a cell is its top-left corner, or the top corner of the diamond on isometric maps.
     [[nodiscard]] math::Vec2 cellToWorld(int column, int row) const noexcept;
@@ -122,13 +207,60 @@ class Map final {
 
   private:
     [[nodiscard]] static int positiveModulo(int value, int divisor) noexcept;
+
+    // Size a tile covers when drawn, which is its image size or the map grid when the tileset asks for grid sized tiles.
+    [[nodiscard]] static math::Vec2 drawSize(const Tileset& tileset, math::Rect source, math::Vec2 grid) noexcept;
+    [[nodiscard]] static const Layer* findLayerIn(const std::vector<Layer>& layers, std::uint32_t id) noexcept;
+
+    [[nodiscard]] Layer& requireTileLayer(std::string_view name);
+    [[nodiscard]] std::uint32_t requireTile(std::int32_t value, std::uint32_t firstGid) const;
+    [[nodiscard]] std::uint32_t nextLayerId() const noexcept;
+    void recordRemoved(const Layer& layer);
     static void collectImages(const Layer& layer, std::vector<Image>& images);
     static void attachLayer(Layer& layer, const TextureLoader& load);
     static void applyToLayer(Layer& layer, const PropertyTypes& types);
 
     // Searches groups depth first and keeps the constness of the layers it walks.
     template <typename Layers> [[nodiscard]] static auto findIn(Layers& candidates, std::string_view name) noexcept -> decltype(&candidates.front());
+
+    std::vector<Change> changes;
+    std::uint64_t revision = 0;
 };
+
+template <typename Visit> void Map::forEachCell(const Layer& layer, Visit&& visit) const {
+    const bool reverseRows = renderOrder == RenderOrder::RightUp || renderOrder == RenderOrder::LeftUp;
+    const bool reverseColumns = renderOrder == RenderOrder::LeftDown || renderOrder == RenderOrder::LeftUp;
+    // clang-format off
+    const auto visitGrid = [&](int left, int top, int columns, int rows, const std::vector<std::uint32_t>& gids) {
+        for (int step = 0; step < rows; ++step) {
+            const int row = reverseRows ? rows - 1 - step : step;
+            for (int across = 0; across < columns; ++across) {
+                const int column = reverseColumns ? columns - 1 - across : across;
+                const std::uint32_t gid = gids[static_cast<std::size_t>(row * columns + column)];
+                if (gid != 0) {
+                    visit(left + column, top + row, gid);
+                }
+            }
+        }
+    };
+    // clang-format on
+
+    if (!layer.infinite) {
+        visitGrid(0, 0, layer.width, layer.height, layer.gids);
+        return;
+    }
+
+    std::vector<const Layer::Chunk*> chunks;
+    for (const Layer::Chunk& chunk : layer.chunks) {
+        chunks.push_back(&chunk);
+    }
+
+    std::sort(chunks.begin(), chunks.end(), [](const Layer::Chunk* lhs, const Layer::Chunk* rhs) { return lhs->y != rhs->y ? lhs->y < rhs->y : lhs->x < rhs->x; });
+
+    for (const Layer::Chunk* chunk : chunks) {
+        visitGrid(chunk->x, chunk->y, chunk->width, chunk->height, chunk->gids);
+    }
+}
 
 } // namespace haylen::tiled
 
@@ -140,6 +272,10 @@ template <> struct EnumNames<haylen::tiled::Map::Orientation> : EnumTable<haylen
 
 template <> struct EnumNames<haylen::tiled::Map::RenderOrder> : EnumTable<haylen::tiled::Map::RenderOrder> {
     static constexpr std::array<Entry, 4> kNames{{{"rightDown", Value::RightDown}, {"rightUp", Value::RightUp}, {"leftDown", Value::LeftDown}, {"leftUp", Value::LeftUp}}};
+};
+
+template <> struct EnumNames<haylen::tiled::Map::Change::Kind> : EnumTable<haylen::tiled::Map::Change::Kind> {
+    static constexpr std::array<Entry, 3> kNames{{{"cells", Value::Cells}, {"layer", Value::Layer}, {"removed", Value::Removed}}};
 };
 
 } // namespace haylen::core

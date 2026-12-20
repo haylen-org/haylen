@@ -3,6 +3,7 @@
 #include <string>
 
 #include "support/LuaFixture.hpp"
+#include "support/TiledMaps.hpp"
 
 namespace haylen::lua::lighting2d {
 
@@ -74,6 +75,15 @@ TEST(Lighting2DLuaTest, BuildsOccludersFromTables) {
     EXPECT_NE(fixture.lua("lighting2d.newOccluder({points = {1, 2, 3, 'four'}})").find("A flat list of points needs two numbers per point."), std::string::npos);
     EXPECT_NE(fixture.lua("lighting2d.newOccluder({cull = 'both'})").find("unknown value 'both'"), std::string::npos);
     EXPECT_NE(fixture.lua("lighting2d.newOccluder({point = {}})").find("Unknown option \"point\""), std::string::npos);
+}
+
+TEST(Lighting2DLuaTest, BuildsOccludersFromTheObjectsOfAMap) {
+    test::LuaFixture fixture(test::TiledMaps::packageFiles());
+    fixture.runLua("lighting2d = require('haylen.lighting2d') asset = require('haylen.assets').load('maps/island.tmj') map = require('haylen.tiled').newMap(asset)");
+
+    // The fence of the objects is a polyline, which gives the one open occluder.
+    EXPECT_EQ(fixture.lua("local open = 0 for _, occluder in ipairs(lighting2d.occludersFromMap(map, 'things')) do if not occluder.closed then open = open + 1 end end return open"), "1");
+    EXPECT_NE(fixture.lua("lighting2d.occludersFromMap(asset, 'things')").find("haylen.Map expected, got haylen.MapAsset"), std::string::npos);
 }
 
 } // namespace haylen::lua::lighting2d

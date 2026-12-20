@@ -1,5 +1,6 @@
 -- Automapping: a garden painted with plain grass, dirt and water gets the shores of its ponds and the edges of its path from the corner tiles that the rules of a rule map pick for every mask of corners, and its decoration and slimes at random, the way Tiled automaps it, with a new seed on every press, and a toggle that shows the plain map again.
 local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local ui = require('haylen.ui')
@@ -10,9 +11,10 @@ local Automapping = haylen.class('Automapping', MapTest)
 
 Automapping.code = [[
 local rules = assets.load('tiled/rules/rules.txt', 'tiledRules', {filter = 'linear'})
-local map = tiled.newMapRenderer(assets.load('tiled/maps/garden.tmj', nil, {filter = 'linear'}))
+local map = tiled.newMap(assets.load('tiled/maps/garden.tmj', nil, {filter = 'linear'}))
 local matches = map:automap(rules, {seed = 7})  -- The same seed gives the same garden.
-map:draw(camera)]]
+local renderer = graphics2d.newTileMapRenderer(map)
+renderer:draw(camera)]]
 
 Automapping.mapPath = 'tiled/maps/garden.tmj'
 Automapping.rulesPath = 'tiled/rules/rules.txt'
@@ -38,9 +40,10 @@ end
 
 -- Each run starts from the map as it was painted, so the seed alone decides the result.
 function Automapping:automap()
-    self.source = Automapping.loadMap(Automapping.mapPath)
+    self.source = graphics2d.newTileMapRenderer(Automapping.loadMap(Automapping.mapPath))
     self.map = Automapping.loadMap(Automapping.mapPath)
     self.matches = self.map:automap(self.rules, {seed = self.seed})
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     self.slimes = #self.map:objects('actors')
 end
 
@@ -61,7 +64,7 @@ function Automapping:draw(area)
     if self.plain then
         self.source:draw(self.camera)
     else
-        self.map:draw(self.camera)
+        self.renderer:draw(self.camera)
     end
     MapTest.frameMap(self.map.pixelBounds)
 end

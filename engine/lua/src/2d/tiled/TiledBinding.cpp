@@ -1,31 +1,23 @@
 #include "2d/tiled/TiledBinding.hpp"
 
-#include "2d/tiled/MapBuilderBinding.hpp"
-#include "haylen/lua/2d/TypeConverter2D.hpp"
-
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "2d/physics/Physics2DBinding.hpp"
+#include "2d/tiled/MapBuilderBinding.hpp"
 #include "2d/tiled/MapQueryBinding.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/physics/World.hpp"
 #include "haylen/2d/tiled/Map.hpp"
 #include "haylen/2d/tiled/World.hpp"
-#include "haylen/core/Engine.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
-#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::tiled {
 
@@ -319,69 +311,22 @@ void TiledBinding::pushTileset(lua_State* L, const haylen::tiled::Tileset& tiles
     lua_setfield(L, -2, "wangSets");
 }
 
-// Parallax follows the point the camera shows, and culling uses the area the active canvas shows, which covers a render target canvas too.
-haylen::tiled::MapRenderer::View TiledBinding::readView(lua_State* L, int index) {
-    if (lua_isnoneornil(L, index)) {
-        return {};
-    }
-
-    return {.center = lua::Userdata::check<haylen::graphics2d::Camera>(L, index).getRenderPosition(), .visible = lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getCanvasBounds()};
-}
-
-// Reads `{layer, depth, sortOffset, visibility, blend, x, y, ysort}`, where `x` and `y` place the map origin in the world.
-haylen::tiled::MapRenderer::DrawOptions TiledBinding::readDrawOptions(lua_State* L, int index) {
-    haylen::tiled::MapRenderer::DrawOptions options{.order = lua::TypeConverter2D::readDrawOrder(L, index, {kMapDrawFields})};
-    if (!lua_isnoneornil(L, index)) {
-        lua::Table::readField(L, index, "x", options.offset.x);
-        lua::Table::readField(L, index, "y", options.offset.y);
-        lua::Table::readField(L, index, "ysort", options.ysort);
-    }
-
-    return options;
-}
-
-haylen::tiled::MapRenderer& TiledBinding::checkRenderer(lua_State* L) {
-    return lua::Userdata::check<haylen::tiled::MapRenderer>(L, 1);
-}
-
-const haylen::tiled::Map& TiledBinding::checkMap(lua_State* L) {
-    return checkRenderer(L).getMap();
-}
-
-// Creates a playable map from a loaded map asset with `newMapRenderer(asset)`.
-int TiledBinding::newMapRenderer(lua_State* L) {
-    const haylen::tiled::Map& data = lua::Userdata::check<haylen::tiled::Map>(L, 1);
-    lua::Userdata::emplace<haylen::tiled::MapRenderer>(L, std::make_shared<haylen::tiled::MapRenderer>(data, lua::Runtime::getEngine(L).getDefaultFont()));
-    return 1;
-}
-
-int TiledBinding::mapDraw(lua_State* L) {
-    checkRenderer(L).draw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), readView(L, 2), readDrawOptions(L, 3));
-    return 0;
-}
-
-int TiledBinding::mapDrawLayer(lua_State* L) {
-    checkRenderer(L).drawLayer(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::Stack::read<std::string_view>(L, 2), readView(L, 3), readDrawOptions(L, 4));
-    return 0;
-}
-
-int TiledBinding::mapUpdate(lua_State* L) {
-    checkRenderer(L).update(lua::Stack::read<float>(L, 2));
-    return 0;
+haylen::tiled::Map& TiledBinding::checkMap(lua_State* L) {
+    return lua::Userdata::check<haylen::tiled::Map>(L, 1);
 }
 
 int TiledBinding::mapTile(lua_State* L) {
-    lua::Stack::push(L, checkRenderer(L).getTile(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4)));
+    lua::Stack::push(L, checkMap(L).getTile(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4)));
     return 1;
 }
 
 int TiledBinding::mapSetTile(lua_State* L) {
-    checkRenderer(L).setTile(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4), lua::Stack::read<std::uint32_t>(L, 5));
+    checkMap(L).setTile(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4), lua::Stack::read<std::uint32_t>(L, 5));
     return 0;
 }
 
 int TiledBinding::mapSetLayerVisible(lua_State* L) {
-    checkRenderer(L).setLayerVisible(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<bool>(L, 3));
+    checkMap(L).setLayerVisible(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<bool>(L, 3));
     return 0;
 }
 
@@ -453,7 +398,7 @@ int TiledBinding::mapSpawn(lua_State* L) {
     luaL_checktype(L, 2, LUA_TTABLE);
     const std::string_view layer = lua_isnoneornil(L, 3) ? std::string_view{} : lua::Stack::read<std::string_view>(L, 3);
     std::vector<std::pair<const haylen::tiled::Object*, haylen::math::Vec2>> objects;
-    checkRenderer(L).forEachObject(layer, [&objects](const haylen::tiled::Object& object, haylen::math::Vec2 position) { objects.emplace_back(&object, position); });
+    checkMap(L).forEachObject(layer, [&objects](const haylen::tiled::Object& object, haylen::math::Vec2 position) { objects.emplace_back(&object, position); });
 
     // The factories run Lua that may change the map, so every object becomes a table before the first factory runs.
     lua_createtable(L, static_cast<int>(objects.size()), 0);
@@ -548,10 +493,33 @@ int TiledBinding::mapTilesets(lua_State* L) {
     return 1;
 }
 
-// Creates static bodies for the collision shapes of the map in a physics world and returns them.
-int TiledBinding::mapBuildCollision(lua_State* L) {
-    haylen::physics2d::World& world = lua::Userdata::check<haylen::physics2d::World>(L, 2);
-    lua::physics2d::Physics2DBinding::pushList(L, 2, checkRenderer(L).buildCollision(world));
+// Lists what changed since a revision with `map:changesSince(revision)` as `{revision, kind, layer, x, y, width, height}` tables in the order of the edits, where `layer` is the id of the layer and the cells of a change of the kind `cells` lie in the rectangle. Returns `nil` when the map no longer keeps every change since then, so whatever follows the map reads all of it again.
+int TiledBinding::mapChangesSince(lua_State* L) {
+    const std::optional<std::span<const haylen::tiled::Map::Change>> changes = checkMap(L).getChangesSince(lua::Stack::read<std::uint64_t>(L, 2));
+    if (!changes) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, static_cast<int>(changes->size()), 0);
+    for (std::size_t index = 0; index < changes->size(); ++index) {
+        const haylen::tiled::Map::Change& change = (*changes)[index];
+        lua_createtable(L, 0, 7);
+        setInteger(L, "revision", static_cast<lua_Integer>(change.revision));
+        setString(L, "kind", haylen::core::EnumNames<haylen::tiled::Map::Change::Kind>::name(change.kind));
+        setInteger(L, "layer", change.layer);
+        setInteger(L, "x", change.column);
+        setInteger(L, "y", change.row);
+        setInteger(L, "width", change.width);
+        setInteger(L, "height", change.height);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int TiledBinding::mapRevision(lua_State* L) {
+    lua::Stack::push(L, checkMap(L).getRevision());
     return 1;
 }
 
@@ -657,7 +625,7 @@ int TiledBinding::mapPath(lua_State* L) {
 }
 
 int TiledBinding::assetPath(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::tiled::Map>(L, 1).path);
+    lua::Stack::push(L, lua::Userdata::check<const haylen::tiled::Map>(L, 1).path);
     return 1;
 }
 
@@ -668,7 +636,6 @@ int TiledBinding::tileId(lua_State* L) {
 
 int TiledBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newMapRenderer", &lua::Binding::native<&newMapRenderer>},
         {"newMap", &lua::Binding::native<&MapBuilderBinding::newMap>},
         {"tileId", &tileId},
         {nullptr, nullptr},
@@ -683,8 +650,8 @@ int TiledBinding::open(lua_State* L) {
     return 1;
 }
 
-void TiledBinding::pushMap(lua_State* L, std::shared_ptr<haylen::tiled::Map> data) {
-    lua::Userdata::emplace<haylen::tiled::Map>(L, std::move(data));
+void TiledBinding::pushMap(lua_State* L, std::shared_ptr<const haylen::tiled::Map> data) {
+    lua::Userdata::emplace<const haylen::tiled::Map>(L, std::move(data));
 }
 
 void TiledBinding::pushAutoMapper(lua_State* L, std::shared_ptr<haylen::tiled::AutoMapper> mapper) {
@@ -719,10 +686,10 @@ void TiledBinding::pushWorld(lua_State* L, const haylen::tiled::World& world) {
 }
 
 void TiledBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::tiled::Map>(L).property("path", &assetPath).meta("__eq", &lua::Userdata::equal<haylen::tiled::Map>).install();
+    lua::ClassBuilder<const haylen::tiled::Map>(L).property("path", &assetPath).meta("__eq", &lua::Userdata::equal<const haylen::tiled::Map>).install();
     lua::ClassBuilder<haylen::tiled::AutoMapper>(L).property("ruleMaps", &lua::Binding::native<&autoMapperRuleMaps>).install();
 
-    lua::ClassBuilder<haylen::tiled::MapRenderer>(L).function("addTileset", &lua::Binding::native<&MapBuilderBinding::addTileset>).function("addLayer", &lua::Binding::native<&MapBuilderBinding::addLayer>).function("removeLayer", &lua::Binding::native<&MapBuilderBinding::removeLayer>).function("fill", &lua::Binding::native<&MapBuilderBinding::fill>).function("paintTerrain", &lua::Binding::native<&MapBuilderBinding::paintTerrain>).function("automap", &lua::Binding::native<&MapBuilderBinding::automap>).function("setChunk", &lua::Binding::native<&MapBuilderBinding::setChunk>).function("removeChunk", &lua::Binding::native<&MapBuilderBinding::removeChunk>).function("toJson", &lua::Binding::native<&MapBuilderBinding::toJson>).function("draw", &lua::Binding::native<&mapDraw>).function("drawLayer", &lua::Binding::native<&mapDrawLayer>).function("update", &lua::Binding::native<&mapUpdate>).function("tile", &lua::Binding::native<&mapTile>).function("setTile", &lua::Binding::native<&mapSetTile>).function("setLayerVisible", &lua::Binding::native<&mapSetLayerVisible>).function("cellToWorld", &lua::Binding::native<&mapCellToWorld>).function("worldToCell", &lua::Binding::native<&mapWorldToCell>).function("objectToWorld", &lua::Binding::native<&mapObjectToWorld>).function("layer", &lua::Binding::native<&mapLayer>).function("layers", &lua::Binding::native<&mapLayers>).function("objects", &lua::Binding::native<&mapObjects>).function("spawn", &lua::Binding::native<&mapSpawn>).function("tileInfo", &lua::Binding::native<&mapTileInfo>).function("tilesets", &lua::Binding::native<&mapTilesets>).function("buildCollision", &lua::Binding::native<&mapBuildCollision>).function("raycastTiles", &lua::Binding::native<&MapQueryBinding::raycastTiles>).function("raycastObjects", &lua::Binding::native<&MapQueryBinding::raycastObjects>).function("objectOutlines", &lua::Binding::native<&MapQueryBinding::objectOutlines>).property("width", &mapWidth).property("height", &mapHeight).property("tileWidth", &mapTileWidth).property("tileHeight", &mapTileHeight).property("pixelBounds", &mapPixelBounds).property("orientation", &mapOrientation).property("skewX", &mapSkewX).property("skewY", &mapSkewY).property("backgroundColor", &mapBackgroundColor).property("type", &mapType).property("properties", &lua::Binding::native<&mapProperties>).property("propertyTypes", &mapPropertyTypes).property("infinite", &mapInfinite).property("renderOrder", &mapRenderOrder).property("hexSideLength", &mapHexSideLength).property("staggerX", &mapStaggerX).property("staggerEven", &mapStaggerEven).property("parallaxOrigin", &mapParallaxOrigin).property("path", &mapPath).install();
+    lua::ClassBuilder<haylen::tiled::Map>(L).function("addTileset", &lua::Binding::native<&MapBuilderBinding::addTileset>).function("addLayer", &lua::Binding::native<&MapBuilderBinding::addLayer>).function("removeLayer", &lua::Binding::native<&MapBuilderBinding::removeLayer>).function("fill", &lua::Binding::native<&MapBuilderBinding::fill>).function("paintTerrain", &lua::Binding::native<&MapBuilderBinding::paintTerrain>).function("automap", &lua::Binding::native<&MapBuilderBinding::automap>).function("setChunk", &lua::Binding::native<&MapBuilderBinding::setChunk>).function("removeChunk", &lua::Binding::native<&MapBuilderBinding::removeChunk>).function("toJson", &lua::Binding::native<&MapBuilderBinding::toJson>).function("tile", &lua::Binding::native<&mapTile>).function("setTile", &lua::Binding::native<&mapSetTile>).function("setLayerVisible", &lua::Binding::native<&mapSetLayerVisible>).function("cellToWorld", &lua::Binding::native<&mapCellToWorld>).function("worldToCell", &lua::Binding::native<&mapWorldToCell>).function("objectToWorld", &lua::Binding::native<&mapObjectToWorld>).function("layer", &lua::Binding::native<&mapLayer>).function("layers", &lua::Binding::native<&mapLayers>).function("objects", &lua::Binding::native<&mapObjects>).function("spawn", &lua::Binding::native<&mapSpawn>).function("tileInfo", &lua::Binding::native<&mapTileInfo>).function("tilesets", &lua::Binding::native<&mapTilesets>).function("changesSince", &lua::Binding::native<&mapChangesSince>).function("raycastTiles", &lua::Binding::native<&MapQueryBinding::raycastTiles>).function("raycastObjects", &lua::Binding::native<&MapQueryBinding::raycastObjects>).function("objectOutlines", &lua::Binding::native<&MapQueryBinding::objectOutlines>).property("width", &mapWidth).property("height", &mapHeight).property("tileWidth", &mapTileWidth).property("tileHeight", &mapTileHeight).property("pixelBounds", &mapPixelBounds).property("orientation", &mapOrientation).property("skewX", &mapSkewX).property("skewY", &mapSkewY).property("backgroundColor", &mapBackgroundColor).property("type", &mapType).property("properties", &lua::Binding::native<&mapProperties>).property("propertyTypes", &mapPropertyTypes).property("infinite", &mapInfinite).property("renderOrder", &mapRenderOrder).property("hexSideLength", &mapHexSideLength).property("staggerX", &mapStaggerX).property("staggerEven", &mapStaggerEven).property("parallaxOrigin", &mapParallaxOrigin).property("path", &mapPath).property("revision", &mapRevision).meta("__eq", &lua::Userdata::equal<haylen::tiled::Map>).install();
 
     lua::Binding::preload(L, "haylen.tiled", &open);
 }

@@ -1,0 +1,310 @@
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/TileMapRenderer2D.hpp"
+#include "haylen/2d/spatial/CellGrid.hpp"
+#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/MapWriter.hpp"
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "support/AllocationTracker.hpp"
+#include "support/DrawingScene.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/TiledHelper.hpp"
+#include "support/TiledMaps.hpp"
+
+namespace haylen::graphics2d {
+
+TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
+    test::EngineFixture fixture(test::TiledMaps::packageFiles());
+    assets::Manager& assets = fixture.engine().getAssets();
+    const auto data = std::static_pointer_cast<tiled::Map>(assets.load("tiled", "maps/island.tmj"));
+    EXPECT_EQ(data->tilesets[0].tileset->texture, assets.texture("maps/images/terrain.png"));
+    EXPECT_TRUE(test::TiledHelper::layer(*data, "sky").texture.isValid());
+    EXPECT_NE(test::TiledHelper::layer(*data, "sky").texture, assets.texture("maps/backgrounds/sky.png")) << "Keyed images stay private.";
+
+    const auto map = std::make_shared<tiled::Map>(*data);
+    TileMapRenderer2D drawing(map, fixture.engine().getDefaultFont());
+    // clang-format off
+    const auto render = [&](const TileMapRenderer2D::View& view) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+            engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+            drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), view);
+        }));
+        fixture.frames(1);
+        return fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats();
+    };
+    // clang-format on
+
+    // Eleven ground tiles, two decor tiles, one nested tile, three tile objects, eight sky copies, and two glyphs of text with the lines under and through them.
+    const TileMapRenderer2D::View view{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
+    const Renderer2D::Stats all = render(view);
+    EXPECT_EQ(all.sprites, 29U);
+
+    map->setLayerVisible("ground", false);
+    EXPECT_EQ(render(view).sprites, 18U);
+    map->setLayerVisible("ground", true);
+
+    EXPECT_EQ(map->getTile("ground", 0, 1), 3U);
+    map->setTile("ground", 0, 1, 1);
+    EXPECT_EQ(map->getTile("ground", 0, 1), 1U);
+    map->setTile("ground", 0, 1, 0);
+    drawing.update(0.15F);
+    const Renderer2D::Stats culled = render({.center = {1000.0F, 1000.0F}, .visible = {900.0F, 900.0F, 10.0F, 10.0F}});
+    EXPECT_LT(culled.sprites, all.sprites);
+
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+        drawing.drawLayer(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), "inner", {});
+        drawing.drawLayer(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), "things", {});
+    }));
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    EXPECT_THROW(drawing.drawLayer(fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer(), "missing", {}), std::invalid_argument);
+    EXPECT_THROW((void)assets.load("tiled", "maps/island.tmj", {{"scale", 2}}), std::invalid_argument);
+}
+
+TEST(TileMapRenderer2DTest, DrawsTheSameMapAgainWithoutAllocating) {
+    test::EngineFixture fixture(test::TiledMaps::packageFiles());
+    TileMapRenderer2D drawing(std::static_pointer_cast<const tiled::Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    const TileMapRenderer2D::View view{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+        drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), view);
+    }));
+    // clang-format on
+    fixture.frames(3);
+
+    // The sky repeats across the view, and its copies reuse the storage of the frame before.
+    const test::AllocationTracker tracker;
+    fixture.frames(5);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+TEST(TileMapRenderer2DTest, BakesTheRegionsOfChangedCellsAgain) {
+    // The ground is 40 cells wide, which makes two regions across, with one tile on the left and none on the right.
+    core::Json document = test::TiledMaps::orthogonalMap();
+    document["width"] = 40;
+    std::vector<std::uint32_t> ground(120, 0);
+    ground[0] = 5;
+    document["layers"] = core::Json::array({{{"id", 1}, {"name", "ground"}, {"type", "tilelayer"}, {"width", 40}, {"height", 3}, {"data", ground}}});
+    std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
+    files["content/maps/island.tmj"] = document.dump();
+    test::EngineFixture fixture(files);
+    const auto map = std::make_shared<tiled::Map>(*std::static_pointer_cast<tiled::Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")));
+    TileMapRenderer2D drawing(map);
+    // clang-format off
+    const auto sprites = [&](const TileMapRenderer2D::View& view, bool ysort) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+            engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+            drawing.drawLayer(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), "ground", view, {.ysort = ysort});
+        }));
+        fixture.frames(1);
+        EXPECT_EQ(fixture.engine().getError(), nullptr);
+        return fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
+    };
+    // clang-format on
+
+    // A tile in an empty region makes a region that culling finds, and emptying it again removes the region, in both kinds of cache.
+    const TileMapRenderer2D::View right{.center = {570.0F, 24.0F}, .visible = {520.0F, 0.0F, 100.0F, 48.0F}};
+    for (const bool ysort : {false, true}) {
+        EXPECT_EQ(sprites({}, ysort), 1U);
+        map->setTile("ground", 35, 2, 5);
+        EXPECT_EQ(sprites({}, ysort), 2U);
+        EXPECT_EQ(sprites(right, ysort), 1U);
+        map->setTile("ground", 1, 0, 5);
+        EXPECT_EQ(sprites({}, ysort), 3U);
+        map->setTile("ground", 35, 2, 0);
+        EXPECT_EQ(sprites(right, ysort), 0U);
+        map->setTile("ground", 1, 0, 0);
+        EXPECT_EQ(sprites({}, ysort), 1U);
+    }
+}
+
+TEST(TileMapRenderer2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
+    test::EngineFixture fixture(test::TiledMaps::packageFiles());
+    const auto map = std::make_shared<tiled::Map>(*std::static_pointer_cast<tiled::Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")));
+    TileMapRenderer2D drawing(map, fixture.engine().getDefaultFont());
+    // clang-format off
+    const auto sprites = [&] {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+            engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+            drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), {.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}});
+        }));
+        fixture.frames(1);
+        EXPECT_EQ(fixture.engine().getError(), nullptr);
+        return fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
+    };
+    // clang-format on
+
+    EXPECT_EQ(sprites(), 29U);
+    map->addLayer({.name = "extra", .kind = tiled::Layer::Kind::Tile});
+    map->fill("extra", spatial2d::CellGrid(2, 1, 0), 1);
+    EXPECT_EQ(sprites(), 31U);
+    map->removeLayer("extra");
+    EXPECT_EQ(sprites(), 29U);
+
+    // More edits than the map keeps bake every layer again.
+    for (std::size_t edit = 0; edit <= tiled::Map::kMaxChanges; ++edit) {
+        map->setTile("ground", 0, 1, edit == tiled::Map::kMaxChanges ? 0U : 1U);
+    }
+
+    EXPECT_EQ(sprites(), 28U);
+}
+
+TEST(TileMapRenderer2DTest, PlacesMapsAtAWorldOffset) {
+    test::EngineFixture fixture(test::TiledMaps::packageFiles());
+    TileMapRenderer2D drawing(std::static_pointer_cast<const tiled::Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    // clang-format off
+    const auto render = [&](const TileMapRenderer2D::View& view, math::Vec2 offset) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+            engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+            drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), view, {.offset = offset});
+        }));
+        fixture.frames(1);
+        return fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
+    };
+    // clang-format on
+
+    // A map moved by an offset draws the same way when the view moves with it, parallax included, and its tiles leave the view it left.
+    const TileMapRenderer2D::View home{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
+    const TileMapRenderer2D::View away{.center = {1032.0F, 24.0F}, .visible = {1000.0F, 0.0F, 64.0F, 48.0F}};
+    const std::size_t all = render(home, {});
+    EXPECT_EQ(all, 29U);
+    EXPECT_EQ(render(away, {1000.0F, 0.0F}), all);
+    EXPECT_LT(render(home, {1000.0F, 0.0F}), 16U);
+}
+
+TEST(TileMapRenderer2DTest, SortsRowsAndObjectsByTheYTheyStandOn) {
+    test::EngineFixture fixture(test::TiledMaps::packageFiles());
+    TileMapRenderer2D drawing(std::static_pointer_cast<const tiled::Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    const graphics::Texture unit = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
+
+    // clang-format off
+    const auto switches = [&](Renderer2D::SortMode mode, bool ysort, float standing) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&, mode, ysort, standing](core::Engine& engine) {
+            Renderer2D& renderer = engine.getService<plugins::Graphics2DPlugin>().getRenderer();
+            renderer.beginWorld(Camera{}, {.sort = mode});
+            drawing.drawLayer(renderer, "ground", {}, {.ysort = ysort});
+            renderer.draw({.texture = unit, .position = {8.0F, standing}, .order = {.depth = standing}});
+        }));
+        fixture.frames(1);
+        return fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().textureSwitches;
+    };
+    // clang-format on
+
+    // The ground rows stand on 16, 32 and 48, so a unit between two rows splits the terrain draws, and one below the map comes last.
+    EXPECT_EQ(switches(Renderer2D::SortMode::Depth, true, 24.0F), 3U);
+    EXPECT_EQ(switches(Renderer2D::SortMode::Depth, true, 100.0F), 2U);
+    EXPECT_EQ(switches(Renderer2D::SortMode::Depth, false, 24.0F), 2U);
+    EXPECT_EQ(switches(Renderer2D::SortMode::Y, true, 40.0F), 3U);
+    EXPECT_EQ(switches(Renderer2D::SortMode::Y, true, 100.0F), 2U);
+
+    // Tile objects and text stand on their bottom edge.
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{}, {.sort = Renderer2D::SortMode::Y});
+        drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), {.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}}, {.ysort = true});
+    }));
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 29U);
+}
+
+TEST(TileMapRenderer2DTest, DrawsObliqueMapsWithLayerBlendModes) {
+    std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
+    files["content/maps/island.tmj"] = test::TiledMaps::obliqueMap().dump();
+    test::EngineFixture fixture(files);
+    TileMapRenderer2D drawing(std::static_pointer_cast<const tiled::Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+        drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), {});
+    }));
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    // Eleven ground tiles, two decor tiles, one nested tile, three tile objects and two glyphs with their two lines, with the sky hidden.
+    EXPECT_EQ(fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 21U);
+}
+
+TEST(TileMapRenderer2DTest, DrawsALayerThatMixesWithWhatLiesBelowAsAGroup) {
+    std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
+    core::Json oblique = test::TiledMaps::obliqueMap();
+    for (core::Json& layer : oblique["layers"]) {
+        if (layer.value("name", std::string{}) == "decor") {
+            layer["mode"] = "overlay";
+        }
+    }
+
+    files["content/maps/island.tmj"] = oblique.dump();
+    test::EngineFixture fixture(files);
+    TileMapRenderer2D drawing(std::static_pointer_cast<const tiled::Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+        drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), {});
+    }));
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    const Renderer2D::Stats stats = fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats();
+    EXPECT_EQ(stats.sprites, 21U);
+
+    // The decor renders into a group, the map draws offscreen up to it, copies what it drew below and goes on, before it reaches the pass of the screen that the composer opens.
+    EXPECT_EQ(stats.passes, 4U);
+    const core::Json written = tiled::MapWriter::write(drawing.getMap(), "maps/island.tmj");
+    for (const core::Json& layer : written["layers"]) {
+        if (layer.value("name", std::string{}) == "decor") {
+            EXPECT_EQ(layer.value("mode", std::string{}), "overlay");
+        }
+    }
+}
+
+TEST(TileMapRenderer2DTest, RejectsDrawingWhatItCannotPlace) {
+    test::EngineFixture fixture(test::TiledMaps::packageFiles());
+    const auto data = std::static_pointer_cast<tiled::Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj"));
+
+    TileMapRenderer2D textless(data);
+    std::string error;
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+
+        try {
+            textless.drawLayer(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), "things", {});
+        } catch (const std::logic_error& failure) {
+            error = failure.what();
+        }
+
+        try {
+            textless.drawLayer(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), "sky", {});
+        } catch (const std::invalid_argument& failure) {
+            error += failure.what();
+        }
+    }));
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_NE(error.find("needs a font"), std::string::npos);
+    EXPECT_NE(error.find("visible area"), std::string::npos);
+}
+
+} // namespace haylen::graphics2d
