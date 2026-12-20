@@ -57,7 +57,6 @@ class SceneManager final {
     };
 
     using Completion = std::function<void(const Result& result)>;
-    using ErrorHandler = std::function<void(const core::AppError& error)>;
 
     // The options of `push` and `replace`.
     struct Options {
@@ -78,9 +77,6 @@ class SceneManager final {
         bool unloadBeforeLoad = true;
 
         Completion completion{};
-
-        // Receives the error of a failed load instead of the error screen or the log, and may route the app to another scene.
-        ErrorHandler onError{};
     };
 
     // The events of the lifecycle of each scene, which carry the scene.
@@ -148,7 +144,7 @@ class SceneManager final {
         }
     };
 
-    // A load that failed, with the scene and its error, which scripts read as the message of the error.
+    // A load that failed, with the scene and its error, which scripts read as the message of the error. A listener that consumes it takes the failure of the change that waited for the load, so neither the log nor the error screen reports it, and it may route the app to another scene.
     struct SceneLoadFailed {
         const Scene* scene = nullptr;
         const core::AppError* error = nullptr;
@@ -222,6 +218,9 @@ class SceneManager final {
 
     // Unloads a preloaded scene that no change took, stopping its load when it still runs.
     void cancelPreload(const Scene& scene);
+
+    // Returns whether the scene is preloaded and no change took it yet, which `cancelPreload` takes.
+    [[nodiscard]] bool isPreloaded(const Scene& scene) const;
 
     // Takes the engine whose scenes the manager runs, once the built-in plugin `haylen.scenes` starts.
     void start(Engine& owner) noexcept {
@@ -363,6 +362,9 @@ class SceneManager final {
 
         // The change had to wait for its load in an earlier update, so the time of the update that ends the wait went to waiting too.
         bool blocked = false;
+
+        // A listener consumed the event of the failed load, so the change reports the failure nowhere else.
+        bool failureTaken = false;
     };
 
     // Fills the list with the scenes that render, from the lowest opaque scene up to the top.

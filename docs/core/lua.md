@@ -440,7 +440,7 @@ The engine receives these failures through the handler that it sets with `async.
 
 A rejection that the engine reports another way never stops the app like this. Such rejections are these:
 
-- A scene change whose load failed, whose error goes to `onError` or the log as [`haylen.scene`](../lua-api/scene.md#errors) describes.
+- A scene change whose load failed, whose error goes to a listener of `sceneLoadFailed` that takes it or to the log, as [`haylen.scene`](../lua-api/scene.md#errors) describes.
 - A group of `context:preloadAsync` that failed the load it belongs to.
 - A job that ended with its owner, as [`haylen.jobs`](../lua-api/jobs.md) describes.
 - The content promises of [`haylen.content`](../lua-api/content.md#errors).
@@ -536,7 +536,7 @@ The function [`haylen.reportError(message)`](../lua-api/haylen.md#haylenreporter
 Some failures go to the code that asked for the work instead of the error screen.
 
 - A promise that rejects, such as the one of a failed request, of an asset that failed to load or of a job whose function raised, makes `:await()` return `nil` and the error. It stops the app only when nothing awaits or catches it, as [failures nobody hears](#failures-nobody-hears) describes.
-- A scene `load` that fails while the scene below stays sends its error to the `onError` of the change or to the log, as [`haylen.scene`](../lua-api/scene.md#errors) describes.
+- A scene `load` that fails while the scene below stays sends its error to a listener of `sceneLoadFailed` that takes it or to the log, as [`haylen.scene`](../lua-api/scene.md#errors) describes.
 - An error in a handler or route of the HTTP servers of Varn's `http` module, in a callback of a WebSocket route or in a callback of `http.client.stream` stops the app with the stack of the handler. The server still answers the request that failed with status `500`, and the WebSocket connection stays open.
 
 Warnings of Lua, such as an error in a `__gc` metamethod or a call of `warn`, go to the log as warnings that start with `Lua warning:`. The calls `warn('@off')` and `warn('@on')` turn them off and on.

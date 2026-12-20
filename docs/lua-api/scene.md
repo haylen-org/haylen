@@ -77,11 +77,11 @@ scene.push(Level.new('Forest'), {parameters = {difficulty = 'hard'}})
 
 The functions `scene.push`, `scene.replace`, `scene.pop`, `scene.popTo` and `scene.popToRoot` ask for a change of the stack. A change starts in the next update of the scenes, not inside the call. A change asked for while another one runs waits for it, and the changes run in the order they were asked for.
 
-Each of these functions returns a promise. The promise resolves with `true` once the change ended, and with `false` when [`scene.clear`](#sceneclear) dropped it. It rejects with the error when the change fails, such as when the next scene failed to load, so `:await()` then returns `nil` and the error. The engine reports a failed load itself, so a rejected promise that nothing waits for never stops the app.
+These functions are commands that return nothing. The [scene events](#scene-events) tell how a change goes: `sceneEnterTransitionFinished` once it ended on the scene left on top, `sceneLoadFailed` when its next scene failed to load, and `sceneExited` for each scene that left. A listener that consumes `sceneLoadFailed` takes the failure, as [errors](#errors) describes.
 
 ### Options
 
-Every change takes an optional table of options. The functions `pop`, `popTo` and `popToRoot` load nothing, so they take only the transition keys, from `duration` to `blockInput`, and `onComplete`.
+Every change takes an optional table of options. The functions `pop`, `popTo` and `popToRoot` load nothing, so they take only the transition keys, from `duration` to `blockInput`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -92,16 +92,14 @@ Every change takes an optional table of options. The functions `pop`, `popTo` an
 | `color` | Color | `'#FF000000'` | The color that fades and irises pass through. It also shows behind the effects that uncover the screen. It takes any of the [accepted forms](math.md#passing-values) of a color. |
 | `reducedMotion` | string | `'keep'` | What the transition does when it starts while the system asks for [reduced motion](accessibility.md). The value `'keep'` plays it as it is, `'shorten'` plays it in a quarter of its time, and `'skip'` switches at once without its effect. |
 | `blockInput` | boolean | `true` | Holds input back until the change ends, the load included. The input listeners of the scenes, the action map and the focus navigation of the UI see no key, button or touch. An action whose bindings are still held when the change ends stays up until they are released. |
-| `onComplete` | function | none | Called with `true` once the change ended, or with `false` when it was dropped or failed. |
 | `parameters` | value | none | A value that reaches the `load` and `enter` hooks of the next scene, as [parameters](#parameters) describes. A preloaded scene keeps the `parameters` of its preload. |
 | `loading` | table | none | A [loading view](#loading-views) to show while the next scene loads. |
 | `loadingDelay` | number | `0` | The seconds the load must take before the loading view appears, so quick loads never flash it. |
 | `minimumLoadingTime` | number | `0` | The seconds the loading view stays once it appeared, even when the load ends earlier. |
 | `loadingFadeOut` | number | `0.25` | The seconds a loading view over the covered frame takes to fade out into it, once the load is done and the view stayed its minimum time. The value `0` takes the view away at once. |
 | `unloadBeforeLoad` | boolean | `true` | With an effect that covers the screen, the replaced scene exits and unloads at full cover, before the next scene loads, so less memory is in use at once. With `false`, the next scene starts loading when the transition starts, and the replaced scene stays loaded until the next scene loaded. |
-| `onError` | function | none | Receives the message of a failed load instead of the log or the error screen. It may send the app to another scene. |
 
-An unknown option raises `Unknown option "<key>".`. A value of the wrong type raises `The option "<key>" of "<function>" is invalid: <reason>.`. An unknown name of an effect, a direction or a `reducedMotion` raises the same message, such as `The option "effect" of "replace" is invalid: unknown value 'spin'.`. A `loading` that is not a table, or an `onError` or `onComplete` that is not a function, raises the same message, such as `The option "onError" of "push" is invalid: function expected, got number.`. A negative `loadingDelay`, `minimumLoadingTime` or `loadingFadeOut` raises `The loading delay, the minimum loading time and the loading fade-out cannot be negative.`.
+An unknown option raises `Unknown option "<key>".`. A value of the wrong type raises `The option "<key>" of "<function>" is invalid: <reason>.`. An unknown name of an effect, a direction or a `reducedMotion` raises the same message, such as `The option "effect" of "replace" is invalid: unknown value 'spin'.`. A `loading` that is not a table raises the same message, such as `The option "loading" of "push" is invalid: table expected, got number.`. A negative `loadingDelay`, `minimumLoadingTime` or `loadingFadeOut` raises `The loading delay, the minimum loading time and the loading fade-out cannot be negative.`.
 
 Transitions, loads and loading views run on real time, so neither the game pause nor the time scale slows them, as the [lifecycle guide](../core/lifecycle.md#scene-lifecycle) explains.
 
@@ -119,9 +117,6 @@ scene.replace(game, {
     ease = 'quadInOut',
     reducedMotion = 'shorten',
     parameters = {level = 1},
-    onComplete = function(done)
-        print(done and 'The game is on the screen.' or 'The change did not finish.')
-    end,
 })
 ```
 
@@ -144,7 +139,7 @@ scene.push(shop, {parameters = {coins = 120, items = {'sword', 'shield'}}})
 
 ### scene.push(scene, options)
 
-Puts `scene` on top of the stack once it loaded, and returns a promise. The scene that was on top receives `pause`, and the new scene receives `enter`. The [options](#options) are optional.
+Puts `scene` on top of the stack once it loaded. The scene that was on top receives `pause`, and the new scene receives `enter`. The [options](#options) are optional.
 
 The argument `scene` must be a table, or the call raises `bad argument #1 to 'push' (table expected, got <type>)`. A scene that is still on the stack, or still leaving it, when the change starts stops the app with `The scene is already on the stack.`.
 
@@ -186,25 +181,25 @@ scene.push(level)
 
 ### scene.replace(scene, options)
 
-Takes the top scene off the stack, puts `scene` in its place once it loaded, and returns a promise. The old scene receives `exit` and `unload`. With an effect that covers the screen, that happens at full cover, before the new scene loads. With `unloadBeforeLoad` set to `false`, it happens once the new scene loaded, right before it enters. With an effect that shows both scenes, it happens at the exit point of the effect, and without a transition at the switch. On an empty stack, `replace` works like `push`.
+Takes the top scene off the stack and puts `scene` in its place once it loaded. The old scene receives `exit` and `unload`. With an effect that covers the screen, that happens at full cover, before the new scene loads. With `unloadBeforeLoad` set to `false`, it happens once the new scene loaded, right before it enters. With an effect that shows both scenes, it happens at the exit point of the effect, and without a transition at the switch. On an empty stack, `replace` works like `push`.
 
 ```lua
-local async = require('async')
+local events = require('haylen.events')
 local scene = require('haylen.scene')
 
 local title = {name = 'title'}
-local game = {enter = function(self) print('The game started.') end}
+local game = {name = 'game', enter = function(self) print('The game started.') end}
 
 scene.push(title)
-async.spawn(function()
-    local done = scene.replace(game, {duration = 0.6, color = '#FF1B1E2B'}):await()
-    print('The title was replaced: ' .. tostring(done) .. '.')
-end)
+scene.replace(game, {duration = 0.6, color = '#FF1B1E2B'})
+events.on('sceneEnterTransitionFinished', function(event)
+    print('The change ended on ' .. event.scene.name .. '.')
+end, {once = true})
 ```
 
 ### scene.pop(options)
 
-Takes the top scene off the stack and returns a promise. The removed scene receives `exit` and `unload`, and the scene below, if any, receives `resume`. Popping an empty stack changes nothing, and the promise resolves with `true`.
+Takes the top scene off the stack. The removed scene receives `exit` and `unload`, and the scene below, if any, receives `resume`. Popping an empty stack changes nothing.
 
 ```lua
 local scene = require('haylen.scene')
@@ -214,12 +209,12 @@ local shop = {exit = function(self) print('Leaving the shop.') end}
 
 scene.push(town)
 scene.push(shop)
-scene.pop({duration = 0.3, color = '#FFFFFFFF', onComplete = function(done) print('The shop closed: ' .. tostring(done) .. '.') end})
+scene.pop({duration = 0.3, color = '#FFFFFFFF'})
 ```
 
 ### scene.popTo(level, options)
 
-Takes scenes off the top until `level` scenes remain, and returns a promise. The scenes leave from the top down, and each one receives `exit` and `unload`. The scene left on top receives `resume`. The value `0` takes every scene off. A stack with `level` scenes or fewer stays as it is: the change ends as soon as it starts, and the promise resolves with `true`. A negative `level` raises `bad argument #1 to 'popTo' (expected a non-negative integer)`.
+Takes scenes off the top until `level` scenes remain. The scenes leave from the top down, and each one receives `exit` and `unload`. The scene left on top receives `resume`. The value `0` takes every scene off. A stack with `level` scenes or fewer stays as it is, and the change ends as soon as it starts. A negative `level` raises `bad argument #1 to 'popTo' (expected a non-negative integer)`.
 
 ```lua
 local scene = require('haylen.scene')
@@ -235,7 +230,7 @@ scene.popTo(2, {duration = 0.4})
 
 ### scene.popToRoot(options)
 
-Takes every scene off the stack except the bottom one, and returns a promise. It is the same as `scene.popTo(1, options)`.
+Takes every scene off the stack except the bottom one. It is the same as `scene.popTo(1, options)`.
 
 ```lua
 local scene = require('haylen.scene')
@@ -256,7 +251,7 @@ Removes every scene at once, inside the call and without a transition. It runs t
 2. The scenes on the stack receive `exit` and `unload`, from the top down.
 3. The scenes that still leave through a transition receive `exit` and `unload`.
 4. The next scene of the running change, when it is loading or loaded, and every preloaded scene receive `unload`.
-5. The running change, the waiting changes and the preloads are dropped, with the changes that the hooks of these steps asked for. Their promises resolve with `false`.
+5. The running change, the waiting changes and the preloads are dropped, with the changes that the hooks of these steps asked for. The promises of the preloads reject with the code `cancelled`.
 
 Every scene leaves even when a hook raises an error, and the first error is raised again once the stack is empty. Use `clear` to start over. It works from any hook, even from the `enter` of a scene that is being pushed.
 
@@ -406,9 +401,16 @@ scene.replace({name = 'battle', enter = function() print('The battle begins.') e
 
 Every scene loads before it enters, through its `load` hook and its [`SceneLoad`](#sceneload). A change loads its next scene on its own. These functions load a scene ahead of time, read the progress of a load and show a loading view while a change waits for its load. The [lifecycle guide](../core/lifecycle.md#loading-preloading-and-errors) explains how loads, preloads and failures fit into a change.
 
-### scene.preloadAsync(scene, parameters)
+### scene.preloadAsync(scene, parameters, options)
 
-Starts loading `scene` in the background with its `load` hook, without changing the stack. The optional value `parameters` reaches the `load` and `enter` hooks of the scene. The function returns a promise that resolves with `true` once the scene loaded, and with `false` when [`scene.cancelPreload`](#scenecancelpreloadscene) or `scene.clear` dropped it. It rejects with the error of a failed load. A failed preload reports its error only through this promise and the event `sceneLoadFailed`, so a promise that nothing waits for never stops the app.
+Starts loading `scene` in the background with its `load` hook, without changing the stack. The optional value `parameters` reaches the `load` and `enter` hooks of the scene. The function returns a promise that resolves with `true` once the scene loaded, and rejects with the error of a failed load. A failed preload reports its error only through this promise and the event `sceneLoadFailed`, so a promise that nothing waits for never stops the app. The table `options` is optional:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the preload up when the owner ends first. |
+| `cancel` | `Cancellation` | none | Gives the preload up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first. |
+
+A preload that its owner, its cancellation or [`scene.clear`](#sceneclear) gives up before a change took the scene unloads the scene, which receives `unload`, and stops its load when it still runs. Its promise then rejects with the code `cancelled` and the message `The call "scene.preloadAsync" was cancelled.`, which never stops the app. An unknown option raises `Unknown option "<key>".`.
 
 A later `push` or `replace` of the scene takes it at once, or waits only for the rest of its load. The scene keeps the `parameters` of its preload. So a change that brings it with `parameters` stops the app with `A preloaded scene keeps the "parameters" of its preload.`. Preloading a scene that is loading, loaded or on the stack raises `The scene is already loaded or on the stack.`.
 
@@ -437,20 +439,6 @@ scene.push({
         graphics2d.drawRect({560, 700, 800 * scene.loadProgress(level), 24}, '#FFF2C14E')
     end,
 })
-```
-
-### scene.cancelPreload(scene)
-
-Unloads a preloaded scene that no change took, and stops its load when it still runs. The scene receives `unload`, and the promise of its preload resolves with `false`. A scene that is not preloaded raises `The scene is not preloaded.`.
-
-```lua
-local scene = require('haylen.scene')
-local timer = require('haylen.timer')
-
-local bonus = {load = function(self) timer.waitAsync(5):await() end}
-scene.preloadAsync(bonus)
-scene.cancelPreload(bonus)
-print(scene.state(bonus)) -- unloaded
 ```
 
 ### scene.loadProgress(scene)
@@ -488,7 +476,7 @@ The view appears once the load took longer than `loadingDelay`. With an effect t
 
 The view draws like the top scene, before the engine plugins draw, such as the GUIs. It runs on real time, so it animates while the game is paused. Everything that it owns ends when it exits.
 
-A scene on the stack can be the loading screen instead. It preloads the next scene with `scene.preloadAsync`, draws `scene.loadProgress` and replaces itself once the preload resolved, as the example of [`scene.preloadAsync`](#scenepreloadasyncscene-parameters) shows.
+A scene on the stack can be the loading screen instead. It preloads the next scene with `scene.preloadAsync`, draws `scene.loadProgress` and replaces itself once the preload resolved, as the example of [`scene.preloadAsync`](#scenepreloadasyncscene-parameters-options) shows.
 
 ```lua
 local timer = require('haylen.timer')
@@ -872,7 +860,7 @@ The scenes publish their life on the event bus of [`haylen.events`](events.md#en
 | --- | --- | --- |
 | `sceneLoading` | A load starts. | `{scene}` |
 | `sceneLoaded` | A load finished. | `{scene}` |
-| `sceneLoadFailed` | A load failed, right before the scene unloads. The field `error` holds the message. | `{scene, error}` |
+| `sceneLoadFailed` | A load failed, right before the scene unloads. The field `error` holds the message. A listener that consumes it takes the failure of the change, as [errors](#errors) describes. | `{scene, error}` |
 | `sceneEntered` | A scene entered the stack. | `{scene}` |
 | `scenePaused` | A pushed scene covered the scene. | `{scene}` |
 | `sceneResumed` | The scene is on top again. | `{scene}` |
@@ -906,9 +894,10 @@ scene.push({name = 'title'})
 
 ## Errors
 
-A failed load ends its change without the next scene, as the [lifecycle guide](../core/lifecycle.md#loading-preloading-and-errors) explains. The promise of the change rejects with the error, and `onComplete` receives `false`. The error goes to the `onError` of the change when it has one. Without one, it goes to the log as `A scene could not load: <message>` while the scene that was on top stays. It goes to the error screen when no such scene is left, such as after a `replace` that unloaded it first or for the first scene of the app.
+A failed load ends its change without the next scene, as the [lifecycle guide](../core/lifecycle.md#loading-preloading-and-errors) explains. The event `sceneLoadFailed` tells of it first, and a listener that consumes the event, by returning `true`, takes the failure, so neither the log nor the error screen reports it and the listener may send the app to another scene. Otherwise it goes to the log as `A scene could not load: <message>` while the scene that was on top stays. It goes to the error screen when no such scene is left, such as after a `replace` that unloaded it first or for the first scene of the app.
 
 ```lua
+local events = require('haylen.events')
 local scene = require('haylen.scene')
 
 local offline = {name = 'offline'}
@@ -918,20 +907,23 @@ local online = {
     end,
 }
 
-scene.push({name = 'title'})
-scene.replace(online, {duration = 0.5, onError = function(message)
-    print('The online mode could not load: ' .. message)
+events.on('sceneLoadFailed', function(failure)
+    print('The online mode could not load: ' .. failure.error)
     scene.replace(offline)
-end})
+    return true
+end, {once = true})
+
+scene.push({name = 'title'})
+scene.replace(online, {duration = 0.5})
 ```
 
-A change whose hook raises an error, such as `enter` or `exit`, ends at that hook. The error screen shows the error, the promise of the change rejects with it, and `onComplete` receives `false`. The scenes stay as the failure left them, and the changes asked for after it run once the app recovers. So a listener of `appRecovered` can put the stack in order, such as with `scene.clear()` and a push of the menu.
+A change whose hook raises an error, such as `enter` or `exit`, ends at that hook. The error screen shows the error. The scenes stay as the failure left them, and the changes asked for after it run once the app recovers. So a listener of `appRecovered` can put the stack in order, such as with `scene.clear()` and a push of the menu.
 
 These messages come from the functions and methods of the module.
 
 | Message | Cause |
 | --- | --- |
-| `bad argument #1 to 'push' (table expected, got <type>)` | The scene of `push`, `replace`, `preload`, `cancelPreload`, `state` or `loadProgress` is not a table. The message names the function. |
+| `bad argument #1 to 'push' (table expected, got <type>)` | The scene of `push`, `replace`, `preloadAsync`, `state` or `loadProgress` is not a table. The message names the function. |
 | `The "processMode" must be "inherit", "pausable", "whenPaused", "always" or "disabled".` | The field `processMode` of a scene has another value. |
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |
 | `The option "<key>" of "<function>" is invalid: <reason>.` | An option has a value of the wrong type, or an unknown name of an effect, a direction or a `reducedMotion`. |
@@ -943,8 +935,7 @@ These messages come from the functions and methods of the module.
 | `A transition effect that covers the screen at its "switchProgress" takes no "exitProgress".` | A custom effect with a `switchProgress` above `0` has an `exitProgress`. |
 | `A transition effect needs an "exitProgress" between 0 and 1.` | The `exitProgress` of a custom effect is out of range. |
 | `bad argument #1 to 'popTo' (expected a non-negative integer)` | The `level` of `popTo` is negative. |
-| `The scene is already loaded or on the stack.` | The scene of `preload` is loading, loaded or on the stack. |
-| `The scene is not preloaded.` | The scene of `cancelPreload` is not a preloaded scene. |
+| `The scene is already loaded or on the stack.` | The scene of `preloadAsync` is loading, loaded or on the stack. |
 | `An owner must be a table or a userdata, not <type>.` | The owner of `listen` or `spawn` is another type. |
 | `bad argument #2 to 'listen' (signal or event name expected, got <type>)` | The source of `listen` is neither a signal nor a string. |
 | `bad argument #2 to 'spawn' (function expected, got <type>)` | The function of `spawn` is not a function. |
@@ -954,7 +945,7 @@ These messages come from the functions and methods of the module.
 | `This "haylen.SceneLoad" was already released.` | The code used a load context after its scene entered or unloaded. |
 | `The type "haylen.SceneLoad" has no member "<name>".` | The code read a member that a load context does not have. |
 
-These messages stop the app when a change starts, and the promise of the change rejects with them.
+These messages stop the app when a change starts.
 
 | Message | Cause |
 | --- | --- |

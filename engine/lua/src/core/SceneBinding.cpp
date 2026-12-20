@@ -23,7 +23,6 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Promise.hpp"
-#include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -121,57 +120,7 @@ haylen::core::SceneManager::Options SceneBinding::readOptions(lua_State* L, int 
     }
 
     lua_pop(L, 1);
-
-    // The error handler receives the message of the failure, as Lua errors carry it.
-    if (lua_getfield(L, index, "onError") != LUA_TNIL) {
-        lua::Table::requireType(L, "onError", LUA_TFUNCTION);
-        auto handler = std::make_shared<lua::Reference>(L, -1);
-        // clang-format off
-        options.onError = [handler](const haylen::core::AppError& error) {
-            lua_State* main = handler->getState();
-            handler->push(main);
-            lua_pushstring(main, error.what());
-            lua::Runtime::protectedCall(main, 1, 0);
-        };
-        // clang-format on
-    }
-
-    lua_pop(L, 1);
     return options;
-}
-
-haylen::core::SceneManager::Completion SceneBinding::pushCompletion(lua_State* L, int options) {
-    const lua::Promise promise(lua::Runtime::getEngine(L));
-    std::shared_ptr<lua::Reference> callback;
-    if (options != 0) {
-        if (lua_getfield(L, options, "onComplete") != LUA_TNIL) {
-            lua::Table::requireType(L, "onComplete", LUA_TFUNCTION);
-            callback = std::make_shared<lua::Reference>(L, -1);
-        }
-
-        lua_pop(L, 1);
-    }
-
-    promise.push(L);
-
-    // The promise resolves with `true` once the change is done and with `false` once it was dropped, and a failed load rejects it with the error, which the scenes report themselves through the event of the failed load, the error handler of a change or the log.
-    // clang-format off
-    return [promise, callback](const haylen::core::SceneManager::Result& result) {
-        const bool completed = result.outcome == haylen::scenes::Outcome::Completed;
-        if (result.error) {
-            promise.rejectHandled(result.error->what());
-        } else {
-            promise.resolveWith([completed](lua_State* state) { lua_pushboolean(state, completed ? 1 : 0); });
-        }
-
-        if (callback) {
-            lua_State* main = callback->getState();
-            callback->push(main);
-            lua_pushboolean(main, completed ? 1 : 0);
-            lua::Runtime::protectedCall(main, 1, 0);
-        }
-    };
-    // clang-format on
 }
 
 // Pushes the table of a Lua scene, or `false` for a scene pushed from C++, so positions in lists stay aligned.
@@ -207,72 +156,80 @@ int SceneBinding::checkOptions(lua_State* L, int index, std::span<const std::str
     return index;
 }
 
-// Reads the change of a push or a replace, with the scene at index 1 and its options at index 2, and pushes the promise of the change.
+// Reads the change of a push or a replace, with the scene at index 1 and its options at index 2.
 haylen::core::SceneManager::Options SceneBinding::readChange(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     (void)lua::core::ScriptedScene::readProcessMode(L, 1);
     const int options = checkOptions(L, 2, kChangeFields);
-    haylen::core::SceneManager::Options change = readOptions(L, options);
-    change.completion = pushCompletion(L, options);
-    return change;
+    return readOptions(L, options);
 }
 
+// Asks for a change with `push(scene, options)`, which returns nothing, since the events of the scenes tell how the change goes.
 int SceneBinding::push(lua_State* L) {
     haylen::core::SceneManager::Options change = readChange(L);
     lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().push(lua::core::ScriptedScene::get(L, 1), std::move(change));
-    return 1;
+    return 0;
 }
 
 int SceneBinding::replace(lua_State* L) {
     haylen::core::SceneManager::Options change = readChange(L);
     lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().replace(lua::core::ScriptedScene::get(L, 1), std::move(change));
-    return 1;
+    return 0;
 }
 
 int SceneBinding::pop(lua_State* L) {
     const int options = checkOptions(L, 1, kTransitionFields);
-    haylen::core::SceneManager::Transition transition = readTransition(L, options);
-    haylen::core::SceneManager::Completion completion = pushCompletion(L, options);
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().pop(std::move(transition), std::move(completion));
-    return 1;
+    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().pop(readTransition(L, options));
+    return 0;
 }
 
 int SceneBinding::popTo(lua_State* L) {
     const auto level = lua::Stack::read<std::size_t>(L, 1);
     const int options = checkOptions(L, 2, kTransitionFields);
-    haylen::core::SceneManager::Transition transition = readTransition(L, options);
-    haylen::core::SceneManager::Completion completion = pushCompletion(L, options);
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().popTo(level, std::move(transition), std::move(completion));
-    return 1;
+    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().popTo(level, readTransition(L, options));
+    return 0;
 }
 
 int SceneBinding::popToRoot(lua_State* L) {
     const int options = checkOptions(L, 1, kTransitionFields);
-    haylen::core::SceneManager::Transition transition = readTransition(L, options);
-    haylen::core::SceneManager::Completion completion = pushCompletion(L, options);
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().popToRoot(std::move(transition), std::move(completion));
-    return 1;
+    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().popToRoot(readTransition(L, options));
+    return 0;
 }
 
-// Starts loading a scene with `preload(scene, parameters)` and returns a promise that resolves with `true` once it loaded, or with `false` when the preload was cancelled.
-int SceneBinding::preload(lua_State* L) {
+// Starts loading a scene with `preloadAsync(scene, parameters, {owner, cancel})` and returns a promise that resolves with `true` once it loaded. A preload that the owner, the cancellation or `scene.clear` ends first unloads the scene and rejects with the code `cancelled`, and a failed load rejects with its error, which the event of the failed load reports too, so neither stops the app.
+int SceneBinding::preloadAsync(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     (void)lua::core::ScriptedScene::readProcessMode(L, 1);
     haylen::core::Variant parameters = lua::VariantConverter::read(L, 2);
-    haylen::core::SceneManager::Completion completion = pushCompletion(L, 0);
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().preload(lua::core::ScriptedScene::get(L, 1), std::move(parameters), std::move(completion));
+    const int options = checkOptions(L, 3, lua::Promise::kTieOptions);
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::get(L, 1);
+    const lua::Promise promise(engine);
+    const lua::Promise::Failure dropped{.code = "cancelled", .message = "The call \"scene.preloadAsync\" was cancelled."};
+    // clang-format off
+    engine.getService<haylen::core::SceneManager>().preload(scene, std::move(parameters), [promise, dropped](const haylen::core::SceneManager::Result& result) {
+        if (result.error) {
+            promise.rejectHandled(result.error->what());
+            return;
+        }
+
+        if (result.outcome != haylen::scenes::Outcome::Completed) {
+            promise.rejectHandled(dropped);
+            return;
+        }
+
+        promise.resolveWith([](lua_State* state) { lua_pushboolean(state, 1); });
+    });
+    promise.tie(L, options, "scene.preloadAsync", [&engine, held = std::weak_ptr<lua::core::ScriptedScene>(scene)] {
+        const std::shared_ptr<lua::core::ScriptedScene> preloaded = held.lock();
+        haylen::core::SceneManager& scenes = engine.getService<haylen::core::SceneManager>();
+        if (preloaded && scenes.isPreloaded(*preloaded)) {
+            scenes.cancelPreload(*preloaded);
+        }
+    });
+    // clang-format on
+    promise.push(L);
     return 1;
-}
-
-int SceneBinding::cancelPreload(lua_State* L) {
-    luaL_checktype(L, 1, LUA_TTABLE);
-    const std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::find(L, 1);
-    if (!scene) {
-        throw std::invalid_argument("The scene is not preloaded.");
-    }
-
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().cancelPreload(*scene);
-    return 0;
 }
 
 int SceneBinding::clear(lua_State* L) {
@@ -437,7 +394,7 @@ int SceneBinding::loadParameters(lua_State* L) {
 
 int SceneBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preloadAsync", &lua::Binding::native<&preload>}, {"cancelPreload", &lua::Binding::native<&cancelPreload>}, {"clear", &lua::Binding::native<&clear>}, {"size", &size}, {"top", &top}, {"at", &lua::Binding::native<&at>}, {"list", &list}, {"transitioning", &transitioning}, {"loadingViewOpacity", &loadingViewOpacity}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"listen", &lua::Binding::native<&listen>}, {"spawn", &lua::Binding::native<&spawn>}, {nullptr, nullptr},
+        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preloadAsync", &lua::Binding::native<&preloadAsync>}, {"clear", &lua::Binding::native<&clear>}, {"size", &size}, {"top", &top}, {"at", &lua::Binding::native<&at>}, {"list", &list}, {"transitioning", &transitioning}, {"loadingViewOpacity", &loadingViewOpacity}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"listen", &lua::Binding::native<&listen>}, {"spawn", &lua::Binding::native<&spawn>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
 

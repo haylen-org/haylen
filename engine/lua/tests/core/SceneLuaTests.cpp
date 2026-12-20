@@ -22,12 +22,12 @@
 
 namespace haylen::lua::core {
 
-TEST(SceneLuaTest, ManagesTheStackWithPromisesAndHooks) {
+TEST(SceneLuaTest, ManagesTheStackWithCommandsHooksAndEvents) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
         scene = require('haylen.scene')
-        async = require('async')
+        events = require('haylen.events')
         log = {}
         local function make(name)
             return {
@@ -40,34 +40,32 @@ TEST(SceneLuaTest, ManagesTheStackWithPromisesAndHooks) {
         end
         root, a, b = make('root'), make('a'), make('b')
         results = {}
+        events.on('sceneEnterTransitionFinished', function(event) results[#results + 1] = event.scene.name end)
         scene.push(root)
         scene.push(a)
-        async.spawn(function()
-            local done = scene.push(b, {duration = 0.4, ease = 'quadInOut', blockInput = false, onComplete = function(done) results[#results + 1] = 'callback ' .. tostring(done) end}):await()
-            results[#results + 1] = tostring(done)
-        end)
+        returned = select('#', scene.push(b, {duration = 0.4, ease = 'quadInOut', blockInput = false}))
     )");
     // clang-format on
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return scene.size() .. ' ' .. tostring(scene.transitioning())"), "2 true");
+    EXPECT_EQ(fixture.lua("return scene.size() .. ' ' .. tostring(scene.transitioning()) .. ' ' .. returned"), "2 true 0");
     fixture.frames(10, 0.05);
-    EXPECT_EQ(fixture.lua("return scene.size() .. ' ' .. table.concat(results, ', ')"), "3 callback true, true");
+    EXPECT_EQ(fixture.lua("return scene.size() .. ' ' .. table.concat(results, ', ')"), "3 root, a, b");
     EXPECT_EQ(fixture.lua("return scene.at(1).name .. scene.at(3).name .. tostring(scene.at(4)) .. tostring(scene.at(0)) .. #scene.list() .. scene.list()[2].name"), "rootbnilnil3a");
 
-    fixture.runLua("log = {} scene.popToRoot({onComplete = function(done) log[#log + 1] = 'root ' .. tostring(done) end})");
+    fixture.runLua("log = {} scene.popToRoot()");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return table.concat(log, ', ') .. ' | ' .. scene.size()"), "b started, b exit, a exit, root finished, root true | 1");
+    EXPECT_EQ(fixture.lua("return table.concat(log, ', ') .. ' | ' .. scene.size()"), "b started, b exit, a exit, root finished | 1");
     fixture.runLua("scene.push(a) scene.push(b)");
     fixture.frames(1);
-    fixture.runLua("log = {} scene.popTo(2, {onComplete = function(done) log[#log + 1] = 'popped ' .. tostring(done) end})");
+    fixture.runLua("log = {} scene.popTo(2)");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return table.concat(log, ', ') .. ' | ' .. scene.top().name"), "b started, b exit, a finished, popped true | a");
+    EXPECT_EQ(fixture.lua("return table.concat(log, ', ') .. ' | ' .. scene.top().name"), "b started, b exit, a finished | a");
 
-    fixture.runLua("dropped = nil async.spawn(function() dropped = scene.replace(b, {duration = 1}):await() end) scene.clear()");
+    fixture.runLua("scene.replace(b, {duration = 1}) scene.clear()");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return tostring(dropped) .. ' ' .. scene.size()"), "false 0");
-    EXPECT_NE(fixture.lua("scene.push({}, {duration = 1, onComplete = 3})").find("The option \"onComplete\" of \"push\" is invalid: function expected, got number."), std::string::npos);
-    EXPECT_NE(fixture.lua("scene.push({}, {onError = true})").find("The option \"onError\" of \"push\" is invalid: function expected, got boolean."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return scene.size()"), "0");
+    EXPECT_NE(fixture.lua("scene.push({}, {duration = 1, onComplete = function() end})").find("Unknown option \"onComplete\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("scene.pop({onError = function() end})").find("Unknown option \"onError\"."), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loading = 'view'})").find("The option \"loading\" of \"push\" is invalid: table expected, got string."), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {fade = 1})").find("Unknown option \"fade\""), std::string::npos);
 }
@@ -151,7 +149,7 @@ TEST(SceneLuaTest, PlaysBuiltInEffectsWithBothScenesAlive) {
     )");
     // clang-format on
     fixture.frames(1);
-    fixture.runLua("log = {} done = nil scene.replace(game, {effect = 'slideIn', direction = 'up', duration = 0.5, ease = 'quadOut', onComplete = function(completed) done = completed end})");
+    fixture.runLua("log = {} done = nil require('haylen.events').on('sceneEnterTransitionFinished', function() done = true end, {once = true}) scene.replace(game, {effect = 'slideIn', direction = 'up', duration = 0.5, ease = 'quadOut'})");
     fixture.frames(1, 0.25);
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "game enter, menu render, game render");
     fixture.frames(1, 0.25);
@@ -216,7 +214,7 @@ TEST(SceneLuaTest, LoadsScenesInCoroutinesBehindALoadingView) {
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(scene.state(level)) .. ' ' .. scene.state(menu)"), "nil active");
-    fixture.runLua("async.spawn(function() done = scene.replace(level, {duration = 0.2, loading = view, parameters = {name = 'forest'}}):await() end)");
+    fixture.runLua("done = nil events.on('sceneEnterTransitionFinished', function() done = true end, {once = true}) scene.replace(level, {duration = 0.2, loading = view, parameters = {name = 'forest'}})");
     fixture.frames(2, 0.05);
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ') .. ' | ' .. scene.state(level) .. ' ' .. scene.state(menu)"), "load forest, view enter | loading unloaded");
     fixture.frames(1);
@@ -252,7 +250,7 @@ TEST(SceneLuaTest, LoadsThatPreloadNothingOrABrokenGroup) {
     fixture.frames(1);
 
     // A list without groups resolves at once, and a group that fails rejects its promise and fails the load.
-    fixture.runLua("scene.push(level, {onError = function(message) log[#log + 1] = message end})");
+    fixture.runLua("require('haylen.events').on('sceneLoadFailed', function(failure) log[#log + 1] = failure.error return true end) scene.push(level)");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #log") == "2"; }));
     EXPECT_EQ(fixture.lua("return log[1]"), "nothing true");
     EXPECT_TRUE(fixture.lua("return log[2]").starts_with("The asset group \"broken\" could not load missing.png")) << fixture.lua("return log[2]");
@@ -288,19 +286,18 @@ TEST(SceneLuaTest, LoadsThatReturnPromisesOrFailRouteTheChange) {
     // clang-format on
     fixture.frames(1);
 
-    // A failed push rejects its promise and keeps the menu.
-    fixture.runLua("async.spawn(function() local ok, err = scene.push(failing, {duration = 0.2, onComplete = function(done) log[#log + 1] = 'complete ' .. tostring(done) end}):await() result = tostring(ok) .. ' ' .. err end)");
-    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(result ~= nil and not scene.transitioning())") == "true"; }));
-    EXPECT_NE(fixture.lua("return result").find("nil test:"), std::string::npos);
-    EXPECT_NE(fixture.lua("return result").find("the map is missing"), std::string::npos);
-    EXPECT_EQ(fixture.lua("return table.concat(log, ', ') .. ' | ' .. scene.top().name .. ' ' .. scene.state(failing)"), "failing failed, complete false | menu unloaded");
+    // A failed push tells its event and the log, and keeps the menu.
+    fixture.runLua("scene.push(failing, {duration = 0.2})");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(#log > 0 and not scene.transitioning())") == "true"; }));
+    EXPECT_EQ(fixture.lua("return table.concat(log, ', ') .. ' | ' .. scene.top().name .. ' ' .. scene.state(failing)"), "failing failed | menu unloaded");
 
     // A load that returns a promise finishes with it.
     fixture.runLua("scene.push(promising)");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return scene.top().name") == "promising"; }));
 
-    // An error handler takes a failure after the replaced scene left and routes to another scene.
-    fixture.runLua("scene.replace(rejecting, {duration = 0.2, onError = function(message) routed = message scene.replace(fallback) end})");
+    // A listener that consumes the event of the failure takes it after the replaced scene left and routes to another scene, so the error screen never shows it.
+    fixture.runLua("events.on('sceneLoadFailed', function(failure) routed = failure.error scene.replace(fallback) return true end, {once = true, priority = 1})");
+    fixture.runLua("scene.replace(rejecting, {duration = 0.2})");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(scene.top() == fallback and not scene.transitioning())") == "true"; }));
     EXPECT_EQ(fixture.lua("return routed"), "rejected load");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -578,20 +575,31 @@ TEST(SceneLuaTest, TakesTheParametersOfAChangeAsValues) {
     EXPECT_NE(fixture.lua("scene.push({}, {parameters = {print}})").find("not a function"), std::string::npos);
 }
 
-TEST(SceneLuaTest, PreloadsAndCancelsPreloads) {
+TEST(SceneLuaTest, PreloadsAndGivesUpPreloads) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
+        haylen = require('haylen')
         scene = require('haylen.scene')
         async = require('async')
         level = {
             load = function(self, context) self.loadedWith = context.parameters async.sleep(5):await() end,
             enter = function(self, parameters) self.enteredWith = parameters end,
         }
-        spare = {load = function()
-            local guard <close> = setmetatable({}, {__close = function() spareClosed = true end})
-            async.sleep(1000):await()
-        end}
+        local function spare(name)
+            return {name = name, load = function()
+                local guard <close> = setmetatable({}, {__close = function() closed[name] = true end})
+                async.sleep(1000):await()
+            end}
+        end
+        closed, givenUp = {}, {}
+        function giveUp(name, preload)
+            async.spawn(function()
+                local _, message, failure = preload:await()
+                givenUp[#givenUp + 1] = name .. ' ' .. message .. ' ' .. failure.code
+            end)
+        end
+        byCancel, byOwner, byClear = spare('cancel'), spare('owner'), spare('clear')
         async.spawn(function() result = scene.preloadAsync(level, 'hard'):await() end)
     )");
     // clang-format on
@@ -602,13 +610,27 @@ TEST(SceneLuaTest, PreloadsAndCancelsPreloads) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return scene.state(level) .. ' ' .. level.enteredWith"), "active hard");
 
-    fixture.runLua("async.spawn(function() cancelled = scene.preloadAsync(spare):await() end)");
+    // A cancellation, an owner that ends and a clear of the stack give a preload up and unload its scene.
+    // clang-format off
+    fixture.runLua(R"(
+        cancellation, owner = haylen.newCancellation(), {}
+        giveUp('cancel', scene.preloadAsync(byCancel, nil, {cancel = cancellation}))
+        giveUp('owner', scene.preloadAsync(byOwner, nil, {owner = owner}))
+    )");
+    // clang-format on
     fixture.frames(1);
-    fixture.runLua("scene.cancelPreload(spare)");
+    fixture.runLua("cancellation:cancel() owner = nil collectgarbage()");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #givenUp") == "2"; }));
+    fixture.runLua("giveUp('clear', scene.preloadAsync(byClear))");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return tostring(cancelled) .. ' ' .. scene.state(spare) .. ' ' .. tostring(spareClosed) .. ' ' .. tostring(scene.state({}))"), "false unloaded true nil");
-    EXPECT_NE(fixture.lua("scene.cancelPreload(spare)").find("The scene is not preloaded."), std::string::npos);
+    fixture.runLua("scene.clear()");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #givenUp") == "3"; }));
+    EXPECT_EQ(fixture.lua("table.sort(givenUp) return table.concat(givenUp, ' | ')"), "cancel The call \"scene.preloadAsync\" was cancelled. cancelled | clear The call \"scene.preloadAsync\" was cancelled. cancelled | owner The call \"scene.preloadAsync\" was cancelled. cancelled");
+    EXPECT_EQ(fixture.lua("return scene.state(byCancel) .. ' ' .. scene.state(byOwner) .. ' ' .. scene.state(byClear) .. ' ' .. tostring(closed.cancel and closed.owner and closed.clear)"), "unloaded unloaded unloaded true");
+    EXPECT_EQ(fixture.lua("return tostring(scene.state({})) .. ' ' .. tostring(scene.cancelPreload)"), "nil nil");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_NE(fixture.lua("scene.preloadAsync(level)").find("already loaded or on the stack"), std::string::npos);
+    EXPECT_NE(fixture.lua("scene.preloadAsync({}, nil, {parameters = 1})").find("Unknown option \"parameters\""), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loading = 3})").find("error: "), std::string::npos);
     EXPECT_NE(fixture.lua("scene.pop({parameters = 1})").find("Unknown option \"parameters\""), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loadingDelay = -1})").find("cannot be negative"), std::string::npos);

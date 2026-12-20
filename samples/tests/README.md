@@ -437,7 +437,7 @@ The scene stack with every transition effect, custom effects, loading with progr
 | --- | --- | --- | --- |
 | `SCN-001` | Transition gallery | Every built-in effect, with pickers for the direction, the easing, the duration and the color. |  |
 | `SCN-002` | Custom effect | A transition effect written in Lua that draws both scenes itself. |  |
-| `SCN-003` | Loading and errors | A fade as the loading screen, a custom loading view with progress, preloading and a failing load routed by "onError". |  |
+| `SCN-003` | Loading and errors | A fade as the loading screen, a custom loading view with progress, preloading and a failing load routed by a listener of "sceneLoadFailed". |  |
 | `SCN-004` | Stack and hooks | Push, pop, replace and "popTo" with the stack and every scene hook, from "load" to "unload", shown on screen. |  |
 | `SCN-005` | Transparent overlays | Overlay scenes that let the scenes below keep rendering while only the top one updates. |  |
 | `SCN-006` | Pause and process modes | A paused world under a working pause menu, with "pausable", "whenPaused" and "always" timers and tweens. |  |
