@@ -18,7 +18,7 @@ class ElfFile:
     """An ELF file, such as the executable of a Linux app, its debug file or a library of an Android app, read with pyelftools: the sections that only an unstripped file holds, the symbols that its dynamic symbol table defines, which the dynamic linker and the `System.loadLibrary` of Java find, the libraries that its dynamic section needs, and the function of the engine that the verification resolves through its symbol table and the DWARF line program of the unit that covers it, as crash reporting tools of Python read them. The file is hostile input, so a damaged one fails with its origin instead of giving a wrong answer.
 
     ```python
-    library = ElfFile(apk.read("lib/arm64-v8a/libhaylen.so"), '"lib/arm64-v8a/libhaylen.so" of the APK')
+    library = ElfFile(apk.read("lib/arm64-v8a/libhaylen-app.so"), '"lib/arm64-v8a/libhaylen-app.so" of the APK')
     needed = library.needed_libraries()
     ```
     """

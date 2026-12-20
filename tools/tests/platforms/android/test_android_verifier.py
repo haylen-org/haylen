@@ -10,6 +10,9 @@ from tests.support.native_binaries import NativeBinaries
 
 
 class AndroidVerifierTest:
+    # The libraries that the library of an app of the fixture needs: the system libraries of the fixture SDK and the C library of the toolchain.
+    NEEDED = ("libandroid.so", "liblog.so", "libc.so")
+
     @staticmethod
     def product(fixture: AndroidFixture, app, entries: list[str], libraries: Mapping[str, bytes] | None = None, abis: tuple[str, ...] = ("arm64-v8a", "x86_64")) -> BuildProduct:
         """A built product whose APK holds the entries, each a library that defines the natives of the fixture unless `libraries` gives its bytes."""
@@ -17,7 +20,7 @@ class AndroidVerifierTest:
         apk = fixture.tooling.folder / f"app-{len(entries)}-{len(libraries or {})}.apk"
         with zipfile.ZipFile(apk, "w") as archive:
             for entry in entries:
-                archive.writestr(entry, (libraries or {}).get(entry, NativeBinaries.elf(AndroidFixture.NATIVES)))
+                archive.writestr(entry, (libraries or {}).get(entry, NativeBinaries.elf(AndroidFixture.NATIVES, libraries=AndroidVerifierTest.NEEDED)))
         components = tuple(ProductComponent(target=project.target, path=apk, kind="abi") for project in prepared.product.projects)
         return BuildProduct(prepared=prepared, path=apk, kind="apk", components=components, auxiliary=())
 
@@ -91,13 +94,17 @@ class AndroidVerifierTest:
         abis = ("arm64-v8a", "armeabi-v7a")
         entries = [f"lib/{abi}/libhaylen-app.so" for abi in abis]
 
-        whole = {"lib/armeabi-v7a/libhaylen-app.so": NativeBinaries.elf(AndroidFixture.NATIVES, wide=False)}
+        whole = {"lib/armeabi-v7a/libhaylen-app.so": NativeBinaries.elf(AndroidFixture.NATIVES, wide=False, libraries=AndroidVerifierTest.NEEDED)}
         assert AndroidVerifierTest.outcomes(verifier.verify(AndroidVerifierTest.product(fixture, app, entries, whole, abis)))["natives"] == [
             ("passed", 'The library "libhaylen-app.so" defines the JNI functions of every native method of the engine for "arm64-v8a", "armeabi-v7a".')
         ]
 
         # The library of the release that dropped the JNI functions of the runtime still needed them and defined only the entry of GameActivity.
-        dropped = {"lib/armeabi-v7a/libhaylen-app.so": NativeBinaries.elf(["Java_com_google_androidgamesdk_GameActivity_initializeNativeCode"], needed=AndroidFixture.NATIVES, wide=False)}
+        dropped = {
+            "lib/armeabi-v7a/libhaylen-app.so": NativeBinaries.elf(
+                ["Java_com_google_androidgamesdk_GameActivity_initializeNativeCode"], needed=AndroidFixture.NATIVES, wide=False, libraries=AndroidVerifierTest.NEEDED
+            )
+        }
         report = verifier.verify(AndroidVerifierTest.product(fixture, app, entries, dropped, abis))
         assert not report.passed
         assert AndroidVerifierTest.outcomes(report)["natives"] == [
@@ -106,3 +113,35 @@ class AndroidVerifierTest:
                 'The library "lib/armeabi-v7a/libhaylen-app.so" lacks the JNI functions of 2 native methods of the engine, such as "JNI_OnLoad", "dev.haylen.HaylenActivity.nativeTelevision", so the app crashes as soon as Java calls one. Build the app again, and the engine SDK with "haylen sdk build --target android" when the library still lacks them.',
             )
         ]
+
+    def test_the_library_of_a_lua_app_needs_exactly_the_system_libraries_that_the_engine_lists(self, tmp_path, monkeypatch):
+        fixture = AndroidFixture(tmp_path)
+        monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: {"activity": {"dev.haylen.HaylenActivity"}})
+        app = fixture.app({})
+        verifier = AndroidVerifier(fixture.context)
+        entry = "lib/arm64-v8a/libhaylen-app.so"
+
+        listed = AndroidVerifierTest.product(fixture, app, [entry], abis=("arm64-v8a",))
+        assert AndroidVerifierTest.outcomes(verifier.verify(listed))["systemLibraries"] == [("passed", 'The library "libhaylen-app.so" needs the system libraries that the engine lists for Android.')]
+
+        unused = AndroidVerifierTest.product(fixture, app, [entry], {entry: NativeBinaries.elf(AndroidFixture.NATIVES, libraries=("libandroid.so", "libc.so"))}, ("arm64-v8a",))
+        [(outcome, detail)] = AndroidVerifierTest.outcomes(verifier.verify(unused))["systemLibraries"]
+        assert outcome == "failed"
+        assert detail.startswith('The engine links "liblog.so" on Android, while "lib/arm64-v8a/libhaylen-app.so" of `')
+
+        unlisted = AndroidVerifierTest.product(
+            fixture, app, [entry, entry.replace("arm64-v8a", "x")], {entry: NativeBinaries.elf(AndroidFixture.NATIVES, libraries=(*AndroidVerifierTest.NEEDED, "libmediandk.so"))}, ("arm64-v8a",)
+        )
+        [(outcome, detail)] = AndroidVerifierTest.outcomes(verifier.verify(unlisted))["systemLibraries"]
+        assert outcome == "failed"
+        assert 'of "arm64-v8a" needs "libmediandk.so", which "HAYLEN_ANDROID_LIBRARIES"' in detail
+
+    def test_the_library_of_a_cpp_app_may_need_system_libraries_of_its_own_code(self, tmp_path, monkeypatch):
+        fixture = AndroidFixture(tmp_path)
+        monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: {"activity": {"dev.haylen.HaylenActivity"}})
+        entry = "lib/arm64-v8a/libhaylen-app.so"
+        app = fixture.app({"kind": "cpp", "cpp": {"sources": ["src"]}})
+        (app / "src").mkdir()
+        (app / "src" / "App.cpp").write_text("", encoding="utf-8")
+        product = AndroidVerifierTest.product(fixture, app, [entry], {entry: NativeBinaries.elf(AndroidFixture.NATIVES, libraries=(*AndroidVerifierTest.NEEDED, "libcamera2ndk.so"))}, ("arm64-v8a",))
+        assert AndroidVerifierTest.outcomes(AndroidVerifier(fixture.context).verify(product))["systemLibraries"][0][0] == "passed"

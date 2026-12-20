@@ -1,3 +1,4 @@
+import json
 from functools import partial
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from haylen.content.release_package import ReleasePackage
 from haylen.content.release_tool import ReleaseTool
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.app_kind import AppKind
 from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
 from haylen.model.plugin_part import PluginPart
@@ -18,6 +20,7 @@ from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.android.android_apk import AndroidApk
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
+from haylen.platforms.android.android_library_check import AndroidLibraryCheck
 from haylen.platforms.android.android_manifest_file import AndroidManifestFile
 from haylen.platforms.android.android_module_manifest import AndroidModuleManifest
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
@@ -27,7 +30,7 @@ from haylen.toolchains.android_sdk import AndroidSdk
 
 
 class AndroidVerifier:
-    """Checks a built Android app against what the engine and every plugin need: the library that the activity loads and the native libraries for every ABI of the product, the JNI functions of every native method of the classes of the engine in the library that the activity loads, the merged manifest with the activity of the engine, the provider of plugins and what every plugin module declares, and in a release the protected release that the APK holds, its shards stored uncompressed and the asset packs of the bundle."""
+    """Checks a built Android app against what the engine and every plugin need: the library that the activity loads and the native libraries for every ABI of the product, the JNI functions of every native method of the classes of the engine in the library that the activity loads, the system libraries that it needs, the merged manifest with the activity of the engine, the provider of plugins and what every plugin module declares, and in a release the protected release that the APK holds, its shards stored uncompressed and the asset packs of the bundle."""
 
     SOURCE = "android"
     # The JNI entry that loads the runtime, which registers the natives of the data views of Varn.
@@ -43,7 +46,7 @@ class AndroidVerifier:
         resolved = product.prepared.product
         apk = AndroidApk(product.path)
         entries = apk.entries()
-        checks = [*self.libraries(product, entries), *self.natives(product, apk, entries), *self.manifest(product, apk)]
+        checks = [*self.libraries(product, entries), *self.natives(product, apk, entries), *self.system_libraries(product, apk, entries), *self.manifest(product, apk)]
         if resolved.configuration is Configuration.RELEASE:
             checks += self.release(product, apk, entries)
             checks += self.symbols(product, apk, entries)
@@ -131,6 +134,24 @@ class AndroidVerifier:
             abis = ", ".join(f'"{project.target.abi}"' for project in resolved.projects)
             checks.append(VerificationCheck.passed("natives", f'The library "lib{library}.so" defines the JNI functions of every native method of the engine for {abis}.', AndroidVerifier.SOURCE))
         return checks
+
+    @staticmethod
+    def system_libraries(product: BuildProduct, apk: AndroidApk, entries: set[str]) -> list[VerificationCheck]:
+        """Checks for every ABI that the library of the app needs the system libraries that the engine lists for Android in its SDK, as `AndroidLibraryCheck` describes."""
+        resolved = product.prepared.product
+        library = f"lib{AndroidNativeBuild.APP_LIBRARY}.so"
+        engine_only = resolved.app.kind is AppKind.LUA
+        problems = []
+        for project in resolved.projects:
+            entry = f"lib/{project.target.abi}/{library}"
+            if entry not in entries:
+                continue
+            listed = json.loads(project.sdk.file(AndroidPlatform.LIBRARIES_FILE).read_text(encoding="utf-8"))["libraries"]
+            elf = ElfFile(apk.read(entry), f'"{entry}" of `{Repository.shown(product.path)}`')
+            problems += AndroidLibraryCheck.problems(elf, project.target.abi, listed, engine_only)
+        if problems:
+            return [VerificationCheck.failed("systemLibraries", problem, AndroidVerifier.SOURCE) for problem in problems]
+        return [VerificationCheck.passed("systemLibraries", f'The library "{library}" needs the system libraries that the engine lists for Android.', AndroidVerifier.SOURCE)]
 
     def manifest(self, product: BuildProduct, apk: AndroidApk) -> list[VerificationCheck]:
         resolved = product.prepared.product

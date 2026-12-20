@@ -596,7 +596,7 @@ haylen engine test --libraries --target android
 haylen engine test --libraries --target android --device emulator-5554
 ```
 
-It builds the player library `libhaylen.so` for the ABI of the device in `build/engine/android-library-tests-<abi>-debug`, since the instrumented tests reach its native methods. It takes the device that `--device` names or the only one connected, or else it starts an emulator of the first virtual device without a window, as [the GPU tests](#the-gpu-tests) do, and shuts it down at the end. Gradle runs the tasks `:haylen:testDebugUnitTest` and `:haylen:connectedDebugAndroidTest` on that device alone, through `ANDROID_SERIAL`. It installs the test app, runs it and uninstalls it, and writes the reports into `gradle/haylen/reports` of the tree.
+It builds the test library `haylen-android-tests` for the ABI of the device in `build/engine/android-library-tests-<abi>-debug`, a tree with `HAYLEN_BUILD_TESTS` on, and hands it to Gradle with `-PhaylenTestLibraries`, which puts it in the test app alone, since the instrumented tests reach the native methods of the runtime through it. It takes the device that `--device` names or the only one connected, or else it starts an emulator of the first virtual device without a window, as [the GPU tests](#the-gpu-tests) do, and shuts it down at the end. Gradle runs the tasks `:haylen:testDebugUnitTest` and `:haylen:connectedDebugAndroidTest` on that device alone, through `ANDROID_SERIAL`. It installs the test app, runs it and uninstalls it, and writes the reports into `gradle/haylen/reports` of the tree.
 
 ## The UI tests
 
