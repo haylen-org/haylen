@@ -4,8 +4,7 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/Frames.hpp"
-#include "haylen/core/Stages.hpp"
+#include "haylen/graphics/ExternalTextures.hpp"
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/BridgeRelay.hpp"
 
@@ -15,8 +14,6 @@ void PlatformPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.platform");
     definition.setName("Platform");
     definition.provide(*this);
-    definition.hook<&PlatformPlugin::requestFrames>(core::Stages::kPlatform);
-    definition.hook<&PlatformPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
 
 void PlatformPlugin::start(core::Engine& engine) {
@@ -24,42 +21,25 @@ void PlatformPlugin::start(core::Engine& engine) {
     platform::AccessibilityRelay::attach(engine.getAccessibility());
 }
 
+// The streams outlive the engine, so their textures let go of the GPU objects and the listeners of this engine, and keep the newest frame for the next one.
 void PlatformPlugin::stop(core::Engine& engine) {
     platform::AccessibilityRelay::detach(engine.getAccessibility());
     platform::BridgeRelay::detach(engine.getPlatform());
 
-    for (const std::shared_ptr<platform::VideoStream>& stream : videoStreams) {
-        stream->detach();
+    for (const Watched& entry : watched) {
+        entry.stream->getExternalTexture()->detach();
     }
 
-    videoStreams.clear();
-    updating.clear();
+    watched.clear();
 }
 
-void PlatformPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (isMoving()) {
-        engine.getFrames().requestFrame(getLifetime());
-    }
-}
-
-bool PlatformPlugin::isMoving() const {
-    return std::ranges::any_of(videoStreams, [](const std::shared_ptr<platform::VideoStream>& stream) { return stream->hasNewFrame(); });
-}
-
-// The listeners of a frame may start watching more streams, which wait for the next frame.
-void PlatformPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
-    updating.assign(videoStreams.begin(), videoStreams.end());
-    for (const std::shared_ptr<platform::VideoStream>& stream : updating) {
-        stream->update(engine.getGraphics());
+void PlatformPlugin::watch(core::Engine& engine, const std::shared_ptr<platform::VideoStream>& stream) {
+    if (std::ranges::find(watched, stream, &Watched::stream) != watched.end()) {
+        return;
     }
 
-    updating.clear();
-}
-
-void PlatformPlugin::watch(std::shared_ptr<platform::VideoStream> stream) {
-    if (std::ranges::find(videoStreams, stream) == videoStreams.end()) {
-        videoStreams.push_back(std::move(stream));
-    }
+    core::Connection entry = engine.getService<graphics::ExternalTextures>().add(stream->getExternalTexture(), getLifetime());
+    watched.push_back({.stream = stream, .entry = core::ScopedConnection(std::move(entry))});
 }
 
 } // namespace haylen::plugins

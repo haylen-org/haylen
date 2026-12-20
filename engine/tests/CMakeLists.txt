@@ -206,6 +206,7 @@ set(HAYLEN_TEST_SOURCES
   gpu/NullDeviceTests.cpp
   gpu/PixelConverterTests.cpp
   gpu/SurfaceTurnTests.cpp
+  graphics/ExternalTextureTests.cpp
   graphics/FrameComposerTests.cpp
   graphics/GradientTests.cpp
   graphics/GizmoInputTests.cpp

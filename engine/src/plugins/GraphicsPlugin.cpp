@@ -10,6 +10,8 @@
 #include "graphics/ShaderResource.hpp"
 #include "graphics/VectorImageResource.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/graphics/ColorLut.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -25,6 +27,9 @@ namespace haylen::plugins {
 void GraphicsPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics");
     definition.setName("Graphics");
+    definition.provide(externalTextures);
+    definition.hook<&GraphicsPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&GraphicsPlugin::uploadExternalTextures>(core::Stages::kPreUpdate);
 }
 
 void GraphicsPlugin::start(core::Engine& engine) {
@@ -35,6 +40,20 @@ void GraphicsPlugin::start(core::Engine& engine) {
     addColorLuts(assets, device);
     addShaders(assets, device);
     addVectorImages(assets);
+}
+
+void GraphicsPlugin::stop(core::Engine&) {
+    externalTextures.clear();
+}
+
+void GraphicsPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (externalTextures.hasNewFrame()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+void GraphicsPlugin::uploadExternalTextures(core::Engine& engine, const core::Plugin::StageContext&) {
+    externalTextures.update(engine.getGraphics());
 }
 
 void GraphicsPlugin::addTextures(assets::Manager& assets, graphics::Device& device) {

@@ -10,6 +10,7 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/graphics/ExternalTextures.hpp"
 #include "haylen/io/Package.hpp"
 #include "io/LentPackageReader.hpp"
 
@@ -21,7 +22,7 @@ void VideoPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.require(platform::VideoDecodersClient::kName, decodersObject, core::PluginDefinition::Need::Optional);
     definition.hook<&VideoPlugin::requestFrames>(core::Stages::kPlatform);
-    definition.hook<&VideoPlugin::beginFrame>(core::Stages::kPreUpdate);
+    definition.hook<&VideoPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.graphics"}});
 }
 
 void VideoPlugin::start(core::Engine&) {
@@ -67,7 +68,7 @@ std::shared_ptr<graphics::Video> VideoPlugin::create(core::Engine& engine, const
         throw std::invalid_argument("The video \"" + path + "\" does not exist.");
     }
 
-    auto video = std::make_shared<graphics::Video>(engine.getJobs(), engine.getGraphics(), engine.getAudio(), options);
+    auto video = std::make_shared<graphics::Video>(engine.getJobs(), engine.getGraphics(), engine.getService<graphics::ExternalTextures>(), engine.getAudio(), options);
     videos.push_back(video);
 
     // clang-format off
