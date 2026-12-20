@@ -224,7 +224,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             throw CancellationError()
         }
 
-        context.registerHandler("config") { _, reply in
+        context.registerHandler("parameters") { _, reply in
             reply(true, context.parameters)
         }
 

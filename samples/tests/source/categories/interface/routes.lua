@@ -60,7 +60,7 @@ function Messages:appear()
 end
 
 function Routes:enter()
-    local scheme = demo.config().urlScheme
+    local scheme = demo.parameters().urlScheme
     local way = Routes.ways[haylen.platform]
     self:frame{
         hint = way and 'Tap the links, or run this to open one from outside: ' .. string.format(way, scheme) or 'Tap the links to go to their routes from code.',

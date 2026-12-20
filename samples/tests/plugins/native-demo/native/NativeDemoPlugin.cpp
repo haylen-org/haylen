@@ -32,7 +32,7 @@ const std::array<std::pair<std::string_view, NativeDemoPlugin::Handler>, 20> Nat
 }};
 
 const std::array<std::pair<std::string_view, std::string_view>, 17> NativeDemoPlugin::kUnsupported{{
-    {"config", "Native libraries receive no plugin parameters, so the desktop part leaves them to the Lua API of the plugin."},
+    {"parameters", "Native libraries receive no plugin parameters, so the desktop part leaves them to the Lua API of the plugin."},
     {"showScreen", "The desktops give native libraries no view API, so the plugin cannot show a native screen over the app."},
     {"pickFile", "The desktop systems share no API for a file picker, so the desktop part of the plugin has none."},
     {"startCamera", "The desktop systems capture the camera through APIs of their own, AVFoundation, Media Foundation and V4L2, which the C++ library of the plugin leaves to the native parts of real plugins."},

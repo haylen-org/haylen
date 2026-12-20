@@ -28,7 +28,7 @@ The plugin depends on the plugin [`native-base`](../native-base/README.md), whic
 | macOS app | `apple/`, Swift | The simulations of iOS with `NSSharingServicePicker`, `NSWorkspace` and `NSAlert` sheets, with the entitlements of the hardened runtime that the camera, the microphone and the location need, AppKit views over the app, a sheet, `NSOpenPanel`, an AppKit sheet and a SwiftUI window for the screens, the streams, the prompts of the system, the notification and `dependency` as on iOS, `CFBundleURLTypes`, `application(_:open:)` and CoreGraphics with ImageIO for the image. A Mac has no virtual controller of GameController, so `showVirtualController` fails with the code `unsupported`. |
 | Android | `android/`, a Kotlin library module | `NativeDemoDevice.kt` with Camera2, `AudioRecord` and `LocationManager`, a drawn map in `NativeDemoMap.kt`, the share sheet and other apps through intents, `NativeDemoStore.kt` with the fake store, ads and sign-in as screens of the plugin in dialogs, the permissions `RECORD_AUDIO`, `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` next to the others, views of the overlay over the app, a full screen `Dialog`, an `AppCompatActivity` of its own for the confirm screen, `ActivityResultContracts.OpenDocument` through the Activity Result API, `NativeDemoAccess.kt`, which registers the screens `cameraPermission`, `microphonePermission`, `locationPermission` and `notificationsPermission` with `ActivityResultContracts.RequestMultiplePermissions` and checks the permissions again before the plugin uses them, `NativeBase` of the module of `native-base` for `dependency`, an intent filter of `HaylenLinkActivity` of `dev.haylen:haylen-links` for the URL scheme and the taps on notifications, an alarm and `NotificationManagerCompat` for the notification, `HaylenRequirements` for the permissions, a `Bitmap` and a `Canvas` for the image and the video stream, and the streams of the context. Android has no virtual controller of GameController, so `showVirtualController` fails with the code `unsupported`. |
 | Web | `web/native-demo.js`, `web/simulations.js`, `web/demo-shared.js` and `web/screen.html` | `getUserMedia` with an audio worklet for the camera and the microphone, the Geolocation API, a drawn map in the overlay, the Web Share API, links of other apps, and `<dialog>` elements for the fake store, ads and sign-in as screens of the plugin, all through `context.require` for a secure context and the API, DOM elements in the overlay, a modal `<dialog>`, a popup and a redirect to `screen.html` for the confirm screen, an `<input type="file">`, the hash of the page address, a `<canvas>` with `toBlob` for the image and the video stream, timers of the page for the tone and the bursts, the prompts of `getUserMedia`, of the Geolocation API and of `Notification.requestPermission` before it uses them, the Notification API for the notification, the class `NativeBase` imported from `haylen-plugin:native-base` for `dependency`, and `context.require` for the requirements. A page has no virtual controller of GameController, so `showVirtualController` fails with the code `unsupported`. |
-| Desktop player, Windows, Linux | `native/`, a C++ library | Threads of the system and `HaylenNativeApi`, with a PNG encoder of its own, the video and audio streams of the engine and a window of its own for the confirm screen: a sheet with AppKit on macOS, an owned window with Win32 on Windows and a transient window with Xlib on Linux. The same windows show the fake store, ads and sign-in, and the shell of the system opens other apps. The desktops place no views of native libraries over the app, so `showBanner`, `setBannerVisible`, `removeBanner`, `showScreen`, `showMap` and `pickFile` fail with the code `unsupported`, and so do the camera, the microphone, the location and `share`, whose desktop APIs differ on each system, `showVirtualController`, which only iPhones and iPads have, and `nativeConfig`, since native libraries receive no plugin parameters. The desktops open no URLs of the scheme either. |
+| Desktop player, Windows, Linux | `native/`, a C++ library | Threads of the system and `HaylenNativeApi`, with a PNG encoder of its own, the video and audio streams of the engine and a window of its own for the confirm screen: a sheet with AppKit on macOS, an owned window with Win32 on Windows and a transient window with Xlib on Linux. The same windows show the fake store, ads and sign-in, and the shell of the system opens other apps. The desktops place no views of native libraries over the app, so `showBanner`, `setBannerVisible`, `removeBanner`, `showScreen`, `showMap` and `pickFile` fail with the code `unsupported`, and so do the camera, the microphone, the location and `share`, whose desktop APIs differ on each system, `showVirtualController`, which only iPhones and iPads have, and `nativeParameters`, since native libraries receive no plugin parameters. The desktops open no URLs of the scheme either. |
 
 The Lua API loads the C++ library with `native.load('native-demo', {init = 'native_demo_haylen_init'})` when it runs on macOS, Windows or Linux and no other native part loaded, which is the case of the desktop player and of Windows and Linux apps. The macOS app of the target `macos` runs the Swift part, which loads before any Lua runs.
 
@@ -65,27 +65,27 @@ if not demo.available() then
 end
 ```
 
-### demo.config()
+### demo.parameters()
 
 Returns the parameters of the plugin, the values of `haylen.json` over the defaults of `plugin.json`. The fields `demo.id` and `demo.version` are the id and the version of the plugin.
 
 ```lua
 local demo = require('native-demo')
 
-print(demo.id, demo.version, demo.config().greeting, demo.config().tickInterval)
+print(demo.id, demo.version, demo.parameters().greeting, demo.parameters().tickInterval)
 ```
 
-### demo.nativeConfigAsync()
+### demo.nativeParametersAsync()
 
-Answers with the parameters as the native part received them from its platform, the same values as `demo.config()`.
+Answers with the parameters as the native part received them from its platform, the same values as `demo.parameters()`.
 
 ```lua
 local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local config, message = demo.nativeConfigAsync():await()
-    print(config and config.urlScheme or message)
+    local parameters, message = demo.nativeParametersAsync():await()
+    print(parameters and parameters.urlScheme or message)
 end)
 ```
 
@@ -661,7 +661,7 @@ end)
 | `native-demo.failAsync` | `{}` | Fails with `demoFailure` and `{reason, language}`. |
 | `native-demo.waitAsync` | `{token}` | Never answers. |
 | `native-demo.ticks` | `{enabled, interval}` | `{enabled, interval}` |
-| `native-demo.config` | `{}` | The parameters of the plugin. |
+| `native-demo.parameters` | `{}` | The parameters of the plugin. |
 | `native-demo.showBannerAsync` | `{anchor, reserve}` | `{anchor, reserve, visible}` |
 | `native-demo.setBannerVisibleAsync` | `{visible}` | `{anchor, reserve, visible}` |
 | `native-demo.removeBannerAsync` | `{}` | `null` |

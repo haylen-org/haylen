@@ -28,7 +28,7 @@ Urls.ways = {
 }
 
 function Urls:enter()
-    local scheme = demo.config().urlScheme
+    local scheme = demo.parameters().urlScheme
     local way = Urls.ways[haylen.platform] or {'This platform receives no links of the plugin.', ''}
     self:frame{
         hint = 'Open a link with the scheme of the plugin while the app runs, or to launch it.',

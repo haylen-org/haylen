@@ -1769,7 +1769,7 @@ The method `captureFrame` fills a frame of RGBA pixels the way a camera would, i
 
 ### Parameters
 
-The native parts read their parameters from the context, `context.parameters` on Apple platforms and the web, and `context.config()` on Android, with the defaults of `plugin.json` applied. The method `nativeConfig` answers with them. Native libraries receive no parameters, so the Lua API passes what the C++ library needs in its calls, such as the interval of `ticks`. The C++ part fails `config` with the code `unsupported`.
+The native parts read their parameters from the context, `context.parameters` on Apple platforms and the web, and `context.config()` on Android, with the defaults of `plugin.json` applied. The method `nativeParameters` answers with them. Native libraries receive no parameters, so the Lua API passes what the C++ library needs in its calls, such as the interval of `ticks`. The C++ part fails `parameters` with the code `unsupported`.
 
 ### Views over the app
 

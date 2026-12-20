@@ -90,7 +90,7 @@ class NativeDemoPlugin : HaylenPlugin() {
             reply.onCancel { context.emit("waitCancelled", JSONObject().put("token", token).put("language", LANGUAGE)) }
         }
 
-        context.register("config") { _, reply -> reply.success(context.config()) }
+        context.register("parameters") { _, reply -> reply.success(context.config()) }
 
         // Every app that loads the Lua API sends `start`. The plugin ends what an earlier app of the process left running and hands the new app the error that stopped the earlier one.
         context.register("start") { _, reply ->
