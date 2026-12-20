@@ -10,7 +10,7 @@ class CompileDefinitionPathsTest:
     # The commands that hand definitions to the compiler, read from their name to the parenthesis that closes their call, and the properties of definitions, read to the end of their line.
     COMMAND = re.compile(r"\b(?:target_compile_definitions|add_compile_definitions|add_definitions)\s*\(")
     PROPERTY = re.compile(r"\b(?:INTERFACE_)?COMPILE_DEFINITIONS\b[^\n]*")
-    # A variable that names a file, a folder or a program: the folders of CMake and of a project, and every variable whose name ends as the name of a path or of a program that `find_program` found does, such as `HAYLEN_UV` and `HAYLEN_SHADERC`, read as `${name}` or as `@name@` of a configured file, and the generator expressions that name the files and folders of targets.
+    # A variable that names a file, a folder or a program: the folders of CMake and of a project, and every variable whose name ends as the name of a path or of a program that `find_program` found does, such as `HAYLEN_SHADERC`, read as `${name}` or as `@name@` of a configured file, and the generator expressions that name the files and folders of targets.
     PATH_VARIABLE = re.compile(r"(?:\$\{|@)(\w*(?:DIR|DIRECTORY|ROOT|PATH|PREFIX|FOLDER|FILE|EXECUTABLE|PROGRAM|COMPILER|COMMAND|SHADERC|_UV)|CMAKE_\w+_DIR)(?:\}|@)", re.IGNORECASE)
     TARGET_PATH = re.compile(r"\$<TARGET_(?:FILE|LINKER_FILE|SONAME_FILE|PDB_FILE|BUNDLE_DIR|BUNDLE_CONTENT_DIR|FILE_DIR|LINKER_FILE_DIR|SONAME_FILE_DIR|PDB_FILE_DIR)\b")
 

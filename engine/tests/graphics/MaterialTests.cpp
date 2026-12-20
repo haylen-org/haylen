@@ -181,7 +181,7 @@ TEST_F(MaterialTest, DrawsEveryKindOfDrawAndPostProcessesCanvases) {
 }
 
 TEST_F(MaterialTest, DrawsWithAShaderThatNeverSamplesItsTexture) {
-    const std::vector<std::uint8_t> bytes = test::MaterialShaders::compile("glow", test::MaterialShaders::kGlowSource);
+    const std::vector<std::uint8_t> bytes = test::MaterialShaders::read("glow");
     test::EngineFixture fixture({{"content/shaders/glow.shader", std::string(bytes.begin(), bytes.end())}});
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics2d::Material material(fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/glow.shader"));
@@ -209,7 +209,7 @@ TEST_F(MaterialTest, DrawsWithAShaderThatNeverSamplesItsTexture) {
 
 // A texture of a material of the sample type depth takes the depth texture of a render target and no texture of colors, and a texture of colors takes no depth texture.
 TEST_F(MaterialTest, TakesDepthTexturesOnlyInTexturesOfTheSampleTypeDepth) {
-    const std::vector<std::uint8_t> bytes = test::MaterialShaders::compile("fog", test::MaterialShaders::kFogSource);
+    const std::vector<std::uint8_t> bytes = test::MaterialShaders::read("fog");
     test::EngineFixture fixture({{"content/shaders/fog.shader", std::string(bytes.begin(), bytes.end())}});
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics::RenderTarget scene = device.createRenderTarget(4, 4, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .depthTexture = true});
@@ -229,7 +229,7 @@ TEST_F(MaterialTest, TakesDepthTexturesOnlyInTexturesOfTheSampleTypeDepth) {
 
 // A material samples a texture of the kind that its shader declares, a white texture of that kind while it has none, and a draw shows flat textures alone.
 TEST_F(MaterialTest, SamplesTexturesOfTheKindThatItsShaderDeclares) {
-    const std::vector<std::uint8_t> bytes = test::MaterialShaders::compile("sky", test::MaterialShaders::kSkySource);
+    const std::vector<std::uint8_t> bytes = test::MaterialShaders::read("sky");
     test::EngineFixture fixture({{"content/shaders/sky.shader", std::string(bytes.begin(), bytes.end())}});
     graphics::Device& device = fixture.engine().getGraphics();
     graphics2d::Material material(fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/sky.shader"));
@@ -268,7 +268,7 @@ TEST_F(MaterialTest, SamplesTexturesOfTheKindThatItsShaderDeclares) {
 
 // A shader that reads the samples of a multisampled texture serves renderers that bind the samples themselves, so a material refuses it.
 TEST_F(MaterialTest, RefusesShadersThatReadTheSamplesOfMultisampledTextures) {
-    const std::vector<std::uint8_t> bytes = test::MaterialShaders::compile("samples", test::MaterialShaders::kSamplesSource);
+    const std::vector<std::uint8_t> bytes = test::MaterialShaders::read("samples");
     test::EngineFixture fixture({{"content/shaders/samples.shader", std::string(bytes.begin(), bytes.end())}});
     const graphics::Shader shader = fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/samples.shader");
     ASSERT_NE(shader.findTexture("view_samples"), nullptr);

@@ -61,7 +61,6 @@ class AndroidGpuTestsTest:
     def test_the_tests_build_alone_for_the_abi_as_the_library_of_the_test_app(self, tmp_path, monkeypatch):
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))})
         monkeypatch.setattr(ShaderCompiler, "found", {"compiler": tmp_path / "haylen-shaderc"})
-        monkeypatch.setattr(EngineTree, "uv", lambda self: tmp_path / "uv")
         tests = AndroidGpuTests(recorded.context)
         command = [str(part) for part in tests.configure_command(EngineTree(recorded.context, "android"), "x86_64", "Debug")]
         assert "-DANDROID_ABI=x86_64" in command

@@ -40,16 +40,8 @@ std::filesystem::path TestPaths::getData() {
     return get("data");
 }
 
-std::filesystem::path TestPaths::getUv() {
-    return get("uv");
-}
-
-std::filesystem::path TestPaths::getToolingRoot() {
-    return get("toolingRoot");
-}
-
-std::filesystem::path TestPaths::getShaderCompiler() {
-    return get("shaderCompiler");
+std::filesystem::path TestPaths::getTestShaders() {
+    return get("testShaders");
 }
 
 std::filesystem::path TestPaths::getDocs() {

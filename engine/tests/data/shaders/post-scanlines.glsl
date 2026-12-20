@@ -1,4 +1,4 @@
-// A post material of the tests, which the GPU tests embed and the other tests compile through `haylen app shaders`: it darkens every other row of pixels by `strength`, multiplies the image by `tint` and by its texture `pattern`, and keeps the alpha of the image.
+// A post material of the tests, which the build compiles for the GPU tests and the other tests: it darkens every other row of pixels by `strength`, multiplies the image by `tint` and by its texture `pattern`, and keeps the alpha of the image.
 @include haylen/post3d.glsl
 
 @fs scanlines_fs

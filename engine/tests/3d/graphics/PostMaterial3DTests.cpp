@@ -86,7 +86,7 @@ TEST_F(PostMaterial3DTest, RefusesAShaderThatItCannotRun) {
     graphics::Device& graphics = fixture.engine().getGraphics();
     EXPECT_THROW(PostMaterial3D(graphics, {}), std::invalid_argument);
 
-    fixture.package().setFile("content/shaders/samples.shader", test::MaterialShaders::compile("samples", test::MaterialShaders::kSamplesSource));
+    fixture.package().setFile("content/shaders/samples.shader", test::MaterialShaders::read("samples"));
     const graphics::Shader samples = fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/samples.shader");
     try {
         PostMaterial3D refused(graphics, {.shader = samples});
