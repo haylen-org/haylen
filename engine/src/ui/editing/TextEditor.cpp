@@ -425,7 +425,7 @@ void TextEditor::placeHandles(const Editing& editing, const ImGuiInputTextState*
         return;
     }
 
-    const math::Rect caret = editing.session->getCaret();
+    const math::Rect caret = editing.session->getCaretRect();
     if (!state->HasSelection()) {
         editing.session->placeHandles(id, {.start = caret, .end = caret, .moving = caret, .clip = geometry.inner}, look);
         return;

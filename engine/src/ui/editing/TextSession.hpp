@@ -99,7 +99,7 @@ class TextSession final {
     void setCaret(const math::Rect& caret) noexcept {
         caretRect = caret;
     }
-    [[nodiscard]] const math::Rect& getCaret() const noexcept {
+    [[nodiscard]] const math::Rect& getCaretRect() const noexcept {
         return caretRect;
     }
 
