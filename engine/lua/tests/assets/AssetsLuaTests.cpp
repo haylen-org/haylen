@@ -79,14 +79,18 @@ TEST_F(AssetsLuaTest, LoadsAssetsWithPromises) {
         async.spawn(function()
             local texture = assets.loadAsync('images/hero.png'):await()
             local level = assets.loadAsync('data/level.json', 'json'):await()
-            local missing, failure = assets.loadAsync('images/missing.png'):await()
-            result = texture.width .. ' ' .. #level.trees .. ' ' .. tostring(missing) .. ' ' .. tostring(failure ~= nil)
+            local missing, message, failure = assets.loadAsync('images/missing.png'):await()
+            result = texture.width .. ' ' .. #level.trees .. ' ' .. tostring(missing)
+            rejected = table.concat({failure.code, failure.data.path, tostring(message == failure.message)}, ' ')
+            reason = failure.message
             done = true
         end)
     )");
     // clang-format on
     ASSERT_TRUE(waitFor("done"));
-    EXPECT_EQ(lua("return result"), "8 3 nil true");
+    EXPECT_EQ(lua("return result"), "8 3 nil");
+    EXPECT_EQ(lua("return rejected"), "missing images/missing.png true");
+    EXPECT_NE(lua("return reason").find("images/missing.png"), std::string::npos);
 }
 
 TEST_F(AssetsLuaTest, PreloadsGroupsWithProgress) {

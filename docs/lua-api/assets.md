@@ -191,9 +191,20 @@ end
 
 ### assets.loadAsync(path, type, options)
 
-Starts loading an asset in the background and returns a promise. The `type` and `options` work as in [`assets.load`](#assetsloadpath-type-options). An asset that is not on the device yet downloads first, as [`haylen.content`](content.md) brings it, and a failed download rejects the promise with its message. Reading and decoding run on worker threads. The frame thread creates the GPU resources within the [upload budget](#assetssetuploadbudgetseconds) of each frame, so the app keeps running smoothly while large files load.
+Starts loading an asset in the background and returns a promise. The `type` and `options` work as in [`assets.load`](#assetsloadpath-type-options), and the options also take the `owner` of the load, a table or a userdata whose end cancels it, as the [owners](events.md#owners) of `haylen.events` end what they own. Without an `owner` the load takes the default owner, so in development a load that a module starts while its top level runs is cancelled when the module reloads. An asset that is not on the device yet downloads first, as [`haylen.content`](content.md) brings it, and a failed download rejects the promise with its message. Reading and decoding run on worker threads. The frame thread creates the GPU resources within the [upload budget](#assetssetuploadbudgetseconds) of each frame, so the app keeps running smoothly while large files load.
 
-Promises come from the `async` module of Varn. Call `:await()` on a promise inside a task started with `async.spawn()`. The task pauses until the asset is ready and resumes in a later frame. The method `:await()` returns the asset on success. On failure it returns `nil` and the error message instead of raising, so check the first value. A load whose promise nothing awaits or catches stops the app when it fails, as an [unobserved rejection](../core/lua.md#asynchronous-code) does. An unknown type or invalid options still raise at once, when `assets.loadAsync()` is called.
+Promises come from the `async` module of Varn. Call `:await()` on a promise inside a task started with `async.spawn()`. The task pauses until the asset is ready and resumes in a later frame. The method `:await()` returns the asset on success. On failure it returns three values instead of raising: `nil`, the error message and the failure table `{code, message, data}`, so check the first value. The `message` of the table is the same sentence, and `data.path` is the path that the call named. The `code` tells why the load failed:
+
+| Code | Reason |
+| --- | --- |
+| `missing` | The package has no file at the path. |
+| `download` | The asset did not come down to the device. |
+| `unreadable` | The file is there, but it could not be read or decoded. |
+| `creation` | The asset decoded, but its type could not build it. |
+| `typeRemoved` | The plugin that adds the type of the asset ended before the load finished. |
+| `cancelled` | The owner of the load ended before the load finished. This rejection never stops the app, even when nothing awaits it. |
+
+A load whose promise nothing awaits or catches stops the app when it fails, as an [unobserved rejection](../core/lua.md#asynchronous-code) does. An unknown type or invalid options still raise at once, when `assets.loadAsync()` is called.
 
 ```lua
 local async = require('async')
@@ -205,9 +216,9 @@ local scene = require('haylen.scene')
 scene.push({
     enter = function(self)
         async.spawn(function()
-            local background, err = assets.loadAsync('images/background.png'):await()
+            local background, message, failure = assets.loadAsync('images/background.png'):await()
             if not background then
-                log.error('The background did not load: ' .. err)
+                log.error('The background did not load (' .. failure.code .. '): ' .. message)
                 return
             end
             self.background = background

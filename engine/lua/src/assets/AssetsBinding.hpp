@@ -26,10 +26,14 @@ class AssetsBinding final {
 
   private:
     static constexpr std::array<std::string_view, 1> kPreloadOptions{"owner"};
+    static constexpr std::string_view kOwnerOption = "owner";
 
     [[nodiscard]] static haylen::assets::Manager& getAssets(lua_State* L);
     [[nodiscard]] static const lua::modules::AssetsModule& getForms(lua_State* L);
     [[nodiscard]] static haylen::core::Json readOptions(lua_State* L, int index);
+
+    // Reads the options of the type from the trailing table of a load in the background, without the options of the load itself.
+    [[nodiscard]] static haylen::core::Json readTypeOptions(lua_State* L, int index);
     [[nodiscard]] static std::string readType(lua_State* L, int typeIndex, std::string_view path);
 
     static int texture(lua_State* L);
