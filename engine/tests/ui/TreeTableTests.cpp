@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -118,6 +119,31 @@ TEST_F(TreeTableTest, RightOpensAndLeftClosesTheFocusedRow) {
     EXPECT_EQ(findLastEvent("toggle").value.at("expanded"), false);
 }
 
+TEST_F(TreeTableTest, AsksOnceForTheChildrenOfAnOpenItemThatHasThemElsewhere) {
+    auto gui = mountTree(R"({"kind": "treeTable", "id": "files", "width": 400, "height": 600, "columns": [{"key": "name", "text": "Name"}], "items": [{"id": "remote", "name": "Remote", "hasChildren": true}]})");
+    Collection& tree = gui->getCollection("files");
+    EXPECT_EQ(getRows(tree), (std::vector<std::string>{"remote"}));
+    EXPECT_EQ(std::ranges::count(getEventNames(), "files:load"), 0);
+
+    // An open item without its children shows a loading row under it and asks for them once, however many frames it waits.
+    gui->set("files", {{"expanded", core::Json::array({"remote"})}});
+    frames(5);
+    EXPECT_EQ(getRows(tree), (std::vector<std::string>{"remote", "#loading/remote"}));
+    EXPECT_EQ(findLastEvent("load").value, (core::Json{{"item", "remote"}}));
+    EXPECT_EQ(std::ranges::count(getEventNames(), "files:load"), 1);
+
+    // A press on the loading row selects nothing.
+    clearEvents();
+    click(getRow(tree, 1).getCenter());
+    frames();
+    EXPECT_EQ(std::ranges::count(getEventNames(), "files:select"), 0);
+
+    gui->set("files", {{"items", core::Json::parse(R"([{"id": "remote", "name": "Remote", "children": [{"id": "r1", "name": "One"}]}])")}});
+    frames(2);
+    EXPECT_EQ(getRows(tree), (std::vector<std::string>{"remote", "r1"}));
+    EXPECT_EQ(std::ranges::count(getEventNames(), "files:load"), 0);
+}
+
 TEST_F(TreeTableTest, TakesNoListOfItemsFromTheApp) {
     auto gui = mountTree();
     try {
@@ -164,6 +190,8 @@ TEST_F(TreeTableTest, ReportsProblemsOfTheItems) {
     EXPECT_EQ(problem(R"({"kind": "treeTable", )" + columns + R"(, "items": [{"id": "a", "#indent": 3}]})"), "The property \"items\" of a \"treeTable\" gives the item \"a\" the field \"#indent\", but fields that start with \"#\" belong to the engine.");
     EXPECT_EQ(problem(R"({"kind": "treeTable", )" + columns + R"(, "expanded": "a"})"), "The property \"expanded\" of a \"treeTable\" must be a list of item ids.");
     EXPECT_EQ(problem(R"({"kind": "treeTable", "columns": [{"key": "name", "sortable": true}]})"), "Unknown key \"sortable\" in \"treeTable.columns\".");
+    EXPECT_EQ(problem(R"({"kind": "treeTable", )" + columns + R"(, "items": [{"id": "a", "hasChildren": 1}]})"), "The property \"items\" of a \"treeTable\" gives the item \"a\" a \"hasChildren\" that is not a boolean.");
+    EXPECT_EQ(problem(R"({"kind": "treeTable", )" + columns + R"(, "items": [{"id": "#a"}]})"), "The property \"items\" of a \"treeTable\" uses the item id \"#a\", but ids that start with \"#\" belong to the engine.");
 }
 
 } // namespace haylen::ui

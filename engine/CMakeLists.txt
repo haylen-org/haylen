@@ -888,6 +888,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/choices/Toggle.cpp
   src/ui/components/collections/CellTemplate.cpp
   src/ui/components/collections/CellTypes.cpp
+  src/ui/components/collections/CollectionTree.cpp
   src/ui/components/collections/DataGrid.cpp
   src/ui/components/collections/GridCollection.cpp
   src/ui/components/collections/GridColumns.cpp

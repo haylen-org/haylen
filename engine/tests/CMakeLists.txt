@@ -361,6 +361,7 @@ set(HAYLEN_TEST_SOURCES
   ui/ChartTests.cpp
   ui/CollectionDiffTests.cpp
   ui/CollectionTests.cpp
+  ui/CollectionTreeTests.cpp
   ui/ComponentAssetTests.cpp
   ui/ConstraintsTests.cpp
   ui/DataGridTests.cpp

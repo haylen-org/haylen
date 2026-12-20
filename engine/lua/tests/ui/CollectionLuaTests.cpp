@@ -639,4 +639,26 @@ TEST_F(CollectionLuaTest, SelectsAndEditsTheCellsOfADataGrid) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// A tree table asks for the children of an open item that has them elsewhere, and shows them once the app gives them in its items.
+TEST_F(CollectionLuaTest, LoadsTheChildrenOfATreeTableWhenAnItemOpens) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        local function load(event)
+            asked = event.item
+            gui:set('list', {items = {{id = 'remote', name = 'Remote', children = {{id = 'r1', name = 'One'}}}}})
+        end
+        gui = ui.mount(ui.column{ui.treeTable{id = 'list', height = 600, onLoad = load, columns = {{key = 'name', text = 'Name'}}, items = {{id = 'remote', name = 'Remote', hasChildren = true}}}}, {placement = 'screen'})
+        list = gui:collection('list')
+    )");
+    // clang-format on
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return list.count .. ' ' .. tostring(asked)"), "1 nil");
+
+    fixture.runLua("gui:set('list', {expanded = {'remote'}})");
+    fixture.frames(4);
+    EXPECT_EQ(fixture.lua("return list.count .. ' ' .. asked .. ' ' .. list:indexOf('r1')"), "2 remote 2");
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 } // namespace haylen::lua::ui

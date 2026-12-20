@@ -24,6 +24,7 @@ void TreeTable::describe(KindBuilder<TreeTable>& builder) {
     describeBehavior(builder);
     describeColumns(builder);
     builder.event<Toggled>();
+    builder.event<LoadRequested>();
     builder.custom<&TreeTable::readItems, &TreeTable::writeItems>("items", {.invalidation = shown});
     builder.custom<&TreeTable::readExpanded, &TreeTable::writeExpanded>("expanded", {.invalidation = shown, .player = true});
 }
@@ -38,18 +39,17 @@ void TreeTable::readItems(PropertyReader& reader, std::string_view name, Invalid
         reader.fail(name, "must be a list of items");
     }
 
-    std::vector<Item> parsed;
+    std::vector<CollectionTree::Item> parsed;
     std::set<std::string, std::less<>> ids;
     for (const core::Json& entry : *value) {
         parsed.push_back(readItem(reader, name, entry, 0, ids));
     }
 
-    items = std::move(parsed);
-    rowsDirty = true;
+    tree.setItems(std::move(parsed));
 }
 
-// Every field of an item besides its id and its children is a value that a column may show, and the fields that start with `#` belong to the engine.
-TreeTable::Item TreeTable::readItem(const PropertyReader& reader, std::string_view name, const core::Json& value, std::size_t depth, std::set<std::string, std::less<>>& ids) {
+// Every field of an item besides its id, its children and whether it has children to load is a value that a column may show, and the fields and ids that start with `#` belong to the engine.
+CollectionTree::Item TreeTable::readItem(const PropertyReader& reader, std::string_view name, const core::Json& value, std::size_t depth, std::set<std::string, std::less<>>& ids) {
     if (depth >= kMaxDepth) {
         reader.fail(name, "nests items deeper than " + std::to_string(kMaxDepth) + " levels");
     }
@@ -58,13 +58,26 @@ TreeTable::Item TreeTable::readItem(const PropertyReader& reader, std::string_vi
         reader.fail(name, "must hold objects with a non-empty string id");
     }
 
-    Item item{.id = value.at("id").get<std::string>(), .values = core::Json::object(), .children = {}};
+    CollectionTree::Item item{.id = value.at("id").get<std::string>()};
+    if (item.id.starts_with('#')) {
+        reader.fail(name, "uses the item id \"" + item.id + "\", but ids that start with \"#\" belong to the engine");
+    }
+
     if (!ids.insert(item.id).second) {
         reader.fail(name, "uses the item id \"" + item.id + "\" more than once");
     }
 
     for (const auto& [key, field] : value.items()) {
         if (key == "id") {
+            continue;
+        }
+
+        if (key == "hasChildren") {
+            if (!field.is_boolean()) {
+                reader.fail(name, "gives the item \"" + item.id + "\" a \"hasChildren\" that is not a boolean");
+            }
+
+            item.loads = field.get<bool>() && !value.contains("children");
             continue;
         }
 
@@ -91,16 +104,20 @@ TreeTable::Item TreeTable::readItem(const PropertyReader& reader, std::string_vi
 }
 
 core::Json TreeTable::writeItems(std::string_view) const {
-    return writeBranch(items);
+    return writeBranch(tree.getItems());
 }
 
-core::Json TreeTable::writeBranch(const std::vector<Item>& branch) {
+core::Json TreeTable::writeBranch(const std::vector<CollectionTree::Item>& branch) {
     core::Json list = core::Json::array();
-    for (const Item& item : branch) {
+    for (const CollectionTree::Item& item : branch) {
         core::Json entry = item.values;
         entry["id"] = item.id;
         if (!item.children.empty()) {
             entry["children"] = writeBranch(item.children);
+        }
+
+        if (item.loads) {
+            entry["hasChildren"] = true;
         }
 
         list.push_back(std::move(entry));
@@ -120,17 +137,17 @@ void TreeTable::readExpanded(PropertyReader& reader, std::string_view name, Inva
         reader.fail(name, "must be a list of item ids");
     }
 
-    expanded.clear();
+    std::set<std::string, std::less<>> ids;
     for (const core::Json& entry : *listed) {
-        expanded.insert(entry.get<std::string>());
+        ids.insert(entry.get<std::string>());
     }
 
-    rowsDirty = true;
+    tree.setExpanded(std::move(ids));
 }
 
 core::Json TreeTable::writeExpanded(std::string_view) const {
     core::Json ids = core::Json::array();
-    for (const std::string& item : expanded) {
+    for (const std::string& item : tree.getExpanded()) {
         ids.push_back(item);
     }
 
@@ -140,8 +157,7 @@ core::Json TreeTable::writeExpanded(std::string_view) const {
 // The open items of the node that this one replaced stay open unless the app named the open items of this one.
 void TreeTable::restoreKeptState(const NodeStateStore::State& state) {
     if (state.expanded && !expandedGiven) {
-        expanded = *state.expanded;
-        rowsDirty = true;
+        tree.setExpanded(*state.expanded);
     }
 }
 
@@ -161,11 +177,12 @@ void TreeTable::render(Context& context, const math::Rect& bounds) {
     const float level = context.getMetric(Theme::Metric::IconSize);
     if (level != indent) {
         indent = level;
-        rowsDirty = true;
+        indentChanged = true;
     }
 
     GridCollection::render(context, bounds);
 
+    const std::vector<CollectionTree::Row>& rows = tree.getRows();
     const std::optional<std::size_t> focused = getFocusedIndex();
     if (direction && focused && *focused < rows.size() && rows[*focused].parent && rows[*focused].open == (Widgets::getStep(context, *direction) < 0)) {
         pendingToggle = std::string(getSource()->getId(*focused));
@@ -178,38 +195,44 @@ void TreeTable::render(Context& context, const math::Rect& bounds) {
     if (refreshRows()) {
         context.requestFrame();
     }
+
+    // The app is asked once for the children of each open item that loads them.
+    for (const std::string& item : tree.takeLoads()) {
+        context.emit(*this, LoadRequested{.item = item});
+    }
+
+    if (tree.hasLoads()) {
+        context.requestFrame();
+    }
 }
 
+// Each row shows the values of its item with the room of its depth before its first column, and the row of the children that load stands under its item with an id of the engine.
 bool TreeTable::refreshRows() {
-    if (!rowsDirty) {
+    const bool changed = tree.refresh();
+    if (!changed && !indentChanged) {
         return false;
     }
 
-    rowsDirty = false;
-    rows.clear();
+    indentChanged = false;
     std::vector<CollectionItems::Item> listed;
-    addRows(items, 0, listed);
+    for (const CollectionTree::Row& row : tree.getRows()) {
+        const float room = indent * static_cast<float>(row.depth + 1);
+        if (row.loading) {
+            listed.push_back({.id = std::string(kLoadingPrefix) + row.item->id, .type = {}, .fields = core::Json{{std::string(GridColumns::kIndentField), room}}});
+            continue;
+        }
+
+        core::Json fields = row.item->values;
+        fields[std::string(GridColumns::kIndentField)] = room;
+        listed.push_back({.id = row.item->id, .type = {}, .fields = std::move(fields)});
+    }
+
     shownItems->assign(std::move(listed));
     if (getSource() != shownItems) {
         showItems(shownItems);
     }
 
     return true;
-}
-
-void TreeTable::addRows(const std::vector<Item>& branch, std::uint16_t depth, std::vector<CollectionItems::Item>& listed) {
-    for (const Item& item : branch) {
-        const bool parent = !item.children.empty();
-        const bool open = parent && expanded.contains(item.id);
-        core::Json fields = item.values;
-        fields[std::string(GridColumns::kIndentField)] = indent * static_cast<float>(depth + 1);
-        listed.push_back({.id = item.id, .type = {}, .fields = std::move(fields)});
-        rows.push_back({.depth = depth, .parent = parent, .open = open});
-
-        if (open) {
-            addRows(item.children, static_cast<std::uint16_t>(depth + 1), listed);
-        }
-    }
 }
 
 // The arrow of a row lies in the last level of the room before its first column.
@@ -219,12 +242,19 @@ math::Rect TreeTable::getArrow(Context& context, const math::Rect& rect, std::ui
 
 // A screen reader reads the row of an open item as expanded.
 std::uint8_t TreeTable::describeCellAccessibility(const CollectionCell& cell) const {
+    const std::vector<CollectionTree::Row>& rows = tree.getRows();
     const std::size_t index = cell.getIndex();
     const bool open = index < rows.size() && rows[index].parent && rows[index].open;
     return open ? platform::AccessibilityElement::Expanded : 0;
 }
 
+// A row that loads takes every press, so it never selects, and a press on the arrow of a parent row opens or closes it.
 bool TreeTable::takePress(Context& context, std::size_t index, const math::Rect& rect, std::optional<math::Vec2> point) {
+    const std::vector<CollectionTree::Row>& rows = tree.getRows();
+    if (index < rows.size() && rows[index].loading) {
+        return true;
+    }
+
     if (!point || index >= rows.size() || !rows[index].parent || !getArrow(context, rect, rows[index].depth).contains(*point)) {
         return false;
     }
@@ -233,26 +263,27 @@ bool TreeTable::takePress(Context& context, std::size_t index, const math::Rect&
     return true;
 }
 
+// A parent row shows the arrow of its state, and a row that loads a spinner where the arrow of its depth would be.
 void TreeTable::paintCell(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect& rect) {
+    const std::vector<CollectionTree::Row>& rows = tree.getRows();
     const std::size_t index = cell.getIndex();
+    if (index < rows.size() && rows[index].loading) {
+        const math::Rect spinner = getArrow(context, rect, rows[index].depth);
+        Widgets::paintSpinner(painter, context, spinner.getCenter(), indent * 0.3F, context.getColor(Theme::Color::TextMuted));
+        return;
+    }
+
     if (index >= rows.size() || !rows[index].parent) {
         return;
     }
 
-    const Row& row = rows[index];
+    const CollectionTree::Row& row = rows[index];
     const math::Rect arrow = getArrow(context, rect, row.depth);
     Widgets::arrow(painter, context, arrow.getCenter(), indent * 0.4F, Widgets::mirror(context, row.open ? ImGuiDir_Down : ImGuiDir_Right), context.getColor(Theme::Color::TextMuted));
 }
 
 void TreeTable::toggle(Context& context, const std::string& item) {
-    const bool open = !expanded.contains(item);
-    if (open) {
-        expanded.insert(item);
-    } else {
-        expanded.erase(item);
-    }
-
-    rowsDirty = true;
+    const bool open = tree.toggle(item);
     context.playSound(Theme::Sound::Press);
     context.emit(*this, Toggled{.item = item, .expanded = open});
 }

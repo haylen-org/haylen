@@ -1122,7 +1122,7 @@ local gui = ui.mount(ui.dataGrid{id = 'scores', height = 640, scrollbar = true, 
 gui:collection('scores'):setItems(scores)
 ```
 
-A [`treeTable`](../lua-api/ui.md#uitreetableproperties) holds nested items in its property `items`, like a `tree`, and lists the rows of the items that show as the items of its collection. Opening an item adds the rows of its children below it, and the rows that stay keep their cells, their selection and the focus. Since the open items decide which rows exist, its `UiCollection` reads and moves the view but never takes a list.
+A [`treeTable`](../lua-api/ui.md#uitreetableproperties) holds nested items in its property `items`, like a `tree`, and lists the rows of the items that show as the items of its collection. Opening an item adds the rows of its children below it, and the rows that stay keep their cells, their selection and the focus. An item whose children live elsewhere, such as on a server, sets `hasChildren`, and once it opens the table shows a row that loads under it and asks the app for them once with `load`. Since the open items decide which rows exist, its `UiCollection` reads and moves the view but never takes a list.
 
 A C++ plugin builds a kind of its own on the collection the same way. It derives from `ui::Collection`, describes the properties it keeps with `describeBehavior` and `describeItems`, gives the collection the types it generates with `setTypes`, and paints over its cells and takes their presses through `paintCell` and `takePress`. The virtualization, the pools, the selection, the focus, the scrolling and the events stay those of the collection.
 
