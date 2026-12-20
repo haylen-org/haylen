@@ -277,7 +277,7 @@ static HaylenResult counterUpdate(void* self, const HaylenStageContext* context,
 }
 
 // The definition and everything it points to live in static storage, so they stay valid while the plugin is loaded.
-HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
+HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     static CounterState state;
     static const TestCounterTable table = {counterGetUpdates, counterGetStarts, counterGetHeard, counterGetLastCount, counterGetReleases, counterGetGauge};
     static HaylenServiceProvision provisions[1];

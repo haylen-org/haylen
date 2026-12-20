@@ -16,11 +16,11 @@ A plugin describes itself in a `HaylenPluginDefinition`:
 - `stages`, the hooks that run in the stages of each frame, and `launchHooks`, the hooks of the launch phases of the process.
 - `start` and `stop`, and for a plugin of the process `startProcess` and `stopProcess`.
 
-A plugin enters through one function of C named after its id, whose dashes and dots become underscores, which fills the definition and does nothing else.
+A plugin enters through one function of C named after its id, whose dashes and dots become underscores, which fills the definition and does nothing else. Every declaration of the entry carries `HAYLEN_PLUGIN_EXPORT` of `HaylenContract.h`, which exports it from the library that holds it, whichever symbols the build of the library hides, so a player that loads the library finds the entry by its name.
 
 ```c
 // The id "c-counter" makes the symbol haylen_plugin_c_counter.
-HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
+HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 ```
 
 ## A plugin of C++
@@ -141,7 +141,7 @@ definition.hook<&Physics::step>("app.physics.step");
 A plugin of C fills the definition with its own tables and functions, and keeps everything the definition points to for as long as it is loaded. The test plugin of the engine in `engine/tests/data/contract/c-plugin/` is a complete example, compiled as C11, which requires the log and the memory of the kernel, provides a service of its own and hooks the update stage.
 
 ```c
-HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
+HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     static CounterState state;
     static const TestCounterTable table = {counterGetUpdates, counterGetStarts};
     static HaylenServiceProvision provisions[1];
