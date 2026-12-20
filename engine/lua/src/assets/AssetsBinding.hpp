@@ -14,6 +14,10 @@ namespace haylen::assets {
 class Manager;
 }
 
+namespace haylen::lua::modules {
+class AssetsModule;
+}
+
 namespace haylen::lua::assets {
 // Installs `haylen.assets`, which loads assets synchronously or through promises, manages preload groups and sets the upload budget of a frame.
 class AssetsBinding final {
@@ -24,6 +28,7 @@ class AssetsBinding final {
     static constexpr std::array<std::string_view, 1> kPreloadOptions{"owner"};
 
     [[nodiscard]] static haylen::assets::Manager& getAssets(lua_State* L);
+    [[nodiscard]] static const lua::modules::AssetsModule& getForms(lua_State* L);
     [[nodiscard]] static haylen::core::Json readOptions(lua_State* L, int index);
     [[nodiscard]] static std::string readType(lua_State* L, int typeIndex, std::string_view path);
 
