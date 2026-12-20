@@ -4,13 +4,14 @@ from typing import ClassVar
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.model.app_category import AppCategory
+from haylen.model.core_contributions import CoreContributions
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_template import AndroidTemplate
 
 
 class AndroidManifestFile:
-    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application with the class of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar and the library that the activity loads."""
+    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application with the class of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads and the link activity with the URL schemes of the `urlScheme` contributions."""
 
     PATH = "app/src/main/AndroidManifest.xml"
     # The permissions of the template, which network access, the network events, the rumble of gamepads and the local network need.
@@ -87,6 +88,34 @@ class AndroidManifestFile:
         return {**owned, **{name: AndroidTemplate.xml(str(value)) for name, value in given.items()}}
 
     @staticmethod
+    def url_schemes(product: ResolvedProduct) -> tuple[str, ...]:
+        """The schemes of the `urlScheme` contributions, whose links open the app."""
+        return tuple(str(contribution.field("scheme")) for contribution in product.primary.of_type(CoreContributions.URL_SCHEME))
+
+    @staticmethod
+    def links(schemes: tuple[str, ...]) -> str:
+        """The link activity of the `haylen-links` library with an intent filter for each URL scheme, or nothing for an app without schemes."""
+        if not schemes:
+            return ""
+        lines = [
+            "        <!-- The links of the URL schemes of the plugins open the app through the link activity of the `haylen-links` library, which hands each one to the app. -->",
+            "        <activity",
+            '            android:name="dev.haylen.HaylenLinkActivity"',
+            '            android:exported="true">',
+        ]
+        for scheme in schemes:
+            lines += [
+                "            <intent-filter>",
+                '                <action android:name="android.intent.action.VIEW" />',
+                '                <category android:name="android.intent.category.DEFAULT" />',
+                '                <category android:name="android.intent.category.BROWSABLE" />',
+                f'                <data android:scheme="{AndroidTemplate.xml(scheme)}" />',
+                "            </intent-filter>",
+            ]
+        lines.append("        </activity>")
+        return "\n".join(lines)
+
+    @staticmethod
     def render(product: ResolvedProduct, library: str) -> str:
         app = product.app
         manifest = AndroidManifestFile.manifest_section(product)
@@ -127,5 +156,6 @@ class AndroidManifestFile:
             "ACTIVITY_ATTRIBUTES": "\n".join(f'            android:{name}="{value}"' for name, value in AndroidManifestFile.activity_attributes(product, manifest).items()),
             "LIBRARY": library,
             "STATUS_BAR": str(app.section("window").get("statusBar", "hidden")),
+            "LINKS": AndroidManifestFile.links(AndroidManifestFile.url_schemes(product)),
         }
         return AndroidTemplate.render(AndroidTemplate.PROJECT / AndroidManifestFile.PATH, tokens)

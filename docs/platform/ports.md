@@ -354,7 +354,7 @@ The tests of the tooling prove the other half with the fake backend and the fake
 
 ### The proof of an external port
 
-The proof of an external port checks both halves together, installed the way a private repository installs them. The folder `engine/tests/data/port` is also the Python package `haylen-test-port`, which registers both halves. Its engine port `testport.port_engine:PortEngine` builds the SDK of the test port with `HAYLEN_PORT_DIR` and `HAYLEN_BUILD_SDK=ON`. Its backend `testport.port_backend:PortBackend` declares the target `test-port`, the contribution type `testPortPart` and the section `platforms.test-port`. Neither the command line nor the core names them.
+The proof of an external port checks both halves together, installed the way a private repository installs them. The folder `engine/tests/data/port` is also the Python package `haylen-test-port`, which registers both halves. Its engine port `testport.port_engine:PortEngine` builds the SDK of the test port with `HAYLEN_PORT_DIR` and `HAYLEN_BUILD_SDK=ON`. Its backend `testport.port_backend:PortBackend` declares the target `test-port`, the contribution type `testPort.part` and the section `platforms.test-port`. Neither the command line nor the core names them.
 
 The test `tools/tests/extensions/test_external_port.py` copies the package to a temporary folder outside the repository. It makes an environment with uv that holds the tooling of the checkout and the package in editable mode, since the engine port reads its CMake port from the folder of its project. Then it runs the `haylen` of that environment:
 

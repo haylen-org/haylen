@@ -2,22 +2,15 @@ from types import MappingProxyType
 from typing import ClassVar
 
 from haylen.model.contribution_type import ContributionType
-from haylen.model.merge_mode import MergeMode
+from haylen.model.core_contributions import CoreContributions
 from haylen.model.override_section import OverrideSection
 from haylen.model.plugin_part import PluginPart
-from haylen.platforms.desktop.desktop_links import DesktopLinks
 
 
 class DesktopContributions:
-    """The contribution type that plugins give the projects of Windows and Linux, the URL scheme of the links that open the app, the part of plugins that the desktop backend reads and the sections `platforms.windows` and `platforms.linux` of `haylen.json`, with their JSON Schemas."""
+    """The contribution type of the core that the projects of Windows and Linux apply, the URL scheme of the links that open the app, the part of plugins that the desktop backend reads and the sections `platforms.windows` and `platforms.linux` of `haylen.json`, with their JSON Schemas."""
 
     PLATFORMS = ("windows", "linux")
-    URL_SCHEME: ClassVar[dict[str, object]] = {
-        "type": "object",
-        "additionalProperties": False,
-        "required": ["scheme"],
-        "properties": {"scheme": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*$", "description": 'A URL scheme as RFC 3986 spells one, such as "camera-scanner".'}},
-    }
     EXECUTABLE_NAME: ClassVar[dict[str, str]] = {
         "type": "string",
         "pattern": "^[a-z0-9][a-z0-9-]*$",
@@ -43,16 +36,8 @@ class DesktopContributions:
 
     @staticmethod
     def types() -> MappingProxyType[str, ContributionType]:
-        platforms = frozenset(DesktopContributions.PLATFORMS)
-        scheme = ContributionType(
-            DesktopLinks.CONTRIBUTION,
-            platforms,
-            MappingProxyType(DesktopContributions.URL_SCHEME),
-            ("scheme",),
-            MergeMode.UNIQUE,
-            "A URL scheme whose links open the app, which the installer of Windows and the desktop entry of Linux register.",
-        )
-        return MappingProxyType({DesktopLinks.CONTRIBUTION: scheme})
+        scheme = CoreContributions.url_scheme(frozenset(DesktopContributions.PLATFORMS), "the installer of Windows and the desktop entry of Linux register")
+        return MappingProxyType({scheme.name: scheme})
 
     @staticmethod
     def parts() -> MappingProxyType[str, frozenset[str]]:

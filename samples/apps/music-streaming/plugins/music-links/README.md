@@ -17,10 +17,10 @@ local router = ui.router{tabs = tabs, schemes = {'haylenmusic'}, restore = true,
 
 | Platform | What the plugin declares |
 | --- | --- |
-| iOS, Mac Catalyst, tvOS, visionOS, macOS | The `CFBundleURLTypes` key of the `Info.plist`, from the `infoPlist` contribution of `plugin.json`. |
-| Android | The module in `android/`, whose manifest adds an intent filter of the scheme to `dev.haylen.HaylenLinkActivity` of the `haylen-links` library. It has no plugin class, since the activity hands every link to the app. |
-| Windows, Linux | The `urlScheme` contribution of `plugin.json`, whose scheme the installer of Windows and the desktop entry of Linux register. |
-| Web, desktop player | None. On the web the plugin is a `lua` implementation without a native part, since a page is the link that opened it, and the desktop player registers no scheme. |
+| iOS, Mac Catalyst, tvOS, visionOS, macOS | The `urlScheme` contribution of `plugin.json`, which joins the `CFBundleURLTypes` key of the `Info.plist`. |
+| Android | The `urlScheme` contribution, which adds an intent filter of the scheme to `dev.haylen.HaylenLinkActivity` of the `haylen-links` library. The plugin has no Android part, since the activity hands every link to the app. |
+| Windows, Linux | The `urlScheme` contribution, whose scheme the installer of Windows and the desktop entry of Linux register. |
+| Web, desktop player | None. On the web the plugin has no part, since a page is the link that opened it, and the desktop player registers no scheme. |
 
 The plugin needs no setup on any platform. With the app installed, these commands open a link of the scheme:
 

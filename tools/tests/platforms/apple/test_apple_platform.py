@@ -58,9 +58,9 @@ class ApplePlatformTest:
 
     def test_extensions_build_for_every_apple_platform_but_mac_catalyst(self, apple):
         app = apple.app({"plugins": {"shelf": {}}})
-        extension = {"type": "appExtension", "platforms": ["catalyst"], "name": "Shelf", "kind": "appExtension", "point": "com.apple.tv-top-shelf", "sources": "shelf"}
+        extension = {"type": "apple.appExtension", "platforms": ["catalyst"], "name": "Shelf", "kind": "appExtension", "point": "com.apple.tv-top-shelf", "sources": "shelf"}
         apple.plugin(app, "shelf", {"platforms": ["catalyst"], "contributions": [extension]})
-        with pytest.raises(UnsupportedTargetError, match=r'"appExtension" .* no backend of "catalyst" reads'):
+        with pytest.raises(UnsupportedTargetError, match=r'"apple.appExtension" .* no backend of "catalyst" reads'):
             apple.resolve(app, "catalyst")
 
     def test_a_missing_runtime_names_the_platform_that_xcodebuild_downloads(self, tmp_path):

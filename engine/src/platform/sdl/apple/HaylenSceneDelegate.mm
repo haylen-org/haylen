@@ -97,7 +97,7 @@ using haylen::platform::sdl::AppleApplication;
         return declared;
     }
 
-    BoundaryGuard::run(__func__, [&] { haylen::core::Log::error("The system connected a scene of the role \"{}\", which neither the engine nor a plugin of the app runs, so the scene stays empty. A plugin runs the scenes of a role with an \"appleScene\" contribution in its \"plugin.json\".", role.UTF8String); });
+    BoundaryGuard::run(__func__, [&] { haylen::core::Log::error("The system connected a scene of the role \"{}\", which neither the engine nor a plugin of the app runs, so the scene stays empty. A plugin runs the scenes of a role with an \"apple.scene\" contribution in its \"plugin.json\".", role.UTF8String); });
     return [[UISceneConfiguration alloc] initWithName:nil sessionRole:role];
 }
 

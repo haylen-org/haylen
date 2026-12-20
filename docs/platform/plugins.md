@@ -127,10 +127,10 @@ The manifest says what the plugin is, which platforms it supports, which parts i
         "trackingDescription": {"type": "string", "platforms": ["ios"], "default": "Your data is used to show you more relevant ads.", "description": "Text of the App Tracking Transparency prompt."}
     },
     "contributions": [
-        {"type": "swiftPackage", "platforms": ["ios"], "name": "AdsKit", "url": "https://example.com/ads-kit.git", "exactVersion": "2.4.0", "products": ["AdsKit"]},
-        {"type": "framework", "platforms": ["ios"], "name": "AppTrackingTransparency.framework"},
-        {"type": "infoPlist", "platforms": ["ios"], "values": {"AdsApplicationIdentifier": "${iosAppId}", "NSUserTrackingUsageDescription": "${trackingDescription}", "SKAdNetworkItems": [{"SKAdNetworkIdentifier": "cstr6suwn9.skadnetwork"}]}},
-        {"type": "manifestPlaceholder", "platforms": ["android"], "name": "haylenAdsAppId", "value": "${androidAppId}"}
+        {"type": "apple.swiftPackage", "platforms": ["ios"], "name": "AdsKit", "url": "https://example.com/ads-kit.git", "exactVersion": "2.4.0", "products": ["AdsKit"]},
+        {"type": "apple.framework", "platforms": ["ios"], "name": "AppTrackingTransparency.framework"},
+        {"type": "apple.infoPlist", "platforms": ["ios"], "values": {"AdsApplicationIdentifier": "${iosAppId}", "NSUserTrackingUsageDescription": "${trackingDescription}", "SKAdNetworkItems": [{"SKAdNetworkIdentifier": "cstr6suwn9.skadnetwork"}]}},
+        {"type": "android.manifestPlaceholder", "platforms": ["android"], "name": "haylenAdsAppId", "value": "${androidAppId}"}
     ]
 }
 ```
@@ -231,22 +231,22 @@ The backend of every target generates the native project of the app from its tem
 The Apple backend generates one XcodeGen project for each target, with one app target for the platform of the target:
 
 1. The app target compiles the `sources` of the Apple parts of the plugins where they lie in the plugin folders, which Xcode synchronizes, next to the `sources` of the `apple` section of `haylen.json` and the `cpp` sources of a C++ app.
-2. It links the products of every `swiftPackage`, which Swift Package Manager of Xcode resolves at their exact versions, the system frameworks of every `framework`, and the shipped frameworks of every `binaryFramework`, embedding the dynamic ones. A framework that the engine already links joins the target once.
-3. It joins the `Info.plist` of the template of the platform with the keys of the engine and the `infoPlist` contributions of the plugins and the app. The `entitlements` contributions make the entitlements of the app, and the `privacy` contributions join the privacy manifest of the engine. Every conflict fails, as [contributions](../reference/plugin-json.md#contributions) describes.
-4. It copies every `appleResource` to the root of the app bundle, runs every `buildScript` as a post-build phase and adds a target for every `appExtension`, which the app embeds.
-5. It writes `haylen-plugins.json` at the root of the app bundle, which lists, in load order, the id, the version and the parameter values of every plugin whose Apple part names a class or that brings an `appleScene` for the platform, with the class in `class` and the scenes in `scenes`, each with its `role`, `delegateClass` and `sceneClass`. A plugin resource of that name fails the preparation.
+2. It links the products of every `apple.swiftPackage`, which Swift Package Manager of Xcode resolves at their exact versions, the system frameworks of every `apple.framework`, and the shipped frameworks of every `apple.binaryFramework`, embedding the dynamic ones. A framework that the engine already links joins the target once.
+3. It joins the `Info.plist` of the template of the platform with the keys of the engine and the `apple.infoPlist` contributions of the plugins and the app. The `apple.entitlements` contributions make the entitlements of the app, and the `apple.privacy` contributions join the privacy manifest of the engine. Every conflict fails, as [contributions](../reference/plugin-json.md#contributions) describes.
+4. It copies every `apple.resource` to the root of the app bundle, runs every `apple.buildScript` as a post-build phase and adds a target for every `apple.appExtension`, which the app embeds.
+5. It writes `haylen-plugins.json` at the root of the app bundle, which lists, in load order, the id, the version and the parameter values of every plugin whose Apple part names a class or that brings an `apple.scene` for the platform, with the class in `class` and the scenes in `scenes`, each with its `role`, `delegateClass` and `sceneClass`. A plugin resource of that name fails the preparation.
 
-Swift sources reach the engine through the bridging header `HaylenBridging.h` of the project. Every `appleScene` joins the scene manifest of `Info.plist`, as [scenes of plugins](#scenes-of-plugins) describes. The runtime reads the plugin classes, their scenes and their order from that list, as [the Apple plugin class](#the-apple-plugin-class) describes. Since every target has a project of its own, a plugin that lists `ios` and leaves out `catalyst` simply brings nothing to the Mac Catalyst app.
+Swift sources reach the engine through the bridging header `HaylenBridging.h` of the project. Every `apple.scene` joins the scene manifest of `Info.plist`, as [scenes of plugins](#scenes-of-plugins) describes. The runtime reads the plugin classes, their scenes and their order from that list, as [the Apple plugin class](#the-apple-plugin-class) describes. Since every target has a project of its own, a plugin that lists `ios` and leaves out `catalyst` simply brings nothing to the Mac Catalyst app.
 
 #### Android
 
 The Android backend writes the parts of the plugins into the Gradle project that it generates for the app:
 
 1. It copies the library module that the Android part of every plugin names into `plugins/<id>/` of the project. The file `settings.gradle.kts` includes it as the project `:<id>`, and `app/build.gradle.kts` depends on it. A plugin brings one module. The module of a plugin whose `dependencies` name plugins with modules gets them as `api(project(":<dependency>"))` at the end of its build script, as [dependencies between native parts](#dependencies-between-native-parts) describes.
-2. It adds the address of every `mavenRepository` contribution to the repositories of `settings.gradle.kts` and of the build classpath, once and in the order of the plugins.
-3. It puts the plugin marker of every `gradlePlugin` contribution, `<id>:<id>.gradle.plugin:<version>`, on the build classpath of the root `build.gradle.kts`, and `app/build.gradle.kts` applies each one by its id. A `plugins {}` block takes only literal ids, so a list that changes per app goes through the build classpath.
-4. It adds every `manifestPlaceholder` contribution to the `manifestPlaceholders` of `app/build.gradle.kts`, where the manifests of the plugin modules find them when the manifests merge.
-5. It copies the file or folder of every `projectFile` contribution, such as `services.json` for `app/`, to its path in the project.
+2. It adds the address of every `android.mavenRepository` contribution to the repositories of `settings.gradle.kts` and of the build classpath, once and in the order of the plugins.
+3. It puts the plugin marker of every `android.gradlePlugin` contribution, `<id>:<id>.gradle.plugin:<version>`, on the build classpath of the root `build.gradle.kts`, and `app/build.gradle.kts` applies each one by its id. A `plugins {}` block takes only literal ids, so a list that changes per app goes through the build classpath.
+4. It adds every `android.manifestPlaceholder` contribution to the `manifestPlaceholders` of `app/build.gradle.kts`, where the manifests of the plugin modules find them when the manifests merge.
+5. It copies the file or folder of every `android.projectFile` contribution, such as `services.json` for `app/`, to its path in the project.
 6. It writes `app/src/main/assets/haylen-plugins.json`, which lists the id, the version and the parameter values of every plugin with a native part on Android, in load order, with the plugin class that its Android part names in `class`.
 
 The manifest of every module merges into the app, with its permissions and its other entries, together with the manifests of the libraries that the module depends on. Every plugin module depends on `dev.haylen:haylen-plugins`. Its manifest declares the provider that loads the plugin classes that `haylen-plugins.json` names when the app process starts, as [the Android plugin class](#the-android-plugin-class) describes. So an app without plugins has no provider. A permission that `removedPermissions` of `platforms.android.manifest` in `haylen.json` removes stays out of the merged manifest. The verification of the built app warns about every plugin that needs it, and the plugin answers with `unsupported` at run time.
@@ -780,7 +780,7 @@ When a requirement is missing, the plugin logs once what is missing and how to a
 | --- | --- |
 | `kind` | What is missing, such as `permission` or `class`. |
 | `name` | The name of what is missing, such as `android.permission.READ_CONTACTS`. |
-| `file` | The file that adds the requirement. It is `haylen.json` of the app for what the app gives through the section of its platform under `platforms`, such as a permission of Android or a key of the `Info.plist`. It is a file of the [Android module](#the-android-part) of the plugin, relative to the module, for what only that module brings, such as `src/main/AndroidManifest.xml` for a component, and `plugin.json` of the plugin for an Apple framework, which only a `framework` contribution links. The generated projects are never edited, since every preparation writes them again. It is empty on the web, where no file adds a requirement. |
+| `file` | The file that adds the requirement. It is `haylen.json` of the app for what the app gives through the section of its platform under `platforms`, such as a permission of Android or a key of the `Info.plist`. It is a file of the [Android module](#the-android-part) of the plugin, relative to the module, for what only that module brings, such as `src/main/AndroidManifest.xml` for a component, and `plugin.json` of the plugin for what only a contribution brings, an Apple framework, which an `apple.framework` contribution links, and the URL scheme of Android, which a `urlScheme` contribution declares. The generated projects are never edited, since every preparation writes them again. It is empty on the web, where no file adds a requirement. |
 | `snippet` | What the file takes. For `haylen.json` it is the JSON from the root of the file down to the key, such as `{"platforms": {"android": {"manifest": {"permissions": ["android.permission.READ_CONTACTS"]}}}}`. On the web it is the text that allows a feature of the permissions policy, and it is empty for the other requirements. |
 
 ```lua
@@ -825,7 +825,7 @@ The function `context.requirements()` of an Android plugin returns its `dev.hayl
 | `metaData(name, value)` | `metaData` | `src/main/AndroidManifest.xml` of the module with `<meta-data android:name="<name>" android:value="<value>" />`. |
 | `activity(className)`, `service(className)` | `activity`, `service` | The manifest of the module with the component, not exported. |
 | `provider(authority, className)` | `provider` | The manifest of the module with the provider of the authority, not exported. |
-| `urlScheme(scheme)` | `urlScheme` | The manifest of the module with `HaylenLinkActivity` and an intent filter of the scheme. |
+| `urlScheme(scheme)` | `urlScheme` | `plugin.json` of the plugin with a `urlScheme` contribution of the scheme, which opens `HaylenLinkActivity` with it. |
 
 A permission requirement checks what the merged manifest declares. So a dangerous permission passes once the manifest declares it, and the plugin then asks the person for it.
 
@@ -862,12 +862,12 @@ The field `context.requirements` of an Apple plugin is its `HaylenRequirements`,
 
 | Factory | `kind` | What brings it |
 | --- | --- | --- |
-| `infoPlistKey:value:`, `.infoPlistKey(_:value:)` in Swift | `infoPlistKey` | An `infoPlist` contribution with the key and its text. |
-| `usageDescription:`, `.usageDescription(_:)` | `usageDescription` | An `infoPlist` contribution with the key and a text that tells the person why the app asks, usually from a parameter that the app may set. |
-| `backgroundMode:`, `.backgroundMode(_:)` | `backgroundMode` | An `infoPlist` contribution with `UIBackgroundModes` and the mode. |
-| `urlScheme:`, `.urlScheme(_:)` | `urlScheme` | An `infoPlist` contribution with `CFBundleURLTypes` and the scheme. |
-| `className:framework:`, `.className(_:framework:)` | `class` | A `framework` contribution, such as `{"type": "framework", "platforms": ["ios"], "name": "UserNotifications.framework"}`. |
-| `entitlement:`, `.entitlement(_:)` | `entitlement` | An `entitlements` contribution with the key set to `true`. It counts as missing only on macOS and Mac Catalyst. |
+| `infoPlistKey:value:`, `.infoPlistKey(_:value:)` in Swift | `infoPlistKey` | An `apple.infoPlist` contribution with the key and its text. |
+| `usageDescription:`, `.usageDescription(_:)` | `usageDescription` | An `apple.infoPlist` contribution with the key and a text that tells the person why the app asks, usually from a parameter that the app may set. |
+| `backgroundMode:`, `.backgroundMode(_:)` | `backgroundMode` | An `apple.infoPlist` contribution with `UIBackgroundModes` and the mode. |
+| `urlScheme:`, `.urlScheme(_:)` | `urlScheme` | A `urlScheme` contribution with the scheme. |
+| `className:framework:`, `.className(_:framework:)` | `class` | An `apple.framework` contribution, such as `{"type": "apple.framework", "platforms": ["ios"], "name": "UserNotifications.framework"}`. |
+| `entitlement:`, `.entitlement(_:)` | `entitlement` | An `apple.entitlements` contribution with the key set to `true`. It counts as missing only on macOS and Mac Catalyst. |
 
 An app that leaves a requirement out on purpose, or needs one that its plugins do not give, adds it through the `infoPlist` and `entitlements` keys of the section of its platform in `haylen.json`. Swift plugins check with the helper `context.require`, which throws the failure as a `HaylenFailure`:
 
@@ -1089,24 +1089,24 @@ The application delegate of the runtime hands every event below to the plugins t
 
 ### Scenes of plugins
 
-UIKit runs an app in scenes, and each scene has a role. The engine runs the scenes of its own roles: the window of the app, `UIWindowSceneSessionRoleApplication`, and the external displays of an iPhone or an iPad, `UIWindowSceneSessionRoleExternalDisplayNonInteractive`. A plugin runs the scenes of another role with an `appleScene` contribution, such as the car display of CarPlay. The contribution names the role, the delegate class of the plugin and the class of the scene of the system:
+UIKit runs an app in scenes, and each scene has a role. The engine runs the scenes of its own roles: the window of the app, `UIWindowSceneSessionRoleApplication`, and the external displays of an iPhone or an iPad, `UIWindowSceneSessionRoleExternalDisplayNonInteractive`. A plugin runs the scenes of another role with an `apple.scene` contribution, such as the car display of CarPlay. The contribution names the role, the delegate class of the plugin and the class of the scene of the system:
 
 ```json
 "contributions": [
-    {"type": "framework", "platforms": ["ios"], "name": "CarPlay.framework"},
+    {"type": "apple.framework", "platforms": ["ios"], "name": "CarPlay.framework"},
     {
-        "type": "appleScene",
+        "type": "apple.scene",
         "platforms": ["ios"],
         "role": "CPTemplateApplicationSceneSessionRoleApplication",
         "delegateClass": "CarSceneDelegate",
         "sceneClass": "CPTemplateApplicationScene"
     },
-    {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-maps": true}}
+    {"type": "apple.entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-maps": true}}
 ]
 ```
 
-- **The scene manifest.** The Apple backend writes each scene into `UISceneConfigurations` of `UIApplicationSceneManifest` in `Info.plist`, under the id of the plugin, so the system knows that the app runs scenes of that role. One plugin of an app runs each role, and one plugin may run several, such as the car display, the Dashboard and the instrument cluster of CarPlay, with the roles `CPTemplateApplicationSceneSessionRoleApplication`, `CPTemplateApplicationDashboardSceneSessionRoleApplication` and `CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication`. A second plugin with the same role, or a plugin with a role of the engine, stops the preparation with the plugins named. A key that the system reads in the scene manifest beside the configurations, such as `CPSupportsDashboardNavigationScene` and `CPSupportsInstrumentClusterNavigationScene`, which tell CarPlay that a navigation app draws its map in the Dashboard and in the cluster, comes from an `infoPlist` contribution, which joins the scene manifest key by key.
-- **The connection.** When the system connects a scene, the runtime answers UIKit by its role. The roles of the engine keep the delegates of the engine. The role of an `appleScene` of a plugin, which the runtime reads from `haylen-plugins.json` while the app launches, as it reads the plugin classes, takes the delegate class and the scene class of that plugin. A role that neither the engine nor a plugin runs connects a scene without a delegate, and the log says which role it was and how a plugin runs it. A delegate class that the app lacks, or a scene class that the app does not link, is logged as an error, and the scenes of that role do not run.
+- **The scene manifest.** The Apple backend writes each scene into `UISceneConfigurations` of `UIApplicationSceneManifest` in `Info.plist`, under the id of the plugin, so the system knows that the app runs scenes of that role. One plugin of an app runs each role, and one plugin may run several, such as the car display, the Dashboard and the instrument cluster of CarPlay, with the roles `CPTemplateApplicationSceneSessionRoleApplication`, `CPTemplateApplicationDashboardSceneSessionRoleApplication` and `CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication`. A second plugin with the same role, or a plugin with a role of the engine, stops the preparation with the plugins named. A key that the system reads in the scene manifest beside the configurations, such as `CPSupportsDashboardNavigationScene` and `CPSupportsInstrumentClusterNavigationScene`, which tell CarPlay that a navigation app draws its map in the Dashboard and in the cluster, comes from an `apple.infoPlist` contribution, which joins the scene manifest key by key.
+- **The connection.** When the system connects a scene, the runtime answers UIKit by its role. The roles of the engine keep the delegates of the engine. The role of an `apple.scene` of a plugin, which the runtime reads from `haylen-plugins.json` while the app launches, as it reads the plugin classes, takes the delegate class and the scene class of that plugin. A role that neither the engine nor a plugin runs connects a scene without a delegate, and the log says which role it was and how a plugin runs it. A delegate class that the app lacks, or a scene class that the app does not link, is logged as an error, and the scenes of that role do not run.
 - **The delegate.** UIKit creates the delegate of each scene, so the delegate reaches the plugin through a reference that the plugin class keeps once it loads, which happens before any scene connects. The scenes of plugins never become the window of the app, so they receive none of the [events of the app](#events-of-the-app), which belong to the scene of the window, and their delegate hears its own scene.
 - **The display of a scene.** A plugin that draws the app in its scene, such as the map of a navigation app under the templates of CarPlay, adds the view of the scene as a display of the engine with `addDisplay:title:view:` of its context, and the app opens an output there, as [displays from plugins](displays.md#displays-from-plugins) describes. The safe area of the view of a CarPlay map follows the panels and buttons of CarPlay, which makes the work area of the display.
 - **A scene before the window.** A scene of a plugin that connects before the scene of the window, such as the car display when the person opens the app from the car, runs its delegate at once. Its plugin holds the engine there with `holdEngine:` of its context, which starts the app and its Lua without a window, and then adds the view of the scene as a display, so the app draws its output on the car display. The scene of the window that connects later, once the person opens the app on the phone, takes the window over with the app as it runs. A plugin that does not hold the engine shows what its native part knows alone until the scene of the window starts the app, and the events it sends wait for the app, as [the Apple context](#the-apple-context) describes.
@@ -1139,7 +1139,7 @@ final class CarMapSceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate
 
 ### Notifications
 
-The engine links no framework for notifications and refers to none of UserNotifications. A plugin that posts or receives notifications declares `UserNotifications.framework` in a `framework` contribution, so an app links it only when one of its plugins uses it.
+The engine links no framework for notifications and refers to none of UserNotifications. A plugin that posts or receives notifications declares `UserNotifications.framework` in an `apple.framework` contribution, so an app links it only when one of its plugins uses it.
 
 The notification center has one delegate, which the system needs while the app launches to deliver the response to a notification that launched the app, through `userNotificationCenter(_:didReceive:withCompletionHandler:)`. So the plugin makes itself the delegate of `UNUserNotificationCenter` in `load(with:)`, which the runtime calls while the app launches, before launching ends. Several plugins of an app that show or receive notifications share the center through one plugin that they [depend on](#dependencies-between-native-parts), which owns the delegate and hands its events to them, since a second delegate would replace the first. The center may call its delegate on any queue, so the methods are `nonisolated` and reach the plugin context on the main actor.
 
@@ -1210,20 +1210,20 @@ banner.remove()
 
 ### Info.plist keys, entitlements and resources
 
-The `infoPlist`, `entitlements` and `privacy` contributions merge into the files of every platform that they list, as [Apple platforms](#apple-platforms) describes. So a plugin declares there the URL schemes it answers, the background modes it needs, the usage descriptions of the permissions it asks for and the capabilities it uses:
+The `apple.infoPlist`, `apple.entitlements` and `apple.privacy` contributions merge into the files of every platform that they list, as [Apple platforms](#apple-platforms) describes. So a plugin declares there the URL schemes it answers, the background modes it needs, the usage descriptions of the permissions it asks for and the capabilities it uses:
 
 ```json
 "contributions": [
-    {"type": "framework", "platforms": ["ios", "macos"], "name": "UserNotifications.framework"},
+    {"type": "apple.framework", "platforms": ["ios", "macos"], "name": "UserNotifications.framework"},
     {
-        "type": "infoPlist",
+        "type": "apple.infoPlist",
         "platforms": ["ios", "macos"],
         "values": {
             "CFBundleURLTypes": [{"CFBundleURLName": "com.haylen.plugins.push", "CFBundleURLSchemes": ["${urlScheme}"]}],
             "UIBackgroundModes": ["remote-notification"]
         }
     },
-    {"type": "entitlements", "platforms": ["ios", "macos"], "values": {"aps-environment": "${apsEnvironment}"}}
+    {"type": "apple.entitlements", "platforms": ["ios", "macos"], "values": {"aps-environment": "${apsEnvironment}"}}
 ]
 ```
 
@@ -1460,17 +1460,10 @@ The activity of the template is single top, so it stays the one activity that th
 
 Links and notifications go to `dev.haylen.HaylenLinkActivity`, which shows nothing and runs in a task of its own. It hands them to the running `HaylenActivity`, whose plugins receive them in `onNewIntent`, and brings the task of the app to the front as the launcher icon does. When no activity runs, it keeps them for the `HaylenActivity` that the launch creates, whose plugins find them in `activity.getIntent()` in `onActivityCreated`. Android may also restore an activity after it ended the process in the background. That activity keeps the intent it started with, and hands the link to `onNewIntent` right after `onActivityCreated`.
 
-The link activity is exported, since other apps start it. So only the manifest of `dev.haylen:haylen-links` declares it, and a plugin that receives links or posts notifications depends on that library. The plugin declares the intent filters of its links on that activity in its manifest, and the notifications it posts start that activity:
+The link activity is exported, since other apps start it. So only the manifest of `dev.haylen:haylen-links` declares it, and a plugin that posts notifications depends on that library. The scheme of the links of a plugin is a [`urlScheme` contribution](../reference/plugin-json.md#types-of-the-core), which the Android backend turns into an intent filter of that activity in the manifest of the app, with the library among the dependencies of the app. Other intent filters, such as those of App Links, go on that activity in the manifest of the module of the plugin. The notifications that a plugin posts start that activity:
 
-```xml
-<activity android:name="dev.haylen.HaylenLinkActivity" android:exported="true">
-    <intent-filter>
-        <action android:name="android.intent.action.VIEW" />
-        <category android:name="android.intent.category.DEFAULT" />
-        <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="${pushUrlScheme}" />
-    </intent-filter>
-</activity>
+```json
+{"type": "urlScheme", "platforms": ["ios", "android", "windows", "linux"], "scheme": "${urlScheme}"}
 ```
 
 ```kotlin
@@ -1719,7 +1712,7 @@ It also simulates the SDKs that real plugins bring, with the same APIs alone: a 
 
 | File | What it shows |
 | --- | --- |
-| [`plugin.json`](../../samples/tests/plugins/native-demo/plugin.json) | Every platform, eight parameters with defaults, and the frameworks `UserNotifications.framework`, `AVFoundation.framework`, `CoreLocation.framework` and `MapKit.framework` of the Apple part. It puts `${urlScheme}` in the `CFBundleURLTypes` of `infoPlist` and in the Android placeholder `nativeDemoUrlScheme`, and `${cameraUsage}`, `${microphoneUsage}` and `${locationUsage}` in the usage descriptions of the Apple platforms. It puts `${macDevices}` in the entitlements of the hardened runtime, which only the macOS app receives, since the parameter has a value on macOS alone. Its `engine` part builds the library of `engine/` for the desktops. |
+| [`plugin.json`](../../samples/tests/plugins/native-demo/plugin.json) | Every platform, eight parameters with defaults, and the frameworks `UserNotifications.framework`, `AVFoundation.framework`, `CoreLocation.framework` and `MapKit.framework` of the Apple part. It declares `${urlScheme}` in a `urlScheme` contribution, and puts `${cameraUsage}`, `${microphoneUsage}` and `${locationUsage}` in the usage descriptions of the Apple platforms. It puts `${macDevices}` in the entitlements of the hardened runtime, which only the macOS app receives, since the parameter has a value on macOS alone. Its `engine` part builds the library of `engine/` for the desktops. |
 | [`source/init.lua`](../../samples/tests/plugins/native-demo/source/init.lua) | The Lua API on the plugin handle, the load of the C++ library where no other native part loaded, and the `start` call that tells the native part of every new app. |
 | [`apple/`](../../samples/tests/plugins/native-demo/apple) | `NativeDemoPlugin.swift`, the plugin class and the delegate of the notification center, which also draws its image, asks the system for the camera, the microphone, the location and notifications before it uses them, schedules notifications and checks its requirements. `NativeDemoScene.swift` draws the picture of the plugin with CoreGraphics, an island with a palm under the sun in a sea with waves, for the image and the video. `NativeDemoBanner.swift`, `NativeDemoScreen.swift`, `NativeDemoPicker.swift` and `NativeDemoConfirm.swift` serve both UIKit and AppKit. `NativeDemoConfirmView.swift` is the SwiftUI screen. `NativeDemoVideo.swift` and `NativeDemoTone.swift` feed the streams from dispatch queues. The simulations of SDKs are `NativeDemoDevice.swift`, for the camera, the microphone, the location, the map, sharing and other apps, `NativeDemoStore.swift`, for the store, the ads and the sign-in, and `NativeDemoSheet.swift`, the alert and the sheet of their screens. |
 | [`android/`](../../samples/tests/plugins/native-demo/android) | The library module with its manifest and its dependencies on `dev.haylen:haylen-plugins` and `dev.haylen:haylen-links`. `NativeDemoPlugin.kt` is the plugin class, which also draws its image and schedules notifications, and `NativeDemoAccess.kt` asks Android for the camera, the microphone, the location and notifications through screens of the plugin. `NativeDemoScene.kt` draws the same picture with a `Canvas`. `NativeDemoBanner.kt`, `NativeDemoScreen.kt`, `NativeDemoConfirm.kt` and `NativeDemoConfirmActivity.kt` hold the views, the contract and the AndroidX activity of the confirm screen. `NativeDemoNotifier.kt` posts the notifications. `NativeDemoVideo.kt` and `NativeDemoTone.kt` feed the streams from threads of their own. The simulations of SDKs are `NativeDemoDevice.kt`, for the camera, the microphone, the location, sharing and other apps, `NativeDemoMap.kt`, the drawn map, and `NativeDemoStore.kt`, for the store, the ads and the sign-in. |

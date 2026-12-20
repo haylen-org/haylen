@@ -12,7 +12,7 @@
 
 namespace haylen::platform {
 
-// The scenes of roles of the system that the plugins of the app declare with their `appleScene` contributions, such as the scene of the car display of CarPlay, which UIKit connects with the delegate and the scene classes of the plugin.
+// The scenes of roles of the system that the plugins of the app declare with their `apple.scene` contributions, such as the scene of the car display of CarPlay, which UIKit connects with the delegate and the scene classes of the plugin.
 class AppleScenes final {
   public:
     // Adds the scenes that a loaded plugin declares for this destination. A scene of a role that the engine or another plugin owns, or whose classes the app lacks, is logged with the reason and does not run.
