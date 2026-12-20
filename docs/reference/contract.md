@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 45 of the contract.
+The engine follows version 42 of the contract.
 
 ## The context core
 
@@ -917,6 +917,14 @@ A surface that the GPU device of the app draws into, with the size of its drawab
 | `transparent` | `bool` | Whether the window shows what lies behind it through the alpha of its pixels. |
 | `detached` | `bool` | Whether the window of the surface is gone for now, such as the window of an Android activity in the background. A device that draws through the context of the window starts on it without a drawable, any other device starts without a surface, and the runtime hands the device the window once it comes back. |
 
+### `haylen.platform.BackgroundHold`
+
+An interface. One hold of the time in the background, which lasts until its owner ends or it is released. The C++ layer calls it through `platform::BackgroundHoldClient` and implements it through `platform::BackgroundHoldProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `release()` | Nothing | `any` | None | Ends the hold, unless its owner ended it first, which lets the system suspend the app once no other hold lasts, and lets the object go. The provider releases the expiry of the hold on the frame thread, as it releases every callback. |
+
 ### `haylen.platform.VideoDecoder`
 
 An interface. A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `platform::VideoDecoderClient` and implements it through `platform::VideoDecoderProvider`.
@@ -1137,6 +1145,33 @@ Without a provider: This platform keeps every app running in the background, so 
 | --- | --- | --- | --- | --- |
 | `isDeclared()` | `bool` | `frame` | None | Answers whether the app declared to the system that it plays audio in the background, as its bundle or its manifest holds it. |
 | `setEnabled(value: bool)` | Nothing | `frame` | None | Keeps the frames of an app that plays audio in the background running there, or lets the system halt them, which the engine asks for only within what the app declared. |
+
+### `haylen.platform.BackgroundHolds`
+
+A singleton service. The time that a platform which suspends apps in the background gives an app to finish what it started, such as the writes of the storage when the app goes to the background or stops. While any hold lasts, the platform keeps the process running in the background as far as its system allows, through the API that the system offers for it, and the system may end that time first, which the hold hears. The C++ layer calls it through `platform::BackgroundHoldsClient` and implements it through `platform::BackgroundHoldsProvider`.
+
+Without a provider: This platform keeps every app running in the background, so what an app starts there finishes without a hold.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `hold(expired: callback<Expired>, options: struct<Options>)` | `object<BackgroundHold>` | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Keeps the process running in the background until the owner ends, or until the hold is released, which ends it earlier. The expiry runs at most once, on any thread, when the system ends the time in the background first, and never after the hold ended. The holder releases the object of the hold in every case, also after its owner ended or its expiry ran. |
+
+#### The struct `BackgroundHolds.Expired` of platform
+
+What the expiry of a hold receives when the system ends the time in the background before the hold ends.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `reason` | `string` | The reason that the hold was taken with. |
+
+#### The struct `BackgroundHolds.Options` of platform
+
+How a hold keeps the process running.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end ends the hold, which must not be 0. |
+| `reason` | `string` | What the hold waits for, in a sentence that must not be empty. |
 
 ### `haylen.platform.Network`
 
