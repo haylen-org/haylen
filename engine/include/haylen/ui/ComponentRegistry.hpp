@@ -12,6 +12,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/KindDescriptor.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/tools/PropertyEditors.hpp"
 
 namespace haylen::ui {
 
@@ -49,6 +50,14 @@ class ComponentRegistry final {
         return types;
     }
 
+    // The editors that tools, such as the inspector, show the values of properties with, which plugins add to.
+    [[nodiscard]] PropertyEditors& getPropertyEditors() noexcept {
+        return propertyEditors;
+    }
+    [[nodiscard]] const PropertyEditors& getPropertyEditors() const noexcept {
+        return propertyEditors;
+    }
+
     // Gives the revision to every kind whose nodes read a token that the change of theme changes, or whose component style changed, so their nodes resolve their styles and record their paint again.
     void changeTheme(const Theme::Changes& changes, std::uint64_t revision);
 
@@ -67,6 +76,7 @@ class ComponentRegistry final {
     core::TypeRegistry& types;
     std::unique_ptr<KindDescriptor> common;
     std::map<std::string, Entry, std::less<>> kinds;
+    PropertyEditors propertyEditors;
 };
 
 } // namespace haylen::ui
