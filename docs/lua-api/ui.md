@@ -1653,7 +1653,9 @@ A tree table shows nested items that open and close, in rows of values under a h
 
 Each item is a table with a unique `id` string, an optional `children` list of items, and the fields that the columns show, named by the `key` of each column. The first column leaves the room of the depth of each row, the theme `iconSize` for each level, with the arrow of an item that holds others in the last level. Pressing the arrow opens or closes the item and reports `toggle`, with the item id as `item` and the new state as `expanded`. Right opens and left closes the focused row, from the side where the UI starts. Pressing the rest of a row reports `select`, as in a collection. Its columns resize, move, pin and filter as those of a [`dataGrid`](#uidatagridproperties) do.
 
-The indices of its events and of the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns count the rows that show, from the top. That `UiCollection` scrolls, moves the focus, reads and changes the selection and reads the view. Its `setItems` and `setPages` raise `The "treeTable" "<id>" shows the items of its property "items", so it takes no list or pages of items.`, and the methods that change a list raise `The collection "<id>" has no list of items. Give it one with "setItems".`, since the items come from the property.
+An item whose children the app has not given yet sets `hasChildren` and leaves out `children`. Once it opens, a row with a spinner shows under it, which takes no selection, and the table reports `load` with the item id as `item`, once until the item closes or its children arrive. The app gives the children in the item through `items`, and they take the place of the row that loads.
+
+The indices of its events and of the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns count the rows that show, from the top, the rows that load among them. That `UiCollection` scrolls, moves the focus, reads and changes the selection and reads the view. Its `setItems` and `setPages` raise `The "treeTable" "<id>" shows the items of its property "items", so it takes no list or pages of items.`, and the methods that change a list raise `The collection "<id>" has no list of items. Give it one with "setItems".`, since the items come from the property.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1667,11 +1669,14 @@ It takes the same properties of a collection as a `dataGrid`, and its part `head
 | Event | Fields | When |
 | --- | --- | --- |
 | `toggle` | `item`, `expanded` | The player opened or closed an item. |
+| `load` | `item` | An open item that has children elsewhere asks for them. |
 
 The table checks its items:
 
 - An item without an id raises `The property "items" of a "treeTable" must hold objects with a non-empty string id.`.
+- An id that starts with `#` raises `The property "items" of a "treeTable" uses the item id "<id>", but ids that start with "#" belong to the engine.`.
 - A repeated id anywhere in the tree raises `The property "items" of a "treeTable" uses the item id "<id>" more than once.`.
+- A `hasChildren` that is not a boolean raises `The property "items" of a "treeTable" gives the item "<id>" a "hasChildren" that is not a boolean.`.
 - Children that are not a list raise `The property "items" of a "treeTable" gives the item "<id>" children that are not a list of items.`.
 - A field that starts with `#` raises `The property "items" of a "treeTable" gives the item "<id>" the field "<field>", but fields that start with "#" belong to the engine.`.
 - Items nested deeper than 64 levels raise `The property "items" of a "treeTable" nests items deeper than 64 levels.`.
@@ -1680,17 +1685,23 @@ The table checks its items:
 ```lua
 local ui = require('haylen.ui')
 
-ui.mount(ui.treeTable{id = 'files', height = 480, expanded = {'docs'}, columns = {
-    {key = 'name', text = 'Name'},
-    {key = 'size', text = 'Size', width = 120, align = 'end'},
-}, items = {
+local items = {
     {id = 'docs', name = 'Documents', size = 2, children = {
         {id = 'plan', name = 'Plan', size = 1},
         {id = 'notes', name = 'Notes', size = 1},
     }},
-    {id = 'music', name = 'Music', size = 0},
+    {id = 'cloud', name = 'Cloud', size = 0, hasChildren = true},
+}
+
+local gui
+gui = ui.mount(ui.treeTable{id = 'files', height = 480, expanded = {'docs'}, items = items, columns = {
+    {key = 'name', text = 'Name'},
+    {key = 'size', text = 'Size', width = 120, align = 'end'},
 }, onToggle = function(event)
     print(event.item .. ' is now ' .. (event.expanded and 'open' or 'closed') .. '.')
+end, onLoad = function(event)
+    items[2].children = {{id = 'backup', name = 'Backup', size = 4}}
+    gui:set('files', {items = items})
 end})
 ```
 
