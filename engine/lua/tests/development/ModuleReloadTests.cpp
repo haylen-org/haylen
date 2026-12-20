@@ -1131,7 +1131,7 @@ TEST_F(ModuleReloadTest, ReportsTheModeAndRejectsCallsOutsideAModuleLoad) {
 // Every file of a save has its entry in the report, also one that no module loaded and one that hot reload never reads.
 TEST_F(ModuleReloadTest, ReportsWhatASaveDidWithEachFile) {
     start({{"source/main.lua", "settings = require('settings')"}, {"source/settings.lua", "return {speed = 1}"}, {"content/data.json", R"({"level": 1})"}, {"content/maps/room.json", R"({"size": 1})"}});
-    const std::shared_ptr<void> data = fixture->engine().getAssets().load("json", "data.json");
+    const auto data = fixture->engine().getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "data.json");
     const haylen::core::Json report = applyAndReport({{"source/.main.lua.swp", "swap"}, {"source/later.lua", "return {value = 'new'}"}, {"source/settings.lua", "return {speed = 2}"}, {"content/data.json", R"({"level": 2})"}, {"content/maps/room.json", R"({"size": 2})"}});
     EXPECT_FALSE(restarted());
     std::map<std::string, std::string> changes;

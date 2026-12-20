@@ -8,10 +8,13 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/assets/Handle.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -25,6 +28,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::bench {
@@ -48,8 +52,9 @@ class SpriteBenchmark final : public core::Application {
     static void registerNoise(core::Engine& engine) {
         graphics::Device& device = engine.getGraphics();
         // clang-format off
-        engine.getAssets().addType<std::shared_ptr<graphics::Texture>>({
+        engine.getAssets().addType<graphics::Texture, graphics::Image, graphics::TextureResource>({
             .name = "noise",
+            .options = {"seed"},
             .normalize = [](const core::Json& options) { return core::Json{{"seed", options.at("seed").get<std::uint64_t>()}}; },
             .decode = [](assets::Manager::Request& request) {
                 const int size = core::Json::parse(request.bytes).at("size").get<int>();
@@ -60,12 +65,11 @@ class SpriteBenchmark final : public core::Application {
                     value = static_cast<std::uint8_t>(state >> 56);
                 }
 
-                return std::make_shared<graphics::Image>(size, size, std::move(pixels));
+                return graphics::Image(size, size, std::move(pixels));
             },
-            .finalize = [&device](std::shared_ptr<void> decoded, const assets::Manager::Request&) {
-                return std::make_shared<graphics::Texture>(device.createTexture(*std::static_pointer_cast<graphics::Image>(decoded)));
-            },
-        }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<graphics::Texture>(asset); }, {});
+            .finalize = [&device](graphics::Image decoded, const assets::Manager::Request&) { return device.createTexture(decoded).getResource(); },
+            .view = [](std::shared_ptr<graphics::TextureResource> resource) { return graphics::Texture(std::move(resource)); },
+        }, {});
         // clang-format on
     }
 
@@ -171,16 +175,16 @@ class SpriteBenchmark final : public core::Application {
             textures.clear();
             for (int index = 0; index < count; ++index) {
                 // clang-format off
-                engine.getAssets().loadAsync("noise", "noise.json", [this, &engine](std::shared_ptr<void> asset, const std::string& error) {
-                    if (!asset) {
-                        core::Log::error("A texture of the benchmark failed to load: {}", error);
+                const assets::Handle<graphics::Texture>& handle = textures.emplace_back(engine.getAssets().loadAsync<graphics::Texture>("noise", "noise.json", {.options = core::Json{{"seed", index + 1}}}));
+                handle.onDone([this, &engine](const assets::Handle<graphics::Texture>& loaded) {
+                    if (const assets::LoadError* failure = loaded.getError()) {
+                        core::Log::error("A texture of the benchmark failed to load: {}", failure->what());
                         engine.quit(1);
                         return;
                     }
 
-                    textures.push_back(std::move(asset));
                     --loading;
-                }, core::Json{{"seed", index + 1}});
+                }, {});
                 // clang-format on
             }
         }
@@ -229,7 +233,7 @@ class SpriteBenchmark final : public core::Application {
         int gpuFrames = 0;
         std::chrono::steady_clock::time_point measureStart;
         std::chrono::steady_clock::time_point previousFrame;
-        std::vector<std::shared_ptr<void>> textures;
+        std::vector<assets::Handle<graphics::Texture>> textures;
         int loading = 0;
     };
 };

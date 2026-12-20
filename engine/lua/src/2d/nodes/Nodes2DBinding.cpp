@@ -42,7 +42,7 @@ haylen::nodes2d::NodeSerializer::Assets Nodes2DBinding::getAssets(lua_State* L) 
         .texture = [&engine](const std::string& path, haylen::graphics::Texture::Options options) { return engine.getAssets().load<haylen::graphics::Texture>("texture", path, haylen::graphics::TextureAssetOptions::write(options)); },
         .font = [&engine](const std::string& path) { return path.empty() ? engine.getDefaultFont() : engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", path); },
         .particles = [&engine](const std::string& path) {
-            const auto effect = std::static_pointer_cast<haylen::particles2d::Effect>(engine.getAssets().load("particles", path));
+            const auto effect = engine.getAssets().load<std::shared_ptr<haylen::particles2d::Effect>>("particles", path);
             return std::make_shared<haylen::particles2d::System>(*effect);
         },
     };

@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <typeindex>
 #include <typeinfo>
 #include <unordered_map>
@@ -58,30 +59,29 @@ class Manager final {
         core::Json options;
     };
 
-    using Decoder = std::function<std::shared_ptr<void>(Request&)>;
-    using Finalizer = std::function<std::shared_ptr<void>(std::shared_ptr<void>, const Request&)>;
+    // The names of options that every type leaves to the loads themselves, such as the owner of a load of Lua, so no type declares them.
+    static constexpr std::array<std::string_view, 2> kReservedOptions{"owner", "cancel"};
 
-    // Turns the object that a finalizer made into the value that typed loads hand out, such as a texture around the resource that the cache shares, so every load of one asset shares one object.
-    template <typename T> using View = std::function<T(const std::shared_ptr<void>&)>;
-
-    // Loader for one kind of asset, which the plugin that owns the kind of object adds, such as the textures of the graphics plugin. The function `normalize` validates the options and returns their canonical form, so equal options share one cached asset. The function `decode` runs on a worker thread with the file bytes and builds plain data that only its result holds, and `finalize` and `reload` run on the frame thread, where GPU resources may be created and the asset may reach the graphics device. An asset for whose normalized options `streams` returns true never has its file read whole: its decoder receives a reader of the file instead and runs on the I/O pool, since it reads as it decodes, so files of any size, such as long music, load in bounded memory.
-    struct Type {
+    // How the assets of one type load, which the plugin that owns the kind of object adds, such as the textures of the graphics plugin. A load hands out `T`, which `view` makes from the `Resource` that the cache keeps alive, such as a `graphics::Texture` around its `graphics::TextureResource`, so every load of one asset shares one resource. A type whose `T` is `std::shared_ptr<Resource>` needs no `view`.
+    //
+    // The manager accepts only the options that `options` names, and `normalize` validates their values and returns their canonical form, so equal options share one cached asset. The function `decode` runs on a worker thread with the file bytes and builds plain data that only its result holds, and `finalize` and `reload` run on the frame thread, where GPU resources may be created and the asset may reach the graphics device. An asset for whose normalized options `streams` returns true never has its file read whole: its decoder receives a reader of the file instead and runs on the I/O pool, since it reads as it decodes, so files of any size, such as long music, load in bounded memory.
+    template <typename T, typename Decoded, typename Resource> struct Type {
         std::string name;
         std::vector<std::string> extensions{};
+        std::vector<std::string> options{};
         std::function<core::Json(const core::Json&)> normalize{};
-        Decoder decode{};
-        Finalizer finalize{};
+        std::function<Decoded(Request&)> decode{};
+        std::function<std::shared_ptr<Resource>(Decoded, const Request&)> finalize{};
+        std::function<T(std::shared_ptr<Resource>)> view{};
         std::function<bool(const core::Json&)> streams{};
 
-        // Updates a live asset in place from the fresh bytes of its file. Types without it leave the cache on reload, so the next load reads the file again, and the live asset announces with `assetChanged` that it is stale.
-        std::function<void(const std::shared_ptr<void>&, Request&)> reload{};
+        // Updates a live resource in place from the fresh bytes of its file, so every value that a load handed out shows the new content. Types without it leave the cache on reload, so the next load reads the file again, and the live asset announces with `assetChanged` that it is stale.
+        std::function<void(const std::shared_ptr<Resource>&, Request&)> reload{};
 
         // Names the assets a decoded asset needs, such as the textures of the files it names, which load through the cache like any other load before `finalize` runs, so assets that need the same file share one load and one object, and `finalize` takes them with `load`, which finds them cached. A decoder of a type with dependencies never decodes them itself, so loading many assets that share a large image decodes that image once.
-        std::function<std::vector<Dependency>(const std::shared_ptr<void>&, const Request&)> dependencies{};
+        std::function<std::vector<Dependency>(const Decoded&, const Request&)> dependencies{};
     };
 
-    // One asset of a preload group. An empty type is resolved from the file extension.
-    using Callback = std::function<void(std::shared_ptr<void>, std::string)>;
     using GroupProgress = std::function<void(float)>;
     using GroupCompletion = std::function<void(std::vector<std::string>)>;
 
@@ -133,32 +133,26 @@ class Manager final {
     Manager(const Manager&) = delete;
     Manager& operator=(const Manager&) = delete;
 
-    // Adds a type of asset whose typed loads hand out `T`, until the owner ends or the connection is disconnected. Throws `std::invalid_argument` for a type without a name, an option normalizer, a decoder or a finalizer, and for a name that another type has.
-    template <typename T> core::Connection addType(Type type, View<T> view, core::Lifetime owner) {
-        return addEntry(std::move(type), typeid(T), std::make_shared<const View<T>>(std::move(view)), std::move(owner), false);
+    // Adds a type of asset whose loads hand out `T`, until the owner ends or the connection is disconnected. Throws `std::invalid_argument` for a type without a name, an option normalizer, a decoder, a finalizer or the view of its value, for an option that `kReservedOptions` names, and for a name that another type has.
+    template <typename T, typename Decoded, typename Resource> core::Connection addType(Type<T, Decoded, Resource> type, core::Lifetime owner) {
+        return addLoader(erase(std::move(type)), typeid(T), std::move(owner), false);
     }
 
-    // Replaces how a type of asset loads, until the owner ends or the connection is disconnected, when the type it replaced loads again. Throws `std::invalid_argument` for a name that no type has and for a type whose typed loads hand out another kind of value than the type it replaces.
-    template <typename T> core::Connection replaceType(Type type, View<T> view, core::Lifetime owner) {
-        return addEntry(std::move(type), typeid(T), std::make_shared<const View<T>>(std::move(view)), std::move(owner), true);
+    // Replaces how a type of asset loads, until the owner ends or the connection is disconnected, when the type it replaced loads again. Throws `std::invalid_argument` for a name that no type has and for a type whose loads hand out another kind of value than the type it replaces.
+    template <typename T, typename Decoded, typename Resource> core::Connection replaceType(Type<T, Decoded, Resource> type, core::Lifetime owner) {
+        return addLoader(erase(std::move(type)), typeid(T), std::move(owner), true);
     }
 
     [[nodiscard]] bool hasType(std::string_view name) const noexcept;
     [[nodiscard]] std::string getTypeForPath(std::string_view path) const;
 
     [[nodiscard]] core::Json normalizeOptions(std::string_view type, const core::Json& options) const;
-    [[nodiscard]] std::shared_ptr<void> load(std::string_view type, std::string_view path, const core::Json& options = core::Json::object());
 
     // Load an asset as the value that its type hands out, such as a `graphics::Texture` of the type `texture`. A load that fails throws a `LoadError` with its reason, such as `LoadError::Problem::OtherKind` for a type that hands out another kind of value.
     template <typename T> [[nodiscard]] T load(std::string_view type, std::string_view path, const core::Json& options = core::Json::object()) {
         const std::shared_ptr<const View<T>> view = getView<T>(type);
-        return (*view)(load(type, path, options));
+        return (*view)(loadResource(type, path, options));
     }
-
-    // Returns the cached asset for the type, path and options, or caches what `make` builds. Composite assets use it to share their dependencies with direct loads.
-    std::shared_ptr<void> share(std::string_view type, std::string_view path, const core::Json& options, const std::function<std::shared_ptr<void>(const Request&)>& make);
-    // Loads in the background and calls back on the frame thread with the asset or the error message, unless the owner ended by then. The asynchronous loads and reads below take an owner the same way.
-    void loadAsync(std::string_view type, std::string_view path, Callback callback, const core::Json& options = core::Json::object(), core::Lifetime owner = {});
 
     // The options of a load in the background: the options of its type, and a cancellation, the lifetime of an owner whose end gives the load up and fails its handle with `LoadError::Problem::Cancelled` on the frame thread at once.
     struct AsyncOptions {
@@ -267,11 +261,64 @@ class Manager final {
   private:
     static constexpr double kDefaultUploadBudget = 0.004;
 
+    template <typename T> using View = std::function<T(const std::shared_ptr<void>&)>;
+
+    // A type with its decoded data and its resource behind one pointer each, so the cache and the queues of the manager keep the assets of every type alike.
+    struct Loader {
+        std::string name;
+        std::vector<std::string> extensions;
+        std::vector<std::string> options;
+        std::function<core::Json(const core::Json&)> normalize;
+        std::function<std::shared_ptr<void>(Request&)> decode;
+        std::function<std::shared_ptr<void>(std::shared_ptr<void>, const Request&)> finalize;
+        std::shared_ptr<const void> view;
+        std::function<bool(const core::Json&)> streams;
+        std::function<void(const std::shared_ptr<void>&, Request&)> reload;
+        std::function<std::vector<Dependency>(const std::shared_ptr<void>&, const Request&)> dependencies;
+    };
+
+    template <typename T, typename Decoded, typename Resource> static Loader erase(Type<T, Decoded, Resource> type) {
+        if (!type.view) {
+            if constexpr (std::is_same_v<T, std::shared_ptr<Resource>>) {
+                type.view = [](std::shared_ptr<Resource> resource) { return resource; };
+            }
+        }
+
+        Loader loader{.name = std::move(type.name), .extensions = std::move(type.extensions), .options = std::move(type.options), .normalize = std::move(type.normalize), .streams = std::move(type.streams)};
+        // clang-format off
+        if (type.decode) {
+            loader.decode = [decode = std::move(type.decode)](Request& request) -> std::shared_ptr<void> {
+                return std::make_shared<Decoded>(decode(request));
+            };
+        }
+        if (type.finalize) {
+            loader.finalize = [finalize = std::move(type.finalize)](std::shared_ptr<void> decoded, const Request& request) -> std::shared_ptr<void> {
+                return finalize(std::move(*std::static_pointer_cast<Decoded>(decoded)), request);
+            };
+        }
+        if (type.view) {
+            loader.view = std::make_shared<const View<T>>([view = std::move(type.view)](const std::shared_ptr<void>& resource) {
+                return view(std::static_pointer_cast<Resource>(resource));
+            });
+        }
+        if (type.reload) {
+            loader.reload = [reload = std::move(type.reload)](const std::shared_ptr<void>& resource, Request& request) {
+                reload(std::static_pointer_cast<Resource>(resource), request);
+            };
+        }
+        if (type.dependencies) {
+            loader.dependencies = [dependencies = std::move(type.dependencies)](const std::shared_ptr<void>& decoded, const Request& request) {
+                return dependencies(*std::static_pointer_cast<Decoded>(decoded), request);
+            };
+        }
+        // clang-format on
+        return loader;
+    }
+
     // A type that a plugin added, which ends with its owner, when the type that it replaced loads again.
     struct TypeEntry final : core::Connection::Link {
-        Type type;
+        Loader type;
         std::type_index held = typeid(void);
-        std::shared_ptr<const void> view;
         core::Lifetime owner;
         bool connected = true;
         bool blocked = false;
@@ -343,7 +390,10 @@ class Manager final {
 
     [[nodiscard]] static std::string cacheKey(std::string_view type, std::string_view path, const core::Json& options);
 
-    core::Connection addEntry(Type type, std::type_index held, std::shared_ptr<const void> view, core::Lifetime owner, bool replacing);
+    core::Connection addLoader(Loader type, std::type_index held, core::Lifetime owner, bool replacing);
+
+    // Loads the resource of an asset, or finds it in the cache, on the frame thread.
+    [[nodiscard]] std::shared_ptr<void> loadResource(std::string_view type, std::string_view path, const core::Json& options);
 
     // The type of a name that loads now, the last one added whose owner lives, or nothing for a name that no type has.
     [[nodiscard]] std::shared_ptr<const TypeEntry> findType(std::string_view name) const;
@@ -352,7 +402,7 @@ class Manager final {
     template <typename T> [[nodiscard]] std::shared_ptr<const View<T>> getView(std::string_view name) const {
         const std::shared_ptr<const TypeEntry> entry = getType(name);
         requireHeld(*entry, typeid(T));
-        return std::static_pointer_cast<const View<T>>(entry->view);
+        return std::static_pointer_cast<const View<T>>(entry->type.view);
     }
 
     static void requireHeld(const TypeEntry& entry, std::type_index held);
@@ -371,11 +421,11 @@ class Manager final {
 
     // Gives the request the bytes of its file, or a reader of it for an asset that streams.
     void readFile(Request& request, bool streamed) const;
-    [[nodiscard]] static bool isStreamed(const Request& request, const Type& assetType);
+    [[nodiscard]] static bool isStreamed(const Request& request, const Loader& assetType);
 
     // Run the decoder and the finalizer of an asset inside the trace spans that name them by the path of the asset, and turn a failure of the JSON reader into a sentence that names the asset.
-    [[nodiscard]] static std::shared_ptr<void> decode(Request& request, const Decoder& decoder);
-    [[nodiscard]] static std::shared_ptr<void> finalize(std::shared_ptr<void> decoded, const Request& request, const Finalizer& finalizer);
+    [[nodiscard]] static std::shared_ptr<void> decode(Request& request, const Loader& loader);
+    [[nodiscard]] static std::shared_ptr<void> finalize(std::shared_ptr<void> decoded, const Request& request, const Loader& loader);
 
     // A failure of the JSON reader in a file of an asset, in plain words that name the asset.
     [[nodiscard]] static std::string describeJson(const core::Json::exception& failure, const Request& request);

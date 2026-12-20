@@ -19,6 +19,8 @@
 #include "audio/ReaderDecoder.hpp"
 #include "audio/ReaderSource.hpp"
 #include "audio/SoundData.hpp"
+#include "haylen/assets/Handle.hpp"
+#include "haylen/assets/LoadState.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Sound.hpp"
@@ -480,24 +482,21 @@ TEST_F(StreamedSoundTest, LoadsAStreamedAssetWithoutReadingItsFile) {
     assets::Manager& assets = fixture.engine().getAssets();
 
     // An asynchronous load opens the reader and reads the header on the I/O pool.
-    std::shared_ptr<void> asset;
-    // clang-format off
-    assets.loadAsync("sound", "music/long.wav", [&asset](std::shared_ptr<void> streamed, const std::string& error) {
-        EXPECT_EQ(error, "");
-        asset = std::move(streamed);
-    }, {{"stream", true}});
-    // clang-format on
-    ASSERT_TRUE(fixture.frameUntil([&asset] { return asset != nullptr; }));
-    EXPECT_TRUE(audio::Sound(std::static_pointer_cast<const SoundData>(asset)).isStreamed());
+    {
+        const assets::Handle<std::shared_ptr<SoundData>> streamed = assets.loadAsync<std::shared_ptr<SoundData>>("sound", "music/long.wav", {.options = {{"stream", true}}});
+        ASSERT_TRUE(fixture.frameUntil([&streamed] { return streamed.getState() != assets::LoadState::Loading; }));
+        ASSERT_EQ(streamed.getError(), nullptr);
+        EXPECT_TRUE(Sound(streamed.get()).isStreamed());
+    }
 
-    // A synchronous load does the same on the frame thread.
-    asset.reset();
+    // A synchronous load does the same on the frame thread, once the asynchronous load let its asset go.
+    std::shared_ptr<SoundData> asset;
     {
         const test::AllocationTracker tracker;
-        asset = assets.load("sound", "music/long.wav", {{"stream", true}});
+        asset = assets.load<std::shared_ptr<SoundData>>("sound", "music/long.wav", {{"stream", true}});
         EXPECT_LT(tracker.getLargest(), file.size() / 8);
     }
-    const Sound sound(std::static_pointer_cast<const SoundData>(asset));
+    const Sound sound(asset);
     EXPECT_TRUE(sound.isStreamed());
     EXPECT_EQ(sound.getFrameCount(), kLongFrames);
 }
