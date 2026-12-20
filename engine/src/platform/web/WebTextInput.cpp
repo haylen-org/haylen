@@ -20,6 +20,10 @@ EM_JS(void, haylen_js_text_finish, (), {
 EM_JS(void, haylen_js_text_fields, (const char* json, float tapSlop), {
     Module.haylenRuntime.page.textFields.setFields(JSON.parse(UTF8ToString(json)), tapSlop);
 });
+
+EM_JS(void, haylen_js_text_submit_form, (double form), {
+    Module.haylenRuntime.page.textFields.submitForm(form);
+});
 // clang-format on
 
 namespace haylen::platform {
@@ -46,6 +50,10 @@ void WebTextInput::setVisibleFields(std::span<const Field> fields, float tapSlop
     haylen_js_text_fields(list.dump().c_str(), tapSlop);
 }
 
+void WebTextInput::submitForm(std::uint64_t form) {
+    haylen_js_text_submit_form(static_cast<double>(form));
+}
+
 // The page reports edits and actions from its own event handlers, which may run inside a call of the engine, such as the blur of `finish`, so they wait for the next frame.
 void WebTextInput::receiveEdit(double field, double revision, const char* text, int selectionStart, int selectionEnd, int compositionStart, int compositionEnd) {
     Player::postEvent({.type = Event::Type::TextEdited, .textEdit = {.field = static_cast<std::uint64_t>(field), .revision = static_cast<std::uint64_t>(revision), .text = text, .selectionStart = selectionStart, .selectionEnd = selectionEnd, .compositionStart = compositionStart, .compositionEnd = compositionEnd}});
@@ -55,6 +63,10 @@ void WebTextInput::receiveAction(double field, int action) {
     Player::postEvent({.type = Event::Type::TextAction, .textEdit = {.field = static_cast<std::uint64_t>(field)}, .textAction = static_cast<Action>(action)});
 }
 
+void WebTextInput::receiveAutofill(double field, const char* text) {
+    Player::postEvent({.type = Event::Type::TextAutofilled, .textEdit = {.field = static_cast<std::uint64_t>(field), .text = text}});
+}
+
 void WebTextInput::receiveKeyboard(float x, float y, float width, float height) {
     Player::postEvent({.type = Event::Type::KeyboardChanged, .keyboardFrame = {x, y, width, height}});
 }
@@ -62,7 +74,7 @@ void WebTextInput::receiveKeyboard(float x, float y, float width, float height) 
 core::Json WebTextInput::toJson(const Field& field) {
     const Options& options = field.options;
     return {
-        {"id", field.id}, {"revision", field.revision}, {"text", field.text}, {"selectionStart", field.selectionStart}, {"selectionEnd", field.selectionEnd}, {"bounds", {core::JsonNumber::fromFloat(field.bounds.x), core::JsonNumber::fromFloat(field.bounds.y), core::JsonNumber::fromFloat(field.bounds.width), core::JsonNumber::fromFloat(field.bounds.height)}}, {"multiline", options.keyboard == Keyboard::Multiline}, {"password", options.keyboard == Keyboard::Password}, {"inputMode", getInputMode(options.keyboard)}, {"enterKeyHint", getEnterKeyHint(options.returnKey)}, {"autocapitalize", getCapitalization(options.capitalization)}, {"autocorrect", options.autocorrect}, {"autocomplete", getAutocomplete(options.contentType)}, {"maxLength", options.maxLength},
+        {"id", field.id}, {"form", field.form}, {"revision", field.revision}, {"text", field.text}, {"selectionStart", field.selectionStart}, {"selectionEnd", field.selectionEnd}, {"bounds", {core::JsonNumber::fromFloat(field.bounds.x), core::JsonNumber::fromFloat(field.bounds.y), core::JsonNumber::fromFloat(field.bounds.width), core::JsonNumber::fromFloat(field.bounds.height)}}, {"multiline", options.keyboard == Keyboard::Multiline}, {"password", options.keyboard == Keyboard::Password}, {"inputMode", getInputMode(options.keyboard)}, {"enterKeyHint", getEnterKeyHint(options.returnKey)}, {"autocapitalize", getCapitalization(options.capitalization)}, {"autocorrect", options.autocorrect}, {"autocomplete", getAutocomplete(options.contentType)}, {"maxLength", options.maxLength},
     };
 }
 

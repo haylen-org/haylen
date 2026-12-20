@@ -1483,6 +1483,131 @@ class HaylenOutputs {
     }
 }
 
+// The forms of the page. Each form of the UI is a hidden `<form>` that holds a hidden input for each field of the form on screen, with its value and its `autocomplete`, while the element of the field that edits joins the form through its `form` attribute, so the autofill of the browser and its password manager see the whole form. A value that the browser fills into a hidden input reaches the engine as `TextAutofilled`. A form that the person sent leaves with its values, which tells the password manager that it went through, and a form that leaves unsent leaves empty, so the browser offers to keep nothing.
+class HaylenForms {
+    constructor(page) {
+        this.page = page;
+        // The forms by their id, each with its element and its inputs by the id of their field.
+        this.forms = new Map();
+    }
+
+    static getElementId(form) {
+        return "haylen-form-" + form;
+    }
+
+    // Shows the forms of the fields on screen, except the field that edits, whose element joins its form instead of a hidden input.
+    show(fields, edited, active, elements) {
+        const listed = new Set();
+        for (const field of fields) {
+            if (field.form === 0 || (edited && edited.id === field.id)) {
+                continue;
+            }
+
+            this.place(field);
+            listed.add(field.id);
+        }
+
+        for (const [id, form] of this.forms) {
+            for (const [field, input] of form.inputs) {
+                if (!listed.has(field)) {
+                    input.value = "";
+                    input.remove();
+                    form.inputs.delete(field);
+                }
+            }
+
+            if (form.inputs.size === 0 && (!edited || edited.form !== id)) {
+                form.element.remove();
+                this.forms.delete(id);
+            }
+        }
+
+        for (const element of elements) {
+            if (element === active && edited && edited.form !== 0) {
+                this.getForm(edited.form);
+                element.setAttribute("form", HaylenForms.getElementId(edited.form));
+            } else {
+                element.removeAttribute("form");
+            }
+        }
+    }
+
+    getForm(id) {
+        let form = this.forms.get(id);
+        if (form) {
+            return form;
+        }
+
+        const element = document.createElement("form");
+        element.id = HaylenForms.getElementId(id);
+        element.hidden = true;
+        element.addEventListener("submit", (event) => event.preventDefault());
+        Module.canvas.after(element);
+        form = { element, inputs: new Map() };
+        this.forms.set(id, form);
+        return form;
+    }
+
+    place(field) {
+        const form = this.getForm(field.form);
+        const type = field.password ? "password" : "text";
+        let input = form.inputs.get(field.id);
+        if (input && input.type !== type) {
+            input.value = "";
+            input.remove();
+            input = undefined;
+        }
+
+        if (!input) {
+            input = document.createElement("input");
+            input.type = type;
+            input.hidden = true;
+            input.addEventListener("input", () => this.report(field.id, input));
+            form.element.append(input);
+            form.inputs.set(field.id, input);
+        }
+
+        input.setAttribute("autocomplete", field.autocomplete);
+        if (input.value !== field.text) {
+            input.value = field.text;
+        }
+    }
+
+    report(field, input) {
+        this.page.callEngine("haylen_web_text_autofilled", ["number", "string"], [field, input.value]);
+    }
+
+    // Sends a form, whose fields are those on screen with the element of the field that edits. A browser with the Credential Management API keeps the account of a form with a password through it, and any other browser reads the submission of the form.
+    submit(id, fields, edited, active) {
+        const form = this.forms.get(id);
+        if (!form) {
+            return;
+        }
+
+        const credential = HaylenForms.readCredential(fields.filter((field) => field.form === id), edited, active);
+        if (credential && window.PasswordCredential && navigator.credentials) {
+            navigator.credentials.store(new PasswordCredential(credential)).catch((error) => console.warn("The browser did not keep the account of the form: " + error.message));
+        } else {
+            form.element.requestSubmit();
+        }
+
+        form.element.remove();
+        this.forms.delete(id);
+    }
+
+    // The account of a form: its user name, or its email when it has none, and its new password, or its password when it has none.
+    static readCredential(fields, edited, active) {
+        const values = new Map();
+        for (const field of fields) {
+            values.set(field.autocomplete, edited && edited.id === field.id ? active.value : field.text);
+        }
+
+        const name = values.get("username") || values.get("email");
+        const password = values.get("new-password") || values.get("current-password");
+        return name && password ? { id: name, password } : null;
+    }
+}
+
 // Native text editing. A hidden textarea, or a password input, lies over the focused field next to the canvas, so phones open their keyboard and browsers bring their input methods, paste, copy and undo. The engine also lists the fields on screen, because Safari on iOS opens the keyboard only when an element takes the focus inside a user gesture. A tap on a field hands its element to that field at once, in `tapped`, and the element keeps what the person types there until the engine edits the field.
 class HaylenTextFields {
     static kKeyboardGlideMilliseconds = 250;
@@ -1500,6 +1625,7 @@ class HaylenTextFields {
         this.keyboard = [0, 0, 0, 0];
         this.keyboardHeight = 0;
         this.keyboardGlide = { from: 0, to: 0, start: 0, running: false };
+        this.forms = new HaylenForms(page);
         // The presses on the canvas by pointer, with where each one started and whether another pointer pressed meanwhile.
         this.presses = new Map();
     }
@@ -1781,6 +1907,8 @@ class HaylenTextFields {
             this.replace(target, field, typed);
         }
 
+        this.showForms();
+
         if (document.activeElement !== target && this.mayFocus(keyboardOpen)) {
             target.focus({ preventScroll: true });
         }
@@ -1818,6 +1946,7 @@ class HaylenTextFields {
         this.tapped = null;
         this.field = null;
         this.composition = null;
+        this.showForms();
         this.blurActive();
         if (tapped && document.activeElement === tapped.target) {
             this.blurQuietly(tapped.target);
@@ -1829,6 +1958,16 @@ class HaylenTextFields {
     setFields(fields, tapSlop) {
         this.fields = fields;
         this.tapSlop = tapSlop;
+        this.showForms();
+    }
+
+    showForms() {
+        this.forms.show(this.fields, this.field, this.active, Object.values(this.elements));
+    }
+
+    submitForm(form) {
+        this.showForms();
+        this.forms.submit(form, this.fields, this.field, this.active);
     }
 
     // The canvas takes the focus on a press, as an element with a tab index, but the engine decides when the editing of a field ends. So a press never takes the focus from the element that edits, such as the press that browsers send after a tap, which would close the keyboard that the tap opened.

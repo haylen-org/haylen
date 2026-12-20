@@ -220,7 +220,7 @@ using haylen::platform::TextInput;
     return nil;
 }
 
-// Applies the keyboard options to a view and returns whether any changed, which a view that already shows its keyboard must reload. Autocorrection offers its words in the bar of the keyboard, while inline predictions, math completion, smart insertion and the writing tools would change text inside the hidden view that the user never sees, so they stay off.
+// Autocorrection offers its words in the bar of the keyboard, while inline predictions, math completion, smart insertion and the writing tools would change text inside the hidden view that the user never sees, so they stay off.
 + (BOOL)configure:(UIView<UITextInput>*)view options:(const TextInput::Options&)options {
     const UIKeyboardType keyboard = [self keyboardType:options.keyboard];
     const UIReturnKeyType returnKey = [self returnKeyType:options.returnKey];

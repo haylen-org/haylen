@@ -16,6 +16,9 @@
 - (void)edit:(const haylen::platform::TextInput::Field&)field;
 - (void)finish;
 
+// The kind of text that the password and autofill services of the system offer for a field.
++ (NSTextContentType)contentType:(haylen::platform::TextInput::ContentType)type;
+
 // Shows the edit menu of the field with the commands under the target, in framebuffer pixels, and returns `NO` when the main menu of the app holds no item of a command, whose title the menu takes.
 - (BOOL)showMenu:(std::uint64_t)menuField target:(const haylen::math::Rect&)target commands:(std::span<const haylen::platform::TextInput::EditCommand>)commands;
 - (void)hideMenu;

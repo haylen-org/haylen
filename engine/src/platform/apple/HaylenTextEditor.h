@@ -16,6 +16,9 @@
 - (void)edit:(const haylen::platform::TextInput::Field&)field;
 - (void)finish;
 - (void)act:(haylen::platform::TextInput::Action)action;
+
+// Applies the options of a field to a native field and returns whether any changed, which a view that already shows its keyboard must reload.
++ (BOOL)configure:(UIView<UITextInput>*)view options:(const haylen::platform::TextInput::Options&)options;
 #if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
 // Shows the edit menu with the commands over the target, in framebuffer pixels, and returns `NO` while the field does not edit, since the menu takes its commands from the view that edits.
 - (BOOL)showMenu:(std::uint64_t)menuField target:(const haylen::math::Rect&)target commands:(std::span<const haylen::platform::TextInput::EditCommand>)commands;
