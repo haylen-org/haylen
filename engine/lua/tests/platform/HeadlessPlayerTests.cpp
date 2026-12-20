@@ -2,13 +2,19 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "haylen/core/AppPlugins.hpp"
+#include "haylen/core/Log.hpp"
 #include "platform/headless/HeadlessPlayer.hpp"
+#include "support/LogListener.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::lua::platform {
 
@@ -24,9 +30,52 @@ class HeadlessPlayerTest : public ::testing::Test {
         return haylen::platform::HeadlessPlayer::run({.package = app.getPath(), .frames = frames, .dataDirectory = data.getPath(), .arguments = std::move(arguments)});
     }
 
+    // Plays an app that quits at once with the plugins of the list, as "haylen app run" writes it into the build folder of the app, and returns the exit status of the player with the lines that it logged.
+    std::pair<int, std::vector<std::string>> playWithPlugins(const std::string& list) {
+        app.write("source/main.lua", "require('haylen').quit()");
+        build.write("haylen-plugins.json", list);
+        std::vector<std::string> lines;
+        // clang-format off
+        test::LogListener listener([&lines](haylen::core::Log::Level, std::string_view line) {
+            lines.emplace_back(line);
+        });
+        // clang-format on
+        const int status = haylen::platform::HeadlessPlayer::run({.package = app.getPath(), .frames = 60, .plugins = build.getPath() / "haylen-plugins.json", .dataDirectory = data.getPath()});
+        listener.stop();
+        return {status, std::move(lines)};
+    }
+
+    [[nodiscard]] static bool logged(const std::vector<std::string>& lines, std::string_view text) {
+        return std::ranges::any_of(lines, [text](const std::string& line) { return line.find(text) != std::string::npos; });
+    }
+
     test::TemporaryDirectory app;
     test::TemporaryDirectory data;
+    test::TemporaryDirectory build;
 };
+
+// The player loads the library of each plugin that the list of "--plugins" names, from the folder of the list, and every engine adds the plugin of its entry after the built-ins.
+TEST_F(HeadlessPlayerTest, LoadsTheLibrariesOfThePluginsOfTheApp) {
+    const std::string library = test::TestPaths::getPluginTestLibrary().generic_string();
+    std::filesystem::create_directories(build.getPath() / "libraries");
+    std::filesystem::copy_file(library, build.getPath() / "libraries" / std::filesystem::path(library).filename());
+    const auto [status, lines] = playWithPlugins(R"({"plugins": [{"id": "c-counter", "library": "libraries/)" + std::filesystem::path(library).filename().generic_string() + R"(", "entry": "haylen_plugin_c_counter"}]})");
+    EXPECT_EQ(status, 0);
+    EXPECT_TRUE(logged(lines, "The counter of C started."));
+}
+
+// A library that does not load or lacks its entry stops the player with a sentence that names the plugin and the file.
+TEST_F(HeadlessPlayerTest, StopsOnALibraryOfAPluginThatDoesNotLoad) {
+    const std::string missing = (build.getPath() / "missing-plugin.so").generic_string();
+    const auto [missingStatus, missingLines] = playWithPlugins(R"({"plugins": [{"id": "c-counter", "library": ")" + missing + R"(", "entry": "haylen_plugin_c_counter"}]})");
+    EXPECT_EQ(missingStatus, 1);
+    EXPECT_TRUE(logged(missingLines, "The library \"" + missing + "\" of the plugin \"c-counter\" did not load"));
+
+    const std::string library = test::TestPaths::getPluginTestLibrary().generic_string();
+    const auto [entryStatus, entryLines] = playWithPlugins(R"({"plugins": [{"id": "c-counter", "library": ")" + library + R"(", "entry": "haylen_plugin_absent"}]})");
+    EXPECT_EQ(entryStatus, 1);
+    EXPECT_TRUE(logged(entryLines, "The library \"" + library + "\" of the plugin \"c-counter\" lacks its entry \"haylen_plugin_absent\"."));
+}
 
 TEST_F(HeadlessPlayerTest, ExitsWithTheStatusTheAppQuitWith) {
     EXPECT_EQ(play("require('haylen').quit()"), 0);
@@ -218,3 +267,8 @@ TEST_F(HeadlessPlayerTest, LaunchesAnAppWithoutNativeAccess) {
 }
 
 } // namespace haylen::lua::platform
+
+// The program of the Lua tests links in no plugin of an app, as the players of the SDK, which load them from the list of "--plugins".
+std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {
+    return {};
+}

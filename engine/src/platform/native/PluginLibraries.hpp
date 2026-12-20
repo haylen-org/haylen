@@ -1,0 +1,41 @@
+#pragma once
+
+#include <deque>
+#include <filesystem>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/core/AppPlugins.hpp"
+#include "haylen/core/Json.hpp"
+
+namespace haylen::platform {
+
+// The libraries of the plugins of the contract that a player of the SDK loads for the app it plays, which the file of `--plugins` lists, each with the id of its plugin, its file relative to the folder of the list and the name of its entry. A library stays loaded for the rest of the process, since the definition and the services of its plugin point into it.
+class PluginLibraries final {
+  public:
+    // Loads every library of the list and finds the entry of each one. Throws `std::runtime_error` with a sentence that names the list, or the plugin and its file, when the list cannot be read, the platform loads no libraries, a library does not load or it lacks its entry.
+    void load(const std::filesystem::path& list);
+
+    [[nodiscard]] std::span<const core::AppPlugins::Entry> getEntries() const noexcept {
+        return entries;
+    }
+
+  private:
+    struct Listed {
+        std::string id;
+        std::filesystem::path library;
+        std::string entry;
+    };
+
+    [[nodiscard]] static std::vector<Listed> read(const std::filesystem::path& list);
+    [[nodiscard]] static std::string readText(const core::Json& plugin, std::string_view key, std::string_view file);
+    [[nodiscard]] static HaylenPluginEntry open(const Listed& plugin);
+
+    // The ids live in a deque, whose elements never move, so the entries keep pointing at them.
+    std::deque<std::string> ids;
+    std::vector<core::AppPlugins::Entry> entries;
+};
+
+} // namespace haylen::platform

@@ -238,7 +238,7 @@ target_link_libraries(haylen-lua-tests PRIVATE haylen-test-support haylen::headl
 target_include_directories(haylen-lua-tests PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/lua/src")
 haylen_enable_warnings(haylen-lua-tests)
 haylen_enable_coverage(haylen-lua-tests)
-add_dependencies(haylen-lua-tests haylen-native-test)
+add_dependencies(haylen-lua-tests haylen-native-test haylen-plugin-test)
 
 # The tests run in the build tree and their names hold no printed values, as those of the core do. Each directory that discovers tests includes the module itself, since CMake 3.28 keeps the script of the discovery in the scope of the directory that included it.
 include(GoogleTest)

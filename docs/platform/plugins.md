@@ -1691,6 +1691,23 @@ void MyPluginPlugin::echo(std::uint64_t call, const nlohmann::json& params) cons
 
 The plugin object lives as long as the process, since the engine may call its handlers until the process ends.
 
+## Engine parts
+
+A native library of a plugin may also bring a plugin of the engine, a plugin of the [plugin contract](../core/plugins.md) with its entry `haylen_plugin_<id>` of C linkage, which adds or replaces services, hooks stages of the frame and registers types like any plugin of the engine. Every engine of the app adds it after the built-ins, so the `engine` section of `haylen.json` removes it or chooses its services like any plugin. A built app links it in through the `core::AppPlugins` that its generated project defines, and the desktop player and `haylen-headless` load its library from the list that `--plugins` names, as [the plugins of the app](../core/plugins.md#plugins-of-the-app) describe.
+
+```c
+// plugins/my-plugin/native/MyPluginEngine.c
+HaylenResult haylen_plugin_my_plugin(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
+    memset(definition, 0, sizeof *definition);
+    definition->contractVersion = HAYLEN_CONTRACT_VERSION;
+    definition->scope = HAYLEN_PLUGIN_SCOPE_ENGINE;
+    definition->id = myPluginText("my-plugin");
+    definition->name = myPluginText("My plugin");
+    definition->version = myPluginText("1.0.0");
+    return HAYLEN_RESULT_OK;
+}
+```
+
 ## Publish a plugin
 
 A plugin lives in a git repository, so many apps share it. The repository holds the plugin at its root, or several plugins with one folder each, as the plugins of system capabilities and third-party SDKs of [haylen-org](https://github.com/haylen-org) do, never in the engine repository.

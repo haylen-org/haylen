@@ -34,6 +34,9 @@ class TestPaths final {
     [[nodiscard]] static std::filesystem::path getNativeTestLibrary();
     [[nodiscard]] static std::filesystem::path getNativeSearchFolder();
 
+    // The library that holds the counter of C as a plugin of an app, whose entry a player loads from the list of "--plugins".
+    [[nodiscard]] static std::filesystem::path getPluginTestLibrary();
+
     // The folders of the desktop player and of the headless player, where the build places the native test library too.
     [[nodiscard]] static std::filesystem::path getPlayerFolder();
     [[nodiscard]] static std::filesystem::path getHeadlessPlayerFolder();

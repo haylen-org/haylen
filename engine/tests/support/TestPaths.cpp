@@ -60,6 +60,10 @@ std::filesystem::path TestPaths::getNativeTestLibrary() {
     return get("nativeTestLibrary");
 }
 
+std::filesystem::path TestPaths::getPluginTestLibrary() {
+    return get("pluginTestLibrary");
+}
+
 std::filesystem::path TestPaths::getNativeSearchFolder() {
     return get("nativeSearchFolder");
 }

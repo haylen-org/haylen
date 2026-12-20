@@ -22,7 +22,7 @@ core::Engine& BenchmarkApp::play(std::shared_ptr<io::Package> package, Applicati
     }
 
     device.setPackage(std::move(package));
-    process = std::make_unique<platform::Process>(device.getRuntime(std::move(maker), &BenchmarkApp::configureProcess));
+    process = std::make_unique<platform::Process>(device.getRuntime(std::move(maker), &BenchmarkApp::configureProcess, &BenchmarkApp::getAppPlugins));
     platform::EmbeddingService& embedding = process->getEmbedding();
     if (!embedding.launch(core::EmbeddingClient::Phase::Early) || !embedding.launch(core::EmbeddingClient::Phase::Platform)) {
         throw std::runtime_error("The process of the benchmark ended before its app started.");
@@ -40,7 +40,11 @@ core::Engine& BenchmarkApp::play(std::shared_ptr<io::Package> package, Applicati
     return *engine;
 }
 
-// A benchmark times its app alone, so its process starts no plugins of its own.
+// A benchmark times its app alone, so its process starts no plugins of its own and its engines add no plugins of an app.
 void BenchmarkApp::configureProcess(core::PluginSet&) {}
+
+std::span<const core::AppPlugins::Entry> BenchmarkApp::getAppPlugins() {
+    return {};
+}
 
 } // namespace haylen::bench

@@ -522,6 +522,13 @@ haylen_enable_warnings(haylen-native-test)
 add_dependencies(haylen-tests haylen-native-test)
 list(APPEND haylen_test_paths nativeTestLibrary "$<TARGET_FILE:haylen-native-test>" nativeSearchFolder "${CMAKE_CURRENT_BINARY_DIR}/native-search")
 
+# The counter of C as the library of a plugin of an app, which the players load through its entry from the list of "--plugins".
+add_library(haylen-plugin-test SHARED data/contract/c-plugin/CounterPlugin.c)
+set_target_properties(haylen-plugin-test PROPERTIES OUTPUT_NAME plugin-test C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF WINDOWS_EXPORT_ALL_SYMBOLS ON LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+target_include_directories(haylen-plugin-test PRIVATE "${HAYLEN_ENGINE_DIR}/include")
+haylen_enable_warnings(haylen-plugin-test)
+list(APPEND haylen_test_paths pluginTestLibrary "$<TARGET_FILE:haylen-plugin-test>")
+
 # Both players sit next to the library, where the tests of native libraries in the test project load it by name.
 if(TARGET haylen AND TARGET haylen-headless)
   target_compile_definitions(haylen-test-support PUBLIC HAYLEN_TEST_PLAYERS)
@@ -535,7 +542,8 @@ haylen_write_test_paths(haylen-lua-tests ${haylen_test_paths})
 
 # The starter C++ app that the project names builds as a program of the headless player in the scope of the engine, with its compile settings and its pool of links, so a change of the public API that breaks the app fails the build of the tests.
 if(HAYLEN_CPP_TEMPLATE)
-  add_executable(haylen-cpp-template "${HAYLEN_CPP_TEMPLATE}")
+  # The generated project of an app writes the plugins that it links in, and the program of the template links none, as the players of the SDK.
+  add_executable(haylen-cpp-template "${HAYLEN_CPP_TEMPLATE}" "${HAYLEN_ENGINE_DIR}/src/core/AppPlugins.cpp")
   target_link_libraries(haylen-cpp-template PRIVATE haylen::headless-player)
   set_target_properties(haylen-cpp-template PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-cpp-template)
