@@ -793,6 +793,9 @@ class Component {
     std::optional<float> baseline;
     std::optional<float> pendingBaseline;
 
+    // The storage of the keys that an apply uses, which every apply reuses and leaves empty.
+    std::vector<std::string_view> appliedKeys;
+
     // The relayout roots of the GUI that holds the node, which a boundary joins once until its GUI lays it out.
     std::vector<NodeHandle>* relayoutRoots = nullptr;
     bool relayoutListed = false;

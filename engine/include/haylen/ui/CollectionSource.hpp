@@ -51,8 +51,8 @@ class CollectionSource {
     // The type of the item, or an empty name for the only type of its collection.
     [[nodiscard]] virtual std::string_view getType(std::size_t index) const = 0;
 
-    // The value of a field of the item, or null when the item has no such field.
-    [[nodiscard]] virtual core::Json getValue(std::size_t index, std::string_view field) const = 0;
+    // Writes the value of a field of the item into `value`, or null when the item has no such field. A string goes into the string that `value` already holds, so a cell that binds item after item keeps one storage for each of its values.
+    virtual void readValue(std::size_t index, std::string_view field, core::Json& value) const = 0;
 
     // Stores a value the player changed in a bound control, so the item shows it the next time it is bound.
     virtual void setValue(std::size_t index, std::string_view field, const core::Json& value) = 0;
@@ -61,6 +61,11 @@ class CollectionSource {
     virtual void request(std::size_t, std::size_t) {}
 
     core::Signal<const Change&> changed;
+
+  protected:
+    // Copies `from` into `value` through the string that `value` holds when both are strings, which allocates nothing while that string has room.
+    static void storeValue(core::Json& value, const core::Json& from);
+    static void storeText(core::Json& value, std::string_view text);
 };
 
 } // namespace haylen::ui

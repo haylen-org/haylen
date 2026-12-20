@@ -1,8 +1,10 @@
 #include "ui/ScriptedPageSource.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <new>
 #include <stdexcept>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -261,21 +263,28 @@ void ScriptedPageSource::pushItem(lua_State* L, std::size_t index) const {
     lua_remove(L, -2);
 }
 
-haylen::core::Json ScriptedPageSource::getValue(std::size_t index, std::string_view field) const {
-    haylen::core::Json value;
-
+// A string of the item goes into the string that the value holds, so the cells that bind item after item reuse their storage.
+void ScriptedPageSource::readValue(std::size_t index, std::string_view field, haylen::core::Json& value) const {
     // clang-format off
     lua::Runtime::protectedRun(state, [&](lua_State* L) {
         pushItem(L, index);
-        if (lua_istable(L, -1)) {
-            lua_pushlstring(L, field.data(), field.size());
-            lua_rawget(L, -2);
-            value = lua::JsonConverter::read(L, -1);
+        if (!lua_istable(L, -1)) {
+            value = nullptr;
+            return;
         }
+
+        lua_pushlstring(L, field.data(), field.size());
+        lua_rawget(L, -2);
+        if (lua_type(L, -1) == LUA_TSTRING) {
+            std::size_t length = 0;
+            const char* text = lua_tolstring(L, -1, &length);
+            storeText(value, std::string_view(text, length));
+            return;
+        }
+
+        value = lua::JsonConverter::read(L, -1);
     });
     // clang-format on
-
-    return value;
 }
 
 void ScriptedPageSource::setValue(std::size_t index, std::string_view field, const haylen::core::Json& value) {

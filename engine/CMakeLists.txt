@@ -956,6 +956,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/CollectionDiff.cpp
   src/ui/CollectionIds.cpp
   src/ui/CollectionItems.cpp
+  src/ui/CollectionSource.cpp
   src/ui/Context.cpp
   src/ui/DisplayList.cpp
   src/ui/editing/TextEditing.cpp

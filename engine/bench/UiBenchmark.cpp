@@ -53,9 +53,9 @@ class UiBenchmark final {
     // Counts the items its cells bind by the one field every type binds.
     class CountingItems final : public ui::CollectionItems {
       public:
-        [[nodiscard]] core::Json getValue(std::size_t index, std::string_view field) const override {
+        void readValue(std::size_t index, std::string_view field, core::Json& value) const override {
             binds += field == "title" ? 1U : 0U;
-            return ui::CollectionItems::getValue(index, field);
+            ui::CollectionItems::readValue(index, field, value);
         }
 
         mutable std::uint64_t binds = 0;
@@ -99,7 +99,9 @@ class UiBenchmark final {
         // clang-format off
         collection.setBinder(boundType, [&binderCalls, &source](ui::CollectionCell& cell, std::size_t index) {
             ++binderCalls;
-            cell.set("caption", {{"text", source->getValue(index, "caption")}});
+            core::Json caption;
+            source->readValue(index, "caption", caption);
+            cell.set("caption", {{"text", std::move(caption)}});
         });
         // clang-format on
         collection.setSource(source);

@@ -11,6 +11,8 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionItems.hpp"
@@ -140,6 +142,39 @@ TEST_F(DataGridTest, AllocatesNothingWhileIdle) {
     auto gui = mountGrid();
     show(gui->getCollection("grid"), 100000);
     EXPECT_EQ(measure(), without);
+}
+
+TEST_F(DataGridTest, ScrollsOneHundredThousandRowsWithoutAllocating) {
+    // The frames that scroll a grid of a hundred thousand rows through rows it never showed must allocate exactly what the same frames allocate for a GUI without it.
+    // clang-format off
+    const auto measure = [this](math::Vec2 point) {
+        // The wheel of the GUI before ends its gesture once it rests, so the first step starts a gesture over this GUI. The pointer rests on a row and the warm-up scrolls as far as the measure, so every cell of the pool already drew the highlight under the pointer that the measured steps draw.
+        frames(30);
+        pointer(platform::Event::Type::MouseMove, point);
+        frames(5);
+        for (int step = 0; step < 60; ++step) {
+            wheel(point, -60.0F, 0.0F, true);
+        }
+
+        frames(10);
+        const test::AllocationTracker tracker;
+        for (int step = 0; step < 60; ++step) {
+            wheel(point, -60.0F, 0.0F, true);
+        }
+
+        return tracker.getTotal();
+    };
+    // clang-format on
+    auto plain = mount(R"({"kind": "column", "children": [{"kind": "spacer", "id": "grid", "width": 400, "height": 600}]})");
+    const std::size_t without = measure(getBounds(*plain, "grid").getCenter());
+    getUi().unmount(*plain);
+
+    auto gui = mountGrid();
+    Collection& grid = gui->getCollection("grid");
+    show(grid, 100000);
+    stopRecording();
+    EXPECT_EQ(measure(grid.getBounds().getCenter()), without);
+    EXPECT_GT(grid.getScrollOffset(), 4000.0);
 }
 
 TEST_F(DataGridTest, ReportsProblemsOfTheColumnsAndTheSort) {

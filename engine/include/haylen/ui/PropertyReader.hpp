@@ -5,11 +5,11 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Color.hpp"
@@ -24,11 +24,15 @@ namespace haylen::ui {
 // Reads the properties of one component and remembers the keys it used, so an unknown key or a value of the wrong type is reported with the component kind and the key. Every read names what a change of its property invalidates, and the reader gathers it for the properties it found, so a change marks only what it affects.
 class PropertyReader final {
   public:
-    // The kind name is a view of a name that outlives the reader, such as the name of a kind description.
-    PropertyReader(const core::Json& values, std::string_view componentKind);
+    // The kind name is a view of a name that outlives the reader, such as the name of a kind description. The reader records views of the keys it used in the storage that its owner keeps and empties it as it ends, so reading again allocates nothing once that storage has room.
+    PropertyReader(const core::Json& values, std::string_view componentKind, std::vector<std::string_view>& usedKeys);
 
     // A reader of one property that tools changed through the type registry, such as a tween, which takes no values and answers `has` for that property alone, so a node settles the change as it settles the properties of a set.
     PropertyReader(std::string_view componentKind, std::string_view changedProperty) noexcept;
+
+    PropertyReader(const PropertyReader&) = delete;
+    PropertyReader& operator=(const PropertyReader&) = delete;
+    ~PropertyReader();
 
     // Lua turns an empty table into an empty JSON object, so a list property accepts an empty object as an empty list.
     [[nodiscard]] static bool isList(const core::Json& value) noexcept;
@@ -136,7 +140,8 @@ class PropertyReader final {
     const core::Json& properties;
     std::string_view kind;
     std::string_view changed;
-    std::set<std::string, std::less<>> used;
+    // Null for the reader of one changed property, which holds no values to use.
+    std::vector<std::string_view>* used = nullptr;
     Invalidation invalidation;
 };
 

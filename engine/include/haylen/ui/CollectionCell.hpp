@@ -84,6 +84,9 @@ class CollectionCell final : public std::enable_shared_from_this<CollectionCell>
     std::vector<std::vector<std::string>> changedKeys;
     std::vector<std::uint8_t> transformed;
 
+    // The values that the bindings of each node apply, which every bind writes again in place, so a cell that shows item after item keeps their storage.
+    std::vector<core::Json> bound;
+
     std::string item;
     std::size_t index = kNoIndex;
     std::uint64_t generation = 0;

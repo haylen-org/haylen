@@ -44,7 +44,7 @@ class CollectionItems : public CollectionSource {
     }
     [[nodiscard]] std::string_view getId(std::size_t index) const override;
     [[nodiscard]] std::string_view getType(std::size_t index) const override;
-    [[nodiscard]] core::Json getValue(std::size_t index, std::string_view field) const override;
+    void readValue(std::size_t index, std::string_view field, core::Json& value) const override;
     void setValue(std::size_t index, std::string_view field, const core::Json& value) override;
 
   private:
