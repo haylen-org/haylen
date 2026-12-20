@@ -36,10 +36,10 @@ class TextHandles final {
     // A handle as it shows: the line along its end, empty in the standard style, the knob, a circle whose drop in the standard style points at the end from below, and the area that a finger presses, at least a touch target around the knob.
     struct Shape {
         Handle handle = Handle::Caret;
-        math::Rect stem;
-        math::Vec2 center;
+        math::Rect stem{};
+        math::Vec2 center{};
         float radius = 0.0F;
-        math::Rect area;
+        math::Rect area{};
     };
 
     // The loupe: its frame, the rounding of its corners, the point of the text that its center shows and how much it magnifies it.
