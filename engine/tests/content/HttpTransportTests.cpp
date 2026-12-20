@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -13,6 +14,9 @@
 
 #include "content/HttpTransport.hpp"
 #include "content/RangePlanner.hpp"
+#include "haylen/content/Transport.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "support/ContentServer.hpp"
 #include "support/SchedulerPump.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -25,7 +29,7 @@ class HttpTransportTest : public ::testing::Test {
     static constexpr std::size_t kFileSize = 300 * 1024;
 
     struct Outcome {
-        std::optional<HttpTransport::Start> start;
+        std::optional<Transport::Start> start;
         std::vector<std::uint8_t> bytes;
         std::optional<Error> error;
         bool done = false;
@@ -36,20 +40,20 @@ class HttpTransportTest : public ::testing::Test {
         folder.write("packs/ab/pack.hpak", std::string(file.begin(), file.end()));
     }
 
-    HttpTransport::Transfer fetch(HttpTransport::Request request, Outcome& outcome) {
+    std::shared_ptr<Transport::Transfer> fetch(Transport::Request request, Outcome& outcome, core::Lifetime owner = {}) {
         // clang-format off
         return transport.fetch(std::move(request), {
-            .onStart = [&outcome](const HttpTransport::Start& start) { outcome.start = start; },
+            .onStart = [&outcome](const Transport::Start& start) { outcome.start = start; },
             .onBytes = [&outcome](std::span<const std::uint8_t> bytes) { outcome.bytes.insert(outcome.bytes.end(), bytes.begin(), bytes.end()); },
             .onComplete = [&outcome](std::optional<Error> error) {
                 outcome.error = std::move(error);
                 outcome.done = true;
             },
-        });
+        }, std::move(owner));
         // clang-format on
     }
 
-    Outcome run(HttpTransport::Request request) {
+    Outcome run(Transport::Request request) {
         Outcome outcome;
         fetch(std::move(request), outcome);
         if (!test::SchedulerPump::pumpUntil(scheduler, [&outcome] { return outcome.done; })) {
@@ -156,7 +160,7 @@ TEST_F(HttpTransportTest, TakesTheWholeFileThatAServerSendsForARange) {
 // A whole file of another size than the caller knows is another file, and one shorter than the range cannot hold it.
 TEST_F(HttpTransportTest, RefusesAWholeFileOfAnotherSize) {
     server.setIgnoresRanges(true);
-    for (const HttpTransport::Request& request : {HttpTransport::Request{.url = url(), .offset = 1000, .size = 2000, .fileSize = kFileSize + 1}, HttpTransport::Request{.url = url(), .offset = kFileSize - 10, .size = 2000}}) {
+    for (const Transport::Request& request : {Transport::Request{.url = url(), .offset = 1000, .size = 2000, .fileSize = kFileSize + 1}, Transport::Request{.url = url(), .offset = kFileSize - 10, .size = 2000}}) {
         const Outcome outcome = run(request);
         ASSERT_TRUE(outcome.error);
         EXPECT_EQ(outcome.error->getCode(), Error::Code::RangeUnsupported);
@@ -223,9 +227,9 @@ TEST_F(HttpTransportTest, LetsGoOfARequestThatNeverCompletesWhenItEnds) {
     const auto sentinel = std::make_shared<int>(0);
     {
         HttpTransport ending(scheduler);
-        const HttpTransport::Transfer transfer = ending.fetch({.url = url()}, {.onComplete = [sentinel](std::optional<Error>) {}});
+        const std::shared_ptr<Transport::Transfer> transfer = ending.fetch({.url = url()}, {.onComplete = [sentinel](std::optional<Error>) {}}, {});
         ASSERT_TRUE(test::SchedulerPump::pumpUntil(scheduler, [this] { return server.getAnswering() > 0; }));
-        transfer.cancel();
+        transfer->cancel();
     }
     server.setStalls(false);
     EXPECT_EQ(sentinel.use_count(), 1) << "The callbacks of the request end with the transport.";
@@ -234,19 +238,34 @@ TEST_F(HttpTransportTest, LetsGoOfARequestThatNeverCompletesWhenItEnds) {
 TEST_F(HttpTransportTest, CancelsFromAnotherThread) {
     server.setStalls(true);
     Outcome outcome;
-    const HttpTransport::Transfer transfer = fetch({.url = url(), .offset = 0, .size = 10}, outcome);
-    EXPECT_TRUE(transfer.isActive());
-    std::thread([transfer] { transfer.cancel(); }).join();
+    const std::shared_ptr<Transport::Transfer> transfer = fetch({.url = url(), .offset = 0, .size = 10}, outcome);
+    EXPECT_TRUE(transfer->isActive());
+    std::thread([transfer] { transfer->cancel(); }).join();
 
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(scheduler, [&outcome] { return outcome.done; }));
     ASSERT_TRUE(outcome.error);
     EXPECT_EQ(outcome.error->getCode(), Error::Code::NetworkCancelled);
-    EXPECT_FALSE(transfer.isActive());
+    EXPECT_FALSE(transfer->isActive());
+}
+
+// A request whose owner ends stops at once and never calls back, so nothing reaches an owner that is gone.
+TEST_F(HttpTransportTest, StopsARequestWhoseOwnerEnds) {
+    server.setStalls(true);
+    Outcome outcome;
+    core::LifetimeSource owner;
+    const std::shared_ptr<Transport::Transfer> transfer = fetch({.url = url(), .offset = 0, .size = 10}, outcome, owner.getLifetime());
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(scheduler, [this] { return server.getAnswering() > 0; }));
+
+    owner.end();
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(scheduler, [&transfer] { return !transfer->isActive(); }));
+    server.setStalls(false);
+    EXPECT_FALSE(outcome.done);
+    EXPECT_FALSE(outcome.start);
 }
 
 TEST_F(HttpTransportTest, GrowsTheDeadlineWithTheBytes) {
-    EXPECT_LT(HttpTransport::getTimeout(1024), HttpTransport::getTimeout(std::uint64_t{64} << 20));
-    EXPECT_GE(HttpTransport::getTimeout(0), std::chrono::seconds(30));
+    EXPECT_LT(Transport::getTimeout(1024), Transport::getTimeout(std::uint64_t{64} << 20));
+    EXPECT_GE(Transport::getTimeout(0), std::chrono::seconds(30));
 }
 
 TEST(RangePlannerTest, JoinsRecordsThatLieCloseTogether) {

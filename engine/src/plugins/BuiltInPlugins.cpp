@@ -27,6 +27,7 @@
 #include "plugins/ContentPlugin.hpp"
 #include "plugins/ConversationPlugin.hpp"
 #include "plugins/GraphicsPlugin.hpp"
+#include "plugins/HttpTransportPlugin.hpp"
 #include "plugins/InputPlugin.hpp"
 #include "plugins/ReturnHoldPlugin.hpp"
 #include "plugins/ScenesPlugin.hpp"
@@ -45,6 +46,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<GraphicsPlugin>());
     set.addBuiltIn(std::make_unique<Graphics2DPlugin>());
     set.addBuiltIn(std::make_unique<Graphics3DPlugin>());
+    set.addBuiltIn(std::make_unique<HttpTransportPlugin>());
     set.addBuiltIn(std::make_unique<ContentPlugin>());
     set.addBuiltIn(std::make_unique<TextPlugin>());
     set.addBuiltIn(std::make_unique<Animation2DPlugin>());

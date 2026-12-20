@@ -10,6 +10,7 @@
 #include "content/UpdateScreen.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/ContentManager.hpp"
+#include "haylen/content/Transport.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Frames.hpp"
@@ -23,6 +24,7 @@ void ContentPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.content");
     definition.setName("Content");
     definition.provide(*this);
+    definition.require(content::Transport::kService, transportObject);
     definition.hook<&ContentPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&ContentPlugin::update>(core::Stages::kUpdate);
     definition.hook<&ContentPlugin::renderOverlay>(core::Stages::kOverlay);
@@ -34,7 +36,7 @@ ContentPlugin::~ContentPlugin() = default;
 
 // The update screen takes the input of the player and the back button while it shows, so neither leaves the app nor reaches it.
 void ContentPlugin::start(core::Engine& engine) {
-    engine.getContent().start();
+    engine.getContent().start(*static_cast<content::Transport*>(transportObject.self));
     engine.getAssets().addSource(std::make_shared<AssetSource>(engine.getContent()), getLifetime());
 
     // The plain data files of the content, which reload in place, so every holder of one reads the changed document.
@@ -66,7 +68,8 @@ void ContentPlugin::start(core::Engine& engine) {
     // clang-format on
 }
 
-void ContentPlugin::stop(core::Engine&) {
+void ContentPlugin::stop(core::Engine& engine) {
+    engine.getContent().stop();
     screen.reset();
 }
 

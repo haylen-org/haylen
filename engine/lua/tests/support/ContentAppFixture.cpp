@@ -13,6 +13,7 @@
 #include "content/ReleaseStager.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "support/LimitedStoreFiles.hpp"
+#include "support/LuaApplication.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::test {
@@ -91,7 +92,8 @@ void ContentAppFixture::run(std::shared_ptr<const io::Package> files) {
 
     auto store = storeRefused ? nullptr : std::make_shared<content::LocalStore>(std::move(storeFiles), release.getCompatibility().application, ReleaseFixture::kAppBuild);
     package = content::ReleasePackage::open(std::move(files), release.getKeys(), std::span(&trusted, 1), release.getCompatibility(), std::move(store));
-    app = std::make_unique<LuaFixture>(std::map<std::string, std::string>{}, nullptr, LuaFixture::Options{.wrapPackage = [this](const std::shared_ptr<io::Package>&) { return package; }});
+    std::unique_ptr<core::Application> application = configurePlugins ? std::make_unique<LuaApplication>(configurePlugins) : nullptr;
+    app = std::make_unique<LuaFixture>(std::map<std::string, std::string>{}, std::move(application), LuaFixture::Options{.wrapPackage = [this](const std::shared_ptr<io::Package>&) { return package; }});
     engine = &app->engine();
 }
 

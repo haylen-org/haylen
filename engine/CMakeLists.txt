@@ -814,6 +814,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Graphics3DPlugin.cpp
   src/plugins/GraphicsPlugin.cpp
   src/plugins/HotReloadPlugin.cpp
+  src/plugins/HttpTransportPlugin.cpp
   src/plugins/InputPlugin.cpp
   src/plugins/LocalizationPlugin.cpp
   src/plugins/Navigation3DPlugin.cpp

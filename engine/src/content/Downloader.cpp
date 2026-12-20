@@ -14,7 +14,7 @@
 
 namespace haylen::content {
 
-Downloader::Downloader(core::JobSystem& jobSystem, HttpTransport& httpTransport, std::shared_ptr<LocalStore> localStore) : jobs(jobSystem), transport(httpTransport), store(std::move(localStore)) {
+Downloader::Downloader(core::JobSystem& jobSystem, Transport& contentTransport, std::shared_ptr<LocalStore> localStore) : jobs(jobSystem), transport(contentTransport), store(std::move(localStore)) {
     for (PartialRecord& partial : store->listPartials()) {
         const auto key = std::make_pair(partial.shardId, partial.recordOffset);
         partials.insert_or_assign(key, std::move(partial));
@@ -24,7 +24,7 @@ Downloader::Downloader(core::JobSystem& jobSystem, HttpTransport& httpTransport,
 Downloader::~Downloader() {
     for (const std::shared_ptr<Transfer>& transfer : activeTransfers) {
         transfer->abandoned = true;
-        transfer->handle.cancel();
+        transfer->handle->cancel();
     }
 }
 
@@ -264,7 +264,7 @@ void Downloader::fetchRange(const Digest& shardId, std::uint64_t offset, std::ui
     ++statistics.requests;
     // clang-format off
     transport.fetch({.url = shard.url, .offset = offset, .size = size, .fileSize = shard.reference.fileSize}, {
-        .onStart = [this, owner = lifetime.getLifetime(), shardId, fetch](const HttpTransport::Start& started) {
+        .onStart = [this, owner = lifetime.getLifetime(), shardId, fetch](const Transport::Start& started) {
             if (!owner.isEnded() && started.whole) {
                 fetch->whole = true;
                 beginWhole(shardId);
@@ -295,7 +295,7 @@ void Downloader::fetchRange(const Digest& shardId, std::uint64_t offset, std::ui
 
             done(std::move(fetch->bytes), std::move(failure));
         },
-    });
+    }, lifetime.getLifetime());
     // clang-format on
 }
 
@@ -417,7 +417,7 @@ void Downloader::start(std::shared_ptr<Transfer> transfer) {
     const std::uint64_t size = last.recordOffset + ChunkRecord::kHeaderSize + last.encodedSize - offset;
 
     // A record whose download stopped before goes on from its staged bytes, and its range starts with it.
-    HttpTransport::Request request{.url = shard.url, .offset = offset, .size = size, .fileSize = shard.reference.fileSize};
+    Transport::Request request{.url = shard.url, .offset = offset, .size = size, .fileSize = shard.reference.fileSize};
     if (const auto partial = partials.find({transfer->shard, offset}); partial != partials.end()) {
         request.held = partial->second.bytes.size();
         request.validator = partial->second.validator;
@@ -430,7 +430,7 @@ void Downloader::start(std::shared_ptr<Transfer> transfer) {
 
     // clang-format off
     transfer->handle = transport.fetch(std::move(request), {
-        .onStart = [this, owner = lifetime.getLifetime(), transfer, offset](const HttpTransport::Start& started) {
+        .onStart = [this, owner = lifetime.getLifetime(), transfer, offset](const Transport::Start& started) {
             if (owner.isEnded()) {
                 return;
             }
@@ -473,7 +473,7 @@ void Downloader::start(std::shared_ptr<Transfer> transfer) {
                 finishTransfer(transfer, std::move(failure));
             }
         },
-    });
+    }, lifetime.getLifetime());
     // clang-format on
 }
 
@@ -979,7 +979,7 @@ void Downloader::dropUnwanted() {
         // clang-format on
         if (!needed && !transfer->abandoned && !transfer->whole) {
             transfer->abandoned = true;
-            transfer->handle.cancel();
+            transfer->handle->cancel();
         }
     }
 }

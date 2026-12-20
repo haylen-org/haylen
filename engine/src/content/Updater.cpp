@@ -15,7 +15,7 @@
 
 namespace haylen::content {
 
-Updater::Updater(std::shared_ptr<ReleasePackage> releasePackage, core::JobSystem& jobSystem, HttpTransport& httpTransport, Downloader& recordDownloader, const core::AppConfig::Content& contentSettings) : release(std::move(releasePackage)), jobs(jobSystem), transport(httpTransport), downloader(recordDownloader), settings(contentSettings) {
+Updater::Updater(std::shared_ptr<ReleasePackage> releasePackage, core::JobSystem& jobSystem, Transport& contentTransport, Downloader& recordDownloader, const core::AppConfig::Content& contentSettings) : release(std::move(releasePackage)), jobs(jobSystem), transport(contentTransport), downloader(recordDownloader), settings(contentSettings) {
     if (settings.updates) {
         baseUrl = settings.updates->baseUrl;
         channel = settings.updates->channel;
@@ -25,8 +25,8 @@ Updater::Updater(std::shared_ptr<ReleasePackage> releasePackage, core::JobSystem
 Updater::~Updater() {
     stopping->store(true);
 
-    for (const HttpTransport::Transfer& transfer : transfers) {
-        transfer.cancel();
+    for (const std::shared_ptr<Transport::Transfer>& transfer : transfers) {
+        transfer->cancel();
     }
 
     if (download) {
@@ -67,16 +67,16 @@ void Updater::fetch(const std::string& url, std::uint64_t maximumSize, std::func
     auto bytes = std::make_shared<std::vector<std::uint8_t>>();
     // clang-format off
     transfers.push_back(transport.fetch({.url = url, .maximumSize = maximumSize}, {
-        .onStart = [](const HttpTransport::Start&) {},
+        .onStart = [](const Transport::Start&) {},
         .onBytes = [bytes](std::span<const std::uint8_t> chunk) { bytes->insert(bytes->end(), chunk.begin(), chunk.end()); },
         .onComplete = [owner = lifetime.getLifetime(), bytes, done = std::move(done)](std::optional<Error> failure) {
             if (!owner.isEnded()) {
                 done(std::move(*bytes), std::move(failure));
             }
         },
-    }));
+    }, lifetime.getLifetime()));
     // clang-format on
-    std::erase_if(transfers, [](const HttpTransport::Transfer& transfer) { return !transfer.isActive(); });
+    std::erase_if(transfers, [](const std::shared_ptr<Transport::Transfer>& transfer) { return !transfer->isActive(); });
 }
 
 void Updater::check(std::function<void(std::optional<UpdateOffer>, std::optional<Error>)> done) {
@@ -308,8 +308,8 @@ void Updater::commit(const UpdateOffer& offer, std::function<void(std::optional<
 }
 
 void Updater::cancel() {
-    for (const HttpTransport::Transfer& transfer : transfers) {
-        transfer.cancel();
+    for (const std::shared_ptr<Transport::Transfer>& transfer : transfers) {
+        transfer->cancel();
     }
 
     if (download) {
