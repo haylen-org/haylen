@@ -18,7 +18,7 @@ public class HaylenNativeEntryTest {
 
     @BeforeClass
     public static void loadLibrary() {
-        System.loadLibrary("haylen");
+        System.loadLibrary("haylen-android-tests");
     }
 
     // A native method whose C++ fails, here on languages that are not JSON, returns to Java and leaves an engine error that names it, instead of ending the process.
