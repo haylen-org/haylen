@@ -531,6 +531,9 @@ void Backend::handleText(const TextEvent& event) {
     case TextEvent::Kind::Action:
         handleTextAction(event);
         break;
+    case TextEvent::Kind::Autofill:
+        textSession->receiveAutofill(event.edit);
+        break;
     }
 }
 

@@ -430,6 +430,7 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
         editing.anchor = stored->HasSelection() ? stored->GetSelectionStart() : editing.cursor;
     }
 
+    const bool filled = !focused && session.takeAutofill(id, value);
     const Input input = edit(context, value, options, geometry, editing, id, focused);
     const bool shortened = limit(value, options.input.maxLength);
 
@@ -463,7 +464,7 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
         session.submit(id);
     }
 
-    Result result{.changed = input.edited || shortened, .submitted = input.submitted, .item = id};
+    Result result{.changed = input.edited || shortened || filled, .submitted = input.submitted, .item = id};
     if (look.surface != surface || look.focused != focused || look.invalid != options.invalid || look.bounds != painted || look.inner != inner || look.barShown != barShown || !isSameFade(look.fade, fade)) {
         look.surface = surface;
         look.focused = focused;

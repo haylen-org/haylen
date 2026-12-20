@@ -73,6 +73,38 @@ void TextSession::receiveEdit(platform::TextInput::Edit edit) {
     }
 }
 
+// The field being edited takes the value with the caret after it, against the revision it has, so the value replaces its text as an edit of the native field would.
+void TextSession::receiveAutofill(platform::TextInput::Edit edit) {
+    if (edit.field == 0) {
+        return;
+    }
+
+    if (edit.field == active) {
+        const auto end = static_cast<int>(core::Utf8::countCodePoints(edit.text));
+        pending = platform::TextInput::Edit{.field = active, .revision = revision, .text = std::move(edit.text), .selectionStart = end, .selectionEnd = end};
+        return;
+    }
+
+    const auto filled = std::ranges::find(autofills, edit.field, &platform::TextInput::Edit::field);
+    if (filled != autofills.end()) {
+        filled->text = std::move(edit.text);
+        return;
+    }
+
+    autofills.push_back(std::move(edit));
+}
+
+bool TextSession::takeAutofill(ImGuiID id, std::string& value) {
+    const auto filled = std::ranges::find(autofills, std::uint64_t{id}, &platform::TextInput::Edit::field);
+    if (filled == autofills.end()) {
+        return false;
+    }
+
+    value = std::move(filled->text);
+    autofills.erase(filled);
+    return true;
+}
+
 void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiScale, float dragSlop, float deltaSeconds, bool pointerDown) {
     viewport = frameViewport;
     slop = dragSlop;
@@ -234,6 +266,9 @@ void TextSession::publish(bool plainKeyboard) {
     }
 
     publishVisibleFields();
+
+    // A value for a field that did not draw since the system filled it answers a field that is gone.
+    autofills.clear();
 }
 
 // A field that the accept of a keyboard, a gamepad or a remote opens reaches the platform once the press ends, as native controls act on the release, so the release never types into the keyboard of the system, such as the key under the focus of the keyboard of the Apple TV.

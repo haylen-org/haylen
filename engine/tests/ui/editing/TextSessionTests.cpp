@@ -103,4 +103,25 @@ TEST_F(TextSessionTest, SendsTheFormOfASubmittedField) {
     EXPECT_EQ(ui.findLastEvent("submit").id, "signIn");
 }
 
+// A value that the system fills into a field of a form replaces the text of that field, the one being edited as an edit of its native field and the others as they draw, and each reports the change.
+TEST_F(TextSessionTest, FillsTheFieldsOfAFormWithTheValuesOfTheSystem) {
+    ui.getFixture().device().setNativeTextInput(true);
+    auto gui = ui.mount(R"({"kind": "form", "children": [{"kind": "textField", "id": "user", "contentType": "username"}, {"kind": "secretField", "id": "password", "contentType": "password"}]})");
+    ui.frames(2);
+
+    const platform::TextInput::Field user = focus(*gui, "user");
+    const std::vector<platform::TextInput::Field>& visible = getInput().getVisibleFields();
+    ASSERT_EQ(visible.size(), 2U);
+    const std::uint64_t password = visible[1].id;
+    ui.getEngine().handleEvent({.type = platform::Event::Type::TextAutofilled, .textEdit = {.field = user.id, .text = "ana@island.dev"}});
+    ui.getEngine().handleEvent({.type = platform::Event::Type::TextAutofilled, .textEdit = {.field = password, .text = "tide-42"}});
+    ui.frames(2);
+
+    EXPECT_EQ(getInput().getPublished().back().text, "ana@island.dev");
+    EXPECT_EQ(getInput().getPublished().back().selectionStart, 14);
+    const test::RecordedEvent& changed = ui.findLastEvent("change");
+    EXPECT_EQ(changed.id, "password");
+    EXPECT_EQ(changed.value.at("value"), "tide-42");
+}
+
 } // namespace haylen::ui

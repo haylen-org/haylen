@@ -12,12 +12,13 @@ struct TextEvent {
         Character,
         Edit,
         Action,
+        Autofill,
     };
 
     Kind kind = Kind::Character;
     char32_t character = 0;
 
-    // The edit of a native text field, and for an action the field it belongs to in `edit.field`.
+    // The edit of a native text field, for an action the field it belongs to in `edit.field`, and for an autofill the field and the whole value that the system filled into it.
     platform::TextInput::Edit edit{};
     platform::TextInput::Action action = platform::TextInput::Action::Submit;
 };
