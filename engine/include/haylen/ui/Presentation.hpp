@@ -39,6 +39,14 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
         Popover,
     };
 
+    // Why a presentation left: the app dismissed it, the person dismissed it, a link replaced what the person was doing, or its owner ended.
+    enum class Reason : std::uint8_t {
+        Dismissed,
+        Person,
+        Replaced,
+        Owner,
+    };
+
     // How a sheet shows on a wide screen: a card in the middle, or a page that rests at its detents along the bottom.
     enum class Size : std::uint8_t {
         Form,
@@ -175,6 +183,11 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
         return result;
     }
 
+    // Why the presentation leaves, nothing until it starts to.
+    [[nodiscard]] const std::optional<Reason>& getReason() const noexcept {
+        return reason;
+    }
+
     // Returns the width of the area the screen lays out in, which the height its screen measures at that width follows.
     [[nodiscard]] float getAreaWidth(const Frame& frame) const;
 
@@ -183,8 +196,10 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
 
     [[nodiscard]] static std::optional<Style> styleFromName(std::string_view name) noexcept;
     [[nodiscard]] static std::string_view styleName(Style value) noexcept;
+    [[nodiscard]] static std::string_view reasonName(Reason value) noexcept;
 
     static constexpr std::array<std::pair<std::string_view, Style>, 5> kStyleNames{{{"sheet", Style::Sheet}, {"fullScreen", Style::FullScreen}, {"dialog", Style::Dialog}, {"drawer", Style::Drawer}, {"popover", Style::Popover}}};
+    static constexpr std::array<std::pair<std::string_view, Reason>, 4> kReasonNames{{{"dismissed", Reason::Dismissed}, {"person", Reason::Person}, {"replaced", Reason::Replaced}, {"owner", Reason::Owner}}};
     static constexpr std::array<std::pair<std::string_view, Size>, 2> kSizeNames{{{"form", Size::Form}, {"page", Size::Page}}};
     static constexpr std::array<std::pair<std::string_view, Detent::Kind>, 3> kDetentNames{{{"medium", Detent::Kind::Medium}, {"large", Detent::Kind::Large}, {"fit", Detent::Kind::Fit}}};
 
@@ -195,8 +210,11 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
     core::Signal<Presentation&> dismissed;
 
   private:
+    friend class AlertScreen;
     friend class Navigation;
+    friend class NavigationLink;
     friend class PresentationView;
+    friend class Router;
     friend class plugins::UiPlugin;
 
     enum class Phase : std::uint8_t {
@@ -253,6 +271,9 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
     // Asks the screen whether the person may take it away, and dismisses the presentation when it may, returning whether it did.
     [[nodiscard]] bool dismissByPerson();
 
+    // Plays the transition back and removes the screen for a reason, with the result that whoever presented it receives.
+    void leave(Reason why, core::Json value, const std::optional<NavigationTransition>& leaving);
+
     Navigation& navigation;
     std::shared_ptr<Screen> screen;
     Options options;
@@ -260,6 +281,7 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
     Phase phase = Phase::Arriving;
     float elapsed = 0.0F;
     core::Json result;
+    std::optional<Reason> reason;
     std::size_t detent = 0;
 
     // The detent that the sheet last told it rests at.

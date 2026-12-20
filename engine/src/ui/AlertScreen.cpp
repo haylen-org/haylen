@@ -125,7 +125,7 @@ std::shared_ptr<Gui> AlertScreen::build(core::Engine&, Placement placement) {
 
 void AlertScreen::choose(const std::string& id) {
     if (const std::shared_ptr<Presentation> shown = getPresentation()) {
-        shown->dismiss(id);
+        shown->leave(Presentation::Reason::Person, id, std::nullopt);
     }
 }
 

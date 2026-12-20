@@ -70,6 +70,10 @@ std::string_view Presentation::styleName(Style value) noexcept {
     return std::ranges::find(kStyleNames, value, &std::pair<std::string_view, Style>::second)->first;
 }
 
+std::string_view Presentation::reasonName(Reason value) noexcept {
+    return std::ranges::find(kReasonNames, value, &std::pair<std::string_view, Reason>::second)->first;
+}
+
 void Presentation::open() {
     navigation.place(*screen, shared_from_this());
     navigation.beginAppear(*screen);
@@ -78,8 +82,12 @@ void Presentation::open() {
     }
 }
 
-// The hook that tells the screen it appeared may dismiss the presentation itself, and then that dismissal stands.
 void Presentation::dismiss(core::Json value, const std::optional<NavigationTransition>& leaving) {
+    leave(Reason::Dismissed, std::move(value), leaving);
+}
+
+// The hook that tells the screen it appeared may dismiss the presentation itself, and then that dismissal stands.
+void Presentation::leave(Reason why, core::Json value, const std::optional<NavigationTransition>& leaving) {
     if (isDismissed()) {
         return;
     }
@@ -96,6 +104,7 @@ void Presentation::dismiss(core::Json value, const std::optional<NavigationTrans
     phase = Phase::Leaving;
     elapsed = 0.0F;
     dragging = false;
+    reason = why;
     result = std::move(value);
     if (leaving) {
         transition = leaving->reduced(navigation.isMotionReduced());
@@ -464,7 +473,7 @@ bool Presentation::dismissByPerson() {
         return false;
     }
 
-    dismiss();
+    leave(Reason::Person, nullptr, std::nullopt);
     return true;
 }
 
