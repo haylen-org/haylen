@@ -548,7 +548,7 @@ TEST_F(MessageTest, ShowsStillMessagesWithoutAllocating) {
     EXPECT_EQ(measure(), frameAlone);
 }
 
-// A message from Lua tells its handlers what happened, resolves its result with the reason it left, and leaves at once when its owner ends.
+// A message from Lua tells its handlers what happened, resolves its result with the reason it left, and leaves at once when its owner ends, which rejects its result with the code `cancelled`.
 TEST_F(MessageTest, ShowsMessagesFromLua) {
     // clang-format off
     getFixture().runLua(R"(
@@ -579,13 +579,16 @@ TEST_F(MessageTest, ShowsMessagesFromLua) {
     frames(getTransitionFrames());
     EXPECT_EQ(getFixture().lua("return heard[#heard]"), "tap");
 
-    // A message whose owner ends leaves at once without telling the handlers of that owner, and its result still says why.
+    // A message whose owner ends leaves at once without telling the handlers of that owner, and its result rejects, since the person did nothing.
     // clang-format off
     getFixture().runLua(R"(
         local async = require('async')
         hud = ui.mount(ui.label{text = 'Hud'})
         news = ui.showMessage{style = 'banner', title = 'Ana', text = 'See you at six', duration = 0, owner = hud, onDismiss = function() heard[#heard + 1] = 'owned' end}
-        async.spawn(function() left = news.result:await() end)
+        async.spawn(function()
+            local reason, message, failure = news.result:await()
+            left = tostring(reason) .. ' ' .. failure.code .. ' ' .. message
+        end)
     )");
     // clang-format on
     frames(getTransitionFrames());
@@ -593,7 +596,7 @@ TEST_F(MessageTest, ShowsMessagesFromLua) {
     getFixture().runLua("hud:unmount()");
     frames(3);
     EXPECT_FALSE(findMessage("Ana. See you at six").has_value());
-    EXPECT_EQ(getFixture().lua("return left .. ' ' .. tostring(news.dismissed) .. ' ' .. heard[#heard]"), "dismissed true tap");
+    EXPECT_EQ(getFixture().lua("return left .. ' ' .. tostring(news.dismissed) .. ' ' .. heard[#heard]"), "nil cancelled The message ended with its owner. true tap");
 
     // A message dismissed before it came on screen resolves its result as well.
     getFixture().runLua("late = ui.showMessage{text = 'Later', duration = 0} late:dismiss() require('async').spawn(function() lateReason = late.result:await() end)");

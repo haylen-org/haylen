@@ -38,6 +38,10 @@ namespace haylen::ui {
 class Screen;
 }
 
+namespace haylen::lua {
+class Promise;
+}
+
 namespace haylen::lua::ui {
 // Adds the navigation to `haylen.ui`: the `Screen` base class, the functions that create stacks, tabs, splits and routers, present screens, alerts and action sheets, show messages, the system back, and the classes `NavigationStack`, `NavigationTabs`, `NavigationSplit`, `Presentation`, `Message` and `Router`.
 class NavigationBinding final {
@@ -98,11 +102,11 @@ class NavigationBinding final {
     // Pushes the promise of the result of the presentation or message userdata at the index, which settles once it left, making it the first time it is asked for.
     template <typename T> static void pushResult(lua_State* L, int index);
 
-    // Whether a presentation or a message left and told it already, and what its promise resolves with: the result of a presentation and the reason of a message.
+    // Whether a presentation or a message left and told it already, and how its promise settles: it resolves with the result of a presentation and the reason of a message, and rejects with the code `cancelled` when its owner ended it.
     [[nodiscard]] static bool hasLeft(const haylen::ui::Navigation& navigation, const haylen::ui::Presentation& presentation);
     [[nodiscard]] static bool hasLeft(const haylen::ui::Navigation& navigation, const haylen::ui::Message& message);
-    [[nodiscard]] static haylen::core::Json getOutcome(const haylen::ui::Presentation& presentation);
-    [[nodiscard]] static haylen::core::Json getOutcome(const haylen::ui::Message& message);
+    static void settleResult(const lua::Promise& promise, const haylen::ui::Presentation& presentation);
+    static void settleResult(const lua::Promise& promise, const haylen::ui::Message& message);
 
     // Reads the keys of the table at the index that the list names into the properties of a message.
     [[nodiscard]] static haylen::core::Json readMessageProperties(lua_State* L, int index, std::span<const std::string_view> keys);

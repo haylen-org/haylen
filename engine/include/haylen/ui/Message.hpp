@@ -32,7 +32,7 @@ class Message final : public std::enable_shared_from_this<Message> {
         High,
     };
 
-    // Why a message left: its time ended, the person tapped it, closed it, swiped it away or pressed its action, the app dismissed it, or a message of a higher priority took its place.
+    // Why a message left: its time ended, the person tapped it, closed it, swiped it away or pressed its action, the app dismissed it, a message of a higher priority took its place, or its owner ended.
     enum class Reason : std::uint8_t {
         Timeout,
         Tapped,
@@ -41,6 +41,7 @@ class Message final : public std::enable_shared_from_this<Message> {
         Action,
         Dismissed,
         Replaced,
+        Owner,
     };
 
     // What the message says and how it looks, which the UI defines in its own header.
@@ -52,7 +53,7 @@ class Message final : public std::enable_shared_from_this<Message> {
 
     static constexpr std::array<std::pair<std::string_view, Style>, 3> kStyleNames{{{"toast", Style::Toast}, {"snackbar", Style::Snackbar}, {"banner", Style::Banner}}};
     static constexpr std::array<std::pair<std::string_view, Priority>, 3> kPriorityNames{{{"low", Priority::Low}, {"normal", Priority::Normal}, {"high", Priority::High}}};
-    static constexpr std::array<std::pair<std::string_view, Reason>, 7> kReasonNames{{{"timeout", Reason::Timeout}, {"tapped", Reason::Tapped}, {"closed", Reason::Closed}, {"swiped", Reason::Swiped}, {"action", Reason::Action}, {"dismissed", Reason::Dismissed}, {"replaced", Reason::Replaced}}};
+    static constexpr std::array<std::pair<std::string_view, Reason>, 8> kReasonNames{{{"timeout", Reason::Timeout}, {"tapped", Reason::Tapped}, {"closed", Reason::Closed}, {"swiped", Reason::Swiped}, {"action", Reason::Action}, {"dismissed", Reason::Dismissed}, {"replaced", Reason::Replaced}, {"owner", Reason::Owner}}};
 
     // How long each style stays by default, in seconds, and a snackbar with an action, which the person needs time to reach.
     static constexpr float kToastDuration = 3.0F;

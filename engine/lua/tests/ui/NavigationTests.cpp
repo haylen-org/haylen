@@ -560,6 +560,7 @@ TEST_F(NavigationTest, ReturnsTheResultOfAPresentedFlow) {
     picker->dismiss(haylen::core::Json{{"color", "teal"}});
     settle();
     EXPECT_EQ(heard, (haylen::core::Json{{"color", "teal"}}));
+    EXPECT_EQ(picker->getReason(), haylen::ui::Presentation::Reason::Dismissed);
 
     const std::shared_ptr<haylen::ui::Presentation> other = getNavigation().present(make("other"), {});
     settle();
@@ -567,6 +568,7 @@ TEST_F(NavigationTest, ReturnsTheResultOfAPresentedFlow) {
     settle();
     EXPECT_TRUE(other->isDismissed());
     EXPECT_TRUE(other->getResult().is_null());
+    EXPECT_EQ(other->getReason(), haylen::ui::Presentation::Reason::Person);
 }
 
 // An alert leaves with the action the person chose, the back chooses its cancel action, and an alert without one stays until one of its actions closes it.
@@ -580,6 +582,7 @@ TEST_F(NavigationTest, PresentsAlertsWhoseChosenActionIsTheResult) {
     key(haylen::input::Key::Enter);
     settle();
     EXPECT_EQ(chosen->getResult(), "discard");
+    EXPECT_EQ(chosen->getReason(), haylen::ui::Presentation::Reason::Person);
 
     const std::shared_ptr<haylen::ui::Presentation> cancelled = getNavigation().presentAlert(discard);
     settle();
@@ -853,7 +856,7 @@ TEST_F(NavigationTest, PopsOnceForABackHookThatPopsItself) {
     EXPECT_EQ(getFixture().lua("return stack.size"), "2");
 }
 
-// A presentation that its owner ends leaves without running the handlers of that owner.
+// A presentation that its owner ends leaves without running the handlers of that owner, and its result rejects with the code `cancelled`, since nobody chose it.
 TEST_F(NavigationTest, DismissesThePresentationOfAnOwnerThatEndsWithoutItsHandlers) {
     // clang-format off
     getFixture().runLua(R"(
@@ -864,12 +867,17 @@ TEST_F(NavigationTest, DismissesThePresentationOfAnOwnerThatEndsWithoutItsHandle
         stack = ui.navigationStack{gui = frame, id = 'side', root = {build = build}}
         stack:push(detail)
         sheet = ui.present({build = build}, {owner = detail, onDismiss = function() heard = true end})
+        require('async').spawn(function()
+            local value, message, failure = sheet.result:await()
+            outcome = tostring(value) .. ' ' .. failure.code .. ' ' .. message
+        end)
     )");
     // clang-format on
     frames(30);
     getFixture().runLua("stack:pop()");
     frames(30);
     EXPECT_EQ(getFixture().lua("return tostring(sheet.dismissed) .. ' ' .. tostring(heard)"), "true nil");
+    EXPECT_EQ(getFixture().lua("return outcome"), "nil cancelled The presentation ended with its owner.");
 }
 
 // Closed tabs, splits and routers let go of the functions of the app that made their screens, so what those functions hold is collected.
@@ -951,7 +959,7 @@ TEST_F(NavigationTest, PresentsSheetsAlertsAndTheirResultsFromLua) {
         ui = require('haylen.ui')
         Page = {build = function() return ui.column{ui.button{id = 'open', text = 'Open'}} end}
         frame = ui.mount(ui.column{ui.button{id = 'share', text = 'Share'}}, {placement = 'screen'})
-        sheet = ui.present(Page, {detents = {'medium', 'large', 320}, detent = 2, onDetentChange = function(event) moved = event.detent end, onDismiss = function(event) left = event.result.color end})
+        sheet = ui.present(Page, {detents = {'medium', 'large', 320}, detent = 2, onDetentChange = function(event) moved = event.detent end, onDismiss = function(event) left = event.result.color .. ' ' .. event.reason end})
         async.spawn(function() picked = sheet.result:await().color end)
         alert = ui.presentAlert{title = 'Delete the song?', actions = {{id = 'keep', text = 'Keep', role = 'cancel'}, {id = 'delete', text = 'Delete', role = 'destructive'}}}
         async.spawn(function() answer = alert.result:await() end)
@@ -970,7 +978,7 @@ TEST_F(NavigationTest, PresentsSheetsAlertsAndTheirResultsFromLua) {
     EXPECT_EQ(getFixture().lua("return tostring(answer)"), "keep");
     getFixture().runLua("sheet:dismiss({result = {color = 'teal'}, transition = {effect = 'fade', duration = 0.1}})");
     frames(30);
-    EXPECT_EQ(getFixture().lua("return picked .. ' ' .. left .. ' ' .. tostring(sheet.dismissed)"), "teal teal true");
+    EXPECT_EQ(getFixture().lua("return picked .. ' ' .. left .. ' ' .. tostring(sheet.dismissed)"), "teal teal dismissed true");
 
     // clang-format off
     getFixture().runLua(R"(

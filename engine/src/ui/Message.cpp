@@ -105,7 +105,7 @@ void Message::vanish() {
     }
 
     if (!reason) {
-        reason = Reason::Dismissed;
+        reason = Reason::Owner;
     }
 
     phase = Phase::Gone;

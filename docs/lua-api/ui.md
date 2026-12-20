@@ -4548,7 +4548,7 @@ A screen is compact while its safe area is narrower than 824 UI units, or than t
 | `anchor` | table | none | The node a popover points at, `{gui = gui, id = 'share'}`. |
 | `color` | color | the theme color | The color of the surface, such as a dark stage behind pictures. |
 | `owner` | table or userdata | the default owner | Dismisses the presentation at once when it ends. |
-| `onDismiss` | function | none | Hears the table `{presentation, result}` once the presentation left and its screen was removed. |
+| `onDismiss` | function | none | Hears the table `{presentation, result, reason}` once the presentation left and its screen was removed. The reason is `'dismissed'` when the app dismissed it, `'person'` when the person did, and `'replaced'` when a link of the router replaced what the person was doing. |
 | `onDetentChange` | function | none | Hears the table `{presentation, detent}` when a sheet rests at another detent. |
 
 A drag on the grabber, or on a part of the surface that no control takes, moves a sheet between its detents and glides it to the detent nearest to where it was heading. A sheet dragged well below its lowest detent, a card dragged down, and a drawer dragged toward its edge are dismissed, after the screen agreed through its `back` hook, and otherwise they glide back. On a compact screen, the GUIs behind a modal sheet shrink a little as it nears the top, so the sheet reads as a card over them. While the system asks for reduced motion, a slide and a rise cross fade instead.
@@ -4582,7 +4582,7 @@ Presents an alert or an action sheet that the engine builds and returns its [`Pr
 | `actions` | list | required | The actions, each a table `{id = 'delete', text = 'Delete', role = 'destructive'}`. |
 | `anchor` | table | none | The node an action sheet points at on a wide screen, `{gui = gui, id = 'share'}`. |
 | `owner` | table or userdata | the default owner | Dismisses the alert at once when it ends. |
-| `onDismiss` | function | none | Hears the table `{presentation, result}` once the alert left. |
+| `onDismiss` | function | none | Hears the table `{presentation, result, reason}` once the alert left, with the reasons of `onDismiss` of [`ui.present`](#uipresentscreen-options). |
 
 The role of an action is `'default'`, `'cancel'` or `'destructive'`. The cancel action leads, so it sits at the start of a row of answers and under the other actions of an action sheet. The person also chooses it by dismissing the alert with Escape, the system back or a tap outside an action sheet, and an alert without a cancel action stays until one of its actions closes it. A destructive action shows in the danger color, and the last default action of an alert is the preferred one, in the primary color, with the focus. An alert without a default action gives the focus to its cancel action, never to a destructive one.
 
@@ -4946,7 +4946,7 @@ end
 | `modal` | boolean | Whether it takes the input of the GUIs under it. Read only. |
 | `dismissed` | boolean | Whether the presentation leaves or left. Read only. |
 | `detent` | integer | The place in `detents` of the detent a sheet rests at. Setting it glides the sheet there, and a card on a wide screen stays where it is and rests there once the screen is compact. A place out of the list raises `A sheet rests at the place of one of its detents, from 1 to <count>.`. |
-| `result` | promise | A promise that resolves with the result once the presentation left, or with `nil` when the person dismissed it, for `await` in a coroutine. The same promise every time. Read only. |
+| `result` | promise | A promise that resolves with the result once the presentation left, or with `nil` when the person dismissed it, for `await` in a coroutine. It rejects with the code `cancelled` when the presentation left because its `owner` ended. The same promise every time. Read only. |
 
 ```lua
 local async = require('async')
@@ -4992,7 +4992,7 @@ syncing:dismiss()
 | `style` | string | `'toast'`, `'snackbar'` or `'banner'`. Read only. |
 | `shown` | boolean | Whether the message came on screen, which stays `true` once it left. Read only. |
 | `dismissed` | boolean | Whether the message leaves or left. Read only. |
-| `result` | promise | A promise that resolves with the reason once the message left, for `await` in a coroutine. The same promise every time. Read only. |
+| `result` | promise | A promise that resolves with the reason once the message left, for `await` in a coroutine. It rejects with the code `cancelled` when the message left because its `owner` ended. The same promise every time. Read only. |
 
 | Reason | Why the message left |
 | --- | --- |
@@ -5001,8 +5001,9 @@ syncing:dismiss()
 | `'closed'` | The person pressed its close button. |
 | `'swiped'` | The person swiped it away. |
 | `'action'` | The person pressed its action. |
-| `'dismissed'` | The app dismissed it, or its owner ended. |
+| `'dismissed'` | The app dismissed it. |
 | `'replaced'` | A snackbar or a banner of a higher priority took its place. |
+| `'owner'` | Its owner ended, which rejects `result` with the code `cancelled` and tells no handler of that owner. |
 
 ```lua
 local async = require('async')

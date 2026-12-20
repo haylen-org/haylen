@@ -461,7 +461,7 @@ void Router::open(std::string_view link, const NavigationTransition& transition)
     const std::vector<std::shared_ptr<Presentation>> presented = navigation.getPresentations();
     for (const std::shared_ptr<Presentation>& presentation : presented) {
         if (presentation->isModal()) {
-            presentation->dismiss(nullptr, NavigationTransition{.effect = NavigationTransition::Effect::None});
+            presentation->leave(Presentation::Reason::Replaced, nullptr, NavigationTransition{.effect = NavigationTransition::Effect::None});
         }
     }
 

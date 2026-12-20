@@ -513,12 +513,22 @@ bool NavigationBinding::hasLeft(const haylen::ui::Navigation& navigation, const 
     return message.isDismissed() && std::ranges::none_of(shown, [&message](const std::shared_ptr<haylen::ui::Message>& entry) { return entry.get() == &message; });
 }
 
-haylen::core::Json NavigationBinding::getOutcome(const haylen::ui::Presentation& presentation) {
-    return presentation.getResult();
+void NavigationBinding::settleResult(const lua::Promise& promise, const haylen::ui::Presentation& presentation) {
+    if (presentation.getReason() == haylen::ui::Presentation::Reason::Owner) {
+        promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = "The presentation ended with its owner."});
+        return;
+    }
+
+    promise.resolve(presentation.getResult());
 }
 
-haylen::core::Json NavigationBinding::getOutcome(const haylen::ui::Message& message) {
-    return std::string(haylen::ui::Message::reasonName(*message.getReason()));
+void NavigationBinding::settleResult(const lua::Promise& promise, const haylen::ui::Message& message) {
+    if (message.getReason() == haylen::ui::Message::Reason::Owner) {
+        promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = "The message ended with its owner."});
+        return;
+    }
+
+    promise.resolve(std::string(haylen::ui::Message::reasonName(*message.getReason())));
 }
 
 // The promise of the result lives in the userdata, so it lasts while Lua holds the object, and a userdata pushed again for an object that left makes a promise that already holds its result.
@@ -533,11 +543,11 @@ template <typename T> void NavigationBinding::pushResult(lua_State* L, int index
     const std::shared_ptr<T>& object = lua::Userdata::checkShared<T>(L, self);
     lua::Promise promise(lua::Runtime::getEngine(L));
     if (hasLeft(getNavigation(L), *object)) {
-        promise.resolve(getOutcome(*object));
+        settleResult(promise, *object);
     } else {
         // clang-format off
         static_cast<void>(object->dismissed.connect([promise](T& left) {
-            promise.resolve(getOutcome(left));
+            settleResult(promise, left);
         }));
         // clang-format on
     }
@@ -558,11 +568,13 @@ void NavigationBinding::finishPresentation(lua_State* L, const std::shared_ptr<h
             lua_State* main = function->getState();
             lua::Runtime::runReporting(main, [&] {
                 function->push(main);
-                lua_createtable(main, 0, 2);
+                lua_createtable(main, 0, 3);
                 pushPresentation(main, left.shared_from_this());
                 lua_setfield(main, -2, "presentation");
                 lua::JsonConverter::push(main, left.getResult());
                 lua_setfield(main, -2, "result");
+                lua::Stack::push(main, haylen::ui::Presentation::reasonName(*left.getReason()));
+                lua_setfield(main, -2, "reason");
                 lua::Runtime::protectedCall(main, 1, 0);
             });
         });

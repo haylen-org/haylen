@@ -137,13 +137,15 @@ TEST_F(RouterTest, OpensALinkWithTheScreensOfItsParentsInItsTab) {
     router->push("player");
     frames(30);
     ASSERT_EQ(getNavigation().getPresentations().size(), 1U);
-    EXPECT_EQ(router->getLocation(*getNavigation().getPresentations().front()->getScreen()), "player");
+    const std::shared_ptr<haylen::ui::Presentation> player = getNavigation().getPresentations().front();
+    EXPECT_EQ(router->getLocation(*player->getScreen()), "player");
 
     // A link replaces what the person was doing, so the presentation leaves.
     router->open("home");
     frames(30);
     EXPECT_EQ(tabs->getSelected(), "home");
     EXPECT_TRUE(getNavigation().getPresentations().empty());
+    EXPECT_EQ(player->getReason(), haylen::ui::Presentation::Reason::Replaced);
     EXPECT_THROW(router->open("music://nowhere"), std::invalid_argument);
 }
 
