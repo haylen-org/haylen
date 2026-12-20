@@ -54,6 +54,7 @@ class ImageLibrary;
 class MessageView;
 class PresentationView;
 class SoundLibrary;
+class TextHandlesView;
 } // namespace haylen::ui
 
 namespace haylen::plugins {
@@ -371,9 +372,10 @@ class UiPlugin final : public core::Plugin {
     ui::NavigationInput navigationInput;
     std::unique_ptr<ui::Navigation> navigation;
 
-    // The system back that the focus handed to the navigation, which the next update takes, what draws around presentations and follows their gestures, and what draws the messages above everything.
+    // The system back that the focus handed to the navigation, which the next update takes, what draws around presentations and follows their gestures, what draws the handles of touch editing over the GUIs and what draws the messages above everything.
     bool backRequested = false;
     std::unique_ptr<ui::PresentationView> presentationView;
+    std::unique_ptr<ui::TextHandlesView> textHandlesView;
     std::unique_ptr<ui::MessageView> messageView;
     ui::LayerStack layers;
     ui::InputRouter router{layers};

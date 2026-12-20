@@ -76,6 +76,11 @@ void TextEntry::recordCaret(Context& context) {
     TextEditor::paintCaret(painter, context, look);
 }
 
+// A finger held still on the field selects the word under it, as on the touch screens of every system.
+GestureInterest TextEntry::getGestureInterest(const PointerEvent& down) const {
+    return {.tap = true, .longPress = down.device == PointerEvent::Device::Touch};
+}
+
 // A secret field reads one bullet for every character it holds, never the characters.
 bool TextEntry::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::TextField;

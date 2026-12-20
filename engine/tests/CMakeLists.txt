@@ -366,6 +366,8 @@ set(HAYLEN_TEST_SOURCES
   ui/DisplayListTests.cpp
   ui/editing/TextEditingTests.cpp
   ui/editing/TextFieldLayoutTests.cpp
+  ui/editing/TextHandlesTests.cpp
+  ui/editing/TextHandlesViewTests.cpp
   ui/editing/TextSessionTests.cpp
   ui/editing/TextWindowTests.cpp
   ui/FocusRingTests.cpp

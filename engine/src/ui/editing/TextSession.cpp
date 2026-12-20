@@ -151,6 +151,15 @@ void TextSession::addField(ImGuiID id, const math::Rect& fieldBounds, float lift
     }
 }
 
+void TextSession::placeHandles(ImGuiID id, const TextHandles::Field& field, const TextEditor::Look& look) {
+    if (id != active) {
+        return;
+    }
+
+    handles.place(field);
+    handleLook = &look;
+}
+
 void TextSession::setFieldText(ImGuiID id, std::string_view value) {
     const auto entry = std::ranges::find(fields, id, &Entry::id);
     if (entry == fields.end()) {
@@ -285,8 +294,13 @@ void TextSession::publish(bool plainKeyboard) {
         input.submitForm(submittedForm);
     }
 
-    // A value for a field that did not draw since the system filled it answers a field that is gone.
+    // A value for a field that did not draw since the system filled it answers a field that is gone, and the handles go with a field that stopped editing or drawing.
     autofills.clear();
+    if (handleLook == nullptr) {
+        handles.hide();
+    }
+
+    handleLook = nullptr;
 }
 
 // A field that the accept of a keyboard, a gamepad or a remote opens reaches the platform once the press ends, as native controls act on the release, so the release never types into the keyboard of the system, such as the key under the focus of the keyboard of the Apple TV.

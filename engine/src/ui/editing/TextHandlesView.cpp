@@ -1,0 +1,129 @@
+#include "ui/editing/TextHandlesView.hpp"
+
+#include <array>
+#include <cstddef>
+#include <numbers>
+#include <optional>
+
+#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/ui/Context.hpp"
+#include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/Theme.hpp"
+#include "haylen/ui/Transform.hpp"
+#include "haylen/ui/input/PointerRegion.hpp"
+#include "haylen/ui/layers/GuiLayer.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Painter.hpp"
+#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/TextSession.hpp"
+
+namespace haylen::ui {
+
+TextHandlesView::TextHandlesView(Context& drawingContext, GuiLayer& pointerLayer, TextSession& textSession, platform::SystemInfo::Os system) : context(drawingContext), layer(pointerLayer), session(textSession) {
+    session.getHandles().setStyle(findStyle(system));
+    for (std::shared_ptr<PointerRegion>& region : regions) {
+        region = std::make_shared<PointerRegion>();
+        region->setInterest({.claim = true});
+    }
+}
+
+TextHandles::Style TextHandlesView::findStyle(platform::SystemInfo::Os system) noexcept {
+    using Os = platform::SystemInfo::Os;
+    const bool apple = system == Os::Ios || system == Os::IpadOs || system == Os::TvOs || system == Os::MacOs;
+    return apple ? TextHandles::Style::Apple : TextHandles::Style::Standard;
+}
+
+// The handles draw over the GUIs in the window that the GUIs draw in, so a popup over the field covers them as it covers the field.
+void TextHandlesView::draw(const math::Rect& screen) {
+    TextHandles& handles = session.getHandles();
+    const TextEditor::Look* look = session.getHandleLook();
+    if (look == nullptr || handles.getShapes().empty()) {
+        return;
+    }
+
+    DrawList& parts = context.getFrameDrawList();
+    Painter painter(parts);
+    for (const TextHandles::Shape& shape : handles.getShapes()) {
+        PointerRegion& region = *regions[static_cast<std::size_t>(shape.handle)];
+        layer.showRegion(regions[static_cast<std::size_t>(shape.handle)], shape.area, context.getPointerWindow());
+        follow(shape.handle, region);
+        paintHandle(painter, shape);
+    }
+
+    context.play(parts);
+    if (const std::optional<TextHandles::Loupe> loupe = handles.getLoupe(screen)) {
+        context.requestFrame();
+        drawLoupe(*loupe);
+    }
+}
+
+// A finger that presses a handle drags it until it lifts, and the field moves the end of the handle in its next frame.
+void TextHandlesView::follow(TextHandles::Handle handle, PointerRegion& region) {
+    TextHandles& handles = session.getHandles();
+    const std::optional<PointerState::Press>& press = region.getState().getPress();
+    if (press && press->isHeld()) {
+        if (press->began || handles.getDragged() != handle) {
+            handles.press(handle, press->position);
+        } else {
+            handles.drag(press->position);
+        }
+
+        context.requestFrame();
+    } else if (handles.getDragged() == handle) {
+        handles.release();
+    }
+
+    region.getState().settle();
+}
+
+// An Apple handle is a line along its end with a round knob, and a standard handle is a drop whose point touches its end: the corner of a square of rounded corners, turned up for the caret.
+void TextHandlesView::paintHandle(Painter& painter, const TextHandles::Shape& shape) const {
+    const math::Color color = context.getColor(Theme::Color::Caret);
+    const float radius = shape.radius;
+    if (session.getHandles().getStyle() == TextHandles::Style::Apple) {
+        painter.drawShape({.bounds = shape.stem, .color = color});
+        painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = {shape.center.x - radius, shape.center.y - radius, radius * 2.0F, radius * 2.0F}, .color = color});
+        return;
+    }
+
+    const math::Rect square{shape.center.x - radius, shape.center.y - radius, radius * 2.0F, radius * 2.0F};
+    if (shape.handle == TextHandles::Handle::Caret) {
+        painter.drawShape({.bounds = square, .radii = {0.0F, radius, radius, radius}, .rotation = std::numbers::pi_v<float> * 0.25F, .color = color});
+        return;
+    }
+
+    const bool start = shape.handle == TextHandles::Handle::Start;
+    const std::array<float, 4> radii = start ? std::array{radius, 0.0F, radius, radius} : std::array{0.0F, radius, radius, radius};
+    painter.drawShape({.bounds = square, .radii = radii, .color = color});
+}
+
+// The loupe shows the field as it draws, magnified around the point it names, clipped to its frame between its shadow and its border. The field draws in its own coordinates, which the loupe maps so the point lands in its middle.
+void TextHandlesView::drawLoupe(const TextHandles::Loupe& loupe) {
+    const TextEditor::Look& look = *session.getHandleLook();
+    const math::Rect& frame = loupe.frame;
+
+    DrawList& under = context.getFrameDrawList();
+    Painter back(under);
+    Surfaces::drawShadow(back, context, frame, loupe.radius, kShadowLift);
+    back.drawShape({.bounds = frame, .radii = {loupe.radius, loupe.radius, loupe.radius, loupe.radius}, .color = context.getColor(Theme::Color::Raised)});
+    context.play(under);
+
+    const float zoom = loupe.zoom;
+    const math::Vec2 shift = (look.offset - loupe.focus) * zoom + frame.getCenter();
+    const math::Rect clip{(frame.getMin() - shift) / zoom, frame.getSize() / zoom};
+    DrawList& magnified = context.getFrameDrawList();
+    Painter field(magnified);
+    field.pushClip(clip, loupe.radius / zoom);
+    TextEditor::paintAlone(field, context, look);
+    field.popClip();
+    context.pushReshape({.scale = {zoom, zoom}}, {}, shift);
+    context.play(magnified);
+    context.popReshape();
+
+    DrawList& over = context.getFrameDrawList();
+    Painter edge(over);
+    edge.drawOutline(frame, loupe.radius, context.getMetric(Theme::Metric::BorderWidth), context.getColor(Theme::Color::Border));
+    context.play(over);
+}
+
+} // namespace haylen::ui

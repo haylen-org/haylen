@@ -14,6 +14,8 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/TextInput.hpp"
+#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/TextHandles.hpp"
 
 namespace haylen::ui {
 
@@ -97,6 +99,30 @@ class TextSession final {
     void setCaret(const math::Rect& caret) noexcept {
         caretRect = caret;
     }
+    [[nodiscard]] const math::Rect& getCaret() const noexcept {
+        return caretRect;
+    }
+
+    // The handles and the loupe of touch editing, which follow the field being edited.
+    [[nodiscard]] TextHandles& getHandles() noexcept {
+        return handles;
+    }
+    [[nodiscard]] const TextHandles& getHandles() const noexcept {
+        return handles;
+    }
+
+    // Places the handles of the field being edited as it draws in this frame, with the look that the loupe shows magnified, which lasts until the frame ends.
+    void placeHandles(ImGuiID id, const TextHandles::Field& field, const TextEditor::Look& look);
+
+    // The look of the field whose handles show in this frame, or null.
+    [[nodiscard]] const TextEditor::Look* getHandleLook() const noexcept {
+        return handleLook;
+    }
+
+    // Whether a press at a point goes to a handle, so it neither ends nor moves the editing.
+    [[nodiscard]] bool isOnHandle(math::Vec2 point) const {
+        return handles.isShown() && handles.hitTest(point).has_value();
+    }
 
     // Publishes the focused field and the fields on screen to the platform at the end of the frame. Without a focused field, it publishes the plain keyboard when `plainKeyboard` asks for it and ends editing otherwise.
     void publish(bool plainKeyboard);
@@ -173,6 +199,8 @@ class TextSession final {
     std::optional<platform::TextInput::Field> published;
     std::optional<platform::TextInput::Edit> pending;
     std::vector<platform::TextInput::Edit> autofills;
+    TextHandles handles;
+    const TextEditor::Look* handleLook = nullptr;
     std::optional<platform::TextInput::Action> action;
     ImGuiID active = 0;
     bool activeThisFrame = false;
