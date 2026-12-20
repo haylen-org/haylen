@@ -9,8 +9,11 @@
 
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
@@ -29,6 +32,13 @@ class ChartTest : public ::testing::Test, public test::UiFixture {
         auto gui = mount(R"({"kind": "column", "direction": ")" + direction + R"(", "children": [{"kind": "chart", "id": "chart", "width": 400, "height": 200, )" + properties + "}]}");
         frames(2);
         return gui;
+    }
+
+    // The plot inside the padding of its part, which keeps half a row padding from the edges of a chart without axes or a legend.
+    [[nodiscard]] math::Rect getPlot(const Gui& gui) {
+        const float inset = getMetric(Theme::Metric::RowPadding) * 0.5F;
+        const math::Rect chart = getBounds(gui, "chart");
+        return {chart.x + inset, chart.y + inset, chart.width - inset * 2.0F, chart.height - inset * 2.0F};
     }
 
     [[nodiscard]] std::vector<math::Rect> getBars() {
@@ -91,6 +101,86 @@ TEST_F(ChartTest, StandsTheBarsOnTheBaselineOfZero) {
     EXPECT_LT(bars[0].x, bars[1].x);
 }
 
+TEST_F(ChartTest, FillsAnAreaFromTheBaselineOfZero) {
+    // A line keeps its lowest value at the bottom of the plot, while an area holds zero in its range, so the same values stand higher.
+    auto line = mountChart(R"("series": [{"id": "visits", "values": [2, 4]}])");
+    const math::Rect plot = getPlot(*line);
+    ASSERT_EQ(inspect(getUi()).polylines.size(), 1U);
+    EXPECT_NEAR(inspect(getUi()).polylines.front().points.front().y, plot.getBottom(), 0.5F);
+    getUi().unmount(*line);
+
+    auto area = mountChart(R"("series": [{"id": "visits", "type": "area", "values": [2, 4]}])");
+    const std::vector<DrawList::Polyline> edges = inspect(getUi()).polylines;
+    ASSERT_EQ(edges.size(), 1U);
+    EXPECT_NEAR(edges.front().points.front().y, plot.getBottom() - plot.height * 0.5F, 0.5F);
+    EXPECT_NEAR(edges.front().points.back().y, plot.y, 0.5F);
+}
+
+TEST_F(ChartTest, CountsTheSamplesOfAHistogramIntoBinsOfEqualWidth) {
+    mountChart(R"("bins": 3, "series": [{"id": "ages", "type": "histogram", "color": ")" + std::string(kBarColor) + R"(", "values": [1, 2, 2, 3, 3, 3]}])");
+    const std::vector<math::Rect> bars = getBars();
+    ASSERT_EQ(bars.size(), 3U);
+    EXPECT_NEAR(bars[1].height, bars[0].height * 2.0F, 0.5F);
+    EXPECT_NEAR(bars[2].height, bars[0].height * 3.0F, 0.5F);
+    EXPECT_NEAR(bars[0].width, bars[2].width, 0.01F);
+    EXPECT_LT(bars[0].x, bars[1].x);
+}
+
+TEST_F(ChartTest, PlacesPointsAtTheirOwnCoordinates) {
+    auto gui = mountChart(R"("series": [{"id": "trips", "type": "scatter", "color": ")" + std::string(kBarColor) + R"(", "points": [{"x": 0, "y": 0}, {"x": 10, "y": 5}, {"x": 20, "y": 10}]}])");
+    const math::Rect plot = getPlot(*gui);
+    const std::vector<math::Rect> points = getBars();
+    ASSERT_EQ(points.size(), 3U);
+    EXPECT_NEAR(points[0].getCenter().x, plot.x, 0.5F);
+    EXPECT_NEAR(points[0].getCenter().y, plot.getBottom(), 0.5F);
+    EXPECT_NEAR(points[1].getCenter().x, plot.getCenter().x, 0.5F);
+    EXPECT_NEAR(points[2].getCenter().x, plot.getRight(), 0.5F);
+    EXPECT_NEAR(points[2].getCenter().y, plot.y, 0.5F);
+}
+
+TEST_F(ChartTest, ShowsTheValuesOfTheSlotUnderTheMouseAndStepsWithTheArrows) {
+    auto gui = mountChart(R"("labels": ["Jan", "Feb", "Mar"], "series": [{"id": "visits", "values": [0, 5, 10]}, {"id": "sales", "type": "bar", "values": [1, 2.5, 3]}])");
+    const math::Rect plot = getPlot(*gui);
+    pointer(platform::Event::Type::MouseMove, {plot.getRight() - 2.0F, plot.getCenter().y});
+    frames(2);
+    (void)findDrawnText(getUi(), "Mar");
+    (void)findDrawnText(getUi(), "visits: 10");
+    (void)findDrawnText(getUi(), "sales: 3");
+
+    // Once focused, the first arrow only shows the ring of the focus, and the next ones step through the slots, which stay shown once the mouse leaves.
+    pointer(platform::Event::Type::MouseMove, {plot.x, plot.getBottom() + 100.0F});
+    gui->command(getUi().getContext(), "chart", "focus", core::Json::object());
+    frames(3);
+    key(input::Key::Right);
+    key(input::Key::Right);
+    key(input::Key::Right);
+    frames(2);
+    (void)findDrawnText(getUi(), "Feb");
+    (void)findDrawnText(getUi(), "sales: 2.5");
+}
+
+TEST_F(ChartTest, ZoomsAroundThePointerWithTheTrackpadAndPansSideways) {
+    auto gui = mountChart(R"("series": [{"id": "visits", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8]}])");
+    const math::Rect plot = getPlot(*gui);
+
+    // Scrolling up by the distance that doubles the zoom shows half the plot in the whole width, around the middle under the pointer.
+    wheel(plot.getCenter(), 120.0F, 0.0F, true);
+    frames(2);
+    EXPECT_NEAR(findLastEvent("zoom").value.at("zoom").get<double>(), 2.0, 0.01);
+    const std::vector<DrawList::Polyline> zoomed = inspect(getUi()).polylines;
+    ASSERT_EQ(zoomed.size(), 1U);
+    EXPECT_LT(zoomed.front().points.front().x, plot.x);
+    EXPECT_GT(zoomed.front().points.back().x, plot.getRight());
+
+    // The horizontal trackpad moves the plot along its length.
+    const float before = zoomed.front().points.front().x;
+    wheel(plot.getCenter(), 0.0F, -50.0F, true);
+    frames(2);
+    const std::vector<DrawList::Polyline> panned = inspect(getUi()).polylines;
+    ASSERT_EQ(panned.size(), 1U);
+    EXPECT_LT(panned.front().points.front().x, before);
+}
+
 TEST_F(ChartTest, DrawsNoLineOfASingleValue) {
     mountChart(R"("series": [{"id": "visits", "values": [4]}])");
     EXPECT_TRUE(inspect(getUi()).polylines.empty());
@@ -109,14 +199,16 @@ TEST_F(ChartTest, AllocatesNothingWhileIdle) {
     const std::size_t without = measure();
     getUi().unmount(*plain);
 
-    auto gui = mountChart(R"("series": [{"id": "visits", "values": [0, 5, 10, 3, 8]}, {"id": "sales", "type": "bar", "values": [4, 2, 6, 1, 7]}])");
+    auto gui = mountChart(R"("axes": true, "legend": true, "series": [{"id": "visits", "values": [0, 5, 10, 3, 8]}, {"id": "sales", "type": "bar", "values": [4, 2, 6, 1, 7]}])");
     EXPECT_EQ(measure(), without);
 }
 
 TEST_F(ChartTest, ReportsProblemsOfTheSeriesAndTheRange) {
     EXPECT_EQ(problem(R"("series": [{"values": [1]}])"), "The property \"series\" of a \"chart\" must hold objects with an id and a list of values.");
     EXPECT_EQ(problem(R"("series": [{"id": "a", "values": []}, {"id": "a", "values": []}])"), "The property \"series\" of a \"chart\" uses the series id \"a\" more than once.");
-    EXPECT_EQ(problem(R"("series": [{"id": "a", "type": "pie", "values": []}])"), "The property \"series\" of a \"chart\" has a \"type\" other than \"line\" or \"bar\".");
+    EXPECT_EQ(problem(R"("series": [{"id": "a", "type": "pie", "values": []}])"), "The property \"series\" of a \"chart\" has a \"type\" other than \"line\", \"area\", \"bar\", \"scatter\" or \"histogram\".");
+    EXPECT_EQ(problem(R"("series": [{"id": "a", "type": "scatter"}])"), "The property \"series\" of a \"chart\" gives the series of points \"a\" no list of points.");
+    EXPECT_EQ(problem(R"("series": [{"id": "a", "type": "histogram", "values": [1]}, {"id": "b", "values": [1]}])"), "The property \"series\" of a \"chart\" mixes series of the type \"histogram\" with series of other types.");
     EXPECT_EQ(problem(R"("series": [{"id": "a", "values": ["one"]}])"), "The property \"series\" of a \"chart\" gives the series \"a\" a value that is not a number from -1e30 to 1e30.");
     EXPECT_EQ(problem(R"("series": [{"id": "a", "values": [], "color": "green"}])"), "The property \"series\" of a \"chart\" gives the series \"a\" a color that is not a color such as \"#FF2E7D32\".");
     EXPECT_EQ(problem(R"("series": [{"id": "a", "values": [], "width": 2}])"), "Unknown key \"width\" in \"chart.series\".");

@@ -41,7 +41,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`button`](#uibuttonproperties) | [Buttons](#buttons) | A button that reports `click`, in six looks. |
 | [`card`](#uicardproperties) | [Containers](#containers) | A column on a raised surface with a border. |
 | [`carousel`](#uicarouselproperties) | [Containers](#containers) | Pages shown one at a time that slide sideways. |
-| [`chart`](#uichartproperties) | [Indicators](#indicators) | Lines and bars of series of numbers. |
+| [`chart`](#uichartproperties) | [Indicators](#indicators) | Lines, areas, bars, points and histograms of series of numbers, with axes, a legend, the values under the pointer and zoom. |
 | [`checkbox`](#uicheckboxproperties) | [Choices](#choices) | A box with a check mark and a label. |
 | [`chip`](#uichipproperties) | [Buttons](#buttons) | A small rounded tag that toggles, and can be removable. |
 | [`circularProgress`](#uicircularprogressproperties) | [Indicators](#indicators) | A ring that fills, or the cooldown shade over a picture. |
@@ -1196,16 +1196,32 @@ showCooldown(2.5, 4)
 
 ### ui.chart(properties)
 
-A chart draws series of numbers on a plot, as lines, as bars or both, such as the sales of each month with a line of the goal. Each value of a series takes one slot along the plot, from the side where the UI starts, so a right-to-left UI runs them from the right. Bars of several series stand side by side in each slot, from the baseline of zero, with the corners away from the baseline rounded. Lines draw over the bars as one stroke without seams, through the middle of the slots when the chart has bars, and from one edge of the plot to the other otherwise. A line of one value draws nothing.
+A chart draws series of numbers on a plot, such as the sales of each month with a line of the goal, the spread of the times of a race or the heights of the people of a class. A series is a line, an area, bars, points or a histogram:
 
-The plot reaches from the lowest to the highest value of every series, and always holds zero, so the bars grow from a baseline in view. The properties `minimum` and `maximum` fix either end, and values past an end stop at it. A chart fills the width it gets and is three theme `listRowHeight` tall unless the app sizes it. Its part `plot` is a panel of the `raised` color, rounded by the theme `cellRadius` metric, whose padding keeps the lines and bars off its edges. A chart does not take the focus, and screen readers read it as a picture whose label is its `text`.
+- Lines, areas and bars give one value for each slot along the plot, from the side where the UI starts, so a right-to-left UI runs them from the right. Bars of several series stand side by side in each slot, from the baseline of zero, with the corners away from the baseline rounded. An area fills the room between its line and the baseline of zero in a light share of its color. Lines draw over the bars as one stroke without seams, through the middle of the slots when the chart has bars, and from one edge of the plot to the other otherwise. A line of one value draws nothing.
+- Points, the type `'scatter'`, stand where their own `x` and `y` place them, as dots a little wider than the lines.
+- A histogram counts its values, which are samples, into `bins` bins of equal width from its lowest to its highest sample, and draws each bin as a bar as tall as its count. Every histogram of a chart shares the same bins, and a histogram never mixes with series of other types.
+
+The plot reaches from the lowest to the highest value of every series, and holds zero when the chart has bars, areas or histograms, so they grow from a baseline in view, while lines and points alone fill the plot with their values. The properties `minimum` and `maximum` fix either end, and values past an end stop at it. With `axes`, the values take marks on round steps of 1, 2 or 5 times a power of ten up the plot, each with a line across the plot and its label on the side where the UI starts, and the slots take their `labels` along the bottom, as many as their room holds, while points and histograms take round numbers there. With `legend`, a line along the top shows a swatch of the color and the name of each series, which is its `text`, or its `id` without one.
+
+The person reads the values under the pointer. The mouse shows the values of the slot, the bin or the nearest point under it, a finger shows them while it holds the plot without moving it, and a tap keeps them shown once the pointer leaves, until a tap on the same place lets them go. They show as a line across the plot with a dot on each line and area, or a ring around a point, and the part `tooltip` beside it names the slot, with its label or its number counted from one, the bin with the values at its ends or the series of the point, and gives each value with at most `decimals` decimals and without the zeros that end them. The chart takes the focus, and left and right show the values of the slot, bin or point before or after, and move the plot to keep it in view. Screen readers read the chart as a picture whose label is its `text` and whose value is what the tooltip shows.
+
+The vertical wheel and the trackpad zoom in as they scroll up and out as they scroll down, around the place under the pointer and gliding between the steps of a wheel, and report `zoom`. A `zoom` above 1 makes the plot that many times longer than the chart, and it then moves along its length under the horizontal wheel, the trackpad and a finger, faded along the edges past which it continues. Only what shows paints, so a series of 10000 values draws as fast zoomed in as a short one.
+
+A chart fills the width it gets and is three theme `listRowHeight` tall, with a line of captions more for the legend and another for the labels of the axes, unless the app sizes it. Its part `plot` is a panel of the `raised` color, rounded by the theme `cellRadius` metric, whose padding keeps the lines and bars off its edges, and its part `tooltip` is a box of the `tooltip` color. The chart records its paint again only when what it shows changes, so live data costs one recording for each change, and an idle chart allocates nothing in a frame.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `series` | list of series | empty | The series, at most 16. |
+| `labels` | list of texts | empty | The label of each slot, at most 10000, which the axis and the tooltip show. A slot without one shows its number. |
 | `minimum` | number | `0`, or the lowest value below it | The value at the bottom of the plot. |
 | `maximum` | number | `0`, or the highest value above it | The value at the top of the plot, which must be greater than `minimum`. |
-| `lineWidth` | number from 0.5 to 32 | `2` | The width of the lines. |
+| `lineWidth` | number from 0.5 to 32 | `2` | The width of the lines, which the dots of points take 3 times. |
+| `bins` | whole number from 1 to 1000 | `10` | The bins of the histograms. |
+| `decimals` | whole number | `2` | The most decimals of the values in the tooltip. |
+| `axes` | boolean | `false` | Whether the marks of the values and the labels of the slots show. |
+| `legend` | boolean | `false` | Whether the line of the names of the series shows. |
+| `zoom` | number from 1 to 1000 | `1` | How many times longer than the chart the plot is. The person changes it with the wheel and the trackpad. |
 | `text` | text | none | What the chart shows, which screen readers read. |
 
 A series is a table with these keys.
@@ -1213,33 +1229,46 @@ A series is a table with these keys.
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `id` | string | required | The name of the series, unique in the chart. |
-| `type` | string | `'line'` | The value `'line'` or `'bar'`. |
-| `values` | list of numbers | required | At most 10000 numbers from -1e30 to 1e30. |
+| `type` | string | `'line'` | The value `'line'`, `'area'`, `'bar'`, `'scatter'` or `'histogram'`. |
+| `values` | list of numbers | required, except for points | At most 10000 numbers from -1e30 to 1e30, the samples of a histogram. |
+| `points` | list of tables | required for points | At most 10000 tables `{x = number, y = number}` from -1e30 to 1e30, for the type `'scatter'` alone. |
+| `text` | text | the id | The name of the series in the legend and the tooltip. |
 | `color` | color | the palette | The color of the series. Without it, the series take the theme colors `accent`, `success`, `warning`, `danger` and `information` in turn. |
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `zoom` | `zoom` | The person zoomed with the wheel or the trackpad. |
 
 The chart checks its series and keeps what it had when they are wrong:
 
 - A series without an id or a list of values raises `The property "series" of a "chart" must hold objects with an id and a list of values.`.
+- A series of points without its list raises `The property "series" of a "chart" gives the series of points "<id>" no list of points.`.
 - More than 16 series raise `The property "series" of a "chart" holds more than 16 series.`.
 - A repeated id raises `The property "series" of a "chart" uses the series id "<id>" more than once.`.
-- An unknown type raises `The property "series" of a "chart" has a "type" other than "line" or "bar".`.
-- More than 10000 values raise `The property "series" of a "chart" gives the series "<id>" more than 10000 values.`.
+- An unknown type raises `The property "series" of a "chart" has a "type" other than "line", "area", "bar", "scatter" or "histogram".`.
+- A histogram beside other types raises `The property "series" of a "chart" mixes series of the type "histogram" with series of other types.`.
+- More than 10000 values or points raise `The property "series" of a "chart" gives the series "<id>" more than 10000 values.`, or `points`.
 - A value that is not such a number raises `The property "series" of a "chart" gives the series "<id>" a value that is not a number from -1e30 to 1e30.`.
+- A point without both numbers raises `The property "series" of a "chart" gives the series "<id>" a point without the numbers "x" and "y" from -1e30 to 1e30.`.
 - A color that does not parse raises `The property "series" of a "chart" gives the series "<id>" a color that is not a color such as "#FF2E7D32".`.
-- An unknown key raises `Unknown key "<key>" in "chart.series".`.
+- An unknown key raises `Unknown key "<key>" in "chart.series".`, or in `"chart.series.points"` for a point.
+- More than 10000 labels raise `The property "labels" of a "chart" holds more than 10000 labels.`.
 - A `maximum` that is not greater than `minimum` raises `The property "maximum" of a "chart" must leave "maximum" greater than "minimum".`, or names `minimum` when only it changes.
 
 ```lua
 local ui = require('haylen.ui')
 
-local gui = ui.mount(ui.chart{id = 'sales', height = 240, text = 'Sales of each month and the goal', series = {
-    {id = 'sold', type = 'bar', values = {120, 180, 90, 210}},
-    {id = 'goal', values = {150, 150, 150, 150}, color = '#FFE0A030'},
-}})
+local gui = ui.mount(ui.chart{id = 'sales', height = 240, axes = true, legend = true, text = 'Sales of each month and the goal',
+    labels = {'Jan', 'Feb', 'Mar', 'Apr'}, series = {
+        {id = 'sold', type = 'bar', text = 'Sold', values = {120, 180, 90, 210}},
+        {id = 'goal', text = 'Goal', values = {150, 150, 150, 150}, color = '#FFE0A030'},
+    }, onZoom = function(event)
+        print('The chart shows ' .. event.zoom .. ' times more detail.')
+    end})
 
-gui:set('sales', {series = {
-    {id = 'sold', type = 'bar', values = {120, 180, 90, 210, 175}},
-    {id = 'goal', values = {150, 150, 150, 150, 160}, color = '#FFE0A030'},
+gui:set('sales', {labels = {'Jan', 'Feb', 'Mar', 'Apr', 'May'}, series = {
+    {id = 'sold', type = 'bar', text = 'Sold', values = {120, 180, 90, 210, 175}},
+    {id = 'goal', text = 'Goal', values = {150, 150, 150, 150, 160}, color = '#FFE0A030'},
 }})
 ```
 
