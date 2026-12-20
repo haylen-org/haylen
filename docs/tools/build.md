@@ -329,7 +329,7 @@ The folder `engine/platform/android` is a Gradle project with five modules. The 
 - `HaylenBridge` for the platform bridge, and the host of the Android parts of [plugins](../platform/plugins.md#the-android-part): `HaylenPluginProvider`, which loads them when the process starts, `HaylenPlugin`, `HaylenPluginContext`, `HaylenRequirements`, `HaylenOverlay` with its `HaylenPlacement`, the screens of plugins with `HaylenScreens` and `HaylenScreen`, and the streams `HaylenVideoStream` and `HaylenAudioStream`.
 - The splash themes, the R8 rules for the classes that C++ calls by name, the Kotlin HTTP transport of Varn and the Java class of its data views.
 
-Its Java and the Java of its tests compile with every warning of `javac` on, through `-Xlint:all`, and `-Werror` fails the build on any of them.
+Its Java and the Java of its tests compile with every warning of `javac` on, through `-Xlint:all`, and `-Werror` fails the build on any of them, apart from the [deprecated Android calls](#deprecated-android-calls) that the SDK offers no replacement for.
 
 The manifest of `haylen` declares only the OpenGL ES 3 requirement, with no permission and no component. So the permissions, the back policy and the components that only some apps want never reach an app through it. The other modules each depend on `haylen` as an API:
 
@@ -746,7 +746,7 @@ Three more notes hold for miniaudio. It manages the audio session on iOS and tvO
 
 ### Warnings of dependencies
 
-The engine builds without warnings, and the code of a dependency is the one exception, since only that dependency can act on it. Its warnings are ignored where they appear and nowhere else, so no warning of engine code is ever covered:
+The engine builds without warnings. The code of a dependency is an exception, since only that dependency can act on it, and so are the [deprecated Android calls](#deprecated-android-calls) that the SDK offers no replacement for. Its warnings are ignored where they appear and nowhere else, so no warning of engine code is ever covered:
 
 - The targets of a dependency that bring warning flags of their own, those of Varn, SDL, Box2D, Jolt Physics, Clipper2, Zstandard, libwebp and googletest, and the libraries `haylen-recast` and `haylen-vhacd` that the engine compiles from the sources of Recast and Detour and of V-HACD, build through `haylen_disable_warnings`, which drops those flags from the options and the flags of the target and turns warnings off for that target alone.
 - The headers of every dependency reach the targets of the engine as system headers, through the `SYSTEM` of CMake, which Clang and GCC read as `-isystem` and MSVC as `/external:I` with `/external:W0`.
@@ -755,6 +755,16 @@ The engine builds without warnings, and the code of a dependency is the one exce
 | Dependency | Warning | Where it is off and why |
 | --- | --- | --- |
 | Clipper2 | C4702 of MSVC, unreachable code | The headers of Clipper2, which the engine includes only through `engine/src/math/Clipper2.hpp`, between `#pragma warning(push)` and `#pragma warning(pop)`. The code generator of MSVC reports the clamp that the inline `CheckPrecisionRange` of Clipper2 keeps after a call that always throws, and `/external:W0` does not cover the warnings of the code generator. MSVC keeps the state of such a warning that a function definition starts with, so the functions of the engine keep the warning. |
+
+### Deprecated Android calls
+
+The Java of the Android library builds with every warning of `javac` and fails on any of them. A call or a constant of the Android SDK that `javac` marks deprecated stays only where the SDK that the engine compiles against offers no replacement on the Android versions that reach it. It sits below the check of the version that brings the replacement, in one declaration of its own with `@SuppressWarnings("deprecation")`, so the rest of its method keeps the warning, and a comment names the version. These are the only ones:
+
+| Call | Where | Why it stays |
+| --- | --- | --- |
+| `PackageManager.getPackageInfo` and `queryIntentActivities` with integer flags | `HaylenRequirements` | Android 13 brings `PackageInfoFlags` and `ResolveInfoFlags`, so Android 12L and older take the integer flags alone. |
+| `InputDevice.getVibrator` | `HaylenActivity`, for the rumble of controllers | Android 12 brings `getVibratorManager`, so Android 11 and older reach the motors of a controller only as one vibrator. |
+| The trim levels `TRIM_MEMORY_RUNNING_CRITICAL` and `TRIM_MEMORY_COMPLETE` | `HaylenActivity`, for the low-memory warnings | The SDK of API level 37 deprecates every level but the hidden interface and the background with no replacement, which the SDK of API level 38 brings. |
 
 ### Patches
 
