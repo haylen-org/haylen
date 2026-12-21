@@ -42,7 +42,7 @@ void AudioPlugin::start(core::Engine& engine) {
     types.add<Mixer::AudioUnlocked>();
 
     // clang-format off
-    engine.getAssets().addType<std::shared_ptr<SoundData>, std::shared_ptr<SoundData>, SoundData>({
+    engine.getAssets().addType<std::shared_ptr<audio::SoundData>, std::shared_ptr<audio::SoundData>, audio::SoundData>({
         .name = "sound",
         .extensions = decoders.getExtensions(),
         .options = {"stream"},
