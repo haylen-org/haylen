@@ -228,6 +228,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/GizmoInputTests.cpp
   graphics/GizmoTests.cpp
   graphics/ColorLutTests.cpp
+  graphics/ScreenCanvasTests.cpp
   graphics/TextureImageTests.cpp
   graphics/GraphicsTests.cpp
   graphics/ImageFiltersTests.cpp

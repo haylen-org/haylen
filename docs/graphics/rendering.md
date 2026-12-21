@@ -21,7 +21,7 @@ log.info('This device draws through ' .. graphics.apiName() .. '.')
 
 ## The canvas of the screen
 
-The parts of the engine that know no dimension, such as the error screen, the update screen of the content, the compact statistics and the progress of the hold that leaves an app, draw on the screen through `graphics::ScreenCanvas` of `haylen/graphics/ScreenCanvas.hpp`, which `Engine::getScreenCanvas()` returns. A plugin draws on the screen the same way. The method `begin` opens a canvas of the screen at an `order`, and the draws after it go there: rectangles and their outlines, lines, panels with rounded corners and a border, text, whole images and clips, in the design units of the visible area that `getBounds` returns. The 2D renderer draws it through `graphics2d::ScreenCanvas2D`, as screen canvases of its own.
+The parts of the engine that know no dimension, such as the error screen, the update screen of the content, the compact statistics and the progress of the hold that leaves an app, draw on the screen through `graphics::ScreenCanvas` of `haylen/graphics/ScreenCanvas.hpp`, which `Engine::getScreenCanvas()` returns. A plugin draws on the screen the same way. The method `begin` opens a canvas of the screen at an `order`, and the draws after it go there: rectangles and their outlines, lines, panels with rounded corners and a border, text, whole images and clips, in the design units of the visible area that `getBounds` returns. The method `drawProgress` draws a progress bar as a pill over its track, as the update screen and the hold do. The 2D renderer draws it through `graphics2d::ScreenCanvas2D`, as screen canvases of its own.
 
 ```cpp
 #include "haylen/core/Engine.hpp"

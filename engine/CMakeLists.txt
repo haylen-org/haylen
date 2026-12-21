@@ -659,6 +659,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/RenderTargetResource.cpp
   src/graphics/ResourceGraveyard.cpp
   src/graphics/SamplerCache.cpp
+  src/graphics/ScreenCanvas.cpp
   src/graphics/Shader.cpp
   src/graphics/ShaderPackageError.cpp
   src/graphics/ShaderPackage.cpp

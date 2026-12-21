@@ -94,9 +94,7 @@ void ReturnHoldPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
     canvas.drawPanel({.bounds = panel, .radius = 8.0F * unit, .color = style.panel, .borderWidth = unit, .borderColor = style.border});
     canvas.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Keep holding to return", {panel.x + panel.width * 0.5F, panel.y + 12.0F * unit}, {.size = kTextSize * unit, .color = style.text, .align = text::Alignment::Center, .anchor = {0.5F, 0.0F}});
     const math::Rect track{panel.x + 16.0F * unit, panel.getBottom() - 18.0F * unit, panel.width - 32.0F * unit, 6.0F * unit};
-    const float round = track.height * 0.5F;
-    canvas.drawPanel({.bounds = track, .radius = round, .color = style.track});
-    canvas.drawPanel({.bounds = {track.x, track.y, std::max(track.height, track.width * progress), track.height}, .radius = round, .color = style.progress});
+    canvas.drawProgress(track, progress, style.track, style.progress);
 }
 
 } // namespace haylen::platform

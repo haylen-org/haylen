@@ -105,14 +105,7 @@ void UpdateScreen::render() {
     const ContentManager::Progress& progress = content.getProgress();
     const float fraction = progress.totalBytes == 0 ? 0.0F : static_cast<float>(progress.receivedBytes) / static_cast<float>(progress.totalBytes);
     if (!hasFailed()) {
-        // The bar is a pill, and its fill starts as a dot as wide as the bar is tall, so both keep round ends.
-        const float radius = bar.height * 0.5F;
-        canvas.drawPanel({.bounds = bar, .radius = radius, .color = kTrackColor});
-
-        if (fraction > 0.0F) {
-            const float filled = std::max(bar.width * std::min(fraction, 1.0F), bar.height);
-            canvas.drawPanel({.bounds = {bar.x, bar.y, filled, bar.height}, .radius = radius, .color = kBarColor});
-        }
+        canvas.drawProgress(bar, fraction, kTrackColor, kBarColor);
     }
 
     y = bar.getBottom() + kGap * unit;
