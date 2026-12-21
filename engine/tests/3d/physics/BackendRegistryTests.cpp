@@ -71,6 +71,7 @@ class BackendRegistryTest : public ::testing::Test {
                 return {.bodies = record->steps};
             }
             void drawDebug(const debug::DebugDrawClient&) override {}
+            void shiftOrigin(math::Vec3) override {}
             [[nodiscard]] std::uint64_t computeStateHash() const override {
                 return static_cast<std::uint64_t>(record->steps);
             }

@@ -6,6 +6,7 @@
 #include <Jolt/Physics/Body/BodyPair.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Constraints/ContactConstraintManager.h>
+#include <Jolt/Physics/Constraints/PulleyConstraint.h>
 
 #include <array>
 #include <chrono>
@@ -166,6 +167,31 @@ void Simulation::drawDebug(const debug::DebugDrawClient& target) {
     system.DrawConstraints(&renderer);
     system.DrawConstraintLimits(&renderer);
     renderer.end();
+}
+
+// The joints of a body and the world keep their point in the world in the space of the fixed body of Jolt, whose id is the invalid one, so moving that body by the offset moves those points, while a pulley keeps its fixed points in the world. A character moves after the bodies, so it finds its contacts among the bodies where they now stand.
+void Simulation::shiftOrigin(math::Vec3 offset) {
+    const JPH::Vec3 shift = Converter::toJolt(offset);
+    JPH::BodyInterface& bodies = system.GetBodyInterfaceNoLock();
+    system.GetBodies(layoutBodies);
+    for (const JPH::BodyID& id : layoutBodies) {
+        bodies.SetPosition(id, bodies.GetPosition(id) - shift, JPH::EActivation::DontActivate);
+    }
+
+    for (const JPH::Ref<JPH::Constraint>& constraint : system.GetConstraints()) {
+        constraint->NotifyShapeChanged(JPH::BodyID(), shift);
+        if (constraint->GetSubType() == JPH::EConstraintSubType::Pulley) {
+            auto& pulley = static_cast<JPH::PulleyConstraint&>(*constraint);
+            pulley.SetFixedPositions(pulley.GetFixedPosition1() - shift, pulley.GetFixedPosition2() - shift);
+        }
+    }
+
+    for (VirtualCharacter3D* character : virtualCharacters) {
+        const Body::Transform place = character->getTransform();
+        character->setTransform({.position = place.position - offset, .rotation = place.rotation});
+    }
+
+    system.OptimizeBroadPhase();
 }
 
 void Simulation::joinCharacter(VirtualCharacter3D& character) {

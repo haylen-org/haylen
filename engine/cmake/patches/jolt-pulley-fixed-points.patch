@@ -1,0 +1,14 @@
+--- a/Jolt/Physics/Constraints/PulleyConstraint.h
++++ b/Jolt/Physics/Constraints/PulleyConstraint.h
+@@ -88,6 +88,11 @@
+ 	float						GetMinLength() const										{ return mMinLength; }
+ 	float						GetMaxLength() const										{ return mMaxLength; }
+ 
++	/// Get or set the fixed points in world space that the segments run to, which move with the origin of a world that shifts it.
++	RVec3						GetFixedPosition1() const									{ return mFixedPosition1; }
++	RVec3						GetFixedPosition2() const									{ return mFixedPosition2; }
++	void						SetFixedPositions(RVec3Arg inFixedPosition1, RVec3Arg inFixedPosition2) { mFixedPosition1 = inFixedPosition1; mFixedPosition2 = inFixedPosition2; }
++
+ 	/// Get the current length of both segments (multiplied by the ratio for segment 2)
+ 	float						GetCurrentLength() const									{ return Vec3(mWorldSpacePosition1 - mFixedPosition1).Length() + mRatio * Vec3(mWorldSpacePosition2 - mFixedPosition2).Length(); }
+ 

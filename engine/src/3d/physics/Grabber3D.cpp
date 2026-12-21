@@ -18,6 +18,7 @@ Grabber3D::Grabber3D(World& owner, const Options& settings) : world(owner), opti
 
     check(options);
     hook = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
 }
 
 Grabber3D::~Grabber3D() {
@@ -27,6 +28,8 @@ Grabber3D::~Grabber3D() {
 void Grabber3D::destroy() noexcept {
     world.removeStepHook(hook);
     hook = 0;
+    world.removeOriginHook(originHook);
+    originHook = 0;
     held.reset();
 }
 
@@ -132,6 +135,11 @@ math::Mat3 Grabber3D::getEffectiveMass(const Body& body, math::Vec3 arm) {
     }
 
     return math::Mat3::fromColumns(columns[0], columns[1], columns[2]).getInverse();
+}
+
+// The point that the grabber pulls toward lies in the world, so it moves with its origin.
+void Grabber3D::shift(math::Vec3 offset) {
+    target -= offset;
 }
 
 } // namespace haylen::physics3d

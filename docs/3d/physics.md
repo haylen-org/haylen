@@ -71,6 +71,26 @@ A world reserves its memory when it is made, and a step allocates nothing, wheth
 
 The limits of a world keep its memory bounded. A step that finds more pairs of touching bodies than `maxBodyPairs`, or more contacts than `maxContactConstraints`, leaves the rest out, so some bodies may sink into each other in that step. The engine writes once in the log which limit the world ran into and where to raise it. Raise the limits of a world that holds many bodies close together, such as a pile of thousands of crates.
 
+## Moving the origin
+
+A float holds about seven digits, so a world loses precision far from its origin: a kilometer away, a position keeps about a tenth of a millimeter, and ten kilometers away bodies start to jitter and contacts lose their grip. An open world keeps its bodies near the origin by moving the origin with the player. When the camera goes past a distance from the origin, such as a kilometer, the app calls `world:shiftOrigin` with the position of the camera and moves its nodes and cameras by the same offset, so everything keeps its place relative to the rest and the coordinates stay small. The shift moves every body, soft body, character and joint without waking them or changing their velocities, the transforms that interpolation blends, the last hits of rays and shape casts, the places of force fields and the targets of grabbers. The nodes that a body component moves follow their bodies, and the bodies that follow their nodes take the new places of their nodes at the next step, so a scene shifts its world and its nodes in the same frame. A state that `world:save` made before a shift holds the places from before it, so a game with rollback shifts the origin at the same step on every player and restores no state saved before the shift.
+
+```lua
+local kShiftDistance = 1000
+
+function Scene:update()
+    local offset = self.camera.position
+    if offset:length() < kShiftDistance then
+        return
+    end
+
+    self.world:shiftOrigin(offset)
+    for _, node in ipairs(self.root:children()) do
+        node.position = node.position - offset
+    end
+end
+```
+
 ## Determinism
 
 A world gives the same result to the bit for the same input on every platform, whatever threads its steps run on: Windows, macOS, Linux, iOS and the other Apple platforms, Android and the web, on x64 and on arm64 alike. The method `world:stateHash` hashes the whole state of the world, every body, contact and constraint, bit for bit, so two runs compare one number. A replay checks that it plays back the game it recorded, and the players of a game with rollback or lockstep over the network send each other their inputs alone and check with the hash that they stay in step, a desktop and a phone together.

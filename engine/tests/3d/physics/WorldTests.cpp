@@ -2,10 +2,17 @@
 
 #include <cmath>
 #include <limits>
+#include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
 #include "3d/physics/jolt/Backend.hpp"
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/ForceField3D.hpp"
+#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Raycast3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/core/Json.hpp"
@@ -15,6 +22,11 @@ namespace haylen::physics3d {
 
 class PhysicsWorld3DTest : public ::testing::Test {
   protected:
+    static constexpr float kStep = 1.0F / 60.0F;
+
+    // Floats hold about four decimals a kilometer from the origin.
+    static constexpr float kTolerance = 1.0e-3F;
+
     // Returns the message of the `std::invalid_argument` that the call throws, or an empty text when it throws none.
     template <typename Call> static std::string refusal(Call call) {
         try {
@@ -24,6 +36,12 @@ class PhysicsWorld3DTest : public ::testing::Test {
         }
 
         return {};
+    }
+
+    static void expectNear(math::Vec3 actual, math::Vec3 expected) {
+        EXPECT_NEAR(actual.x, expected.x, kTolerance);
+        EXPECT_NEAR(actual.y, expected.y, kTolerance);
+        EXPECT_NEAR(actual.z, expected.z, kTolerance);
     }
 
     jolt::Backend backend;
@@ -87,6 +105,43 @@ TEST_F(PhysicsWorld3DTest, HashesTheSameStateOfTwoWorldsThatStepAlike) {
     }
 
     EXPECT_EQ(first.computeStateHash(), second.computeStateHash());
+}
+
+TEST_F(PhysicsWorld3DTest, MovesItsOriginWithItsBodiesJointsPulleysAndHelpers) {
+    World world({.interpolate = true}, backend);
+    const std::shared_ptr<const CollisionShape3D> ball = backend.createShape({.geometry = CollisionShape3D::Sphere{}});
+    Body falling = world.addBody({.shape = ball, .position = {1000.0F, 10.0F, 500.0F}, .linearVelocity = {2.0F, 0.0F, 0.0F}, .linearDamping = 0.0F});
+    const Body hanging = world.addBody({.shape = ball, .position = {1000.0F, 3.0F, 500.0F}});
+    world.addJoint(Joint::Type::Point, hanging, std::nullopt, {.point = {1000.0F, 4.0F, 500.0F}});
+    const Body left = world.addBody({.shape = ball, .position = {998.0F, 3.0F, 510.0F}});
+    const Body right = world.addBody({.shape = ball, .position = {1002.0F, 3.0F, 510.0F}});
+    world.addJoint(Joint::Type::Pulley, left, right, {.point = {998.0F, 3.0F, 510.0F}, .secondPoint = math::Vec3{1002.0F, 3.0F, 510.0F}, .fixedPoint = {998.0F, 6.0F, 510.0F}, .secondFixedPoint = {1002.0F, 6.0F, 510.0F}});
+    ForceField3D field(world, {.position = {1000.0F, 0.0F, 520.0F}, .radius = 2.0F});
+    Raycast3D ray(world, {.origin = {1000.0F, 20.0F, 500.0F}, .length = 30.0F});
+    world.step(kStep);
+
+    const math::Vec3 offset{1000.0F, 5.0F, 500.0F};
+    const math::Vec3 position = falling.getPosition();
+    const math::Vec3 velocity = falling.getLinearVelocity();
+    ASSERT_TRUE(ray.getHit().has_value());
+    const math::Vec3 hitPoint = ray.getHit()->hit.point;
+    world.shiftOrigin(offset);
+
+    expectNear(falling.getPosition(), position - offset);
+    expectNear(falling.getLinearVelocity(), velocity);
+    expectNear(world.getInterpolatedTransform(falling, 0.0F).position, position - offset);
+    expectNear(field.getOptions().position, {0.0F, -5.0F, 20.0F});
+    expectNear(ray.getRay().origin, {0.0F, 15.0F, 0.0F});
+    expectNear(ray.getHit()->hit.point, hitPoint - offset);
+
+    for (int step = 0; step < 60; ++step) {
+        world.step(kStep);
+    }
+
+    EXPECT_NEAR(math::Vec3::distance(hanging.getPosition(), {0.0F, -1.0F, 0.0F}), 1.0F, 0.05F);
+    EXPECT_NEAR(math::Vec3::distance(left.getPosition(), {-2.0F, -2.0F, 10.0F}), 0.0F, 0.05F);
+    EXPECT_NEAR(math::Vec3::distance(right.getPosition(), {2.0F, -2.0F, 10.0F}), 0.0F, 0.05F);
+    EXPECT_EQ(refusal([&world] { world.shiftOrigin({std::nanf(""), 0.0F, 0.0F}); }), "The offset of the origin of a 3D physics world must be a vector of three finite numbers.");
 }
 
 TEST_F(PhysicsWorld3DTest, ReadsThePhysics3DSectionOfHaylenJson) {

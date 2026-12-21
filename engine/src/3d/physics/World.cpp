@@ -78,6 +78,7 @@ void World::destroy() noexcept {
     WorldSlots::release(key);
     key = 0;
     hooks.clear();
+    originHooks.clear();
     breakables.clear();
     softAttachments.clear();
     jointBreaks.clear();
@@ -386,6 +387,40 @@ std::uint64_t World::addDestroyHook(std::function<void()> hook) {
 
 void World::removeDestroyHook(std::uint64_t id) {
     std::erase_if(destroyHooks, [id](const std::pair<std::uint64_t, std::function<void()>>& each) { return each.first == id; });
+}
+
+std::uint64_t World::addOriginHook(OriginHook hook) {
+    checkLive();
+    const std::uint64_t id = nextHook++;
+    originHooks.emplace_back(id, std::move(hook));
+    return id;
+}
+
+void World::removeOriginHook(std::uint64_t id) {
+    std::erase_if(originHooks, [id](const std::pair<std::uint64_t, OriginHook>& each) { return each.first == id; });
+}
+
+// A hook may add or remove hooks, so the hooks run from a copy, and a hook that a hook before it removed or a destroyed world stops the run.
+void World::shiftOrigin(math::Vec3 offset) {
+    if (!offset.isFinite()) {
+        throw std::invalid_argument("The offset of the origin of a 3D physics world must be a vector of three finite numbers.");
+    }
+
+    changeSimulation().shiftOrigin(offset);
+    for (Motion& motion : motions) {
+        motion.previous.position -= offset;
+        motion.current.position -= offset;
+    }
+
+    const std::vector<std::pair<std::uint64_t, OriginHook>> running = originHooks;
+    for (const auto& [id, hook] : running) {
+        const bool present = std::ranges::any_of(originHooks, [id](const std::pair<std::uint64_t, OriginHook>& each) { return each.first == id; });
+        if (simulation == nullptr || !present) {
+            continue;
+        }
+
+        hook(offset);
+    }
 }
 
 // A hook may add, remove or run hooks and destroy the world, so the phase runs a snapshot of them, holding each one while it runs, and stops once the world is gone.

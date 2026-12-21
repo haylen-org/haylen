@@ -71,10 +71,12 @@ class Grabber3D final {
     static void check(const Options& value);
     [[nodiscard]] static math::Mat3 getEffectiveMass(const Body& body, math::Vec3 arm);
     void update(float deltaSeconds);
+    void shift(math::Vec3 offset);
 
     World& world;
     Options options;
     std::uint64_t hook = 0;
+    std::uint64_t originHook = 0;
     std::optional<Body> held;
 
     // The point that the grabber holds, in the space of the body, from its position.

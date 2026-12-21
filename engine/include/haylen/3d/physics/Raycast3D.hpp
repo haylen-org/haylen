@@ -68,10 +68,12 @@ class Raycast3D final {
   private:
     static void checkDirection(math::Vec3 value);
     static void checkLength(float value);
+    void shift(math::Vec3 offset);
 
     World& world;
     Options options;
     std::uint64_t hook = 0;
+    std::uint64_t originHook = 0;
     std::optional<RaycastHit3D> hit;
 
     // The bodies the ray skips, with the body it moves with, which every cast reuses.

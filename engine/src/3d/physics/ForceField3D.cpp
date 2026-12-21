@@ -16,6 +16,7 @@ ForceField3D::ForceField3D(World& owner, const Options& settings) : world(owner)
     check(options);
     options.rotation = options.rotation.getNormalized();
     hook = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
     wake();
 }
 
@@ -26,6 +27,8 @@ ForceField3D::~ForceField3D() {
 void ForceField3D::destroy() noexcept {
     world.removeStepHook(hook);
     hook = 0;
+    world.removeOriginHook(originHook);
+    originHook = 0;
     bodyCount = 0;
 }
 
@@ -355,6 +358,17 @@ void ForceField3D::wake() {
     for (SoftBody3D& softBody : nearbySoft) {
         softBody.setAwake(true);
     }
+}
+
+// The area and the exclusions without a body lie in the world, so they move with its origin.
+void ForceField3D::shift(math::Vec3 offset) {
+    for (Exclusion& exclusion : options.exclusions) {
+        if (!exclusion.body) {
+            exclusion.position -= offset;
+        }
+    }
+
+    options.position -= offset;
 }
 
 } // namespace haylen::physics3d

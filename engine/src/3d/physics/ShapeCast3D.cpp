@@ -21,6 +21,7 @@ ShapeCast3D::ShapeCast3D(World& owner, Options settings) : world(owner), options
     CastBodies3D::check(world, "shape cast", options.body, options.ignore);
     CastBodies3D::collect(options.body, options.ignore, skipped);
     hook = world.addStepHook(World::StepPhase::After, [this](float) { update(); });
+    originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
 }
 
 ShapeCast3D::~ShapeCast3D() {
@@ -30,6 +31,8 @@ ShapeCast3D::~ShapeCast3D() {
 void ShapeCast3D::destroy() noexcept {
     world.removeStepHook(hook);
     hook = 0;
+    world.removeOriginHook(originHook);
+    originHook = 0;
     hit.reset();
 }
 
@@ -105,6 +108,17 @@ void ShapeCast3D::setIgnore(std::vector<Body> value) {
     CastBodies3D::check(world, "shape cast", options.body, value);
     options.ignore = std::move(value);
     CastBodies3D::collect(options.body, options.ignore, skipped);
+}
+
+// A cast without a body starts from a point of the world, which moves with its origin, as the point of its last hit does.
+void ShapeCast3D::shift(math::Vec3 offset) {
+    if (!options.body) {
+        options.position -= offset;
+    }
+
+    if (hit) {
+        hit->hit.point -= offset;
+    }
 }
 
 } // namespace haylen::physics3d

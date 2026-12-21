@@ -139,10 +139,12 @@ class ForceField3D final {
     void actOn(Body& body, float deltaSeconds);
     void blow(float deltaSeconds);
     void wake();
+    void shift(math::Vec3 offset);
 
     World& world;
     Options options;
     std::uint64_t hook = 0;
+    std::uint64_t originHook = 0;
     std::size_t bodyCount = 0;
     float time = 0.0F;
 

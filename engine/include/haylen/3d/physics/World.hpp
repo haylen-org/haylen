@@ -55,6 +55,7 @@ class World final {
     };
 
     using StepHook = std::function<void(float deltaSeconds)>;
+    using OriginHook = std::function<void(math::Vec3 offset)>;
 
     // A joint that the last step destroyed because its force or torque passed its break limit, with the bodies it held and its load in that step. Each break is recorded once, by the step that breaks the joint.
     struct JointBreak {
@@ -142,6 +143,13 @@ class World final {
     // Adds a function that runs once when the world ends, before its simulation goes, which is how a helper that holds a part of the simulation, such as the motion of a vehicle or a character, lets go of it, so the helper turns invalid with its world instead of reaching into a simulation that is gone. A function may remove functions, which then never run. Removing a function that the world does not hold does nothing.
     std::uint64_t addDestroyHook(std::function<void()> hook);
     void removeDestroyHook(std::uint64_t id);
+
+    // Moves the origin of the world to the point at the offset: every body, soft body, character and joint moves by the opposite of the offset without waking or changing its velocity, the transforms that interpolation keeps move with them, and the origin hooks move the points that helpers keep in the world, such as the place of a force field. A world that reaches far from its origin moves it back near the camera, since floats lose precision far from it, and the app moves its nodes and cameras by the same offset. Throws `std::invalid_argument` for an offset that is not finite, and `std::logic_error` once the world is destroyed.
+    void shiftOrigin(math::Vec3 offset);
+
+    // Adds a function that the world calls with the offset of every shift of its origin, once the bodies moved, and returns its id for `removeOriginHook`. Throws `std::logic_error` once the world is destroyed.
+    std::uint64_t addOriginHook(OriginHook hook);
+    void removeOriginHook(std::uint64_t id);
 
     // Copies the transform of every body into the values, seven floats for each body in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, or moves every body to them, which syncs thousands of models with their bodies in one call. With a blend from 0 to 1, a world that interpolates gives each body between its transforms of the last two steps. Every body must be a live body of the world, and the values must hold seven floats for each one. Throws `std::invalid_argument` otherwise, and `std::logic_error` for a blend in a world that does not interpolate.
     void readTransforms(std::span<const Body> bodies, std::span<float> values, std::optional<float> blend = std::nullopt) const;
@@ -431,6 +439,7 @@ class World final {
     std::vector<std::shared_ptr<Hook>> hooks;
     std::vector<std::shared_ptr<Hook>> runningHooks;
     std::vector<std::pair<std::uint64_t, std::function<void()>>> destroyHooks;
+    std::vector<std::pair<std::uint64_t, OriginHook>> originHooks;
     std::uint64_t nextHook = 1;
 
     // The characters of the world in the order they were made, whose velocities a saved state holds.

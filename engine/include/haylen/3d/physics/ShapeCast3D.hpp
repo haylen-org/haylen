@@ -67,10 +67,12 @@ class ShapeCast3D final {
 
   private:
     void checkShape(const std::shared_ptr<const CollisionShape3D>& value) const;
+    void shift(math::Vec3 offset);
 
     World& world;
     Options options;
     std::uint64_t hook = 0;
+    std::uint64_t originHook = 0;
     std::optional<RaycastHit3D> hit;
 
     // The bodies the cast skips, with the body it moves with, which every cast reuses.

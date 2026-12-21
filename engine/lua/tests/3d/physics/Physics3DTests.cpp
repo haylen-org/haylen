@@ -48,6 +48,13 @@ TEST(Physics3DLuaTest, DrawsItsWorldsWhileTheDrawingIsOn) {
     EXPECT_TRUE(draw.getLines().empty());
 }
 
+TEST(Physics3DLuaTest, MovesTheOriginOfAWorldWithItsBodies) {
+    test::LuaFixture fixture;
+    fixture.runLua("physics3d = require('haylen.physics3d') world = physics3d.newWorld({gravity = {0, 0, 0}}) ball = world:addBody({shape = physics3d.newSphere(0.5), position = {1000, 2, 500}, linearVelocity = {3, 0, 0}}) world:shiftOrigin({1000, 0, 500})");
+    EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f %.2f %.2f', ball.x, ball.y, ball.z, ball.linearVelocity.x)"), "0.00 2.00 0.00 3.00");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.shiftOrigin, world, {0 / 0, 0, 0}) return message:match('The offset.*')"), "The offset of the origin of a 3D physics world must be a vector of three finite numbers.");
+}
+
 TEST(Physics3DLuaTest, MakesWorldsAndShapesWithTheBackendThatTheirOptionsName) {
     test::LuaFixture fixture;
     // clang-format off

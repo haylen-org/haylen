@@ -885,6 +885,10 @@ Jolt drags a body in water toward the velocity of the water, and it kept the dra
 
 An anti-roll bar of a Jolt vehicle turns the difference between the lengths of the suspensions of its two wheels into an impulse, its stiffness times that difference times the step, and hands it to the spring of each suspension as the bias of the spring. That bias is a velocity, which the spring turns into an impulse through its own softness, so a bar pushed with its impulse multiplied by `dt * (c + dt * k)`, where `c` and `k` are the damping and the stiffness of the suspension. A bar of a car with a common suspension of 1.5 hertz held about 150 times its stiffness in newtons per meter, and a bar of a real stiffness, such as 20000 newtons per meter, overshot and rolled the car over on flat ground. The patch divides the impulse by that factor, which multiplies it by the softness of the spring, so the bar adds its force to the force of the spring, as a shift of the rest point of the spring by the force over the stiffness, and holds the stiffness it names.
 
+#### jolt-pulley-fixed-points.patch
+
+A pulley of Jolt runs over two fixed points in world space, which it keeps in fields of its own with no way to read or change them, while every other joint keeps its points in the space of its bodies, where the joints that hold a body to the world move with the origin through the fixed body of the world. The patch adds the getters of the two points and a setter of both, so `world:shiftOrigin` moves the fixed points of every pulley with the rest of the world.
+
 #### clipper2-iterator.patch
 
 The core header of Clipper2 uses `std::back_inserter` without including the header `iterator`, which the standard library of Emscripten does not bring in through another header. The patch includes it.
