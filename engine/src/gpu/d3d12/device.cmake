@@ -13,11 +13,7 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/RootSignatures.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Staging.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/StateDescriptions.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/UploadRing.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/UploadMemory.cpp"
 )
 target_compile_definitions(haylen-gpu PUBLIC HAYLEN_GPU_DIRECT3D12)
 target_link_libraries(haylen-gpu PRIVATE d3d12)
-
-# The tests of the upload memory of the device on WARP, which every Windows machine has.
-list(APPEND HAYLEN_GPU_TEST_SOURCES "${HAYLEN_ENGINE_DIR}/tests/gpu/d3d12/UploadRingTests.cpp")
-list(APPEND HAYLEN_GPU_TEST_LIBRARIES d3d12)

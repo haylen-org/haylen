@@ -35,7 +35,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surfac
     return std::make_unique<Device>(surface, Settings{.validation = options.validation, .software = options.software, .lowPower = options.lowPower});
 }
 
-Device::Device(const std::optional<Surface>& surface, const Settings& settings) : instance(std::make_unique<Instance>(settings.validation)), chains(makeChains(*instance, surface)), context(std::make_unique<Context>(*instance, chains.front()->swapchain ? chains.front()->swapchain->getSurface() : VK_NULL_HANDLE, Context::Preference{.software = settings.software, .lowPower = settings.lowPower})), layouts(*context), descriptors(*context, releases), renderPasses(*context, releases), staging(*context, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kStagingChunkSize, kFramesInFlight, "haylen-staging"), uniforms(*context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, kUniformChunkSize, kFramesInFlight, "haylen-uniforms"), readbacks(*context), prepared(std::make_shared<PreparedModules>(*context)), vk(context->getFunctions()), dynamicRendering(settings.dynamicRendering && context->hasDynamicRendering()) {
+Device::Device(const std::optional<Surface>& surface, const Settings& settings) : instance(std::make_unique<Instance>(settings.validation)), chains(makeChains(*instance, surface)), context(std::make_unique<Context>(*instance, chains.front()->swapchain ? chains.front()->swapchain->getSurface() : VK_NULL_HANDLE, Context::Preference{.software = settings.software, .lowPower = settings.lowPower})), layouts(*context), descriptors(*context, releases), renderPasses(*context, releases), stagingMemory(*context, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "haylen-staging"), uniformMemory(*context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, "haylen-uniforms"), staging(stagingMemory, kStagingChunkSize, kFramesInFlight), uniforms(uniformMemory, kUniformChunkSize, kFramesInFlight), readbacks(*context), prepared(std::make_shared<PreparedModules>(*context)), vk(context->getFunctions()), dynamicRendering(settings.dynamicRendering && context->hasDynamicRendering()) {
     try {
         const VkPipelineCacheCreateInfo cacheInfo{.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO, .pNext = nullptr, .flags = 0, .initialDataSize = 0, .pInitialData = nullptr};
         Context::check(vk.vkCreatePipelineCache(context->getDevice(), &cacheInfo, nullptr, &pipelineCache), "make its pipeline cache");
@@ -341,15 +341,14 @@ bool Device::ensureFrame() {
     Context::check(vk.vkResetFences(context->getDevice(), 1, &frame.fence), "reset the fence of a frame");
     releaseRetired(completedSerial);
     if (std::exchange(frame.trim, false)) {
-        staging.trim(static_cast<int>(frameIndex));
-        uniforms.trim(static_cast<int>(frameIndex));
+        staging.trim(frameIndex);
+        uniforms.trim(frameIndex);
         forgetDestroyedUniforms();
     }
 
     finishTrim();
-    staging.begin(static_cast<int>(frameIndex));
-    uniforms.begin(static_cast<int>(frameIndex));
-    forgetDestroyedUniforms();
+    staging.begin(frameIndex);
+    uniforms.begin(frameIndex);
 
     Context::check(vk.vkResetCommandPool(context->getDevice(), frame.pool, 0), "reset the command pool of a frame");
     const VkCommandBufferBeginInfo begin{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .pNext = nullptr, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, .pInheritanceInfo = nullptr};
@@ -490,8 +489,8 @@ void Device::commit() {
 
     Context::check(vk.vkEndCommandBuffer(frame.uploads), "record the uploads of a frame");
     Context::check(vk.vkEndCommandBuffer(frame.graphics), "record the passes of a frame");
-    staging.flush();
-    uniforms.flush();
+    stagingMemory.flush(staging);
+    uniformMemory.flush(uniforms);
 
     const std::array<VkCommandBuffer, 2> commands{frame.uploads, frame.graphics};
     const VkSubmitInfo submit{
@@ -656,8 +655,8 @@ void Device::trim() {
             continue;
         }
 
-        staging.trim(static_cast<int>(index));
-        uniforms.trim(static_cast<int>(index));
+        staging.trim(index);
+        uniforms.trim(index);
         forgetDestroyedUniforms();
     }
 
@@ -665,11 +664,13 @@ void Device::trim() {
     finishTrim();
 }
 
-// The uniform sets name their buffers by their handles, which Vulkan may give to the buffers made after a chunk of the uniform ring went, whose frames finished.
+// The uniform sets name their buffers by their handles, which Vulkan may give to the buffers made after a chunk of the uniform arena went, whose frames finished.
 void Device::forgetDestroyedUniforms() noexcept {
-    for (const VkBuffer buffer : uniforms.getDestroyed()) {
+    for (const VkBuffer buffer : uniformMemory.getDestroyed()) {
         descriptors.forgetUniformBuffer(buffer, completedSerial);
     }
+
+    uniformMemory.clearDestroyed();
 }
 
 // The allocator keeps an empty block of each memory type for the next allocation, which the trim gives back once every object released before it and every chunk it let go of left its block.
@@ -926,7 +927,7 @@ VkFormat Device::resolveFormat(PixelFormat format) const noexcept {
     return format == PixelFormat::Depth24Stencil8 ? context->getDepthStencilFormat() : Conversions::toFormat(format);
 }
 
-// A stream buffer stays mapped with one copy for each frame in flight. An immutable or dynamic one lives where the GPU reads fastest, and takes its first data directly when the CPU sees that memory and through the staging ring otherwise, while the writes into a dynamic buffer copy from the staging ring among the passes of the frame.
+// A stream buffer stays mapped with one copy for each frame in flight. An immutable or dynamic one lives where the GPU reads fastest, and takes its first data directly when the CPU sees that memory and through the staging arena otherwise, while the writes into a dynamic buffer copy from the staging arena among the passes of the frame.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     if (lost) {
         throw std::runtime_error("The Vulkan device stopped working, so it makes no buffer.");
@@ -981,10 +982,10 @@ void Device::uploadBuffer(const BufferRecord& record, std::span<const std::byte>
         throw std::runtime_error("The Vulkan device stopped working, so it uploads no data.");
     }
 
-    const UploadRing::Allocation source = staging.allocate(data.size(), 16);
+    const UploadMemory::Arena::Allocation source = staging.allocate(data.size(), 16);
     std::memcpy(source.data, data.data(), data.size());
     const VkBufferCopy region{.srcOffset = source.offset, .dstOffset = 0, .size = data.size()};
-    vk.vkCmdCopyBuffer(frames[frameIndex].uploads, source.buffer, record.buffer, 1, &region);
+    vk.vkCmdCopyBuffer(frames[frameIndex].uploads, source.memory->buffer, record.buffer, 1, &region);
     bufferUploads = true;
 }
 
@@ -1163,7 +1164,7 @@ void Device::uploadLevels(const ImageRecord& record, std::span<const std::span<c
             throw ContractError(ContractError::Rule::ImageWrite);
         }
 
-        const UploadRing::Allocation source = staging.allocate(bytes, 16);
+        const UploadMemory::Arena::Allocation source = staging.allocate(bytes, 16);
         std::memcpy(source.data, levels[level].data(), bytes);
         copyRegions.push_back({.bufferOffset = source.offset, .bufferRowLength = 0, .bufferImageHeight = 0, .imageSubresource = {.aspectMask = record.aspects, .mipLevel = static_cast<std::uint32_t>(level), .baseArrayLayer = 0, .layerCount = layers}, .imageOffset = {}, .imageExtent = {width, height, depth}});
 
@@ -1174,7 +1175,7 @@ void Device::uploadLevels(const ImageRecord& record, std::span<const std::span<c
             vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &toDestination);
         }
 
-        vk.vkCmdCopyBufferToImage(commands, source.buffer, record.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copyRegions.back());
+        vk.vkCmdCopyBufferToImage(commands, source.memory->buffer, record.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copyRegions.back());
     }
 
     // Mip levels without pixels start cleared.
@@ -1663,7 +1664,7 @@ void Device::destroy(Pipeline pipeline) noexcept {
     forgetProgramUse(record->program, nextSerial);
 }
 
-// A dynamic buffer takes the bytes through the staging ring, in a copy among the passes of the frame.
+// A dynamic buffer takes the bytes through the staging arena, in a copy among the passes of the frame.
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferRecord& record = buffers.get(buffer.id);
@@ -1678,9 +1679,9 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
         return;
     }
 
-    const UploadRing::Allocation source = staging.allocate(data.size(), 16);
+    const UploadMemory::Arena::Allocation source = staging.allocate(data.size(), 16);
     std::memcpy(source.data, data.data(), data.size());
-    recordBufferCopy(source.buffer, source.offset, record.buffer, offset, data.size());
+    recordBufferCopy(source.memory->buffer, source.offset, record.buffer, offset, data.size());
 }
 
 // The first write of a frame moves a stream buffer to its next copy, which the GPU finished reading once the frame waited for the fence of the frame before the last, since a frame in flight reads every other copy at most.
@@ -1723,7 +1724,7 @@ void Device::recordBufferCopy(VkBuffer source, VkDeviceSize sourceOffset, VkBuff
     vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT, kBufferStages, 0, 0, nullptr, 1, &barrier, 0, nullptr);
 }
 
-// The pixels of every write go into the staging ring first, and the copies wait for the frames in flight that sample the images. A write keeps the pixels outside its region, so the mip level and the layer it reaches leave their resting layout with their contents, and the writes into slices of one mip level of a volume share the barrier of that level.
+// The pixels of every write go into the staging arena first, and the copies wait for the frames in flight that sample the images. A write keeps the pixels outside its region, so the mip level and the layer it reaches leave their resting layout with their contents, and the writes into slices of one mip level of a volume share the barrier of that level.
 void Device::writeImages(std::span<const ImageWrite> writes) {
     rules.writeImages();
     for (const ImageWrite& write : writes) {
@@ -1743,11 +1744,11 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
         const auto mipLevel = static_cast<std::uint32_t>(write.mipLevel);
         const std::uint32_t layer = volume ? 0U : static_cast<std::uint32_t>(write.layer);
         const Region& region = write.region;
-        const UploadRing::Allocation source = staging.allocate(write.pixels.size(), 16);
+        const UploadMemory::Arena::Allocation source = staging.allocate(write.pixels.size(), 16);
         std::memcpy(source.data, write.pixels.data(), write.pixels.size());
 
         const VkBufferImageCopy copy{.bufferOffset = source.offset, .bufferRowLength = 0, .bufferImageHeight = 0, .imageSubresource = {.aspectMask = record.aspects, .mipLevel = mipLevel, .baseArrayLayer = layer, .layerCount = 1}, .imageOffset = {region.x, region.y, volume ? write.layer : 0}, .imageExtent = {static_cast<std::uint32_t>(region.width), static_cast<std::uint32_t>(region.height), 1U}};
-        imageCopies.push_back({.source = source.buffer, .destination = record.image, .region = copy});
+        imageCopies.push_back({.source = source.memory->buffer, .destination = record.image, .region = copy});
 
         const bool shared = std::ranges::any_of(imageBarriers, [&record, mipLevel, layer](const VkImageMemoryBarrier& barrier) { return barrier.image == record.image && barrier.subresourceRange.baseMipLevel == mipLevel && barrier.subresourceRange.baseArrayLayer == layer; });
         if (!shared) {
@@ -2271,15 +2272,15 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
     }
 
     const auto index = static_cast<std::size_t>(bound.program->blockIndices[static_cast<std::size_t>(slot)]);
-    const UploadRing::Allocation allocation = allocateUniform(index, bound.program->uniformBlocks[index].size);
+    const UploadMemory::Arena::Allocation allocation = allocateUniform(index, bound.program->uniformBlocks[index].size);
     std::memcpy(allocation.data, data.data(), data.size());
 }
 
 // Each block names the buffer of the ring that holds its bytes, so the blocks applied before the ring moved to another buffer stay where they are.
-UploadRing::Allocation Device::allocateUniform(std::size_t index, VkDeviceSize size) {
+UploadMemory::Arena::Allocation Device::allocateUniform(std::size_t index, VkDeviceSize size) {
     const VkDeviceSize alignment = context->getProperties().limits.minUniformBufferOffsetAlignment;
-    const UploadRing::Allocation allocation = uniforms.allocate(size, alignment);
-    setUniformBlock(index, allocation.buffer, allocation.offset);
+    const UploadMemory::Arena::Allocation allocation = uniforms.allocate(size, alignment);
+    setUniformBlock(index, allocation.memory->buffer, allocation.offset);
     return allocation;
 }
 
@@ -2471,7 +2472,7 @@ void Device::bindUniforms() {
 
     for (std::size_t index = 0; index < program.uniformBlocks.size(); ++index) {
         if ((bound.uniformMask & (1U << index)) == 0) {
-            const UploadRing::Allocation allocation = allocateUniform(index, program.uniformBlocks[index].size);
+            const UploadMemory::Arena::Allocation allocation = allocateUniform(index, program.uniformBlocks[index].size);
             std::memset(allocation.data, 0, static_cast<std::size_t>(program.uniformBlocks[index].size));
         }
     }

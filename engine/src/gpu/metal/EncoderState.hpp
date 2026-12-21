@@ -45,7 +45,7 @@ class EncoderState final {
     void setRasterizer(MTLCullMode cull, MTLWinding winding, float depthBias, float depthBiasSlope);
     void setBuffer(gpu::Device::Stage stage, id<MTLBuffer> buffer, NSUInteger offset, NSUInteger index);
 
-    // Hands Metal a copy of a few bytes for the buffer index, which costs less than a buffer of the upload ring for up to `kMaxBytes` bytes.
+    // Hands Metal a copy of a few bytes for the buffer index, which costs less than a chunk of the upload arena for up to `kMaxBytes` bytes.
     void setBytes(gpu::Device::Stage stage, std::span<const std::byte> data, NSUInteger index);
     void setTexture(gpu::Device::Stage stage, id<MTLTexture> texture, NSUInteger index);
     void setSampler(gpu::Device::Stage stage, id<MTLSamplerState> sampler, NSUInteger index);

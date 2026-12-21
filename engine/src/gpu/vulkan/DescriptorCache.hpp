@@ -18,7 +18,7 @@ namespace haylen::gpu::vulkan {
 
 class Context;
 
-// The descriptor sets of a device, which outlive the frames that use them. A set of storage buffers, textures and samplers is made once for each layout and each choice of buffers, images and samplers, so a frame that binds what the frame before it bound writes no descriptor, and it goes when one of its buffers, images or samplers is destroyed or, past a bound, when no frame used it for a while. A set of uniform blocks points each block at its buffer, a buffer of the uniform ring or a uniform buffer of the bindings, with the size of the block, since programs of one layout may hold blocks of other sizes, and each draw passes the offsets of its blocks as dynamic offsets. It goes once one of its buffers goes.
+// The descriptor sets of a device, which outlive the frames that use them. A set of storage buffers, textures and samplers is made once for each layout and each choice of buffers, images and samplers, so a frame that binds what the frame before it bound writes no descriptor, and it goes when one of its buffers, images or samplers is destroyed or, past a bound, when no frame used it for a while. A set of uniform blocks points each block at its buffer, a chunk of the uniform arena or a uniform buffer of the bindings, with the size of the block, since programs of one layout may hold blocks of other sizes, and each draw passes the offsets of its blocks as dynamic offsets. It goes once one of its buffers goes.
 class DescriptorCache final {
   public:
     // How many sets of textures and samplers stay once frames no longer use them.

@@ -36,7 +36,7 @@
 #include "gpu/metal/LibraryCache.hpp"
 #include "gpu/metal/Staging.hpp"
 #include "gpu/metal/Swapchain.hpp"
-#include "gpu/metal/UploadRing.hpp"
+#include "gpu/metal/UploadMemory.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -53,10 +53,10 @@ struct Device::Native {
     // Every region of a stream buffer starts at a multiple of this many bytes, which every Metal GPU accepts as the offset of a vertex buffer and `kUniformBufferAlignment` asks of a uniform buffer.
     static constexpr std::size_t kRegionAlignment = 256;
 
-    // The bytes of a write into a dynamic buffer start in the upload ring at a multiple of this many bytes, which blits between buffers ask of their offsets on macOS.
+    // The bytes of a write into a dynamic buffer start in the upload arena at a multiple of this many bytes, which blits between buffers ask of their offsets on macOS.
     static constexpr std::size_t kCopyAlignment = 4;
 
-    static constexpr std::size_t kUploadRingSize = 256 * 1024;
+    static constexpr std::size_t kUploadChunkSize = 256 * 1024;
 
     // The entries of the texture argument table of the Apple2 and Apple3 families.
     static constexpr int kApple2TextureBindings = 31;
@@ -201,8 +201,9 @@ struct Device::Native {
     // The swapchains of the surfaces beyond the window, at their numbers less one, with an empty place for a surface that went away.
     std::vector<std::unique_ptr<Swapchain>> surfaces;
     LibraryCache libraries;
-    std::vector<UploadRing> rings;
-    // The slots whose ring a trim makes smaller once the frame in flight that reads it finished.
+    UploadMemory uploadMemory;
+    UploadMemory::Arena uploads;
+    // The slots whose chunks a trim releases once the frame in flight that reads them finished.
     std::array<bool, kFramesInFlight> trims{};
 
     HandleTable<BufferEntry> buffers{"buffer"};
@@ -227,7 +228,7 @@ struct Device::Native {
     id<MTLCommandBuffer> commands = nil;
     id<MTLCommandBuffer> transfer = nil;
     id<MTLBlitCommandEncoder> transferBlit = nil;
-    std::vector<UploadRing::Allocation> staged;
+    std::vector<UploadMemory::Arena::Allocation> staged;
 
     // The order of the calls of the frame, and the pass that records. A swapchain pass that ended keeps its encoder open while nothing else records, so a swapchain pass that keeps what it drew continues in it.
     FrameRules rules;
@@ -248,7 +249,7 @@ struct Device::Native {
     std::optional<std::filesystem::path> capturePath;
 };
 
-Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, swapchainSamples, hasTileMemory(metal)), libraries(metal) {
+Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, swapchainSamples, hasTileMemory(metal)), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight) {
 #if !TARGET_OS_SIMULATOR
     if ([metal supportsFamily:MTLGPUFamilyApple1]) {
         uniformAlignment = 16;
@@ -265,11 +266,6 @@ Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool debug) : 
     }
 
     queue.label = @"haylen-queue";
-
-    rings.reserve(kFramesInFlight);
-    for (int frame = 0; frame < kFramesInFlight; ++frame) {
-        rings.emplace_back(metal, kUploadRingSize);
-    }
 
     staged.reserve(16);
     debugGroups.reserve(16);
@@ -1115,7 +1111,7 @@ void Device::destroy(Pipeline pipeline) noexcept {
     }
 }
 
-// A stream buffer takes the bytes in the region of the frame at once. A dynamic buffer takes them through the upload ring of the frame and a blit between the passes around the write.
+// A stream buffer takes the bytes in the region of the frame at once. A dynamic buffer takes them through the upload arena of the frame and a blit between the passes around the write.
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
     native->rules.requireNoPass(ContractError::Rule::BufferWrite);
     const Native::BufferEntry& entry = native->requireBuffer(buffer);
@@ -1129,10 +1125,11 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     }
 
     prepareCopy();
-    const UploadRing::Allocation staged = native->rings[native->frameSlot].write(data, Native::kCopyAlignment);
+    const UploadMemory::Arena::Allocation staged = native->uploads.allocate(data.size(), Native::kCopyAlignment);
+    std::memcpy(staged.data, data.data(), data.size());
     @autoreleasepool {
         const id<MTLBlitCommandEncoder> blit = [native->commands blitCommandEncoder];
-        [blit copyFromBuffer:staged.buffer sourceOffset:staged.offset toBuffer:entry.buffer destinationOffset:offset size:data.size()];
+        [blit copyFromBuffer:staged.memory->buffer sourceOffset:staged.offset toBuffer:entry.buffer destinationOffset:offset size:data.size()];
         [blit endEncoding];
     }
 }
@@ -1152,7 +1149,7 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     }
 }
 
-// Every image goes into the upload ring of the frame before the blit copies any of them, and the blit runs before the first pass and the first mip generation of the frame. A layer of a volume is a slice of Metal at the depth of its origin, and every other layer a slice of the texture.
+// Every image goes into the upload arena of the frame before the blit copies any of them, and the blit runs before the first pass and the first mip generation of the frame. A layer of a volume is a slice of Metal at the depth of its origin, and every other layer a slice of the texture.
 void Device::writeImages(std::span<const ImageWrite> writes) {
     native->rules.writeImages();
     openFrame();
@@ -1167,9 +1164,10 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
     }
 
     native->staged.clear();
-    UploadRing& ring = native->rings[native->frameSlot];
     for (const ImageWrite& write : writes) {
-        native->staged.push_back(ring.write(write.pixels, 16));
+        const UploadMemory::Arena::Allocation staged = native->uploads.allocate(write.pixels.size(), 16);
+        std::memcpy(staged.data, write.pixels.data(), write.pixels.size());
+        native->staged.push_back(staged);
     }
 
     @autoreleasepool {
@@ -1183,7 +1181,7 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
             const MTLSize size = MTLSizeMake(static_cast<NSUInteger>(region.width), static_cast<NSUInteger>(region.height), 1);
             const MTLOrigin origin = MTLOriginMake(static_cast<NSUInteger>(region.x), static_cast<NSUInteger>(region.y), volume ? static_cast<NSUInteger>(write.layer) : 0);
             const NSUInteger slice = volume ? 0 : static_cast<NSUInteger>(write.layer);
-            [blit copyFromBuffer:native->staged[index].buffer sourceOffset:native->staged[index].offset sourceBytesPerRow:rowBytes sourceBytesPerImage:rowBytes * size.height sourceSize:size toTexture:image.texture destinationSlice:slice destinationLevel:static_cast<NSUInteger>(write.mipLevel) destinationOrigin:origin];
+            [blit copyFromBuffer:native->staged[index].memory->buffer sourceOffset:native->staged[index].offset sourceBytesPerRow:rowBytes sourceBytesPerImage:rowBytes * size.height sourceSize:size toTexture:image.texture destinationSlice:slice destinationLevel:static_cast<NSUInteger>(write.mipLevel) destinationOrigin:origin];
         }
 
         [blit endEncoding];
@@ -1455,8 +1453,9 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
         return;
     }
 
-    const UploadRing::Allocation uploaded = native->rings[native->frameSlot].write(data, native->uniformAlignment);
-    native->encoder.setBuffer(block.stage, uploaded.buffer, uploaded.offset, block.binding);
+    const UploadMemory::Arena::Allocation uploaded = native->uploads.allocate(data.size(), native->uniformAlignment);
+    std::memcpy(uploaded.data, data.data(), data.size());
+    native->encoder.setBuffer(block.stage, uploaded.memory->buffer, uploaded.offset, block.binding);
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
@@ -1551,7 +1550,7 @@ void Device::popDebugGroup() {
     }
 }
 
-// A frame starts once the GPU finished the frame that used its slot before, whose upload ring and dynamic regions it then reuses, and the objects that waited for finished frames go.
+// A frame starts once the GPU finished the frame that used its slot before, whose upload chunks and dynamic regions it then reuses, and the objects that waited for finished frames go.
 void Device::openFrame() {
     if (native->frameOpen) {
         return;
@@ -1566,10 +1565,10 @@ void Device::openFrame() {
 
     native->frameSlot = static_cast<std::size_t>(native->frameNumber % kFramesInFlight);
     if (std::exchange(native->trims[native->frameSlot], false)) {
-        native->rings[native->frameSlot].trim();
+        native->uploads.trim(native->frameSlot);
     }
 
-    native->rings[native->frameSlot].reset();
+    native->uploads.begin(native->frameSlot);
     @autoreleasepool {
         native->commands = [native->queue commandBufferWithDescriptor:native->commandsDesc];
     }
@@ -1715,24 +1714,19 @@ void Device::trim() {
     const bool idle = !native->frameOpen && completed + 1 >= native->frameNumber;
     native->releaseRetired(idle ? native->frameNumber : completed);
 
-    for (std::size_t slot = 0; slot < native->rings.size(); ++slot) {
+    for (std::size_t slot = 0; slot < kFramesInFlight; ++slot) {
         const bool reading = (native->frameOpen && slot == native->frameSlot) || native->getLastFrame(slot) > completed;
         if (reading) {
             native->trims[slot] = true;
             continue;
         }
 
-        native->rings[slot].trim();
+        native->uploads.trim(slot);
     }
 }
 
 std::size_t Device::getSpareBytes() const noexcept {
-    std::size_t spare = 0;
-    for (const UploadRing& ring : native->rings) {
-        spare += ring.getSpareBytes();
-    }
-
-    return spare;
+    return native->uploads.getSpareBytes();
 }
 
 void Device::resizeSurface(const Surface::Size& size) {

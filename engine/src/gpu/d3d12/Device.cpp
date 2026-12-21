@@ -80,7 +80,8 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     depthViews = std::make_unique<DescriptorHeap>(*device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 64);
     textureTables = std::make_unique<DescriptorRing>(*device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, kTextureHeapSize, D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_1, "haylen-texture-tables");
     samplerTables = std::make_unique<DescriptorRing>(*device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE, D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE, "haylen-sampler-tables");
-    uploads = std::make_unique<UploadRing>(*device.Get(), kFramesInFlight);
+    uploadMemory = std::make_unique<UploadMemory>(*device.Get());
+    uploads = std::make_unique<UploadMemory::Arena>(*uploadMemory, kUploadChunkSize, kFramesInFlight);
     bufferArena = std::make_unique<BufferArena>(*device.Get());
     rootSignatures = std::make_unique<RootSignatures>(*device.Get());
     mipmaps = std::make_unique<MipmapGenerator>(*device.Get(), *compiler);
@@ -347,19 +348,27 @@ void Device::release(std::uint64_t completedValue) {
     });
     // clang-format on
 
-    uploads->release(completedValue);
     textureTables->release(completedValue);
     samplerTables->release(completedValue);
 }
 
-// Between frames, once the GPU finished every frame, the objects released since then wait for a fence value that no GPU work reads yet, so they go at once, and the pages that the frames in flight still fill go once they come back.
+// Between frames, once the GPU finished every frame, the objects released since then wait for a fence value that no GPU work reads yet, so they go at once, and the upload chunks that the frames in flight still fill go once those frames finished.
 void Device::trim() {
     rules.requireNoPass();
 
     const std::uint64_t completed = fence->GetCompletedValue();
     const bool idle = !frameOpen && completed >= fenceValue;
     release(idle ? fenceValue + 1 : completed);
-    uploads->trim();
+    for (std::size_t slot = 0; slot < kFramesInFlight; ++slot) {
+        const bool filling = (frameOpen && slot == frameIndex) || frames[slot].fence > completed;
+        if (filling) {
+            trims[slot] = true;
+            continue;
+        }
+
+        uploads->trim(slot);
+    }
+
     bufferArena->trim();
 }
 
@@ -383,6 +392,11 @@ void Device::openFrame() {
     Frame& frame = frames[frameIndex];
     waitFor(frame.fence);
     release(fence->GetCompletedValue());
+    if (std::exchange(trims[frameIndex], false)) {
+        uploads->trim(frameIndex);
+    }
+
+    uploads->begin(frameIndex);
     timer->collect(frameIndex);
 
     checkFrame(frame.commands->Reset(), "reuse the command memory of a frame");
@@ -429,9 +443,9 @@ ComPtr<ID3D12Resource> Device::makeBufferResource(D3D12_HEAP_TYPE heap, UINT64 s
 }
 
 // The frame opens before the bytes go into upload memory, since opening it takes back the upload memory of the frames the GPU finished.
-UploadRing::Allocation Device::stageBytes(std::span<const std::byte> data) {
+UploadMemory::Arena::Allocation Device::stageBytes(std::span<const std::byte> data) {
     openFrame();
-    const UploadRing::Allocation staged = uploads->allocate(data.size(), 16);
+    const UploadMemory::Arena::Allocation staged = uploads->allocate(data.size(), 16);
     std::memcpy(staged.data, data.data(), data.size());
     return staged;
 }
@@ -494,9 +508,9 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     record.address = record.resource->GetGPUVirtualAddress() + record.range.offset;
 
     if (!desc.data.empty()) {
-        const UploadRing::Allocation staged = stageBytes(desc.data);
+        const UploadMemory::Arena::Allocation staged = stageBytes(desc.data);
         ID3D12GraphicsCommandList4& list = getTransferList();
-        list.CopyBufferRegion(record.resource.Get(), record.range.offset, staged.resource, staged.offset, description.size);
+        list.CopyBufferRegion(record.resource.Get(), record.range.offset, staged.memory->resource.Get(), staged.offset, description.size);
 
         // A copy source leaves the copy in the common state again, so the readbacks that the same list copies out of it promote it.
         if (usage.copySource) {
@@ -581,7 +595,7 @@ void Device::stagePixels(const ImageRecord& image, std::span<const std::span<con
     }
 
     ID3D12GraphicsCommandList4& list = getTransferList();
-    const UploadRing::Allocation staged = uploads->allocate(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+    const UploadMemory::Arena::Allocation staged = uploads->allocate(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
     const D3D12_RESOURCE_BARRIER toCopy = makeTransition(image.resource.Get(), image.home, D3D12_RESOURCE_STATE_COPY_DEST);
     list.ResourceBarrier(1, &toCopy);
 
@@ -600,7 +614,7 @@ void Device::stagePixels(const ImageRecord& image, std::span<const std::span<con
 
             footprint.Offset += staged.offset;
             const D3D12_TEXTURE_COPY_LOCATION destination{.pResource = image.resource.Get(), .Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, .SubresourceIndex = getSubresource(description, static_cast<int>(index), static_cast<int>(layer))};
-            const D3D12_TEXTURE_COPY_LOCATION from{.pResource = staged.resource, .Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, .PlacedFootprint = footprint};
+            const D3D12_TEXTURE_COPY_LOCATION from{.pResource = staged.memory->resource.Get(), .Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, .PlacedFootprint = footprint};
             list.CopyTextureRegion(&destination, 0, 0, 0, &from, nullptr);
         }
     }
@@ -829,14 +843,14 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
         return;
     }
 
-    const UploadRing::Allocation staged = stageBytes(data);
+    const UploadMemory::Arena::Allocation staged = stageBytes(data);
     if (record.description.update == BufferUpdate::Stream) {
         ID3D12GraphicsCommandList4& list = getTransferList();
-        list.CopyBufferRegion(record.resource.Get(), record.range.offset + offset, staged.resource, staged.offset, data.size());
+        list.CopyBufferRegion(record.resource.Get(), record.range.offset + offset, staged.memory->resource.Get(), staged.offset, data.size());
         return;
     }
 
-    copyIntoBuffer(record, offset, *staged.resource, staged.offset, data.size());
+    copyIntoBuffer(record, offset, *staged.memory->resource.Get(), staged.offset, data.size());
 }
 
 // A copy promotes its source from the state that the list gave it, as a draw does, and a source that a write of the list left in its read states reads as it is.
@@ -893,7 +907,7 @@ void Device::stageRegion(const ImageRecord& image, const ImageWrite& write) {
 
     const std::size_t rowBytes = ImageInfo::getRowBytes(description.format, region.width);
     const int rows = ImageInfo::getRowCount(description.format, region.height);
-    const UploadRing::Allocation staged = uploads->allocate(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+    const UploadMemory::Arena::Allocation staged = uploads->allocate(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
     for (int row = 0; row < rows; ++row) {
         std::memcpy(staged.data + static_cast<std::size_t>(row) * footprint.Footprint.RowPitch, write.pixels.data() + static_cast<std::size_t>(row) * rowBytes, rowBytes);
     }
@@ -906,7 +920,7 @@ void Device::stageRegion(const ImageRecord& image, const ImageWrite& write) {
     footprint.Offset = staged.offset;
     const auto depth = static_cast<UINT>(description.type == TextureType::Volume ? write.layer : 0);
     const D3D12_TEXTURE_COPY_LOCATION destination{.pResource = image.resource.Get(), .Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, .SubresourceIndex = subresource};
-    const D3D12_TEXTURE_COPY_LOCATION from{.pResource = staged.resource, .Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, .PlacedFootprint = footprint};
+    const D3D12_TEXTURE_COPY_LOCATION from{.pResource = staged.memory->resource.Get(), .Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, .PlacedFootprint = footprint};
     list.CopyTextureRegion(&destination, static_cast<UINT>(region.x), static_cast<UINT>(region.y), depth, &from, nullptr);
 
     const D3D12_RESOURCE_BARRIER toHome = makeTransition(image.resource.Get(), D3D12_RESOURCE_STATE_COPY_DEST, image.home, subresource);
@@ -1541,9 +1555,9 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
 
     const PipelineRecord& pipeline = pipelines.get(bound.pipeline);
     const auto index = static_cast<std::size_t>(slot);
-    const UploadRing::Allocation staged = uploads->allocate(data.size(), kUniformAlignment);
+    const UploadMemory::Arena::Allocation staged = uploads->allocate(data.size(), kUniformAlignment);
     std::memcpy(staged.data, data.data(), data.size());
-    commands->SetGraphicsRootConstantBufferView(static_cast<UINT>(pipeline.layout.blockParameters[index]), staged.address);
+    commands->SetGraphicsRootConstantBufferView(static_cast<UINT>(pipeline.layout.blockParameters[index]), staged.memory->address + staged.offset);
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
@@ -1681,7 +1695,6 @@ void Device::commit() {
     }
 
     frames[frameIndex].fence = fenceValue;
-    uploads->endFrame(fenceValue);
     textureTables->endFrame(fenceValue);
     samplerTables->endFrame(fenceValue);
     frameIndex = (frameIndex + 1) % kFramesInFlight;

@@ -14,7 +14,7 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/RenderPassCache.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Staging.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Swapchain.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/UploadRing.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/UploadMemory.cpp"
 )
 target_link_libraries(haylen-gpu PRIVATE haylen-vulkan-memory-allocator)
 target_compile_definitions(haylen-gpu PUBLIC HAYLEN_GPU_VULKAN)

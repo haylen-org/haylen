@@ -32,7 +32,7 @@
 #include "gpu/vulkan/RenderPassCache.hpp"
 #include "gpu/vulkan/Retired.hpp"
 #include "gpu/vulkan/Swapchain.hpp"
-#include "gpu/vulkan/UploadRing.hpp"
+#include "gpu/vulkan/UploadMemory.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::vulkan {
@@ -44,7 +44,7 @@ class PreparedModules;
 // The device of Vulkan 1.1 on Windows, Linux and Android. It records each frame into a command buffer of uploads and one of passes, with dynamic rendering where the GPU has it and render passes otherwise, and keeps a fixed number of frames in flight behind fences, releasing what `destroy` lets go of once those frames finished. Uniform blocks take dynamic offsets into a ring that stays mapped or into the uniform buffers of the bindings, stream buffers rotate through a copy for each frame in flight, the writes into dynamic buffers and the copies between buffers are copies among the passes of the frame, the mip levels of images generate through chains of linear blits among those passes, views of ranges of mip levels and layers are image views that bindings take like images, multisampled depth resolves through the resolves of depth of Vulkan 1.2 or their extension, transient images take memory that the GPU allocates only as its tiles need it where it has such memory, and the descriptor sets of textures and samplers are made once for each choice of them. Its viewport flips the vertical axis, so clip space and the rows of render targets match Metal and Direct3D.
 class Device final : public gpu::Device {
   public:
-    static constexpr int kFramesInFlight = 2;
+    static constexpr std::size_t kFramesInFlight = 2;
 
     struct Settings {
         // Turns on the validation layers when they are installed, whose messages become errors of the engine log.
@@ -119,7 +119,7 @@ class Device final : public gpu::Device {
     // Vulkan has no clock of the display that calls the app, so the platform plays the frames itself and the wait for the display paces them.
     [[nodiscard]] bool paceWindow(int framesPerSecond, std::function<void()> due) override;
 
-    // Frees the memory blocks that no object uses and the chunks of the upload rings that the last frames left empty, through the Vulkan Memory Allocator.
+    // Frees the memory blocks that no object uses and the chunks of the upload arenas that the last frames left empty, through the Vulkan Memory Allocator.
     void trim() override;
 
     void resizeSurface(const Surface::Size& size) override;
@@ -329,7 +329,7 @@ class Device final : public gpu::Device {
         std::size_t transitionCount = 0;
     };
 
-    // What the draws of a pass bound so far, so a draw sends only what changed. Each uniform block of the program, by its index, reads its buffer from its dynamic offset, a buffer of the uniform ring or a uniform buffer of the bindings.
+    // What the draws of a pass bound so far, so a draw sends only what changed. Each uniform block of the program, by its index, reads its buffer from its dynamic offset, a chunk of the uniform arena or a uniform buffer of the bindings.
     struct DrawState {
         PipelineRecord* pipeline = nullptr;
         ProgramRecord* program = nullptr;
@@ -413,7 +413,7 @@ class Device final : public gpu::Device {
     void bindResources();
     void feedUniformBlocks(const Bindings& bindings);
     void bindUniforms();
-    [[nodiscard]] UploadRing::Allocation allocateUniform(std::size_t index, VkDeviceSize size);
+    [[nodiscard]] UploadMemory::Arena::Allocation allocateUniform(std::size_t index, VkDeviceSize size);
     void setUniformBlock(std::size_t index, VkBuffer buffer, VkDeviceSize offset) noexcept;
 
     std::unique_ptr<Instance> instance;
@@ -427,8 +427,10 @@ class Device final : public gpu::Device {
     LayoutCache layouts;
     DescriptorCache descriptors;
     RenderPassCache renderPasses;
-    UploadRing staging;
-    UploadRing uniforms;
+    UploadMemory stagingMemory;
+    UploadMemory uniformMemory;
+    UploadMemory::Arena staging;
+    UploadMemory::Arena uniforms;
     ReadbackQueue readbacks;
     std::shared_ptr<PreparedModules> prepared;
     const VolkDeviceTable& vk;
