@@ -45,6 +45,12 @@ void AccessibilityTree::enter(Context& context, const Component& component, ImGu
         element.role = *common.accessibilityRole;
     }
 
+    // An alert tells its changes at once unless the app says otherwise.
+    element.live = element.role == Element::Role::Alert ? Element::Live::Assertive : element.live;
+    if (common.accessibilityLive) {
+        element.live = *common.accessibilityLive;
+    }
+
     // The label of the field takes the place of the label that the control gives itself, such as the placeholder of a text field, while a label that the app gives the control wins over both.
     if (!fieldLabel.empty()) {
         element.label.assign(fieldLabel);
@@ -296,6 +302,12 @@ Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const 
     element.hint.clear();
     element.states = 0;
     element.actions = 0;
+    element.live = Element::Live::Off;
+    element.text.graphemes.clear();
+    element.text.wordStarts.clear();
+    element.text.lineStarts.clear();
+    element.text.selectionStart = 0;
+    element.text.selectionEnd = 0;
     targets[count] = 0;
     buttons[count] = 0;
     ++count;

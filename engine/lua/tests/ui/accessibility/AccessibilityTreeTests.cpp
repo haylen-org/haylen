@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <initializer_list>
 #include <stdexcept>
 #include <string>
@@ -582,6 +583,41 @@ TEST_F(AccessibilityTreeTest, ReadsAndAdjustsTheChannelsOfTheColorPicker) {
     EXPECT_EQ(fixture.lua("return heard[#heard]"), "#F2FF1500");
     EXPECT_EQ(get("Opacity").value, "95%");
     EXPECT_EQ(get("Tint").value, "#F2FF1500");
+}
+
+// A field hands a reader its characters, words and lines with its selection, and takes the selection and the text that the reader asks for, while an alert tells its changes at once and a node takes the live setting of the app.
+TEST_F(AccessibilityTreeTest, SelectsAndReplacesTheTextOfAFieldAndTellsLiveChanges) {
+    // clang-format off
+    fixture.runLua(R"(
+        heard = {}
+        gui = ui.mount(ui.column{
+            ui.textField{id = 'name', value = 'Ana \u{E9}', placeholder = 'Name', onChange = function(event) heard[#heard + 1] = event.value end},
+            ui.alert{title = 'Offline'},
+            ui.label{text = 'Score 10', accessibilityLive = 'polite'},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    fixture.frames(3);
+
+    const Element& field = get("Name");
+    EXPECT_EQ(field.text.graphemes, (std::vector<std::uint32_t>{1, 1, 1, 1, 2}));
+    EXPECT_EQ(field.text.wordStarts, (std::vector<std::uint32_t>{0, 4}));
+    EXPECT_EQ(field.text.lineStarts, (std::vector<std::uint32_t>{0}));
+    EXPECT_TRUE(field.can(Element::SetSelection));
+    EXPECT_TRUE(field.can(Element::ReplaceText));
+    EXPECT_EQ(get("Offline").live, Element::Live::Assertive);
+    EXPECT_EQ(get("Score 10").live, Element::Live::Polite);
+
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = field.id, .action = Element::SetSelection, .selectionStart = 1, .selectionEnd = 3});
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return ui.focused().id"), "name");
+    EXPECT_EQ(get("Name").text.selectionStart, 1U);
+    EXPECT_EQ(get("Name").text.selectionEnd, 3U);
+
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Name").id, .action = Element::ReplaceText, .selectionStart = 0, .selectionEnd = 3, .text = "Bia"});
+    fixture.frames(3);
+    EXPECT_EQ(get("Name").value, "Bia \xC3\xA9");
+    EXPECT_EQ(fixture.lua("return heard[#heard]"), "Bia \xC3\xA9");
 }
 
 TEST_F(AccessibilityTreeTest, ReadsElementsAndAnnouncesFromLua) {

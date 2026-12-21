@@ -31,6 +31,14 @@ class TextSession final {
         std::vector<platform::TextInput::EditCommand> commands;
     };
 
+    // A text that a screen reader puts in place of the characters from `start` to `end` of the text runs of a field.
+    struct Replacement {
+        std::uint64_t field = 0;
+        std::uint32_t start = 0;
+        std::uint32_t end = 0;
+        std::string text;
+    };
+
     explicit TextSession(platform::TextInput& platformInput) : input(platformInput) {}
     ~TextSession();
 
@@ -57,6 +65,22 @@ class TextSession final {
 
     // Keeps the text of the clipboard that a paste of an edit menu read for a field, which replaces the selection of the field as it draws next while the field still edits. A field of one line takes the text without its line breaks.
     void receivePaste(std::uint64_t field, std::string value);
+
+    // Keeps a selection that a screen reader asked of a field, from the character `start` to the character `end` of its text runs, which the field takes as it draws next and starts its editing for.
+    void requestSelection(std::uint64_t field, std::uint32_t start, std::uint32_t end) noexcept {
+        selectionRequest = SelectionRequest{.field = field, .start = start, .end = end};
+    }
+
+    // Returns the selection that a screen reader asked of the field, once.
+    [[nodiscard]] std::optional<std::pair<std::uint32_t, std::uint32_t>> takeSelection(ImGuiID id) noexcept;
+
+    // Keeps a text that a screen reader puts in a field, which the field takes as it draws next, whether it edits or not.
+    void requestReplacement(Replacement value) {
+        replacement = std::move(value);
+    }
+
+    // Returns the text that a screen reader put in the field, once.
+    [[nodiscard]] std::optional<Replacement> takeReplacement(ImGuiID id) noexcept;
 
     // Moves the editing to the next field of the form of the field being edited, or to the next field outside every form, in the order the fields drew, and returns whether there is one.
     [[nodiscard]] bool focusNextField();
@@ -207,6 +231,12 @@ class TextSession final {
     }
 
   private:
+    struct SelectionRequest {
+        std::uint64_t field = 0;
+        std::uint32_t start = 0;
+        std::uint32_t end = 0;
+    };
+
     // An edit menu that the field being edited asked for, at the point of a mouse or over the selection of a finger, with the target that the field gave it once it placed its selection.
     struct MenuRequest {
         std::optional<math::Vec2> point;
@@ -254,6 +284,8 @@ class TextSession final {
     float sentTapSlop = 0.0F;
     std::optional<platform::TextInput::Field> published;
     std::optional<platform::TextInput::Edit> pending;
+    std::optional<SelectionRequest> selectionRequest;
+    std::optional<Replacement> replacement;
     std::vector<platform::TextInput::Edit> autofills;
     TextHandles handles;
     const EditableText::Look* handleLook = nullptr;

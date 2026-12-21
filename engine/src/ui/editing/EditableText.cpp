@@ -239,6 +239,43 @@ std::size_t EditableText::hitTest(math::Vec2 point) const {
     return toDocument(view.hitTest(point - origin));
 }
 
+void EditableText::describeRuns(platform::AccessibilityElement::TextRuns& runs) const {
+    const text::Selection::Range& range = editing.getSelection().getMain();
+    view.describeRuns(toView(range.getFrom()), toView(range.getTo()), runs);
+}
+
+// The characters count as the runs of the text that the reader saw in the last frame, which the view still lays out, and the caret stands after the new text.
+bool EditableText::replaceForReader(Context& context, std::string& value, std::pair<std::uint32_t, std::uint32_t> characters, std::string_view text) {
+    view.describeRuns(0, 0, selectionRuns);
+    const text::Document& document = editing.getDocument();
+    const std::size_t from = toDocument(view.findCharacter(selectionRuns, characters.first));
+    const std::size_t to = toDocument(view.findCharacter(selectionRuns, characters.second));
+    std::string replaced = document.getText(0, from);
+    replaced += text;
+    const std::size_t caret = core::Utf8::countCodePoints(replaced);
+    replaced += document.getText(to, document.size());
+
+    if (editingNow) {
+        note(context, editing.take(replaced, caret, caret, now));
+        return false;
+    }
+
+    const bool changed = replaced != value;
+    value = std::move(replaced);
+    return changed;
+}
+
+void EditableText::selectForReader(Context& context, ImGuiID id, const math::Rect& bounds, std::string_view value, std::pair<std::uint32_t, std::uint32_t> characters) {
+    if (!editingNow) {
+        begin(context, id, bounds, value, false);
+    }
+
+    view.describeRuns(0, 0, selectionRuns);
+    const std::size_t anchor = toDocument(view.findCharacter(selectionRuns, characters.first));
+    const std::size_t head = toDocument(view.findCharacter(selectionRuns, characters.second));
+    note(context, editing.select(text::Selection({{.anchor = anchor, .head = head}})));
+}
+
 // The field takes the focus the way a press focuses a control, or the way the navigation and the app focus one, which also brings it into view, and holds the active item of its window while it edits, so the focus never moves away under the keys that edit it.
 void EditableText::begin(Context& context, ImGuiID id, const math::Rect& bounds, std::string_view value, bool pressed) {
     if (pressed) {
@@ -581,6 +618,9 @@ EditableText::Result EditableText::update(Context& context, const math::Rect& bo
     // A value that the system filled in or the owner changed replaces the text, within the length limit of the field, and the field hands back what it keeps of it, such as the spaces that stand for the line breaks of a field of one line.
     Result result{.item = id};
     result.changed = !editingNow && session.takeAutofill(id, value);
+    if (const std::optional<TextSession::Replacement> replacement = session.takeReplacement(id)) {
+        result.changed = replaceForReader(context, value, {replacement->start, replacement->end}, replacement->text) || result.changed;
+    }
     if (value != kept) {
         const std::size_t limit = editing.getOptions().maxLength;
         if (limit != 0 && core::Utf8::countCodePoints(value) > limit) {
@@ -625,6 +665,10 @@ EditableText::Result EditableText::update(Context& context, const math::Rect& bo
         }
     } else if (!pressed || !pressed->word || pressed->startTime == wordPress) {
         pressed.reset();
+    }
+
+    if (const std::optional<std::pair<std::uint32_t, std::uint32_t>> characters = session.takeSelection(id)) {
+        selectForReader(context, id, bounds, value, *characters);
     }
 
     // A finger held still on the field being edited selects the word under it once for each press.

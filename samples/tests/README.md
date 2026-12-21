@@ -915,6 +915,7 @@ The accessibility settings of the system and what follows them, the elements tha
 | `ACC-001` | Accessibility settings | The text scale, reduced motion, high contrast, reduced transparency and screen reader of the system, live, with the UI that follows. |  |
 | `ACC-002` | Screen reader elements | The elements a screen reader reads of a form, with their roles, labels, values and states, the actions it performs and announcements. |  |
 | `ACC-003` | Color vision | Colors that tell things apart, as protanopia, deuteranopia and tritanopia see them, and corrected for each. |  |
+| `ACC-004` | Live elements and text | A field whose characters, words and lines a screen reader moves through, selects and replaces, a status that tells its changes politely and an alert that tells them at once. |  |
 
 #### Orientation (ORI)
 

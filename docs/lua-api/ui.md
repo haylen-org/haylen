@@ -2292,6 +2292,7 @@ Every kind takes these properties. A hidden node takes no room.
 | `accessibilityLabel` | text | none | What screen readers say the node is, as [screen readers](#screen-readers) describes. |
 | `accessibilityHint` | text | the tooltip | What screen readers say the node does, after a pause. |
 | `accessibilityRole` | string | from the kind | What screen readers say the kind of the node is. |
+| `accessibilityLive` | string | from the kind | How screen readers tell a change of the label or the value of the node: `'off'`, `'polite'` or `'assertive'`. An `alert` is `'assertive'`, and every other kind is `'off'`. |
 | `accessibilityHidden` | boolean | `false` | Leaves the node and every node inside it out of what screen readers read. |
 
 ```lua
@@ -3470,6 +3471,7 @@ The GUIs describe themselves to the screen readers of each platform. Every contr
 | `accessibilityLabel` | text | none | What screen readers say the node is, instead of what its kind describes, such as the name of an icon button. A node with a label is an element of the screen reader tree, even when its kind is not. |
 | `accessibilityHint` | text | the tooltip | What screen readers say the node does, after a pause. |
 | `accessibilityRole` | string | from the kind | What screen readers say the node is. It is one of the roles of [`accessibility.elements`](accessibility.md#accessibilityelements), such as `'heading'` for a label that titles a section. |
+| `accessibilityLive` | string | from the kind | How screen readers tell a change of the label or the value of the node: `'off'` until the person reaches it, `'polite'` after what the reader says now, or `'assertive'` at once, such as a score or the status of a download. An `alert` is `'assertive'`, and every other kind is `'off'`. |
 | `accessibilityHidden` | boolean | `false` | Leaves the node and every node inside it out of what screen readers read, such as decoration that repeats a text. |
 
 ```lua
@@ -3477,6 +3479,7 @@ local ui = require('haylen.ui')
 
 ui.mount(ui.row{
     ui.label{text = 'Inventory', accessibilityRole = 'heading'},
+    ui.label{id = 'saving', text = 'Saved', accessibilityLive = 'polite'},
     ui.button{icon = 'ui/gear.png', variant = 'icon', accessibilityLabel = 'Settings', accessibilityHint = 'Opens the settings of the game'},
     ui.image{image = 'ui/divider-vine.png', accessibilityHidden = true},
 })

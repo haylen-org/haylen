@@ -8,6 +8,7 @@
 
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/text/Document.hpp"
 #include "haylen/text/Style.hpp"
 #include "ui/editing/TextFieldLayout.hpp"
@@ -69,6 +70,12 @@ class TextView final {
 
     // Appends the boxes a selection covers to storage that the caller reuses.
     void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect>& boxes) const;
+
+    // Writes the text as screen readers move through it into runs whose storage the caller reuses, with the selection from the position `selectionStart` to `selectionEnd` counted in its characters.
+    void describeRuns(std::size_t selectionStart, std::size_t selectionEnd, platform::AccessibilityElement::TextRuns& runs) const;
+
+    // Returns the position where the character of the runs at `character` starts, or the end of the text past the last one.
+    [[nodiscard]] std::size_t findCharacter(const platform::AccessibilityElement::TextRuns& runs, std::size_t character) const;
 
   private:
     // A paragraph, from the code point where it starts to the one where its line feed stands, and the top of its block.

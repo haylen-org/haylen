@@ -60,6 +60,23 @@ bool TextSession::takeAutofill(ImGuiID id, std::string& value) {
     return true;
 }
 
+std::optional<std::pair<std::uint32_t, std::uint32_t>> TextSession::takeSelection(ImGuiID id) noexcept {
+    if (!selectionRequest || selectionRequest->field != id) {
+        return std::nullopt;
+    }
+
+    const SelectionRequest taken = *std::exchange(selectionRequest, std::nullopt);
+    return std::pair{taken.start, taken.end};
+}
+
+std::optional<TextSession::Replacement> TextSession::takeReplacement(ImGuiID id) noexcept {
+    if (!replacement || replacement->field != id) {
+        return std::nullopt;
+    }
+
+    return std::exchange(replacement, std::nullopt);
+}
+
 void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiScale, float dragSlop, float deltaSeconds, bool pointerDown) {
     viewport = frameViewport;
     slop = dragSlop;

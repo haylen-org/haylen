@@ -93,7 +93,7 @@ GestureInterest TextEntry::getGestureInterest(const PointerEvent& down) const {
     return {.tap = true, .longPress = down.device == PointerEvent::Device::Touch};
 }
 
-// A secret field reads one bullet for every character it holds, never the characters.
+// A secret field reads one bullet for every character it holds, never the characters, and a reader moves through the text, selects in it and replaces it as the person would.
 bool TextEntry::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::TextField;
     element.label.assign(context.getText(placeholder));
@@ -106,7 +106,8 @@ bool TextEntry::describeAccessibility(Context& context, platform::AccessibilityE
         element.value.assign(value);
     }
 
-    element.actions = platform::AccessibilityElement::Activate;
+    field.describeRuns(element.text);
+    element.actions = platform::AccessibilityElement::Activate | platform::AccessibilityElement::SetSelection | platform::AccessibilityElement::ReplaceText;
     return true;
 }
 

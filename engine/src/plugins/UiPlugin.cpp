@@ -404,7 +404,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     tree.beginFrame();
 }
 
-// A button that takes no focus hears its press while it draws, and the actions on the other elements reach their focus targets.
+// A button that takes no focus hears its press while it draws, and the actions on the other elements reach their focus targets. A selection and a new text reach a field as it draws next, as a value that the system filled into it does.
 void UiPlugin::perform(const platform::Accessibility::Request& request) {
     using Element = platform::AccessibilityElement;
     ui::AccessibilityTree& tree = context->getAccessibility();
@@ -433,7 +433,10 @@ void UiPlugin::perform(const platform::Accessibility::Request& request) {
         (void)focus.stepTarget(*target, decrease);
         break;
     case Element::SetSelection:
+        backend->getTextSession().requestSelection(*target, request.selectionStart, request.selectionEnd);
+        break;
     case Element::ReplaceText:
+        backend->getTextSession().requestReplacement({.field = *target, .start = request.selectionStart, .end = request.selectionEnd, .text = request.text});
         break;
     }
 }

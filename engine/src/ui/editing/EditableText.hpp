@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <imgui.h>
@@ -13,6 +14,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
@@ -121,6 +123,9 @@ class EditableText final {
         return look;
     }
 
+    // Writes the text of the field as screen readers move through it, with its selection, into runs whose storage the caller reuses.
+    void describeRuns(platform::AccessibilityElement::TextRuns& runs) const;
+
     // Paints the field with its text inside the clip and the fade of its area, with the selection layer of its node under the text and the caret layer over it.
     void paint(Painter& painter, Context& context) const;
 
@@ -223,6 +228,12 @@ class EditableText final {
     // The position of the document under a point in UI coordinates.
     [[nodiscard]] std::size_t hitTest(math::Vec2 point) const;
 
+    // Puts the text that a screen reader asked for in place of its characters, through the editing while the field edits and into the value otherwise, and returns whether the value changed.
+    [[nodiscard]] bool replaceForReader(Context& context, std::string& value, std::pair<std::uint32_t, std::uint32_t> characters, std::string_view text);
+
+    // Starts the editing for a selection that a screen reader asked for and places it.
+    void selectForReader(Context& context, ImGuiID id, const math::Rect& bounds, std::string_view value, std::pair<std::uint32_t, std::uint32_t> characters);
+
     // Returns the scroll of the text in this frame, from the wheel, a finger, the caret of a field being edited and the scroll bar.
     [[nodiscard]] math::Vec2 scrollText(Context& context, ImGuiID id, const math::Rect& bounds, const Options& options, const Geometry& geometry, float overflow, bool barShown);
 
@@ -238,6 +249,9 @@ class EditableText final {
     Look look;
     std::vector<Step> steps;
     std::vector<TextView::Block> shownBlocks;
+
+    // The runs of the text that a selection of a screen reader counts its characters in, which keep their storage from request to request.
+    platform::AccessibilityElement::TextRuns selectionRuns;
 
     // The value that the field last took from its owner or gave it, which tells a change of the owner.
     std::string kept;

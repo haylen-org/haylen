@@ -164,6 +164,7 @@ class Component {
         TextValue accessibilityLabel;
         TextValue accessibilityHint;
         std::optional<platform::AccessibilityElement::Role> accessibilityRole;
+        std::optional<platform::AccessibilityElement::Live> accessibilityLive;
         bool accessibilityHidden = false;
 
         // The motion that the children of the node slide with from where they drew to where a new layout puts them, such as items that a list reorders, or none.
