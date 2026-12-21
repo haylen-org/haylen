@@ -31,8 +31,8 @@
                     "capabilities": {"type": "array", "items": {"enum": ["dynamicLibraries", "executableMemory", "processes"]}, "uniqueItems": true},
                     "libraries": {
                         "type": "object",
-                        "description": "The libraries of the slice by their names, \"haylen\" with the engine, \"haylen-runtime\", \"haylen-lua\" with the Lua layer and \"haylen-player\" with the Lua player, each with its file relative to the SDK folder. The Apple slices merge the runtime into \"haylen\" and the Lua player into \"haylen-lua\".",
-                        "propertyNames": {"enum": ["haylen", "haylen-runtime", "haylen-lua", "haylen-player"]},
+                        "description": "The libraries of the slice by their names, \"haylen\" with the engine, \"haylen-runtime\", \"haylen-lua\" with the Lua layer, \"haylen-player\" with the Lua player and, on the desktops, \"haylen-server\" with the dedicated server, each with its file relative to the SDK folder. The Apple slices merge the runtime into \"haylen\" and the Lua player into \"haylen-lua\".",
+                        "propertyNames": {"enum": ["haylen", "haylen-runtime", "haylen-lua", "haylen-player", "haylen-server"]},
                         "required": ["haylen", "haylen-lua"],
                         "additionalProperties": {"type": "string", "minLength": 1}
                     },

@@ -1,5 +1,5 @@
 # Builds the engine as an SDK that other projects find with `find_package(haylen)`.
-# Every static library the engine needs is merged into one `haylen` library, the runtime into `haylen-runtime` and the Lua layer with the Lua of Varn into `haylen-lua`, so the package config imports three libraries for the platform the SDK was built for, with the object of the Lua player, which defines the app of a Lua app, and the headers of the native API for native libraries.
+# Every static library the engine needs is merged into one `haylen` library, the runtime into `haylen-runtime`, the Lua layer with the Lua of Varn into `haylen-lua` and, on the desktops, the dedicated server into `haylen-server`, so the package config imports those libraries for the platform the SDK was built for, with the object of the Lua player, which defines the app of a Lua app, and the headers of the native API for native libraries.
 # The SDK installs with `cmake --install <build> --component haylen-sdk`, which leaves out the install rules of the dependencies.
 
 include(GNUInstallDirs)
@@ -83,6 +83,8 @@ set(sdk_libraries "${sdk}/$<CONFIG>")
 set(engine_library "${sdk_libraries}/${CMAKE_STATIC_LIBRARY_PREFIX}haylen${CMAKE_STATIC_LIBRARY_SUFFIX}")
 set(runtime_library "${sdk_libraries}/${CMAKE_STATIC_LIBRARY_PREFIX}haylen-runtime${CMAKE_STATIC_LIBRARY_SUFFIX}")
 set(lua_library "${sdk_libraries}/${CMAKE_STATIC_LIBRARY_PREFIX}haylen-lua${CMAKE_STATIC_LIBRARY_SUFFIX}")
+set(server_library "${sdk_libraries}/${CMAKE_STATIC_LIBRARY_PREFIX}haylen-server${CMAKE_STATIC_LIBRARY_SUFFIX}")
+set(sdk_parts engine runtime lua)
 
 haylen_static_closure(haylen-engine engine_archives engine_externals)
 set(engine_inputs "")
@@ -124,6 +126,23 @@ endforeach()
 list(REMOVE_ITEM lua_externals ${engine_externals})
 file(GENERATE OUTPUT "${sdk_libraries}/lua-inputs.txt" CONTENT "${lua_inputs}")
 
+# The desktops carry the dedicated server, which apps link instead of the runtime: the server player with its entry point, the headless device and the parts of the runtime that compile everywhere, with the GPU devices whose null device the server draws through.
+if(TARGET haylen-server-player)
+  set(server_inputs "")
+  haylen_static_closure(haylen-server-player server_archives server_externals)
+  list(REMOVE_ITEM server_archives ${engine_archives})
+  foreach(archive IN LISTS server_archives)
+    string(APPEND server_inputs "$<TARGET_FILE:${archive}>\n")
+    get_target_property(imported "${archive}" IMPORTED)
+    if(NOT imported)
+      list(APPEND built_archives "${archive}")
+    endif()
+  endforeach()
+  list(REMOVE_ITEM server_externals ${engine_externals})
+  file(GENERATE OUTPUT "${sdk_libraries}/server-inputs.txt" CONTENT "${server_inputs}")
+  list(APPEND sdk_parts server)
+endif()
+
 if(APPLE)
   find_program(HAYLEN_LIBTOOL libtool HINTS /usr/bin REQUIRED)
   set(merge_kind libtool)
@@ -144,12 +163,13 @@ endif()
 set(engine_merge_options "")
 set(runtime_merge_options "")
 set(lua_merge_options "")
+set(server_merge_options "")
 if(ANDROID)
   set(runtime_merge_options "-DEXCLUDED=android_native_app_glue.c.o" "-DSINGLE=GameActivity_onCreate" "-DNM=${CMAKE_NM}")
 endif()
 
 # The objects of the runtime are no file of a target, so the merge names them itself and runs again whenever one of them changes.
-foreach(part engine runtime lua)
+foreach(part IN LISTS sdk_parts)
   add_custom_command(OUTPUT "${${part}_library}"
     COMMAND "${CMAKE_COMMAND}" -DKIND=${merge_kind} "-DTOOL=${merge_tool}" "-DOUTPUT=${${part}_library}" "-DINPUTS=${sdk_libraries}/${part}-inputs.txt" ${${part}_merge_options} -P "${HAYLEN_CMAKE_DIR}/haylen-merge-archives.cmake"
     DEPENDS "${sdk_libraries}/${part}-inputs.txt" ${built_archives} haylen-runtime "$<TARGET_OBJECTS:haylen-runtime>"
@@ -157,7 +177,11 @@ foreach(part engine runtime lua)
     VERBATIM
   )
 endforeach()
-add_custom_target(haylen-sdk ALL DEPENDS "${engine_library}" "${runtime_library}" "${lua_library}")
+set(sdk_library_files "")
+foreach(part IN LISTS sdk_parts)
+  list(APPEND sdk_library_files "${${part}_library}")
+endforeach()
+add_custom_target(haylen-sdk ALL DEPENDS ${sdk_library_files})
 add_dependencies(haylen-sdk haylen-player)
 
 # The package config receives what the engine target carries for its users.
@@ -167,6 +191,7 @@ if("Threads::Threads" IN_LIST engine_externals)
 endif()
 list(JOIN engine_externals ";" HAYLEN_SDK_EXTERNALS)
 list(JOIN lua_externals ";" HAYLEN_SDK_LUA_EXTERNALS)
+list(JOIN server_externals ";" HAYLEN_SDK_SERVER_EXTERNALS)
 get_target_property(HAYLEN_SDK_COMPILE_OPTIONS haylen-engine INTERFACE_COMPILE_OPTIONS)
 get_target_property(HAYLEN_SDK_LINK_OPTIONS haylen-engine INTERFACE_LINK_OPTIONS)
 # The GPU devices hand their users the options of their graphics APIs, such as the port of WebGPU and the version of WebGL on the web, which the runtime of the SDK carries.
@@ -187,6 +212,10 @@ endif()
 set(HAYLEN_SDK_ENGINE_FILE "${CMAKE_STATIC_LIBRARY_PREFIX}haylen${CMAKE_STATIC_LIBRARY_SUFFIX}")
 set(HAYLEN_SDK_RUNTIME_FILE "${CMAKE_STATIC_LIBRARY_PREFIX}haylen-runtime${CMAKE_STATIC_LIBRARY_SUFFIX}")
 set(HAYLEN_SDK_LUA_FILE "${CMAKE_STATIC_LIBRARY_PREFIX}haylen-lua${CMAKE_STATIC_LIBRARY_SUFFIX}")
+set(HAYLEN_SDK_SERVER_FILE "")
+if(TARGET haylen-server-player)
+  set(HAYLEN_SDK_SERVER_FILE "${CMAKE_STATIC_LIBRARY_PREFIX}haylen-server${CMAKE_STATIC_LIBRARY_SUFFIX}")
+endif()
 set(HAYLEN_SDK_PLAYER_FILE "haylen-player${CMAKE_CXX_OUTPUT_EXTENSION}")
 set(HAYLEN_SDK_CONFIG_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/haylen")
 set(HAYLEN_SDK_SHARE_DIR "${CMAKE_INSTALL_DATADIR}/haylen")
@@ -230,7 +259,7 @@ write_basic_package_version_file("${sdk}/haylen-config-version.cmake" VERSION "$
 get_target_property(lua_include varn-vendor-lua INTERFACE_INCLUDE_DIRECTORIES)
 string(REGEX REPLACE "^\\$<BUILD_INTERFACE:(.*)>$" "\\1" lua_include "${lua_include}")
 
-install(FILES "${engine_library}" "${runtime_library}" "${lua_library}" DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT haylen-sdk)
+install(FILES ${sdk_library_files} DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT haylen-sdk)
 install(FILES "$<TARGET_OBJECTS:haylen-player>" DESTINATION "${CMAKE_INSTALL_LIBDIR}" RENAME "${HAYLEN_SDK_PLAYER_FILE}" COMPONENT haylen-sdk)
 install(FILES "${sdk}/haylen-config.cmake" "${sdk}/haylen-config-version.cmake" DESTINATION "${HAYLEN_SDK_CONFIG_DIR}" COMPONENT haylen-sdk)
 install(DIRECTORY "${HAYLEN_ENGINE_DIR}/include/" "${HAYLEN_ENGINE_DIR}/lua/include/" "${HAYLEN_GENERATED_INCLUDE_DIR}/" "${nlohmann_json_SOURCE_DIR}/include/" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT haylen-sdk)

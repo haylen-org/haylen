@@ -11,7 +11,7 @@ from haylen.model.target_environment import TargetEnvironment
 
 @dataclass(frozen=True)
 class SdkSlice:
-    """The part of an SDK that serves one system and environment: the architectures it holds with their binary interface, the toolchain and the C++ runtime that compiled it, the oldest system version it runs on, its graphics APIs, the capabilities of the system that the engine uses there, its libraries by name and its files by name, such as its headers, its CMake package or the folder of its shader packages of 3D, both relative to the SDK folder. The libraries are `haylen` with the engine, `haylen-runtime`, `haylen-lua` with the Lua layer, which only the apps that run Lua link, and `haylen-player` with the Lua player, and a slice that merges libraries, as the Apple slices do, lists the merged ones. Its linkage tells the slices that apps link from the slice of a dynamic runtime, which only a web editor runs and no app build takes."""
+    """The part of an SDK that serves one system and environment: the architectures it holds with their binary interface, the toolchain and the C++ runtime that compiled it, the oldest system version it runs on, its graphics APIs, the capabilities of the system that the engine uses there, its libraries by name and its files by name, such as its headers, its CMake package or the folder of its shader packages of 3D, both relative to the SDK folder. The libraries are `haylen` with the engine, `haylen-runtime`, `haylen-lua` with the Lua layer, which only the apps that run Lua link, `haylen-player` with the Lua player and, on the desktops, `haylen-server` with the dedicated server, which server apps link instead of the runtime, and a slice that merges libraries, as the Apple slices do, lists the merged ones. Its linkage tells the slices that apps link from the slice of a dynamic runtime, which only a web editor runs and no app build takes."""
 
     class Linkage(StrEnum):
         """How the engine of a slice reaches what runs it: linked into the apps that build against it, or into a dynamic runtime that loads the engine parts of plugins as side modules."""
@@ -27,6 +27,7 @@ class SdkSlice:
     RUNTIME = "haylen-runtime"
     LUA = "haylen-lua"
     PLAYER = "haylen-player"
+    SERVER = "haylen-server"
 
     system: str
     environment: TargetEnvironment

@@ -70,11 +70,11 @@ A local checkout works the same way with `CPMAddPackage(NAME haylen SOURCE_DIR "
 
 ## find_package and the SDK
 
-The SDK is a prebuilt engine for one platform, with the GPU devices of its graphics APIs. A project that uses it needs neither the sources of the engine nor `haylen-shaderc`, because the shaders are compiled into it already. Every static library that the engine links, such as the scheduler of Varn and Box2D, is merged into one `haylen` library, which holds nothing of Lua, the runtime into `haylen-runtime`, and the Lua layer with the Lua runtime of Varn and Lua itself into `haylen-lua`, while the Lua player is one object, `haylen-player`. The `libraries` of each slice in `haylen-sdk.json` list them with their files.
+The SDK is a prebuilt engine for one platform, with the GPU devices of its graphics APIs. A project that uses it needs neither the sources of the engine nor `haylen-shaderc`, because the shaders are compiled into it already. Every static library that the engine links, such as the scheduler of Varn and Box2D, is merged into one `haylen` library, which holds nothing of Lua, the runtime into `haylen-runtime`, and the Lua layer with the Lua runtime of Varn and Lua itself into `haylen-lua`, while the Lua player is one object, `haylen-player`. The desktop SDK also merges the [dedicated server](../network/dedicated-server.md) into `haylen-server`, which a server app links instead of the runtime. The `libraries` of each slice in `haylen-sdk.json` list them with their files.
 
 | Installed path | Contents |
 | --- | --- |
-| `lib/` | The static libraries `haylen`, `haylen-runtime` and `haylen-lua`, such as `libhaylen.a`, `libhaylen-runtime.a` and `libhaylen-lua.a`, and the object of the Lua player, `haylen-player.o`, or `haylen-player.obj` with MSVC. Linux distributions where `GNUInstallDirs` picks `lib64/` use that folder instead. |
+| `lib/` | The static libraries `haylen`, `haylen-runtime` and `haylen-lua`, such as `libhaylen.a`, `libhaylen-runtime.a` and `libhaylen-lua.a`, on the desktops `haylen-server`, and the object of the Lua player, `haylen-player.o`, or `haylen-player.obj` with MSVC. Linux distributions where `GNUInstallDirs` picks `lib64/` use that folder instead. |
 | `lib/cmake/haylen/` | `haylen-config.cmake` and `haylen-config-version.cmake`. |
 | `include/` | The public headers of the engine, the generated `haylen/core/Version.hpp`, the headers of nlohmann/json and Lua that they include, and the headers of the data view of Varn, `varn/varn.h` and `varn/dataview/`, with `VarnDataView.h` on Apple platforms. |
 | `share/haylen/` | The folder `cmake/` with `haylen-app.cmake`, which defines `haylen_add_app`, and its helper script, the folder `platform/` with the web shell and the scripts of the web runtime, the Apple platform files and the Windows manifest, the `AdapterPreferenceExports.cpp` that Windows apps compile in and, on macOS, `Program.cpp`. The SDK of a [port](../platform/ports.md) adds `haylen-port.json` and the CMake file of its app function. |
@@ -144,7 +144,7 @@ The project reads the way from its cache variable `HAYLEN_CONSUMER_MODE`. Each w
 The file `engine/cmake/haylen-app.cmake` defines the function that builds the binary of an app for the platform of the build, Lua or C++, against the engine of an installed SDK or of a source tree. The generated projects of the desktop, Android and web backends build their apps with it.
 
 ```cmake
-haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SOURCES <files>...] CONTENT <folder> [BOOTSTRAP <file>] [WEB_SHELL <file>])
+haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SERVER] [SOURCES <files>...] CONTENT <folder> [BOOTSTRAP <file>] [WEB_SHELL <file>])
 ```
 
 | Argument | Meaning |
@@ -154,6 +154,7 @@ haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SOURCES <files>...] CONTEN
 | `CPP` | The app compiles `SOURCES`, which define `haylen::core::Application::create()` and `haylen::core::Application::configureProcess`. The function never links the player, so every app holds exactly one application, and without `WITH_LUA` it links nothing of Lua. |
 | `WITH_LUA` | A C++ app whose application runs Lua. The function links the Lua layer `haylen::lua`, as the `cpp.lua` of `haylen.json` asks the backends to. |
 | `CONSOLE` | A Windows app in the console subsystem, which opens a console with the app and starts at the same entry point of the runtime, as `platforms.windows.console` of `haylen.json` asks the desktop backend to. The other systems ignore it. |
+| `SERVER` | The app builds as a [dedicated server](../network/dedicated-server.md), a console program that links `haylen::server` instead of `haylen::runtime` and plays the app at a fixed tick rate without a window, a GPU or an audio device. Only the engine of the desktops holds the server, so the configure stops with a sentence that says so on any other platform. |
 | `SOURCES` | The source files of a C++ app, such as its application and the native handlers of the platform bridge. |
 | `CONTENT` | The folder that the app ships: the staged package of a Debug build, which holds `haylen.json`, `source/`, `content/` and `plugin.json` and `source/` of every plugin, or the protected release of a Release build. The tooling prepares it, and a project that builds the app itself stages it next to its build, as `samples/cpp/embedding` does. |
 | `BOOTSTRAP` | The bootstrap source that the content tool writes for a protected release, which the binary compiles in to open the release. It makes the build a release build without symbols, as [protected releases](#protected-releases) describes. |
@@ -163,7 +164,7 @@ The function maps the folders of the machine in the compiles of the app, as the 
 
 The configure stops with a clear sentence for an unknown argument, both or neither of `LUA` and `CPP`, `WITH_LUA` for a Lua app, sources of a Lua app, a C++ app without sources, and a `CONTENT` or `BOOTSTRAP` that does not exist.
 
-The function links `haylen::runtime`, which brings the system libraries of the platform. On macOS those are the system frameworks of `HAYLEN_APPLE_FRAMEWORKS_MACOS` in `engine/cmake/haylen-app.cmake`, and the Apple SDK publishes the lists of every Apple platform in `haylen-apple.json` for the Xcode projects of apps. On macOS the function also adds `Program.cpp`, whose `main` enters the runtime through `haylen_main`, because the SDL platform layer leaves `main` to the app there.
+The function links `haylen::runtime`, or `haylen::server` for a server, which brings the system libraries of the platform. On macOS those are the system frameworks of `HAYLEN_APPLE_FRAMEWORKS_MACOS` in `engine/cmake/haylen-app.cmake`, and the Apple SDK publishes the lists of every Apple platform in `haylen-apple.json` for the Xcode projects of apps. On macOS the function also adds `Program.cpp`, whose `main` enters the runtime through `haylen_main`, because the SDL platform layer leaves `main` to the app there, while a server takes its `main` from `haylen::server` on every desktop.
 
 Xcode builds the apps of macOS, iOS, tvOS, visionOS and Mac Catalyst from the Apple project of the tooling, so the function builds only plain macOS executables on Apple platforms, such as those of the CMake projects that consume the engine, and stops with a sentence that says so for any other Apple platform.
 

@@ -50,6 +50,15 @@ if(NOT TARGET haylen::engine)
     INTERFACE_LINK_LIBRARIES haylen::lua
   )
 
+  # The dedicated server of the desktops, which a server app links instead of the runtime and which holds the entry point of the program.
+  if(NOT "@HAYLEN_SDK_SERVER_FILE@" STREQUAL "")
+    add_library(haylen::server STATIC IMPORTED)
+    set_target_properties(haylen::server PROPERTIES
+      IMPORTED_LOCATION "${_haylen_prefix}/@CMAKE_INSTALL_LIBDIR@/@HAYLEN_SDK_SERVER_FILE@"
+      INTERFACE_LINK_LIBRARIES "haylen::engine;@HAYLEN_SDK_SERVER_EXTERNALS@"
+    )
+  endif()
+
   # Native libraries compile against the native API and nlohmann/json of the SDK without linking the engine.
   add_library(haylen::native INTERFACE IMPORTED)
   set_target_properties(haylen::native PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${_haylen_prefix}/@CMAKE_INSTALL_INCLUDEDIR@")

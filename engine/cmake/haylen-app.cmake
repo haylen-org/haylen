@@ -174,18 +174,22 @@ function(haylen_harden_release target)
 endfunction()
 
 # Builds the binary of an app:
-#   haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SOURCES <files>...] CONTENT <folder> [BOOTSTRAP <file>] [WEB_SHELL <file>])
+#   haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SERVER] [SOURCES <files>...] CONTENT <folder> [BOOTSTRAP <file>] [WEB_SHELL <file>])
 # - `LUA` links the Lua player of `haylen::player`, which defines the app, and `CPP` compiles the `SOURCES`, which define `haylen::core::Application::create` and `configureProcess`.
 # - `WITH_LUA` links the Lua layer of `haylen::lua` into a C++ app whose application runs Lua, and a C++ app without it holds nothing of Lua.
 # - `CONSOLE` builds a Windows app in the console subsystem, which opens a console with the app, and the other systems ignore it.
+# - `SERVER` builds the app as a dedicated server of the desktops, a console program that links the server of `haylen::server` instead of the runtime and plays the app without a window, a GPU or an audio device.
 # - `CONTENT` is the folder that the app ships, the staged package of a Debug build or the protected release of a Release build.
 # - `BOOTSTRAP` is the bootstrap source that the content tool writes for a protected release, which the binary compiles in and which makes the build a release build without symbols.
 # - `WEB_SHELL` is the page of a web app, by default the shell of the engine.
 # On desktops the app is an executable with its content in the folder "app" next to it, on Android the shared library that the activity loads while Gradle takes the content into the assets, and on the web a page that preloads its package or, for a release, streams it from the folder "app" next to it. A port builds the app with the function that `APP_FUNCTION` of its `haylen_port` names.
 function(haylen_add_app target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "LUA;CPP;WITH_LUA;CONSOLE" "CONTENT;BOOTSTRAP;WEB_SHELL" "SOURCES")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "LUA;CPP;WITH_LUA;CONSOLE;SERVER" "CONTENT;BOOTSTRAP;WEB_SHELL" "SOURCES")
   if(arg_UNPARSED_ARGUMENTS)
-    message(FATAL_ERROR "The app \"${target}\" passes \"${arg_UNPARSED_ARGUMENTS}\" to \"haylen_add_app\", which takes \"LUA\" or \"CPP\", \"WITH_LUA\", \"CONSOLE\", \"SOURCES\", \"CONTENT\", \"BOOTSTRAP\" and \"WEB_SHELL\".")
+    message(FATAL_ERROR "The app \"${target}\" passes \"${arg_UNPARSED_ARGUMENTS}\" to \"haylen_add_app\", which takes \"LUA\" or \"CPP\", \"WITH_LUA\", \"CONSOLE\", \"SERVER\", \"SOURCES\", \"CONTENT\", \"BOOTSTRAP\" and \"WEB_SHELL\".")
+  endif()
+  if(arg_SERVER AND NOT TARGET haylen::server)
+    message(FATAL_ERROR "The app \"${target}\" builds as a dedicated server, which only the engine of the desktops holds. Build it with the SDK of Windows, Linux or macOS.")
   endif()
   if(arg_LUA STREQUAL arg_CPP)
     message(FATAL_ERROR "The app \"${target}\" names its kind with exactly one of \"LUA\", for the Lua player of the engine, and \"CPP\", for sources that define \"haylen::core::Application::create\" and \"configureProcess\".")
@@ -216,6 +220,9 @@ function(haylen_add_app target)
 
   set(sources ${arg_SOURCES} ${arg_BOOTSTRAP})
   set(libraries haylen::runtime)
+  if(arg_SERVER)
+    set(libraries haylen::server)
+  endif()
   if(arg_LUA)
     list(APPEND libraries haylen::player)
   elseif(arg_WITH_LUA)
@@ -237,10 +244,10 @@ function(haylen_add_app target)
     message(FATAL_ERROR "The app \"${target}\" builds for \"${HAYLEN_PLATFORM}\", whose apps Xcode builds from the Apple project that the tooling generates, so \"haylen_add_app\" builds only plain macOS executables on Apple platforms.")
   endif()
 
-  # The drivers of a laptop with two GPUs read which one the app wants from variables of the executable itself, and the macOS runtime leaves main to the executable, which enters it through haylen_main.
-  if(WIN32)
+  # The drivers of a laptop with two GPUs read which one the app wants from variables of the executable itself, and the macOS runtime leaves main to the executable, which enters it through haylen_main, while the server holds its own entry point and draws on no GPU.
+  if(WIN32 AND NOT arg_SERVER)
     list(APPEND sources "${HAYLEN_ENGINE_DIR}/src/gpu/windows/AdapterPreferenceExports.cpp")
-  elseif(APPLE)
+  elseif(APPLE AND NOT arg_SERVER)
     list(APPEND sources "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Program.cpp")
   endif()
 
@@ -285,7 +292,12 @@ function(haylen_add_app target)
     set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS ${package_files})
   elseif(NOT ANDROID)
     haylen_place_content(${target} "${content}" "$<TARGET_FILE_DIR:${target}>/app" ${release})
-    haylen_setup_windows_app(${target} "${arg_CONSOLE}")
+    if(NOT arg_SERVER)
+      haylen_setup_windows_app(${target} "${arg_CONSOLE}")
+    elseif(WIN32)
+      # The server defines `main`, so it links as a plain console program with the manifest of every Windows app.
+      target_sources(${target} PRIVATE "${HAYLEN_ENGINE_DIR}/platform/windows/haylen.manifest")
+    endif()
   endif()
 
   if(release)

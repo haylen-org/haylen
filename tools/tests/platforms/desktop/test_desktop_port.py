@@ -55,18 +55,18 @@ class DesktopPortTest:
         recorded.commands.append(command)
         if command[:2] == ["cmake", "--install"]:
             prefix = Path(command[command.index("--prefix") + 1])
-            for name in ("lib/cmake/haylen/haylen-config.cmake", "lib/libhaylen.a", "lib/libhaylen-runtime.a", "lib/libhaylen-lua.a", "lib/haylen-player.o"):
+            for name in ("lib/cmake/haylen/haylen-config.cmake", "lib/libhaylen.a", "lib/libhaylen-runtime.a", "lib/libhaylen-lua.a", "lib/haylen-player.o", "lib/libhaylen-server.a"):
                 (prefix / name).parent.mkdir(parents=True, exist_ok=True)
                 (prefix / name).write_text(name, encoding="utf-8")
 
-    def test_the_desktop_sdk_holds_the_desktop_player_the_headless_player_and_the_content_tool(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    def test_the_desktop_sdk_holds_the_desktop_player_the_headless_player_the_dedicated_server_and_the_content_tool(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path / "engine")
         monkeypatch.setattr(EngineSdkTree, "is_current", lambda tree: True)
         monkeypatch.setattr(CMakeTree, "cache_value", lambda tree, name: "opengl" if name == "HAYLEN_GRAPHICS_APIS" else None)
         monkeypatch.setattr(LinuxToolchain, "compilers", staticmethod(lambda: (Path("/usr/bin/clang"), Path("/usr/bin/clang++"))))
         recorded = RecordedCommands(tmp_path)
         recorded.context.process.run = lambda command, **options: DesktopPortTest.install(recorded, [str(part) for part in command])
-        programs = ("haylen", "haylen-headless", "haylen-content")
+        programs = ("haylen", "haylen-headless", "haylen-server", "haylen-content")
         tree = tmp_path / "engine" / "desktop-release" / "bin"
         tree.mkdir(parents=True)
         for name in programs:
@@ -81,6 +81,8 @@ class DesktopPortTest:
         headless = manifest.slices[0].files["headless"]
         assert (tmp_path / "sdk" / headless).read_text(encoding="utf-8") == "haylen-headless"
         assert Path(headless).parent == Path(manifest.slices[0].files["player"]).parent
+        assert manifest.slices[0].files["server"] == Path(headless).with_name(Host.executable("haylen-server")).as_posix()
+        assert manifest.slices[0].libraries["haylen-server"].endswith("libhaylen-server.a")
 
     def test_the_desktop_port_builds_only_the_sdk_of_this_machine(self, tmp_path: Path):
         fixture = ToolingFixture(tmp_path)

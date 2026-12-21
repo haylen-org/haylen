@@ -111,3 +111,13 @@ else
     scene.push(require('scenes.menu')())
 end
 ```
+
+## Servers of C++ apps
+
+The desktop SDK holds the server as the library `haylen-server`, which CMake imports as `haylen::server`. A project that builds its app with [`haylen_add_app`](../tools/embedding.md#haylen_add_app) passes `SERVER`, and the function links the server instead of the runtime, so the program takes its `main` from the server and holds no window, no GPU device and no audio device. A C++ app gives its own application, and a Lua app takes the Lua player, as every app does.
+
+```cmake
+find_package(haylen REQUIRED)
+
+haylen_add_app(match-server CPP SERVER SOURCES src/App.cpp CONTENT "${CMAKE_CURRENT_SOURCE_DIR}/package")
+```
