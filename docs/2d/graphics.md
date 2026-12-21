@@ -386,7 +386,7 @@ This table shows which program and texture each kind of draw uses, so you can te
 | `graphics2d.drawLight` | light, one draw call for each run of matching lights, into the light map | The light texture, the surface and info targets and the shadow atlas. |
 | `graphics2d.drawMetaballs` | sprite into its field, then metaball, one draw call each | The field. |
 | `graphics2d.drawImageBlend` and the shader-based scene transitions | blend, one draw call each | Both images. |
-| `haylen.ui` | mesh, one clip rectangle per ImGui command | The UI textures. |
+| `haylen.ui` | shapes, texts and meshes inside the clips of the panes | The UI textures. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -474,7 +474,7 @@ Strokes of `graphics2d.drawStroke`, `Renderer2D::drawStroke` in C++, and the out
 - A stroke along a `math::Spline2D` first flattens the curve into points whose lines stay within a quarter pixel of it. It splits each segment where its middle strays from its chord.
 - The builder keeps its storage in the renderer, so a stroke drawn every frame allocates nothing once its buffers have grown. The stroke draws on the mesh program with the other meshes of its texture and order.
 
-Meshes fade their outline over one pixel too. The renderer finds the edges that only one triangle holds, where vertices at the same place count as one, moves them half a pixel in and adds a fringe that fades to nothing half a pixel out, in the colors and texture coordinates of their vertices. Corners meet like the corners of polygons, and its storage stays in the renderer, so a mesh drawn every frame allocates nothing once it has grown. A draw with `fadeEdges` off keeps its triangles as they are. The UI, whose ImGui triangles fade their own edges, the attachments of skeletons, which meet edge to edge, and the scene transitions, whose pieces reach the edges of the screen, draw that way.
+Meshes fade their outline over one pixel too. The renderer finds the edges that only one triangle holds, where vertices at the same place count as one, moves them half a pixel in and adds a fringe that fades to nothing half a pixel out, in the colors and texture coordinates of their vertices. Corners meet like the corners of polygons, and its storage stays in the renderer, so a mesh drawn every frame allocates nothing once it has grown. A draw with `fadeEdges` off keeps its triangles as they are. The attachments of skeletons, which meet edge to edge, and the scene transitions, whose pieces reach the edges of the screen, draw that way.
 
 Kept meshes, `graphics2d::Mesh`, hold their vertices in C++ between draws. A deformation moves them with one call of `mesh:setPositions` from a float buffer, and the draw copies them into the streaming buffer through the transform it is given.
 
@@ -730,7 +730,7 @@ The method `NineSlice::layout(area, borderScale, patches)`, `slice:layout(rect, 
 - Every quad samples only the texels of its piece, so linear filtering never reads the gaps between the pieces of an atlas. A stretched center one texel wide fills its part with that texel.
 - A nine-slice drawn from a render target shows upright, since render targets keep their top row first as textures do. A world canvas with a turned camera turns the whole frame.
 
-All pieces go into one draw item with the texture of the slice, so frames that share a texture batch together. The slices of a sprite atlas take their bounds from the untrimmed canvas of their frame, so a trimmed frame moves its slice by the pixels it dropped. A slice that reaches past the pixels its frame keeps raises `The slice "<name>" reaches past the pixels its frame keeps in the atlas. Keep the slice inside the opaque pixels of the frame or export the atlas without trimming.`. UI themes use nine-slices for their surfaces, as the [UI guide](../ui/ui.md) explains. They draw them through the renderer at their place among the ImGui draws, so they lay out and sample exactly like `drawNineSlice`. The [`haylen.graphics2d` reference](../lua-api/graphics2d.md#nineslice) lists the errors.
+All pieces go into one draw item with the texture of the slice, so frames that share a texture batch together. The slices of a sprite atlas take their bounds from the untrimmed canvas of their frame, so a trimmed frame moves its slice by the pixels it dropped. A slice that reaches past the pixels its frame keeps raises `The slice "<name>" reaches past the pixels its frame keeps in the atlas. Keep the slice inside the opaque pixels of the frame or export the atlas without trimming.`. UI themes use nine-slices for their surfaces, as the [UI guide](../ui/ui.md) explains. They draw them through the renderer at their place in their pane, so they lay out and sample exactly like `drawNineSlice`. The [`haylen.graphics2d` reference](../lua-api/graphics2d.md#nineslice) lists the errors.
 
 ```lua
 local assets = require('haylen.assets')
@@ -909,7 +909,7 @@ The function `graphics2d.drawVector`, `Renderer2D::drawVector(image, sprite)` in
 - Once the atlas holds eight pages, the page that drew longest ago starts over with a new texture, and its images make their rasters again when they draw.
 - A page whose rasters changed uploads once per frame, before the passes.
 
-The UI draws the SVG pictures of its components through `ui::ImageLibrary` (`engine/include/haylen/ui/ImageLibrary.hpp`) instead of the atlas, because ImGui draws each picture as a texture of its own. It rasterizes a document in the same steps for the pixels a component covers, every raster on the task pool with the nearest raster standing in. It keeps each raster as a texture. While the rasters pass its budget, it releases the ones that no frame drew in the last two frames, the longest unused first, as the [UI guide](../ui/ui.md#component-catalog) describes.
+The UI draws the SVG pictures of its components through `ui::ImageLibrary` (`engine/include/haylen/ui/ImageLibrary.hpp`) instead of the atlas, because the UI draws each picture as a texture of its own. It rasterizes a document in the same steps for the pixels a component covers, every raster on the task pool with the nearest raster standing in. It keeps each raster as a texture. While the rasters pass its budget, it releases the ones that no frame drew in the last two frames, the longest unused first, as the [UI guide](../ui/ui.md#component-catalog) describes.
 
 ```lua
 local assets = require('haylen.assets')

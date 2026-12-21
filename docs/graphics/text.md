@@ -40,13 +40,13 @@ The class `text::TrueTypeFont` shapes text with HarfBuzz and draws through the d
 - The core of msdfgen turns the outline into its exact distance field. It works at the `bakeSize` of the font, 48 by default, which is the size of the em square, with a distance `spread` of 8 pixels.
 - The field comes from the whole outline. The quadratic curves of TrueType fonts and the cubic curves of the `CFF` outlines of many `.otf` files work alike, so both kinds draw cleanly at every size. Contours that overlap, as in the glyphs of many variable fonts, keep their shared inside whole.
 - The fields are packed in shelves into a single-channel atlas of half floats that starts at `atlasSize` pixels square, 512 by default. Half floats keep the distances finer than a byte, and every GPU filters them in full precision. A byte would put steps into the filtered distance, which the sharp edge of the text shader turns into visible differences between GPUs. A full atlas doubles its shorter side and keeps every glyph where it was, up to the maximum texture size of the device. Past that, layout raises `The font atlas exceeded the maximum texture size.`. A single glyph whose field could not fit even the largest atlas raises `The glyph is larger than the largest font atlas the device can hold.` before its field is computed.
-- The atlas is a dynamic texture. A draw that added glyphs hands the atlas to `Device::updateTexture` with the region of the glyphs it added, and the renderer sends once per frame before its passes only the smallest region that holds the glyphs of every draw of the frame. An atlas that grew becomes a new texture, so text drawn earlier in the frame keeps the image its coordinates were made for. The atlas of the Dear ImGui interface changes in place the same way and sends the box of the changes that Dear ImGui gathers.
+- The atlas is a dynamic texture. A draw that added glyphs hands the atlas to `Device::updateTexture` with the region of the glyphs it added, and the renderer sends once per frame before its passes only the smallest region that holds the glyphs of every draw of the frame. An atlas that grew becomes a new texture, so text drawn earlier in the frame keeps the image its coordinates were made for.
 
 The class `text::BitmapFont` draws BMFont files and grids of equal cells from their own RGBA pages, pixel for pixel at their native size, through the sprite program.
 
 ## Fonts from any package
 
-A font file is data that anyone can make, and an app may download and launch another app with fonts of its own. So the engine reads every TrueType and OpenType file through HarfBuzz alone, which checks every table, offset and count of a file before it uses them. The private class `text::FontFile` opens a file with HarfBuzz for both places that draw fonts: the distance fields of `text::TrueTypeFont`, and the windows that C++ code draws with Dear ImGui, whose font loader `ui::ImGuiFontLoader` measures glyphs and rasterizes them with HarfBuzz. The reader that Dear ImGui ships trusts the bytes of a font, so it stays out of the build.
+A font file is data that anyone can make, and an app may download and launch another app with fonts of its own. So the engine reads every TrueType and OpenType file through HarfBuzz alone, which checks every table, offset and count of a file before it uses them. The private class `text::FontFile` opens a file with HarfBuzz for both places that read fonts: the distance fields of `text::TrueTypeFont`, and the faces of the system that a font family draws what it lacks with.
 
 - A file must hold glyphs, a character map, outlines in a `glyf`, `CFF` or `CFF2` table, and an ascender above its descender. Any other file raises `Font data is not a valid TrueType or OpenType font.` from `assets.font`.
 - A table that a file damages reads as missing. A glyph whose outline lies outside its table, or whose parts are made of the glyph itself, draws nothing, and a character map that counts more entries than it holds maps no character. A glyph that the character map or a substitution names past the glyphs of the file is the glyph of missing characters.
@@ -698,7 +698,7 @@ A `ui.richText` node draws markup in the family of its theme font role. The func
 - Its hints show as tooltips, and its images load through the UI like `ui.image`.
 - Its paragraphs read in the direction of their first strong letter unless the markup sets `[p dir]`. Start and end follow the [direction of the node](../lua-api/ui.md#right-to-left-interfaces), and its text is shaped for the language of the node.
 
-The UI draws the text of every component through the 2D renderer, from a callback of the draw list. The text draws at its place among the ImGui meshes and inside the clip of its window. Labels and buttons draw with `Renderer2D::drawText`, and `richText` nodes with `Renderer2D::drawRichText`.
+The UI draws the text of every component through the 2D renderer, from a callback of the draw list. The text draws at its place in its pane and inside the clip around it. Labels and buttons draw with `Renderer2D::drawText`, and `richText` nodes with `Renderer2D::drawRichText`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -881,4 +881,3 @@ engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().drawText
 - Text has no tab stops, so a tab takes no room, and columns of text belong in a `[table]` or in separate draws.
 - Search compares plain text, without regular expressions.
 - A highlighter reads its rules line by line, so a token never spans two lines unless a region with an `end` holds it.
-- Text that C++ code draws with Dear ImGui goes through Dear ImGui, which neither shapes nor orders it and draws no color glyphs, so its windows show complex scripts unshaped and no color emoji.

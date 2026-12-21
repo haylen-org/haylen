@@ -2979,7 +2979,7 @@ Colors are `'#RRGGBB'` or `'#AARRGGBB'` strings. The accent and the four tones `
 | Role | Dark | Light | Used for |
 | --- | --- | --- | --- |
 | `background` | `#FF101418` | `#FFDDE2EC` | The screen behind the GUIs, which an app paints where no game shows, such as behind a menu, and the corners around a rounded `playArea`. The engine paints nothing with it on its own. |
-| `window` | `#FF1B1E2B` | `#FFF4F5F9` | The background of ImGui windows and the outline of progress text. |
+| `window` | `#FF1B1E2B` | `#FFF4F5F9` | The background of floating windows and the outline of progress text. |
 | `panel` | `#FF232739` | `#FFFFFFFF` | The fill of panels and dialogs. |
 | `raised` | `#FF2C3147` | `#FFFFFFFF` | The fill of cards, buttons, fields and chips. |
 | `tooltip` | `#FF0F111A` | `#FF1B1E2B` | The background of tooltips, messages and the counts of slots. |
@@ -2999,7 +2999,7 @@ Colors are `'#RRGGBB'` or `'#AARRGGBB'` strings. The accent and the four tones `
 | `knob` | `#FFFFFFFF` | `#FFFFFFFF` | The knob of switches. |
 | `text` | `#FFE8EAF2` | `#FF1B1E2B` | The main text. |
 | `textMuted` | `#FFA3A8BF` | `#FF5C6380` | Captions, placeholders, help lines and inactive tabs. |
-| `textDisabled` | `#FF6A7090` | `#FFA3A8BF` | The text of disabled ImGui items. |
+| `textDisabled` | `#FF6A7090` | `#FFA3A8BF` | The text of disabled items. |
 | `onTooltip` | `#FFE8EAF2` | `#FFF4F5F9` | The text of tooltips, messages and the counts of slots. |
 | `accent` | `#FF4C7DFF` | `#FF3A66E0` | The accent fill of primary buttons, checked boxes, slider fills and the selected tab. |
 | `accentHover` | `#FF6690FF` | `#FF4C7DFF` | The hovered accent fill and hovered links. |
