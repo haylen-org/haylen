@@ -369,8 +369,9 @@ TEST_F(NavigationTest, PresentsAScreenThatTakesTheInputOfTheGuisUnderIt) {
     EXPECT_EQ(findLastEvent("click").id, "home");
 }
 
-// The system back pops the innermost stack, then goes to the first tab, then dismisses the presentation, and only then leaves the app, whose listeners of the question hear it only then.
-TEST_F(NavigationTest, GoesBackThroughTheStacksTheTabsAndThePresentations) {
+// The system back goes through the layers from the top: in each presentation it pops the innermost stack, then dismisses a modal presentation or lowers a sheet that is not modal to its lowest detent, and in the app it pops the innermost stack and then goes to the first tab, and only once every layer gave way do the listeners of the question hear it.
+TEST_F(NavigationTest, GoesBackThroughEveryLayerFromTheTop) {
+    usePhone();
     int heard = 0;
     const haylen::core::ScopedConnection listening(getEngine().getEvents().on<haylen::core::Engine::BackRequested>([&heard](const haylen::core::Engine::BackRequested&, haylen::core::EventBus::Event&) { ++heard; }));
     const auto home = make("home");
@@ -382,24 +383,54 @@ TEST_F(NavigationTest, GoesBackThroughTheStacksTheTabsAndThePresentations) {
     }, "search");
     // clang-format on
     tabs->getCurrent()->push(make("artist"));
-    const std::shared_ptr<haylen::ui::Presentation> sheet = getNavigation().present(make("compose"), {});
+
+    const std::string hosting = R"({"kind": "column", "children": [{"kind": "column", "id": "inner", "grow": 1}]})";
+    const auto queue = std::make_shared<test::RecordingScreen>(getUi(), "queue", log, hosting);
+    const std::shared_ptr<haylen::ui::Presentation> beside = getNavigation().present(queue, {.modal = false, .detents = {{.kind = haylen::ui::Presentation::Detent::Kind::Height, .height = 200.0F}, {.kind = haylen::ui::Presentation::Detent::Kind::Large}}, .detent = 1});
+    settle();
+    const std::shared_ptr<haylen::ui::NavigationStack> queueStack = getNavigation().createStack({.gui = queue->getGui(), .node = "inner"}, make("tracks"));
+    queueStack->push(make("track"));
+
+    const auto compose = std::make_shared<test::RecordingScreen>(getUi(), "compose", log, hosting);
+    const std::shared_ptr<haylen::ui::Presentation> sheet = getNavigation().present(compose, {});
+    settle();
+    const std::shared_ptr<haylen::ui::NavigationStack> composeStack = getNavigation().createStack({.gui = compose->getGui(), .node = "inner"}, make("draft"));
+    composeStack->push(make("recipients"));
     settle();
     EXPECT_TRUE(getEngine().isBackCaptured());
     EXPECT_EQ(heard, 0);
 
     key(haylen::input::Key::Escape);
     settle();
+    EXPECT_EQ(composeStack->size(), 1U);
+    EXPECT_FALSE(sheet->isDismissed());
+
+    key(haylen::input::Key::Escape);
+    settle();
     EXPECT_TRUE(sheet->isDismissed());
+    EXPECT_EQ(queueStack->size(), 2U);
+
+    key(haylen::input::Key::Escape);
+    settle();
+    EXPECT_EQ(queueStack->size(), 1U);
+    EXPECT_EQ(beside->getDetent(), 1U);
+
+    key(haylen::input::Key::Escape);
+    settle();
+    EXPECT_EQ(beside->getDetent(), 0U);
+    EXPECT_EQ(tabs->getCurrent()->size(), 2U);
 
     key(haylen::input::Key::Escape);
     settle();
     EXPECT_EQ(tabs->getCurrent()->size(), 1U);
+    EXPECT_EQ(tabs->getSelected(), "search");
 
     key(haylen::input::Key::Escape);
     settle();
     EXPECT_EQ(tabs->getSelected(), "home");
     EXPECT_FALSE(getEngine().isBackCaptured());
     EXPECT_EQ(heard, 1);
+    EXPECT_FALSE(beside->isDismissed());
 }
 
 TEST_F(NavigationTest, KeepsAScreenWhoseBackHookTakesTheBack) {
@@ -796,6 +827,31 @@ TEST_F(NavigationTest, ShowsStillScreensWithoutAllocating) {
     const std::shared_ptr<haylen::ui::Presentation> popover = getNavigation().present(make("info"), {.style = haylen::ui::Presentation::Style::Popover, .anchor = getArea("home")});
     settle();
     EXPECT_EQ(measure(), frameAlone);
+}
+
+// A sheet that glides to another detent moves its screen without allocating, once it glided there before, so dragging or tapping a sheet costs no more than a still frame.
+TEST_F(NavigationTest, GlidesASheetToADetentWithoutAllocating) {
+    usePhone();
+    const std::shared_ptr<haylen::ui::Presentation> sheet = getNavigation().present(make("queue"), {.detents = {{.kind = haylen::ui::Presentation::Detent::Kind::Medium}, {.kind = haylen::ui::Presentation::Detent::Kind::Large}}});
+    settle();
+    sheet->setDetent(1);
+    settle();
+    sheet->setDetent(0);
+    settle();
+
+    std::size_t frameAlone = 0;
+    {
+        const test::AllocationTracker tracker;
+        frames(10);
+        frameAlone = tracker.getTotal();
+    }
+
+    sheet->setDetent(1);
+    const test::AllocationTracker gliding;
+    frames(10);
+    EXPECT_EQ(gliding.getTotal(), frameAlone);
+    settle();
+    EXPECT_EQ(sheet->getDetent(), 1U);
 }
 
 // Screens are tables of classes of `ui.Screen`, whose fields name their GUI and their stack, and the stack, the tabs and the presentation report their changes.
