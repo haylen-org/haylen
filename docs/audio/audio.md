@@ -771,7 +771,7 @@ The rest of the game completes the picture:
 
 C++ code reaches the same audio through these classes:
 
-- The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which the audio plugin owns and `engine.getService<haylen::audio::AudioPlugin>().getMixer()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions` and `Mixer::MusicOptions`. C++ code names a bus by its `Mixer::BusId`, which `Mixer::createBus` returns for a new bus and `Mixer::findBus` returns for a name, and keeps it, while the constants `Mixer::kMaster`, `kMusic`, `kSfx`, `kUi` and `kAmbience` name the buses that every mixer starts with. Names of buses belong to scripts and files, so the Lua API and the settings take names, and `Mixer::getBusName` gives the name of an id. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream.
+- The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which the audio of the app owns and `engine.getService<haylen::audio::Audio>().getMixer()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions` and `Mixer::MusicOptions`. C++ code names a bus by its `Mixer::BusId`, which `Mixer::createBus` returns for a new bus and `Mixer::findBus` returns for a name, and keeps it, while the constants `Mixer::kMaster`, `kMusic`, `kSfx`, `kUi` and `kAmbience` name the buses that every mixer starts with. Names of buses belong to scripts and files, so the Lua API and the settings take names, and `Mixer::getBusName` gives the name of an id. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream.
 - The class `haylen::audio::Sound` of `haylen/audio/Sound.hpp` holds decoded or streamed sound data. The methods `Sound::decode` and `Sound::stream` make it from the `audio::Decoders` of the engine and a `std::shared_ptr<io::PackageReader>` of an encoded file, such as the one `Package::openAssetReader` returns or an `io::MemoryReader` of bytes in memory, and `Sound::fromSamples` makes it from spans of float or 16-bit samples.
 - The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb` and `audio::Limiter`, made with `std::make_shared` and their settings structures.
 - The class `audio::Session` is the audio session of `haylen.json`.
@@ -782,20 +782,67 @@ C++ code reaches the same audio through these classes:
 The engine applies its pause through `Mixer::setProcessPaused`. The method `Mixer::deviceEventReceived` delivers device events on the frame thread, and the audio plugin turns them into the interruptions and events above. The method `Mixer::isOutputAvailable` tells whether the mix reaches an audio device. A mixer made without a device mixes on demand through `render`, which tests and offline tools use. Every mixer takes the `core::JobSystem` whose I/O pool decodes its streamed voices.
 
 ```cpp
+#include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Filter.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/audio/AudioPlugin.hpp"
 
 void muffleMusic(haylen::core::Engine& engine) {
     auto muffle = std::make_shared<haylen::audio::Filter>(haylen::audio::Filter::Kind::Lowpass, haylen::audio::Filter::Settings{.cutoff = 600.0F});
-    haylen::audio::Mixer& mixer = engine.getService<haylen::audio::AudioPlugin>().getMixer();
+    haylen::audio::Mixer& mixer = engine.getService<haylen::audio::Audio>().getMixer();
     mixer.addBusEffect(haylen::audio::Mixer::kMusic, muffle);
     const haylen::audio::Mixer::BusId footsteps = mixer.createBus("footsteps", haylen::audio::Mixer::kSfx);
     mixer.setBusVolume(footsteps, 0.5F);
     mixer.setSpatialization(haylen::audio::Emitter::Space::Plane, {.model = haylen::audio::Spatialization::Model::Inverse, .minDistance = 50.0F});
+}
+```
+
+The class `haylen::audio::Audio` of `haylen/audio/Audio.hpp` is the audio of the app, the service `haylen.audio.Audio` that gives the mixer with `getMixer` and turns the sound in the background off and on with `setBackground`. The built-in `audio::AudioPlugin` provides it. A plugin replaces the whole audio of the app when it provides the service with a mixer of its own and the app chooses it, such as a plugin that mixes through another audio library. Then the sounds, the videos, the sounds of the themes, the Lua API and the statistics all play through the chosen mixer.
+
+```cpp
+#include <memory>
+#include <string_view>
+
+#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/Mixer.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
+
+class StudioAudio final : public haylen::core::Plugin, public haylen::audio::Audio {
+  public:
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("studio-audio");
+        definition.setName("Studio audio");
+        definition.provide(static_cast<haylen::audio::Audio&>(*this));
+    }
+
+    void start(haylen::core::Engine& engine) override {
+        mixer = std::make_unique<haylen::audio::Mixer>(haylen::audio::Mixer::Setup{.sampleRate = 44100}, engine.getJobs());
+    }
+
+    void stop(haylen::core::Engine&) override {
+        mixer.reset();
+    }
+
+    [[nodiscard]] haylen::audio::Mixer& getMixer() override {
+        return *mixer;
+    }
+
+    void setBackground(haylen::core::Engine& engine, bool value) override {
+        engine.setBackgroundAudio(value);
+    }
+
+  private:
+    std::unique_ptr<haylen::audio::Mixer> mixer;
+};
+
+void addStudioAudio(haylen::core::PluginSet& set) {
+    set.add(std::make_unique<StudioAudio>());
+    set.choose(haylen::audio::Audio::kService, "studio-audio");
 }
 ```
 
@@ -805,14 +852,14 @@ A plugin that streams the sound of the app opens a tap when it starts and reads 
 #include <span>
 #include <vector>
 
+#include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Tap.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/audio/AudioPlugin.hpp"
 
 // Opens a tap that holds half a second of the mix, which the thread of the encoder reads.
 std::shared_ptr<haylen::audio::Tap> openStreamTap(haylen::core::Engine& engine) {
-    haylen::audio::Mixer& mixer = engine.getService<haylen::audio::AudioPlugin>().getMixer();
+    haylen::audio::Mixer& mixer = engine.getService<haylen::audio::Audio>().getMixer();
     return mixer.tapMaster(mixer.getSampleRate() / 2);
 }
 

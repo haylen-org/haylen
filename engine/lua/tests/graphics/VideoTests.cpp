@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/assets/Manager.hpp"
-#include "haylen/audio/AudioPlugin.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
@@ -177,7 +177,7 @@ TEST_F(VideoTest, HoldsWithThePauseOfTheGameByItsProcessMode) {
 }
 
 TEST_F(VideoTest, PlaysItsSoundThroughABusOfTheMixer) {
-    haylen::audio::Mixer& mixer = fixture.engine().getService<haylen::audio::AudioPlugin>().getMixer();
+    haylen::audio::Mixer& mixer = fixture.engine().getService<haylen::audio::Audio>().getMixer();
     const std::size_t before = mixer.getVoiceCount();
     loadIntro("{bus = 'music', volume = 0.5}");
     EXPECT_EQ(mixer.getVoiceCount(), before);

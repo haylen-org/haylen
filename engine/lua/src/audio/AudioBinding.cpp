@@ -16,7 +16,7 @@
 #include "audio/BusConverter.hpp"
 #include "audio/EffectBinding.hpp"
 #include "audio/TapBinding.hpp"
-#include "haylen/audio/AudioPlugin.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Decoders.hpp"
 #include "haylen/audio/Spatializer.hpp"
 #include "haylen/core/Engine.hpp"
@@ -34,7 +34,7 @@
 namespace haylen::lua::audio {
 
 haylen::audio::Mixer& AudioBinding::getMixer(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::audio::AudioPlugin>().getMixer();
+    return lua::Runtime::getEngine(L).getService<haylen::audio::Audio>().getMixer();
 }
 
 // The options of a play are read in one pass over the keys the table holds, because sound effects play often.
@@ -684,7 +684,7 @@ int AudioBinding::outputMuted(lua_State* L) {
 
 int AudioBinding::setBackground(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    engine.getService<haylen::audio::AudioPlugin>().setBackground(engine, lua::Stack::read<bool>(L, 1));
+    engine.getService<haylen::audio::Audio>().setBackground(engine, lua::Stack::read<bool>(L, 1));
     return 0;
 }
 

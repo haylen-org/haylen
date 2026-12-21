@@ -17,7 +17,7 @@
 #include <vector>
 
 #include "haylen/assets/Manager.hpp"
-#include "haylen/audio/AudioPlugin.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/core/AppConfig.hpp"
@@ -750,7 +750,7 @@ core::Json WebPage::getFrameStatistics(core::Engine& engine) {
     }
 
     return {
-        {"fps", profiler.getFramesPerSecond()}, {"frameMilliseconds", profiler.getLastFrameMilliseconds()}, {"averageMilliseconds", average}, {"rendering", std::move(rendering)}, {"assets", engine.getAssets().getCachedCount()}, {"voices", engine.getService<haylen::audio::AudioPlugin>().getMixer().getVoiceCount()}, {"scopes", std::move(scopes)},
+        {"fps", profiler.getFramesPerSecond()}, {"frameMilliseconds", profiler.getLastFrameMilliseconds()}, {"averageMilliseconds", average}, {"rendering", std::move(rendering)}, {"assets", engine.getAssets().getCachedCount()}, {"voices", engine.getService<haylen::audio::Audio>().getMixer().getVoiceCount()}, {"scopes", std::move(scopes)},
     };
 }
 

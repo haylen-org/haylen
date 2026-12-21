@@ -8,7 +8,7 @@
 #include "audio/AudioBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "graphics/ExternalTextureBinding.hpp"
-#include "haylen/audio/AudioPlugin.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -47,7 +47,7 @@ void StreamsBinding::pushAudioStream(lua_State* L, const std::string& plugin, co
 // Plays the stream as a voice with `play({bus, volume, pan, fadeIn, x, y, position, velocity, direction, cone, processMode, effects})` and returns the voice id. A new voice of the stream takes it over from the voice that played it before.
 int StreamsBinding::play(lua_State* L) {
     const std::shared_ptr<haylen::platform::AudioStream>& stream = lua::Userdata::checkShared<haylen::platform::AudioStream>(L, 1);
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::audio::AudioPlugin>().getMixer().play(stream, lua::audio::AudioBinding::readPlayOptions(L, 2, kPlayFields)));
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::audio::Audio>().getMixer().play(stream, lua::audio::AudioBinding::readPlayOptions(L, 2, kPlayFields)));
     return 1;
 }
 

@@ -15,7 +15,7 @@
 
 #include "audio/Device.hpp"
 #include "audio/MixerFixture.hpp"
-#include "haylen/audio/AudioPlugin.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/AudioMixClient.hpp"
 #include "haylen/platform/AudioOutputProvider.hpp"
@@ -271,8 +271,8 @@ TEST_F(AudioOutputTest, PlaysInTheBackgroundOnlyForAnAppThatDeclaresIt) {
     accepting = true;
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Night Radio", "identifier": "com.haylen.app.radio", "audio": {"iosSession": "playback"}})"}}, nullptr, {.audioOutput = testOutput});
     EXPECT_TRUE(fixture.device().isBackgroundAudio());
-    ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().getService<haylen::audio::AudioPlugin>().getMixer().isOutputOpening(); }));
-    haylen::audio::Mixer& radio = fixture.engine().getService<haylen::audio::AudioPlugin>().getMixer();
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().getService<haylen::audio::Audio>().getMixer().isOutputOpening(); }));
+    haylen::audio::Mixer& radio = fixture.engine().getService<haylen::audio::Audio>().getMixer();
 
     // In the background the output runs only while a voice plays, so the system may suspend an app whose sound ended, and a voice that starts there brings the output back.
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
@@ -302,8 +302,8 @@ TEST_F(AudioOutputTest, PlaysInTheBackgroundOnlyForAnAppThatDeclaresIt) {
     fixture.device().setBackgroundAudioDeclared(false);
     fixture.restart();
     EXPECT_FALSE(fixture.device().isBackgroundAudio());
-    ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().getService<haylen::audio::AudioPlugin>().getMixer().isOutputOpening(); }));
-    haylen::audio::Mixer& island = fixture.engine().getService<haylen::audio::AudioPlugin>().getMixer();
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().getService<haylen::audio::Audio>().getMixer().isOutputOpening(); }));
+    haylen::audio::Mixer& island = fixture.engine().getService<haylen::audio::Audio>().getMixer();
     island.play(makeTone(toFrames(5.0F)));
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
     fixture.frames(1);
@@ -316,7 +316,7 @@ TEST_F(AudioOutputTest, PublishesTheUnlockOfTheOutput) {
     locked = true;
     test::LuaFixture fixture({}, nullptr, {.audioOutput = testOutput});
     fixture.runLua("audio = require('haylen.audio') unlocked = 0 require('haylen.events').on('audioUnlocked', function() unlocked = unlocked + 1 end)");
-    ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().getService<haylen::audio::AudioPlugin>().getMixer().isOutputOpening(); }));
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().getService<haylen::audio::Audio>().getMixer().isOutputOpening(); }));
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return audio.outputState() .. ' ' .. unlocked"), "locked 0");
     locked = false;

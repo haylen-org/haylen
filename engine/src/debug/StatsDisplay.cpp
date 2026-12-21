@@ -7,7 +7,7 @@
 #include <limits>
 #include <utility>
 
-#include "haylen/audio/AudioPlugin.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -96,7 +96,7 @@ void StatsDisplay::format(core::Engine& engine, const Counters& rendering) {
             std::format_to(out, "Particles 2D {}", countAlive("Particle"));
             break;
         case Item::Audio:
-            std::format_to(out, "Voices {}", engine.getService<haylen::audio::AudioPlugin>().getMixer().getVoiceCount());
+            std::format_to(out, "Voices {}", engine.getService<haylen::audio::Audio>().getMixer().getVoiceCount());
             break;
         }
     }

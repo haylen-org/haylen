@@ -6,7 +6,7 @@
 #include <thread>
 #include <vector>
 
-#include "haylen/audio/AudioPlugin.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -35,7 +35,7 @@ class AppCoverTest : public ::testing::Test {
 TEST_F(AppCoverTest, MakesTheAppInactiveHaltedAndMutedWhileCovered) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
-    haylen::audio::Mixer& mixer = engine.getService<haylen::audio::AudioPlugin>().getMixer();
+    haylen::audio::Mixer& mixer = engine.getService<haylen::audio::Audio>().getMixer();
     haylen::platform::NativeViews& views = fixture.device().getNativeViews();
     std::vector<std::string> log;
     recordStates(engine, log);
@@ -143,7 +143,7 @@ TEST_F(AppCoverTest, KeepsTheAppCoveredThroughTheBackground) {
     EXPECT_FALSE(engine.isAppCovered());
     engine.handleEvent({.type = haylen::platform::Event::Type::Resumed});
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Active);
-    EXPECT_FALSE(engine.getService<haylen::audio::AudioPlugin>().getMixer().isOutputMuted());
+    EXPECT_FALSE(engine.getService<haylen::audio::Audio>().getMixer().isOutputMuted());
     EXPECT_EQ(log, (std::vector<std::string>{"appInactive", "appBackground", "appInactive", "appActive", "appInactive", "appBackground", "appActive"}));
 }
 
@@ -159,7 +159,7 @@ TEST_F(AppCoverTest, CoversAnAppThatRestartsUnderNativeUi) {
     EXPECT_FALSE(fixture.engine().isAppCovered());
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat({tostring(haylen.appCovered()), haylen.appState(), #states}, ' ')"), "true inactive 1");
-    EXPECT_TRUE(fixture.engine().getService<haylen::audio::AudioPlugin>().getMixer().isOutputMuted());
+    EXPECT_TRUE(fixture.engine().getService<haylen::audio::Audio>().getMixer().isOutputMuted());
     views.uncoverApp();
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(haylen.appCovered()) .. ' ' .. haylen.appState()"), "false active");

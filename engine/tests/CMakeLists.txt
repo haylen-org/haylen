@@ -146,6 +146,7 @@ set(HAYLEN_TEST_SOURCES
   audio/AudioEffectTests.cpp
   audio/AudioInterruptionTests.cpp
   audio/AudioPauseTests.cpp
+  audio/AudioReplacementTests.cpp
   audio/AudioStreamTests.cpp
   audio/AudioTapTests.cpp
   audio/DecodersTests.cpp

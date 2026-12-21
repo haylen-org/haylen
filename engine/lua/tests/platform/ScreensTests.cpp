@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/audio/AudioPlugin.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/platform/Bridge.hpp"
@@ -88,7 +88,7 @@ TEST_F(ScreensTest, OpensTheScreenOnceTheCoverHoldsAndAnswersWithItsResult) {
     EXPECT_TRUE(engine.isAppCovered());
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Inactive);
     EXPECT_TRUE(engine.isHalted());
-    EXPECT_TRUE(engine.getService<haylen::audio::AudioPlugin>().getMixer().isOutputMuted());
+    EXPECT_TRUE(engine.getService<haylen::audio::Audio>().getMixer().isOutputMuted());
     ASSERT_EQ(fixture.device().getScreenRequests().size(), 1U);
     const haylen::platform::ScreenRequest& request = fixture.device().getScreenRequests()[0];
     EXPECT_EQ(request.id, id);
@@ -110,7 +110,7 @@ TEST_F(ScreensTest, OpensTheScreenOnceTheCoverHoldsAndAnswersWithItsResult) {
     EXPECT_EQ(answer->value.buffers, (std::vector<std::vector<std::byte>>{{std::byte{7}}}));
     EXPECT_FALSE(engine.isAppCovered());
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Active);
-    EXPECT_FALSE(engine.getService<haylen::audio::AudioPlugin>().getMixer().isOutputMuted());
+    EXPECT_FALSE(engine.getService<haylen::audio::Audio>().getMixer().isOutputMuted());
     EXPECT_FALSE(screens.isShowing());
     EXPECT_EQ(screens.getPendingCount(), 0U);
 

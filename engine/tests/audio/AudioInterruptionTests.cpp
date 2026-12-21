@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
-#include "haylen/audio/AudioPlugin.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/ScopedConnection.hpp"
@@ -64,7 +64,7 @@ TEST_F(AudioInterruptionTest, InterruptionsStopTheOutputUntilTheyEnd) {
 TEST_F(AudioInterruptionTest, TheEngineResumesAudioOnlyWhileTheAppIsActive) {
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
-    Mixer& audio = engine.getService<AudioPlugin>().getMixer();
+    Mixer& audio = engine.getService<Audio>().getMixer();
     listen(engine);
 
     audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionBegan);
@@ -101,7 +101,7 @@ TEST_F(AudioInterruptionTest, TheEngineResumesAudioOnlyWhileTheAppIsActive) {
 TEST_F(AudioInterruptionTest, PlatformInterruptionsTakeTheSamePath) {
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
-    Mixer& audio = engine.getService<AudioPlugin>().getMixer();
+    Mixer& audio = engine.getService<Audio>().getMixer();
     listen(engine);
 
     engine.handleEvent({.type = platform::Event::Type::InterruptionBegan});

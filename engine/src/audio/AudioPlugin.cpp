@@ -27,7 +27,7 @@ AudioPlugin::AudioPlugin(Mixer::Setup platformSetup) : setup(std::move(platformS
 void AudioPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.audio");
     definition.setName("Audio");
-    definition.provide(*this);
+    definition.provide(static_cast<Audio&>(*this));
     definition.provide(decoders);
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&AudioPlugin::advance>(core::Stages::kPlatform);

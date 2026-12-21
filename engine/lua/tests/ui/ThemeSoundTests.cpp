@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "haylen/assets/Manager.hpp"
-#include "haylen/audio/AudioPlugin.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -58,7 +58,7 @@ class ThemeSoundTest : public ::testing::Test, public test::LuaUiFixture {
 
     [[nodiscard]] std::size_t playing(std::string_view bus) {
         std::vector<haylen::audio::Mixer::BusStats> buses;
-        getEngine().getService<haylen::audio::AudioPlugin>().getMixer().readBusStats(buses);
+        getEngine().getService<haylen::audio::Audio>().getMixer().readBusStats(buses);
         for (const haylen::audio::Mixer::BusStats& stats : buses) {
             if (stats.name == bus) {
                 return stats.playing;
