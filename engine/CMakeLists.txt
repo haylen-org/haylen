@@ -153,6 +153,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/nodes/Node2D.cpp
   src/2d/nodes/NodeSerializer.cpp
   src/2d/nodes/NodeTree2D.cpp
+  src/2d/nodes/Nodes2DPlugin.cpp
   src/2d/nodes/Prefab.cpp
   src/2d/particles/Effect.cpp
   src/2d/particles/Emitter.cpp
@@ -869,7 +870,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/gltf/GltfPlugin.cpp
   src/3d/graphics/Graphics3DPlugin.cpp
   src/3d/navigation/Navigation3DPlugin.cpp
-  src/plugins/Nodes2DPlugin.cpp
   src/3d/physics/Physics3DPlugin.cpp
   src/scenes/PluginScene.cpp
   src/scenes/SceneTypesService.cpp

@@ -1,4 +1,4 @@
-#include "haylen/plugins/Nodes2DPlugin.hpp"
+#include "haylen/2d/nodes/Nodes2DPlugin.hpp"
 
 #include <memory>
 
@@ -8,7 +8,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Stages.hpp"
 
-namespace haylen::plugins {
+namespace haylen::nodes2d {
 
 void Nodes2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.nodes2d");
@@ -19,14 +19,14 @@ void Nodes2DPlugin::define(core::PluginDefinition& definition) {
 
 void Nodes2DPlugin::start(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().addType<std::shared_ptr<nodes2d::Prefab>, std::shared_ptr<nodes2d::Prefab>, nodes2d::Prefab>({
+    engine.getAssets().addType<std::shared_ptr<Prefab>, std::shared_ptr<Prefab>, Prefab>({
         .name = "prefab2d",
         .extensions = {".prefab"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) {
-            return std::make_shared<nodes2d::Prefab>(nodes2d::Prefab::parse(core::Json::parse(request.bytes.begin(), request.bytes.end())));
+            return std::make_shared<Prefab>(Prefab::parse(core::Json::parse(request.bytes.begin(), request.bytes.end())));
         },
-        .finalize = [](std::shared_ptr<nodes2d::Prefab> decoded, const assets::Manager::Request&) { return decoded; },
+        .finalize = [](std::shared_ptr<Prefab> decoded, const assets::Manager::Request&) { return decoded; },
     }, getLifetime());
     // clang-format on
 }
@@ -42,11 +42,11 @@ void Nodes2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::Stag
 }
 
 bool Nodes2DPlugin::isMoving() const {
-    return trees.any([](const nodes2d::NodeTree2D& tree) { return tree.hasLiveParticles(); });
+    return trees.any([](const NodeTree2D& tree) { return tree.hasLiveParticles(); });
 }
 
-void Nodes2DPlugin::track(const std::shared_ptr<nodes2d::NodeTree2D>& tree) {
+void Nodes2DPlugin::track(const std::shared_ptr<NodeTree2D>& tree) {
     trees.add(tree);
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::nodes2d

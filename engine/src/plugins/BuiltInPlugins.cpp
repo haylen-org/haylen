@@ -9,6 +9,7 @@
 #include "graphics/GraphicsPlugin.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/nodes/Nodes2DPlugin.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
@@ -26,7 +27,6 @@
 #include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
-#include "haylen/plugins/Nodes2DPlugin.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/text/TextPlugin.hpp"
 #include "haylen/ui/UiPlugin.hpp"
@@ -58,7 +58,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<audio::AudioPlugin>(getAudioSetup(setup)));
     set.addBuiltIn(std::make_unique<graphics::VideoPlugin>());
     set.addBuiltIn(std::make_unique<tiled::TiledPlugin>());
-    set.addBuiltIn(std::make_unique<Nodes2DPlugin>());
+    set.addBuiltIn(std::make_unique<nodes2d::Nodes2DPlugin>());
     set.addBuiltIn(std::make_unique<gltf::GltfPlugin>());
     set.addBuiltIn(std::make_unique<nodes::NodesPlugin>());
     set.addBuiltIn(std::make_unique<animation3d::Animation3DPlugin>());

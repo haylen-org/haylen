@@ -12,6 +12,7 @@
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/2d/nodes/Nodes2DPlugin.hpp"
 #include "haylen/2d/nodes/Prefab.hpp"
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/System.hpp"
@@ -29,7 +30,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Nodes2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "runtime/Owners.hpp"
@@ -283,7 +283,7 @@ int Nodes2DBinding::newTree(lua_State* L) {
         clearData(destroying != nullptr ? destroying : main, raw, node.getKey());
     });
     // clang-format on
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Nodes2DPlugin>().track(tree);
+    lua::Runtime::getEngine(L).getService<haylen::nodes2d::Nodes2DPlugin>().track(tree);
     lua::Userdata::emplace<haylen::nodes2d::NodeTree2D>(L, std::move(tree));
     lua_getfield(L, LUA_REGISTRYINDEX, kTrees);
     lua_pushvalue(L, -2);
