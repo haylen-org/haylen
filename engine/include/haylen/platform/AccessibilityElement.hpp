@@ -82,7 +82,6 @@ struct AccessibilityElement {
 
     // The element as the JSON that the screen readers of Android and the web receive it in, with its role by name, its bounds as `[x, y, width, height]` and its states and actions as the bits of `State` and `Action`.
     [[nodiscard]] core::Json toJson() const;
-
 };
 
 } // namespace haylen::platform
