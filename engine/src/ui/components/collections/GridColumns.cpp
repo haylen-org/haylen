@@ -104,22 +104,22 @@ GridColumns::Column GridColumns::readColumn(const PropertyReader& reader, std::s
     readFlag("editable", column.editable);
 
     if (const auto type = entry.find("type"); type != entry.end()) {
-        const auto found = type->is_string() ? std::ranges::find(kTypes, type->get<std::string>(), &std::pair<std::string_view, Type>::first) : kTypes.end();
-        if (found == kTypes.end()) {
+        const std::optional<Type> found = type->is_string() ? core::EnumNames<Type>::fromName(type->get_ref<const std::string&>()) : std::nullopt;
+        if (!found) {
             reader.fail(name, "has a \"type\" other than \"text\", \"number\", \"check\" or \"choice\"");
         }
 
-        column.type = found->second;
+        column.type = *found;
         column.align = column.type == Type::Number ? Alignment::End : Alignment::Start;
     }
 
     if (const auto align = entry.find("align"); align != entry.end()) {
-        const auto found = align->is_string() ? std::ranges::find(Typography::kAlignments, align->get<std::string>(), &std::pair<std::string_view, Alignment>::first) : Typography::kAlignments.end();
-        if (found == Typography::kAlignments.end()) {
+        const std::optional<Alignment> found = align->is_string() ? core::EnumNames<Alignment>::fromName(align->get_ref<const std::string&>()) : std::nullopt;
+        if (!found || std::ranges::find(Typography::kAlignments, *found) == Typography::kAlignments.end()) {
             reader.fail(name, "has an \"align\" other than \"start\", \"center\" or \"end\"");
         }
 
-        column.align = found->second;
+        column.align = *found;
     }
 
     if (const auto pin = entry.find("pin"); pin != entry.end()) {
@@ -158,14 +158,14 @@ GridColumns::Column GridColumns::readColumn(const PropertyReader& reader, std::s
 core::Json GridColumns::write() const {
     core::Json list = core::Json::array();
     for (const Column& column : columns) {
-        core::Json entry{{"key", column.key}, {"text", PropertyWriter::toJson(column.text)}, {"minWidth", PropertyWriter::toJson(column.minWidth)}, {"align", PropertyWriter::toChoice<Alignment>(column.align, Typography::kAlignments)}, {"resizable", column.resizable}, {"movable", column.movable}, {"pin", column.pinned ? "start" : "none"}, {"filterable", column.filterable}};
+        core::Json entry{{"key", column.key}, {"text", PropertyWriter::toJson(column.text)}, {"minWidth", PropertyWriter::toJson(column.minWidth)}, {"align", PropertyWriter::toChoice(column.align)}, {"resizable", column.resizable}, {"movable", column.movable}, {"pin", column.pinned ? "start" : "none"}, {"filterable", column.filterable}};
         if (column.width) {
             entry["width"] = PropertyWriter::toJson(*column.width);
         }
 
         if (editing) {
             entry["sortable"] = column.sortable;
-            entry["type"] = PropertyWriter::toChoice<Type>(column.type, kTypes);
+            entry["type"] = PropertyWriter::toChoice(column.type);
             entry["editable"] = column.editable;
         }
 
@@ -268,7 +268,7 @@ core::Json GridColumns::buildCell(const Column& column, bool indented) const {
     if (column.type == Type::Check) {
         cell = core::Json{{"kind", "spacer"}, {"part", column.key}};
     } else {
-        cell = core::Json{{"kind", "label"}, {"part", column.key}, {"bind", {{"text", column.key}}}, {"wrap", false}, {"textAlign", PropertyWriter::toChoice<Alignment>(column.align, Typography::kAlignments)}, {"style", {{"padding", {"space.small", "space.medium"}}}}};
+        cell = core::Json{{"kind", "label"}, {"part", column.key}, {"bind", {{"text", column.key}}}, {"wrap", false}, {"textAlign", PropertyWriter::toChoice(column.align)}, {"style", {{"padding", {"space.small", "space.medium"}}}}};
     }
 
     if (indented) {

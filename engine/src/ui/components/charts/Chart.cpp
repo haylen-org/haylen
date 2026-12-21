@@ -70,12 +70,12 @@ void Chart::readSeries(PropertyReader& reader, std::string_view name, Invalidati
         }
 
         if (const auto type = entry.find("type"); type != entry.end()) {
-            const auto found = type->is_string() ? std::ranges::find(kSeriesTypes, type->get<std::string>(), &std::pair<std::string_view, SeriesType>::first) : kSeriesTypes.end();
-            if (found == kSeriesTypes.end()) {
+            const std::optional<SeriesType> named = type->is_string() ? core::EnumNames<SeriesType>::fromName(type->get<std::string>()) : std::nullopt;
+            if (!named) {
                 reader.fail(name, "has a \"type\" other than \"line\" or \"bar\"");
             }
 
-            read.type = found->second;
+            read.type = *named;
         }
 
         const core::Json& values = entry.at("values");
@@ -113,7 +113,7 @@ core::Json Chart::writeSeries(std::string_view) const {
             values.push_back(PropertyWriter::toJson(number));
         }
 
-        core::Json written{{"id", entry.id}, {"type", PropertyWriter::toChoice<SeriesType>(entry.type, kSeriesTypes)}, {"values", std::move(values)}};
+        core::Json written{{"id", entry.id}, {"type", PropertyWriter::toChoice(entry.type)}, {"values", std::move(values)}};
         if (entry.color) {
             written["color"] = entry.color->toHex();
         }

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -34,7 +35,6 @@ class GridColumns final {
         Choice,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Type>, 4> kTypes{{{"text", Type::Text}, {"number", Type::Number}, {"check", Type::Check}, {"choice", Type::Choice}}};
 
     struct Column {
         std::string key;
@@ -143,3 +143,11 @@ class GridColumns final {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::GridColumns::Type> : EnumTable<haylen::ui::GridColumns::Type> {
+    static constexpr std::array<Entry, 4> kNames{{{"text", Value::Text}, {"number", Value::Number}, {"check", Value::Check}, {"choice", Value::Choice}}};
+};
+
+} // namespace haylen::core

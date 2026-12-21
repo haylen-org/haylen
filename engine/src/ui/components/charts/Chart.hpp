@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
@@ -31,7 +32,6 @@ class Chart final : public Component {
         Bar,
     };
 
-    static constexpr std::array<std::pair<std::string_view, SeriesType>, 2> kSeriesTypes{{{"line", SeriesType::Line}, {"bar", SeriesType::Bar}}};
     static constexpr std::size_t kMaxSeries = 16;
     static constexpr std::size_t kMaxValues = 10000;
 
@@ -86,3 +86,11 @@ class Chart final : public Component {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Chart::SeriesType> : EnumTable<haylen::ui::Chart::SeriesType> {
+    static constexpr std::array<Entry, 2> kNames{{{"line", Value::Line}, {"bar", Value::Bar}}};
+};
+
+} // namespace haylen::core
