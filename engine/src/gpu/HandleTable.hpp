@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/gpu/ContractError.hpp"
+#include "gpu/ObjectRules.hpp"
 
 namespace haylen::gpu {
 
@@ -64,14 +64,13 @@ template <typename Record> class HandleTable final {
         return const_cast<HandleTable*>(this)->find(id);
     }
 
-    // The record of the id, which throws `std::logic_error` when the id names no live object.
+    // The record of the id, which throws `ContractError` of the rule `MissingObject` when the id names no live object.
     [[nodiscard]] Record& get(std::uint64_t id) {
-        Record* record = find(id);
-        if (record == nullptr) {
-            throw ContractError(ContractError::Rule::MissingObject);
-        }
+        return ObjectRules::require(find(id));
+    }
 
-        return *record;
+    [[nodiscard]] const Record& get(std::uint64_t id) const {
+        return ObjectRules::require(find(id));
     }
 
     // Takes the record out of its slot, or nothing when the id names no live object, without allocating, so the destroys of a device never fail.

@@ -17,6 +17,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
+#include "gpu/ObjectRules.hpp"
 #include "gpu/vulkan/Context.hpp"
 #include "gpu/vulkan/Conversions.hpp"
 #include "gpu/vulkan/ImageLayouts.hpp"
@@ -1406,21 +1407,19 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         return {};
     }
 
-    ProgramRecord* program = programs.find(desc.program.id);
-    if (program == nullptr || program->destroyed) {
-        throw ContractError(ContractError::Rule::MissingObject);
-    }
-
-    PipelineRecord record{.program = desc.program.id, .layout = program->layout, .description = PipelineRules::check(desc, program->slots, capabilities), .generation = swapchainTarget.generation};
+    // A program that its destroy keeps for the pipelines made from it takes no new pipeline.
+    ProgramRecord* found = programs.find(desc.program.id);
+    ProgramRecord& program = ObjectRules::require(found != nullptr && !found->destroyed ? found : nullptr);
+    PipelineRecord record{.program = desc.program.id, .layout = program.layout, .description = PipelineRules::check(desc, program.slots, capabilities), .generation = swapchainTarget.generation};
     if (desc.swapchain) {
         record.stored = storePipeline(desc);
     }
 
     Retired::Queue::Hold room = releases.hold();
-    record.pipeline = buildPipeline(desc, *program);
+    record.pipeline = buildPipeline(desc, program);
     try {
         const std::uint64_t id = pipelines.add(std::move(record));
-        ++program->pipelines;
+        ++program.pipelines;
         room.keep();
         return {id};
     } catch (...) {
@@ -2216,11 +2215,7 @@ void Device::applyPipeline(Pipeline pipeline) {
     }
 
     rules.requirePass();
-    PipelineRecord* record = pipelines.find(pipeline.id);
-    if (record == nullptr) {
-        throw ContractError(ContractError::Rule::MissingObject);
-    }
-
+    PipelineRecord* record = &pipelines.get(pipeline.id);
     rules.applyPipeline(pipeline, record->description);
     if (pass.skipped) {
         return;
@@ -2483,33 +2478,21 @@ void Device::bindResources() {
         descriptorWrites.clear();
         for (std::size_t index = 0; index < program.storageBuffers.size(); ++index) {
             const StorageBinding& storage = program.storageBuffers[index];
-            const BufferRecord* buffer = buffers.find(key.buffers[static_cast<std::size_t>(storage.slot)]);
-            if (buffer == nullptr) {
-                throw ContractError(ContractError::Rule::Bindings);
-            }
-
-            descriptorBuffers[index] = {.buffer = buffer->buffer, .offset = 0, .range = VK_WHOLE_SIZE};
+            const BufferRecord& buffer = ObjectRules::requireBound(buffers.find(key.buffers[static_cast<std::size_t>(storage.slot)]));
+            descriptorBuffers[index] = {.buffer = buffer.buffer, .offset = 0, .range = VK_WHOLE_SIZE};
             descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = static_cast<std::uint32_t>(storage.binding), .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .pImageInfo = nullptr, .pBufferInfo = &descriptorBuffers[index], .pTexelBufferView = nullptr});
         }
 
         std::size_t next = 0;
         for (const SlotBinding& texture : program.textures) {
-            const ImageRecord* image = images.find(key.images[static_cast<std::size_t>(texture.slot)]);
-            if (image == nullptr || image->sampleView == VK_NULL_HANDLE) {
-                throw ContractError(ContractError::Rule::Bindings);
-            }
-
-            descriptorImages[next] = {.sampler = VK_NULL_HANDLE, .imageView = image->sampleView, .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            const ImageRecord& image = ObjectRules::requireBound(images.find(key.images[static_cast<std::size_t>(texture.slot)]));
+            descriptorImages[next] = {.sampler = VK_NULL_HANDLE, .imageView = image.sampleView, .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
             descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = texture.binding, .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .pImageInfo = &descriptorImages[next++], .pBufferInfo = nullptr, .pTexelBufferView = nullptr});
         }
 
         for (const SlotBinding& sampler : program.samplers) {
-            const SamplerRecord* record = samplers.find(key.samplers[static_cast<std::size_t>(sampler.slot)]);
-            if (record == nullptr) {
-                throw ContractError(ContractError::Rule::Bindings);
-            }
-
-            descriptorImages[next] = {.sampler = record->sampler, .imageView = VK_NULL_HANDLE, .imageLayout = VK_IMAGE_LAYOUT_UNDEFINED};
+            const SamplerRecord& record = ObjectRules::requireBound(samplers.find(key.samplers[static_cast<std::size_t>(sampler.slot)]));
+            descriptorImages[next] = {.sampler = record.sampler, .imageView = VK_NULL_HANDLE, .imageLayout = VK_IMAGE_LAYOUT_UNDEFINED};
             descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = sampler.binding, .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER, .pImageInfo = &descriptorImages[next++], .pBufferInfo = nullptr, .pTexelBufferView = nullptr});
         }
 

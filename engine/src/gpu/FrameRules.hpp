@@ -9,6 +9,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/ImageRules.hpp"
+#include "gpu/ObjectRules.hpp"
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/SamplerRules.hpp"
@@ -35,8 +36,8 @@ class FrameRules final {
                 throw ContractError(ContractError::Rule::Surface);
             }
 
-            extent = PassRules::check(desc, capabilities, [&findImage](Device::Image image) -> const ImageRules::Description& { return require(findImage(image)); });
-            describeOffscreenPass(desc, extent, opened, [&findImage](Device::Image image) -> const ImageRules::Description& { return require(findImage(image)); });
+            extent = PassRules::check(desc, capabilities, [&findImage](Device::Image image) -> const ImageRules::Description& { return ObjectRules::require(findImage(image)); });
+            describeOffscreenPass(desc, extent, opened, [&findImage](Device::Image image) -> const ImageRules::Description& { return ObjectRules::require(findImage(image)); });
         }
 
         open(opened, desc.colors.empty() && !desc.depthStencil, desc.surface);
@@ -73,14 +74,14 @@ class FrameRules final {
     template <typename BindBuffer, typename FindImage, typename FindSampler> void applyBindings(const Device::Bindings& bindings, const Device::Capabilities& capabilities, const BindBuffer& bindBuffer, const FindImage& findImage, const FindSampler& findSampler) {
         const PipelineRules::Description& applied = requirePipeline();
         for (std::size_t index = 0; index < applied.bufferCount; ++index) {
-            const BufferRules::Description& buffer = require(bindBuffer(bindings.vertexBuffers[index]));
+            const BufferRules::Description& buffer = ObjectRules::require(bindBuffer(bindings.vertexBuffers[index]));
             BufferRules::checkVertex(buffer);
             checkVertexOffset(bindings.vertexOffsets[index], buffer.size);
             vertexBytes[index] = buffer.size - static_cast<std::size_t>(bindings.vertexOffsets[index]);
         }
 
         if (applied.indexType != Device::IndexType::None) {
-            const BufferRules::Description& buffer = require(bindBuffer(bindings.indexBuffer));
+            const BufferRules::Description& buffer = ObjectRules::require(bindBuffer(bindings.indexBuffer));
             BufferRules::checkIndex(buffer);
             checkIndexOffset(bindings.indexOffset);
             indexBytes = buffer.size;
@@ -94,24 +95,24 @@ class FrameRules final {
                 continue;
             }
 
-            bindUniformBuffer(slot, require(bindBuffer(range.buffer)), range.offset);
+            bindUniformBuffer(slot, ObjectRules::require(bindBuffer(range.buffer)), range.offset);
         }
 
         for (std::size_t slot = 0; slot < Device::kMaxStorageBuffers; ++slot) {
             if ((applied.program.storageBuffers & (1U << slot)) != 0) {
-                BufferRules::checkStorage(requireBound(bindBuffer(bindings.storageBuffers[slot])), applied.program.storageMinimums[slot]);
+                BufferRules::checkStorage(ObjectRules::requireBound(bindBuffer(bindings.storageBuffers[slot])), applied.program.storageMinimums[slot]);
             }
         }
 
         for (std::size_t index = 0; index < applied.program.textureCount; ++index) {
             const ProgramSlots::Texture& slot = applied.program.textures[index];
             const Device::Image image = bindings.textures[slot.slot];
-            checkTexture(image, require(findImage(image)), slot, capabilities);
+            checkTexture(image, ObjectRules::require(findImage(image)), slot, capabilities);
         }
 
         for (std::size_t index = 0; index < applied.program.samplerCount; ++index) {
             const ProgramSlots::Sampler& slot = applied.program.samplers[index];
-            SamplerRules::checkBound(requireBound(findSampler(bindings.samplers[slot.slot])), slot.type);
+            SamplerRules::checkBound(ObjectRules::requireBound(findSampler(bindings.samplers[slot.slot])), slot.type);
         }
 
         bindingsApplied = true;
@@ -166,22 +167,6 @@ class FrameRules final {
         std::size_t drawnCount = 0;
         std::size_t debugGroups = 0;
     };
-
-    template <typename Description> [[nodiscard]] static const Description& require(const Description* description) {
-        if (description == nullptr) {
-            throw ContractError(ContractError::Rule::MissingObject);
-        }
-
-        return *description;
-    }
-
-    template <typename Description> [[nodiscard]] static const Description& requireBound(const Description* description) {
-        if (description == nullptr) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-
-        return *description;
-    }
 
     template <typename FindImage> static void describeOffscreenPass(const Device::PassDesc& desc, const PassRules::Extent& extent, OpenPass& opened, const FindImage& findImage) {
         for (const Device::ColorAttachment& color : desc.colors) {

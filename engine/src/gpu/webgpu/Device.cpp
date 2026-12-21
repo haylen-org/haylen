@@ -9,6 +9,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
+#include "gpu/ObjectRules.hpp"
 #include "gpu/webgpu/Conversions.hpp"
 #include "gpu/webgpu/Staging.hpp"
 #include "haylen/gpu/ContractError.hpp"
@@ -1195,40 +1196,28 @@ template <typename Matches> void Device::releaseBlockGroups(Matches&& matches) n
 WGPUBindGroup Device::makeImageGroup(const ProgramRecord& program, const BindGroupCache::Key& key) {
     std::vector<WGPUBindGroupEntry> entries;
     for (const StorageBinding& storage : program.storageBuffers) {
-        const BufferRecord* record = buffers.find(key.buffers[static_cast<std::size_t>(storage.slot)]);
-        if (record == nullptr) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-
+        const BufferRecord& record = ObjectRules::requireBound(buffers.find(key.buffers[static_cast<std::size_t>(storage.slot)]));
         WGPUBindGroupEntry entry = WGPU_BIND_GROUP_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(storage.binding);
-        entry.buffer = record->buffer;
+        entry.buffer = record.buffer;
         entry.offset = 0;
         entry.size = WGPU_WHOLE_SIZE;
         entries.push_back(entry);
     }
 
     for (const TextureBinding& texture : program.textures) {
-        const ImageRecord* image = images.find(key.images[static_cast<std::size_t>(texture.slot)]);
-        if (image == nullptr) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-
+        const ImageRecord& image = ObjectRules::requireBound(images.find(key.images[static_cast<std::size_t>(texture.slot)]));
         WGPUBindGroupEntry entry = WGPU_BIND_GROUP_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(texture.binding);
-        entry.textureView = image->sampled;
+        entry.textureView = image.sampled;
         entries.push_back(entry);
     }
 
     for (const SamplerBinding& sampler : program.samplers) {
-        const SamplerRecord* record = samplers.find(key.samplers[static_cast<std::size_t>(sampler.slot)]);
-        if (record == nullptr) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-
+        const SamplerRecord& record = ObjectRules::requireBound(samplers.find(key.samplers[static_cast<std::size_t>(sampler.slot)]));
         WGPUBindGroupEntry entry = WGPU_BIND_GROUP_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(sampler.binding);
-        entry.sampler = record->sampler;
+        entry.sampler = record.sampler;
         entries.push_back(entry);
     }
 

@@ -7,6 +7,7 @@
 
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
+#include "gpu/ObjectRules.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/SamplerRules.hpp"
@@ -235,12 +236,7 @@ NullDevice::BufferState& NullDevice::getBuffer(Buffer buffer) {
 }
 
 const NullDevice::BufferState& NullDevice::getBuffer(Buffer buffer) const {
-    const BufferState* state = buffers.find(buffer.id);
-    if (state == nullptr) {
-        throw ContractError(ContractError::Rule::MissingObject);
-    }
-
-    return *state;
+    return buffers.get(buffer.id);
 }
 
 const ImageRules::Description* NullDevice::findImage(Image image) const noexcept {
@@ -249,12 +245,7 @@ const ImageRules::Description* NullDevice::findImage(Image image) const noexcept
 }
 
 const ImageRules::Description& NullDevice::getImage(Image image) const {
-    const ImageRules::Description* description = findImage(image);
-    if (description == nullptr) {
-        throw ContractError(ContractError::Rule::MissingObject);
-    }
-
-    return *description;
+    return ObjectRules::require(findImage(image));
 }
 
 void NullDevice::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {

@@ -264,21 +264,11 @@ class NullDevice final : public Device {
     }
 
     [[nodiscard]] const ProgramRecord& getProgramRecord(Program program) const {
-        const ProgramRecord* record = programs.find(program.id);
-        if (record == nullptr) {
-            throw ContractError(ContractError::Rule::MissingObject);
-        }
-
-        return *record;
+        return programs.get(program.id);
     }
 
     [[nodiscard]] const SamplerDesc& getSamplerDesc(Sampler sampler) const {
-        const SamplerState* state = samplers.find(sampler.id);
-        if (state == nullptr) {
-            throw ContractError(ContractError::Rule::MissingObject);
-        }
-
-        return state->desc;
+        return samplers.get(sampler.id).desc;
     }
 
     // Loses the device, as a reset of the GPU or a driver that fails does, so `isLost` answers `true` from then on.

@@ -452,30 +452,15 @@ std::unique_ptr<Swapchain>& Device::Native::requireAddedSurface(int surface) {
 }
 
 Device::Native::BufferEntry& Device::Native::requireBuffer(Buffer buffer) {
-    BufferEntry* entry = buffers.find(buffer.id);
-    if (entry == nullptr) {
-        throw ContractError(ContractError::Rule::MissingObject);
-    }
-
-    return *entry;
+    return buffers.get(buffer.id);
 }
 
 Device::Native::ImageEntry& Device::Native::requireImage(Image image) {
-    ImageEntry* entry = images.find(image.id);
-    if (entry == nullptr) {
-        throw ContractError(ContractError::Rule::MissingObject);
-    }
-
-    return *entry;
+    return images.get(image.id);
 }
 
 Device::Native::ProgramEntry& Device::Native::requireProgram(Program program) {
-    ProgramEntry* entry = programs.find(program.id);
-    if (entry == nullptr) {
-        throw ContractError(ContractError::Rule::MissingObject);
-    }
-
-    return *entry;
+    return programs.get(program.id);
 }
 
 // Objects made with contents copy them through a command buffer of their own, which retains what it reads and runs before the frame that uses them.
@@ -1436,21 +1421,17 @@ void Device::applyPipeline(Pipeline pipeline) {
     }
 
     native->rules.requirePass();
-    const Native::PipelineEntry* entry = native->pipelines.find(pipeline.id);
-    if (entry == nullptr) {
-        throw ContractError(ContractError::Rule::MissingObject);
-    }
-
-    native->rules.applyPipeline(pipeline, entry->description);
-    native->applied = {.program = entry->program, .primitive = entry->primitive, .indexType = entry->indexType, .indexSize = entry->indexSize, .buffers = entry->buffers};
+    const Native::PipelineEntry& entry = native->pipelines.get(pipeline.id);
+    native->rules.applyPipeline(pipeline, entry.description);
+    native->applied = {.program = entry.program, .primitive = entry.primitive, .indexType = entry.indexType, .indexSize = entry.indexSize, .buffers = entry.buffers};
     native->bindingsApplied = false;
     if (native->encoder.get() == nil) {
         return;
     }
 
-    native->encoder.setPipeline(entry->state);
-    native->encoder.setDepthStencil(entry->depthStencil);
-    native->encoder.setRasterizer(entry->cull, entry->winding, entry->depthBias, entry->depthBiasSlope);
+    native->encoder.setPipeline(entry.state);
+    native->encoder.setDepthStencil(entry.depthStencil);
+    native->encoder.setRasterizer(entry.cull, entry.winding, entry.depthBias, entry.depthBiasSlope);
 }
 
 // Bindings equal to the ones the pass applied last with the same pipeline change nothing, and the others reach Metal only where they differ from what the encoder holds.
