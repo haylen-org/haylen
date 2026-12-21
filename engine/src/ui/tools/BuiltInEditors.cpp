@@ -48,7 +48,7 @@ void BuiltInEditors::addKinds(PropertyEditors& editors) {
             fields.push_back(makeNumberField(kAxes[axis], kNumberDecimals));
         }
 
-        editors.add({.type = std::string(core::Variant::kindName(kind)), .property = {}}, {.cell = makeRow(std::move(fields)), .show = &showVector, .read = &readVector, .accepts = &acceptsVector}, {});
+        editors.add({.type = std::string(core::EnumNames<core::Variant::Kind>::name(kind)), .property = {}}, {.cell = makeRow(std::move(fields)), .show = &showVector, .read = &readVector, .accepts = &acceptsVector}, {});
     }
 
     editors.add({.type = std::string(PropertyEditors::kText), .property = {}}, {.cell = makeTextField("value", ""), .show = &showText, .read = &readText, .accepts = {}}, {});
@@ -306,7 +306,7 @@ core::Variant BuiltInEditors::readColor(const Field&, const core::Variant&, std:
 }
 
 bool BuiltInEditors::acceptsVector(const Field& field, const core::Variant& value) {
-    return core::Variant::kindName(value.getKind()) == field.type;
+    return core::EnumNames<core::Variant::Kind>::name(value.getKind()) == field.type;
 }
 
 void BuiltInEditors::showVector(const Field&, const core::Variant& value, core::Json& fields) {
