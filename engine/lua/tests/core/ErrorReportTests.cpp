@@ -167,7 +167,7 @@ app:ws('/fault', {message = function(conn, data)
 end})
 local server = app:listen({host = '127.0.0.1', port = 0})
 client = net.connectWebSocket(string.format('ws://127.0.0.1:%d/fault', server.port))
-client:on('open', function() client:send('Hello.') end)
+client:on('connected', function() client:send('Hello.') end)
 )", "The WebSocket callback failed.", 5},
     FailingCode{"streamCallback", R"(local async = require('async')
 local http = require('http')

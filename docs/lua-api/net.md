@@ -57,7 +57,7 @@ Encodes a Lua value as MessagePack, a compact binary form of JSON values, and re
 local net = require('haylen.net')
 
 local socket = net.connectWebSocket('wss://game.example.com/state')
-socket:on('open', function()
+socket:on('connected', function()
     socket:sendBinary(net.encodeMessagePack({tick = 812, players = {{id = 1, x = 40.5}}}))
 end)
 ```
@@ -131,7 +131,7 @@ A `WebSocket`, named `haylen.WebSocket` in messages, is the socket that [`net.co
 
 Calls `listener` every time the socket reports `event`, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. Its method `disconnect()` stops the listener, and its property `connected` is `true` until then. The [events](#events) section lists each event with the arguments of its listener.
 
-The table `options` may hold an `owner`, a table or a userdata such as a scene, and the listener ends with it, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. Without an `owner`, a listener that a module adds at its top level in development belongs to that module, so a [reload](hot-reload.md) of the module ends it. An unknown option raises `Unknown option "<name>".`, and an unknown event raises `The WebSocket has no event "<event>". Its events are "open", "message", "pong", "disconnect", "reconnecting", "close" and "error".`. An error raised inside a listener stops the app and shows the error screen with the message and its stack trace.
+The table `options` may hold an `owner`, a table or a userdata such as a scene, and the listener ends with it, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. Without an `owner`, a listener that a module adds at its top level in development belongs to that module, so a [reload](hot-reload.md) of the module ends it. An unknown option raises `Unknown option "<name>".`, and an unknown event raises `The WebSocket has no event "<event>". Its events are "connected", "message", "pong", "disconnected", "reconnecting", "closed" and "error".`. An error raised inside a listener stops the app and shows the error screen with the message and its stack trace.
 
 ```lua
 local net = require('haylen.net')
@@ -154,13 +154,13 @@ end
 
 ### socket:send(text)
 
-Sends `text` as a text message. The text should be valid UTF-8, which browsers require. Sending while the socket is not open raises `The WebSocket to "<url>" is not open.`, so send from the `open` event on.
+Sends `text` as a text message. The text should be valid UTF-8, which browsers require. Sending while the socket is not open raises `The WebSocket to "<url>" is not open.`, so send from the `connected` event on.
 
 ```lua
 local net = require('haylen.net')
 
 local socket = net.connectWebSocket('wss://game.example.com/match')
-socket:on('open', function()
+socket:on('connected', function()
     socket:send('{"type": "ready"}')
 end)
 ```
@@ -173,7 +173,7 @@ Sends the Lua string `bytes` as a binary message, byte for byte. Sending while t
 local net = require('haylen.net')
 
 local socket = net.connectWebSocket('wss://game.example.com/state')
-socket:on('open', function()
+socket:on('connected', function()
     socket:sendBinary(string.pack('<I2ff', 7, 120.5, 48.25))
 end)
 ```
@@ -191,7 +191,7 @@ local timer = require('haylen.timer')
 -- Pings every 5 seconds and gives up on a connection that left three pings in a row unanswered.
 local socket = net.connectWebSocket('wss://game.example.com/match')
 local unanswered = 0
-socket:on('open', function()
+socket:on('connected', function()
     timer.every(5, function()
         if unanswered == 3 then
             socket:close(4000, 'No answer.')
@@ -208,7 +208,7 @@ end)
 
 ### socket:close(code, reason)
 
-Starts the closing handshake with `code`, `1000` by default, and `reason`, an empty string by default. The state becomes `'closing'` at once, and the `close` event reports the end. Calling it on a socket that is already closing or closed does nothing. A call during the wait of a reconnecting socket ends the socket at once with the code it gives.
+Starts the closing handshake with `code`, `1000` by default, and `reason`, an empty string by default. The state becomes `'closing'` at once, and the `closed` event reports the end. Calling it on a socket that is already closing or closed does nothing. A call during the wait of a reconnecting socket ends the socket at once with the code it gives.
 
 The code must be `1000` or between `3000` and `4999`, or it raises `A WebSocket closes with code 1000 or a code between 3000 and 4999.`. A code beyond the 32-bit integers raises `bad argument #1 to 'close' (integer out of range)`, and a reason longer than 123 bytes raises `A WebSocket close reason fits in 123 bytes.`.
 
@@ -221,7 +221,7 @@ socket:on('message', function(data, binary)
         socket:close(4000, 'Finished.')
     end
 end)
-socket:on('close', function(code, reason)
+socket:on('closed', function(code, reason)
     print('Left the match with code ' .. code .. '.')
 end)
 ```
@@ -302,7 +302,7 @@ Read-only string with the subprotocol that the server picked from `protocols`. I
 local net = require('haylen.net')
 
 local socket = net.connectWebSocket('wss://game.example.com/match', {protocols = {'match.v2', 'match.v1'}})
-socket:on('open', function()
+socket:on('connected', function()
     if socket.protocol == 'match.v1' then
         print('The server is an older one.')
     end
@@ -318,12 +318,12 @@ The property `socket.state` is one of these names.
 | `'connecting'` | The socket is connecting. It starts in this state, and a reconnecting socket returns to it for every attempt. |
 | `'open'` | The connection is up, and `send` works. |
 | `'reconnecting'` | The connection dropped or an attempt failed, and the socket waits for its next attempt. |
-| `'closing'` | The method `close` was called, and the closing handshake runs. A socket closed while it connects stays in this state until its `close` event and never reports `open`, as in browsers. |
-| `'closed'` | The connection is over. The `close` event reports it, and the `disconnect` listeners of a socket that does not reconnect already see this state. |
+| `'closing'` | The method `close` was called, and the closing handshake runs. A socket closed while it connects stays in this state until its `closed` event and never reports `connected`, as in browsers. |
+| `'closed'` | The connection is over. The `closed` event reports it, and the `disconnected` listeners of a socket that does not reconnect already see this state. |
 
 ### Close codes
 
-The `close` and `disconnect` events report the code of the closing handshake.
+The `closed` and `disconnected` events report the code of the closing handshake.
 
 | Code | Meaning |
 | --- | --- |
@@ -348,18 +348,18 @@ A socket opened with the option `reconnect` connects again on its own when the c
 | `jitter` | number | `0.5` | A fraction from `0` to `1` that shortens each wait at random. |
 | `maxAttempts` | integer | `0` | Failed attempts in a row before the socket closes, where `0` never gives up. |
 
-While it reconnects, the socket keeps its listeners. Each lost connection reports `disconnect`, each planned attempt reports `reconnecting` with the attempt number and the wait, and each connection that opens reports `open` again. Sending while the socket is not open raises an error, so an app keeps what it wants to send until the next `open`.
+While it reconnects, the socket keeps its listeners. Each lost connection reports `disconnected`, each planned attempt reports `reconnecting` with the attempt number and the wait, and each connection that opens reports `connected` again. Sending while the socket is not open raises an error, so an app keeps what it wants to send until the next `open`.
 
 ```lua
 local net = require('haylen.net')
 
 local socket = net.connectWebSocket('wss://game.example.com/lobby', {reconnect = {initialDelay = 1, maxDelay = 20, maxAttempts = 10}})
 
-socket:on('open', function()
+socket:on('connected', function()
     socket:send('{"type": "hello"}')
 end)
 
-socket:on('disconnect', function(code, reason)
+socket:on('disconnected', function(code, reason)
     print('Connection lost with code ' .. code .. '.')
 end)
 
@@ -367,7 +367,7 @@ socket:on('reconnecting', function(attempt, delay)
     print(string.format('Attempt %d in %.1f seconds.', attempt, delay))
 end)
 
-socket:on('close', function(code)
+socket:on('closed', function(code)
     print('Gave up with code ' .. code .. '.')
 end)
 ```
@@ -378,13 +378,13 @@ The method [`socket:on`](#socketonevent-listener-options) listens to these event
 
 | Event | Listener arguments | Meaning |
 | --- | --- | --- |
-| `'open'` | none | The connection is up, the first time or after reconnecting. The property `socket.protocol` holds the subprotocol that the server picked. |
+| `'connected'` | none | The connection is up, the first time or after reconnecting. The property `socket.protocol` holds the subprotocol that the server picked. |
 | `'message'` | `data` (string), `binary` (boolean) | A whole message arrived. A text message arrives as a UTF-8 string with `binary` set to `false`, and a binary message arrives as a string of raw bytes with `binary` set to `true`. |
 | `'pong'` | `payload` (string) | A pong frame arrived: the answer of the server to [`socket:ping`](#socketpingpayload), or one that it sent to keep the connection alive. Browsers never report pongs to the page, so the browser build never fires it. |
-| `'error'` | `message` (string) | The connection failed, with a message that [errors](#errors) lists. A `close` event follows, with code `1006` on native builds, unless the socket reconnects. |
-| `'disconnect'` | `code` (integer), `reason` (string) | An open connection ended, before the socket reconnects or closes. The property `socket.state` already reads `'reconnecting'` or `'closed'`, so sending from the listener raises an error, and `close()` there ends a reconnecting socket instead of its next attempt. |
+| `'error'` | `message` (string) | The connection failed, with a message that [errors](#errors) lists. A `closed` event follows, with code `1006` on native builds, unless the socket reconnects. |
+| `'disconnected'` | `code` (integer), `reason` (string) | An open connection ended, before the socket reconnects or closes. The property `socket.state` already reads `'reconnecting'` or `'closed'`, so sending from the listener raises an error, and `close()` there ends a reconnecting socket instead of its next attempt. |
 | `'reconnecting'` | `attempt` (integer), `delay` (number) | The socket planned its next attempt, counted from `1`, after a wait of `delay` seconds. |
-| `'close'` | `code` (integer), `reason` (string) | The socket is done: the app closed it, reconnection is off or it gave up. It is the last event of the socket. |
+| `'closed'` | `code` (integer), `reason` (string) | The socket is done: the app closed it, reconnection is off or it gave up. It is the last event of the socket. |
 
 The event bus of [`haylen.events`](events.md#engine-events) hears the same moments of every socket as `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting`.
 
@@ -544,7 +544,7 @@ These messages are raised by the functions and methods.
 | `WebSocket reconnection needs finite delays from zero up with the maximum at least the initial one, a finite multiplier of at least 1, a jitter between 0 and 1 and a maximum of attempts of at least 0.` | A key of `reconnect` is out of its range or is not a finite number. |
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` of `net.connectWebSocket` is another type. |
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |
-| `The WebSocket has no event "<event>". Its events are "open", "message", "pong", "disconnect", "reconnecting", "close" and "error".` | The method `socket:on` names another event. |
+| `The WebSocket has no event "<event>". Its events are "connected", "message", "pong", "disconnected", "reconnecting", "closed" and "error".` | The method `socket:on` names another event. |
 | `The WebSocket to "<url>" is not open.` | The methods `send`, `sendBinary` or `ping` ran while the socket was not open. |
 | `A WebSocket ping carries at most 125 bytes.` | The payload of `socket:ping` is longer. |
 | `The WebSockets of this platform cannot send ping frames.` | The method `socket:ping` ran in the browser build, or on a port whose WebSockets the platform carries. |

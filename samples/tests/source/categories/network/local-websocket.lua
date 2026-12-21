@@ -25,8 +25,8 @@ print(socket.bufferedAmount)]]},
 local socket = net.connectWebSocket(url, {
     reconnect = {initialDelay = 0.1, maxDelay = 0.1, maxAttempts = 3},
 })
-socket:on('disconnect', function(code) print(code) end)
-socket:on('open', function() print(socket.attempt) end)]]},
+socket:on('disconnected', function(code) print(code) end)
+socket:on('connected', function() print(socket.attempt) end)]]},
     {'Failures and owners', [[
 net.connectWebSocket(silentUrl, {connectTimeout = 0.5})
 net.connectWebSocket('ws://127.0.0.1:1/')
@@ -47,7 +47,7 @@ end
 function LocalWebSocket:open(url, options)
     local opened = net.connectWebSocket(url, options)
     local inbox = {}
-    for _, event in ipairs({'open', 'message', 'disconnect', 'reconnecting', 'close', 'error'}) do
+    for _, event in ipairs({'connected', 'message', 'disconnected', 'reconnecting', 'closed', 'error'}) do
         opened:on(event, function(...)
             inbox[#inbox + 1] = {event = event, ...}
             if inbox.wake then
@@ -95,7 +95,7 @@ end
 
 -- Waits for the socket to open and for the greeting of the server, or fails the check `key`.
 function LocalWebSocket:greeted(inbox, key, name)
-    local opened, other = self:nextEvent(inbox, 'open')
+    local opened, other = self:nextEvent(inbox, 'connected')
     local welcome
     if opened then
         welcome, other = self:nextEvent(inbox, 'message')
@@ -171,7 +171,7 @@ function LocalWebSocket:dropped(url)
 
     local started = datetime.now():millis()
     opened:send('/drop')
-    local lost, other = self:nextEvent(inbox, 'disconnect')
+    local lost, other = self:nextEvent(inbox, 'disconnected')
     local scheduled = lost and self:nextEvent(inbox, 'reconnecting')
     local again = scheduled and self:greeted(inbox, 'reconnect', name)
     if not lost or not scheduled then
@@ -198,8 +198,8 @@ function LocalWebSocket:timeout()
     local started = datetime.now():millis()
     local opened, inbox = self:open(url, {connectTimeout = 0.5})
     local open <close> = ModuleTest.closing(opened)
-    local _, failed = self:nextEvent(inbox, 'open')
-    local closed = self:nextEvent(inbox, 'close')
+    local _, failed = self:nextEvent(inbox, 'connected')
+    local closed = self:nextEvent(inbox, 'closed')
     local elapsed = datetime.now():millis() - started
     local message = failed and failed.event == 'error' and failed[1]
     local expected = message and message:find('did not open within 0.5 seconds', 1, true) ~= nil
@@ -214,7 +214,7 @@ function LocalWebSocket:refused()
     local started = datetime.now():millis()
     local opened, inbox = self:open(url)
     local open <close> = ModuleTest.closing(opened)
-    local _, failed = self:nextEvent(inbox, 'open')
+    local _, failed = self:nextEvent(inbox, 'connected')
     local message = failed and failed.event == 'error' and failed[1]
     self:check('refused', name, message and message:find('refused', 1, true) ~= nil, string.format('After %d ms the socket reported "%s".', datetime.now():millis() - started, tostring(message or LocalWebSocket.describe(failed))))
 end
@@ -234,10 +234,10 @@ function LocalWebSocket:owned(url)
     self.holder = nil
     collectgarbage()
     collectgarbage()
-    local lost, other = self:nextEvent(inbox, 'disconnect')
+    local lost, other = self:nextEvent(inbox, 'disconnected')
     local closed
     if lost then
-        closed, other = self:nextEvent(inbox, 'close')
+        closed, other = self:nextEvent(inbox, 'closed')
     end
     timer.waitAsync(0.1):await()
     self:check('owner', name, closed ~= nil and closed[1] == 1000 and localServer.closes > closesBefore, string.format('Once the owner was collected the socket %s, and the server saw %d more close.', closed and string.format('closed with %d', closed[1]) or 'got ' .. LocalWebSocket.describe(other), localServer.closes - closesBefore))

@@ -101,7 +101,7 @@ int NetBinding::close(lua_State* L) {
     return 0;
 }
 
-// Listens with `on(event, function)` to `open`, `message` (`data`, `binary`), `pong` (`payload`), `disconnect` (`code`, `reason`), `reconnecting` (`attempt`, `delay`), `close` (`code`, `reason`) or `error` (`message`), and returns a connection.
+// Listens with `on(event, function)` to `connected`, `message` (`data`, `binary`), `pong` (`payload`), `disconnected` (`code`, `reason`), `reconnecting` (`attempt`, `delay`), `closed` (`code`, `reason`) or `error` (`message`), and returns a connection.
 // A listener ends with its owner, like the listeners of events and signals, and without one it takes the default owner, which in development is the module that registers it at its top level.
 int NetBinding::on(lua_State* L) {
     haylen::net::WebSocket& target = check(L);
@@ -135,7 +135,7 @@ int NetBinding::on(lua_State* L) {
     // clang-format on
 
     haylen::core::Connection connection;
-    if (event == "open") {
+    if (event == "connected") {
         connection = target.opened.connect([call] { call([](lua_State*) { return 0; }); }, {.owner = lifetime});
     } else if (event == "message") {
         // clang-format off
@@ -156,7 +156,7 @@ int NetBinding::on(lua_State* L) {
             });
         }, {.owner = lifetime});
         // clang-format on
-    } else if (event == "close") {
+    } else if (event == "closed") {
         // clang-format off
         connection = target.closed.connect([call](int code, std::string_view reason) {
             call([&](lua_State* state) {
@@ -166,7 +166,7 @@ int NetBinding::on(lua_State* L) {
             });
         }, {.owner = lifetime});
         // clang-format on
-    } else if (event == "disconnect") {
+    } else if (event == "disconnected") {
         // clang-format off
         connection = target.disconnected.connect([call](int code, std::string_view reason) {
             call([&](lua_State* state) {
@@ -196,7 +196,7 @@ int NetBinding::on(lua_State* L) {
         }, {.owner = lifetime});
         // clang-format on
     } else {
-        return luaL_error(L, "The WebSocket has no event \"%s\". Its events are \"open\", \"message\", \"pong\", \"disconnect\", \"reconnecting\", \"close\" and \"error\".", std::string(event).c_str());
+        return luaL_error(L, "The WebSocket has no event \"%s\". Its events are \"connected\", \"message\", \"pong\", \"disconnected\", \"reconnecting\", \"closed\" and \"error\".", std::string(event).c_str());
     }
 
     if (owner != 0) {

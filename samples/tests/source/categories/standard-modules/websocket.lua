@@ -58,14 +58,14 @@ function WebSocket:run()
     local socket = net.connectWebSocket(url)
     local open <close> = ModuleTest.closing(socket)
     self.inbox = {}
-    for _, event in ipairs({'open', 'message', 'pong', 'close', 'error'}) do
+    for _, event in ipairs({'connected', 'message', 'pong', 'closed', 'error'}) do
         socket:on(event, function(...)
             self:receive(event, ...)
         end, {owner = self})
     end
 
     self.results:set('open', 'waiting', 'Open', string.format('Connecting to "%s".', url))
-    local opened, problem = self:nextEvent('open')
+    local opened, problem = self:nextEvent('connected')
     if not opened then
         self:check('open', 'Open', false, problem and problem.event == 'error' and 'The connection failed: ' .. problem[1] or 'The connection did not open within 3 seconds.')
         return
@@ -104,7 +104,7 @@ function WebSocket:nextEvent(name)
             if entry.event == name then
                 return entry
             end
-            if entry.event == 'error' or entry.event == 'close' then
+            if entry.event == 'error' or entry.event == 'closed' then
                 return nil, entry
             end
         else
@@ -152,7 +152,7 @@ function WebSocket:closeSocket(socket)
     local closesBefore = localServer.closes
     self.exchange:add(1, 'Close 1000 "Done."')
     socket:close(1000, 'Done.')
-    local closed = self:nextEvent('close')
+    local closed = self:nextEvent('closed')
     timer.waitAsync(0.1):await()
     local heard = localServer.lastClose or {}
     self:check('close', 'Close', closed ~= nil and closed[1] == 1000 and localServer.closes > closesBefore and heard.code == 1000 and heard.reason == 'Done.', string.format('Closed with %s "%s", and the "close" handler of the server heard %s "%s".', tostring(closed and closed[1]), tostring(closed and closed[2]), tostring(heard.code), tostring(heard.reason)))

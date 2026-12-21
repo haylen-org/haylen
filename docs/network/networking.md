@@ -240,7 +240,7 @@ function lobby:load()
     -- The socket belongs to the scene, so it closes when the scene unloads.
     self.socket = net.connectWebSocket('wss://game.example.com/lobby', {owner = self})
 
-    self.socket:on('open', function()
+    self.socket:on('connected', function()
         self.socket:send(json.encode({type = 'join', name = 'Ana'}))
     end, {owner = self})
 
@@ -251,7 +251,7 @@ function lobby:load()
         end
     end, {owner = self})
 
-    self.socket:on('close', function(code, reason)
+    self.socket:on('closed', function(code, reason)
         print('The lobby closed with code ' .. code .. '. ' .. reason)
     end, {owner = self})
 end
@@ -259,7 +259,7 @@ end
 return lobby
 ```
 
-A message that the app sends before the socket is open raises an error, so send from the `open` event on.
+A message that the app sends before the socket is open raises an error, so send from the `connected` event on.
 
 ### How a socket lives
 
@@ -273,7 +273,7 @@ A native socket answers the pings of the server on its own, joins messages that 
 
 Networks drop. Turn on the option `reconnect`, and the socket opens a new connection by itself after a drop or a failed attempt. It goes on until the app closes it. It waits a little longer before each new attempt, with some chance in the wait, so many players who lost the same server never retry at the same moment. The [reference](../lua-api/net.md#reconnection) lists the settings of the waits.
 
-While it reconnects, the socket keeps its listeners. Each lost connection reports `disconnect`, each planned attempt reports `reconnecting`, and each connection that opens reports `open` again. Messages cannot be sent while the socket is not open, so keep them in a queue and send them on the next `open`.
+While it reconnects, the socket keeps its listeners. Each lost connection reports `disconnected`, each planned attempt reports `reconnecting`, and each connection that opens reports `connected` again. Messages cannot be sent while the socket is not open, so keep them in a queue and send them on the next `open`.
 
 ```lua
 local net = require('haylen.net')
@@ -289,7 +289,7 @@ local function say(text)
     end
 end
 
-socket:on('open', function()
+socket:on('connected', function()
     for _, text in ipairs(outbox) do
         socket:send(text)
     end
@@ -316,7 +316,7 @@ local net = require('haylen.net')
 
 local socket = net.connectWebSocket('wss://game.example.com/match')
 
-socket:on('open', function()
+socket:on('connected', function()
     socket:sendBinary(net.encodeMessagePack({tick = 812, players = {{id = 1, x = 40.5, y = 12}}}))
 end)
 
@@ -459,7 +459,7 @@ app:ws('/echo', {
 
 local server = app:listen({host = '127.0.0.1', port = 0})
 local echo = net.connectWebSocket(string.format('ws://127.0.0.1:%d/echo', server.port))
-echo:on('open', function()
+echo:on('connected', function()
     echo:send('Ping.')
 end)
 echo:on('message', function(data)
@@ -509,7 +509,7 @@ local socket = net.connectWebSocket('ws://192.168.1.20:7000/game')
 socket:on('error', function(info)
     print(info.message)
 end)
-socket:on('open', function()
+socket:on('connected', function()
     socket:send('Hello.')
 end)
 ```

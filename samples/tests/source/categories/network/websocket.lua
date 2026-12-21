@@ -1,4 +1,4 @@
--- The function `net.connectWebSocket` connects in the background and reports `open`, `message`, `error` and `close`, `send` and `sendBinary` send text and raw bytes, and `close` ends the connection with a code. The socket answers the pings of the server by itself, so the ping here is a message the echo server sends back, which measures the round trip.
+-- The function `net.connectWebSocket` connects in the background and reports `connected`, `message`, `error` and `closed`, `send` and `sendBinary` send text and raw bytes, and `close` ends the connection with a code. The socket answers the pings of the server by itself, so the ping here is a message the echo server sends back, which measures the round trip.
 local haylen = require('haylen')
 local net = require('haylen.net')
 local ui = require('haylen.ui')
@@ -11,7 +11,7 @@ local WebSocket = haylen.class('WebSocket', SocketTest)
 
 WebSocket.code = [[
 local socket = net.connectWebSocket('wss://echo.websocket.org')
-socket:on('open', function() socket:send('Hello from Haylen!') end)
+socket:on('connected', function() socket:send('Hello from Haylen!') end)
 socket:on('message', function(data, binary) print(binary and #data .. ' bytes' or data) end)
 socket:sendBinary(string.char(0x48, 0x4C, 0x00, 0xFF))
 socket:close(4000, 'the app is done')]]
@@ -120,8 +120,8 @@ function WebSocket:connect()
     local socket = self:keep(net.connectWebSocket(services.echo))
     self.socket = socket
     self:record('Called "net.connectWebSocket(url)"', 'Connecting to "' .. socket.url .. '"')
-    self:on(socket, 'open', function()
-        self:record('Event "open"', 'The connection is up')
+    self:on(socket, 'connected', function()
+        self:record('Event "connected"', 'The connection is up')
         self:sendText(self.text)
         self:sendText(WebSocket.ping .. readout.millis())
     end)
@@ -131,8 +131,8 @@ function WebSocket:connect()
     self:on(socket, 'error', function(message)
         self:record('Event "error"', message)
     end)
-    self:on(socket, 'close', function(code, reason)
-        self:record('Event "close"', string.format('Code %d%s', code, reason ~= '' and ', ' .. reason or ''))
+    self:on(socket, 'closed', function(code, reason)
+        self:record('Event "closed"', string.format('Code %d%s', code, reason ~= '' and ', ' .. reason or ''))
     end)
 end
 

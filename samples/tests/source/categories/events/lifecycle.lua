@@ -248,7 +248,7 @@ function Lifecycle:openSocket()
         self.socket:close()
     end
     self.socket = net.connectWebSocket('ws://127.0.0.1:9/', {reconnect = {initialDelay = 0.5, maxDelay = 1, maxAttempts = 2}})
-    self.socket:on('close', function(code) self.journal:add('The socket gave up with the code ' .. code .. '.', Test.ink) end)
+    self.socket:on('closed', function(code) self.journal:add('The socket gave up with the code ' .. code .. '.', Test.ink) end)
 end
 
 function Lifecycle:update(dt)

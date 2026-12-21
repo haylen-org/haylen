@@ -12,7 +12,7 @@ local Reconnect = haylen.class('Reconnect', SocketTest)
 Reconnect.code = [[
 local socket = net.connectWebSocket(url, {reconnect = {initialDelay = 0.5, maxDelay = 6, multiplier = 2, jitter = 0.25, maxAttempts = 6}})
 socket:on('reconnecting', function(attempt, delay) print(attempt, delay) end)
-socket:on('close', function(code, reason) print('Gave up with ' .. code) end)]]
+socket:on('closed', function(code, reason) print('Gave up with ' .. code) end)]]
 
 Reconnect.settings = {initialDelay = 0.5, maxDelay = 6, multiplier = 2, jitter = 0.25, maxAttempts = 6}
 Reconnect.targets = {{id = 'unreachable', text = 'Unreachable server'}, {id = 'echo', text = 'Echo server'}}
@@ -128,14 +128,14 @@ function Reconnect:start()
     self.socket = socket
     self:resetWaits()
     self:record('Connecting', url)
-    self:on(socket, 'open', function()
-        self:record('Event "open"', 'Connected, so the count of attempts starts over')
+    self:on(socket, 'connected', function()
+        self:record('Event "connected"', 'Connected, so the count of attempts starts over')
     end)
     self:on(socket, 'error', function(message)
         self:record('Event "error"', message)
     end)
-    self:on(socket, 'disconnect', function(code, reason)
-        self:record('Event "disconnect"', string.format('Code %d %s', code, reason))
+    self:on(socket, 'disconnected', function(code, reason)
+        self:record('Event "disconnected"', string.format('Code %d %s', code, reason))
     end)
     self:on(socket, 'reconnecting', function(attempt, delay)
         self:record('Event "reconnecting"', string.format('Attempt %d in %.2f s', attempt, delay))
@@ -143,8 +143,8 @@ function Reconnect:start()
             self:set('wait-' .. attempt, {value = delay / Reconnect.settings.maxDelay, tone = 'warning', text = string.format('Waited %.2f s', delay), style = {}})
         end
     end)
-    self:on(socket, 'close', function(code, reason)
-        self:record('Event "close"', string.format('Code %d%s', code, reason ~= '' and ', ' .. reason or ''))
+    self:on(socket, 'closed', function(code, reason)
+        self:record('Event "closed"', string.format('Code %d%s', code, reason ~= '' and ', ' .. reason or ''))
     end)
 end
 

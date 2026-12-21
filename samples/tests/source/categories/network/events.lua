@@ -1,4 +1,4 @@
--- A socket reports `open`, `message`, `error`, `disconnect`, `reconnecting` and `close` to its own listeners, and the event bus hears `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` from every socket, together with `networkOnline` and `networkOffline` where the platform reports the network. The function `net.openSocketCount` counts the sockets the engine keeps alive.
+-- A socket reports `connected`, `message`, `error`, `disconnected`, `reconnecting` and `closed` to its own listeners, and the event bus hears `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` from every socket, together with `networkOnline` and `networkOffline` where the platform reports the network. The function `net.openSocketCount` counts the sockets the engine keeps alive.
 local events = require('haylen.events')
 local haylen = require('haylen')
 local net = require('haylen.net')
@@ -16,7 +16,7 @@ events.on('webSocketReconnecting', function(info) print(info.url, info.attempt, 
 events.on('networkOffline', function() showBanner() end, {owner = self})
 local open = net.openSocketCount()]]
 
-Events.socketEvents = {'open', 'message', 'error', 'disconnect', 'reconnecting', 'close'}
+Events.socketEvents = {'connected', 'message', 'error', 'disconnected', 'reconnecting', 'closed'}
 Events.busEvents = {'webSocketConnected', 'webSocketDisconnected', 'webSocketReconnecting', 'networkOnline', 'networkOffline', 'appBackground', 'appActive'}
 -- The failing socket, which the test opens with the echo socket, tries a few times and gives up.
 Events.failing = {initialDelay = 0.5, maxDelay = 2, maxAttempts = 3}

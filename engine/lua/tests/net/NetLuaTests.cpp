@@ -25,10 +25,10 @@ TEST_F(NetLuaTest, TalksThroughWebSocketsFromLua) {
         net = require('haylen.net')
         log = {}
         local socket = net.connectWebSocket(')" + server.getUrl() + R"(', {protocols = {'chat'}})
-        socket:on('open', function() log[#log + 1] = 'open ' .. socket.protocol socket:send('hi') socket:ping('beat') end)
+        socket:on('connected', function() log[#log + 1] = 'open ' .. socket.protocol socket:send('hi') socket:ping('beat') end)
         socket:on('pong', function(payload) log[#log + 1] = 'pong ' .. payload socket:sendBinary('\0\1') end)
         socket:on('message', function(data, binary) log[#log + 1] = (binary and 'binary ' .. #data or 'text ' .. data) if binary then socket:close(4000, 'thanks') end end)
-        socket:on('close', function(code, reason) log[#log + 1] = 'close ' .. code end)
+        socket:on('closed', function(code, reason) log[#log + 1] = 'close ' .. code end)
         state = socket.state
     )");
     // clang-format on
@@ -116,7 +116,7 @@ TEST_F(NetLuaTest, EndsListenersWithTheirOwner) {
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #heard") != "0"; }));
     EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "free");
-    EXPECT_NE(fixture.lua("require('haylen.net').connectWebSocket('" + url + "'):on('open', function() end, {weak = true})").find("Unknown option \"weak\""), std::string::npos);
+    EXPECT_NE(fixture.lua("require('haylen.net').connectWebSocket('" + url + "'):on('connected', function() end, {weak = true})").find("Unknown option \"weak\""), std::string::npos);
 }
 
 TEST_F(NetLuaTest, ClosesSocketsWithTheirOwnerAndReadsTheirOptions) {
@@ -149,18 +149,18 @@ TEST_F(NetLuaTest, KeepsListenersAwayFromEndedAndOversizedConnections) {
         local net = require('haylen.net')
         log = {}
         local dropped = net.connectWebSocket(')" + server.getUrl() + R"(')
-        dropped:on('open', function() dropped:send('bye') end)
-        dropped:on('disconnect', function()
+        dropped:on('connected', function() dropped:send('bye') end)
+        dropped:on('disconnected', function()
             local sent, message = pcall(dropped.send, dropped, 'late')
             log[#log + 1] = 'disconnect ' .. dropped.state .. ' ' .. tostring(sent) .. ' ' .. tostring(message:find('is not open') ~= nil)
             dropped:close()
         end)
-        dropped:on('close', function(code) log[#log + 1] = 'dropped close ' .. code end)
+        dropped:on('closed', function(code) log[#log + 1] = 'dropped close ' .. code end)
 
         local limited = net.connectWebSocket(')" + server.getUrl() + R"(', {maxMessageSize = 4})
-        limited:on('open', function() limited:send('hello') end)
+        limited:on('connected', function() limited:send('hello') end)
         limited:on('error', function(message) log[#log + 1] = 'limited error ' .. tostring(message:find('maximum of 4 bytes') ~= nil) end)
-        limited:on('close', function(code) log[#log + 1] = 'limited close ' .. code end)
+        limited:on('closed', function(code) log[#log + 1] = 'limited close ' .. code end)
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #log") == "4"; }));

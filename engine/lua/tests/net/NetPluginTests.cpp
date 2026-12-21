@@ -85,9 +85,9 @@ TEST_F(NetPluginTest, PublishesConnectionEvents) {
         events.on('webSocketReconnecting', function(data) log[#log + 1] = 'reconnecting ' .. data.attempt .. ' ' .. tostring(data.delay <= 0.01) end)
         url = ')" + server.getUrl() + R"('
         socket = net.connectWebSocket(url, {reconnect = {initialDelay = 0.01, maxDelay = 0.05, multiplier = 3, jitter = 0, maxAttempts = 4}})
-        socket:on('open', function() if socket.attempt == 0 and not said then said = true socket:send('bye') end end)
+        socket:on('connected', function() if socket.attempt == 0 and not said then said = true socket:send('bye') end end)
         socket:on('reconnecting', function(attempt, delay) log[#log + 1] = 'socket reconnecting ' .. attempt end)
-        socket:on('disconnect', function(code) log[#log + 1] = 'socket disconnect ' .. code end)
+        socket:on('disconnected', function(code) log[#log + 1] = 'socket disconnect ' .. code end)
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #log") == "6"; }));
@@ -95,7 +95,7 @@ TEST_F(NetPluginTest, PublishesConnectionEvents) {
     EXPECT_EQ(fixture.lua("return socket.state .. ' ' .. socket.attempt"), "open 0");
 
     // A socket gives up after its attempts, and `true` picks the default backoff.
-    fixture.runLua("failing = require('haylen.net').connectWebSocket('" + refusedUrl() + "', {reconnect = {initialDelay = 0, maxAttempts = 2}}) failing:on('close', function(code) gaveUp = code end)");
+    fixture.runLua("failing = require('haylen.net').connectWebSocket('" + refusedUrl() + "', {reconnect = {initialDelay = 0, maxAttempts = 2}}) failing:on('closed', function(code) gaveUp = code end)");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(gaveUp)") == "1006"; }));
     EXPECT_EQ(fixture.lua("return require('haylen.net').connectWebSocket('" + server.getUrl() + "', {reconnect = true}).state"), "connecting");
     EXPECT_NE(fixture.lua("require('haylen.net').connectWebSocket('" + server.getUrl() + "', {reconnect = {delay = 1}})").find("Unknown option \"delay\""), std::string::npos);
