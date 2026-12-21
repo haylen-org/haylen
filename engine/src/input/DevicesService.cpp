@@ -1,4 +1,4 @@
-#include "plugins/DevicesService.hpp"
+#include "input/DevicesService.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +15,7 @@
 #include "haylen/input/ControlPath.hpp"
 #include "haylen/input/Input.hpp"
 
-namespace haylen::plugins {
+namespace haylen::input {
 
 // The devices whose owner ended leave like the removed ones, the devices that came join with every control at 0, and every device takes the values that its plugin wrote last.
 void DevicesService::update() {
@@ -160,4 +160,4 @@ DevicesService::Entry& DevicesService::require(HaylenHandle device) {
     return found->second;
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::input

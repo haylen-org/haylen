@@ -49,11 +49,11 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
+#include "input/InputPlugin.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/EnginePlatform.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "plugins/BuiltInPlugins.hpp"
-#include "plugins/InputPlugin.hpp"
 #include "viewport/ViewportPlugin.hpp"
 
 namespace haylen::core {
@@ -381,7 +381,7 @@ void Engine::frame(double frameSeconds) {
     current.graphics->collectGarbage();
     current.graphics->followSpareMemory(frameSeconds);
 
-    if (plugins::InputPlugin* input = findService<plugins::InputPlugin>()) {
+    if (input::InputPlugin* input = findService<input::InputPlugin>()) {
         input->endFrame();
     }
 
@@ -392,7 +392,7 @@ void Engine::frame(double frameSeconds) {
 // The input plugin turns the mouse and the fingers into the device the app asked for, which may turn one event into several. An engine without it takes no input of the player.
 void Engine::handleEvent(const platform::Event& event) {
     const EntryScope entry(*this, "event");
-    plugins::InputPlugin* input = findService<plugins::InputPlugin>();
+    input::InputPlugin* input = findService<input::InputPlugin>();
     if (input == nullptr) {
         dispatchEvent(event);
         return;
@@ -413,7 +413,7 @@ void Engine::dispatchEvent(const platform::Event& event) {
         return;
     }
 
-    if (plugins::InputPlugin* input = findService<plugins::InputPlugin>()) {
+    if (input::InputPlugin* input = findService<input::InputPlugin>()) {
         input->receive(event);
     }
 

@@ -1,4 +1,4 @@
-#include "plugins/InputPlugin.hpp"
+#include "input/InputPlugin.hpp"
 
 #include <cstddef>
 #include <exception>
@@ -26,7 +26,7 @@
 #include "haylen/storage/SettingsSectionsClient.hpp"
 #include "platform/ContractGamepads.hpp"
 
-namespace haylen::plugins {
+namespace haylen::input {
 
 void InputPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.input");
@@ -237,4 +237,4 @@ void InputPlugin::releaseHeld() {
     virtualInput.clear();
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::input

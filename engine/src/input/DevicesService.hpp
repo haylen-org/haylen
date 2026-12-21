@@ -22,7 +22,7 @@ namespace haylen::input {
 class Input;
 }
 
-namespace haylen::plugins {
+namespace haylen::input {
 
 // The provider of `haylen.input.Devices`, which hands the devices that plugins add, and the values that their plugins write from any thread, to the input of the player in every stage `haylen.stage.input`. A device leaves the input once it is removed or its owner ends.
 class DevicesService final : public input::DevicesProvider {
@@ -65,4 +65,4 @@ class DevicesService final : public input::DevicesProvider {
     std::map<HaylenHandle, std::vector<math::Vec4>> written;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::input

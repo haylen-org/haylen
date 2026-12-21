@@ -1,4 +1,4 @@
-#include "plugins/RecognizersService.hpp"
+#include "input/RecognizersService.hpp"
 
 #include <algorithm>
 #include <format>
@@ -15,7 +15,7 @@
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/input/Recognizers.hpp"
 
-namespace haylen::plugins {
+namespace haylen::input {
 
 // A type that is no word or that another recognizer names fails as invalid, with the sentence that names it.
 HaylenHandle RecognizersService::add(input::RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) {
@@ -84,4 +84,4 @@ void RecognizersService::Reader::update(const input::Input& input) {
     recognizer.update({.seconds = input.getFrameSeconds(), .fingers = fingers, .mouseDown = input.isMouseDown(input::MouseButton::Left), .mousePosition = input.getMousePosition()});
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::input

@@ -664,7 +664,13 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/Input.cpp
   src/input/InputPlayback.cpp
   src/input/InputRecording.cpp
+  src/input/DevicesService.cpp
+  src/input/FiltersService.cpp
   src/input/GamepadMotion.cpp
+  src/input/GlyphSetsService.cpp
+  src/input/InputPlugin.cpp
+  src/input/RecognizersService.cpp
+  src/input/UsersService.cpp
   src/input/PointerEmulation.cpp
   src/input/Recognizers.cpp
   src/input/Users.cpp
@@ -845,14 +851,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Animation2DPlugin.cpp
   src/plugins/Animation3DPlugin.cpp
   src/plugins/BuiltInPlugins.cpp
-  src/plugins/DevicesService.cpp
-  src/plugins/FiltersService.cpp
-  src/plugins/GlyphSetsService.cpp
   src/plugins/GltfPlugin.cpp
   src/plugins/Graphics2DPlugin.cpp
   src/plugins/Graphics3DPlugin.cpp
   src/plugins/GraphicsPlugin.cpp
-  src/plugins/InputPlugin.cpp
   src/plugins/Navigation3DPlugin.cpp
   src/plugins/Nodes2DPlugin.cpp
   src/plugins/Nodes3DPlugin.cpp
@@ -860,11 +862,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Physics2DPlugin.cpp
   src/plugins/Physics3DPlugin.cpp
   src/plugins/PlatformPlugin.cpp
-  src/plugins/RecognizersService.cpp
   src/plugins/ReturnHoldPlugin.cpp
   src/plugins/TextPlugin.cpp
   src/plugins/TiledPlugin.cpp
-  src/plugins/UsersService.cpp
   src/plugins/UiPlugin.cpp
   src/plugins/VideoPlugin.cpp
   src/scenes/PluginScene.cpp

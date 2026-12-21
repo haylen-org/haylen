@@ -20,7 +20,7 @@ class Input;
 class Recognizers;
 } // namespace haylen::input
 
-namespace haylen::plugins {
+namespace haylen::input {
 
 // The provider of `haylen.input.Recognizers`, which adds the recognizers of plugins to the recognizers of the input of the player. Each one reads the fingers and the mouse of every frame in the units of the design of the app and emits the gestures of the types it names, until it is removed or its owner ends.
 class RecognizersService final : public input::RecognizersProvider {
@@ -58,4 +58,4 @@ class RecognizersService final : public input::RecognizersProvider {
     HaylenHandle next = 1;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::input

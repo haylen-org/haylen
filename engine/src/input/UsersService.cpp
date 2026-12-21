@@ -1,4 +1,4 @@
-#include "plugins/UsersService.hpp"
+#include "input/UsersService.hpp"
 
 #include <format>
 #include <stdexcept>
@@ -11,7 +11,7 @@
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/Input.hpp"
 
-namespace haylen::plugins {
+namespace haylen::input {
 
 // A pairing that another user holds fails as invalid, with the sentence that names the device and its user.
 std::uint32_t UsersService::add(const input::UsersClient::Pairing& pairing, HaylenOwner owner) {
@@ -71,4 +71,4 @@ input::ActionMap::Devices UsersService::toDevices(const input::UsersClient::Pair
     };
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::input

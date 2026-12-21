@@ -15,7 +15,7 @@ namespace haylen::input {
 class GlyphSets;
 }
 
-namespace haylen::plugins {
+namespace haylen::input {
 
 // The provider of `haylen.input.GlyphSets`, which adds the sets of glyphs of plugins to the sets of the input of the player, until they are removed or their owners end.
 class GlyphSetsService final : public input::GlyphSetsProvider {
@@ -37,4 +37,4 @@ class GlyphSetsService final : public input::GlyphSetsProvider {
     HaylenHandle next = 1;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::input

@@ -20,7 +20,7 @@ namespace haylen::input {
 class Filters;
 }
 
-namespace haylen::plugins {
+namespace haylen::input {
 
 // The provider of `haylen.input.Filters`, which adds the filters of plugins to the filters of the input of the player, each one hearing the input with its positions in the units of the design of the app, or in the points of a display that a plugin provides. A filter leaves once it is removed or its owner ends.
 class FiltersService final : public input::FiltersProvider {
@@ -44,4 +44,4 @@ class FiltersService final : public input::FiltersProvider {
     HaylenHandle next = 1;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::input

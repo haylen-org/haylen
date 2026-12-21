@@ -1,4 +1,4 @@
-#include "plugins/GlyphSetsService.hpp"
+#include "input/GlyphSetsService.hpp"
 
 #include <format>
 #include <string>
@@ -10,7 +10,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/input/GlyphSets.hpp"
 
-namespace haylen::plugins {
+namespace haylen::input {
 
 // The set of a plugin answers each request in the form of the contract, and the path it answers is copied before its next call.
 HaylenHandle GlyphSetsService::add(input::GlyphSetClient set, HaylenOwner owner) {
@@ -36,4 +36,4 @@ void GlyphSetsService::remove(HaylenHandle set) {
     added.erase(found);
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::input

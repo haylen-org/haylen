@@ -28,10 +28,10 @@
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/plugins/VideoPlugin.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
+#include "input/InputPlugin.hpp"
 #include "platform/LaunchStack.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "plugins/GraphicsPlugin.hpp"
-#include "plugins/InputPlugin.hpp"
 #include "plugins/ReturnHoldPlugin.hpp"
 #include "plugins/TiledPlugin.hpp"
 #include "scenes/ScenesPlugin.hpp"
@@ -44,7 +44,7 @@ namespace haylen::plugins {
 void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& setup) {
     set.addBuiltIn(std::make_unique<viewport::ViewportPlugin>());
     set.addBuiltIn(std::make_unique<storage::StoragePlugin>());
-    set.addBuiltIn(std::make_unique<InputPlugin>(setup.window.getTextInput()));
+    set.addBuiltIn(std::make_unique<input::InputPlugin>(setup.window.getTextInput()));
     set.addBuiltIn(std::make_unique<timers::TimersPlugin>());
     set.addBuiltIn(std::make_unique<tweens::TweensPlugin>());
     set.addBuiltIn(std::make_unique<GraphicsPlugin>());

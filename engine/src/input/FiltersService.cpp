@@ -1,4 +1,4 @@
-#include "plugins/FiltersService.hpp"
+#include "input/FiltersService.hpp"
 
 #include <format>
 #include <string_view>
@@ -12,7 +12,7 @@
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/Filters.hpp"
 
-namespace haylen::plugins {
+namespace haylen::input {
 
 // The filter of a plugin hears each input in the form of the contract and fails the filtering of that input when its call fails.
 HaylenHandle FiltersService::add(input::FilterClient filter, HaylenOwner owner) {
@@ -76,4 +76,4 @@ input::FilterClient::Input FiltersService::describe(const platform::Event& event
     return result;
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::input

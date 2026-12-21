@@ -15,7 +15,7 @@ class ActionMaps;
 class Input;
 } // namespace haylen::input
 
-namespace haylen::plugins {
+namespace haylen::input {
 
 // The provider of `haylen.input.Users`, which adds and pairs the users of the action maps of the input of the player for plugins, each with an action map of its own that reads its pairing.
 class UsersService final : public input::UsersProvider {
@@ -41,4 +41,4 @@ class UsersService final : public input::UsersProvider {
     core::Engine* engine = nullptr;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::input
