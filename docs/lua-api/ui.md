@@ -1478,7 +1478,7 @@ The node takes one child, its placeholder, which shows until the view is ready, 
 | `plugin` | string | none | The id of the plugin that brings the view. |
 | `view` | string | none | The name of the view among the views of the plugin. |
 | `params` | table | `{}` | The parameters of the view, which reach the plugin as JSON as they change. |
-| `mode` | `'layered'`, `'texture'` or `'stream'` | `'layered'` | How the platform shows the view among the content of the GUI. |
+| `mode` | `'layered'`, `'texture'` or `'stream'` | `'layered'` | How the platform shows the view among the content of the GUI: in the window, or as a picture that the node draws with every style and effect of the node and hands the pointers, keys and text it takes. |
 | `interaction` | `'cooperative'`, `'nativeFirst'` or `'none'` | `'cooperative'` | Who takes the pointer over the view: the view with the drags that scroll the GUI left to the GUI, the view alone, or the GUI under it. |
 | `exclusive` | boolean | `false` | Keeps every pointer over the view for the view, even where content of the GUI draws over it. |
 | `fit` | `'fixed'` or `'content'` | `'fixed'` | Where the size of the node comes from: its own sizes, or the size that the content of the view prefers. |
@@ -1486,8 +1486,8 @@ The node takes one child, its placeholder, which shows until the view is ready, 
 
 | Event | Fields | When |
 | --- | --- | --- |
-| `ready` | none | The view shows its content. |
-| `failed` | `message` | The view failed or the platform shows no native views, with the sentence that says why. |
+| `ready` | none | The view shows its content, and a picture of a view shows the frames of the video stream of its plugin. |
+| `failed` | `message` | The view failed, a picture of a view names a video stream that its plugin has not opened, or the platform shows no native views, with the sentence that says why. |
 | `nativeEvent` | `kind`, `data` | The plugin sent an event of the view, with its kind and its JSON as text. |
 
 The method [`node:callAsync`](#nodecallasyncmethod-params-options) of the handle of the node calls the plugin of the view.

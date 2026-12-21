@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fe91335337d6d29d16f6adfdce9621de8ccd12d573e1a65f3a31fef6394b4be0`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `13fa4e503040969239f8429ca4140a59104a3f91c1154621045a8946a6c266d3`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,9 @@ class NativeViewProvider {
 
     virtual void update(const NativeViewClient::Frame& frame) = 0;
     virtual void setParams(std::string_view params) noexcept = 0;
+    virtual void pointer(const NativeViewClient::Pointer& pointer) = 0;
+    virtual void key(const NativeViewClient::Key& key) = 0;
+    virtual void text(std::string_view text) noexcept = 0;
     virtual void focus() noexcept = 0;
     virtual void release() noexcept = 0;
 
@@ -58,6 +61,28 @@ class NativeViewProvider {
         core::ContractGuard::call({core::ContractChecks::Thread::Frame, NativeViewClient::kName, "setParams", {}}, [&]() noexcept { static_cast<NativeViewProvider*>(self)->setParams(core::ContractValues::fromC(params)); });
     }
 
+    static HaylenResult pointerEntry(void* self, const HaylenPlatformNativeViewPointer* pointer, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NativeViewClient::kName, "pointer", {{pointer == nullptr ? nullptr : &pointer->header, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_TYPE, "haylen.platform.NativeView.Pointer"}}}, [&] {
+            core::ContractChain::requireKnown(pointer->header.next, static_cast<NativeViewProvider*>(self)->getKnownChains(), NativeViewClient::kName, "pointer");
+            static_cast<NativeViewProvider*>(self)->pointer(NativeViewClient::Pointer::fromC(*pointer));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult keyEntry(void* self, const HaylenPlatformNativeViewKey* key, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NativeViewClient::kName, "key", {{key == nullptr ? nullptr : &key->header, HAYLEN_PLATFORM_NATIVE_VIEW_KEY_TYPE, "haylen.platform.NativeView.Key"}}}, [&] {
+            core::ContractChain::requireKnown(key->header.next, static_cast<NativeViewProvider*>(self)->getKnownChains(), NativeViewClient::kName, "key");
+            static_cast<NativeViewProvider*>(self)->key(NativeViewClient::Key::fromC(*key));
+        });
+        // clang-format on
+    }
+
+    static void textEntry(void* self, HaylenString text) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, NativeViewClient::kName, "text", {}}, [&]() noexcept { static_cast<NativeViewProvider*>(self)->text(core::ContractValues::fromC(text)); });
+    }
+
     static void focusEntry(void* self) noexcept {
         core::ContractGuard::call({core::ContractChecks::Thread::Frame, NativeViewClient::kName, "focus", {}}, [&]() noexcept { static_cast<NativeViewProvider*>(self)->focus(); });
     }
@@ -67,7 +92,7 @@ class NativeViewProvider {
     }
 
     [[nodiscard]] static const HaylenPlatformNativeViewTable& getTable() noexcept {
-        static constexpr HaylenPlatformNativeViewTable table{.update = &NativeViewProvider::updateEntry, .setParams = &NativeViewProvider::setParamsEntry, .focus = &NativeViewProvider::focusEntry, .release = &NativeViewProvider::releaseEntry};
+        static constexpr HaylenPlatformNativeViewTable table{.update = &NativeViewProvider::updateEntry, .setParams = &NativeViewProvider::setParamsEntry, .pointer = &NativeViewProvider::pointerEntry, .key = &NativeViewProvider::keyEntry, .text = &NativeViewProvider::textEntry, .focus = &NativeViewProvider::focusEntry, .release = &NativeViewProvider::releaseEntry};
         return table;
     }
 };

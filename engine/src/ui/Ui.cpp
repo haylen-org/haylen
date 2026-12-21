@@ -151,7 +151,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     };
     context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), engine.getJobs(), std::move(sources), engine.getService<haylen::text::TextPlugin>().getRegistry());
     // clang-format on
-    nativeViews = std::make_unique<ui::NativeViewCompositor>(nativeViewsClient, engine.getDevelopmentSession() != nullptr);
+    nativeViews = std::make_unique<ui::NativeViewCompositor>(engine, nativeViewsClient);
     context->setNativeViews(nativeViews.get());
 
     for (const auto& [name, theme] : themes) {

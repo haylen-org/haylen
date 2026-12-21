@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -9,11 +10,18 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/ui/Context.hpp"
 #include "ui/native/PlatformView.hpp"
+
+namespace haylen::core {
+
+class Engine;
+
+} // namespace haylen::core
 
 namespace haylen::ui {
 
@@ -30,16 +38,18 @@ class NativeViewCompositor final {
         math::Vec2 scale{1.0F, 1.0F};
     };
 
-    // Where a node drew its view in the frame: the rectangle of the node before its transform, the transforms around it, the clip of its pane in the units of the node and the entry of the node in the display list that it drew into.
+    // Where a node drew its view in the frame: the rectangle of the node before its transform, the transforms around it, the clip of its pane in the units of the node, the entry of the node in the display list that it drew into, whether the node draws the view as a picture and the radii of its corners from the top left clockwise.
     struct Placement {
         math::Rect2D bounds;
         Context::Reshape reshape;
         std::optional<math::Rect2D> clip;
         std::size_t entry = 0;
         bool exclusive = false;
+        bool picture = false;
+        std::array<float, 4> radii{};
     };
 
-    NativeViewCompositor(platform::NativeViewsClient service, bool development) noexcept : views(service), logsCovers(development) {}
+    NativeViewCompositor(core::Engine& owner, platform::NativeViewsClient service) noexcept;
 
     // Whether the platform shows native views, which a node without them answers with its placeholder.
     [[nodiscard]] bool isPresent() const noexcept {
@@ -48,6 +58,9 @@ class NativeViewCompositor final {
 
     // Asks the platform for a view with the next number of the UI, which throws the failure of the platform.
     [[nodiscard]] std::shared_ptr<PlatformView> create(PlatformView::Request request, std::string_view params);
+
+    // The texture of the frames of a video stream of a plugin, which the engine uploads at the start of every frame from then on, or nothing when the plugin has not opened the stream.
+    [[nodiscard]] std::optional<graphics::Texture> findPicture(std::string_view plugin, std::string_view stream);
 
     // Starts the frame, which forgets the lists and the views of the last one.
     void beginFrame() noexcept;
@@ -89,6 +102,7 @@ class NativeViewCompositor final {
     // Names a node in a sentence of the log by its id, or by its kind for a node without one.
     [[nodiscard]] static std::string describe(const Component* node);
 
+    core::Engine& engine;
     platform::NativeViewsClient views;
     bool logsCovers;
     std::uint64_t nextId = 1;

@@ -11,11 +11,14 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/input/KeyModifiers.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/NativeViewClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 
 namespace haylen::ui {
@@ -23,7 +26,7 @@ namespace haylen::ui {
 class PlatformView;
 class PropertyReader;
 
-// A node that shows a view of a plugin, such as a map or a web page, which the platform places where the node lies and moves with it, under the content of the GUI that draws after it. Its one child is the placeholder, which shows while the view is not ready, where the view failed and on a platform without native views. The calls of the app reach the view through the bridge as methods of its plugin with the number of the view in `view`.
+// A node that shows a view of a plugin, such as a map or a web page, which the platform places where the node lies and moves with it, under the content of the GUI that draws after it. A view of the `texture` or the `stream` mode is a picture that the node draws with every style and effect of the node, and the node hands the view the pointers, keys and text that it takes. Its one child is the placeholder, which shows while the view is not ready, where the view failed and on a platform without native views. The calls of the app reach the view through the bridge as methods of its plugin with the number of the view in `view`.
 class NativeView final : public Component {
   public:
     // Where the size of the node comes from: its own sizes, or the size that the content of the view prefers once the view measured it.
@@ -90,15 +93,25 @@ class NativeView final : public Component {
     [[nodiscard]] std::optional<std::uint64_t> getViewId() const noexcept;
 
     [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override;
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return focusable;
     }
 
+    // A picture of a view takes every key but tab and escape, which move the focus out of the node and go back, and the directions, while its node holds the focus.
+    void handlePointer(InputContext& input, const PointerEvent& event) override;
+    bool handleKey(InputContext& input, const KeyEvent& event) override;
+    bool handleText(InputContext& input, const TextEvent& event) override;
+    [[nodiscard]] bool usesFocusDirection(FocusDirection) const noexcept override {
+        return showsPicture();
+    }
+
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override;
     void render(Context& context, const math::Rect2D& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
     void drawingStopped(Context& context) override;
     void saveKeptState(NodeStateStore::State& state) const override;
     void restoreKeptState(const NodeStateStore::State& state) override;
@@ -111,11 +124,25 @@ class NativeView final : public Component {
     void showView(Context& context);
     void fail(Context& context, std::string message);
     void deliverNotices(Context& context);
+    [[nodiscard]] std::optional<std::string> showPicture(Context& context);
     void place(Context& context);
 
     // Whether the properties of the node ask for the view of the request, which compares them without making a request.
     [[nodiscard]] bool asksFor(const Request& request) const noexcept;
     [[nodiscard]] bool isShowingView() const noexcept;
+
+    // The contract names the devices of pointers and the buttons of the mouse as the UI does, so a value goes over by its name.
+    template <typename To, typename From> [[nodiscard]] static To convert(From value) {
+        return core::EnumNames<To>::fromName(core::EnumNames<From>::name(value)).value();
+    }
+
+    [[nodiscard]] static platform::NativeViewClient::PointerKind convert(PointerEvent::Kind kind) noexcept;
+    [[nodiscard]] static platform::NativeViewClient::Modifiers convert(input::KeyModifiers modifiers) noexcept;
+
+    [[nodiscard]] std::array<float, 4> getCornerRadii(const math::Rect2D& bounds, bool rightToLeft) const noexcept;
+
+    // Whether the node draws the view as a picture, which a view of the `texture` or the `stream` mode is once it is ready.
+    [[nodiscard]] bool showsPicture() const noexcept;
 
     std::string plugin;
     std::string view;
@@ -127,6 +154,7 @@ class NativeView final : public Component {
     bool focusable = false;
 
     std::shared_ptr<PlatformView> platformView;
+    std::string typed;
     std::optional<Request> failedRequest;
     bool paramsChanged = false;
     bool focused = false;

@@ -6,17 +6,39 @@
 #include <utility>
 
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "haylen/platform/PlatformPlugin.hpp"
+#include "haylen/platform/PluginStreams.hpp"
+#include "haylen/platform/VideoStream.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/NodeTable.hpp"
 
 namespace haylen::ui {
 
+NativeViewCompositor::NativeViewCompositor(core::Engine& owner, platform::NativeViewsClient service) noexcept : engine(owner), views(service), logsCovers(owner.getDevelopmentSession() != nullptr) {}
+
 std::shared_ptr<PlatformView> NativeViewCompositor::create(PlatformView::Request request, std::string_view params) {
     const std::uint64_t id = nextId++;
     return PlatformView::create(views, id, std::move(request), params);
+}
+
+std::optional<graphics::Texture> NativeViewCompositor::findPicture(std::string_view plugin, std::string_view stream) {
+    if (stream.empty()) {
+        return std::nullopt;
+    }
+
+    platform::PlatformPlugin& platform = engine.getService<platform::PlatformPlugin>();
+    const std::shared_ptr<platform::VideoStream> found = platform.getStreams().findVideo(plugin, stream);
+    if (found == nullptr) {
+        return std::nullopt;
+    }
+
+    platform.watch(engine, found);
+    return found->getExternalTexture()->getTexture(engine.getGraphics());
 }
 
 void NativeViewCompositor::beginFrame() noexcept {
@@ -49,7 +71,7 @@ void NativeViewCompositor::publish(const Mapping& value) {
 
         platform::NativeViewClient::Frame frame = makeFrame(entry.placement);
         touchRegions.clear();
-        if (frame.visible) {
+        if (frame.visible && !entry.placement.picture) {
             collectCovers(entry);
         }
 
@@ -80,6 +102,8 @@ platform::NativeViewClient::Frame NativeViewCompositor::makeFrame(const Placemen
     frame.linear = {scale.x, 0.0F, 0.0F, scale.y};
     frame.translation = {mapping.origin.x * (1.0F - scale.x) + mapping.scale.x * offset.x, mapping.origin.y * (1.0F - scale.y) + mapping.scale.y * offset.y};
     frame.opacity = placement.reshape.color.a;
+    const float pixels = std::min(mapping.scale.x, mapping.scale.y);
+    frame.radii = {placement.radii[0] * pixels, placement.radii[1] * pixels, placement.radii[2] * pixels, placement.radii[3] * pixels};
     if (!placement.clip) {
         return frame;
     }

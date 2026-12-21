@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2eda2829e36e1e933b57998c9ccf1bfd1e43239bfe9ad9c9a09a2c412de5e00f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e166ec6857fa6d2c7c7c69cc243787a9d6e4f6c3a273be0411b7eae046cd5bb7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -87,6 +87,55 @@ enum HaylenPlatformPeerConnectionChannel { HAYLEN_PLATFORM_PEER_CONNECTION_CHANN
 // Where the bytes travel.
 enum HaylenPlatformWebTransportConnectionStream { HAYLEN_PLATFORM_WEB_TRANSPORT_CONNECTION_STREAM_ORDERED = 0, HAYLEN_PLATFORM_WEB_TRANSPORT_CONNECTION_STREAM_UNORDERED = 1, HAYLEN_PLATFORM_WEB_TRANSPORT_CONNECTION_STREAM_DATAGRAMS = 2 };
 
+// What a pointer did over the node of a view.
+enum HaylenPlatformNativeViewPointerKind { HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_DOWN = 0, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_MOVE = 1, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_UP = 2, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_CANCEL = 3, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_WHEEL = 4, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_ENTER = 5, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_LEAVE = 6 };
+
+// What the pointer is.
+enum HaylenPlatformNativeViewPointerDevice { HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_DEVICE_MOUSE = 0, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_DEVICE_TOUCH = 1, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_DEVICE_PEN = 2 };
+
+// The button of the mouse that a press or a release names.
+enum HaylenPlatformNativeViewPointerButton { HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_BUTTON_LEFT = 0, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_BUTTON_RIGHT = 1, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_BUTTON_MIDDLE = 2 };
+
+// The modifier keys held down.
+typedef struct HaylenPlatformNativeViewModifiers {
+    HaylenStruct header;
+    bool shift;
+    bool control;
+    bool alt;
+    bool super;
+} HaylenPlatformNativeViewModifiers;
+
+// The id of the type of `HaylenPlatformNativeViewModifiers`, the hash of `haylen.platform.NativeView.Modifiers`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEW_MODIFIERS_TYPE = 0xB5C50330171B1E97ULL;
+
+// A pointer over the node of a view, in framebuffer pixels from the top left of the view before the transform of its node.
+typedef struct HaylenPlatformNativeViewPointer {
+    HaylenStruct header;
+    uint32_t kind;
+    uint32_t device;
+    uint64_t id;
+    HaylenVec2 position;
+    uint32_t button;
+    HaylenVec2 scroll;
+    bool precise;
+    HaylenPlatformNativeViewModifiers modifiers;
+} HaylenPlatformNativeViewPointer;
+
+// The id of the type of `HaylenPlatformNativeViewPointer`, the hash of `haylen.platform.NativeView.Pointer`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_TYPE = 0x99856098B7D0E384ULL;
+
+// A key that went down, repeated or went up while the node of a view held the focus.
+typedef struct HaylenPlatformNativeViewKey {
+    HaylenStruct header;
+    HaylenString key;
+    bool down;
+    bool repeat;
+    HaylenPlatformNativeViewModifiers modifiers;
+} HaylenPlatformNativeViewKey;
+
+// The id of the type of `HaylenPlatformNativeViewKey`, the hash of `haylen.platform.NativeView.Key`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEW_KEY_TYPE = 0xD389ABB0C402410EULL;
+
 // Where a view lies in one frame, in framebuffer pixels of the window.
 typedef struct HaylenPlatformNativeViewFrame {
     HaylenStruct header;
@@ -94,7 +143,7 @@ typedef struct HaylenPlatformNativeViewFrame {
     HaylenVec4 linear;
     HaylenVec2 translation;
     HaylenRect clip;
-    float clipRadius;
+    HaylenVec4 radii;
     float opacity;
     bool visible;
     const HaylenRect* touchRegions;
@@ -999,6 +1048,12 @@ typedef struct HaylenPlatformNativeViewTable {
     HaylenResult (*update)(void* self, const HaylenPlatformNativeViewFrame* frame, HaylenError* error);
     // Hands the view the parameters that its node holds now.
     void (*setParams)(void* self, HaylenString params);
+    // Hands a view of the `texture` or the `stream` mode a pointer that its node took, since the platform shows such a view only as a picture.
+    HaylenResult (*pointer)(void* self, const HaylenPlatformNativeViewPointer* pointer, HaylenError* error);
+    // Hands a view of the `texture` or the `stream` mode a key while its node holds the focus.
+    HaylenResult (*key)(void* self, const HaylenPlatformNativeViewKey* key, HaylenError* error);
+    // Hands a view of the `texture` or the `stream` mode the text that a key typed while its node holds the focus.
+    void (*text)(void* self, HaylenString text);
     // Gives the view the focus of the keyboard, such as when the focus of the GUI moves onto its node.
     void (*focus)(void* self);
     // Removes the view without reporting anything more and lets the object go.

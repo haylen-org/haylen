@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 96 of the contract.
+The engine follows version 97 of the contract.
 
 ## The context content
 
@@ -1695,8 +1695,82 @@ An interface. One view of `haylen.platform.NativeViews`, which the engine drives
 | --- | --- | --- | --- | --- |
 | `update(frame: struct<Frame>)` | Nothing | `frame` | `unsupported` | Places the view for the frame that the engine draws now, so the view moves with the content of the GUI around it. |
 | `setParams(params: string)` | Nothing | `frame` | None | Hands the view the parameters that its node holds now. |
+| `pointer(pointer: struct<Pointer>)` | Nothing | `frame` | `unsupported` | Hands a view of the `texture` or the `stream` mode a pointer that its node took, since the platform shows such a view only as a picture. |
+| `key(key: struct<Key>)` | Nothing | `frame` | `unsupported` | Hands a view of the `texture` or the `stream` mode a key while its node holds the focus. |
+| `text(text: string)` | Nothing | `frame` | None | Hands a view of the `texture` or the `stream` mode the text that a key typed while its node holds the focus. |
 | `focus()` | Nothing | `frame` | None | Gives the view the focus of the keyboard, such as when the focus of the GUI moves onto its node. |
 | `release()` | Nothing | `frame` | None | Removes the view without reporting anything more and lets the object go. |
+
+#### The enum `NativeView.PointerKind` of platform
+
+What a pointer did over the node of a view.
+
+| Value | Description |
+| --- | --- |
+| `down` | The pointer went down. |
+| `move` | The pointer moved. |
+| `up` | The pointer went up. |
+| `cancel` | The GUI took the pointer away, such as a drag that scrolls an area around the node, so the press ends without a release. |
+| `wheel` | A wheel or a trackpad scrolled. |
+| `enter` | The mouse or a pen that hovers came onto the node. |
+| `leave` | The mouse or a pen that hovers left the node. |
+
+#### The enum `NativeView.PointerDevice` of platform
+
+What the pointer is.
+
+| Value | Description |
+| --- | --- |
+| `mouse` | The mouse, or a trackpad that moves it. |
+| `touch` | A finger. |
+| `pen` | A pen. |
+
+#### The enum `NativeView.PointerButton` of platform
+
+The button of the mouse that a press or a release names.
+
+| Value | Description |
+| --- | --- |
+| `left` | The left button, which a finger and a pen also press. |
+| `right` | The right button. |
+| `middle` | The middle button. |
+
+#### The struct `NativeView.Modifiers` of platform
+
+The modifier keys held down.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shift` | `bool` | Whether a shift key is down. |
+| `control` | `bool` | Whether a control key is down. |
+| `alt` | `bool` | Whether an alt or option key is down. |
+| `super` | `bool` | Whether a command, windows or super key is down. |
+
+#### The struct `NativeView.Pointer` of platform
+
+A pointer over the node of a view, in framebuffer pixels from the top left of the view before the transform of its node.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<PointerKind>` | What the pointer did. |
+| `device` | `enum<PointerDevice>` | What the pointer is. |
+| `id` | `u64` | The id of the pointer among those of its device, which is 0 for the mouse. |
+| `position` | `vec2` | Where the pointer is. |
+| `button` | `enum<PointerButton>` | The button that went down or up. |
+| `scroll` | `vec2` | How far a wheel scrolled in steps, or a trackpad in points of the screen, with positive values toward the top and the left. |
+| `precise` | `bool` | Whether the scroll comes from a trackpad or another precise device. |
+| `modifiers` | `struct<Modifiers>` | The modifier keys held down. |
+
+#### The struct `NativeView.Key` of platform
+
+A key that went down, repeated or went up while the node of a view held the focus.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `key` | `string` | The name of the key as the Lua API names it, such as `a`, `enter` or `leftShift`, which stays valid while the call runs. |
+| `down` | `bool` | Whether the key went down or repeated. |
+| `repeat` | `bool` | Whether the key repeats as it stays down. |
+| `modifiers` | `struct<Modifiers>` | The modifier keys held down. |
 
 #### The struct `NativeView.Frame` of platform
 
@@ -1708,7 +1782,7 @@ Where a view lies in one frame, in framebuffer pixels of the window.
 | `linear` | `vec4` | The linear part of the transform of the node about the origin of the window, by columns, which is the identity for a node without one. |
 | `translation` | `vec2` | The translation of the transform of the node. |
 | `clip` | `rect` | The part of the window that the view shows, after its transform, which the scroll areas and clips around the node set. |
-| `clipRadius` | `f32` | The radius of the corners of the clip. |
+| `radii` | `vec4` | The radii of the rounded corners of the view from the top left clockwise, which the radius of the style of its node sets. |
 | `opacity` | `f32` | The opacity of the view from 0 to 1. |
 | `visible` | `bool` | Whether the view shows, which a node that scrolled out of sight or whose GUI hides turns off. |
 | `touchRegions` | `list<rect>` | The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view. |
@@ -2091,7 +2165,7 @@ How the platform shows a view among the content of the GUI.
 | Value | Description |
 | --- | --- |
 | `layered` | The view lies in the window between the canvas of the content under it and the canvases of the content over it. |
-| `texture` | The platform renders the view into a texture that the GUI draws like an image. |
+| `texture` | The platform renders the view into the frames of a video stream that the GUI draws with every style and effect of the node. |
 | `stream` | The plugin pushes the frames of the view into a video stream that the GUI draws with every style and effect of the node. |
 
 #### The enum `NativeViews.Interaction` of platform
@@ -2110,7 +2184,7 @@ What a view tells the engine.
 
 | Value | Description |
 | --- | --- |
-| `ready` | The view shows its content. |
+| `ready` | The view shows its content, and a view of the `texture` or the `stream` mode names in `name` the video stream of its plugin that holds its frames. |
 | `failed` | The view failed, such as a plugin that added no view of the name, with the sentence that says why. |
 | `preferredSize` | The view measured the size its content prefers, which a node that fits its content takes. |
 | `focused` | The view took the focus of the keyboard. |
@@ -2139,7 +2213,7 @@ What a view tells the engine, with what it carries.
 | --- | --- | --- |
 | `kind` | `enum<EventKind>` | What happened. |
 | `size` | `vec2` | The size that the content of the view prefers, in framebuffer pixels. |
-| `name` | `string` | The name of an event of the plugin, which stays valid while the callback runs. |
+| `name` | `string` | The name of an event of the plugin, or for `ready` of a view of the `texture` or the `stream` mode the name of the video stream of the plugin that holds its frames, which stays valid while the callback runs. Video streams last as long as the process, so a platform names the stream of a new view after one that a released view no longer uses. |
 | `data` | `string` | The JSON of an event of the plugin, which stays valid while the callback runs. |
 | `text` | `string` | The sentence of a failure, which stays valid while the callback runs. |
 

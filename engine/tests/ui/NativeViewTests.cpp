@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -7,13 +8,20 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/NativeViewClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
+#include "haylen/platform/PlatformPlugin.hpp"
+#include "haylen/platform/PluginStreams.hpp"
+#include "haylen/platform/VideoStream.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -163,6 +171,53 @@ TEST_F(NativeViewTest, FitsTheSizeThatTheContentOfTheViewPrefers) {
     const math::Vec2 size = getBounds(*gui, "map").getSize();
     EXPECT_NEAR(size.x, 300.0F, 0.01F);
     EXPECT_NEAR(size.y, 120.0F, 0.01F);
+}
+
+TEST_F(NativeViewTest, DrawsThePictureOfAStreamViewAndHandsItTheInputOfItsNode) {
+    getViews().addView("camera");
+    const std::shared_ptr<platform::VideoStream> stream = getEngine().getService<platform::PlatformPlugin>().getStreams().openVideo("maps", "camera", platform::VideoStream::Format::Rgba8, 0, 0);
+    const std::vector<std::byte> pixels(4U * 4U * 4U, std::byte{255});
+    stream->push(pixels.data(), 4, 4, 16, 0.0);
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "nativeView", "id": "camera", "plugin": "maps", "view": "camera", "mode": "stream", "focusable": true, "width": 200, "height": 100, "style": {"radius": 12}, "children": [{"kind": "label", "text": "Loading"}]}]})");
+    frames(3);
+    const test::RecordingNativeViews::View& view = getViews().getLast();
+    EXPECT_EQ(view.getMode(), platform::NativeViewsClient::Mode::Stream);
+    EXPECT_EQ(findLastEvent("ready").id, "camera");
+    EXPECT_TRUE(view.getFrame().visible);
+    EXPECT_TRUE(view.getTouchRegions().empty());
+
+    const math::Rect2D bounds = getBounds(*gui, "camera");
+    const auto drawn = inspect(getUi());
+    const auto picture = std::ranges::find_if(drawn.shapes, [&](const graphics2d::Shape& shape) { return shape.texture.isValid() && shape.bounds == bounds; });
+    ASSERT_NE(picture, drawn.shapes.end());
+    EXPECT_FLOAT_EQ(picture->radii[0], 12.0F);
+    EXPECT_FLOAT_EQ(view.getFrame().radii.x, 12.0F * toPixels({0.0F, 0.0F, 1.0F, 1.0F}).width);
+
+    click(*gui, "camera");
+    ASSERT_GE(view.getPointers().size(), 2U);
+    const platform::NativeViewClient::Pointer& down = view.getPointers().front();
+    EXPECT_EQ(down.kind, platform::NativeViewClient::PointerKind::Down);
+    const math::Vec2 middle = toPixels(bounds).getSize() * 0.5F;
+    EXPECT_NEAR(down.position.x, middle.x, 1.0F);
+    EXPECT_NEAR(down.position.y, middle.y, 1.0F);
+    EXPECT_EQ(view.getPointers().back().kind, platform::NativeViewClient::PointerKind::Up);
+
+    gui->command(getUi().getContext(), "camera", "focus", core::Json::object());
+    frames();
+    key(input::Key::A);
+    type(U"\u00e9");
+    key(input::Key::Tab);
+    EXPECT_EQ(view.getKeys(), (std::vector<std::string>{"a", "-a"}));
+    EXPECT_EQ(view.getText(), "\u00e9");
+}
+
+TEST_F(NativeViewTest, FailsAStreamViewWhosePluginOpenedNoStream) {
+    getViews().addView("screen");
+    mount(R"({"kind": "nativeView", "id": "screen", "plugin": "maps", "view": "screen", "mode": "texture", "width": 200, "height": 100, "children": [{"kind": "label", "text": "Loading"}]})");
+    frames(2);
+    EXPECT_NE(findLastEvent("failed").value.at("message").get<std::string>().find("which it has not opened"), std::string::npos);
+    EXPECT_EQ(findDrawnText(getUi(), "Loading").content, "Loading");
+    EXPECT_TRUE(getViews().getLast().isReleased());
 }
 
 TEST_F(NativeViewTest, ScrollsAListOfViewsWithoutAllocating) {

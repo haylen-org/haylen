@@ -1,6 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `64b1dd812b8e5692c6b2535cb4ad3526edc0586430e2aa19a221d29b5cd6e708`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `efcfed42b677701e05db3fba934b9f7dcf4c357e93b1a17f276aef1756302d1a`.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -9,6 +10,7 @@
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -18,13 +20,137 @@ namespace haylen::platform {
 // The client of the interface `haylen.platform.NativeView`, which calls the table of its provider. One view of `haylen.platform.NativeViews`, which the engine drives on the frame thread. The one who made it lets it go once with `release`, which removes the view without reporting anything more, and no call reaches it after that.
 class NativeViewClient final {
   public:
+    // What a pointer did over the node of a view.
+    enum class PointerKind : std::uint32_t {
+        Down,
+        Move,
+        Up,
+        Cancel,
+        Wheel,
+        Enter,
+        Leave,
+    };
+
+    // What the pointer is.
+    enum class PointerDevice : std::uint32_t {
+        Mouse,
+        Touch,
+        Pen,
+    };
+
+    // The button of the mouse that a press or a release names.
+    enum class PointerButton : std::uint32_t {
+        Left,
+        Right,
+        Middle,
+    };
+
+    // The modifier keys held down.
+    struct Modifiers {
+        bool shift{};
+        bool control{};
+        bool alt{};
+        bool super{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformNativeViewModifiers toC(const Modifiers& value) noexcept {
+            HaylenPlatformNativeViewModifiers result{};
+            result.header.type = HAYLEN_PLATFORM_NATIVE_VIEW_MODIFIERS_TYPE;
+            result.header.next = value.next;
+            result.shift = value.shift;
+            result.control = value.control;
+            result.alt = value.alt;
+            result.super = value.super;
+            return result;
+        }
+        [[nodiscard]] static Modifiers fromC(const HaylenPlatformNativeViewModifiers& value) noexcept {
+            Modifiers result;
+            result.shift = value.shift;
+            result.control = value.control;
+            result.alt = value.alt;
+            result.super = value.super;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A pointer over the node of a view, in framebuffer pixels from the top left of the view before the transform of its node.
+    struct Pointer {
+        NativeViewClient::PointerKind kind{};
+        NativeViewClient::PointerDevice device{};
+        std::uint64_t id{};
+        math::Vec2 position{};
+        NativeViewClient::PointerButton button{};
+        math::Vec2 scroll{};
+        bool precise{};
+        NativeViewClient::Modifiers modifiers{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformNativeViewPointer toC(const Pointer& value) noexcept {
+            HaylenPlatformNativeViewPointer result{};
+            result.header.type = HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_TYPE;
+            result.header.next = value.next;
+            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.device = static_cast<std::uint32_t>(value.device);
+            result.id = value.id;
+            result.position = core::ContractValues::toC(value.position);
+            result.button = static_cast<std::uint32_t>(value.button);
+            result.scroll = core::ContractValues::toC(value.scroll);
+            result.precise = value.precise;
+            result.modifiers = NativeViewClient::Modifiers::toC(value.modifiers);
+            return result;
+        }
+        [[nodiscard]] static Pointer fromC(const HaylenPlatformNativeViewPointer& value) noexcept {
+            Pointer result;
+            result.kind = static_cast<NativeViewClient::PointerKind>(value.kind);
+            result.device = static_cast<NativeViewClient::PointerDevice>(value.device);
+            result.id = value.id;
+            result.position = core::ContractValues::fromC(value.position);
+            result.button = static_cast<NativeViewClient::PointerButton>(value.button);
+            result.scroll = core::ContractValues::fromC(value.scroll);
+            result.precise = value.precise;
+            result.modifiers = NativeViewClient::Modifiers::fromC(value.modifiers);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A key that went down, repeated or went up while the node of a view held the focus.
+    struct Key {
+        std::string_view key{};
+        bool down{};
+        bool repeat{};
+        NativeViewClient::Modifiers modifiers{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformNativeViewKey toC(const Key& value) noexcept {
+            HaylenPlatformNativeViewKey result{};
+            result.header.type = HAYLEN_PLATFORM_NATIVE_VIEW_KEY_TYPE;
+            result.header.next = value.next;
+            result.key = core::ContractValues::toC(value.key);
+            result.down = value.down;
+            result.repeat = value.repeat;
+            result.modifiers = NativeViewClient::Modifiers::toC(value.modifiers);
+            return result;
+        }
+        [[nodiscard]] static Key fromC(const HaylenPlatformNativeViewKey& value) noexcept {
+            Key result;
+            result.key = core::ContractValues::fromC(value.key);
+            result.down = value.down;
+            result.repeat = value.repeat;
+            result.modifiers = NativeViewClient::Modifiers::fromC(value.modifiers);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // Where a view lies in one frame, in framebuffer pixels of the window.
     struct Frame {
         math::Rect2D rect{};
         math::Vec4 linear{};
         math::Vec2 translation{};
         math::Rect2D clip{};
-        float clipRadius{};
+        math::Vec4 radii{};
         float opacity{};
         bool visible{};
         std::span<const HaylenRect> touchRegions{};
@@ -38,7 +164,7 @@ class NativeViewClient final {
             result.linear = core::ContractValues::toC(value.linear);
             result.translation = core::ContractValues::toC(value.translation);
             result.clip = core::ContractValues::toC(value.clip);
-            result.clipRadius = value.clipRadius;
+            result.radii = core::ContractValues::toC(value.radii);
             result.opacity = value.opacity;
             result.visible = value.visible;
             result.touchRegions = value.touchRegions.data();
@@ -51,7 +177,7 @@ class NativeViewClient final {
             result.linear = core::ContractValues::fromC(value.linear);
             result.translation = core::ContractValues::fromC(value.translation);
             result.clip = core::ContractValues::fromC(value.clip);
-            result.clipRadius = value.clipRadius;
+            result.radii = core::ContractValues::fromC(value.radii);
             result.opacity = value.opacity;
             result.visible = value.visible;
             result.touchRegions = value.touchRegionsCount == 0 ? std::span<const HaylenRect>() : std::span<const HaylenRect>(value.touchRegions, value.touchRegionsCount);
@@ -83,6 +209,24 @@ class NativeViewClient final {
         table->setParams(self, core::ContractValues::toC(params));
     }
 
+    void pointer(const NativeViewClient::Pointer& pointer) const {
+        const HaylenPlatformNativeViewPointer pointerValue = NativeViewClient::Pointer::toC(pointer);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->pointer(self, &pointerValue, failure.getError());
+        failure.check(code, kName, "pointer");
+    }
+
+    void key(const NativeViewClient::Key& key) const {
+        const HaylenPlatformNativeViewKey keyValue = NativeViewClient::Key::toC(key);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->key(self, &keyValue, failure.getError());
+        failure.check(code, kName, "key");
+    }
+
+    void text(std::string_view text) const noexcept {
+        table->text(self, core::ContractValues::toC(text));
+    }
+
     void focus() const noexcept {
         table->focus(self);
     }
@@ -97,3 +241,19 @@ class NativeViewClient final {
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::NativeViewClient::PointerKind> : EnumTable<haylen::platform::NativeViewClient::PointerKind> {
+    static constexpr std::array<Entry, 7> kNames{{{"down", Value::Down}, {"move", Value::Move}, {"up", Value::Up}, {"cancel", Value::Cancel}, {"wheel", Value::Wheel}, {"enter", Value::Enter}, {"leave", Value::Leave}}};
+};
+
+template <> struct EnumNames<haylen::platform::NativeViewClient::PointerDevice> : EnumTable<haylen::platform::NativeViewClient::PointerDevice> {
+    static constexpr std::array<Entry, 3> kNames{{{"mouse", Value::Mouse}, {"touch", Value::Touch}, {"pen", Value::Pen}}};
+};
+
+template <> struct EnumNames<haylen::platform::NativeViewClient::PointerButton> : EnumTable<haylen::platform::NativeViewClient::PointerButton> {
+    static constexpr std::array<Entry, 3> kNames{{{"left", Value::Left}, {"right", Value::Right}, {"middle", Value::Middle}}};
+};
+
+} // namespace haylen::core

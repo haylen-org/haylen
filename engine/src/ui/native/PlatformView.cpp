@@ -4,7 +4,6 @@
 #include <utility>
 
 #include "haylen/core/ContractCallback.hpp"
-#include "haylen/core/ContractError.hpp"
 
 namespace haylen::ui {
 
@@ -40,18 +39,35 @@ void PlatformView::hide() {
     }
 }
 
-// A frame that the platform cannot show, such as a transform that its views do not take, fails the view with the sentence of the platform, so its node shows the placeholder.
+// A frame that the platform cannot show, such as a transform that its views do not take, fails the view, so its node shows the placeholder.
 void PlatformView::send(const platform::NativeViewClient::Frame& frame) {
-    if (failed) {
-        return;
-    }
-
-    try {
+    // clang-format off
+    guard([&] {
         client.update(frame);
         shown = frame.visible;
-    } catch (const core::ContractError& error) {
-        apply({.kind = platform::NativeViewsClient::EventKind::Failed, .text = error.what()});
-    }
+        if (frame.visible) {
+            placed = frame;
+            placed.touchRegions = {};
+        }
+    });
+    // clang-format on
+}
+
+// The transform of a frame scales along the axes and moves, so the point goes back through it to the rectangle of the view before its transform.
+void PlatformView::sendPointer(platform::NativeViewClient::Pointer pointer, math::Vec2 windowPosition) {
+    const math::Vec2 scale{placed.linear.x, placed.linear.w};
+    const math::Vec2 moved = windowPosition - placed.translation;
+    const math::Vec2 unturned{scale.x != 0.0F ? moved.x / scale.x : 0.0F, scale.y != 0.0F ? moved.y / scale.y : 0.0F};
+    pointer.position = unturned - placed.rect.getMin();
+    guard([&] { client.pointer(pointer); });
+}
+
+void PlatformView::sendKey(const platform::NativeViewClient::Key& key) {
+    guard([&] { client.key(key); });
+}
+
+void PlatformView::fail(std::string_view sentence) {
+    apply({.kind = platform::NativeViewsClient::EventKind::Failed, .text = sentence});
 }
 
 // A view that failed reports nothing more, so what its platform sends after that is dropped.
@@ -64,6 +80,7 @@ void PlatformView::apply(const platform::NativeViewsClient::Event& event) {
     switch (event.kind) {
     case Kind::Ready:
         ready = true;
+        stream = event.name;
         notices.push_back({.kind = event.kind});
         break;
     case Kind::Failed:

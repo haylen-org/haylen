@@ -1800,7 +1800,7 @@ The plugin object lives as long as the process, since the engine may call its ha
 
 ## Native views
 
-A plugin brings views of the system, such as a map or a web page, that a GUI shows inside its layout with a `nativeView` node, as the [native views guide](../ui/native-views.md) explains. The node names the plugin and the view, and the platform makes the view through the service `haylen.platform.NativeViews`. The calls of the app reach the native part of the plugin as the bridge methods `<id>.<method>` with the number of the view in `view`, so one handler serves every view of the plugin.
+A plugin brings views of the system, such as a map or a web page, that a GUI shows inside its layout with a `nativeView` node, as the [native views guide](../ui/native-views.md) explains. The node names the plugin and the view, and the platform makes the view through the service `haylen.platform.NativeViews`. The calls of the app reach the native part of the plugin as the bridge methods `<id>.<method>` with the number of the view in `view`, so one handler serves every view of the plugin. A view of the `texture` or the `stream` mode draws as a picture: its native part pushes the frames of the view into a video stream of the plugin, which it names when the view is ready, and takes the pointers, keys and text that the node hands it.
 
 ```lua
 local ui = require('haylen.ui')

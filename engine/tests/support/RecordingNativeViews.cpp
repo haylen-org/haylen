@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace haylen::test {
@@ -18,6 +19,19 @@ void RecordingNativeViews::View::update(const platform::NativeViewClient::Frame&
 
 void RecordingNativeViews::View::setParams(std::string_view value) noexcept {
     params = value;
+}
+
+void RecordingNativeViews::View::pointer(const platform::NativeViewClient::Pointer& value) {
+    pointers.push_back(value);
+}
+
+// A key that goes up is named with a dash in front, so a test reads the presses and the releases in their order.
+void RecordingNativeViews::View::key(const platform::NativeViewClient::Key& value) {
+    keys.push_back((value.down ? "" : "-") + std::string(value.key));
+}
+
+void RecordingNativeViews::View::text(std::string_view value) noexcept {
+    typed += value;
 }
 
 void RecordingNativeViews::View::focus() noexcept {
@@ -39,7 +53,8 @@ platform::NativeViewClient RecordingNativeViews::create(HaylenCallback events, c
     if (std::ranges::find(names, options.view) == names.end()) {
         made.report({.kind = platform::NativeViewsClient::EventKind::Failed, .text = "The plugin added no view of this name."});
     } else {
-        made.report({.kind = platform::NativeViewsClient::EventKind::Ready});
+        const bool picture = options.mode != platform::NativeViewsClient::Mode::Layered;
+        made.report({.kind = platform::NativeViewsClient::EventKind::Ready, .name = picture ? options.view : std::string_view()});
     }
 
     return made.getClient();

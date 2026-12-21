@@ -17,7 +17,7 @@
 
 namespace haylen::test {
 
-// The native views of the headless platform of the tests, which a test provides through `EngineFixture::Options::nativeViews`. A view of a name that the test added reports that it is ready inside the call that makes it, and every other view fails there, as a plugin that added no such view does. Each view keeps the last frame it took, its count of frames, its parameters and whether it was focused and released, in storage that the next frame reuses.
+// The native views of the headless platform of the tests, which a test provides through `EngineFixture::Options::nativeViews`. A view of a name that the test added reports that it is ready inside the call that makes it, a view of the `texture` or the `stream` mode with the video stream of its plugin named after the view, and every other view fails there, as a plugin that added no such view does. Each view keeps the last frame it took, its count of frames, its parameters, the input that it took and whether it was focused and released, in storage that the next frame reuses.
 class RecordingNativeViews final : public platform::NativeViewsProvider {
   public:
     // One view that the engine made, which stays for the test to read after the engine released it.
@@ -27,6 +27,9 @@ class RecordingNativeViews final : public platform::NativeViewsProvider {
 
         void update(const platform::NativeViewClient::Frame& frame) override;
         void setParams(std::string_view value) noexcept override;
+        void pointer(const platform::NativeViewClient::Pointer& value) override;
+        void key(const platform::NativeViewClient::Key& value) override;
+        void text(std::string_view value) noexcept override;
         void focus() noexcept override;
         void release() noexcept override;
 
@@ -51,6 +54,15 @@ class RecordingNativeViews final : public platform::NativeViewsProvider {
         [[nodiscard]] const std::vector<HaylenRect>& getTouchRegions() const noexcept {
             return touchRegions;
         }
+        [[nodiscard]] const std::vector<platform::NativeViewClient::Pointer>& getPointers() const noexcept {
+            return pointers;
+        }
+        [[nodiscard]] const std::vector<std::string>& getKeys() const noexcept {
+            return keys;
+        }
+        [[nodiscard]] const std::string& getText() const noexcept {
+            return typed;
+        }
         [[nodiscard]] std::size_t getFrameCount() const noexcept {
             return frames;
         }
@@ -69,6 +81,9 @@ class RecordingNativeViews final : public platform::NativeViewsProvider {
         core::ContractCallback callback;
         platform::NativeViewClient::Frame frame;
         std::vector<HaylenRect> touchRegions;
+        std::vector<platform::NativeViewClient::Pointer> pointers;
+        std::vector<std::string> keys;
+        std::string typed;
         std::size_t frames = 0;
         int focuses = 0;
         bool released = false;

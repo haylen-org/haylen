@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/ContractError.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
@@ -47,6 +49,13 @@ class PlatformView final {
         client.focus();
     }
 
+    // Hands a view that the platform shows as a picture the input that its node took. A pointer lands in framebuffer pixels from the top left of the view by the last frame that the view took, and a call that the platform refuses fails the view.
+    void sendPointer(platform::NativeViewClient::Pointer pointer, math::Vec2 windowPosition);
+    void sendKey(const platform::NativeViewClient::Key& key);
+    void sendText(std::string_view text) const noexcept {
+        client.text(text);
+    }
+
     [[nodiscard]] std::uint64_t getId() const noexcept {
         return id;
     }
@@ -61,6 +70,19 @@ class PlatformView final {
     }
     [[nodiscard]] bool hasFailed() const noexcept {
         return failed;
+    }
+
+    // The video stream of its plugin that holds the frames of a view of the `texture` or the `stream` mode, which the platform names once the view is ready.
+    [[nodiscard]] const std::string& getStream() const noexcept {
+        return stream;
+    }
+
+    // The texture of the frames of that stream, which the node of a view of the `texture` or the `stream` mode draws once the view is ready.
+    [[nodiscard]] const graphics::Texture& getPicture() const noexcept {
+        return picture;
+    }
+    void setPicture(graphics::Texture value) noexcept {
+        picture = std::move(value);
     }
 
     // The size that the content of the view prefers, in framebuffer pixels, once the view measured it.
@@ -83,12 +105,29 @@ class PlatformView final {
     }
 
   private:
+    // Runs a call into the view of the platform, which a view that failed takes no more, and fails the view with the sentence of a call that the platform refuses.
+    template <typename Call> void guard(Call&& call) {
+        if (failed) {
+            return;
+        }
+
+        try {
+            call();
+        } catch (const core::ContractError& error) {
+            fail(error.what());
+        }
+    }
+
     void send(const platform::NativeViewClient::Frame& frame);
+    void fail(std::string_view sentence);
     void apply(const platform::NativeViewsClient::Event& event);
 
     std::uint64_t id;
     Request request;
     platform::NativeViewClient client;
+    platform::NativeViewClient::Frame placed;
+    std::string stream;
+    graphics::Texture picture;
     std::vector<Notice> notices;
     std::vector<Notice> reading;
     std::optional<math::Vec2> preferredSize;

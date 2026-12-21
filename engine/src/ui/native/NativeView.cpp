@@ -1,12 +1,22 @@
 #include "haylen/ui/native/NativeView.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <utility>
 
+#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Utf8.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/PropertyReader.hpp"
+#include "haylen/ui/input/KeyEvent.hpp"
+#include "haylen/ui/input/TextEvent.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
+#include "haylen/ui/style/ResolvedStyle.hpp"
 #include "ui/native/NativeViewCompositor.hpp"
 #include "ui/native/PlatformView.hpp"
 
@@ -39,6 +49,60 @@ PointerCoverage NativeView::getPointerCoverage() const noexcept {
     }
 
     return Component::getPointerCoverage();
+}
+
+// A picture of a view takes the pointer as its interaction says: a tap that a drag of an area around it takes away, every pointer at once, or none.
+GestureInterest NativeView::getGestureInterest(const PointerEvent& down) const {
+    if (!showsPicture()) {
+        return Component::getGestureInterest(down);
+    }
+
+    switch (interaction) {
+    case platform::NativeViewsClient::Interaction::Cooperative:
+        return {.tap = true};
+    case platform::NativeViewsClient::Interaction::NativeFirst:
+        return {.claim = true};
+    case platform::NativeViewsClient::Interaction::None:
+        break;
+    }
+
+    return {};
+}
+
+void NativeView::handlePointer(InputContext&, const PointerEvent& event) {
+    if (!showsPicture() || interaction == platform::NativeViewsClient::Interaction::None) {
+        return;
+    }
+
+    platform::NativeViewClient::Pointer pointer;
+    pointer.kind = convert(event.kind);
+    pointer.device = convert<platform::NativeViewClient::PointerDevice>(event.device);
+    pointer.id = event.id;
+    pointer.button = convert<platform::NativeViewClient::PointerButton>(event.button);
+    pointer.scroll = event.scroll;
+    pointer.precise = event.preciseScroll;
+    pointer.modifiers = convert(event.modifiers);
+    platformView->sendPointer(pointer, event.framebufferPosition);
+}
+
+bool NativeView::handleKey(InputContext&, const KeyEvent& event) {
+    if (!showsPicture() || event.key == input::Key::Tab || event.key == input::Key::Escape) {
+        return false;
+    }
+
+    platformView->sendKey({.key = core::EnumNames<input::Key>::name(event.key), .down = event.down && !event.cancelled, .repeat = event.repeat, .modifiers = convert(event.modifiers)});
+    return true;
+}
+
+bool NativeView::handleText(InputContext&, const TextEvent& event) {
+    if (!showsPicture() || event.kind != TextEvent::Kind::Character) {
+        return false;
+    }
+
+    typed.clear();
+    core::Utf8::append(typed, event.character);
+    platformView->sendText(typed);
+    return true;
 }
 
 void NativeView::readParams(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -102,6 +166,20 @@ void NativeView::render(Context& context, const math::Rect2D&) {
     }
 }
 
+// A picture of a view fills the node, inside the corners of its style, and lies under the children that the style places over it.
+void NativeView::paint(PaintContext& paintContext, Painter& painter) {
+    if (!showsPicture()) {
+        return;
+    }
+
+    const math::Rect2D& bounds = paintContext.getBounds();
+    graphics2d::Shape shape;
+    shape.bounds = bounds;
+    shape.radii = getCornerRadii(bounds, paintContext.getContext().isRightToLeft());
+    shape.texture = platformView->getPicture();
+    painter.drawShape(shape);
+}
+
 void NativeView::drawingStopped(Context&) {
     if (platformView != nullptr) {
         platformView->hide();
@@ -122,6 +200,7 @@ void NativeView::restoreKeptState(const NodeStateStore::State& state) {
 void NativeView::showView(Context& context) {
     if (platformView != nullptr && !asksFor(platformView->getRequest())) {
         platformView.reset();
+        invalidatePaint();
     }
 
     if (failedRequest && !asksFor(*failedRequest)) {
@@ -149,6 +228,7 @@ void NativeView::showView(Context& context) {
 // A view that failed leaves the node to its placeholder until its properties ask for another view.
 void NativeView::fail(Context& context, std::string message) {
     platformView.reset();
+    invalidatePaint();
     failedRequest = Request{.plugin = plugin, .view = view, .mode = mode, .interaction = interaction, .focusable = focusable};
     invalidateLayout();
     context.emit(*this, Failed{.message = std::move(message)});
@@ -169,7 +249,10 @@ void NativeView::deliverNotices(Context& context) {
         using Kind = platform::NativeViewsClient::EventKind;
         switch (notice.kind) {
         case Kind::Ready:
-            context.emit(*this, Ready{});
+            failure = showPicture(context);
+            if (!failure) {
+                context.emit(*this, Ready{});
+            }
             break;
         case Kind::Failed:
             failure = notice.data;
@@ -194,6 +277,24 @@ void NativeView::deliverNotices(Context& context) {
     }
 }
 
+// A view that the node draws as a picture shows the frames of the video stream that the platform named, which the engine uploads at the start of every frame. Returns the sentence of a stream that the plugin has not opened.
+std::optional<std::string> NativeView::showPicture(Context& context) {
+    if (mode == platform::NativeViewsClient::Mode::Layered) {
+        return std::nullopt;
+    }
+
+    NativeViewCompositor* views = context.getNativeViews();
+    const std::string& stream = platformView->getStream();
+    std::optional<graphics::Texture> found = views != nullptr ? views->findPicture(plugin, stream) : std::nullopt;
+    if (!found) {
+        return "The plugin \"" + plugin + "\" shows the view \"" + view + "\" in the video stream \"" + stream + "\", which it has not opened. Open the stream before the view reports that it is ready.";
+    }
+
+    platformView->setPicture(*found);
+    invalidatePaint();
+    return std::nullopt;
+}
+
 // The view lies where the node drew, with the transforms and the clip around it and its place among the nodes of its GUI, which the compositor reads once every GUI drew.
 void NativeView::place(Context& context) {
     NativeViewCompositor* views = context.getNativeViews();
@@ -202,7 +303,8 @@ void NativeView::place(Context& context) {
         return;
     }
 
-    const NativeViewCompositor::Placement placement{.bounds = getBounds(), .reshape = context.getReshape(), .clip = context.getClip(), .entry = list->getEntries().size() - 1, .exclusive = exclusive};
+    const math::Rect2D& bounds = getBounds();
+    const NativeViewCompositor::Placement placement{.bounds = bounds, .reshape = context.getReshape(), .clip = context.getClip(), .entry = list->getEntries().size() - 1, .exclusive = exclusive, .picture = mode != platform::NativeViewsClient::Mode::Layered, .radii = getCornerRadii(bounds, context.isRightToLeft())};
     views->place(platformView, *this, *list, placement);
 }
 
@@ -212,6 +314,47 @@ bool NativeView::asksFor(const Request& request) const noexcept {
 
 bool NativeView::isShowingView() const noexcept {
     return platformView != nullptr && platformView->isReady();
+}
+
+// A view has round corners, so a corner of the style whose radii differ along the axes takes the shorter one, which keeps the view inside the corner.
+std::array<float, 4> NativeView::getCornerRadii(const math::Rect2D& bounds, bool rightToLeft) const noexcept {
+    const std::array<math::Vec2, 4> corners = getStyle().getNode().radius.resolve({bounds.width, bounds.height}, rightToLeft);
+    std::array<float, 4> radii{};
+    for (std::size_t index = 0; index < corners.size(); ++index) {
+        radii[index] = std::min(corners[index].x, corners[index].y);
+    }
+
+    return radii;
+}
+
+bool NativeView::showsPicture() const noexcept {
+    return isShowingView() && platformView->getPicture().isValid();
+}
+
+platform::NativeViewClient::PointerKind NativeView::convert(PointerEvent::Kind kind) noexcept {
+    using Kind = platform::NativeViewClient::PointerKind;
+    switch (kind) {
+    case PointerEvent::Kind::Down:
+        return Kind::Down;
+    case PointerEvent::Kind::Move:
+        return Kind::Move;
+    case PointerEvent::Kind::Up:
+        return Kind::Up;
+    case PointerEvent::Kind::Cancel:
+        return Kind::Cancel;
+    case PointerEvent::Kind::Wheel:
+        return Kind::Wheel;
+    case PointerEvent::Kind::Enter:
+        return Kind::Enter;
+    case PointerEvent::Kind::Leave:
+        return Kind::Leave;
+    }
+
+    return Kind::Move;
+}
+
+platform::NativeViewClient::Modifiers NativeView::convert(input::KeyModifiers modifiers) noexcept {
+    return {.shift = modifiers.shift, .control = modifiers.control, .alt = modifiers.alt, .super = modifiers.super};
 }
 
 } // namespace haylen::ui

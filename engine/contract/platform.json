@@ -246,7 +246,74 @@
     {
       "name": "NativeView",
       "documentation": "One view of `haylen.platform.NativeViews`, which the engine drives on the frame thread. The one who made it lets it go once with `release`, which removes the view without reporting anything more, and no call reaches it after that.",
+      "enums": [
+        {
+          "name": "PointerKind",
+          "documentation": "What a pointer did over the node of a view.",
+          "values": [
+            {"name": "down", "documentation": "The pointer went down."},
+            {"name": "move", "documentation": "The pointer moved."},
+            {"name": "up", "documentation": "The pointer went up."},
+            {"name": "cancel", "documentation": "The GUI took the pointer away, such as a drag that scrolls an area around the node, so the press ends without a release."},
+            {"name": "wheel", "documentation": "A wheel or a trackpad scrolled."},
+            {"name": "enter", "documentation": "The mouse or a pen that hovers came onto the node."},
+            {"name": "leave", "documentation": "The mouse or a pen that hovers left the node."}
+          ]
+        },
+        {
+          "name": "PointerDevice",
+          "documentation": "What the pointer is.",
+          "values": [
+            {"name": "mouse", "documentation": "The mouse, or a trackpad that moves it."},
+            {"name": "touch", "documentation": "A finger."},
+            {"name": "pen", "documentation": "A pen."}
+          ]
+        },
+        {
+          "name": "PointerButton",
+          "documentation": "The button of the mouse that a press or a release names.",
+          "values": [
+            {"name": "left", "documentation": "The left button, which a finger and a pen also press."},
+            {"name": "right", "documentation": "The right button."},
+            {"name": "middle", "documentation": "The middle button."}
+          ]
+        }
+      ],
       "structs": [
+        {
+          "name": "Modifiers",
+          "documentation": "The modifier keys held down.",
+          "fields": [
+            {"name": "shift", "type": "bool", "documentation": "Whether a shift key is down."},
+            {"name": "control", "type": "bool", "documentation": "Whether a control key is down."},
+            {"name": "alt", "type": "bool", "documentation": "Whether an alt or option key is down."},
+            {"name": "super", "type": "bool", "documentation": "Whether a command, windows or super key is down."}
+          ]
+        },
+        {
+          "name": "Pointer",
+          "documentation": "A pointer over the node of a view, in framebuffer pixels from the top left of the view before the transform of its node.",
+          "fields": [
+            {"name": "kind", "type": "enum<PointerKind>", "documentation": "What the pointer did."},
+            {"name": "device", "type": "enum<PointerDevice>", "documentation": "What the pointer is."},
+            {"name": "id", "type": "u64", "documentation": "The id of the pointer among those of its device, which is 0 for the mouse."},
+            {"name": "position", "type": "vec2", "documentation": "Where the pointer is."},
+            {"name": "button", "type": "enum<PointerButton>", "documentation": "The button that went down or up."},
+            {"name": "scroll", "type": "vec2", "documentation": "How far a wheel scrolled in steps, or a trackpad in points of the screen, with positive values toward the top and the left."},
+            {"name": "precise", "type": "bool", "documentation": "Whether the scroll comes from a trackpad or another precise device."},
+            {"name": "modifiers", "type": "struct<Modifiers>", "documentation": "The modifier keys held down."}
+          ]
+        },
+        {
+          "name": "Key",
+          "documentation": "A key that went down, repeated or went up while the node of a view held the focus.",
+          "fields": [
+            {"name": "key", "type": "string", "documentation": "The name of the key as the Lua API names it, such as `a`, `enter` or `leftShift`, which stays valid while the call runs."},
+            {"name": "down", "type": "bool", "documentation": "Whether the key went down or repeated."},
+            {"name": "repeat", "type": "bool", "documentation": "Whether the key repeats as it stays down."},
+            {"name": "modifiers", "type": "struct<Modifiers>", "documentation": "The modifier keys held down."}
+          ]
+        },
         {
           "name": "Frame",
           "documentation": "Where a view lies in one frame, in framebuffer pixels of the window.",
@@ -255,7 +322,7 @@
             {"name": "linear", "type": "vec4", "documentation": "The linear part of the transform of the node about the origin of the window, by columns, which is the identity for a node without one."},
             {"name": "translation", "type": "vec2", "documentation": "The translation of the transform of the node."},
             {"name": "clip", "type": "rect", "documentation": "The part of the window that the view shows, after its transform, which the scroll areas and clips around the node set."},
-            {"name": "clipRadius", "type": "f32", "documentation": "The radius of the corners of the clip."},
+            {"name": "radii", "type": "vec4", "documentation": "The radii of the rounded corners of the view from the top left clockwise, which the radius of the style of its node sets."},
             {"name": "opacity", "type": "f32", "documentation": "The opacity of the view from 0 to 1."},
             {"name": "visible", "type": "bool", "documentation": "Whether the view shows, which a node that scrolled out of sight or whose GUI hides turns off."},
             {"name": "touchRegions", "type": "list<rect>", "documentation": "The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view."}
@@ -279,6 +346,33 @@
           "errors": [],
           "parameters": [
             {"name": "params", "type": "string", "documentation": "The parameters as a JSON object."}
+          ]
+        },
+        {
+          "name": "pointer",
+          "documentation": "Hands a view of the `texture` or the `stream` mode a pointer that its node took, since the platform shows such a view only as a picture.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "pointer", "type": "struct<Pointer>", "documentation": "The pointer."}
+          ]
+        },
+        {
+          "name": "key",
+          "documentation": "Hands a view of the `texture` or the `stream` mode a key while its node holds the focus.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "key", "type": "struct<Key>", "documentation": "The key."}
+          ]
+        },
+        {
+          "name": "text",
+          "documentation": "Hands a view of the `texture` or the `stream` mode the text that a key typed while its node holds the focus.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "text", "type": "string", "documentation": "The text in UTF-8, which stays valid while the call runs."}
           ]
         },
         {
@@ -860,7 +954,7 @@
           "documentation": "How the platform shows a view among the content of the GUI.",
           "values": [
             {"name": "layered", "documentation": "The view lies in the window between the canvas of the content under it and the canvases of the content over it."},
-            {"name": "texture", "documentation": "The platform renders the view into a texture that the GUI draws like an image."},
+            {"name": "texture", "documentation": "The platform renders the view into the frames of a video stream that the GUI draws with every style and effect of the node."},
             {"name": "stream", "documentation": "The plugin pushes the frames of the view into a video stream that the GUI draws with every style and effect of the node."}
           ]
         },
@@ -877,7 +971,7 @@
           "name": "EventKind",
           "documentation": "What a view tells the engine.",
           "values": [
-            {"name": "ready", "documentation": "The view shows its content."},
+            {"name": "ready", "documentation": "The view shows its content, and a view of the `texture` or the `stream` mode names in `name` the video stream of its plugin that holds its frames."},
             {"name": "failed", "documentation": "The view failed, such as a plugin that added no view of the name, with the sentence that says why."},
             {"name": "preferredSize", "documentation": "The view measured the size its content prefers, which a node that fits its content takes."},
             {"name": "focused", "documentation": "The view took the focus of the keyboard."},
@@ -906,7 +1000,7 @@
           "fields": [
             {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
             {"name": "size", "type": "vec2", "documentation": "The size that the content of the view prefers, in framebuffer pixels."},
-            {"name": "name", "type": "string", "documentation": "The name of an event of the plugin, which stays valid while the callback runs."},
+            {"name": "name", "type": "string", "documentation": "The name of an event of the plugin, or for `ready` of a view of the `texture` or the `stream` mode the name of the video stream of the plugin that holds its frames, which stays valid while the callback runs. Video streams last as long as the process, so a platform names the stream of a new view after one that a released view no longer uses."},
             {"name": "data", "type": "string", "documentation": "The JSON of an event of the plugin, which stays valid while the callback runs."},
             {"name": "text", "type": "string", "documentation": "The sentence of a failure, which stays valid while the callback runs."}
           ]

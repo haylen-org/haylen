@@ -52,6 +52,7 @@ The view lies in the window, under the content of the GUI that draws after its n
 - The rectangle of the node before its transform.
 - The transform of the node, as a scale and a translation about the origin of the window.
 - The clip of the areas that scroll and clip around the node.
+- The radii of the rounded corners of the node, which the `radius` of its style sets.
 - The opacity of the node.
 - Whether the view shows. A view hides when its node scrolls out of its clip, when its opacity reaches zero and when its node or its GUI stops drawing.
 
@@ -80,14 +81,32 @@ The property `mode` says how the platform shows the view:
 | Mode | What the platform does |
 | --- | --- |
 | `layered` | The view lies in the window between the content under it and the content over it. |
-| `texture` | The platform renders the view into a texture that the GUI draws like an image. |
+| `texture` | The platform renders the view into the frames of a video stream that the GUI draws. |
 | `stream` | The plugin pushes the frames of the view into a video stream that the GUI draws. |
 
 A platform that cannot show a view in its mode fails it with the reason, and the node shows its placeholder.
 
+## Pictures of views
+
+A view of the `texture` or the `stream` mode is a picture that the node draws itself, like an image. The picture fills the node inside the rounded corners of the `radius` of its style, and every style and effect of the node applies to it, such as a shadow, a filter, an opacity or a transform. Children that the style places over the node draw over the picture.
+
+```lua
+local camera = ui.mount(ui.column{
+    padding = 16,
+    ui.nativeView{id = 'preview', plugin = 'scanner', view = 'preview', mode = 'stream', focusable = true, width = 320, height = 240,
+        style = {radius = 16, shadows = {{y = 4, blur = 12, color = 'shadow'}}, filter = {{grayscale = 0.5}}},
+        ui.label{text = 'Starting the camera'},
+    },
+})
+```
+
+When the view is ready, the platform names the video stream of the plugin that holds its frames, and the engine uploads the newest frame at the start of every frame. A plugin that names a stream that it has not opened fails the view.
+
+Since the platform shows such a view only as a picture, the node hands the view the input that it takes. Pointers reach the view in framebuffer pixels from its top left before the transform of the node, and `interaction` decides which pointers the node takes: a tap that a drag of an area around it takes away with `cooperative`, every pointer at once with `nativeFirst`, and none with `none`. While a `focusable` node holds the focus, the view takes the keys, the text they type and the directions, except tab and escape, which move the focus out of the node and go back.
+
 ## What a platform provides
 
-The platform shows native views through the service `haylen.platform.NativeViews` of the plugin contract. Its `create` makes the view that a plugin added under its name, and every frame reaches the view through `update`, as [`docs/platform/ports.md`](../platform/ports.md) lists. A platform without the service shows the placeholder of every node, and every node reports `failed` with the sentence that the service is absent.
+The platform shows native views through the service `haylen.platform.NativeViews` of the plugin contract. Its `create` makes the view that a plugin added under its name, every frame reaches the view through `update`, and the input of a picture reaches it through `pointer`, `key` and `text`, as [`docs/platform/ports.md`](../platform/ports.md) lists. A platform without the service shows the placeholder of every node, and every node reports `failed` with the sentence that the service is absent.
 
 | Platform | Native views |
 | --- | --- |
