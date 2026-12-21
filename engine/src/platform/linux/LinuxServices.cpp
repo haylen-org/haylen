@@ -49,6 +49,8 @@ namespace haylen::platform {
 
 void LinuxServices::provide(RuntimePlugin& runtime, const std::shared_ptr<LinuxAccessibility>& accessibility, const std::shared_ptr<sdl::LinuxDesktop>& desktop) {
     CrashReportsService::install(runtime);
+    const auto glib = std::make_shared<LinuxGlib>();
+    runtime.addCapability(glib);
     // clang-format off
     const auto system = std::make_shared<SystemService>("linux", &LinuxSystem::getInfo, [] { return true; }, [] { return true; });
     // clang-format on
@@ -68,9 +70,9 @@ void LinuxServices::provide(RuntimePlugin& runtime, const std::shared_ptr<LinuxA
         .drag = [desktop] { desktop->startDrag(); },
         .limits = &sdl::LinuxDesktop::getLimits,
         .watch = [desktop] { desktop->watch(); },
-        .update = [desktop] {
+        .update = [desktop, glib] {
             desktop->update();
-            LinuxGlib::iterate();
+            glib->iterate();
         },
         .nativeWindow = &LinuxServices::getNativeWindow});
     // clang-format on

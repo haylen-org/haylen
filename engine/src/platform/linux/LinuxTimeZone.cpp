@@ -18,7 +18,7 @@ void LinuxTimeZone::observe() {
         return;
     }
 
-    void* library = LinuxGlib::open();
+    void* library = Process::getCurrent().getCapabilities().get<LinuxGlib>().open();
     if (library == nullptr || !signal.load(library) || !LinuxGlib::find(library, newFileForPath, "g_file_new_for_path") || !LinuxGlib::find(library, monitorFile, "g_file_monitor_file") || !LinuxGlib::find(library, unrefObject, "g_object_unref")) {
         return;
     }

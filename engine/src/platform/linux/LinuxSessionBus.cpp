@@ -3,12 +3,13 @@
 #include <string>
 #include <utility>
 
+#include "platform/Process.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 
 namespace haylen::platform {
 
 bool LinuxSessionBus::open() {
-    void* library = LinuxGlib::open();
+    void* library = Process::getCurrent().getCapabilities().get<LinuxGlib>().open();
     if (library == nullptr || !load(library)) {
         return false;
     }

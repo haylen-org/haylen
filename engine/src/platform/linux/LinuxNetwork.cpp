@@ -3,13 +3,14 @@
 #include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 
 namespace haylen::platform {
 
 // The default monitor belongs to GIO, so the signal only borrows it.
 void LinuxNetwork::observe() {
-    void* library = LinuxGlib::open();
+    void* library = Process::getCurrent().getCapabilities().get<LinuxGlib>().open();
     if (library == nullptr || !signal.load(library) || !LinuxGlib::find(library, getMonitor, "g_network_monitor_get_default") || !LinuxGlib::find(library, isAvailable, "g_network_monitor_get_network_available")) {
         return;
     }

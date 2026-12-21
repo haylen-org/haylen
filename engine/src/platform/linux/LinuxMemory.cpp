@@ -9,7 +9,7 @@
 namespace haylen::platform {
 
 void LinuxMemory::observe() {
-    void* library = LinuxGlib::open();
+    void* library = Process::getCurrent().getCapabilities().get<LinuxGlib>().open();
     if (library == nullptr || !signal.load(library) || !LinuxGlib::find(library, getMonitor, "g_memory_monitor_dup_default")) {
         return;
     }

@@ -66,7 +66,7 @@ void* LinuxLinks::connect() {
         return bus;
     }
 
-    void* library = LinuxGlib::open();
+    void* library = Process::getCurrent().getCapabilities().get<LinuxGlib>().open();
     if (library == nullptr || !load(library)) {
         return nullptr;
     }

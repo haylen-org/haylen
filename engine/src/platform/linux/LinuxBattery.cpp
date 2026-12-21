@@ -11,7 +11,7 @@ namespace haylen::platform {
 
 // The proxy loads the properties of the device as it starts, so the first report already holds them.
 void LinuxBattery::observe() {
-    void* library = LinuxGlib::open();
+    void* library = Process::getCurrent().getCapabilities().get<LinuxGlib>().open();
     if (library == nullptr || !load(library) || !signal.load(library)) {
         return;
     }

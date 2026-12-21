@@ -22,7 +22,7 @@ const LinuxAccessibility::SubtreeTable LinuxAccessibility::kSubtreeTable{.enumer
 
 // The session bus names the accessibility bus, where the app serves its objects, and tells whether assistive technologies run.
 void LinuxAccessibility::start() {
-    void* library = LinuxGlib::open();
+    void* library = Process::getCurrent().getCapabilities().get<LinuxGlib>().open();
     if (library == nullptr || !load(library)) {
         return;
     }

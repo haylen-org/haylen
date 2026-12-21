@@ -7,7 +7,7 @@
 namespace haylen::platform {
 
 void LinuxPowerSaving::observe() {
-    void* library = LinuxGlib::open();
+    void* library = Process::getCurrent().getCapabilities().get<LinuxGlib>().open();
     if (library == nullptr || !signal.load(library) || !LinuxGlib::find(library, getMonitor, "g_power_profile_monitor_dup_default") || !LinuxGlib::find(library, isEnabled, "g_power_profile_monitor_get_power_saver_enabled")) {
         return;
     }
