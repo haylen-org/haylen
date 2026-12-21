@@ -9,6 +9,10 @@
         "name": {"type": "string", "minLength": 1, "description": "The name of the theme, which \"ui.setTheme\" and the property \"theme\" of nodes take. A theme of a registered name replaces it."},
         "highContrast": {"anyOf": [{"type": "string", "minLength": 1}, {"const": false}], "description": "The name of the theme that the UI draws while the system asks for higher contrast, or false to keep this theme. A theme without it takes the one of its base."},
         "imageFilter": {"enum": ["nearest", "linear"], "description": "The texture filter of the pictures of components: \"nearest\" for pixel art or \"linear\" for painted art that the screen scales."},
+        "scrollPhysics": {
+            "enum": ["platform", "bounce", "stretch", "clamp"],
+            "description": "How the content of every area that scrolls and names no physics of its own flings and what it does past its ends: \"platform\", the feel of each platform, \"bounce\", \"stretch\" or \"clamp\"."
+        },
         "palette": {"$ref": "#/$defs/paletteGroup", "description": "The raw colors of the theme, in groups at any depth, which every color of the theme names as \"palette.\" followed by its keys joined by dots, such as \"palette.blue.500\"."},
         "colors": {"$ref": "#/$defs/colors", "description": "The color roles that the components draw with."},
         "metrics": {"$ref": "#/$defs/metrics", "description": "The sizes, spaces and times that the components lay out and move with."},
