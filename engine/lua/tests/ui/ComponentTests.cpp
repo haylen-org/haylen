@@ -9,9 +9,6 @@
 #include <string>
 #include <vector>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -1115,8 +1112,7 @@ TEST_F(ComponentTest, ShowsTheFocusRingOfAScriptedFocusOnlyForGamepadPlayers) {
     frames();
     gui->command(getUi().getContext(), "play", "focus", haylen::core::Json::object());
     frames(2);
-    getUi().getBackend().makeCurrent();
-    EXPECT_NE(ImGui::GetCurrentContext()->NavId, 0U);
+    EXPECT_NE(getUi().getFocus().getFocusedTarget(), 0U);
     EXPECT_FALSE(getUi().getFocus().isRingVisible());
 
     haylen::input::GamepadState start;

@@ -210,7 +210,7 @@ bool ColorField::describeChannels(Context& context, const Parts& parts) {
     }
 
     const std::optional<FocusDirection> direction = takeFocusDirection(context);
-    const std::optional<Channel> channel = getFocusedChannel();
+    const std::optional<Channel> channel = getFocusedChannel(context.getFocus().getFocusedTarget());
     if (!direction || !channel) {
         return false;
     }
@@ -221,8 +221,7 @@ bool ColorField::describeChannels(Context& context, const Parts& parts) {
     return commitPicked();
 }
 
-std::optional<ColorField::Channel> ColorField::getFocusedChannel() const noexcept {
-    const ImGuiID focused = GImGui->NavId;
+std::optional<ColorField::Channel> ColorField::getFocusedChannel(ImGuiID focused) const noexcept {
     for (std::size_t index = 0; index < kChannelCount; ++index) {
         if (channelItems[index] != 0 && channelItems[index] == focused) {
             return static_cast<Channel>(index);

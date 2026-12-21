@@ -16,7 +16,6 @@ namespace haylen::ui {
 
 DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& component, std::string_view entry, std::string_view image, ImGuiID part, const math::Rect& bounds, bool carries) {
     Result result;
-    const ImGuiContext& state = *GImGui;
     const ImGuiID item = part;
 
     // A drag carries the node and the entry it left while the press of the entry holds it, and shows its picture by the pointer. A finger picks the entry up only after it held it for a long press, since a finger that moves at once scrolls the area around it.
@@ -44,8 +43,8 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
     // Accept picks the focused entry up, and accept on another entry drops it there. Accept on the carried entry puts it back.
     FocusNavigator& focus = context.getFocus();
     const std::optional<FocusNavigator::Carry>& carried = focus.getCarried();
-    result.hovering = result.hovering || (carried && state.NavId == item);
-    if (item == 0 || state.NavActivatePressedId != item || !carries) {
+    result.hovering = result.hovering || (carried && focus.getFocusedTarget() == item);
+    if (item == 0 || !focus.isActivated(item) || !carries) {
         return result;
     }
 
@@ -105,7 +104,7 @@ void DragAndDrop::drawPicture(Context& context, std::string_view image, const ma
 
 void DragAndDrop::drawCarried(Context& context, ImGuiID item, const math::Rect& bounds) {
     const std::optional<FocusNavigator::Carry>& carried = context.getFocus().getCarried();
-    if (!carried || carried->image.empty() || GImGui->NavId != item) {
+    if (!carried || carried->image.empty() || context.getFocus().getFocusedTarget() != item) {
         return;
     }
 

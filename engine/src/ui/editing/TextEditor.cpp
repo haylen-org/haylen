@@ -289,8 +289,11 @@ TextEditor::Input TextEditor::edit(Context& context, std::string& value, const O
         }
     }
 
+    // A press outside the field and a focus that moves to another target, such as with Tab, end the editing.
     const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? position : std::nullopt;
-    if (focused && began && !editing.bounds.contains(*began) && !editing.session->isOnEditingControl(*began)) {
+    const ImGuiID target = context.getFocus().getFocusedTarget();
+    const bool pressedOutside = began && !editing.bounds.contains(*began) && !editing.session->isOnEditingControl(*began);
+    if (focused && (pressedOutside || (target != 0 && target != id))) {
         ImGui::ClearActiveID();
     }
 

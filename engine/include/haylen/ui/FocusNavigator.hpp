@@ -204,15 +204,22 @@ class FocusNavigator final {
     // Takes the direction the focused component uses itself this frame, such as left and right on a slider.
     [[nodiscard]] std::optional<FocusDirection> takeDirection(ImGuiID node);
 
-    // What the keyboard, a gamepad or a remote does to an item through the focus in a frame: whether accept pressed it, whether accept still holds it down and whether the visible focus lights it.
+    // What the keyboard, a gamepad or a remote does to an item through the focus in a frame: whether accept pressed it and whether accept still holds it down.
     struct Activation {
         bool pressed = false;
         bool held = false;
-        bool lit = false;
     };
 
     // Takes the activation of an item of the window being drawn, which accept presses while the item has the focus and holds until accept goes up, and gives the item the focus when it takes it. A disabled item takes nothing.
     [[nodiscard]] Activation takeActivation(ImGuiID item, bool takesFocus);
+
+    // The target with the focus, which the navigator keeps itself, or 0, and whether accept pressed a target in this frame, for the items that answer accept without taking it, such as the rows of a list.
+    [[nodiscard]] ImGuiID getFocusedTarget() const noexcept {
+        return focusId;
+    }
+    [[nodiscard]] bool isActivated(ImGuiID item) const noexcept {
+        return item != 0 && activatedId == item;
+    }
 
     // Takes whether the player moved the focus to a node with the keyboard, a gamepad or a remote in the last frame, which the node answers with the sound of the focus while it draws.
     [[nodiscard]] bool takeArrival(ImGuiID node) noexcept;
@@ -304,7 +311,7 @@ class FocusNavigator final {
     [[nodiscard]] static std::uint8_t toBit(FocusDirection direction) noexcept;
     [[nodiscard]] static bool wrapsAlong(FocusWrap wrap, FocusDirection direction) noexcept;
     [[nodiscard]] static bool isSameSpace(const Gui* first, const Gui* second) noexcept;
-    static void setFocus(ImGuiID item, ImGuiWindow* window);
+    void setFocus(ImGuiID item, ImGuiWindow* window);
 
     [[nodiscard]] const Target* find(const Frame& frame, ImGuiID item) const noexcept;
     [[nodiscard]] const Target* findNamed(const Gui* gui, std::string_view name) const noexcept;
@@ -367,6 +374,12 @@ class FocusNavigator final {
     std::string_view cellItem;
     std::optional<Carry> carried;
     std::vector<const ImGuiWindow*> cancelWindows;
+
+    // The target with the focus, the target that accept pressed in this frame and the one it holds until it goes up, and the item that ImGui edited when the last frame ended.
+    ImGuiID focusId = 0;
+    ImGuiID activatedId = 0;
+    ImGuiID heldId = 0;
+    ImGuiID editedAtEnd = 0;
     ImGuiID focusedItem = 0;
     ImGuiID returnControl = 0;
     ImGuiID focusedNode = 0;

@@ -1514,7 +1514,7 @@ void Collection::paintCarryMarks(Painter& painter, Context& context, const Colle
         return;
     }
 
-    if (GImGui->NavId != item) {
+    if (context.getFocus().getFocusedTarget() != item) {
         return;
     }
 
@@ -1821,7 +1821,7 @@ bool Collection::drawInteractive(Context& context, CollectionCell& cell, const m
     ListRow::paintHighlight(painter, context, rect, state.state, chosen, context.getInnerRadii(rect, radius));
     paintCell(painter, context, cell, rect);
 
-    const bool activated = GImGui->NavActivatePressedId == item;
+    const bool activated = context.getFocus().isActivated(item);
     const bool carried = state.clicked && reorderable && activated && takeCarry(context, cell);
     const std::optional<math::Vec2> point = activated ? std::nullopt : context.getBackend().getPointer().getPosition();
     const bool clicked = state.clicked && !carried && !takePress(context, cell.index, rect, point);
@@ -1870,7 +1870,7 @@ void Collection::drawProxy(Context& context, bool focusDrawn, ImGuiID reveal) {
         return;
     }
 
-    if (focusedTarget == 0 || GImGui->NavId != focusedTarget || !focusedIndex || *focusedIndex >= getCount() || source->getId(*focusedIndex) != focusedItem) {
+    if (focusedTarget == 0 || context.getFocus().getFocusedTarget() != focusedTarget || !focusedIndex || *focusedIndex >= getCount() || source->getId(*focusedIndex) != focusedItem) {
         focusedTarget = 0;
         focusedIndex.reset();
         focusedItem.clear();

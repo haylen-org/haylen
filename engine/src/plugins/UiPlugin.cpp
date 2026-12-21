@@ -444,7 +444,7 @@ void UiPlugin::publishAccessibility(core::Engine& engine) {
         return;
     }
 
-    tree.endFrame(backend->getImGuiContext()->NavId);
+    tree.endFrame(focus.getFocusedTarget());
     const graphics::Viewport& viewport = engine.getViewport();
     for (platform::AccessibilityElement& element : tree.getElements()) {
         const math::Vec2 min = viewport.toFramebuffer(backend->toDesign(element.bounds.getMin()));

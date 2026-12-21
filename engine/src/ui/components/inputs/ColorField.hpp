@@ -96,7 +96,7 @@ class ColorField final : public Component {
 
     // Adds the channels and the field of the picker as focus targets and elements of screen readers, and moves the channel that has the focus by a step of the focus, and returns whether the color changed.
     bool describeChannels(Context& context, const Parts& parts);
-    [[nodiscard]] std::optional<Channel> getFocusedChannel() const noexcept;
+    [[nodiscard]] std::optional<Channel> getFocusedChannel(ImGuiID focused) const noexcept;
     [[nodiscard]] float getChannel(Channel channel) const noexcept;
     void setChannel(Channel channel, float share) noexcept;
     static void writeChannel(std::string& written, Channel channel, float share);
