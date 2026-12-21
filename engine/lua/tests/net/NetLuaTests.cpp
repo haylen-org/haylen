@@ -69,7 +69,7 @@ TEST_F(NetLuaTest, ModuleReloadsEndTheListenersOfTheirTopLevel) {
     const std::vector<std::string> paths{"source/listener.lua"};
     haylen::platform::DevelopmentSession* session = haylen::platform::Player::getDevelopmentSession();
     ASSERT_NE(session, nullptr);
-    session->addChanges(paths);
+    session->addChanges(paths, 1);
     fixture.frames(1);
     ASSERT_FALSE(fixture.engine().isRestartRequested()) << "The module reloads in place.";
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return socket.state") == "open"; }));

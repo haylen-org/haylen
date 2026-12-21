@@ -32,8 +32,9 @@ core::Json HotReloadPlugin::Report::toJson() const {
         changes.push_back({{"path", file.path}, {"change", core::EnumNames<Change>::name(file.change)}, {"reason", file.reason}});
     }
 
+    const std::string_view state = core::EnumNames<Outcome>::name(outcome);
     if (restarted) {
-        return {{"restarted", true}, {"reason", reason}, {"files", std::move(changes)}};
+        return {{"revision", revision}, {"outcome", state}, {"restarted", true}, {"reason", reason}, {"files", std::move(changes)}};
     }
 
     core::Json rejections = core::Json::array();
@@ -42,7 +43,7 @@ core::Json HotReloadPlugin::Report::toJson() const {
         error["phase"] = core::EnumNames<core::Engine::Phase>::name(core::Engine::Phase::Reload);
         rejections.push_back({{"path", rejection.path}, {"error", std::move(error)}});
     }
-    return {{"restarted", false}, {"files", std::move(changes)}, {"modules", modules}, {"restored", restored}, {"assets", assets}, {"rejected", std::move(rejections)}, {"resumed", resumed}, {"milliseconds", milliseconds}};
+    return {{"revision", revision}, {"outcome", state}, {"restarted", false}, {"files", std::move(changes)}, {"modules", modules}, {"restored", restored}, {"assets", assets}, {"rejected", std::move(rejections)}, {"resumed", resumed}, {"milliseconds", milliseconds}};
 }
 
 void HotReloadPlugin::setScripts(Scripts* value) noexcept {
@@ -58,7 +59,7 @@ void HotReloadPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stage
     session->pump();
 
     if (session->takeRestartRequest()) {
-        const Report report{.restarted = true, .reason = "The developer restarted the app from the development server."};
+        const Report report{.revision = session->getRevision(), .outcome = Outcome::Restart, .restarted = true, .reason = "The developer restarted the app from the development server."};
         core::Log::info("{}", report.reason);
         engine.requestRestart();
         finish(report);
@@ -74,9 +75,9 @@ void HotReloadPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stage
     }
 
     // What a reload changed shows in the next frame, also in an app that redraws on change.
-    const std::vector<std::string> changed = session->takeChanges();
-    if (!changed.empty()) {
-        apply(engine, changed);
+    const platform::DevelopmentSession::Changes changes = session->takeChanges();
+    if (!changes.paths.empty()) {
+        apply(engine, changes);
         engine.requestRedraw();
     }
 }
@@ -171,16 +172,17 @@ void HotReloadPlugin::restart(core::Engine& engine, const Batch& batch, Report& 
     }
 
     core::Log::info("{}", reason);
+    report.outcome = Outcome::Restart;
     report.restarted = true;
     report.reason = reason;
     engine.requestRestart();
     finish(report);
 }
 
-void HotReloadPlugin::apply(core::Engine& engine, const std::vector<std::string>& changed) {
+void HotReloadPlugin::apply(core::Engine& engine, const platform::DevelopmentSession::Changes& changes) {
     const auto started = std::chrono::steady_clock::now();
-    Report report;
-    const Batch batch = classify(engine, changed, report);
+    Report report{.revision = changes.revision};
+    const Batch batch = classify(engine, changes.paths, report);
     if (!batch.restart.empty()) {
         restart(engine, batch, report, batch.restart, batch.restartFile);
         return;
@@ -199,6 +201,7 @@ void HotReloadPlugin::apply(core::Engine& engine, const std::vector<std::string>
         return;
     }
 
+    report.outcome = decide(report, applied);
     report.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
     if (!report.modules.empty()) {
         std::string list;
@@ -255,6 +258,21 @@ void HotReloadPlugin::removeModules(core::Engine& engine, const Batch& batch, Re
         core::Log::info("The module file \"{}\" was removed, and no code of the app requires it, so it left the app.", path);
         report.files.push_back({.path = path, .change = Change::InPlace, .reason = "The module file was removed, and no code of the app requires it, so the module left the app."});
     }
+}
+
+// Files that the next load reads and files that hot reload never reads change nothing that runs, so a batch of them alone is unchanged. A batch whose changes all applied but whose `reloaded` hooks raised an error applied only in part.
+HotReloadPlugin::Outcome HotReloadPlugin::decide(const Report& report, bool applied) {
+    const bool inPlace = std::ranges::any_of(report.files, [](const File& file) { return file.change == Change::InPlace; });
+    const bool rejected = std::ranges::any_of(report.files, [](const File& file) { return file.change == Change::Rejected; });
+    if (inPlace && (rejected || !applied)) {
+        return Outcome::Partial;
+    }
+
+    if (rejected) {
+        return Outcome::Rejected;
+    }
+
+    return inPlace ? Outcome::Applied : Outcome::Unchanged;
 }
 
 void HotReloadPlugin::finish(const Report& report) {

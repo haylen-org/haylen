@@ -4002,7 +4002,7 @@ class HaylenPage {
         this.notify("onSplashEnded", { fadeOut });
     }
 
-    // Reports of hot reload arrive after every batch of changes that applied, as `{restarted: false, files, modules, restored, assets, rejected, resumed, milliseconds}`, or as `{restarted: true, reason}` before a restart.
+    // Reports of hot reload arrive after every batch of changes that applied, as `{revision, outcome, restarted: false, files, modules, restored, assets, rejected, resumed, milliseconds}`, or as `{revision, outcome, restarted: true, reason, files}` before a restart.
     reportReloaded(report) {
         this.notify("onReloaded", report);
     }

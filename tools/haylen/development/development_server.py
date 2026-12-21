@@ -61,6 +61,8 @@ class DevelopmentServer:
         self.token = os.urandom(6).hex()
         self.revision = 0
         self.clients: list[DevelopmentClient] = []
+        # The revision of the last reload report of each app, so a report of an earlier revision that arrives late never prints over a newer one.
+        self.reported: dict[DevelopmentClient, int] = {}
         self.lock = threading.Lock()
         # The watcher and a reload that the developer asks for scan the package in turn, since a scan replaces the snapshot it compares with.
         self.scanning = threading.Lock()
@@ -236,6 +238,7 @@ class DevelopmentServer:
         with self.lock:
             if client in self.clients:
                 self.clients.remove(client)
+            self.reported.pop(client, None)
         if self.debugger is not None:
             self.debugger.app_left(client)
 
@@ -299,9 +302,34 @@ class DevelopmentServer:
                     self.answers.notify_all()
             return
 
-        if message.get("restarted"):
+        if not self.is_current(client, message):
+            return
+        outcome = message.get("outcome")
+        if outcome == "restart":
             self.terminal.info(f"The app restarts: {message.get('reason', '')}")
-        elif message.get("modules"):
+            return
+        for rejection in message.get("rejected") or []:
+            error = rejection.get("error") if isinstance(rejection, dict) else None
+            reason = error.get("message", "") if isinstance(error, dict) else ""
+            self.terminal.error(f'The app rejected "{rejection.get("path", "")}". {reason}'.strip())
+        if outcome in ("applied", "partial"):
+            self.print_applied(message)
+        if outcome == "partial":
+            self.terminal.warning(f"The app runs part of revision {message['revision']} until a fix of the rejected files is saved.")
+
+    def is_current(self, client: DevelopmentClient, message: Mapping[str, object]) -> bool:
+        """Tells whether a reload report belongs to this run of the server and to the newest revision that the app reported, so the report of an earlier run or a late report of an earlier revision is left out."""
+        revision = message.get("revision")
+        if message.get("session") != self.session or not isinstance(revision, int):
+            return False
+        with self.lock:
+            if revision < self.reported.get(client, 0):
+                return False
+            self.reported[client] = revision
+        return True
+
+    def print_applied(self, message: Mapping[str, object]) -> None:
+        if message.get("modules"):
             resumed = " and resumed" if message.get("resumed") else ""
             self.terminal.success(f"The app reloaded {DevelopmentServer.quoted(message['modules'])}{resumed} in {round(message.get('milliseconds', 0))} ms.")
         elif message.get("restored"):

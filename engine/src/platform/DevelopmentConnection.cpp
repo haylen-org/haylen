@@ -76,7 +76,7 @@ void DevelopmentConnection::report(const core::Json& value) {
 
     core::Json message = value;
     message["type"] = "report";
-    message["revision"] = revision;
+    message["session"] = serverSession;
     socket->send(message.dump());
 }
 
@@ -241,7 +241,7 @@ void DevelopmentConnection::apply() {
     revision = batch.value("revision", std::int64_t{0});
     batch = nullptr;
     contents.clear();
-    session.addChanges(paths);
+    session.addChanges(paths, revision);
 }
 
 } // namespace haylen::platform

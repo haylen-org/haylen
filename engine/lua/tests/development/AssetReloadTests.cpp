@@ -78,7 +78,7 @@ TEST_F(AssetReloadTest, RebuildsCatalogsAndThemesFromChangedFiles) {
     fixture.package().setFile("content/locale/en.json", test::TestFiles::bytes(R"({"greeting": "Hi again"})"));
     fixture.package().setFile("content/themes/wood.json", test::TestFiles::bytes(R"({"name": "wood", "colors": {"accent": "#FF405060"}})"));
     const std::vector<std::string> changed{"content/locale/en.json", "content/themes/wood.json"};
-    fixture.developmentSession().addChanges(changed);
+    fixture.developmentSession().addChanges(changed, 1);
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return localization.text('greeting')"), "Hi again");
     EXPECT_EQ(fixture.lua("return ui.theme() .. ' ' .. ui.themeColor('accent'):toHex()"), "wood #FF405060");
@@ -87,7 +87,7 @@ TEST_F(AssetReloadTest, RebuildsCatalogsAndThemesFromChangedFiles) {
     // An editor may still be writing, so texts that are not JSON yet and a theme that does not build yet keep what the app had.
     fixture.package().setFile("content/locale/en.json", test::TestFiles::bytes("{"));
     fixture.package().setFile("content/themes/wood.json", test::TestFiles::bytes(R"({"name": "wood", "colors": {"accent": "teal"}})"));
-    fixture.developmentSession().addChanges(changed);
+    fixture.developmentSession().addChanges(changed, 1);
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return localization.text('greeting')"), "Hi again");
     EXPECT_EQ(fixture.lua("return ui.themeColor('accent'):toHex()"), "#FF405060");

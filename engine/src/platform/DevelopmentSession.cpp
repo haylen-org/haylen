@@ -55,19 +55,31 @@ void DevelopmentSession::pump() {
     }
 }
 
-// A path queued twice before the frame takes the batch counts once.
-void DevelopmentSession::addChanges(std::span<const std::string> paths) {
+// A path queued twice before the frame takes the batch counts once, and the batch brings the package to the newest revision queued.
+void DevelopmentSession::addChanges(std::span<const std::string> paths, std::int64_t value) {
     const std::scoped_lock lock(mutex);
     for (const std::string& path : paths) {
         if (std::ranges::find(pending, path) == pending.end()) {
             pending.push_back(path);
         }
     }
+
+    pendingRevision = std::max(pendingRevision, value);
 }
 
-std::vector<std::string> DevelopmentSession::takeChanges() {
+DevelopmentSession::Changes DevelopmentSession::takeChanges() {
     const std::scoped_lock lock(mutex);
-    return std::exchange(pending, {});
+    if (pending.empty()) {
+        return {.paths = {}, .revision = revision};
+    }
+
+    revision = std::max(revision, pendingRevision);
+    return {.paths = std::exchange(pending, {}), .revision = revision};
+}
+
+std::int64_t DevelopmentSession::getRevision() const {
+    const std::scoped_lock lock(mutex);
+    return revision;
 }
 
 bool DevelopmentSession::hasChanges() const {
@@ -91,7 +103,9 @@ DevelopmentSession::Scan::~Scan() {
 void DevelopmentSession::Scan::run() {
     try {
         const std::vector<std::string> changed = session.watcher->scan();
-        session.addChanges(changed);
+        if (!changed.empty()) {
+            session.addChanges(changed, ++session.scans);
+        }
     } catch (const std::exception& error) {
         core::Log::warning("The package folder could not be scanned for changes: {}", error.what());
     }

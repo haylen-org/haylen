@@ -43,7 +43,7 @@ class ModuleReloadTest : public ::testing::Test {
         fixture->frames(1);
     }
 
-    // Writes the files, queues their paths in the development session and runs the frame that applies them on the engine itself, so a restart that the batch asks for stays for the test to read instead of the player acting on it.
+    // Writes the files, queues their paths in the development session as the next revision and runs the frame that applies them on the engine itself, so a restart that the batch asks for stays for the test to read instead of the player acting on it.
     void edit(const std::map<std::string, std::string>& files) {
         std::vector<std::string> paths;
         for (const auto& [path, source] : files) {
@@ -51,7 +51,7 @@ class ModuleReloadTest : public ::testing::Test {
             paths.push_back(path);
         }
 
-        fixture->developmentSession().addChanges(paths);
+        fixture->developmentSession().addChanges(paths, ++revision);
         fixture->engine().frame(kFrame);
     }
 
@@ -75,7 +75,7 @@ class ModuleReloadTest : public ::testing::Test {
             paths.push_back(path);
         }
 
-        fixture->developmentSession().addChanges(paths);
+        fixture->developmentSession().addChanges(paths, ++revision);
         fixture->engine().frame(kFrame);
         return report;
     }
@@ -104,6 +104,7 @@ class ModuleReloadTest : public ::testing::Test {
     }
 
     std::unique_ptr<test::LuaFixture> fixture;
+    std::int64_t revision = 0;
     std::uint64_t listener = 0;
     std::mutex logMutex;
     std::vector<std::string> lines;
@@ -1091,7 +1092,7 @@ TEST_F(ModuleReloadTest, ReloadsASaveMadeWhileTheModuleFirstLoads) {
     fixture->runLua("slow = require('slow')");
 
     const std::vector<std::string> changed{"source/slow.lua"};
-    fixture->developmentSession().addChanges(changed);
+    fixture->developmentSession().addChanges(changed, ++revision);
     fixture->frames(1);
     EXPECT_EQ(lua("return slow.version"), "2");
 }
@@ -1144,6 +1145,20 @@ TEST_F(ModuleReloadTest, ReportsWhatASaveDidWithEachFile) {
 
     EXPECT_EQ(changes, (std::map<std::string, std::string>{{"content/data.json", "inPlace"}, {"content/maps/room.json", "nextLoad"}, {"source/.main.lua.swp", "ignored"}, {"source/later.lua", "nextLoad"}, {"source/settings.lua", "inPlace"}}));
     EXPECT_EQ(lua("return settings.speed"), "2");
+}
+
+// Every report names the revision that its batch brought the app to and what the batch did as a whole, so a save that applied only in part never reads as applied.
+TEST_F(ModuleReloadTest, ReportsTheOutcomeOfEachRevision) {
+    start({{"source/main.lua", "settings = require('settings') level = require('level')"}, {"source/settings.lua", "return {speed = 1}"}, {"source/level.lua", "return {size = 1}"}});
+    const auto outcome = [](const haylen::core::Json& report) { return std::to_string(report.at("revision").get<std::int64_t>()) + " " + report.at("outcome").get<std::string>(); };
+
+    EXPECT_EQ(outcome(applyAndReport({{"source/settings.lua", "return {speed = 2}"}})), "1 applied");
+    EXPECT_EQ(outcome(applyAndReport({{"source/settings.lua", "return {speed = 3}"}, {"source/level.lua", "return {size = "}})), "2 partial");
+    EXPECT_EQ(lua("return settings.speed .. ' ' .. level.size"), "3 1");
+    EXPECT_EQ(outcome(applyAndReport({{"source/level.lua", "return {size = 'broken"}})), "3 rejected");
+    EXPECT_EQ(outcome(applyAndReport({{"source/later.lua", "return {}"}})), "4 unchanged");
+    EXPECT_EQ(outcome(applyAndReport({{"haylen.json", "{}"}})), "5 restart");
+    EXPECT_TRUE(restarted());
 }
 
 TEST_F(ModuleReloadTest, RestartsWhenASaveTouchesMoreModulesThanReloadInPlace) {

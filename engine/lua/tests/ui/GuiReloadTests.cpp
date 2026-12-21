@@ -42,7 +42,7 @@ TEST_F(GuiReloadTest, KeepsTheFocusAndTheScrollOfAGuiThatAReloadBuildsAgain) {
 
     fixture.package().setFile("source/hud.lua", test::TestFiles::bytes(hud("Second again")));
     const std::vector<std::string> changed{"source/hud.lua"};
-    fixture.developmentSession().addChanges(changed);
+    fixture.developmentSession().addChanges(changed, 1);
     fixture.frames(4);
 
     EXPECT_EQ(fixture.lua("return tostring(hud ~= before) .. ' ' .. hud:get('second').text"), "true Second again");

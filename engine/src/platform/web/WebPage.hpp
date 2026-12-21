@@ -131,6 +131,7 @@ class WebPage final {
 
     // Answers the requests of the editor to apply changes once a frame applied them, with what hot reload did in that frame. A frame that runs while changes still wait answers nothing.
     static void finishFrame();
+    [[nodiscard]] static core::Json findReport(int applied);
 
     static constexpr double kStatsInterval = 1000.0;
 

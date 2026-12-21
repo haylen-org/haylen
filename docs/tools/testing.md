@@ -106,7 +106,7 @@ The argument `files` maps package paths to their contents. Unless the map has it
 
 The struct `EngineFixture::Options` has these options:
 
-- `development` plays the app in development, as the player does with `--dev`. A test changes paths with `fixture.package().setFile`, queues them with `fixture.developmentSession().addChanges(paths)`, and the next frame applies them.
+- `development` plays the app in development, as the player does with `--dev`. A test changes paths with `fixture.package().setFile`, queues them with `fixture.developmentSession().addChanges(paths, revision)`, which names the revision of the package that they bring the app to, and the next frame applies them.
 - `developmentServer` names the WebSocket address of a development server that the session connects to, as the player does with `--dev-server`. The package then plays under an `io::OverlayPackage` that takes the files the server sends, as the runtime of the web plays it.
 - `folder` names the folder of an app that the command line of the player names, which the player plays instead of the package of the fixture and watches in development.
 - `arguments` gives the launch arguments of the app, which the command line of the player gives after `--`.

@@ -16,10 +16,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/Signal.hpp"
-
-namespace haylen::platform {
-class DevelopmentSession;
-}
+#include "haylen/platform/DevelopmentSession.hpp"
 
 namespace haylen::plugins {
 
@@ -40,6 +37,15 @@ class HotReloadPlugin final : public core::Plugin {
         Restart,
     };
 
+    // What a batch did as a whole: applied every change it read, changed nothing that runs, rejected every change it read, applied some changes and rejected others, or restarts the app.
+    enum class Outcome : std::uint8_t {
+        Applied,
+        Unchanged,
+        Rejected,
+        Partial,
+        Restart,
+    };
+
     // A changed file with what the batch did with it and the sentence that tells why.
     struct File {
         std::string path;
@@ -53,8 +59,10 @@ class HotReloadPlugin final : public core::Plugin {
         core::AppError error;
     };
 
-    // What one batch of changes did, for the log, the page and the development server, with every changed file. The restored modules are those whose file holds again the code that runs, after a reload of it failed.
+    // What one batch of changes did, for the log, the page and the development server, with the revision of the package that it brought the app to, its outcome and every changed file. The restored modules are those whose file holds again the code that runs, after a reload of it failed.
     struct Report {
+        std::int64_t revision = 0;
+        Outcome outcome = Outcome::Unchanged;
         std::vector<File> files{};
         std::vector<std::string> modules{};
         std::vector<std::string> restored{};
@@ -120,12 +128,15 @@ class HotReloadPlugin final : public core::Plugin {
 
     // The reason why a changed file of `source/` or a plugin restarts the app, or an empty text when it does not.
     [[nodiscard]] std::string findRestartReason(core::Engine& engine, const std::string& path) const;
-    void apply(core::Engine& engine, const std::vector<std::string>& changed);
+    void apply(core::Engine& engine, const platform::DevelopmentSession::Changes& changes);
     void reloadAssets(core::Engine& engine, const Batch& batch, Report& report) const;
     void removeModules(core::Engine& engine, const Batch& batch, Report& report);
 
     // Restarts the app for the reason, and marks every changed file that the batch would apply as applied by the restart.
     void restart(core::Engine& engine, const Batch& batch, Report& report, const std::string& reason, const std::string& file);
+
+    // The outcome of a batch that applied in place, which `applied` tells failed when a module or a hook raised an error.
+    [[nodiscard]] static Outcome decide(const Report& report, bool applied);
 
     void finish(const Report& report);
 
@@ -137,6 +148,10 @@ class HotReloadPlugin final : public core::Plugin {
 } // namespace haylen::plugins
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::plugins::HotReloadPlugin::Outcome> : EnumTable<haylen::plugins::HotReloadPlugin::Outcome> {
+    static constexpr std::array<Entry, 5> kNames{{{"applied", Value::Applied}, {"unchanged", Value::Unchanged}, {"rejected", Value::Rejected}, {"partial", Value::Partial}, {"restart", Value::Restart}}};
+};
 
 template <> struct EnumNames<haylen::plugins::HotReloadPlugin::Change> : EnumTable<haylen::plugins::HotReloadPlugin::Change> {
     static constexpr std::array<Entry, 5> kNames{{{"inPlace", Value::InPlace}, {"nextLoad", Value::NextLoad}, {"ignored", Value::Ignored}, {"rejected", Value::Rejected}, {"restart", Value::Restart}}};

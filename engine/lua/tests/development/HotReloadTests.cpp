@@ -88,7 +88,7 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     fixture.package().setFile("content/fonts/title.ttf", test::FontCollection::read("crimson-text-regular.ttf"));
     fixture.package().setFile("content/sounds/beep.wav", test::TestFiles::wav(22050, 1, std::vector<float>(22050, 0.5F)));
     const std::vector<std::string> changed{"content/fonts/title.ttf", "content/sounds/beep.wav"};
-    fixture.developmentSession().addChanges(changed);
+    fixture.developmentSession().addChanges(changed, 1);
     fixture.frames(2);
 
     EXPECT_FALSE(engine.isRestartRequested());
@@ -229,14 +229,14 @@ TEST_F(HotReloadPluginTest, KeepsChangesThatArriveDuringARestart) {
     // The session belongs to the host, so a change queued while the engine is replaced reaches the next engine.
     fixture.engine().requestRestart();
     const std::vector<std::string> changed{"haylen.json"};
-    session.addChanges(changed);
+    session.addChanges(changed, 1);
     fixture.restart();
     EXPECT_FALSE(fixture.engine().isRestartRequested());
 
     // The frame runs on the engine itself, so the restart that the change asks for stays for the test to read.
     fixture.engine().frame(1.0 / 60.0);
     EXPECT_TRUE(fixture.engine().isRestartRequested());
-    EXPECT_TRUE(session.takeChanges().empty());
+    EXPECT_TRUE(session.takeChanges().paths.empty());
 }
 
 TEST_F(HotReloadPluginTest, RestartsFromAFailedAppWhenHaylenJsonChanges) {

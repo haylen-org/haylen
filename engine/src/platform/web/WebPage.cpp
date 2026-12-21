@@ -3,6 +3,7 @@
 #include <emscripten/emscripten.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <format>
@@ -315,11 +316,17 @@ void WebPage::finishFrame() {
         return;
     }
 
-    const core::Json report = frameReports.empty() ? core::Json() : frameReports.back();
-    frameReports.clear();
     for (const PendingRequest& pending : std::exchange(pendingApplies, {})) {
-        completeRequest(pending.request, true, {{"revision", pending.revision}, {"report", report}});
+        completeRequest(pending.request, true, {{"revision", pending.revision}, {"report", findReport(pending.revision)}});
     }
+
+    frameReports.clear();
+}
+
+// A request answers with the last report of the frame that brought the package to its revision or past it, so a report of an earlier revision never answers it.
+core::Json WebPage::findReport(int applied) {
+    const auto found = std::ranges::find_if(frameReports.rbegin(), frameReports.rend(), [applied](const core::Json& report) { return report.value("revision", std::int64_t{0}) >= applied; });
+    return found == frameReports.rend() ? core::Json() : *found;
 }
 
 // A result may hold text of the app that is not UTF-8, such as the output of a console line or a value of the inspector, whose wrong bytes the page receives replaced.
@@ -502,7 +509,7 @@ int WebPage::applyChanges(double request) {
         requirePlaying();
         const std::vector<std::string> changed = std::exchange(touched, {});
         if (DevelopmentSession* session = Player::getDevelopmentSession()) {
-            session->addChanges(changed);
+            session->addChanges(changed, revision);
             pendingApplies.push_back({.request = request, .revision = revision});
             return 1;
         }
@@ -514,7 +521,7 @@ int WebPage::applyChanges(double request) {
         }
 
         Player::restart();
-        completeRequest(request, true, {{"revision", revision}, {"report", {{"restarted", true}, {"reason", reason}, {"files", std::move(files)}}}});
+        completeRequest(request, true, {{"revision", revision}, {"report", {{"revision", revision}, {"outcome", "restart"}, {"restarted", true}, {"reason", reason}, {"files", std::move(files)}}}});
         return 1;
     });
     // clang-format on

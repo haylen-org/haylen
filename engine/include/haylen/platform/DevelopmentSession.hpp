@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -68,10 +69,19 @@ class DevelopmentSession final {
     DevelopmentSession(const DevelopmentSession&) = delete;
     DevelopmentSession& operator=(const DevelopmentSession&) = delete;
 
-    // Queues changed package paths from any thread. The frame thread takes them as one batch.
-    void addChanges(std::span<const std::string> paths);
-    [[nodiscard]] std::vector<std::string> takeChanges();
+    // The changed package paths that the frame thread takes as one batch, with the revision of the package that they bring the app to.
+    struct Changes {
+        std::vector<std::string> paths;
+        std::int64_t revision = 0;
+    };
+
+    // Queues changed package paths from any thread, which bring the package to `revision`, the number that their source gives every batch it makes, such as the development server, the page of an editor or a scan of the folder. The frame thread takes them as one batch with the newest revision.
+    void addChanges(std::span<const std::string> paths, std::int64_t revision);
+    [[nodiscard]] Changes takeChanges();
     [[nodiscard]] bool hasChanges() const;
+
+    // The revision of the last batch that the frame thread took, which a report without changes of its own, such as a restart that the developer asked for, names.
+    [[nodiscard]] std::int64_t getRevision() const;
 
     // Returns the next scan of the folder, or null without a folder and while the last scan still exists.
     [[nodiscard]] std::shared_ptr<Scan> beginScan();
@@ -129,6 +139,9 @@ class DevelopmentSession final {
     std::atomic<bool> scanning = false;
     mutable std::mutex mutex;
     std::vector<std::string> pending;
+    std::int64_t pendingRevision = 0;
+    std::int64_t revision = 0;
+    std::int64_t scans = 0;
     std::vector<Reporter> reporters;
     bool restartRequested = false;
 

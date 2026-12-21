@@ -113,14 +113,16 @@ TEST(DevelopmentConnectionTest, AppliesPushedFilesAndRefusesPathsOutsideThePacka
     EXPECT_EQ(fixture.lua("return require('haylen.assets').json('data.json').level"), "9");
     EXPECT_FALSE(fixture.engine().isRestartRequested());
 
-    // The report of the batch goes back to the server with the revision it answers.
+    // The report of the batch goes back to the server with the session and the revision it answers and its outcome.
     ASSERT_TRUE(fixture.frameUntil([&] { return std::ranges::any_of(server.getMessages(), [](const haylen::core::Json& message) { return message.at("type") == "report"; }); }));
     const std::vector<haylen::core::Json> messages = server.getMessages();
     EXPECT_EQ(messages.front().at("type"), "hello");
     EXPECT_EQ(messages.front().at("session"), "");
     const auto report = std::ranges::find_if(messages, [](const haylen::core::Json& message) { return message.at("type") == "report"; });
     ASSERT_NE(report, messages.end());
+    EXPECT_EQ(report->at("session"), "run");
     EXPECT_EQ(report->at("revision"), 1);
+    EXPECT_EQ(report->at("outcome"), "applied");
     EXPECT_EQ(report->at("modules"), haylen::core::Json::array({"source/counter.lua"}));
 
     // A console result that holds bytes that are not UTF-8, such as a Lua string of raw bytes, reaches the server as valid JSON with each wrong byte replaced.
@@ -197,7 +199,7 @@ TEST(DevelopmentConnectionTest, WithdrawsTheConsoleLinesOfASessionThatEnds) {
     bool arrived = false;
     while (!arrived && std::chrono::steady_clock::now() < deadline) {
         session->pump();
-        arrived = !session->takeChanges().empty();
+        arrived = !session->takeChanges().paths.empty();
         test::EventLoop::yield();
     }
 

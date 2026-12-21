@@ -170,11 +170,30 @@ class DevelopmentServerTest:
         server = fixture.server()
         client = mock.Mock()
 
-        server.receive(client, {"type": "report", "restored": ["source/main.lua", "source/level.lua"], "resumed": True})
-        server.receive(client, {"type": "report", "restored": ["source/menu.lua"]})
+        current = {"type": "report", "session": server.session, "outcome": "applied"}
+        server.receive(client, {**current, "revision": 1, "restored": ["source/main.lua", "source/level.lua"], "resumed": True})
+        server.receive(client, {**current, "revision": 2, "restored": ["source/menu.lua"]})
 
         assert 'The files "source/main.lua", "source/level.lua" hold the code that runs again, and the app resumed.' in fixture.output.getvalue()
         assert 'The files "source/menu.lua" hold the code that runs again.' in fixture.output.getvalue()
+
+    def test_a_reload_report_prints_its_outcome_and_a_report_of_another_run_or_an_earlier_revision_prints_nothing(self, tmp_path, monkeypatch):
+        fixture = DevelopmentFixture(tmp_path, monkeypatch)
+        server = fixture.server()
+        client = mock.Mock()
+        rejected = [{"path": "source/level.lua", "error": {"code": "syntax", "message": "The file has an unclosed string."}}]
+        partial = {"type": "report", "session": server.session, "revision": 3, "outcome": "partial", "modules": ["source/menu.lua"], "rejected": rejected}
+
+        server.receive(client, partial)
+        server.receive(client, {**partial, "revision": 2, "outcome": "applied", "modules": ["source/early.lua"], "rejected": []})
+        server.receive(client, {**partial, "session": "earlier", "revision": 4, "outcome": "applied", "modules": ["source/other.lua"], "rejected": []})
+
+        output = fixture.output.getvalue()
+        assert 'The app rejected "source/level.lua". The file has an unclosed string.' in output
+        assert 'The app reloaded "source/menu.lua"' in output
+        assert "The app runs part of revision 3 until a fix of the rejected files is saved." in output
+        assert "source/early.lua" not in output
+        assert "source/other.lua" not in output
 
     def test_a_gpu_capture_waits_for_every_app_and_returns_what_each_one_wrote(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)

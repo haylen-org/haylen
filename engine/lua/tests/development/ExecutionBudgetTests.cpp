@@ -193,7 +193,7 @@ TEST_F(ExecutionBudgetTest, CancelsAReloadThatNeverEnds) {
     fixture->frames(1);
     fixture->package().setFile("source/settings.lua", test::TestFiles::bytes("while os.clock() < budgetDeadline do end return {speed = 2}"));
     const std::vector<std::string> paths{"source/settings.lua"};
-    fixture->developmentSession().addChanges(paths);
+    fixture->developmentSession().addChanges(paths, 1);
     runUntilCancelled();
     EXPECT_EQ(error().getCallback(), "reload");
     EXPECT_EQ(error().getFile(), "source/settings.lua");

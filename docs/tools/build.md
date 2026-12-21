@@ -1058,7 +1058,7 @@ A page without a release, `packageData` or `packageUrl`, such as a page of the e
 
 #### Applying changes
 
-The request `applyChanges` hands the changed files to the app as one batch at the start of the next frame. Its answer comes once that frame ended and carries the revision that the batch applied. A page in development reloads them the way [hot reload](../core/lua.md#hot-reload) applies saved files, and the `report` is the [reload report](#reload-reports) of the batch, which tells for every file whether it applied in place or restarts the app and why, or `null` when no file changed since the last `applyChanges`. The engine restarts the app itself for a file that needs it, so an editor never restarts it on its own and never guesses from the extension of a file. Any other page restarts the app, and the `report` is `{restarted: true, reason, files}` with every file restarting for that reason. A paused app applies no changes, so the answer comes once it resumed, and a request without a playing app fails with `notRunning`.
+The request `applyChanges` hands the changed files to the app as one batch at the start of the next frame. Its answer comes once that frame ended and carries the revision that the batch applied. A page in development reloads them the way [hot reload](../core/lua.md#hot-reload) applies saved files, and the `report` is the [reload report](#reload-reports) of the batch, which tells for every file whether it applied in place or restarts the app and why, or `null` when no file changed since the last `applyChanges`. The engine restarts the app itself for a file that needs it, so an editor never restarts it on its own and never guesses from the extension of a file. Any other page restarts the app, and the `report` is `{revision, outcome: "restart", restarted: true, reason, files}` with every file restarting for that reason. A paused app applies no changes, so the answer comes once it resumed, and a request without a playing app fails with `notRunning`.
 
 A module that fails to reload keeps running the code it had, while the package keeps the new file, so the report rejects the file with its error and the error screen shows it. Nothing rolls the file back. The next batch that fixes the module, or that writes the exact text that the module runs, resumes the app. An error of a lifecycle step, or the execution budget, is no error a reload fixes, so the next batch restarts the app.
 
@@ -1094,7 +1094,17 @@ The machine fields never change with the language of the person, while `message`
 
 ### Reload reports
 
-A report of hot reload is `{restarted: false, files, modules, restored, assets, rejected, resumed, milliseconds}`. The `files` hold one `{path, change, reason}` for every file of the batch, whose `change` says what the batch did with it and whose `reason` is the sentence that tells why:
+A report of hot reload is `{revision, outcome, restarted: false, files, modules, restored, assets, rejected, resumed, milliseconds}`. The `revision` is the revision of the package that the batch brought the app to: the number of the batch of the development server, of the edits of the page or of the scan of the package folder, the newest of them when one frame takes several. The `outcome` tells what the batch did as a whole:
+
+| Outcome | Meaning |
+| --- | --- |
+| `applied` | Every file that the batch read applied in place. |
+| `unchanged` | No file changed what runs, such as files that the next load reads or that hot reload never reads. |
+| `rejected` | Every file that the batch read was rejected, so the app runs as before. |
+| `partial` | Some files applied in place while others were rejected, or a `reloaded` hook raised an error after the modules applied, so the app runs part of the revision until a fix is saved. |
+| `restart` | The app restarts for a file of the batch, which applies every file of it. |
+
+The `files` hold one `{path, change, reason}` for every file of the batch, whose `change` says what the batch did with it and whose `reason` is the sentence that tells why:
 
 | Change | Meaning |
 | --- | --- |
@@ -1104,7 +1114,7 @@ A report of hot reload is `{restarted: false, files, modules, restored, assets, 
 | `rejected` | The file could not apply, and `rejected` holds its error record. |
 | `restart` | The app restarts for the file, such as for `haylen.json`, `source/main.lua`, a plugin manifest, a removed module that code of the app requires or a module that cannot change in place, or the restart that another file asked for applies it too. |
 
-The `modules` and `assets` are the files that reloaded in place, the `restored` are modules whose file holds again the code that runs after a reload of them failed, and the `rejected` are `{path, error}` for every file that could not apply, with its [error record](#error-records). The `resumed` tells whether the app left the error screen. Right before a restart the report is `{restarted: true, reason, files}`, whose `reason` is the reason of the restart.
+The `modules` and `assets` are the files that reloaded in place, the `restored` are modules whose file holds again the code that runs after a reload of them failed, and the `rejected` are `{path, error}` for every file that could not apply, with its [error record](#error-records). The `resumed` tells whether the app left the error screen. Right before a restart the report is `{revision, outcome: "restart", restarted: true, reason, files}`, whose `reason` is the reason of the restart. The request `applyChanges` answers with the report of a revision at or past its own, never with the report of an earlier one.
 
 ```js
 const editor = Module.haylen.editor;
