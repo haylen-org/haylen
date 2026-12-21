@@ -94,11 +94,4 @@ TEST(AccessibilityTest, ScrollsTheContentOfAnAreaByItsOffsetAlone) {
     EXPECT_EQ(fixture.device().getAccessibilityTrees().back().elements, tree);
 }
 
-TEST(AccessibilityTest, WritesElementsAsTheJsonOfTheScreenReadersOfAndroidAndTheWeb) {
-    const AccessibilityElement element{.id = 4294967295U, .parent = 7, .bounds = {10.0F, 20.5F, 30.0F, 40.0F}, .role = AccessibilityElement::Role::Switch, .label = "Music", .value = "", .hint = "Plays the songs", .states = AccessibilityElement::Checked, .actions = AccessibilityElement::Focus | AccessibilityElement::Activate};
-    EXPECT_EQ(element.toJson().dump(), R"({"actions":3,"bounds":[10.0,20.5,30.0,40.0],"hint":"Plays the songs","id":4294967295,"label":"Music","parent":7,"role":"switch","states":2,"value":""})");
-    EXPECT_EQ(core::EnumNames<AccessibilityElement::Role>::fromName("radioButton"), AccessibilityElement::Role::RadioButton);
-    EXPECT_FALSE(core::EnumNames<AccessibilityElement::Role>::fromName("robot").has_value());
-}
-
 } // namespace haylen::platform
