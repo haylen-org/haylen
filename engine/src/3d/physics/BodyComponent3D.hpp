@@ -26,7 +26,7 @@ namespace haylen::physics3d {
 
 class World;
 
-// The `body` component type of 3D nodes: a rigid body that builds in the world of its tree at the place of its node. A dynamic body moves its node, and the pool places only the nodes of the bodies that the world reports awake, so a tree at rest costs nothing however many bodies it holds. A kinematic body follows its node, and a static body stays where it was built. It runs in the late phase, after the scenes stepped their worlds.
+// The `body` component type of 3D nodes: a rigid body that builds in the world of its tree at the place of its node. By default a dynamic body moves its node, a kinematic body follows its node and a static body stays where it was built, and the sync of a body turns either of the first two the other way. The pool places only the nodes of the bodies that the world reports awake, so a tree at rest costs nothing however many bodies it holds. It runs in the late phase, after the scenes stepped their worlds.
 class BodyComponent3D final : public nodes::ComponentType {
   public:
     // The shape of the body, whose measures `size` gives.
@@ -35,6 +35,13 @@ class BodyComponent3D final : public nodes::ComponentType {
         Sphere,
         Capsule,
         Cylinder,
+    };
+
+    // Which of a body and its node follows the other: the type of the body decides, so a dynamic body moves its node and a kinematic body follows its node, the node follows the body, such as a kinematic body that the app moves through its velocity, or the body follows the node, such as a dynamic body that a hand holds and that still pushes what it meets.
+    enum class Sync : std::uint8_t {
+        Type,
+        Body,
+        Node,
     };
 
     // A body as its properties set it. The size is the size of a box, the diameter of a sphere in `x`, and the diameter in `x` and the height in `y` of a capsule or a cylinder. A body without a mass takes the mass of its shape.
@@ -49,6 +56,7 @@ class BodyComponent3D final : public nodes::ComponentType {
         float angularDamping = 0.05F;
         float gravityScale = 1.0F;
         bool sensor = false;
+        Sync sync = Sync::Type;
 
         static void describe(core::TypeBuilder<Settings>& type);
 
@@ -84,7 +92,7 @@ class BodyComponent3D final : public nodes::ComponentType {
             return &entries[index].settings;
         }
 
-        // Checks the numbers of the settings and builds the body again in the next run. Throws `std::invalid_argument` for a number that is not finite.
+        // Checks the numbers of the settings and builds the body again in the next run. Throws `std::invalid_argument` for a number that is not finite and for a static body whose sync is not `type`.
         void apply(std::size_t index) override;
         void run(Phase phase, const Batch& batch) override;
 
@@ -98,11 +106,15 @@ class BodyComponent3D final : public nodes::ComponentType {
         void release(Entry& entry);
         void build(std::size_t index, const std::shared_ptr<World>& world);
         void buildPending(const std::shared_ptr<World>& world, const Batch& batch);
+        // Moves the bodies that follow their nodes toward them over the time of the frame.
         void follow(const Batch& batch);
-        // Places the nodes of the awake dynamic bodies, and once more the nodes placed in the run before whose bodies fell asleep since, at the place they rest.
+        // Places the nodes of the awake bodies that move their nodes, and once more the nodes placed in the run before whose bodies fell asleep since, at the place they rest.
         void placeAwake(World& world, const Batch& batch);
         void place(Entry& entry, bool blend) const;
         void forget(std::size_t index);
+
+        [[nodiscard]] static bool followsNode(const Settings& settings) noexcept;
+        [[nodiscard]] static bool movesNode(const Settings& settings) noexcept;
 
         std::shared_ptr<const TreeWorlds3D> worlds;
         const core::FrameClock* clock = nullptr;
@@ -112,7 +124,7 @@ class BodyComponent3D final : public nodes::ComponentType {
         std::unordered_map<std::uint32_t, std::size_t> byBody;
         std::vector<std::size_t> pending;
         std::vector<std::size_t> building;
-        std::vector<std::uint32_t> kinematic;
+        std::vector<std::uint32_t> following;
         std::vector<Body> awake;
         std::vector<std::uint32_t> placed;
         std::vector<std::uint32_t> placing;
@@ -152,6 +164,10 @@ class BodyComponent3D final : public nodes::ComponentType {
 } // namespace haylen::physics3d
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics3d::BodyComponent3D::Sync> : EnumTable<haylen::physics3d::BodyComponent3D::Sync> {
+    static constexpr std::array<Entry, 3> kNames{{{"type", Value::Type}, {"body", Value::Body}, {"node", Value::Node}}};
+};
 
 template <> struct EnumNames<haylen::physics3d::BodyComponent3D::Shape> : EnumTable<haylen::physics3d::BodyComponent3D::Shape> {
     static constexpr std::array<Entry, 4> kNames{{{"box", Value::Box}, {"sphere", Value::Sphere}, {"capsule", Value::Capsule}, {"cylinder", Value::Cylinder}}};

@@ -89,7 +89,7 @@ TEST_F(VehicleComponentLuaTest, RefusesWithSentences) {
     EXPECT_EQ(lua("car:removeComponent('vehicle') return tostring(vehicle.valid)"), "false");
 }
 
-// A crate of nodes falls onto the floor with its node, and its body answers through `physics3d.body` once it built.
+// A crate of nodes falls onto the floor with its node, its body answers through `physics3d.body` once it built, and its sync takes the names of its directions.
 TEST_F(VehicleComponentLuaTest, DropsACrateOfNodes) {
     // clang-format off
     fixture.runLua(R"(
@@ -102,6 +102,8 @@ TEST_F(VehicleComponentLuaTest, DropsACrateOfNodes) {
     drive(150);
     EXPECT_EQ(lua("local body = physics3d.body(component) return string.format('%s %.1f %.0f %s %s', before, crate.worldPosition.y, body.mass, body.type, component:get('shape'))"), "nil 0.5 20 dynamic box");
     EXPECT_NE(lua("tree:add({}):addComponent('body', {shape = 'cone'})").find("shape"), std::string::npos);
+    EXPECT_EQ(lua("return component:get('sync') .. ' ' .. tree:add({}):addComponent('body', {type = 'kinematic', sync = 'body'}):get('sync')"), "type body");
+    EXPECT_NE(lua("tree:add({}):addComponent('body', {sync = 'both'})").find("sync"), std::string::npos);
 }
 
 } // namespace haylen::lua::physics3d

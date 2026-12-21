@@ -110,4 +110,29 @@ TEST_F(BodyComponent3DTest, LeavesTheNodesOfSleepingBodiesAlone) {
     EXPECT_THROW(moved.set("friction", core::Variant::fromNumber(std::nan(""))), std::invalid_argument);
 }
 
+// A kinematic body that syncs its node carries the node as its velocity moves it, a dynamic body that syncs to its node follows the node through its velocities, and a static body keeps the sync of its type.
+TEST_F(BodyComponent3DTest, SyncsTheWayItsPropertyChooses) {
+    const nodes::Component cart = addBody({0.0F, 1.0F, 0.0F}, {{"type", "kinematic"}, {"sync", "body"}});
+    const nodes::Component held = addBody({5.0F, 2.0F, 0.0F}, {{"sync", "node"}, {"gravityScale", 0.0F}});
+    run(1);
+
+    const std::optional<Body> cartBody = physics().findBody(cart);
+    ASSERT_TRUE(cartBody.has_value());
+    Body moving = *cartBody;
+    moving.setLinearVelocity({1.0F, 0.0F, 0.0F});
+    run(60);
+    EXPECT_NEAR(nodes3d::Node3D::from(cart.getNode()).getWorldPosition().x, 1.0F, 0.05F);
+
+    nodes3d::Node3D hand = nodes3d::Node3D::from(held.getNode());
+    hand.setPosition({5.0F, 4.0F, 0.0F});
+    run(3);
+    const std::optional<Body> heldBody = physics().findBody(held);
+    ASSERT_TRUE(heldBody.has_value());
+    EXPECT_NEAR(heldBody->getTransform().position.y, 4.0F, 0.05F);
+    EXPECT_EQ(hand.getWorldPosition().y, 4.0F);
+
+    nodes::Component ground = addBody({0.0F, 10.0F, 0.0F}, {{"type", "static"}});
+    EXPECT_THROW(ground.set("sync", core::Variant::fromString("node")), std::invalid_argument);
+}
+
 } // namespace haylen::physics3d

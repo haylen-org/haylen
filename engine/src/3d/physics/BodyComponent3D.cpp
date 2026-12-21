@@ -33,6 +33,7 @@ void BodyComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::angularDamping>("angularDamping", {.flags = saved});
     type.field<&Settings::gravityScale>("gravityScale", {.flags = saved});
     type.field<&Settings::sensor>("sensor", {.flags = saved});
+    type.field<&Settings::sync>("sync", {.flags = saved});
 }
 
 std::optional<Body> BodyComponent3D::findBody(const nodes::Component& component) {
@@ -94,13 +95,16 @@ void BodyComponent3D::Pool::apply(std::size_t index) {
     ComponentValues3D::requireFinite(kComponent, "linearDamping", settings.linearDamping);
     ComponentValues3D::requireFinite(kComponent, "angularDamping", settings.angularDamping);
     ComponentValues3D::requireFinite(kComponent, "gravityScale", settings.gravityScale);
+    if (settings.type == Body::Type::Static && settings.sync != Sync::Type) {
+        throw std::invalid_argument("The property \"sync\" of the \"body\" component of a static body must be \"type\", since a static body never moves.");
+    }
     if (!entry.pending) {
         entry.pending = true;
         pending.push_back(index);
     }
 }
 
-// A tree that changes its world lets go of every body first. The run then builds what waits, moves the kinematic bodies toward their nodes and places the nodes of the dynamic bodies that move.
+// A tree that changes its world lets go of every body first. The run then builds what waits, moves the bodies that follow their nodes toward them and places the nodes of the bodies that move them.
 void BodyComponent3D::Pool::run(Phase, const Batch& batch) {
     const std::shared_ptr<World> world = worlds->find(tree);
     if (world != attached) {
@@ -127,7 +131,7 @@ void BodyComponent3D::Pool::releaseAll() {
     }
 
     byBody.clear();
-    kinematic.clear();
+    following.clear();
     placed.clear();
 }
 
@@ -149,7 +153,7 @@ void BodyComponent3D::Pool::forget(std::size_t index) {
 
     const std::uint32_t id = entry.body->getId();
     byBody.erase(id);
-    std::erase(kinematic, id);
+    std::erase(following, id);
 }
 
 // A body whose node is off waits for its node to turn on. A body that does not build waits for a change of its properties, while the bodies after it keep their turn for the next run.
@@ -208,18 +212,18 @@ void BodyComponent3D::Pool::build(std::size_t index, const std::shared_ptr<World
     entry.world = world;
     const std::uint32_t id = entry.body->getId();
     byBody[id] = index;
-    if (settings.type == Body::Type::Kinematic) {
-        kinematic.push_back(id);
+    if (followsNode(settings)) {
+        following.push_back(id);
     }
 }
 
-// A kinematic body moves to its node over the time of the frame, so it pushes and carries what it meets in the next step.
+// A body moves to its node through its velocities over the time of the frame, so it pushes and carries what it meets in the next step.
 void BodyComponent3D::Pool::follow(const Batch& batch) {
     if (batch.deltaSeconds <= 0.0F) {
         return;
     }
 
-    for (const std::uint32_t id : kinematic) {
+    for (const std::uint32_t id : following) {
         const std::size_t index = byBody.at(id);
         Entry& entry = entries[index];
         if (batch.active[index] != 0) {
@@ -238,7 +242,7 @@ void BodyComponent3D::Pool::placeAwake(World& world, const Batch& batch) {
         }
 
         Entry& entry = entries[found->second];
-        if (entry.settings.type != Body::Type::Dynamic || batch.active[found->second] == 0) {
+        if (!movesNode(entry.settings) || batch.active[found->second] == 0) {
             continue;
         }
 
@@ -269,6 +273,14 @@ void BodyComponent3D::Pool::place(Entry& entry, bool blend) const {
     const Body::Transform shown = interpolate ? entry.world->getInterpolatedTransform(body, static_cast<float>(clock->getInterpolation())) : body.getTransform();
     entry.node.setWorldPosition(shown.position);
     entry.node.setWorldRotation(shown.rotation);
+}
+
+bool BodyComponent3D::Pool::followsNode(const Settings& settings) noexcept {
+    return settings.sync == Sync::Node || (settings.sync == Sync::Type && settings.type == Body::Type::Kinematic);
+}
+
+bool BodyComponent3D::Pool::movesNode(const Settings& settings) noexcept {
+    return settings.sync == Sync::Body || (settings.sync == Sync::Type && settings.type == Body::Type::Dynamic);
 }
 
 } // namespace haylen::physics3d

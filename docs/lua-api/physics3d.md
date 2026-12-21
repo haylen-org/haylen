@@ -55,7 +55,7 @@ Every distance and position is in meters, every speed in meters per second, ever
 
 ### The body component
 
-The `body` component of a [3D node](nodes.md#component) builds a rigid body at the place of its node in the world that its tree is attached to with [`physics3d.attachTree`](#physics3dattachtreetree-world). A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node over each frame, and a static body stays where it was built. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node, and a body whose node is off waits for its node to turn on.
+The `body` component of a [3D node](nodes.md#component) builds a rigid body at the place of its node in the world that its tree is attached to with [`physics3d.attachTree`](#physics3dattachtreetree-world). A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node over each frame, and a static body stays where it was built, unless the property `sync` chooses the other way. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node, and a body whose node is off waits for its node to turn on.
 
 ```lua
 local tree = nodes3d.newTree()
@@ -81,8 +81,9 @@ The properties of the `body` component, which `node:addComponent('body', options
 | `linearDamping`, `angularDamping` | number | `0.05`, `0.05` | How fast the motion and the turn of the body slow down. |
 | `gravityScale` | number | `1` | How much gravity pulls the body. |
 | `sensor` | boolean | `false` | Whether the body only detects what it overlaps. |
+| `sync` | string | `'type'` | Which follows the other: `'type'` lets the type decide, `'body'` makes the node follow the body, and `'node'` makes the body move to its node through its velocities over each frame. A static body keeps `'type'`. |
 
-Another key raises `The "body" component has no property "<key>".`, a number that is not finite raises a sentence such as `The property "friction" of the "body" component takes a finite number.`, and a body that does not build, such as one of a size that is not positive, raises `The body of the node "<path>" does not build.` with the reason in the update that builds it.
+Another key raises `The "body" component has no property "<key>".`, a number that is not finite raises a sentence such as `The property "friction" of the "body" component takes a finite number.`, a static body with another sync raises `The property "sync" of the "body" component of a static body must be "type", since a static body never moves.`, and a body that does not build, such as one of a size that is not positive, raises `The body of the node "<path>" does not build.` with the reason in the update that builds it.
 
 ### Contacts and events
 
