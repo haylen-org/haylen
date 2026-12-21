@@ -155,7 +155,7 @@ struct Device::Native {
     // The number of the first frame, since the count of the frames that the GPU finished is 0 before any.
     static constexpr std::uint64_t kFirstFrame = 1;
 
-    Native(id<MTLDevice> metal, int swapchainSamples, bool debug);
+    Native(id<MTLDevice> metal, int swapchainSamples, bool extendedRange, bool debug);
 
     [[nodiscard]] static Capabilities describe(id<MTLDevice> metal);
     [[nodiscard]] static bool hasTileMemory(id<MTLDevice> metal);
@@ -249,7 +249,7 @@ struct Device::Native {
     FrameCapture capture;
 };
 
-Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, swapchainSamples, hasTileMemory(metal)), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight), capture(Capturer::find(metal), Capturer::kMissing) {
+Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool extendedRange, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, swapchainSamples, hasTileMemory(metal), extendedRange), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight), capture(Capturer::find(metal), Capturer::kMissing) {
 #if !TARGET_OS_SIMULATOR
     if ([metal supportsFamily:MTLGPUFamilyApple1]) {
         uniformAlignment = 16;
@@ -643,7 +643,8 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surfac
         throw std::runtime_error(std::format("The GPU \"{}\" cannot draw the window with {} samples.", metal.name.UTF8String, samples));
     }
 
-    std::unique_ptr<Device> device(new Device(std::make_unique<Native>(metal, samples, options.validation)));
+    const bool extendedRange = surface && surface->extendedRange;
+    std::unique_ptr<Device> device(new Device(std::make_unique<Native>(metal, samples, extendedRange, options.validation)));
     if (surface) {
         device->attachSurface(*surface);
     }
@@ -1017,7 +1018,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         for (std::size_t index = 0; index < targets; ++index) {
             const ColorTarget color = index < desc.colors.size() ? desc.colors[index] : ColorTarget{};
             MTLRenderPipelineColorAttachmentDescriptor* target = made.colorAttachments[index];
-            target.pixelFormat = desc.swapchain ? Swapchain::kColorFormat : Formats::toPixelFormat(color.format);
+            target.pixelFormat = desc.swapchain ? native->swapchain.getColorFormat() : Formats::toPixelFormat(color.format);
             target.writeMask = Formats::toColorWriteMask(color.writeMask);
             target.blendingEnabled = color.blend.enabled;
             target.sourceRGBBlendFactor = Formats::toBlendFactor(color.blend.sourceColor);
@@ -1800,7 +1801,7 @@ void Device::attachSurface(const Surface& surface) {
 
 int Device::addSurface(const Surface& surface) {
     native->rules.requireNoPass();
-    auto chain = std::make_unique<Swapchain>(native->device, native->retired, native->frameNumber, native->swapchain.getSampleCount(), native->swapchain.isMemoryless());
+    auto chain = std::make_unique<Swapchain>(native->device, native->retired, native->frameNumber, native->swapchain.getSampleCount(), native->swapchain.isMemoryless(), native->swapchain.isExtended());
     chain->attach(surface);
     const auto free = std::ranges::find_if(native->surfaces, [](const std::unique_ptr<Swapchain>& slot) { return slot == nullptr; });
     if (free != native->surfaces.end()) {
@@ -1856,6 +1857,10 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
 
 gpu::Device::CaptureSupport Device::getCaptureSupport() const {
     return native->capture.getSupport();
+}
+
+gpu::Device::DynamicRange Device::getDynamicRange() const {
+    return {.extended = native->swapchain.isExtended()};
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {

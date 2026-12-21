@@ -4,6 +4,8 @@
 #import <QuartzCore/CAMetalLayer.h>
 
 #include <functional>
+#include <memory>
+#include <type_traits>
 
 #include "gpu/RetireQueue.hpp"
 #include "haylen/gpu/Surface.hpp"
@@ -13,14 +15,16 @@ namespace haylen::gpu::metal {
 // The drawables of the `CAMetalLayer` that the platform made for the window, with the multisampled color and the depth and stencil attachments that swapchain passes draw into at the size of the drawable. Tile GPUs keep those attachments in tile memory alone, since no pass stores them.
 class Swapchain final {
   public:
-    static constexpr MTLPixelFormat kColorFormat = MTLPixelFormatBGRA8Unorm;
+    // The color formats of a swapchain of standard range and of one of extended range, whose half floats the layer shows in the extended sRGB of the system, where values above 1 are light above the white of standard content.
+    static constexpr MTLPixelFormat kStandardFormat = MTLPixelFormatBGRA8Unorm;
+    static constexpr MTLPixelFormat kExtendedFormat = MTLPixelFormatRGBA16Float;
     static constexpr MTLPixelFormat kDepthFormat = MTLPixelFormatDepth32Float_Stencil8;
 
     // The drawables a layer keeps, the one that the display shows and the one that the next frame draws, so no frame waits to be shown behind another and its input reaches the screen at the next refresh it makes.
     static constexpr NSUInteger kDrawables = 2;
 
     // The objects that the swapchain lets go of wait in the retire queue of the device for the frame that the device records, which `frame` names.
-    Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory);
+    Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory, bool extendedRange);
 
     // The frames in flight may still draw the drawable and the attachments, which then wait for them in the retire queue.
     ~Swapchain();
@@ -34,6 +38,14 @@ class Swapchain final {
 
     [[nodiscard]] int getSampleCount() const noexcept {
         return sampleCount;
+    }
+
+    [[nodiscard]] bool isExtended() const noexcept {
+        return extended;
+    }
+
+    [[nodiscard]] MTLPixelFormat getColorFormat() const noexcept {
+        return extended ? kExtendedFormat : kStandardFormat;
     }
 
     // Whether the multisampled color and the depth and stencil attachments live in tile memory alone, so no pass can load them.
@@ -71,6 +83,8 @@ class Swapchain final {
     bool present(id<MTLCommandBuffer> commands);
 
   private:
+    using ColorSpace = std::unique_ptr<std::remove_pointer_t<CGColorSpaceRef>, decltype(&CGColorSpaceRelease)>;
+
     void startLink();
     void stopLink() noexcept;
     void receive(id<CAMetalDrawable> offered);
@@ -98,6 +112,7 @@ class Swapchain final {
     int height = 0;
     int sampleCount = 1;
     bool memoryless = false;
+    bool extended = false;
 };
 
 } // namespace haylen::gpu::metal

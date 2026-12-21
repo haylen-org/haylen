@@ -240,6 +240,10 @@ gpu::Device::CaptureSupport OffscreenSwapchain::getCaptureSupport() const {
     return device->getCaptureSupport();
 }
 
+gpu::Device::DynamicRange OffscreenSwapchain::getDynamicRange() const {
+    return device->getDynamicRange();
+}
+
 void OffscreenSwapchain::beginCapture(const std::filesystem::path& path) {
     device->beginCapture(path);
 }

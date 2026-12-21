@@ -1874,6 +1874,10 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
     return capture.getSupport();
 }
 
+gpu::Device::DynamicRange Device::getDynamicRange() const {
+    return {.missing = "OpenGL, OpenGL ES and WebGL2 offer no swapchain of extended range that every driver takes, so their windows show standard range."};
+}
+
 void Device::beginCapture(const std::filesystem::path& path) {
     capture.begin(rules, path);
 }

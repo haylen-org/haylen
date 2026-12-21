@@ -11,7 +11,7 @@
 namespace haylen::gpu::metal {
 
 // The swapchain holds the room of its drawable and its two attachments in the retire queue for as long as it lives.
-Swapchain::Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory) : device(metal), retiredObjects(retired), recordingFrame(frame), sampleCount(samples), memoryless(tileMemory) {
+Swapchain::Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory, bool extendedRange) : device(metal), retiredObjects(retired), recordingFrame(frame), sampleCount(samples), memoryless(tileMemory), extended(extendedRange) {
     retired.hold(3).keep();
 }
 
@@ -33,7 +33,13 @@ void Swapchain::attach(const Surface& surface) {
 
     layer = (__bridge CAMetalLayer*)surface.layer;
     layer.device = device;
-    layer.pixelFormat = kColorFormat;
+    layer.pixelFormat = getColorFormat();
+    if (extended) {
+        const ColorSpace space(CGColorSpaceCreateWithName(kCGColorSpaceExtendedSRGB), &CGColorSpaceRelease);
+        layer.colorspace = space.get();
+        layer.wantsExtendedDynamicRangeContent = YES;
+    }
+
     layer.framebufferOnly = YES;
     layer.maximumDrawableCount = kDrawables;
     layer.opaque = surface.transparent ? NO : YES;
@@ -191,7 +197,7 @@ void Swapchain::makeAttachments(NSUInteger pixelWidth, NSUInteger pixelHeight) {
 
     RetireQueue<id>::Hold rooms = retiredObjects.hold(2);
     id<MTLTexture> madeDepth = makeAttachment(kDepthFormat, sampleCount, pixelWidth, pixelHeight, @"haylen-swapchain-depth");
-    id<MTLTexture> madeMultisample = sampleCount > 1 ? makeAttachment(kColorFormat, sampleCount, pixelWidth, pixelHeight, @"haylen-swapchain-color") : nil;
+    id<MTLTexture> madeMultisample = sampleCount > 1 ? makeAttachment(getColorFormat(), sampleCount, pixelWidth, pixelHeight, @"haylen-swapchain-color") : nil;
 
     retiredObjects.retire(depth, recordingFrame);
     retiredObjects.retire(multisample, recordingFrame);

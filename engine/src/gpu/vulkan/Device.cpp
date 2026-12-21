@@ -2552,6 +2552,10 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
     return capture.getSupport();
 }
 
+gpu::Device::DynamicRange Device::getDynamicRange() const {
+    return {.missing = "The Vulkan device makes no swapchain of extended range, so its windows show standard range."};
+}
+
 void Device::beginCapture(const std::filesystem::path& path) {
     capture.begin(rules, path);
 }

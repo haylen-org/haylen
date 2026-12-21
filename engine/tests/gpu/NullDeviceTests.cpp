@@ -663,6 +663,16 @@ TEST_F(NullDeviceTest, BalancesDebugGroupsWithinTheirPasses) {
     EXPECT_NO_THROW(device.commit());
 }
 
+// The swapchain holds the extended range that its window asks for, which the null device shows nowhere and so always makes.
+TEST_F(NullDeviceTest, TakesTheRangeThatTheWindowAsksFor) {
+    NullDevice device;
+    EXPECT_FALSE(device.getDynamicRange().extended);
+    device.detachSurface();
+    device.attachSurface({.size = {.width = 8, .height = 8, .windowWidth = 8, .windowHeight = 8}, .extendedRange = true});
+    EXPECT_TRUE(device.getDynamicRange().extended);
+    EXPECT_TRUE(device.getDynamicRange().missing.empty());
+}
+
 // The surface goes and comes back in turn between frames, a minimized window resizes it to no pixels, and a window shows its drawable at its size or larger, as when the app caps its pixel density.
 TEST_F(NullDeviceTest, TakesTheSurfaceInTurnBetweenFrames) {
     NullDevice device;

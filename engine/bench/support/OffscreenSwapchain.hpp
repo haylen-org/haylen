@@ -86,6 +86,7 @@ class OffscreenSwapchain final : public gpu::Device {
     [[nodiscard]] std::unique_ptr<Readback> readBuffer(Buffer buffer, std::size_t offset, std::size_t size) override;
 
     [[nodiscard]] CaptureSupport getCaptureSupport() const override;
+    [[nodiscard]] DynamicRange getDynamicRange() const override;
     void beginCapture(const std::filesystem::path& path) override;
     [[nodiscard]] std::filesystem::path endCapture() override;
 

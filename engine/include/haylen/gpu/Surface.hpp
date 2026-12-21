@@ -62,6 +62,9 @@ struct Surface {
 
     // Whether the window shows what lies behind it through the alpha of its pixels, which the swapchain then composites as premultiplied.
     bool transparent = false;
+
+    // Whether the window asks for a swapchain of extended range, whose pixels are half floats of `Rgba16Float` that hold the colors of sRGB with its curve continued past 1, where 1 is the white of standard content, so everything drawn in standard range looks the same and a display of high dynamic range shows the light above that white. The device settles the range when it is made from the window, and its other surfaces take the range of the window.
+    bool extendedRange = false;
 };
 
 } // namespace haylen::gpu

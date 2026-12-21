@@ -544,6 +544,7 @@ void NullDevice::attachSurface(const Surface& surface) {
     surfaceAttached = true;
     surfaceSize = surface.size;
     surfaceSamples = surface.sampleCount;
+    extendedRange = surface.extendedRange;
 }
 
 int NullDevice::addSurface(const Surface& surface) {
@@ -595,6 +596,11 @@ std::unique_ptr<Device::Readback> NullDevice::readBuffer(Buffer buffer, std::siz
 
 Device::CaptureSupport NullDevice::getCaptureSupport() const {
     return capture.getSupport();
+}
+
+// The null device makes the swapchain of any range, since it shows nothing.
+Device::DynamicRange NullDevice::getDynamicRange() const {
+    return {.extended = extendedRange};
 }
 
 void NullDevice::trim() {

@@ -797,6 +797,12 @@ class Device {
         std::string missing{};
     };
 
+    // The range of the swapchains of the device: whether they hold the extended range that the window asked for when the device was made, so every swapchain pipeline draws into `Rgba16Float`, and the sentence that says why the device makes no swapchain of extended range on this system, empty where it makes one.
+    struct DynamicRange {
+        bool extended = false;
+        std::string missing{};
+    };
+
     // The layout of the pixels that the copy of a render target hands over, whatever the format of the image: four bytes a pixel, which clamp each channel to the range from 0 to 1, or four floats of 32 bits a pixel in the byte order of the machine, which keep each channel as the format stores it, above 1, below 0, infinite or not a number. Both give red, green, blue and alpha in that order, and a channel the format lacks reads as a sampler reads it, zero for color and one for alpha.
     enum class ReadbackLayout : std::uint8_t {
         Rgba8,
@@ -924,6 +930,8 @@ class Device {
     [[nodiscard]] virtual std::unique_ptr<Readback> readBuffer(Buffer buffer, std::size_t offset, std::size_t size) = 0;
 
     [[nodiscard]] virtual CaptureSupport getCaptureSupport() const = 0;
+
+    [[nodiscard]] virtual DynamicRange getDynamicRange() const = 0;
 
     // Starts recording every command of the device into a capture of its capture tool, between frames, at a path without its extension, which the tool adds. Throws `std::logic_error` without a capture tool or while a capture records, and `std::runtime_error` when the tool refuses to start.
     virtual void beginCapture(const std::filesystem::path& path) = 0;
