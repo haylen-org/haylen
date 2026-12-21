@@ -1,16 +1,39 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
+#include "haylen/core/ByteWriter.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::lua::audio {
 
-class BinauralLuaTest : public haylen::audio::MixerFixture {};
+class BinauralLuaTest : public haylen::audio::MixerFixture {
+  protected:
+    // Writes a `.hrtf` file of one direction ahead whose ears hear the sound at once.
+    [[nodiscard]] static std::string writeHead() {
+        haylen::core::ByteWriter writer;
+        for (const std::uint32_t field : {0x46545248U, 1U, kRate, 1U, 1U}) {
+            writer.writeInteger(field);
+        }
+        for (const float value : {0.0F, 0.0F, 1.0F, 1.0F}) {
+            writer.writeFloat(value);
+        }
+
+        const std::span<const std::byte> bytes = writer.getBytes();
+        std::string file(bytes.size(), '\0');
+        for (std::size_t index = 0; index < bytes.size(); ++index) {
+            file[index] = static_cast<char>(bytes[index]);
+        }
+
+        return file;
+    }
+};
 
 TEST_F(BinauralLuaTest, ChoosesHowVoicesSoundFromTheirPlaceAndTakesTheResponsesOfAHead) {
     const std::vector<std::uint8_t> hum = test::TestFiles::wav(kRate, 1, makeSignal(4800, 1, 0.5F));
@@ -44,6 +67,13 @@ TEST_F(BinauralLuaTest, ChoosesHowVoicesSoundFromTheirPlaceAndTakesTheResponsesO
     EXPECT_NE(fixture.lua("audio.newHrtfSet({})").find("The option \"responses\" of \"audio.newHrtfSet\" needs the list of the responses of the head."), std::string::npos);
     EXPECT_NE(fixture.lua("audio.newHrtfSet({responses = {{left = {'a'}, right = {1}}}})").find("The samples of the left ear are a list of numbers, and entry 1 is not a number."), std::string::npos);
     EXPECT_NE(fixture.lua("voice.panningModel = 'binaural'").find("binaural"), std::string::npos);
+}
+
+TEST_F(BinauralLuaTest, LoadsTheResponsesOfAHeadFromAFileOfTheContent) {
+    test::LuaFixture fixture({{"content/heads/listener.hrtf", writeHead()}, {"content/heads/broken.hrtf", "HRTF"}});
+    fixture.runLua("audio = require('haylen.audio') assets = require('haylen.assets') set = assets.load('heads/listener.hrtf') audio.setHrtfSet(set)");
+    EXPECT_EQ(fixture.lua("return table.concat({set.sampleRate, set.length, set.responseCount, tostring(audio.hrtfSet() == set)}, ' ')"), "48000 1 1 true");
+    EXPECT_NE(fixture.lua("assets.load('heads/broken.hrtf')").find("The file of a head \"heads/broken.hrtf\" is damaged or was not made by this version of Haylen."), std::string::npos);
 }
 
 } // namespace haylen::lua::audio

@@ -504,6 +504,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Filter.cpp
   src/audio/Freeverb.cpp
   src/audio/HostedOutput.cpp
+  src/audio/HrtfFile.cpp
   src/audio/HrtfSet.cpp
   src/audio/Limiter.cpp
   src/audio/MiniaudioDecoder.cpp

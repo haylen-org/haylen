@@ -171,6 +171,7 @@ set(HAYLEN_TEST_SOURCES
   audio/DecodersTests.cpp
   audio/FormattedOutputTests.cpp
   audio/FreeverbTests.cpp
+  audio/HrtfFileTests.cpp
   audio/HrtfSetTests.cpp
   audio/MixerTests.cpp
   audio/OggPageIndexTests.cpp
@@ -824,6 +825,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-navmesh-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-navmesh-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-navmesh-fuzzer)
+
+  add_executable(haylen-hrtf-fuzzer fuzz/HrtfFileFuzzer.cpp)
+  set_target_properties(haylen-hrtf-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-hrtf-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-hrtf-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-hrtf-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-hrtf-fuzzer)
 
   add_executable(haylen-ogg-fuzzer fuzz/OggPageFuzzer.cpp)
   set_target_properties(haylen-ogg-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

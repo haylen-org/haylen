@@ -678,7 +678,7 @@ The panning model of a voice decides how it sounds from its place. A voice takes
 
 Only a positional voice on a stereo output plays binaural, and a surround layout always pans to its speakers. At most 16 voices play binaural at once, the loudest by their volume and their distance, and the others that ask for it play as a balance of the ears until they become loud enough. A voice that starts playing binaural takes one block of 64 frames more before it reaches the output, and its place changes without a click.
 
-The engine generates the responses of an average head at the sample rate of the audio the first time a voice plays binaural, so no file is needed. An app or a plugin gives the voices other responses, such as a set that a person measured, with [`audio.setHrtfSet`](#audiosethrtfsetset).
+The engine generates the responses of an average head at the sample rate of the audio the first time a voice plays binaural, so no file is needed. An app or a plugin gives the voices other responses, such as a set that a person measured, with [`audio.setHrtfSet`](#audiosethrtfsetset). A set that ships with the app is a `.hrtf` file of its content, which [`assets.load`](assets.md) reads as the asset type `hrtfSet` into an [`HrtfSet`](#hrtfset), and the [audio guide](../audio/audio.md#binaural-sound) describes the format of the file.
 
 #### audio.headphones()
 
@@ -1394,7 +1394,7 @@ end
 
 ## HrtfSet
 
-An `HrtfSet`, named `haylen.HrtfSet`, holds the impulse responses of the ears of a head, which [`audio.newHrtfSet`](#audionewhrtfsetoptions) makes and [`audio.setHrtfSet`](#audiosethrtfsetset) gives the binaural voices. Two values of the same set compare equal with `==`.
+An `HrtfSet`, named `haylen.HrtfSet`, holds the impulse responses of the ears of a head, which [`audio.newHrtfSet`](#audionewhrtfsetoptions) makes or an asset of the type `hrtfSet` loads, and [`audio.setHrtfSet`](#audiosethrtfsetset) gives the binaural voices. Two values of the same set compare equal with `==`.
 
 | Property | Type | Meaning |
 | --- | --- | --- |

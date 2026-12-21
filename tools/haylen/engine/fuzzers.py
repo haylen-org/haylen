@@ -25,6 +25,7 @@ class Fuzzers:
         "haylen-vector-image-fuzzer",
         "haylen-navmesh-fuzzer",
         "haylen-ogg-fuzzer",
+        "haylen-hrtf-fuzzer",
         "haylen-font-fuzzer",
         "haylen-gltf-fuzzer",
         "haylen-bitmap-font-fuzzer",

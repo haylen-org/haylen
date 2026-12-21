@@ -7,8 +7,10 @@
 #include <utility>
 #include <vector>
 
+#include "audio/HrtfFile.hpp"
 #include "audio/SoundData.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/audio/HrtfSet.hpp"
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/Engine.hpp"
@@ -58,6 +60,14 @@ void AudioPlugin::start(core::Engine& engine) {
             const Sound fresh = readSound(request);
             data->replace(*fresh.getData());
         },
+    }, getLifetime());
+    engine.getAssets().addType<std::shared_ptr<const HrtfSet>, std::shared_ptr<HrtfSet>, HrtfSet>({
+        .name = "hrtfSet",
+        .extensions = {".hrtf"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) { return std::make_shared<HrtfSet>(HrtfFile::decode(request.bytes, request.path)); },
+        .finalize = [](std::shared_ptr<HrtfSet> decoded, const assets::Manager::Request&) { return decoded; },
+        .view = [](std::shared_ptr<HrtfSet> set) { return std::shared_ptr<const HrtfSet>(std::move(set)); },
     }, getLifetime());
     // clang-format on
 
