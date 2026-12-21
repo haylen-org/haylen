@@ -11,10 +11,10 @@ namespace haylen::physics2d {
 
 class World2D;
 
-// A car seen from above on a world without gravity: a box body with a front and a rear axle whose tires grip sideways up to a limit, so it steers, drifts when a turn asks for more grip than the tires have, skids on the handbrake and slows down by rolling drag. It faces its positive x axis at rotation 0. The vehicle owns its body and acts on it every step of its world, so it must go before its world.
+// A car seen from above on a world without gravity: a box body with a front and a rear axle whose tires grip sideways up to a limit, so it steers, drifts when a turn asks for more grip than the tires have, skids on the hand brake and slows down by rolling drag. It faces its positive x axis at rotation 0. The vehicle owns its body and acts on it every step of its world, so it must go before its world.
 class TopDownVehicle2D final {
   public:
-    // The axles are distances along the car from its center, front positive. Accelerations are in world units per second squared and speeds in world units per second. Grip is the sideways acceleration the tires hold before they slide, and the handbrake keeps `handbrakeGrip` of the rear grip. Steering turns the front tires up to `steeringLock` radians at `steeringSpeed` radians per second, and the lock shrinks toward `highSpeedLock` of itself at the top speed. Rolling drag slows the car by that share of its speed every second.
+    // The axles are distances along the car from its center, front positive. Accelerations are in world units per second squared and speeds in world units per second. Grip is the sideways acceleration the tires hold before they slide, and the hand brake keeps `handBrakeGrip` of the rear grip. Steering turns the front tires up to `maxSteerAngle` radians at `steeringSpeed` radians per second, and the lock shrinks toward `highSpeedLock` of itself at the top speed. Rolling drag slows the car by that share of its speed every second.
     struct Options {
         math::Vec2 position{};
         float rotation = 0.0F;
@@ -30,8 +30,8 @@ class TopDownVehicle2D final {
         float reverseSpeed = 300.0F;
         float brakeAcceleration = 1500.0F;
         float grip = 1400.0F;
-        float handbrakeGrip = 0.25F;
-        float steeringLock = 0.6F;
+        float handBrakeGrip = 0.25F;
+        float maxSteerAngle = 0.6F;
         float steeringSpeed = 4.0F;
         float highSpeedLock = 0.4F;
         float rollingDrag = 0.4F;
@@ -41,31 +41,31 @@ class TopDownVehicle2D final {
         bool bullet = false;
     };
 
-    // Throws `std::invalid_argument` for a car without size, an acceleration, speed, brake or grip that is not positive, a handbrake grip or high speed lock outside 0 to 1, a front axle that is not ahead of the rear one or an invalid material, and then leaves no body behind.
+    // Throws `std::invalid_argument` for a car without size, an acceleration, speed, brake or grip that is not positive, a hand brake grip or high speed lock outside 0 to 1, a front axle that is not ahead of the rear one or an invalid material, and then leaves no body behind.
     TopDownVehicle2D(World2D& owner, const Options& settings);
     ~TopDownVehicle2D();
 
     TopDownVehicle2D(const TopDownVehicle2D&) = delete;
     TopDownVehicle2D& operator=(const TopDownVehicle2D&) = delete;
 
-    // The throttle runs from -1, full reverse, to 1, full ahead, and the steering from -1, full left as seen from the driver, to 1, full right. The brake runs from 0 to 1. Values outside are clamped.
-    void setThrottle(float value);
-    [[nodiscard]] float getThrottle() const noexcept {
-        return throttle;
+    // The input `forward` is the throttle from -1, full reverse, to 1, full ahead, and the input `right` the steering from -1, full left as seen from the driver, to 1, full right. The brake runs from 0 to 1. Values outside are clamped.
+    void setForward(float value);
+    [[nodiscard]] float getForward() const noexcept {
+        return forward;
     }
-    void setSteering(float value);
-    [[nodiscard]] float getSteering() const noexcept {
-        return steering;
+    void setRight(float value);
+    [[nodiscard]] float getRight() const noexcept {
+        return right;
     }
     void setBrake(float value);
     [[nodiscard]] float getBrake() const noexcept {
         return brake;
     }
-    void setHandbrake(bool value) noexcept {
-        handbrake = value;
+    void setHandBrake(bool value) noexcept {
+        handBrake = value;
     }
-    [[nodiscard]] bool isHandbrake() const noexcept {
-        return handbrake;
+    [[nodiscard]] bool isHandBrake() const noexcept {
+        return handBrake;
     }
 
     // The angle the front tires turn now, the speed along the car, positive forward, and the sideways speed of the rear axle, which grows while the car drifts.
@@ -98,10 +98,10 @@ class TopDownVehicle2D final {
     World2D& world;
     Options options;
     Body2D body;
-    float throttle = 0.0F;
-    float steering = 0.0F;
+    float forward = 0.0F;
+    float right = 0.0F;
     float brake = 0.0F;
-    bool handbrake = false;
+    bool handBrake = false;
     float steeringAngle = 0.0F;
     bool drifting = false;
     std::uint64_t hook = 0;

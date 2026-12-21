@@ -35,7 +35,7 @@ Vehicle2D::~Vehicle2D() {
 }
 
 void Vehicle2D::build() {
-    chassis = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{.size = options.chassisSize}), .material = {.density = options.density}, .filter = options.filter, .position = options.position, .bullet = options.bullet});
+    body = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{.size = options.chassisSize}), .material = {.density = options.density}, .filter = options.filter, .position = options.position, .bullet = options.bullet});
     const std::shared_ptr<const CollisionShape2D> tire = CollisionShape2D::make(CollisionShape2D::Circle{.radius = options.wheelRadius});
 
     axles = {options.rearWheel, options.frontWheel};
@@ -49,16 +49,16 @@ void Vehicle2D::build() {
             .lower = -options.suspensionTravel,
             .upper = options.suspensionTravel,
             .motor = {.state = Joint2D::MotorState::Velocity, .maxTorque = 0.0F},
-            .spring = {.frequency = options.suspensionHertz, .damping = options.suspensionDamping},
+            .spring = {.frequency = options.suspensionFrequency, .damping = options.suspensionDamping},
         };
-        suspension[index] = world.addJoint(Joint2D::Type::Wheel, chassis, wheel, joint);
+        suspension[index] = world.addJoint(Joint2D::Type::Wheel, body, wheel, joint);
     }
 
     // A low center of mass keeps the car on its wheels, so it sits at the height of the axles unless the options place it.
     const float axleHeight = (options.rearWheel.y + options.frontWheel.y) * 0.5F;
-    chassis.setCenterOfMass(options.centerOfMass.value_or(math::Vec2{0.0F, axleHeight}));
+    body.setCenterOfMass(options.centerOfMass.value_or(math::Vec2{0.0F, axleHeight}));
 
-    const float mass = chassis.getMass() + wheels[0].getMass() + wheels[1].getMass();
+    const float mass = body.getMass() + wheels[0].getMass() + wheels[1].getMass();
     const float drivenWheels = options.drive == Drive::All ? 2.0F : 1.0F;
     driveTorque = mass * options.acceleration * options.wheelRadius / drivenWheels;
     brakeTorque = mass * options.brakeAcceleration * options.wheelRadius * 0.5F;
@@ -69,8 +69,8 @@ bool Vehicle2D::isDriven(std::size_t wheel) const noexcept {
     return options.drive == Drive::All || (options.drive == Drive::Rear) == (wheel == 0);
 }
 
-void Vehicle2D::setThrottle(float value) {
-    throttle = std::clamp(value, -1.0F, 1.0F);
+void Vehicle2D::setForward(float value) {
+    forward = std::clamp(value, -1.0F, 1.0F);
     applyControls();
 }
 
@@ -87,28 +87,28 @@ void Vehicle2D::applyControls() {
         Joint2D& joint = suspension[index];
         if (brake > 0.0F) {
             joint.setMotor({.state = Joint2D::MotorState::Velocity, .maxTorque = brake * brakeTorque});
-        } else if (throttle != 0.0F && isDriven(index)) {
-            joint.setMotor({.state = Joint2D::MotorState::Velocity, .targetVelocity = std::copysign(wheelSpeed, throttle), .maxTorque = std::abs(throttle) * driveTorque});
+        } else if (forward != 0.0F && isDriven(index)) {
+            joint.setMotor({.state = Joint2D::MotorState::Velocity, .targetVelocity = std::copysign(wheelSpeed, forward), .maxTorque = std::abs(forward) * driveTorque});
         } else {
             joint.setMotor({.state = Joint2D::MotorState::Velocity, .maxTorque = kRollingDrag * driveTorque});
         }
     }
 }
 
-bool Vehicle2D::isGrounded() const {
+bool Vehicle2D::isOnGround() const {
     const Simulation2D& simulation = world.getSimulation();
     return std::ranges::any_of(wheels, [&simulation](const Body2D& wheel) { return wheel.isValid() && simulation.isTouching(wheel.getId()); });
 }
 
 float Vehicle2D::getSpeed() const {
-    return math::Vec2::dot(chassis.getLinearVelocity(), math::Vec2::fromAngle(chassis.getRotation()));
+    return math::Vec2::dot(body.getLinearVelocity(), math::Vec2::fromAngle(body.getRotation()));
 }
 
 // The compression of a wheel is how far it rose along the suspension axis from where it started, in world units.
 float Vehicle2D::getCompression(std::size_t wheel) const {
     const Simulation2D& simulation = world.getSimulation();
-    const math::Vec2 anchor = simulation.toWorldPoint(chassis.getId(), axles[wheel]);
-    const math::Vec2 axis = simulation.toWorldVector(chassis.getId(), {0.0F, 1.0F});
+    const math::Vec2 anchor = simulation.toWorldPoint(body.getId(), axles[wheel]);
+    const math::Vec2 axis = simulation.toWorldVector(body.getId(), {0.0F, 1.0F});
     return -math::Vec2::dot(wheels[wheel].getPosition() - anchor, axis);
 }
 
@@ -117,10 +117,10 @@ void Vehicle2D::update(float) {
         return;
     }
 
-    if (!isGrounded()) {
-        if (throttle != 0.0F) {
+    if (!isOnGround()) {
+        if (forward != 0.0F) {
             // The throttle lifts the nose in the air, which turns the chassis counter-clockwise on screen.
-            chassis.applyTorque(-throttle * options.airControl * chassis.getInertia(), true);
+            body.applyTorque(-forward * options.airControl * body.getInertia(), true);
         }
 
         return;
@@ -131,26 +131,26 @@ void Vehicle2D::update(float) {
     }
 
     // The coupling pushes the more compressed axle up and the other one down, like a bar between the springs, which resists pitching and leaves bumps that lift both wheels alone.
-    const float omega = math::Math::kTau * options.suspensionHertz;
-    const float stiffness = options.antiRoll * chassis.getMass() * 0.5F * omega * omega;
+    const float omega = math::Math::kTau * options.suspensionFrequency;
+    const float stiffness = options.antiRoll * body.getMass() * 0.5F * omega * omega;
     const float force = stiffness * (getCompression(1) - getCompression(0));
     const Simulation2D& simulation = world.getSimulation();
-    const math::Vec2 axis = simulation.toWorldVector(chassis.getId(), {0.0F, 1.0F});
+    const math::Vec2 axis = simulation.toWorldVector(body.getId(), {0.0F, 1.0F});
     for (std::size_t index = 0; index < wheels.size(); ++index) {
         const float sign = index == 1 ? 1.0F : -1.0F;
         const math::Vec2 push = axis * (sign * force);
-        const math::Vec2 anchor = simulation.toWorldPoint(chassis.getId(), axles[index]);
-        chassis.applyForce(-push, anchor, true);
+        const math::Vec2 anchor = simulation.toWorldPoint(body.getId(), axles[index]);
+        body.applyForce(-push, anchor, true);
         wheels[index].applyForce(push, std::nullopt, true);
     }
 }
 
 bool Vehicle2D::isValid() const noexcept {
-    return chassis.isValid() && wheels[0].isValid() && wheels[1].isValid();
+    return body.isValid() && wheels[0].isValid() && wheels[1].isValid();
 }
 
 void Vehicle2D::destroy() {
-    chassis.destroy();
+    body.destroy();
 
     for (Body2D& wheel : wheels) {
         wheel.destroy();

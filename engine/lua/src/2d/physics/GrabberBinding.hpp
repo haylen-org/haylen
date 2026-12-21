@@ -12,13 +12,12 @@ class GrabberBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newGrabber` on the module table at the top of the stack.
-    static void addFunctions(lua_State* L);
+    // The method `world:addGrabber`, which takes the world at index 1.
+    static int addGrabber(lua_State* L);
 
   private:
     static constexpr std::array<std::string_view, 5> kGrabberFields{"pickRadius", "strength", "hertz", "dampingRatio", "mask"};
 
-    static int newGrabber(lua_State* L);
     static int grab(lua_State* L);
     static int moveTo(lua_State* L);
     static int release(lua_State* L);

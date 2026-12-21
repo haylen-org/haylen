@@ -65,7 +65,7 @@ function Fracture:build()
     end
     self.world = physics2d.newWorld({owner = self})
     self.whole, self.fragments = {}, 0
-    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), x = 0, y = Fracture.ground + 30})
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), position = {0, Fracture.ground + 30}})
 
     local bottom = Fracture.ground
     local pane, crate = physics2d.newBox({30, 240}), physics2d.newBox({80, 80})
@@ -78,7 +78,7 @@ function Fracture:build()
     end
     self:object(-475, bottom - 121, crate, 'woodCrate')
 
-    self.ball = self.world:addBody({shape = physics2d.newCircle(50), density = 20, x = Fracture.pivot[1], y = bottom - 90, bullet = true})
+    self.ball = self.world:addBody({shape = physics2d.newCircle(50), density = 20, position = {Fracture.pivot[1], bottom - 90}, bullet = true})
     Look.dress(self.ball, 'iron')
     self.world:addJoint('distance', self.ball, nil, {point = {Fracture.pivot[1], bottom - 90}, secondPoint = Fracture.pivot})
 
@@ -94,7 +94,7 @@ function Fracture:build()
 end
 
 function Fracture:object(x, y, shape, material)
-    local body = self.world:addBody({shape = shape, x = x, y = y})
+    local body = self.world:addBody({shape = shape, position = {x, y}})
     Look.dress(body, material)
     body.data.material = material
     self.whole[#self.whole + 1] = body
@@ -113,7 +113,7 @@ function Fracture:shatter(body, x, y)
 end
 
 function Fracture:swing()
-    self.ball:applyImpulse(-self.ball.mass * 1400, 0)
+    self.ball:applyImpulse({-self.ball.mass * 1400, 0})
 end
 
 function Fracture:update(dt)

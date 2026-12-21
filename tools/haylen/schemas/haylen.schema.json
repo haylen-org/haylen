@@ -218,7 +218,7 @@
                 "contactHertz": {"type": "number", "minimum": 0},
                 "contactDampingRatio": {"type": "number", "minimum": 0},
                 "contactPushSpeed": {"type": "number", "minimum": 0},
-                "maxSpeed": {"type": "number", "minimum": 0},
+                "maxLinearSpeed": {"type": "number", "minimum": 0},
                 "restitutionThreshold": {"type": "number", "minimum": 0},
                 "hitThreshold": {"type": "number", "minimum": 0},
                 "categories": {"type": "array", "items": {"type": "string", "minLength": 1}, "maxItems": 32, "uniqueItems": true}

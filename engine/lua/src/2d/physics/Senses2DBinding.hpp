@@ -47,7 +47,7 @@ class Senses2DBinding final {
     // Sets `newSight` and `newHearing` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
-    // The method `world:reportNoise(position, options)` of `PhysicsWorld3D`.
+    // The method `world:reportNoise(position, options)` of `World2D`.
     static int reportNoise(lua_State* L);
 
     // Calls the listeners of the events of every perception that the senses of the world at the index updated in its last step.

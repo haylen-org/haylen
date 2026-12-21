@@ -15,7 +15,7 @@ local Tunneling = haylen.class('Tunneling', PhysicsTest)
 Tunneling.code = [[
 local world = physics2d.newWorld({continuous = true})  -- Fast bodies stop at thin static walls.
 -- A bullet also stops at moving bodies.
-local ball = world:addBody({shape = physics2d.newCircle(15), x = -330, y = 0, vx = 6000, gravityScale = 0, bullet = true})
+local ball = world:addBody({shape = physics2d.newCircle(15), position = {-330, 0}, linearVelocity = {6000, 0}, gravityScale = 0, bullet = true})
 local wall = world:addBody({type = 'static', shape = physics2d.newSegment({210, -240}, {210, -100})})]]
 
 Tunneling.interval = 0.6
@@ -63,12 +63,12 @@ function Tunneling:build()
     for index, fixed in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
         local world = physics2d.newWorld({owner = self, continuous = fixed})
-        world:addBody({type = 'static', shape = physics2d.newBox({800, 60}), x = origin, y = Tunneling.ground + 30})
+        world:addBody({type = 'static', shape = physics2d.newBox({800, 60}), position = {origin, Tunneling.ground + 30}})
         local wall = world:addBody({type = 'static', shape = physics2d.newSegment({origin + Tunneling.wallX, Tunneling.staticLane - 70}, {origin + Tunneling.wallX, Tunneling.staticLane + 70})})
         Look.dress(wall, 'steel', {thickness = 5})
         local shelf = world:addBody({type = 'static', shape = physics2d.newSegment({origin - 150, Tunneling.shelfY}, {origin + 150, Tunneling.shelfY})})
         Look.dress(shelf, 'wood', {thickness = 6})
-        local plate = world:addBody({shape = physics2d.newBox({5, 160}), density = 20, x = origin + Tunneling.wallX, y = Tunneling.movingLane})
+        local plate = world:addBody({shape = physics2d.newBox({5, 160}), density = 20, position = {origin + Tunneling.wallX, Tunneling.movingLane}})
         Look.dress(plate, 'steel')
         world:addJoint('hinge', plate, nil, {point = {origin + Tunneling.wallX, Tunneling.movingLane - 80}, motor = {state = 'position', spring = {frequency = 2, damping = 0.5}}})
         self.halves[index] = {world = world, origin = origin, bullet = fixed, statics = {wall, shelf, plate}, plate = plate, shots = {}, through = {0, 0, 0}, stopped = {0, 0, 0}}
@@ -80,11 +80,11 @@ function Tunneling:shoot()
     for _, half in ipairs(self.halves) do
         local world, origin = half.world, half.origin
         local x = origin + Tunneling.cannonX + 50
-        local ball = world:addBody({shape = Tunneling.ballShape, x = x, y = Tunneling.staticLane, vx = self.speed, gravityScale = 0, bullet = half.bullet})
+        local ball = world:addBody({shape = Tunneling.ballShape, position = {x, Tunneling.staticLane}, linearVelocity = {self.speed, 0}, gravityScale = 0, bullet = half.bullet})
         Look.dress(ball, 'iron')
-        local fast = world:addBody({shape = Tunneling.ballShape, x = x, y = Tunneling.movingLane, vx = self.speed, gravityScale = 0, bullet = half.bullet})
+        local fast = world:addBody({shape = Tunneling.ballShape, position = {x, Tunneling.movingLane}, linearVelocity = {self.speed, 0}, gravityScale = 0, bullet = half.bullet})
         Look.dress(fast, 'iron')
-        local crate = world:addBody({shape = Tunneling.crateShape, x = origin, y = Tunneling.shelfY - 200, vy = self.speed, bullet = half.bullet})
+        local crate = world:addBody({shape = Tunneling.crateShape, position = {origin, Tunneling.shelfY - 200}, linearVelocity = {0, self.speed}, bullet = half.bullet})
         Look.dress(crate, 'woodCrate')
         for lane, body in ipairs({ball, fast, crate}) do
             half.shots[#half.shots + 1] = {body = body, lane = lane, age = 0}

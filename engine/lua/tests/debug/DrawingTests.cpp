@@ -150,7 +150,7 @@ TEST_F(DebugDrawingTest, DrawsThePhysicsWorldsOfLuaInWorldCanvases) {
     fixture.runLua(R"(
         physics2d = require('haylen.physics2d') graphics2d = require('haylen.graphics2d') scene = require('haylen.scene')
         world = physics2d.newWorld({gravity = {0, 0}})
-        crate = world:addBody({x = 100, y = 100, shape = physics2d.newBox({40, 40})})
+        crate = world:addBody({position = {100, 100}, shape = physics2d.newBox({40, 40})})
         scene.push({render = function()
             graphics2d.beginScreen()
             graphics2d.drawRect({0, 0, 10, 10}, '#FFFFFFFF')
@@ -180,7 +180,7 @@ TEST_F(DebugDrawingTest, EndsTheWorldsOfOwnersThatEnded) {
         scene.push({render = render})
         level = {render = render}
         world = physics2d.newWorld({gravity = {0, 0}, owner = level})
-        crate = world:addBody({x = 100, y = 100, shape = physics2d.newBox({40, 40})})
+        crate = world:addBody({position = {100, 100}, shape = physics2d.newBox({40, 40})})
         scene.push(level)
     )");
     // clang-format on
@@ -205,7 +205,7 @@ TEST_F(DebugDrawingTest, StopsDrawingAWorldOnceItIsDestroyed) {
         camera = graphics2d.newCamera()
         level = {render = function() graphics2d.beginWorld(camera) graphics2d.drawRect({0, 0, 10, 10}, '#FFFFFFFF') end}
         world = physics2d.newWorld({gravity = {0, 0}, owner = level})
-        crate = world:addBody({x = 100, y = 100, shape = physics2d.newBox({40, 40})})
+        crate = world:addBody({position = {100, 100}, shape = physics2d.newBox({40, 40})})
         scene.push(level)
     )");
     // clang-format on

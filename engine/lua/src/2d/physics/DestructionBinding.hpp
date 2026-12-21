@@ -15,20 +15,23 @@ class DestructionBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newTerrain`, `explode`, `fracture` and `splitPolygon` on the module table at the top of the stack.
+    // Sets `fracture` and `splitPolygon` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
+    // The methods `world:addTerrain` and `world:explode`, which take the world at index 1.
+    static int addTerrain(lua_State* L);
+    static int explode(lua_State* L);
+
   private:
-    static constexpr std::array<std::string_view, 10> kTerrainFields{"columns", "rows", "cellSize", "x", "y", "chunkSize", "simplifyTolerance", "category", "mask", "group"};
-    static constexpr std::array<std::string_view, 7> kExplosionFields{"x", "y", "radius", "impulse", "falloff", "occlusion", "mask"};
+    static constexpr std::array<std::string_view, 9> kTerrainFields{"columns", "rows", "cellSize", "position", "chunkSize", "simplifyTolerance", "category", "mask", "group"};
+    static constexpr std::array<std::string_view, 6> kExplosionFields{"center", "radius", "impulse", "falloff", "occlusion", "mask"};
     static constexpr std::array<std::string_view, 4> kFractureFields{"pieces", "impact", "seed", "minimumArea"};
 
     // Reads the fields of an explosion table over the given options.
     [[nodiscard]] static haylen::physics2d::Explosion2D::Options readExplosion(lua_State* L, int index, haylen::physics2d::Explosion2D::Options options);
-    // Pushes `{body, x, y, impulseX, impulseY}` for each hit, with bodies of the Lua world at `worldIndex`.
+    // Pushes `{body, point, impulse}` for each hit, with bodies of the Lua world at `worldIndex`.
     static void pushHits(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::Explosion2D::Hit>& hits);
 
-    static int newTerrain(lua_State* L);
     static int terrainGetSamples(lua_State* L);
     static int terrainSetSamples(lua_State* L);
     static int terrainSample(lua_State* L);
@@ -48,7 +51,6 @@ class DestructionBinding final {
     static int terrainChunkCount(lua_State* L);
     static int terrainDirtyChunkCount(lua_State* L);
 
-    static int explode(lua_State* L);
     static int fracture(lua_State* L);
     static int splitPolygon(lua_State* L);
 };

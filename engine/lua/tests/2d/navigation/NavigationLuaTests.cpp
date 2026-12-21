@@ -54,7 +54,7 @@ TEST_F(NavigationLuaTest, SearchesGridsOfEveryLayout) {
     EXPECT_EQ(lua("grid:findPath(0, 0, 11, 0) local plain = grid.expandedCount grid:findPath(0, 0, 11, 0, {jumpPoint = true}) return tostring(grid.expandedCount > 0 and grid.expandedCount < plain)"), "true");
     EXPECT_EQ(lua("return grid:estimate(0, 0, 3, 4, 'manhattan') .. ' ' .. grid:estimate(0, 0, 3, 4, 'chebyshev') .. ' ' .. hexes:estimate(0, 0, 4, 0, 'octile')"), "7.0 4.0 4.0");
 
-    EXPECT_EQ(lua("local hit = grid:raycast({8, 40}, {600, 40}, 32) return hit.column .. ' ' .. hit.row .. ' ' .. hit.x .. ' ' .. hit.normalX"), "5 1 160.0 -1.0");
+    EXPECT_EQ(lua("local hit = grid:raycast({8, 40}, {600, 40}, 32) return hit.column .. ' ' .. hit.row .. ' ' .. hit.point.x .. ' ' .. hit.normal.x"), "5 1 160.0 -1.0");
     EXPECT_EQ(lua("return tostring(grid:raycast({8, 250}, {300, 250}, {32, 32}))"), "nil");
 
     EXPECT_EQ(lua("grid:setCost(0, 0, 3) return tostring(grid.uniformCost)"), "false");

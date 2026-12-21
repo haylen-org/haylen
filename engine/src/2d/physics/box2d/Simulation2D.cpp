@@ -27,11 +27,11 @@ Simulation2D::Simulation2D(const WorldSettings2D& value, core::JobSystem* jobs) 
     def.contactHertz = settings.contactHertz;
     def.contactDampingRatio = settings.contactDampingRatio;
     def.contactSpeed = settings.contactPushSpeed.value_or(def.contactSpeed * scale) / scale;
-    def.maximumLinearSpeed = settings.maxSpeed.value_or(def.maximumLinearSpeed * scale) / scale;
+    def.maximumLinearSpeed = settings.maxLinearSpeed.value_or(def.maximumLinearSpeed * scale) / scale;
     def.restitutionThreshold = settings.restitutionThreshold.value_or(def.restitutionThreshold * scale) / scale;
     def.hitEventThreshold = settings.hitThreshold.value_or(def.hitEventThreshold * scale) / scale;
     settings.contactPushSpeed = def.contactSpeed * scale;
-    settings.maxSpeed = def.maximumLinearSpeed * scale;
+    settings.maxLinearSpeed = def.maximumLinearSpeed * scale;
     settings.restitutionThreshold = def.restitutionThreshold * scale;
     settings.hitThreshold = def.hitEventThreshold * scale;
 
@@ -197,7 +197,7 @@ void Simulation2D::configure(const WorldSettings2D& value) {
     settings.contactHertz = value.contactHertz;
     settings.contactDampingRatio = value.contactDampingRatio;
     settings.contactPushSpeed = value.contactPushSpeed.has_value() ? value.contactPushSpeed : settings.contactPushSpeed;
-    settings.maxSpeed = value.maxSpeed.has_value() ? value.maxSpeed : settings.maxSpeed;
+    settings.maxLinearSpeed = value.maxLinearSpeed.has_value() ? value.maxLinearSpeed : settings.maxLinearSpeed;
     settings.restitutionThreshold = value.restitutionThreshold.has_value() ? value.restitutionThreshold : settings.restitutionThreshold;
     settings.hitThreshold = value.hitThreshold.has_value() ? value.hitThreshold : settings.hitThreshold;
 
@@ -206,7 +206,7 @@ void Simulation2D::configure(const WorldSettings2D& value) {
     b2World_EnableContinuous(world, settings.continuous);
     b2World_EnableSleeping(world, settings.sleepEnabled);
     b2World_SetContactTuning(world, settings.contactHertz, settings.contactDampingRatio, *settings.contactPushSpeed / scale);
-    b2World_SetMaxLinearSpeed(world, *settings.maxSpeed / scale);
+    b2World_SetMaxLinearSpeed(world, *settings.maxLinearSpeed / scale);
     b2World_SetRestitutionThreshold(world, *settings.restitutionThreshold / scale);
     b2World_SetHitEventThreshold(world, *settings.hitThreshold / scale);
 }
@@ -224,7 +224,7 @@ WorldStats2D Simulation2D::getStats() const {
     const b2Profile profile = b2World_GetProfile(world);
     return {
         .bodies = counters.bodyCount - 1,
-        .awakeBodies = b2World_GetAwakeBodyCount(world),
+        .activeBodies = b2World_GetAwakeBodyCount(world),
         .shapes = counters.shapeCount,
         .contacts = counters.contactCount,
         .joints = counters.jointCount,
@@ -237,7 +237,7 @@ WorldStats2D Simulation2D::getStats() const {
     };
 }
 
-std::size_t Simulation2D::getAwakeBodyCount() const {
+std::size_t Simulation2D::getActiveBodyCount() const {
     return static_cast<std::size_t>(b2World_GetAwakeBodyCount(world));
 }
 
@@ -299,8 +299,8 @@ Simulation2D::BodyId Simulation2D::addBody(const Body2D::Options& options) {
     def.safetyFactor = options.continuousThreshold;
     def.allowFastRotation = options.fastRotation;
     def.enableSleep = options.sleepEnabled;
-    if (options.sleepThreshold) {
-        def.sleepThreshold = *options.sleepThreshold / scale;
+    if (options.sleepVelocity) {
+        def.sleepThreshold = *options.sleepVelocity / scale;
     }
 
     const BodyId id = b2StoreBodyId(b2CreateBody(world, &def));
@@ -401,7 +401,7 @@ float Simulation2D::getBodyValue(BodyId id, BodyValue which) const {
         return b2Body_GetGravityScale(body);
     case BodyValue::ContinuousThreshold:
         return b2Body_GetSafetyFactor(body);
-    case BodyValue::SleepThreshold:
+    case BodyValue::SleepVelocity:
         return b2Body_GetSleepThreshold(body) * getScale();
     }
 
@@ -426,7 +426,7 @@ void Simulation2D::setBodyValue(BodyId id, BodyValue which, float value) {
     case BodyValue::ContinuousThreshold:
         b2Body_SetSafetyFactor(body, value);
         return;
-    case BodyValue::SleepThreshold:
+    case BodyValue::SleepVelocity:
         b2Body_SetSleepThreshold(body, value / getScale());
         return;
     }

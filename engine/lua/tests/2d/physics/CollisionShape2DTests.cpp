@@ -33,9 +33,9 @@ TEST_F(CollisionShape2DLuaTest, MakesSharedShapesOfEveryKind) {
             physics2d.newCompound({{shape = physics2d.newCircle(1)}}).kind,
         }
         crate = physics2d.newBox({20, 20})
-        first = world:addBody({x = 0, y = 0, shape = crate})
-        second = world:addBody({x = 100, y = 0, shape = crate})
-        notched = world:addBody({type = 'static', x = 500, y = 0, shape = physics2d.newPolygon({{0, 0}, {40, 0}, {40, 40}, {20, 10}, {0, 40}})})
+        first = world:addBody({position = {0, 0}, shape = crate})
+        second = world:addBody({position = {100, 0}, shape = crate})
+        notched = world:addBody({type = 'static', position = {500, 0}, shape = physics2d.newPolygon({{0, 0}, {40, 0}, {40, 40}, {20, 10}, {0, 40}})})
     )");
     // clang-format on
 
@@ -66,8 +66,8 @@ TEST_F(CollisionShape2DLuaTest, ReadsTheGeometryOfShapes) {
 TEST_F(CollisionShape2DLuaTest, SetsTheShapeAndTheSettingsOfABody) {
     // clang-format off
     fixture.runLua(R"(
-        crate = world:addBody({x = 0, y = 0, shape = physics2d.newBox({20, 20}), density = 2, friction = 0.1, restitution = 0.5, rollingResistance = 0.2, tangentSpeed = 3, oneWay = {0, -1}, category = 4, mask = 6, group = -2, contactEvents = false, hitEvents = false, sensorEvents = false})
-        plain = world:addBody({x = 100, y = 0, shape = physics2d.newBox({20, 20})})
+        crate = world:addBody({position = {0, 0}, shape = physics2d.newBox({20, 20}), density = 2, friction = 0.1, restitution = 0.5, rollingResistance = 0.2, tangentSpeed = 3, oneWay = {0, -1}, category = 4, mask = 6, group = -2, contactEvents = false, hitEvents = false, sensorEvents = false})
+        plain = world:addBody({position = {100, 0}, shape = physics2d.newBox({20, 20})})
     )");
     // clang-format on
 
@@ -89,13 +89,13 @@ TEST_F(CollisionShape2DLuaTest, GivesTheChildrenOfACompoundTheirOwnSettings) {
     // clang-format off
     fixture.runLua(R"(
         plate = physics2d.newBox({20, 20})
-        rack = world:addBody({type = 'static', x = 0, y = 0, category = 1, shape = physics2d.newCompound({
+        rack = world:addBody({type = 'static', position = {0, 0}, category = 1, shape = physics2d.newCompound({
             {shape = plate},
             {shape = plate, position = {100, 0}, category = 2},
             {shape = plate, position = {200, 0}, sensor = true},
         })})
-        plain = world:addBody({x = 0, y = 500, shape = physics2d.newCompound({{shape = plate}})})
-        heavy = world:addBody({x = 0, y = 1000, shape = physics2d.newCompound({{shape = plate, density = 4}})})
+        plain = world:addBody({position = {0, 500}, shape = physics2d.newCompound({{shape = plate}})})
+        heavy = world:addBody({position = {0, 1000}, shape = physics2d.newCompound({{shape = plate, density = 4}})})
     )");
     // clang-format on
 
@@ -108,7 +108,7 @@ TEST_F(CollisionShape2DLuaTest, GivesTheChildrenOfACompoundTheirOwnSettings) {
     // clang-format off
     fixture.runLua(R"(
         world:on('sensorBegin', function(sensor, visitor, shapes) entered = shapes.sensorShape .. ' ' .. tostring(shapes.visitorShape) end)
-        visitor = world:addBody({x = 200, y = 0, shape = physics2d.newCircle(5)})
+        visitor = world:addBody({position = {200, 0}, shape = physics2d.newCircle(5)})
         run(2)
     )");
     // clang-format on
@@ -119,7 +119,7 @@ TEST_F(CollisionShape2DLuaTest, GivesTheChildrenOfACompoundTheirOwnSettings) {
 TEST_F(CollisionShape2DLuaTest, AddsAndRemovesChildrenWhoseIndicesHitsAndContactsReport) {
     // clang-format off
     fixture.runLua(R"(
-        rack = world:addBody({type = 'static', x = 0, y = 0})
+        rack = world:addBody({type = 'static', position = {0, 0}})
         indices = {
             rack:addChild(physics2d.newBox({20, 20}), {position = {100, 0}}),
             rack:addChild(physics2d.newBox({20, 20}), {position = {200, 0}, rotation = 0.5, friction = 0.1}),
@@ -136,7 +136,7 @@ TEST_F(CollisionShape2DLuaTest, AddsAndRemovesChildrenWhoseIndicesHitsAndContact
     EXPECT_EQ(lua("return table.concat(indices, ' ') .. ' ' .. rack.childCount .. ' ' .. rack.shape.kind"), "1 2 3 3 compound");
     EXPECT_EQ(lua("return shapeAt(100) .. ' ' .. shapeAt(200) .. ' ' .. shapeAt(300)"), "1 2 3");
     EXPECT_EQ(lua("rack:removeChild(1) return shapeAt(100) .. ' ' .. shapeAt(200) .. ' ' .. shapeAt(300) .. ' ' .. rack.childCount"), "nil 1 2 2");
-    EXPECT_EQ(lua("world:addBody({x = 300, y = -40, vy = 300, shape = physics2d.newCircle(5)}) run(30) return tostring(touched)"), "2");
+    EXPECT_EQ(lua("world:addBody({position = {300, -40}, linearVelocity = {0, 300}, shape = physics2d.newCircle(5)}) run(30) return tostring(touched)"), "2");
     EXPECT_NE(lua("rack:removeChild(5)").find("The 2D body has no child 5, since its children go from 1 to 2."), std::string::npos);
     EXPECT_NE(lua("rack:addChild(physics2d.newBox({10, 10}), {offsetX = 1})").find("Unknown option \"offsetX\"."), std::string::npos);
     EXPECT_NE(lua("rack:addChild(physics2d.newCompound({}))").find("A child of a physics compound cannot be a compound."), std::string::npos);

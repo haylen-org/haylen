@@ -14,12 +14,11 @@ local Scenery = require('categories.physics-2d.scenery')
 local LocksAndAir = haylen.class('LocksAndAir', PhysicsTest)
 
 LocksAndAir.code = [[
-local sledge = world:addBody({x = -520, y = 40, locks = {y = true, rotation = true}})
-local turnstile = world:addBody({x = -390, y = 220, locks = {x = true, y = true}})
+local sledge = world:addBody({position = {-520, 40}, locks = {y = true, rotation = true}})
+local turnstile = world:addBody({position = {-390, 220}, locks = {x = true, y = true}})
 world:addBody({type = 'static', shape = physics2d.newBox({6, 320}), sensor = true})  -- Shots that cross it within one step still count.
-local shot = world:addBody({x = -170, y = 110, vx = 4800, continuousThreshold = 0.1})
-physics2d.newForceField(world, {kind = 'wind', x = 520, y = 60, width = 480, height = 560,
-    direction = {1, 0}, strength = 400, lift = 0.6})  -- Air that sails tilted plates.]]
+local shot = world:addBody({position = {-170, 110}, linearVelocity = {4800, 0}, continuousThreshold = 0.1})
+world:addForceField({kind = 'wind', position = {520, 60}, size = {480, 560}, direction = {1, 0}, strength = 400, lift = 0.6})  -- Air that sails tilted plates.]]
 
 LocksAndAir.ground = 340
 LocksAndAir.shotShape = physics2d.newCircle(6)
@@ -83,18 +82,18 @@ function LocksAndAir:build()
     end
 
     -- The left stage: a lift that only rises and falls, a sledge that only slides at its height and a turnstile that only turns.
-    self.liftBody = self.world:addBody({shape = physics2d.newBox({110, 18}), x = LocksAndAir.liftX, y = 120})
+    self.liftBody = self.world:addBody({shape = physics2d.newBox({110, 18}), position = {LocksAndAir.liftX, 120}})
     Look.dress(self.liftBody, 'steel')
-    self.sledge = self.world:addBody({shape = physics2d.newBox({120, 22}), friction = 0.1, x = -520, y = LocksAndAir.sledgeY})
+    self.sledge = self.world:addBody({shape = physics2d.newBox({120, 22}), friction = 0.1, position = {-520, LocksAndAir.sledgeY}})
     Look.dress(self.sledge, 'woodCrate')
-    self.turnstile = self.world:addBody({shape = physics2d.newCompound({{shape = physics2d.newBox({180, 16})}, {shape = physics2d.newBox({16, 180})}}), x = -390, y = 220})
+    self.turnstile = self.world:addBody({shape = physics2d.newCompound({{shape = physics2d.newBox({180, 16})}, {shape = physics2d.newBox({16, 180})}}), position = {-390, 220}})
     Look.dress(self.turnstile, 'gold')
     self:lock(self.locked)
     self:dropBalls()
 
     -- The middle stage: a gate of a thin sensor between the cannon and its target.
-    self.gate = self.world:addBody({type = 'static', shape = physics2d.newBox({6, 320}), sensor = true, x = LocksAndAir.gateX, y = LocksAndAir.cannon[2]})
-    local target = self.world:addBody({type = 'static', shape = physics2d.newBox({30, 240}), x = LocksAndAir.target, y = LocksAndAir.cannon[2]})
+    self.gate = self.world:addBody({type = 'static', shape = physics2d.newBox({6, 320}), sensor = true, position = {LocksAndAir.gateX, LocksAndAir.cannon[2]}})
+    local target = self.world:addBody({type = 'static', shape = physics2d.newBox({30, 240}), position = {LocksAndAir.target, LocksAndAir.cannon[2]}})
     Look.dress(target, 'iron')
     self.target = target
     -- A shot that bounces back off the target crosses the gate again, so the gate counts each shot once.
@@ -108,11 +107,11 @@ function LocksAndAir:build()
 
     -- The right stage: the wind, and plates and balls to blow away.
     local wind = LocksAndAir.wind
-    self.field = physics2d.newForceField(self.world, {kind = 'wind', x = wind.x, y = wind.y, width = wind.width, height = wind.height, direction = {1, 0}, strength = self.speed, lift = self.lift})
+    self.field = self.world:addForceField({kind = 'wind', position = {wind.x, wind.y}, size = {wind.width, wind.height}, direction = {1, 0}, strength = self.speed, lift = self.lift})
     self:dropPlates(8)
     local heavyBall = physics2d.newCircle(26)
     for index = 1, 2 do
-        local ball = self.world:addBody({shape = heavyBall, density = 4, restitution = 0.2, x = 340 + index * 90, y = LocksAndAir.ground - 40})
+        local ball = self.world:addBody({shape = heavyBall, density = 4, restitution = 0.2, position = {340 + index * 90, LocksAndAir.ground - 40}})
         Look.dress(ball, 'iron', {spin = true})
         self.plates[#self.plates + 1] = ball
     end
@@ -131,7 +130,7 @@ end
 
 function LocksAndAir:dropBalls()
     for _ = 1, 5 do
-        local ball = self.world:addBody({shape = physics2d.newCircle(self.random:range(14, 22)), restitution = 0.3, x = self.random:range(-740, -300), y = self.random:range(-360, -200)})
+        local ball = self.world:addBody({shape = physics2d.newCircle(self.random:range(14, 22)), restitution = 0.3, position = {self.random:range(-740, -300), self.random:range(-360, -200)}})
         Look.dress(ball, 'blue')
         self.balls[#self.balls + 1] = ball
         if #self.balls > 20 then
@@ -142,7 +141,7 @@ end
 
 function LocksAndAir:fire()
     local cannon = LocksAndAir.cannon
-    local shot = self.world:addBody({shape = LocksAndAir.shotShape, density = 4, x = cannon[1] + 30, y = cannon[2], vx = 4800, gravityScale = 0, continuousThreshold = 0.1})
+    local shot = self.world:addBody({shape = LocksAndAir.shotShape, density = 4, position = {cannon[1] + 30, cannon[2]}, linearVelocity = {4800, 0}, gravityScale = 0, continuousThreshold = 0.1})
     Look.dress(shot, 'yellow')
     shot.data.shot = true
     self.fired = self.fired + 1
@@ -155,7 +154,7 @@ end
 function LocksAndAir:dropPlates(count)
     local wind = LocksAndAir.wind
     for _ = 1, count do
-        local plate = self.world:addBody({shape = LocksAndAir.plateShape, density = 2.5, x = self.random:range(wind.x - wind.width / 2 + 30, wind.x), y = self.random:range(-300, 0), rotation = self.random:range(-0.6, 0.6)})
+        local plate = self.world:addBody({shape = LocksAndAir.plateShape, density = 2.5, position = {self.random:range(wind.x - wind.width / 2 + 30, wind.x), self.random:range(-300, 0)}, rotation = self.random:range(-0.6, 0.6)})
         Look.dress(plate, LocksAndAir.plateColors[self.random:integer(1, #LocksAndAir.plateColors)])
         self.plates[#self.plates + 1] = plate
         if #self.plates > LocksAndAir.maxPlates then

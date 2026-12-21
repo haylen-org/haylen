@@ -241,11 +241,11 @@ template <typename Structure> int SpatialIndexBinding::queryPoint(lua_State* L) 
     return 1;
 }
 
-// Casts a ray with `raycast(x1, y1, x2, y2[, limit])` and returns the hits from the start on, each with the value it hit.
+// Casts a ray with `raycast(from, to[, limit])` and returns the hits from the start on, each with the value it hit.
 template <typename Structure> int SpatialIndexBinding::raycast(lua_State* L) {
     const Structure& structure = lua::Userdata::check<ScriptedIndex2D<Structure>>(L, 1).index;
-    const haylen::math::Ray2D ray = haylen::math::Ray2D::between({lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, {lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)});
-    const auto limit = lua_isnoneornil(L, 6) ? std::size_t{0} : lua::Stack::read<std::size_t>(L, 6);
+    const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 2), lua::Stack::read<haylen::math::Vec2>(L, 3));
+    const auto limit = lua_isnoneornil(L, 4) ? std::size_t{0} : lua::Stack::read<std::size_t>(L, 4);
     std::vector<haylen::spatial2d::RayHit> hits;
     structure.raycast(ray, limit, hits);
     pushHits(L, hits, ray.length);

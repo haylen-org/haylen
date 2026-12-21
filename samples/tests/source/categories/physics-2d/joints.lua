@@ -57,7 +57,7 @@ function Joints:build()
     self.direction, self.cartDirection = 1, 1
     self.time = 0
 
-    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), x = 0, y = Joints.ground + 30})
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), position = {0, Joints.ground + 30}})
     self.beam = self:static(0, Joints.beam, 1640, 24, 'darkWood')
     self:static(0, Joints.shelf, 1640, 24, 'darkWood')
     for _, x in ipairs({-800, -400, 0, 400, 800}) do
@@ -77,7 +77,7 @@ function Joints:build()
 end
 
 function Joints:static(x, y, width, height, material)
-    local body = self.world:addBody({type = 'static', shape = physics2d.newBox({width, height}), x = x, y = y})
+    local body = self.world:addBody({type = 'static', shape = physics2d.newBox({width, height}), position = {x, y}})
     Look.dress(body, material)
     self.statics[#self.statics + 1] = body
     return body
@@ -85,7 +85,7 @@ end
 
 function Joints:dynamic(x, y, shape, options)
     options = options or {}
-    options.shape, options.x, options.y = shape, x, y
+    options.shape, options.position = shape, {x, y}
     local body = self.world:addBody(options)
     self.bodies[#self.bodies + 1] = body
     return body
@@ -100,7 +100,7 @@ function Joints:distance(x, y)
     local ball = self:dynamic(x - 120, y + 30, physics2d.newCircle(26))
     Look.dress(ball, 'red')
     self.world:addJoint('distance', self.beam, ball, {point = {x - 120, Joints.beam + 12}, secondPoint = {x - 120, y + 30}, spring = {frequency = 1.5, damping = 0.1}})
-    ball:applyImpulse(0, ball.mass * 320)
+    ball:applyImpulse({0, ball.mass * 320})
     self.springs[#self.springs + 1] = {x = x - 120, y = Joints.beam + 12, body = ball, kind = 'spring'}
     local crate = self:dynamic(x + 120, y - 10, physics2d.newBox({50, 50}))
     Look.dress(crate, 'woodCrate')
@@ -165,7 +165,7 @@ function Joints:wheel(x, y)
         local joint = self.world:addJoint('wheel', cart, wheel, {point = {x + side, Joints.ground - 27}, axis = {0, 1}, spring = {frequency = 3, damping = 0.4}, lower = -30, upper = 30, motor = {state = 'velocity', targetVelocity = 3, maxTorque = 2e6}})
         self.wheels[#self.wheels + 1] = {joint = joint, body = wheel, side = side}
     end
-    local bump = self.world:addBody({type = 'static', shape = physics2d.newPolygon({{-46, 0}, {0, -16}, {46, 0}}), x = x, y = Joints.ground})
+    local bump = self.world:addBody({type = 'static', shape = physics2d.newPolygon({{-46, 0}, {0, -16}, {46, 0}}), position = {x, Joints.ground}})
     Look.dress(bump, 'stone')
     self.statics[#self.statics + 1] = bump
 end
@@ -173,7 +173,7 @@ end
 -- A kinematic body circles around, and the motor joint pulls the block toward the offset it had, lagging behind with a limited force.
 function Joints:motor(x, y)
     self:title('Motor', x, Joints.shelf + 46)
-    self.leader = self.world:addBody({type = 'kinematic', shape = physics2d.newCircle(20), x = x + 80, y = y + 20})
+    self.leader = self.world:addBody({type = 'kinematic', shape = physics2d.newCircle(20), position = {x + 80, y + 20}})
     Look.dress(self.leader, 'gold')
     self.statics[#self.statics + 1] = self.leader
     self.leaderCenter = {x = x, y = y + 20}

@@ -87,21 +87,21 @@ function DebugDrawings:build()
     local random = m.random(5)
 
     local pivot = DebugDrawings.pivot
-    local ground = self.world:addBody({type = 'static', x = 0, y = DebugDrawings.ground + 30})
+    local ground = self.world:addBody({type = 'static', position = {0, DebugDrawings.ground + 30}})
     ground:addChild(physics2d.newBox({8000, 60}))
     ground:addChild(physics2d.newBox({24, DebugDrawings.ground - pivot[2] + 30}), {position = {DebugDrawings.post, (pivot[2] - 30 - DebugDrawings.ground) / 2 - 30}})
     local crate = physics2d.newBox({DebugDrawings.crate, DebugDrawings.crate})
     for _ = 1, DebugDrawings.crates do
-        local body = self.world:addBody({shape = crate, density = 1, friction = 0.6, x = random:range(-560, 260), y = random:range(-380, 100), rotation = random:range(0, math.pi)})
+        local body = self.world:addBody({shape = crate, density = 1, friction = 0.6, position = {random:range(-560, 260), random:range(-380, 100)}, rotation = random:range(0, math.pi)})
         self.bodies[#self.bodies + 1] = body
     end
 
-    self.bob = self.world:addBody({shape = physics2d.newBox({52, 62}), density = 2, x = pivot[1] + 180, y = pivot[2] + 120})
+    self.bob = self.world:addBody({shape = physics2d.newBox({52, 62}), density = 2, position = {pivot[1] + 180, pivot[2] + 120}})
     self.world:addJoint('hinge', self.bob, nil, {point = pivot})
 
     local coin = physics2d.newCircle(30)
-    local left = self.world:addBody({shape = coin, x = 460, y = 120})
-    local right = self.world:addBody({shape = coin, x = 640, y = 120})
+    local left = self.world:addBody({shape = coin, position = {460, 120}})
+    local right = self.world:addBody({shape = coin, position = {640, 120}})
     self.world:addJoint('distance', left, right, {point = {460, 120}, secondPoint = {640, 120}, spring = {frequency = 2, damping = 0.2}})
     self.coins = {left, right}
     self.bodies[#self.bodies + 1] = self.bob

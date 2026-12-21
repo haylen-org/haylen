@@ -58,11 +58,11 @@ function CenterOfMass:build()
     for index, weighted in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
         local world = physics2d.newWorld({owner = self})
-        world:addBody({type = 'static', shape = physics2d.newBox({800, 60}), x = origin, y = CenterOfMass.ground + 30})
+        world:addBody({type = 'static', shape = physics2d.newBox({800, 60}), position = {origin, CenterOfMass.ground + 30}})
         local blocks = {}
         local blockShape = physics2d.newBox({CenterOfMass.width, CenterOfMass.height})
         for slot, tilt in ipairs(CenterOfMass.tilts) do
-            local block = world:addBody({shape = blockShape, friction = 0.8, x = origin + (slot - 2) * 240, y = CenterOfMass.ground - CenterOfMass.height / 2 - 30, rotation = tilt})
+            local block = world:addBody({shape = blockShape, friction = 0.8, position = {origin + (slot - 2) * 240, CenterOfMass.ground - CenterOfMass.height / 2 - 30}, rotation = tilt})
             Look.dress(block, CenterOfMass.colors[slot], {radius = 14})
             if weighted then
                 block.centerOfMass = {0, self.center}

@@ -1,4 +1,4 @@
--- Destructible ground from `physics2d.newTerrain`: bombs blow craters and push crates, the shovel digs and the trowel adds dirt, and only the chunks that changed rebuild their collision.
+-- Destructible ground from `world:addTerrain`: bombs blow craters and push crates, the shovel digs and the trowel adds dirt, and only the chunks that changed rebuild their collision.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -15,10 +15,10 @@ local Scenery = require('categories.physics-2d.scenery')
 local Terrain = haylen.class('Terrain', PhysicsTest)
 
 Terrain.code = [[
-local terrain = physics2d.newTerrain(world, {columns = 481, rows = 161, cellSize = 5, x = -1200, y = -380})
+local terrain = world:addTerrain({columns = 481, rows = 161, cellSize = 5, position = {-1200, -380}})
 terrain.samples = function(column, row) return (row * 5 - surface(column)) / 5 + 0.5 end
-terrain:explode(x, y, 60, {impulse = 900})  -- Blows a crater and pushes the crates.
-terrain:carve(x, y, 36)  -- Digs, and terrain:fill adds dirt the same way.
+terrain:explode({center = {x, y}, radius = 60}, {impulse = 900})  -- Blows a crater and pushes the crates.
+terrain:carve({center = {x, y}, radius = 36})  -- Digs, and terrain:fill adds dirt the same way.
 local rebuilt = terrain:update()  -- Only the chunks that changed.
 local outlines = terrain:outlines()  -- One shape, with open caves and no seams.]]
 
@@ -76,7 +76,7 @@ function Terrain:build()
     end
     self.world = physics2d.newWorld({owner = self})
     self.crates = {}
-    self.terrain = physics2d.newTerrain(self.world, {columns = Terrain.columns, rows = Terrain.rows, cellSize = Terrain.cellSize, x = Terrain.origin.x, y = Terrain.origin.y})
+    self.terrain = self.world:addTerrain({columns = Terrain.columns, rows = Terrain.rows, cellSize = Terrain.cellSize, position = {Terrain.origin.x, Terrain.origin.y}})
     local noise = m.noise2d(self.random:integer(1, 1000))
     local size = Terrain.cellSize
     local surface, backfill, above, top = {}, {}, {}, {}
@@ -100,7 +100,7 @@ function Terrain:build()
         return (row * size - surface[column]) / size + 0.5
     end
     for _, cave in ipairs(Terrain.caves) do
-        self.terrain:carve(cave[1], cave[2], cave[3])
+        self.terrain:carve({center = {cave[1], cave[2]}, radius = cave[3]})
     end
     self:rebuild()
     self:dropCrates()
@@ -114,7 +114,7 @@ end
 
 function Terrain:dropCrates()
     for index = 1, 6 do
-        local crate = self.world:addBody({shape = Terrain.crateShape, x = -600 + index * 170, y = -360})
+        local crate = self.world:addBody({shape = Terrain.crateShape, position = {-600 + index * 170, -360}})
         Look.dress(crate, 'woodCrate')
         self.crates[#self.crates + 1] = crate
     end
@@ -128,12 +128,12 @@ end
 function Terrain:apply(tool, x, y)
     local radius = Terrain.tools[tool]
     if tool == 'bomb' then
-        self.terrain:explode(x, y, radius, {impulse = 900})
+        self.terrain:explode({center = {x, y}, radius = radius}, {impulse = 900})
         self.blast:fire(x, y)
     elseif tool == 'dig' then
-        self.terrain:carve(x, y, radius)
+        self.terrain:carve({center = {x, y}, radius = radius})
     else
-        self.terrain:fill(x, y, radius)
+        self.terrain:fill({center = {x, y}, radius = radius})
     end
 end
 

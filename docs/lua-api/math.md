@@ -843,13 +843,13 @@ A ray cast traces a straight line from one point to another and reports where it
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `x`, `y` | number | The point of the hit. |
-| `normalX`, `normalY` | number | The normal of the surface at the hit, a vector of length 1 that faces the side the ray came from. It is zero when the ray starts inside a solid shape. |
+| `point` | Vec2 | The point of the hit. |
+| `normal` | Vec2 | The normal of the surface at the hit, a vector of length 1 that faces the side the ray came from. It is zero when the ray starts inside a solid shape. |
 | `distance` | number | The distance from the start of the ray to the hit. |
 | `fraction` | number | The distance divided by the length of the ray, from 0 at the start to 1 at the end. |
 | `index` | integer | For polygons, chains and lists of segments, the edge or segment that was hit, counted from 1. |
 
-Circles, rectangles and polygons are solid, so a ray that starts inside one hits it at distance 0 with a zero normal. Segments and chains are hit from both sides. The ray casts of [`haylen.spatial2d`](spatial2d.md), [`haylen.navigation2d`](navigation2d.md) and [`haylen.tiled`](tiled.md) return the same tables, with fields of their own.
+Circles, rectangles and polygons are solid, so a ray that starts inside one hits it at distance 0 with a zero normal. Segments and chains are hit from both sides. The ray casts of [`haylen.spatial2d`](spatial2d.md), [`haylen.navigation2d`](navigation2d.md) and [`haylen.tiled`](tiled.md) return the same tables, with fields of their own, and so do the casts of a world of [`haylen.physics2d`](physics2d.md#hit-tables).
 
 #### m.raycastSegment(from, to, segment)
 
@@ -859,7 +859,7 @@ Casts a ray against one segment, given as `{start, end}` or `{{x1, y1}, {x2, y2}
 local m = require('haylen.math')
 
 local hit = m.raycastSegment({0, 0}, {100, 0}, {{50, -10}, {50, 10}})
-print(hit.x, hit.normalX, hit.distance, hit.fraction) -- 50.0 -1.0 50.0 0.5
+print(hit.point.x, hit.normal.x, hit.distance, hit.fraction) -- 50.0 -1.0 50.0 0.5
 ```
 
 #### m.raycastRect(from, to, rect)
@@ -872,7 +872,7 @@ local m = require('haylen.math')
 local door = m.rect2d(200, 100, 20, 80)
 local hit = m.raycastRect({0, 140}, {400, 140}, door)
 if hit then
-    print('The bolt stops at ' .. hit.x .. '.')
+    print('The bolt stops at ' .. hit.point.x .. '.')
 end
 ```
 
@@ -884,7 +884,7 @@ Casts a ray against a solid circle, given as `{center = point, radius = r}` or `
 local m = require('haylen.math')
 
 local hit = m.raycastCircle({0, 0}, {600, 0}, {center = {300, 0}, radius = 40})
-print(hit.x, hit.normalX) -- 260.0 -1.0
+print(hit.point.x, hit.normal.x) -- 260.0 -1.0
 ```
 
 #### m.raycastPolygon(from, to, polygon)
@@ -896,7 +896,7 @@ local m = require('haylen.math')
 
 local rock = {{100, -20}, {140, 0}, {100, 20}, {80, 0}}
 local hit = m.raycastPolygon({0, 0}, {300, 0}, rock)
-print(hit.x, hit.index)
+print(hit.point.x, hit.index)
 ```
 
 #### m.raycastChain(from, to, points, loop)
@@ -908,7 +908,7 @@ local m = require('haylen.math')
 
 local ridge = {{0, 100}, {100, 60}, {200, 90}, {300, 40}}
 local hit = m.raycastChain({150, -100}, {150, 300}, ridge)
-print(hit.y, hit.index)
+print(hit.point.y, hit.index)
 ```
 
 #### m.raycastSegments(from, to, segments)
@@ -920,7 +920,7 @@ local m = require('haylen.math')
 
 local walls = {{{60, 0}, {60, 100}}, {{30, 0}, {30, 100}}, {{90, 0}, {90, 100}}}
 local hit = m.raycastSegments({0, 50}, {200, 50}, walls)
-print(hit.index, hit.x) -- 2 30.0
+print(hit.index, hit.point.x) -- 2 30.0
 ```
 
 #### m.raycastSegmentsAll(from, to, segments, limit)
@@ -932,13 +932,13 @@ local m = require('haylen.math')
 
 local targets = {{{60, 0}, {60, 100}}, {{30, 0}, {30, 100}}, {{90, 0}, {90, 100}}}
 for _, hit in ipairs(m.raycastSegmentsAll({0, 50}, {200, 50}, targets, 2)) do
-    print('Pierced target ' .. hit.index .. ' at ' .. hit.x .. '.')
+    print('Pierced target ' .. hit.index .. ' at ' .. hit.point.x .. '.')
 end
 ```
 
 #### m.bounceRay(origin, direction, length, bounces, segments)
 
-Follows a ray of the given `length` from `origin` along `direction`, bouncing off the segments like a laser between mirrors, for at most `bounces` bounces. It returns two things: the list of the hits where it bounced, and then the `x` and `y` where the path ends. The `distance` and `fraction` of each hit measure the whole path up to that bounce. A zero direction raises `bad argument #2 to 'bounceRay' (the direction must not be zero)`, and a negative bounce count raises `bad argument #4 to 'bounceRay' (the bounce count must not be negative)`.
+Follows a ray of the given `length` from `origin` along `direction`, bouncing off the segments like a laser between mirrors, for at most `bounces` bounces. It returns two things: the list of the hits where it bounced, and then the point where the path ends, a `Vec2`. The `distance` and `fraction` of each hit measure the whole path up to that bounce. A zero direction raises `bad argument #2 to 'bounceRay' (the direction must not be zero)`, and a negative bounce count raises `bad argument #4 to 'bounceRay' (the bounce count must not be negative)`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -951,13 +951,13 @@ local camera = graphics2d.newCamera()
 scene.push({
     render = function(self)
         graphics2d.beginWorld(camera)
-        local hits, endX, endY = m.bounceRay({0, 0}, {1, -0.4}, 3000, 6, mirrors)
+        local hits, finish = m.bounceRay({0, 0}, {1, -0.4}, 3000, 6, mirrors)
         local x, y = 0, 0
         for _, hit in ipairs(hits) do
-            graphics2d.drawLine(x, y, hit.x, hit.y, 2, '#FFFF3030')
-            x, y = hit.x, hit.y
+            graphics2d.drawLine(x, y, hit.point.x, hit.point.y, 2, '#FFFF3030')
+            x, y = hit.point.x, hit.point.y
         end
-        graphics2d.drawLine(x, y, endX, endY, 2, '#FFFF3030')
+        graphics2d.drawLine(x, y, finish.x, finish.y, 2, '#FFFF3030')
     end,
 })
 ```

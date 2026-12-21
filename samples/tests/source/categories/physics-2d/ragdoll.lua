@@ -1,4 +1,4 @@
--- Ragdolls from `physics2d.newRagdoll`: eleven capsules with the joint limits of a body, tumbling down stone stairs, dragged by any limb over the steps with a grabber and thrown around.
+-- Ragdolls from `world:addRagdoll`: eleven capsules with the joint limits of a body, tumbling down stone stairs, dragged by any limb over the steps with a grabber and thrown around.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -15,10 +15,10 @@ local Scenery = require('categories.physics-2d.scenery')
 local Ragdoll = haylen.class('Ragdoll', PhysicsTest)
 
 Ragdoll.code = [[
-local doll = physics2d.newRagdoll(world, {x = -740, y = -280, height = 280, stiffness = 0.2, group = -1, vx = 260})
-local other = physics2d.newRagdoll(world, {x = -100, y = -250, height = 280, group = -2})  -- Collides with the first.
+local doll = world:addRagdoll({position = {-740, -280}, height = 280, stiffness = 0.2, group = -1, linearVelocity = {260, 0}})
+local other = world:addRagdoll({position = {-100, -250}, height = 280, group = -2})  -- Collides with the first.
 local chest = doll:body('chest')
-chest:applyImpulse(chest.mass * 500, -chest.mass * 600)  -- Throws the figure.
+chest:applyImpulse({chest.mass * 500, -chest.mass * 600})  -- Throws the figure.
 for part, body in pairs(doll:bodies()) do drawLimb(part, body) end]]
 
 Ragdoll.maxDolls = 6
@@ -57,7 +57,7 @@ function Ragdoll:build()
     self.grab = Grab(self.world)
     self.dolls, self.groups = {}, 0
 
-    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), x = 0, y = Ragdoll.ground + 30})
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), position = {0, Ragdoll.ground + 30}})
     -- Solid steps reach down to the ground, so no limb wedges under a step above it.
     local stairs = self.world:addBody({type = 'static', friction = 0.2})
     for step = 0, Ragdoll.steps - 1 do
@@ -68,7 +68,7 @@ function Ragdoll:build()
     end
 
     local wallHeight = Ragdoll.wallRows * Ragdoll.stepHeight
-    self.world:addBody({type = 'static', shape = physics2d.newBox({900, wallHeight}), x = Ragdoll.wall + 450, y = Ragdoll.ground - wallHeight / 2})
+    self.world:addBody({type = 'static', shape = physics2d.newBox({900, wallHeight}), position = {Ragdoll.wall + 450, Ragdoll.ground - wallHeight / 2}})
 
     self:drop(Ragdoll.stairLeft + 60, Ragdoll.ground - Ragdoll.steps * Ragdoll.stepHeight - 180)
     self:drop(-60, -250)
@@ -78,13 +78,12 @@ end
 -- Every ragdoll gets its own negative group, so its parts ignore each other but collide with the other ragdolls.
 function Ragdoll:drop(x, y)
     self.groups = self.groups + 1
-    local doll = physics2d.newRagdoll(self.world, {
-        x = x or self.random:range(Ragdoll.stairLeft + 40, Ragdoll.stairLeft + Ragdoll.stepWidth * 3),
-        y = y or -330,
+    local doll = self.world:addRagdoll({
+        position = {x or self.random:range(Ragdoll.stairLeft + 40, Ragdoll.stairLeft + Ragdoll.stepWidth * 3), y or -330},
         height = Ragdoll.height,
         stiffness = self.stiffness,
         group = -self.groups,
-        vx = self.random:range(200, 320),
+        linearVelocity = {self.random:range(200, 320), 0},
     })
     self.dolls[#self.dolls + 1] = {doll = doll, outfit = Figure.dress(doll, self.groups)}
     if #self.dolls > Ragdoll.maxDolls then
@@ -95,7 +94,7 @@ end
 function Ragdoll:push()
     for _, entry in ipairs(self.dolls) do
         local chest = entry.doll:body('chest')
-        chest:applyImpulse(chest.mass * self.random:range(300, 700), -chest.mass * 600)
+        chest:applyImpulse({chest.mass * self.random:range(300, 700), -chest.mass * 600})
     end
 end
 

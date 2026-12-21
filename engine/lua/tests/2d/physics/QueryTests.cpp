@@ -21,13 +21,13 @@ class PhysicsQuery2DLuaTest : public ::testing::Test {
             posts = {}
             local post = physics2d.newBox({10, 100})
             for index = 1, 3 do
-                posts[index] = world:addBody({type = 'static', x = index * 100, y = 0, shape = post, category = index == 2 and 2 or 1})
+                posts[index] = world:addBody({type = 'static', position = {index * 100, 0}, shape = post, category = index == 2 and 2 or 1})
                 posts[index].data = {name = 'post' .. index}
             end
             local wall = physics2d.newBox({10, 1000})
-            mirror = world:addBody({type = 'static', x = 400, y = 0, shape = wall, category = 4})
+            mirror = world:addBody({type = 'static', position = {400, 0}, shape = wall, category = 4})
             mirror.data = {name = 'right'}
-            leftMirror = world:addBody({type = 'static', x = -400, y = 0, shape = wall, category = 4})
+            leftMirror = world:addBody({type = 'static', position = {-400, 0}, shape = wall, category = 4})
             leftMirror.data = {name = 'left'}
             ball = physics2d.newCircle(10)
             across = m.ray2dBetween({0, 0}, {1000, 0})

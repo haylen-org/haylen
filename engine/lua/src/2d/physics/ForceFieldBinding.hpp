@@ -15,15 +15,14 @@ class ForceFieldBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newForceField` on the module table at the top of the stack.
-    static void addFunctions(lua_State* L);
+    // The method `world:addForceField`, which takes the world at index 1.
+    static int addForceField(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 22> kFieldFields{"kind", "x", "y", "radius", "width", "height", "points", "strength", "direction", "falloff", "minDistance", "acceleration", "density", "linearDrag", "angularDrag", "airDrag", "lift", "flow", "category", "mask", "group", "enabled"};
+    static constexpr std::array<std::string_view, 20> kFieldFields{"kind", "position", "radius", "size", "points", "strength", "direction", "falloff", "minDistance", "acceleration", "density", "linearDrag", "angularDrag", "airDrag", "lift", "flow", "category", "mask", "group", "enabled"};
 
     [[nodiscard]] static haylen::physics2d::ForceField2D& check(lua_State* L);
 
-    static int newForceField(lua_State* L);
     static int destroy(lua_State* L);
     static int isValid(lua_State* L);
     static int getKind(lua_State* L);

@@ -44,7 +44,7 @@ class Ragdoll2D final {
         float friction = 0.6F;
         float stiffness = 0.2F;
         CollisionFilter2D filter{.group = -1};
-        math::Vec2 velocity{};
+        math::Vec2 linearVelocity{};
     };
 
     // Throws `std::invalid_argument` when the height is not positive, the group is not negative, the stiffness is outside 0 to 1 or the material is invalid, and then leaves no bodies behind.

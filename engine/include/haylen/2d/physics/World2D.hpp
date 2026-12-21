@@ -130,9 +130,9 @@ class World2D final {
     [[nodiscard]] bool isSleepEnabled() const noexcept {
         return settings.sleepEnabled;
     }
-    void setMaxSpeed(float value);
-    [[nodiscard]] float getMaxSpeed() const noexcept {
-        return *settings.maxSpeed;
+    void setMaxLinearSpeed(float value);
+    [[nodiscard]] float getMaxLinearSpeed() const noexcept {
+        return *settings.maxLinearSpeed;
     }
     void setContactHertz(float value);
     [[nodiscard]] float getContactHertz() const noexcept {
@@ -221,7 +221,7 @@ class World2D final {
         return key;
     }
     [[nodiscard]] std::size_t getBodyCount() const;
-    [[nodiscard]] std::size_t getAwakeBodyCount() const;
+    [[nodiscard]] std::size_t getActiveBodyCount() const;
     [[nodiscard]] WorldStats2D getStats() const;
     [[nodiscard]] core::JobSystem* getJobs() const noexcept {
         return jobs;

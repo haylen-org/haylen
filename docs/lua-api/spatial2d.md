@@ -158,9 +158,9 @@ scene.push({
 })
 ```
 
-#### structure:raycast(x1, y1, x2, y2, limit)
+#### structure:raycast(from, to, limit)
 
-Casts a ray from `x1`, `y1` to `x2`, `y2` against the stored bounds. It returns the hits in order from the start of the ray. Each hit is a table like the hits of [`haylen.math`](math.md#ray-casts), with the stored value in its `value` field. The optional `limit` keeps only the first hits: a limit of 1 finds the closest value, and a larger limit pierces through several.
+Casts a ray from the point `from` to the point `to` against the stored bounds. It returns the hits in order from the start of the ray. Each hit is a table like the hits of [`haylen.math`](math.md#ray-casts), with the stored value in its `value` field. The optional `limit` keeps only the first hits: a limit of 1 finds the closest value, and a larger limit pierces through several.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -170,8 +170,8 @@ for index = 1, 5 do
     tree:set({name = 'Crate ' .. index}, {index * 100, -20, 40, 40})
 end
 
-for _, hit in ipairs(tree:raycast(0, 0, 1000, 0, 3)) do
-    print(hit.value.name, hit.x, hit.distance)
+for _, hit in ipairs(tree:raycast({0, 0}, {1000, 0}, 3)) do
+    print(hit.value.name, hit.point.x, hit.distance)
 end
 ```
 
@@ -242,7 +242,7 @@ local spatial2d = require('haylen.spatial2d')
 local walls = spatial2d.newCellGrid(20, 15)
 walls:set(8, 3, 1)
 local hit = spatial2d.raycastGrid(walls, {40, 56}, {600, 56}, 16)
-print(hit.column, hit.row, hit.x, hit.normalX) -- 8 3 128.0 -1.0
+print(hit.column, hit.row, hit.point.x, hit.normal.x) -- 8 3 128.0 -1.0
 ```
 
 #### spatial2d.traverseGrid(from, to, cellSize)

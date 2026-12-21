@@ -207,13 +207,13 @@ void Body2D::setSleepEnabled(bool value) {
     checkedWorld().changeSimulation().setBodyFlag(id, Simulation2D::BodyFlag::SleepEnabled, value);
 }
 
-float Body2D::getSleepThreshold() const {
-    return checkedWorld().getSimulation().getBodyValue(id, Simulation2D::BodyValue::SleepThreshold);
+float Body2D::getSleepVelocity() const {
+    return checkedWorld().getSimulation().getBodyValue(id, Simulation2D::BodyValue::SleepVelocity);
 }
 
-void Body2D::setSleepThreshold(float value) {
+void Body2D::setSleepVelocity(float value) {
     Simulation2D& simulation = checkedWorld().changeSimulation();
-    simulation.setBodyValue(id, Simulation2D::BodyValue::SleepThreshold, ValueValidator2D::checkSpeed(value));
+    simulation.setBodyValue(id, Simulation2D::BodyValue::SleepVelocity, ValueValidator2D::checkSpeed(value));
 }
 
 void Body2D::dropThrough(float seconds) {
@@ -388,7 +388,7 @@ Body2D Body2D::moveToWorld(World2D& target) {
 
     const Simulation2D::BodyShape& record = simulation.getBodyShape(id);
     const Type type = getType();
-    Body2D moved = target.addBody({.type = type, .shape = record.shape, .material = record.material, .filter = record.filter, .sensor = record.sensor, .events = record.events, .position = getPosition(), .rotation = getRotation(), .linearVelocity = getLinearVelocity(), .angularVelocity = getAngularVelocity(), .linearDamping = getLinearDamping(), .angularDamping = getAngularDamping(), .gravityScale = getGravityScale(), .locks = getMotionLocks(), .bullet = isBullet(), .continuousThreshold = getContinuousThreshold(), .fastRotation = simulation.hasFastRotation(id), .sleepEnabled = isSleepEnabled(), .sleepThreshold = getSleepThreshold()});
+    Body2D moved = target.addBody({.type = type, .shape = record.shape, .material = record.material, .filter = record.filter, .sensor = record.sensor, .events = record.events, .position = getPosition(), .rotation = getRotation(), .linearVelocity = getLinearVelocity(), .angularVelocity = getAngularVelocity(), .linearDamping = getLinearDamping(), .angularDamping = getAngularDamping(), .gravityScale = getGravityScale(), .locks = getMotionLocks(), .bullet = isBullet(), .continuousThreshold = getContinuousThreshold(), .fastRotation = simulation.hasFastRotation(id), .sleepEnabled = isSleepEnabled(), .sleepVelocity = getSleepVelocity()});
 
     // A mass, center or inertia set by hand goes along, and the shape gives the same values otherwise.
     if (type == Type::Dynamic) {

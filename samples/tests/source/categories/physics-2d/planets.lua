@@ -17,10 +17,10 @@ local Planets = haylen.class('Planets', PhysicsTest)
 
 Planets.code = [[
 local world = physics2d.newWorld({gravity = {0, 0}})
-physics2d.newForceField(world, {kind = 'radial', x = -330, y = 40, radius = 560, strength = 1400,
+world:addForceField({kind = 'radial', position = {-330, 40}, radius = 560, strength = 1400,
     falloff = 'inverseSquare', minDistance = 120})
 local speed = math.sqrt(1400 * 120 ^ 2 / distance)  -- The speed of a circular orbit.
-local moon = world:addBody({x = -330, y = 40 - distance, vx = speed})]]
+local moon = world:addBody({position = {-330, 40 - distance}, linearVelocity = {speed, 0}})]]
 
 -- The gravity of each planet is the acceleration at its surface, and its moons are listed by orbit radius and size.
 Planets.worlds = {
@@ -77,9 +77,9 @@ function Planets:build()
     self.crashed, self.lost, self.steps = 0, 0, 0
 
     for index, spec in ipairs(Planets.worlds) do
-        local body = self.world:addBody({type = 'static', shape = physics2d.newCircle(spec.radius), x = spec.x, y = spec.y})
+        local body = self.world:addBody({type = 'static', shape = physics2d.newCircle(spec.radius), position = {spec.x, spec.y}})
         body.data = {planet = true}
-        local field = physics2d.newForceField(self.world, {kind = 'radial', x = spec.x, y = spec.y, radius = spec.reach, strength = spec.gravity, falloff = 'inverseSquare', minDistance = spec.radius})
+        local field = self.world:addForceField({kind = 'radial', position = {spec.x, spec.y}, radius = spec.reach, strength = spec.gravity, falloff = 'inverseSquare', minDistance = spec.radius})
         self.planets[#self.planets + 1] = {body = body, field = field, spec = spec, picture = self.pictures[index]}
         for _, moon in ipairs(spec.moons) do
             self:orbiter(spec, -math.pi / 2, moon[1], moon[2], 1)
@@ -105,7 +105,7 @@ function Planets:crash(body, other)
 end
 
 function Planets:body(x, y, vx, vy, radius)
-    local body = self.world:addBody({shape = physics2d.newCircle(radius), x = x, y = y, vx = vx, vy = vy})
+    local body = self.world:addBody({shape = physics2d.newCircle(radius), position = {x, y}, linearVelocity = {vx, vy}})
     body.data = {trail = {}, radius = radius}
     self.orbiters[#self.orbiters + 1] = body
     return body

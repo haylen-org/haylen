@@ -23,7 +23,7 @@ TEST(GridAlgorithmsLuaTest, RunsGridAlgorithmsFromLua) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return grid.width .. 'x' .. grid.height .. ' ' .. grid:get(5, 0) .. grid:get(5, 2) .. ' ' .. tostring(grid:contains(8, 0))"), "8x6 10 false");
-    EXPECT_EQ(fixture.lua("local hit = spatial2d.raycastGrid(grid, {8, 8}, {200, 8}, 16) return hit.column .. ':' .. hit.row .. ' ' .. hit.x .. ' ' .. hit.normalX"), "5:0 80.0 -1.0");
+    EXPECT_EQ(fixture.lua("local hit = spatial2d.raycastGrid(grid, {8, 8}, {200, 8}, 16) return hit.column .. ':' .. hit.row .. ' ' .. hit.point.x .. ' ' .. hit.normal.x"), "5:0 80.0 -1.0");
     EXPECT_EQ(fixture.lua("return tostring(spatial2d.raycastGrid(grid, {8, 40}, {200, 40}, {16, 16}))"), "nil");
     EXPECT_NE(fixture.lua("spatial2d.raycastGrid(grid, {8, 40}, {200, 40}, -16)").find("positive and finite size"), std::string::npos);
     EXPECT_EQ(fixture.lua("local crossed = spatial2d.traverseGrid({5, 5}, {35, 17}, 10) return cells(crossed) .. ' ' .. crossed[1].distance .. ' ' .. tostring(crossed[2].distance > 5)"), "0:0 1:0 1:1 2:1 3:1 0.0 true");

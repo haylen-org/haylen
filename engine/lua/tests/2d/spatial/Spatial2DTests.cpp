@@ -66,9 +66,9 @@ TEST(Spatial2DLuaTest, StoresLuaValuesInEveryStructure) {
                 names(structure:query({0, 0, 50, 50})),
                 names(structure:queryCircle(204, 204, 1)),
                 names(structure:queryPoint(5, 5)),
-                hitNames(structure:raycast(-10, 5, 300, 5)),
-                hitNames(structure:raycast(-10, 5, 300, 5, 1)),
-                structure:raycast(-10, 5, 300, 5)[2].x,
+                hitNames(structure:raycast({-10, 5}, {300, 5})),
+                hitNames(structure:raycast({-10, 5}, {300, 5}, 1)),
+                structure:raycast({-10, 5}, {300, 5})[2].point.x,
                 structure:nearest(0, 0, 500).name,
                 structure:nearest(0, 0, 500, function(value) return value ~= goblin end).name,
                 tostring(structure:nearest(300, 300, 5)),
@@ -102,7 +102,7 @@ TEST(Spatial2DLuaTest, StoresLuaValuesInEveryStructure) {
     // clang-format on
     EXPECT_EQ(fixture.lua("return tostring(points.built)"), "false");
     EXPECT_NE(fixture.lua("points:kNearest(0, 0, 1)").find("needs \"build\""), std::string::npos);
-    EXPECT_EQ(fixture.lua("points:build() return names(points:kNearest(45, 0, 2)) .. ' ' .. points:point(tree).x .. ' ' .. names(points:queryPoint(55, 0)) .. ' ' .. hitNames(points:raycast(-5, 0, 100, 0))"), "tree,goblin 50.0 tree goblin,tree");
+    EXPECT_EQ(fixture.lua("points:build() return names(points:kNearest(45, 0, 2)) .. ' ' .. points:point(tree).x .. ' ' .. names(points:queryPoint(55, 0)) .. ' ' .. hitNames(points:raycast({-5, 0}, {100, 0}))"), "tree,goblin 50.0 tree goblin,tree");
 
     EXPECT_NE(fixture.lua("spatial2d.newHashGrid(32):set(nil, {0, 0, 1, 1})").find("a value to store is required"), std::string::npos);
     EXPECT_EQ(fixture.lua("local hash = spatial2d.newHashGrid(8) pcall(hash.set, hash, rock, {0, 0, -1, 1}) return hash:has(rock)"), "false");

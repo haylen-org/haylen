@@ -65,7 +65,7 @@ function Digging:build()
     for index = 1, math.min(kBalls, #open) do
         local angle = index / kBalls * math.pi * 2
         local x, y = self.map:cellToWorld(open[index][1], open[index][2])
-        local ball = self.world:addBody({shape = Digging.ballShape, restitution = 1, friction = 0, x = x + self.map.tileWidth / 2, y = y + self.map.tileHeight / 2, vx = math.cos(angle) * 360, vy = math.sin(angle) * 360, bullet = true})
+        local ball = self.world:addBody({shape = Digging.ballShape, restitution = 1, friction = 0, position = {x + self.map.tileWidth / 2, y + self.map.tileHeight / 2}, linearVelocity = {math.cos(angle) * 360, math.sin(angle) * 360}, bullet = true})
         self.balls[index] = ball
     end
 end

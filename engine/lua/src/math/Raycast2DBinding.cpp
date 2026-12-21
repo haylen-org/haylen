@@ -19,15 +19,11 @@
 namespace haylen::lua::math {
 
 void Raycast2DBinding::pushHit(lua_State* L, const haylen::math::RayHit2D& hit, float length) {
-    lua_createtable(L, 0, 7);
-    lua::Stack::push(L, hit.point.x);
-    lua_setfield(L, -2, "x");
-    lua::Stack::push(L, hit.point.y);
-    lua_setfield(L, -2, "y");
-    lua::Stack::push(L, hit.normal.x);
-    lua_setfield(L, -2, "normalX");
-    lua::Stack::push(L, hit.normal.y);
-    lua_setfield(L, -2, "normalY");
+    lua_createtable(L, 0, 5);
+    lua::Stack::push(L, hit.point);
+    lua_setfield(L, -2, "point");
+    lua::Stack::push(L, hit.normal);
+    lua_setfield(L, -2, "normal");
     lua::Stack::push(L, hit.distance);
     lua_setfield(L, -2, "distance");
     lua::Stack::push(L, std::isfinite(length) && length > 0.0F ? hit.distance / length : 0.0F);
@@ -132,10 +128,8 @@ int Raycast2DBinding::bounceRay(lua_State* L) {
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
-    const haylen::math::Vec2 end = last.getEndPoint();
-    lua::Stack::push(L, end.x);
-    lua::Stack::push(L, end.y);
-    return 3;
+    lua::Stack::push(L, last.getEndPoint());
+    return 2;
 }
 
 // Casts a fan of rays against segments with `rayFan(origin, angle, spread, count, length, segments)`. Each entry is the hit of one ray, or `false` when that ray hit nothing.

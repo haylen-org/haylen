@@ -5,7 +5,7 @@ namespace haylen::physics2d {
 // The counts of a 2D physics world and the time each phase of its last step took, with the time its step hooks took.
 struct WorldStats2D {
     int bodies = 0;
-    int awakeBodies = 0;
+    int activeBodies = 0;
     int shapes = 0;
     int contacts = 0;
     int joints = 0;

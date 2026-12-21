@@ -1,4 +1,4 @@
--- A particle fluid from `physics2d.newFluid` poured into a stone tank where light wooden crates float and a heavy steel crate sinks, stepped in C++ inside the world step and drawn as metaballs straight from its arrays with `fluid:draw`, behind the crates and the walls of the tank, whose outlines stay crisp where the water meets them.
+-- A particle fluid from `world:addFluid` poured into a stone tank where light wooden crates float and a heavy steel crate sinks, stepped in C++ inside the world step and drawn as metaballs straight from its arrays with `fluid:draw`, behind the crates and the walls of the tank, whose outlines stay crisp where the water meets them.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -14,9 +14,9 @@ local Scenery = require('categories.physics-2d.scenery')
 local Liquids = haylen.class('Liquids', PhysicsTest)
 
 Liquids.code = [[
-local water = physics2d.newFluid(world, {radius = 6, smoothingRadius = 22, maxParticles = 4000, viscosity = 0.25})
+local water = world:addFluid({radius = 6, smoothingRadius = 22, maxParticles = 4000, viscosity = 0.25})
 water:fill({-620, -20, 380, 320})
-water:spawn(x, y, 0, 120)  -- Pours where the pointer holds.
+water:spawn({x, y}, {0, 120})  -- Pours where the pointer holds.
 world:addBody({shape = physics2d.newBox({56, 56}), density = 0.4})  -- Lighter than the water, so it floats.
 water:draw({radius = 10, color = '#D838B8E0', outlineColor = '#FFD8F6FF', outlineWidth = 0.06, layer = 4})]]
 
@@ -31,7 +31,7 @@ function Liquids:enter()
         code = Liquids.code,
         hint = 'Hold on the stage to pour water where you point, and drag the crates into it: the wooden ones float and the steel one sinks. R or the X button refills the tank.',
         controls = {
-            ui.button{id = 'flood', text = 'Pour a wave', onClick = function() self.water:fill({-560, -380, 300, 160}, 200, 0) end},
+            ui.button{id = 'flood', text = 'Pour a wave', onClick = function() self.water:fill({-560, -380, 300, 160}, {200, 0}) end},
             ui.checkbox{id = 'particles', text = 'Show the particles', onChange = function(event) self.showParticles = event.checked end},
             ui.label{text = 'Threshold of the surface', font = 'caption', color = 'textMuted'},
             ui.slider{id = 'threshold', value = 0.5, min = 0.2, max = 0.8, step = 0.05, showValue = true, onChange = function(event) self.threshold = event.value end},
@@ -61,19 +61,19 @@ function Liquids:build()
     tank:addChild(physics2d.newBox({1360, 40}), {position = {0, 320}})
     tank:addChild(side, {position = {660, -10}})
     Look.dress(tank, 'stone')
-    local shelf = self.world:addBody({type = 'static', shape = physics2d.newBox({360, 20}), x = 180, y = 60, rotation = -0.35})
+    local shelf = self.world:addBody({type = 'static', shape = physics2d.newBox({360, 20}), position = {180, 60}, rotation = -0.35})
     Look.dress(shelf, 'wood')
-    local post = self.world:addBody({type = 'static', shape = physics2d.newBox({40, 140}), x = -200, y = 230})
+    local post = self.world:addBody({type = 'static', shape = physics2d.newBox({40, 140}), position = {-200, 230}})
     Look.dress(post, 'stone')
     self.statics = {tank, shelf, post}
 
-    self.water = physics2d.newFluid(self.world, {radius = Liquids.radius, smoothingRadius = 22, maxParticles = Liquids.maxParticles, viscosity = 0.25})
+    self.water = self.world:addFluid({radius = Liquids.radius, smoothingRadius = 22, maxParticles = Liquids.maxParticles, viscosity = 0.25})
     self.water:fill({-620, -20, 380, 320})
     self.water:fill({-160, 140, 790, 160})
     local crateShape = physics2d.newBox({56, 56})
     for index = 0, 3 do
         local heavy = index == 3
-        local crate = self.world:addBody({shape = crateShape, density = heavy and 4 or 0.4, x = -300 + index * 200, y = heavy and 80 or -290})
+        local crate = self.world:addBody({shape = crateShape, density = heavy and 4 or 0.4, position = {-300 + index * 200, heavy and 80 or -290}})
         Look.dress(crate, heavy and 'steelCrate' or 'woodCrate')
         self.crates[#self.crates + 1] = crate
     end
@@ -88,7 +88,7 @@ function Liquids:update(dt)
     self.grab:update(pointer, self.camera)
     if pointer.down and not self.grab:holding() then
         for _ = 1, Liquids.pourRate do
-            self.water:spawn(pointer.worldX + self.random:range(-12, 12), pointer.worldY + self.random:range(-12, 12), self.random:range(-40, 40), 120)
+            self.water:spawn({pointer.worldX + self.random:range(-12, 12), pointer.worldY + self.random:range(-12, 12)}, {self.random:range(-40, 40), 120})
         end
     end
     self:status(string.format('%d drops of water of %d, simulated in %.1f ms of a physics step of %.1f ms.', self.water.size, Liquids.maxParticles, self.water.stepMilliseconds, self:stepTime()))

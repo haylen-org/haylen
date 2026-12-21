@@ -15,10 +15,10 @@ local Raycasts = haylen.class('Raycasts', AlgorithmTest)
 Raycasts.code = [[
 local hit = m.raycastCircle({-700, 0}, {900, 0}, {center = {-180, 200}, radius = 80})  -- A hit table or nil.
 local pierced = m.raycastSegmentsAll(from, to, walls, 4)  -- The first four segments it crosses.
-local bounces, endX, endY = m.bounceRay(from, {1, -0.4}, 5000, 10, walls)
+local bounces, finish = m.bounceRay(from, {1, -0.4}, 5000, 10, walls)
 local fan = m.rayFan(from, angle, math.rad(80), 41, 1200, walls)  -- A hit or false per ray.
 local cell = spatial2d.raycastGrid(cells, from, to, 32)  -- The hit also has its column and row.
-local boxes = tree:raycast(from[1], from[2], to[1], to[2], 3)]]
+local boxes = tree:raycast(from, to, 3)]]
 
 local kOrigin = {-700, 0}
 local kLength = 1600
@@ -121,7 +121,7 @@ function Raycasts:ends()
     local length = math.max(math.sqrt(dx * dx + dy * dy), 1)
     local to = {kOrigin[1] + dx / length * kLength, kOrigin[2] + dy / length * kLength}
     local edge = m.raycastSegments(kOrigin, to, self.frameSegments)
-    return kOrigin, edge and {edge.x, edge.y} or to, {dx / length, dy / length}
+    return kOrigin, edge and {edge.point.x, edge.point.y} or to, {dx / length, dy / length}
 end
 
 -- Each mode returns the rays to draw, as a start, an end and an optional hit, the hit points and a summary.
@@ -147,13 +147,13 @@ end
 
 function casts.bounce(test)
     local _, _, direction = test:ends()
-    local hits, endX, endY = m.bounceRay(kOrigin, direction, 5000, 10, test.segments)
+    local hits, finish = m.bounceRay(kOrigin, direction, 5000, 10, test.segments)
     local rays, start = {}, kOrigin
     for _, hit in ipairs(hits) do
-        rays[#rays + 1] = {start, {hit.x, hit.y}, hit}
-        start = {hit.x, hit.y}
+        rays[#rays + 1] = {start, {hit.point.x, hit.point.y}, hit}
+        start = {hit.point.x, hit.point.y}
     end
-    rays[#rays + 1] = {start, {endX, endY}}
+    rays[#rays + 1] = {start, {finish.x, finish.y}}
     return {rays = rays, summary = string.format('The ray bounces %d times', #hits)}
 end
 
@@ -177,13 +177,13 @@ function casts.grid(test)
     local to = {from[1] + 900, from[2] + 300}
     local hit = spatial2d.raycastGrid(test.cells, from, to, kGrid.cell)
     local start, finish = {from[1] + kGrid.x, from[2] + kGrid.y}, {to[1] + kGrid.x, to[2] + kGrid.y}
-    local drawn = hit and {x = hit.x + kGrid.x, y = hit.y + kGrid.y, normalX = hit.normalX, normalY = hit.normalY}
+    local drawn = hit and {point = hit.point + m.vec2(kGrid.x, kGrid.y), normal = hit.normal}
     return {rays = {{start, finish, drawn}}, summary = hit and string.format('The ray stops in the cell of column %d and row %d', hit.column, hit.row) or 'The ray leaves the grid without a hit'}
 end
 
 function casts.tree(test)
     local from, to = test:ends()
-    local hits = test.tree:raycast(from[1], from[2], to[1], to[2], 3)
+    local hits = test.tree:raycast(from, to, 3)
     return {rays = {{from, to}}, points = hits, summary = string.format('The ray crosses %d of the %d boxes', #hits, test.tree.size)}
 end
 
@@ -231,14 +231,16 @@ function Raycasts:draw(area)
         graphics2d.drawStroke({ray[1][1], ray[1][2], ray[2][1], ray[2][2]}, {width = 3, color = '#66FF8A80', cap = 'round', layer = 4})
         local hit = ray[3]
         if hit then
-            graphics2d.drawStroke({ray[1][1], ray[1][2], hit.x, hit.y}, {width = 5, color = '#FFFF6B5E', cap = 'round', layer = 5})
-            graphics2d.drawStroke({hit.x, hit.y, hit.x + hit.normalX * 44, hit.y + hit.normalY * 44}, {width = 4, color = '#FF6FDCA0', cap = 'round', layer = 6})
-            graphics2d.drawShape({hit.x - 10, hit.y - 10, 20, 20}, {kind = 'ellipse', color = '#FFFFFFFF', borderWidth = 3, borderColor = '#FFFF6B5E', layer = 7})
+            local point, normal = hit.point, hit.normal
+            graphics2d.drawStroke({ray[1][1], ray[1][2], point.x, point.y}, {width = 5, color = '#FFFF6B5E', cap = 'round', layer = 5})
+            graphics2d.drawStroke({point.x, point.y, point.x + normal.x * 44, point.y + normal.y * 44}, {width = 4, color = '#FF6FDCA0', cap = 'round', layer = 6})
+            graphics2d.drawShape({point.x - 10, point.y - 10, 20, 20}, {kind = 'ellipse', color = '#FFFFFFFF', borderWidth = 3, borderColor = '#FFFF6B5E', layer = 7})
         end
     end
     for index, hit in ipairs(self.cast.points or {}) do
-        graphics2d.drawShape({hit.x - 10, hit.y - 10, 20, 20}, {kind = 'ellipse', color = '#FFFFC93C', borderWidth = 3, borderColor = '#FF15172A', layer = 7})
-        self.art:label(tostring(index), hit.x + 22, hit.y - 22, 22, '#FFFFFFFF', 8)
+        local point = hit.point
+        graphics2d.drawShape({point.x - 10, point.y - 10, 20, 20}, {kind = 'ellipse', color = '#FFFFC93C', borderWidth = 3, borderColor = '#FF15172A', layer = 7})
+        self.art:label(tostring(index), point.x + 22, point.y - 22, 22, '#FFFFFFFF', 8)
     end
     graphics2d.drawShape({kOrigin[1] - 16, kOrigin[2] - 16, 32, 32}, {kind = 'ellipse', color = '#FFF2F3FF', borderWidth = 4, borderColor = '#FF15172A', layer = 8})
     for _, caption in ipairs(kCaptions) do

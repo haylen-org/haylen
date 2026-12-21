@@ -91,7 +91,7 @@ function Collisions:fixture(name, shape)
 end
 
 function Collisions:addCrate(x, y, size)
-    local body = self.world:addBody({shape = physics2d.newBox({size, size}), density = 2, friction = 0.6, x = x, y = y})
+    local body = self.world:addBody({shape = physics2d.newBox({size, size}), density = 2, friction = 0.6, position = {x, y}})
     Look.dress(body, 'woodCrate')
     body.data.name = 'a crate'
     self:keep(body)
@@ -109,7 +109,7 @@ function Collisions:throw(kind)
     local x = self.random:range(-500, 600)
     local vx, vy, spin = self.random:range(-300, 300), self.random:range(0, 400), self.random:range(-3, 3)
     if kind == 'ball' then
-        local body = self.world:addBody({shape = physics2d.newCircle(self.random:range(18, 34)), density = 1, restitution = 0.5, x = x, y = -360, vx = vx, vy = vy, angularVelocity = spin})
+        local body = self.world:addBody({shape = physics2d.newCircle(self.random:range(18, 34)), density = 1, restitution = 0.5, position = {x, -360}, linearVelocity = {vx, vy}, angularVelocity = spin})
         Look.dress(body, Look.toys[self.random:integer(1, #Look.toys)], {spin = true})
         body.data.name = 'a ball'
         self:keep(body)

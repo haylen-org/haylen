@@ -16,8 +16,8 @@ local TwoWorlds = haylen.class('TwoWorlds', PhysicsTest)
 
 TwoWorlds.code = [[
 local home = physics2d.newWorld({gravity = {0, 0}})  -- Each planet has a world of its own, without gravity.
-physics2d.newForceField(home, {kind = 'radial', x = -470, y = 120, radius = 310, strength = 520})
-physics2d.newForceField(moon, {kind = 'radial', x = 430, y = -30, radius = 330, strength = 820, linearDrag = 0.35})
+home:addForceField({kind = 'radial', position = {-470, 120}, radius = 310, strength = 520})
+moon:addForceField({kind = 'radial', position = {430, -30}, radius = 330, strength = 820, linearDrag = 0.35})
 if shot.world == home and insideBubble(moonPlanet, shot) then
     shot = shot:moveToWorld(moon)  -- It keeps its speed and spin.
 end]]
@@ -94,8 +94,8 @@ end
 function TwoWorlds:makePlanet(spec)
     local planet = {spec = spec, pull = spec.pull}
     planet.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
-    planet.body = planet.world:addBody({type = 'static', shape = physics2d.newCircle(spec.radius), friction = spec.friction, x = spec.x, y = spec.y})
-    planet.field = physics2d.newForceField(planet.world, {kind = 'radial', x = spec.x, y = spec.y, radius = spec.reach, strength = spec.pull, linearDrag = spec.drag})
+    planet.body = planet.world:addBody({type = 'static', shape = physics2d.newCircle(spec.radius), friction = spec.friction, position = {spec.x, spec.y}})
+    planet.field = planet.world:addForceField({kind = 'radial', position = {spec.x, spec.y}, radius = spec.reach, strength = spec.pull, linearDrag = spec.drag})
     return planet
 end
 
@@ -116,12 +116,12 @@ function TwoWorlds:build()
         local height = moon.radius
         for _, block in ipairs(tower.blocks) do
             height = height + block[2] / 2
-            local body = self.moon.world:addBody({shape = physics2d.newBox({block[1], block[2]}), friction = moon.friction, density = 0.6, x = moon.x + cos * height, y = moon.y + sin * height, rotation = tower.angle + math.pi / 2})
+            local body = self.moon.world:addBody({shape = physics2d.newBox({block[1], block[2]}), friction = moon.friction, density = 0.6, position = {moon.x + cos * height, moon.y + sin * height}, rotation = tower.angle + math.pi / 2})
             Look.dress(body, 'ice')
             self.bodies[#self.bodies + 1] = body
             height = height + block[2] / 2
         end
-        local critter = self.moon.world:addBody({shape = TwoWorlds.critterShape, friction = moon.friction, density = 0.4, x = moon.x + cos * (height + 18), y = moon.y + sin * (height + 18)})
+        local critter = self.moon.world:addBody({shape = TwoWorlds.critterShape, friction = moon.friction, density = 0.4, position = {moon.x + cos * (height + 18), moon.y + sin * (height + 18)}})
         critter.data = {critter = true}
         self.bodies[#self.bodies + 1] = critter
         self.critters = self.critters + 1
@@ -148,7 +148,7 @@ end
 
 function TwoWorlds:loadShot()
     local x, y = self:pouch()
-    self.shot = self.home.world:addBody({type = 'kinematic', shape = TwoWorlds.shotShape, density = 3, restitution = 0.2, friction = 0.6, x = x + self.pull.x, y = y + self.pull.y})
+    self.shot = self.home.world:addBody({type = 'kinematic', shape = TwoWorlds.shotShape, density = 3, restitution = 0.2, friction = 0.6, position = {x + self.pull.x, y + self.pull.y}})
     Look.dress(self.shot, 'red', {spin = true})
     self.shot.data.shot = true
 end
@@ -312,7 +312,7 @@ function TwoWorlds:fixedUpdate(step)
     end
     if self.shot then
         local x, y = self:pouch()
-        self.shot:setTransform(x + self.pull.x, y + self.pull.y, 0)
+        self.shot:setTransform({x + self.pull.x, y + self.pull.y}, 0)
     end
     self:simulate(self.home.world, step)
     self:simulate(self.moon.world, step)

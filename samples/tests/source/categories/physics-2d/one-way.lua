@@ -70,7 +70,7 @@ function OneWay:build()
     self.time = 0
 
     -- The walls reach far above the stage, so the hero never jumps over them, while only their pillars up to the caps show.
-    local ground = self.world:addBody({type = 'static', category = OneWay.solidCategory, x = 0, y = OneWay.groundY + 30})
+    local ground = self.world:addBody({type = 'static', category = OneWay.solidCategory, position = {0, OneWay.groundY + 30}})
     local wall = physics2d.newBox({40, 2000})
     ground:addChild(physics2d.newBox({8000, 60}))
     for _, side in ipairs({-1, 1}) do
@@ -86,11 +86,11 @@ function OneWay:build()
 
     local reach = OneWay.height / 2 - OneWay.radius
     local capsule = physics2d.newCapsule({0, -reach}, {0, reach}, OneWay.radius)
-    self.hero = self.world:addBody({shape = capsule, friction = 0, category = OneWay.heroCategory, x = -660, y = OneWay.groundY - OneWay.height / 2 - 4, locks = {rotation = true}, sleepEnabled = false})
+    self.hero = self.world:addBody({shape = capsule, friction = 0, category = OneWay.heroCategory, position = {-660, OneWay.groundY - OneWay.height / 2 - 4}, locks = {rotation = true}, sleepEnabled = false})
 end
 
 function OneWay:platform(kind, x, y, width)
-    local body = self.world:addBody({type = kind, shape = physics2d.newBox({width, OneWay.thickness}), category = OneWay.oneWayCategory, oneWay = {0, -1}, friction = 0.8, x = x, y = y})
+    local body = self.world:addBody({type = kind, shape = physics2d.newBox({width, OneWay.thickness}), category = OneWay.oneWayCategory, oneWay = {0, -1}, friction = 0.8, position = {x, y}})
     Look.dress(body, kind == 'static' and 'wood' or 'steel')
     self.platforms[#self.platforms + 1] = {body = body, width = width}
     return body

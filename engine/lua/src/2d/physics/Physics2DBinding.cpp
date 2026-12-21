@@ -98,7 +98,7 @@ int Physics2DBinding::newWorld(lua_State* L) {
         fields->read("contactHertz", settings.contactHertz);
         fields->read("contactDampingRatio", settings.contactDampingRatio);
         fields->read("contactPushSpeed", settings.contactPushSpeed);
-        fields->read("maxSpeed", settings.maxSpeed);
+        fields->read("maxLinearSpeed", settings.maxLinearSpeed);
         fields->read("restitutionThreshold", settings.restitutionThreshold);
         fields->read("hitThreshold", settings.hitThreshold);
     }
@@ -157,12 +157,7 @@ int Physics2DBinding::open(lua_State* L) {
         {"newWorld", &lua::Binding::native<&newWorld>}, {"backends", &lua::Binding::native<&getBackends>}, {"category", &lua::Binding::native<&getCategory>}, {"categories", &lua::Binding::native<&getCategories>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
-    AssemblyBinding::addFunctions(L);
-    VehicleBinding::addFunctions(L);
-    GrabberBinding::addFunctions(L);
-    ForceFieldBinding::addFunctions(L);
     DestructionBinding::addFunctions(L);
-    FluidBinding::addFunctions(L);
     WorldRaycastBinding::addFunctions(L);
     Senses2DBinding::addFunctions(L);
     CollisionShape2DBinding::addFunctions(L);

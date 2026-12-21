@@ -245,8 +245,8 @@ Haylen Island itself reads its gameplay layer with `map:objects('gameplay')` and
 
 A game does not need a physics world to ask what a line hits on a map:
 
-- [`map:raycastTiles`](../lua-api/tiled.md#mapraycasttileslayer-x1-y1-x2-y2-solid) casts a ray over the cells of a tile layer, such as a bullet that stops at walls. A function can tell which tiles are solid.
-- [`map:raycastObjects`](../lua-api/tiled.md#mapraycastobjectslayer-x1-y1-x2-y2) casts a ray against the shapes of object layers.
+- [`map:raycastTiles`](../lua-api/tiled.md#mapraycasttileslayer-from-to-solid) casts a ray over the cells of a tile layer, such as a bullet that stops at walls. A function can tell which tiles are solid.
+- [`map:raycastObjects`](../lua-api/tiled.md#mapraycastobjectslayer-from-to) casts a ray against the shapes of object layers.
 - [`map:objectOutlines`](../lua-api/tiled.md#mapobjectoutlineslayer) lists the closed outlines of objects, ready to become obstacles of a navigation mesh of [`haylen.navigation2d`](../lua-api/navigation2d.md).
 
 ```lua
@@ -254,8 +254,8 @@ local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
 local map = tiled.newMap(assets.load('maps/island.tmj'))
-local wall = map:raycastTiles('cliffs', 100, 100, 900, 100)
-local tree = map:raycastObjects('decorations', 100, 300, 900, 300)
+local wall = map:raycastTiles('cliffs', {100, 100}, {900, 100})
+local tree = map:raycastObjects('decorations', {100, 300}, {900, 300})
 print(wall and wall.column, tree and tree.name)
 ```
 

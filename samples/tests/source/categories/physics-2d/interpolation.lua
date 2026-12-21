@@ -14,7 +14,7 @@ local Interpolation = haylen.class('Interpolation', PhysicsTest)
 
 Interpolation.code = [[
 local world = physics2d.newWorld({interpolate = true})
-local x, y, rotation = ball:renderTransform()  -- Between the last two steps.
+local position, rotation = ball:renderTransform()  -- Between the last two steps.
 haylen.setTimeScale(0.1)  -- Slow motion, with several frames for each fixed step.]]
 
 Interpolation.offset = 400
@@ -82,14 +82,14 @@ function Interpolation:build()
     self.world = physics2d.newWorld({owner = self, interpolate = true})
     local pivot, hub = Interpolation.pivot, Interpolation.hub
     local ball = physics2d.newCircle(Interpolation.radius)
-    self.pendulum = self.world:addBody({shape = ball, density = 2, x = pivot[1] + Interpolation.length, y = pivot[2]})
+    self.pendulum = self.world:addBody({shape = ball, density = 2, position = {pivot[1] + Interpolation.length, pivot[2]}})
     self.world:addJoint('distance', self.pendulum, nil, {point = {pivot[1] + Interpolation.length, pivot[2]}, secondPoint = pivot})
 
-    self.bar = self.world:addBody({shape = physics2d.newBox({Interpolation.bar.width, Interpolation.bar.height}), x = hub[1], y = hub[2], gravityScale = 0})
+    self.bar = self.world:addBody({shape = physics2d.newBox({Interpolation.bar.width, Interpolation.bar.height}), position = {hub[1], hub[2]}, gravityScale = 0})
     self.world:addJoint('hinge', self.bar, nil, {point = hub, motor = {state = 'velocity', targetVelocity = 3}})
 
-    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), x = 0, y = Interpolation.ground + 30})
-    self.ball = self.world:addBody({shape = ball, restitution = 0.9, x = 270, y = 60})
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), position = {0, Interpolation.ground + 30}})
+    self.ball = self.world:addBody({shape = ball, restitution = 0.9, position = {270, 60}})
     self.stepCount = 0
     self.stepRing.next, self.stepRing.count = 1, 0
     self.frameRing.next, self.frameRing.count = 1, 0
@@ -124,10 +124,10 @@ function Interpolation:update(dt)
     end
 
     -- A frame of the right side shows the world between the last two steps, at that time of the world.
-    local px, py = self.pendulum:renderTransform()
-    local bx, by = self.ball:renderTransform()
-    local _, _, rotation = self.bar:renderTransform()
-    local slot = self:record(self.frameRing, Interpolation.frames, px, py, bx, by, rotation)
+    local pendulum = self.pendulum:renderTransform()
+    local ball = self.ball:renderTransform()
+    local _, rotation = self.bar:renderTransform()
+    local slot = self:record(self.frameRing, Interpolation.frames, pendulum.x, pendulum.y, ball.x, ball.y, rotation)
     slot.time = (self.stepCount - 1 + haylen.interpolation()) * haylen.fixedStep()
 
     local seconds = haylen.fixedStep() / math.max(haylen.timeScale(), 0.001)
@@ -210,21 +210,21 @@ function Interpolation:drawSide(index)
         self:drawTails(offset)
     end
 
-    local x, y = transform(self.pendulum)
-    self.rope[1], self.rope[2], self.rope[3], self.rope[4] = pivot[1] + offset, pivot[2], x + offset, y
+    local weight = transform(self.pendulum)
+    self.rope[1], self.rope[2], self.rope[3], self.rope[4] = pivot[1] + offset, pivot[2], weight.x + offset, weight.y
     Look.rope(self.rope, 8, 1)
     Look.pin(pivot[1] + offset, pivot[2], 7 * unit, 3)
-    Look.disc(x + offset, y, Interpolation.radius, 'iron', 2)
+    Look.disc(weight.x + offset, weight.y, Interpolation.radius, 'iron', 2)
 
-    local bx, by, rotation = transform(self.bar)
-    Look.block(bx + offset, by, Interpolation.bar.width, Interpolation.bar.height, 'wood', 2, rotation)
+    local bar, rotation = transform(self.bar)
+    Look.block(bar.x + offset, bar.y, Interpolation.bar.width, Interpolation.bar.height, 'wood', 2, rotation)
     Look.pin(hub[1] + offset, hub[2], 9 * unit, 3)
-    local cx, cy, spin = transform(self.ball)
-    Look.disc(cx + offset, cy, Interpolation.radius, 'red', 2, spin)
+    local ball, spin = transform(self.ball)
+    Look.disc(ball.x + offset, ball.y, Interpolation.radius, 'red', 2, spin)
 end
 
 function Interpolation.stepped(body)
-    return body.x, body.y, body.rotation
+    return body.position, body.rotation
 end
 
 function Interpolation.blended(body)

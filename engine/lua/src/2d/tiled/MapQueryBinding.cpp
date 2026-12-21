@@ -12,6 +12,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "math/Raycast2DBinding.hpp"
 
 namespace haylen::lua::tiled {
@@ -20,17 +21,17 @@ const haylen::tiled::Map2D& MapQueryBinding::checkMap(lua_State* L) {
     return lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
 }
 
-// Casts a ray over a tile layer with `raycastTiles(layer, x1, y1, x2, y2[, solid])`, where `solid(gid)` can tell which tiles block it.
+// Casts a ray over a tile layer with `raycastTiles(layer, from, to[, solid])`, where `solid(gid)` can tell which tiles block it.
 int MapQueryBinding::raycastTiles(lua_State* L) {
     const haylen::tiled::Map2D& map = checkMap(L);
     const std::string layer = lua::Stack::read<std::string>(L, 2);
-    const haylen::math::Ray2D ray = haylen::math::Ray2D::between({lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, {lua::Stack::read<float>(L, 5), lua::Stack::read<float>(L, 6)});
+    const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 3), lua::Stack::read<haylen::math::Vec2>(L, 4));
     haylen::tiled::MapQuery::SolidTile solid;
-    if (!lua_isnoneornil(L, 7)) {
-        luaL_checktype(L, 7, LUA_TFUNCTION);
+    if (!lua_isnoneornil(L, 5)) {
+        luaL_checktype(L, 5, LUA_TFUNCTION);
         // clang-format off
         solid = [L](std::uint32_t gid) {
-            lua_pushvalue(L, 7);
+            lua_pushvalue(L, 5);
             lua_pushinteger(L, static_cast<lua_Integer>(gid));
             lua_call(L, 1, 1);
             const bool blocks = lua_toboolean(L, -1) != 0;
@@ -56,11 +57,11 @@ int MapQueryBinding::raycastTiles(lua_State* L) {
     return 1;
 }
 
-// Casts a ray against objects with `raycastObjects(layer, x1, y1, x2, y2)`, where a `nil` layer means every object layer.
+// Casts a ray against objects with `raycastObjects(layer, from, to)`, where a `nil` layer means every object layer.
 int MapQueryBinding::raycastObjects(lua_State* L) {
     const haylen::tiled::Map2D& map = checkMap(L);
     const std::string layer = lua_isnoneornil(L, 2) ? std::string{} : lua::Stack::read<std::string>(L, 2);
-    const haylen::math::Ray2D ray = haylen::math::Ray2D::between({lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, {lua::Stack::read<float>(L, 5), lua::Stack::read<float>(L, 6)});
+    const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 3), lua::Stack::read<haylen::math::Vec2>(L, 4));
     const std::optional<haylen::tiled::MapQuery::ObjectHit> hit = haylen::tiled::MapQuery(map).castObjects(layer, ray);
     if (!hit) {
         lua_pushnil(L);

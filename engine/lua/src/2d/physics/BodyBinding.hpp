@@ -2,13 +2,11 @@
 
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <string_view>
 #include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/Material2D.hpp"
-#include "haylen/math/Vec2.hpp"
 
 struct lua_State;
 
@@ -32,7 +30,6 @@ class BodyBinding final {
 
     // Pushes the data table of the world that owns the body at index 1 and the key of the body.
     static void pushDataSlot(lua_State* L, std::uint64_t id);
-    [[nodiscard]] static std::optional<haylen::math::Vec2> readOptionalPoint(lua_State* L, int index);
     [[nodiscard]] static bool readWake(lua_State* L, int index);
     [[nodiscard]] static std::size_t checkChild(lua_State* L, const haylen::physics2d::Body2D& body, int index);
 
@@ -61,8 +58,8 @@ class BodyBinding final {
     static int getWorldCenter(lua_State* L);
     static int isSleepEnabled(lua_State* L);
     static int setSleepEnabled(lua_State* L);
-    static int getSleepThreshold(lua_State* L);
-    static int setSleepThreshold(lua_State* L);
+    static int getSleepVelocity(lua_State* L);
+    static int setSleepVelocity(lua_State* L);
     static int isAwake(lua_State* L);
     static int setAwake(lua_State* L);
     static int isEnabled(lua_State* L);

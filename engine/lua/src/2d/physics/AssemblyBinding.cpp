@@ -36,14 +36,14 @@ void AssemblyBinding::pushWorld(lua_State* L) {
     lua_getiuservalue(L, 1, 1);
 }
 
-// Builds a rope with `newRope(world, {from, to, segments, thickness, density, friction, linearDamping, angularDamping, planks, pinStart, pinEnd, startBody, endBody, category, mask, group})`.
+// Builds a rope with `world:addRope({start, end, segments, thickness, density, friction, linearDamping, angularDamping, planks, pinStart, pinEnd, startBody, endBody, category, mask, group})`.
 int AssemblyBinding::createRope(lua_State* L, bool bridge) {
     haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kRopeFields});
     haylen::physics2d::Rope2D::Options options;
-    fields.read("from", options.start);
-    fields.read("to", options.end);
+    fields.read("start", options.start);
+    fields.read("end", options.end);
     fields.read("segments", options.segments);
     fields.read("thickness", options.thickness);
     fields.read("density", options.density);
@@ -67,11 +67,11 @@ int AssemblyBinding::createRope(lua_State* L, bool bridge) {
     return 1;
 }
 
-int AssemblyBinding::newRope(lua_State* L) {
+int AssemblyBinding::addRope(lua_State* L) {
     return createRope(L, false);
 }
 
-int AssemblyBinding::newBridge(lua_State* L) {
+int AssemblyBinding::addBridge(lua_State* L) {
     return createRope(L, true);
 }
 
@@ -89,16 +89,14 @@ int AssemblyBinding::ropeJoints(lua_State* L) {
     return 1;
 }
 
-// Returns `{x, y, rotation, length}` for each segment, which places a sprite on it.
+// Returns `{position, rotation, length}` for each segment, which places a sprite on it.
 int AssemblyBinding::ropeSegments(lua_State* L) {
     const std::vector<haylen::physics2d::Rope2D::Segment> segments = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Rope2D>>(L, 1).handle.getSegments();
     lua_createtable(L, static_cast<int>(segments.size()), 0);
     for (std::size_t index = 0; index < segments.size(); ++index) {
-        lua_createtable(L, 0, 4);
-        lua::Stack::push(L, segments[index].position.x);
-        lua_setfield(L, -2, "x");
-        lua::Stack::push(L, segments[index].position.y);
-        lua_setfield(L, -2, "y");
+        lua_createtable(L, 0, 3);
+        lua::Stack::push(L, segments[index].position);
+        lua_setfield(L, -2, "position");
         lua::Stack::push(L, segments[index].rotation);
         lua_setfield(L, -2, "rotation");
         lua::Stack::push(L, segments[index].length);
@@ -129,22 +127,20 @@ int AssemblyBinding::ropeSegmentLength(lua_State* L) {
     return 1;
 }
 
-// Builds a ragdoll with `newRagdoll(world, {x, y, height, density, friction, stiffness, category, mask, group, vx, vy})`.
-int AssemblyBinding::newRagdoll(lua_State* L) {
+// Builds a ragdoll with `world:addRagdoll({position, height, density, friction, stiffness, category, mask, group, linearVelocity})`.
+int AssemblyBinding::addRagdoll(lua_State* L) {
     haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::Ragdoll2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kRagdollFields});
-        fields.read("x", options.position.x);
-        fields.read("y", options.position.y);
+        fields.read("position", options.position);
         fields.read("height", options.height);
         fields.read("density", options.density);
         fields.read("friction", options.friction);
         fields.read("stiffness", options.stiffness);
         options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, options.filter);
-        fields.read("vx", options.velocity.x);
-        fields.read("vy", options.velocity.y);
+        fields.read("linearVelocity", options.linearVelocity);
     }
 
     Physics2DBinding::push(L, 1, haylen::physics2d::Ragdoll2D::create(world, options));
@@ -203,16 +199,6 @@ int AssemblyBinding::ragdollMass(lua_State* L) {
 void AssemblyBinding::install(lua_State* L) {
     lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Rope2D>>(L).function("bodies", &lua::Binding::native<&ropeBodies>).function("joints", &lua::Binding::native<&ropeJoints>).function("segments", &lua::Binding::native<&ropeSegments>).function("points", &lua::Binding::native<&ropePoints>).function("destroy", &lua::Binding::native<&ropeDestroy>).property("valid", &ropeValid).property("segmentLength", &ropeSegmentLength).install();
     lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Ragdoll2D>>(L).function("body", &lua::Binding::native<&ragdollBody>).function("bodies", &lua::Binding::native<&ragdollBodies>).function("joints", &lua::Binding::native<&ragdollJoints>).function("destroy", &lua::Binding::native<&ragdollDestroy>).property("valid", &ragdollValid).property("mass", &lua::Binding::native<&ragdollMass>).install();
-}
-
-void AssemblyBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newRope", &lua::Binding::native<&newRope>},
-        {"newBridge", &lua::Binding::native<&newBridge>},
-        {"newRagdoll", &lua::Binding::native<&newRagdoll>},
-        {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
 }
 
 } // namespace haylen::lua::physics2d

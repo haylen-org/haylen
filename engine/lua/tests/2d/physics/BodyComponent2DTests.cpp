@@ -15,7 +15,7 @@ class BodyComponent2DLuaTest : public ::testing::Test {
             nodes2d = require('haylen.nodes2d')
             physics2d = require('haylen.physics2d')
             world = physics2d.newWorld()
-            ground = world:addBody({type = 'static', shape = physics2d.newBox({4000, 40}), y = 320})
+            ground = world:addBody({type = 'static', shape = physics2d.newBox({4000, 40}), position = {0, 320}})
             tree = nodes2d.newTree()
             physics2d.attachTree(tree, world)
         )");

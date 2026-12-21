@@ -48,16 +48,16 @@ scene.push({
     enter = function(self)
         self.world = physics2d.newWorld({interpolate = true})
         local ground = self.world:addBody({type = 'static', shape = physics2d.newChain({{-800, 300}, {800, 300}})})
-        self.crate = self.world:addBody({x = 0, y = 0, shape = physics2d.newBox({48, 48}), density = 2, friction = 0.4})
+        self.crate = self.world:addBody({position = {0, 0}, shape = physics2d.newBox({48, 48}), density = 2, friction = 0.4})
         self.camera = graphics2d.newCamera()
     end,
     fixedUpdate = function(self, step)
         self.world:step(step)
     end,
     render = function(self)
-        local x, y = self.crate:renderTransform()
+        local position = self.crate:renderTransform()
         graphics2d.beginWorld(self.camera)
-        graphics2d.drawRect({x - 24, y - 24, 48, 48}, '#FFC08040')
+        graphics2d.drawRect({position.x - 24, position.y - 24, 48, 48}, '#FFC08040')
     end,
 })
 ```
@@ -70,11 +70,11 @@ local physics2d = require('haylen.physics2d')
 local world = physics2d.newWorld()
 local crate = physics2d.newBox({24, 24})
 for index = 1, 10 do
-    world:addBody({x = index * 30, y = -200, shape = crate})
+    world:addBody({position = {index * 30, -200}, shape = crate})
 end
 
 local wheel = physics2d.newCircle(12)
-local cart = world:addBody({x = 150, y = 0, shape = physics2d.newCompound({
+local cart = world:addBody({position = {150, 0}, shape = physics2d.newCompound({
     {shape = physics2d.newBox({120, 16})},
     {shape = wheel, position = {-45, 14}, friction = 1},
     {shape = wheel, position = {45, 14}, friction = 1},
@@ -102,7 +102,7 @@ scene.push({
     enter = function(self)
         self.world = physics2d.newWorld()
         -- The scene keeps the wind, so it blows until the scene goes.
-        self.wind = physics2d.newForceField(self.world, {kind = 'directional', width = 800, height = 600, strength = 300})
+        self.wind = self.world:addForceField({kind = 'directional', size = {800, 600}, strength = 300})
     end,
     fixedUpdate = function(self, step)
         self.world:step(step)
@@ -119,7 +119,7 @@ local physics2d = require('haylen.physics2d')
 
 local planet = physics2d.newWorld({gravity = {0, 980}})
 local moon = physics2d.newWorld({gravity = {0, 160}})
-local shot = planet:addBody({x = 0, y = 0, vx = 300, shape = physics2d.newCircle(6)})
+local shot = planet:addBody({position = {0, 0}, linearVelocity = {300, 0}, shape = physics2d.newCircle(6)})
 -- The handle of the first world is no longer valid, so keep the one that comes back.
 shot = shot:moveToWorld(moon)
 ```
@@ -141,7 +141,7 @@ local scene = require('haylen.scene')
 scene.push({
     enter = function(self)
         self.world = physics2d.newWorld({interpolate = true})
-        self.world:addBody({type = 'static', shape = physics2d.newBox({1600, 40}), y = 320})
+        self.world:addBody({type = 'static', shape = physics2d.newBox({1600, 40}), position = {0, 320}})
         self.tree = nodes2d.newTree()
         physics2d.attachTree(self.tree, self.world)
         local crate = self.tree:add({name = 'crate', y = 0})
@@ -153,7 +153,7 @@ scene.push({
     update = function(self)
         local body = physics2d.body(self.crate)
         if body and input.pressed('jump') then
-            body:applyImpulse(0, -body.mass * 600)
+            body:applyImpulse({0, -body.mass * 600})
         end
     end,
     render = function(self)
@@ -171,17 +171,17 @@ Box2D works in meters, kilograms and seconds. Each world converts between world 
 | Quantity | Unit | Example |
 | --- | --- | --- |
 | Position, size, distance | World units | A box of `physics2d.newBox({64, 64})` is 64 units wide. |
-| Velocity, speed limits and thresholds | World units per second | The world option `maxSpeed`, and `contactPushSpeed`, `restitutionThreshold`, `hitThreshold` and `sleepThreshold`. |
+| Velocity, speed limits and thresholds | World units per second | The world option `maxLinearSpeed`, and `contactPushSpeed`, `restitutionThreshold`, `hitThreshold` and `sleepVelocity`. |
 | Angle, angular velocity | Radians, and radians per second | A `rotation` of `math.pi` turns a body upside down. |
 | Density | Kilograms per square meter | The mass of a body is its density times the area of its shape in square meters. |
 | Mass | Kilograms | The property `body.mass`. |
-| Force, `maxForce`, `breakForce`, `joint.force` | Kilograms times units per second squared | The call `body:applyForce(0, -body.mass * 600)` pushes a body upward at 600 units per second squared. |
-| Linear impulse | Kilograms times units per second | The call `body:applyImpulse(body.mass * 100, 0)` adds 100 units per second to the horizontal velocity. |
+| Force, `maxForce`, `breakForce`, `joint.force` | Kilograms times units per second squared | The call `body:applyForce({0, -body.mass * 600})` pushes a body upward at 600 units per second squared. |
+| Linear impulse | Kilograms times units per second | The call `body:applyImpulse({body.mass * 100, 0})` adds 100 units per second to the horizontal velocity. |
 | Rotational inertia | Kilograms times squared units | The `body.inertia` of a disc of radius `r` is `body.mass * r * r / 2`. |
 | Torque, `maxTorque`, `breakTorque`, `joint.torque` | Kilograms times squared units per second squared | The call `body:applyTorque(body.inertia * 3)` speeds the spin up by 3 radians per second every second. |
 | Angular impulse | Kilograms times squared units per second | The call `body:applyAngularImpulse(body.inertia * 2)` adds 2 radians per second to the spin at once. |
 
-So `body:applyForce(0, -body.mass * 980)` holds a body up against the default gravity at any scale.
+So `body:applyForce({0, -body.mass * 980})` holds a body up against the default gravity at any scale.
 
 ### Choosing the scale
 
@@ -196,8 +196,8 @@ local physics2d = require('haylen.physics2d')
 
 -- A game of 16-pixel tiles, whose hero of 24 units stands about 0.75 meters tall.
 local world = physics2d.newWorld({pixelsPerMeter = 32})
-local hero = world:addBody({x = 0, y = 0, locks = {rotation = true}, shape = physics2d.newCapsule({0, -6}, {0, 6}, 6)})
-print(world.maxSpeed) -- 12800.0, which is 400 meters per second at this scale.
+local hero = world:addBody({position = {0, 0}, locks = {rotation = true}, shape = physics2d.newCapsule({0, -6}, {0, 6}, 6)})
+print(world.maxLinearSpeed) -- 12800.0, which is 400 meters per second at this scale.
 ```
 
 ## Stepping
@@ -228,7 +228,7 @@ The method [`world:addStepHook`](../lua-api/physics2d.md#worldaddstephookphase-h
 
 ```lua
 world:addStepHook('before', function(seconds)
-    rocket:applyForce(0, -rocket.mass * 900)
+    rocket:applyForce({0, -rocket.mass * 900})
 end, {owner = self})
 ```
 
@@ -262,10 +262,10 @@ local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld({interpolate = true})
-local ground = world:addBody({type = 'static', x = 960, y = 1060, shape = physics2d.newBox({1920, 40})})
+local ground = world:addBody({type = 'static', position = {960, 1060}, shape = physics2d.newBox({1920, 40})})
 local bodies = {}
 for index = 1, 1000 do
-    local crate = world:addBody({x = math.random(100, 1800), y = math.random(-3000, 0), shape = physics2d.newBox({16, 16})})
+    local crate = world:addBody({position = {math.random(100, 1800), math.random(-3000, 0)}, shape = physics2d.newBox({16, 16})})
     bodies[index] = crate
 end
 local transforms = collections.newFloatBuffer(#bodies * 3)
@@ -304,7 +304,7 @@ local physics2d = require('haylen.physics2d')
 local function run(threads)
     local world = physics2d.newWorld({threads = threads})
     for index = 1, 50 do
-        world:addBody({x = index * 3, y = -index * 20, shape = physics2d.newBox({10, 10})})
+        world:addBody({position = {index * 3, -index * 20}, shape = physics2d.newBox({10, 10})})
     end
     for _ = 1, 120 do
         world:step(1 / 60)
@@ -327,7 +327,7 @@ A sleeping body wakes in these cases:
 - The gravity of the world changes.
 - The app writes `body.awake = true` or calls [`world:wakeAll()`](../lua-api/physics2d.md#worldwakeall).
 
-The sleep threshold is 0.05 meters per second by default, which is 3.2 units per second at the default scale. The body option `sleepThreshold` changes it for one body. A body that should never sleep sets `sleepEnabled = false`, such as a player character driven by forces. Setting `world.sleepEnabled = false` keeps every body of the world awake, for a level that must keep moving.
+The sleep threshold is 0.05 meters per second by default, which is 3.2 units per second at the default scale. The body option `sleepVelocity` changes it for one body. A body that should never sleep sets `sleepEnabled = false`, such as a player character driven by forces. Setting `world.sleepEnabled = false` keeps every body of the world awake, for a level that must keep moving.
 
 Force fields never wake a body when they push it. Fluid particles wake a body only when they change its speed by more than 0.05 meters per second. So crates that float in still water fall asleep. When a rule of your game changes something the solver cannot see, such as making resting bodies fall again, call `world:wakeAll()`.
 
@@ -338,9 +338,9 @@ local world = physics2d.newWorld()
 -- The player is driven by forces, so it must never fall asleep.
 local player = world:addBody({sleepEnabled = false, shape = physics2d.newCapsule({0, -16}, {0, 16}, 12)})
 -- A slow crate falls asleep only below 1 unit per second.
-local crate = world:addBody({x = 100, sleepThreshold = 1, shape = physics2d.newBox({32, 32})})
+local crate = world:addBody({position = {100, 0}, sleepVelocity = 1, shape = physics2d.newBox({32, 32})})
 world:wakeAll()
-print(crate.awake, world.awakeBodyCount)
+print(crate.awake, world.activeBodyCount)
 ```
 
 ## Collisions and events
@@ -364,7 +364,7 @@ Each body has switches for its events: `contactEvents`, `hitEvents` and `sensorE
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local coin = world:addBody({type = 'static', x = 200, y = 0, shape = physics2d.newCircle(10), sensor = true})
+local coin = world:addBody({type = 'static', position = {200, 0}, shape = physics2d.newCircle(10), sensor = true})
 coin.data = {kind = 'coin'}
 
 world:on('sensorBegin', function(sensor, visitor, shapes)
@@ -424,7 +424,7 @@ local kWorld, kPlayer, kShots = 1, 2, 4
 local world = physics2d.newWorld()
 local hero = world:addBody({shape = physics2d.newBox({24, 40}), category = kPlayer, mask = kWorld})
 -- The shots of the player hit the walls but pass through the player.
-local shot = world:addBody({x = 30, vx = 900, bullet = true, shape = physics2d.newCircle(3), category = kShots, mask = kWorld})
+local shot = world:addBody({position = {30, 0}, linearVelocity = {900, 0}, bullet = true, shape = physics2d.newCircle(3), category = kShots, mask = kWorld})
 ```
 
 ### The section of haylen.json
@@ -446,7 +446,7 @@ local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
 local hero = world:addBody({shape = physics2d.newBox({24, 40}), category = 'player', mask = 'world'})
-local shot = world:addBody({x = 30, vx = 900, bullet = true, shape = physics2d.newCircle(3), category = 'shots', mask = 'world'})
+local shot = world:addBody({position = {30, 0}, linearVelocity = {900, 0}, bullet = true, shape = physics2d.newCircle(3), category = 'shots', mask = 'world'})
 print(physics2d.category('shots')) -- 4
 ```
 
@@ -487,10 +487,10 @@ local m = require('haylen.math')
 
 local kWalls, kGlass = 1, 2
 local world = physics2d.newWorld({gravity = {0, 0}})
-local hero = world:addBody({x = 0, shape = physics2d.newCircle(16)})
-local glass = world:addBody({type = 'static', x = 150, shape = physics2d.newBox({10, 200}), category = kGlass})
-local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400}), category = kWalls})
-local zone = world:addBody({type = 'static', x = 220, y = 0, shape = physics2d.newBox({60, 100}), sensor = true})
+local hero = world:addBody({position = {0, 0}, shape = physics2d.newCircle(16)})
+local glass = world:addBody({type = 'static', position = {150, 0}, shape = physics2d.newBox({10, 200}), category = kGlass})
+local wall = world:addBody({type = 'static', position = {300, 0}, shape = physics2d.newBox({20, 400}), category = kWalls})
+local zone = world:addBody({type = 'static', position = {220, 0}, shape = physics2d.newBox({60, 100}), sensor = true})
 
 local ray = m.ray2d({0, 0}, {1, 0}, 600)
 local hit = world:raycast(ray, {ignore = hero})
@@ -518,7 +518,7 @@ local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local guard = world:addBody({type = 'kinematic', x = 100, y = 100, shape = physics2d.newCircle(12)})
+local guard = world:addBody({type = 'kinematic', position = {100, 100}, shape = physics2d.newCircle(12)})
 local sight = physics2d.newSight(guard, {angle = math.rad(90), range = 250, mask = 2})
 
 scene.push({
@@ -537,17 +537,17 @@ The engine builds common game objects on top of bodies and joints. Each helper r
 
 | Helper | What it makes | Test |
 | --- | --- | --- |
-| [`physics2d.newRope`](../lua-api/physics2d.md#physics2dnewropeworld-options) and `physics2d.newBridge` | A chain of segments, pinned or hung from bodies, and a bridge of planks. | `PHY-005`, `PHY-006` |
-| [`physics2d.newRagdoll`](../lua-api/physics2d.md#physics2dnewragdollworld-options) | A human figure of eleven parts with the angle limits of real joints. | `PHY-007` |
-| [`physics2d.newVehicle`](../lua-api/physics2d.md#physics2dnewvehicleworld-options) | A car seen from the side, on two wheels with springy suspension. | `PHY-008` |
-| [`physics2d.newTopDownVehicle`](../lua-api/physics2d.md#physics2dnewtopdownvehicleworld-options) | A car seen from above, which grips, drifts and skids. | `PHY-028` |
+| [`world:addRope`](../lua-api/physics2d.md#worldaddropeoptions) and `world:addBridge` | A chain of segments, pinned or hung from bodies, and a bridge of planks. | `PHY-005`, `PHY-006` |
+| [`world:addRagdoll`](../lua-api/physics2d.md#worldaddragdolloptions) | A human figure of eleven parts with the angle limits of real joints. | `PHY-007` |
+| [`world:addVehicle`](../lua-api/physics2d.md#worldaddvehicleoptions) | A car seen from the side, on two wheels with springy suspension. | `PHY-008` |
+| [`world:addTopDownVehicle`](../lua-api/physics2d.md#worldaddtopdownvehicleoptions) | A car seen from above, which grips, drifts and skids. | `PHY-028` |
 | [`world:addCharacter`](../lua-api/physics2d.md#worldaddcharacteroptions) | A character that walks on slopes, steps up stairs and rides platforms. | `PHY-021` |
-| [`physics2d.newGrabber`](../lua-api/physics2d.md#physics2dnewgrabberworld-options) | A hand that drags bodies with a mouse or a finger. | `PHY-027` |
-| [`physics2d.newForceField`](../lua-api/physics2d.md#physics2dnewforcefieldworld-options) | An area with wind, a magnet, a planet or water. | `PHY-048` to `PHY-051` |
-| [`physics2d.explode`](../lua-api/physics2d.md#physics2dexplodeworld-options) | A blast that pushes bodies away from a point. | `PHY-009` |
-| [`physics2d.newTerrain`](../lua-api/physics2d.md#physics2dnewterrainworld-options) | Ground that bombs and tools carve and fill. | `PHY-010` |
+| [`world:addGrabber`](../lua-api/physics2d.md#worldaddgrabberoptions) | A hand that drags bodies with a mouse or a finger. | `PHY-027` |
+| [`world:addForceField`](../lua-api/physics2d.md#worldaddforcefieldoptions) | An area with wind, a magnet, a planet or water. | `PHY-048` to `PHY-051` |
+| [`world:explode`](../lua-api/physics2d.md#worldexplodeoptions) | A blast that pushes bodies away from a point. | `PHY-009` |
+| [`world:addTerrain`](../lua-api/physics2d.md#worldaddterrainoptions) | Ground that bombs and tools carve and fill. | `PHY-010` |
 | [`physics2d.fracture`](../lua-api/physics2d.md#physics2dfracturebody-options) | Pieces of a body that breaks where it was hit. | `PHY-011` |
-| [`physics2d.newFluid`](../lua-api/physics2d.md#physics2dnewfluidworld-options) | A liquid of particles where crates float or sink. | `PHY-012` |
+| [`world:addFluid`](../lua-api/physics2d.md#worldaddfluidoptions) | A liquid of particles where crates float or sink. | `PHY-012` |
 
 Materials also have two built-in behaviors. A body or a child of a compound with a `oneWay` direction is a [one-way platform](../lua-api/physics2d.md#one-way-platforms). One with a `tangentSpeed` is a [conveyor belt](../lua-api/physics2d.md#conveyors) (`PHY-014`).
 
@@ -557,26 +557,26 @@ Physics games meet the same problems again and again. Each problem below names t
 
 | Problem | Solution | Test |
 | --- | --- | --- |
-| [Fast bodies pass through walls](#fast-bodies-pass-through-walls) | The world option `continuous`, the body options `bullet` and `continuousThreshold`, and `maxSpeed` | `PHY-019`, `PHY-067` |
+| [Fast bodies pass through walls](#fast-bodies-pass-through-walls) | The world option `continuous`, the body options `bullet` and `continuousThreshold`, and `maxLinearSpeed` | `PHY-019`, `PHY-067` |
 | [Bodies catch on the joints between tiles](#bodies-catch-on-the-joints-between-tiles) | Chains, and the merged collision of Tiled maps | `PHY-020`, `TLD-013` |
 | [Platforms to jump through and drop through](#platforms-to-jump-through-and-drop-through) | The body option `oneWay` and `dropThrough` | `PHY-013` |
 | [Characters on slopes and steps](#characters-on-slopes-and-steps) | The character of `world:addCharacter` | `PHY-021` |
 | [Moving platforms that drop their loads](#moving-platforms-that-drop-their-loads) | `body:moveTo` on a kinematic body | `PHY-022` |
-| [Fast falls onto thin platforms](#fast-falls-onto-thin-platforms) | Continuous collision, `bullet` and `maxSpeed` | `PHY-019` |
+| [Fast falls onto thin platforms](#fast-falls-onto-thin-platforms) | Continuous collision, `bullet` and `maxLinearSpeed` | `PHY-019` |
 | [Joints that stretch or explode](#joints-that-stretch-or-explode) | Sub-steps, mass ratios, the length limit of ropes and break limits | `PHY-023`, `PHY-030` |
 | [Stacks that jitter and bodies that fly apart](#stacks-that-jitter-and-bodies-that-fly-apart) | Sub-steps, `contactHertz` and `contactPushSpeed` | `PHY-024` |
 | [Motion that stutters](#motion-that-stutters) | The world option `interpolate` | `PHY-025` |
 | [Small bounces and floods of hit events](#small-bounces-and-floods-of-hit-events) | `restitutionThreshold`, `hitThreshold` and the event switches | `PHY-026` |
-| [Dragging bodies with a mouse or a finger](#dragging-bodies-with-a-mouse-or-a-finger) | The grabber of `physics2d.newGrabber` | `PHY-027` |
-| [Ragdolls that get stuck](#ragdolls-that-get-stuck) | The `stiffness` of `physics2d.newRagdoll` | `PHY-007`, `PHY-027` |
-| [Vehicles that flip](#vehicles-that-flip) | `physics2d.newVehicle` and `physics2d.newTopDownVehicle` | `PHY-008`, `PHY-028` |
+| [Dragging bodies with a mouse or a finger](#dragging-bodies-with-a-mouse-or-a-finger) | The grabber of `world:addGrabber` | `PHY-027` |
+| [Ragdolls that get stuck](#ragdolls-that-get-stuck) | The `stiffness` of `world:addRagdoll` | `PHY-007`, `PHY-027` |
+| [Vehicles that flip](#vehicles-that-flip) | `world:addVehicle` and `world:addTopDownVehicle` | `PHY-008`, `PHY-028` |
 | [Tall bodies that tip over](#tall-bodies-that-tip-over) | The body property `centerOfMass` | `PHY-029` |
 | [Bodies held on one line](#bodies-held-on-one-line) | The body option `locks` | `PHY-067` |
 | [Balls that roll forever](#balls-that-roll-forever) | The body option `rollingResistance` | `PHY-036` |
 | [Wind, magnets, planets and water](#wind-magnets-planets-and-water) | Force fields | `PHY-048` to `PHY-051`, `PHY-067` |
 | [Aiming throws](#aiming-throws) | `world:predictPath` | `PHY-035` |
 | [Picking thin or small bodies](#picking-thin-or-small-bodies) | The `radius` of `world:pick` and the `pickRadius` of a grabber | `PHY-027` |
-| [Liquids](#liquids) | The fluid of `physics2d.newFluid` | `PHY-012` |
+| [Liquids](#liquids) | The fluid of `world:addFluid` | `PHY-012` |
 
 ### Fast bodies pass through walls
 
@@ -590,16 +590,16 @@ The sweep runs only for a body that moves far enough in one step to risk passing
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local coin = world:addBody({x = 0, y = -400, vy = 3000, continuousThreshold = 0.1, shape = physics2d.newCircle(4)})
+local coin = world:addBody({position = {0, -400}, linearVelocity = {0, 3000}, continuousThreshold = 0.1, shape = physics2d.newCircle(4)})
 ```
 
-Other settings help too. More sub-steps make contacts stiffer, so a fast heavy body does not push into a wall or a pile. A higher `fixedRate` in `haylen.json` shortens how far a body moves between two steps. The world option `maxSpeed` caps the speed of every body, 400 meters per second by default. A body asked to go faster moves at the cap. A lower cap keeps everything within what continuous collision catches well.
+Other settings help too. More sub-steps make contacts stiffer, so a fast heavy body does not push into a wall or a pile. A higher `fixedRate` in `haylen.json` shortens how far a body moves between two steps. The world option `maxLinearSpeed` caps the speed of every body, 400 meters per second by default. A body asked to go faster moves at the cap. A lower cap keeps everything within what continuous collision catches well.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
-local world = physics2d.newWorld({gravity = {0, 0}, continuous = true, maxSpeed = 20000})
-local arrow = world:addBody({x = 0, y = 0, vx = 6000, bullet = true, shape = physics2d.newBox({24, 4})})
+local world = physics2d.newWorld({gravity = {0, 0}, continuous = true, maxLinearSpeed = 20000})
+local arrow = world:addBody({position = {0, 0}, linearVelocity = {6000, 0}, bullet = true, shape = physics2d.newBox({24, 4})})
 ```
 
 ### Bodies catch on the joints between tiles
@@ -632,8 +632,8 @@ Box2D recycles a contact between shapes that barely moved against each other sin
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local ledge = world:addBody({type = 'static', x = 0, y = 0, shape = physics2d.newBox({200, 8}), oneWay = {0, -1}})
-local crate = world:addBody({x = -60, y = -40, locks = {rotation = true}, shape = physics2d.newBox({24, 24})})
+local ledge = world:addBody({type = 'static', position = {0, 0}, shape = physics2d.newBox({200, 8}), oneWay = {0, -1}})
+local crate = world:addBody({position = {-60, -40}, locks = {rotation = true}, shape = physics2d.newBox({24, 24})})
 local hero = world:addCharacter({position = {60, -40}})
 -- Called when the player presses down while standing on the ledge.
 crate:dropThrough()
@@ -664,7 +664,7 @@ local hero = world:addCharacter({radius = 14, height = 56, maxSlopeAngle = math.
 
 A platform moved by a teleport, with `body:setTransform` or by writing its `x` and `y`, shoves aside what it lands in and leaves the bodies on it behind. A teleport has no velocity, so friction cannot carry anything along.
 
-A kinematic platform that moves by velocity carries bodies. The method [`body:moveTo(x, y, rotation)`](../lua-api/physics2d.md#bodymovetox-y-rotation-seconds) gives it the velocity that reaches the target in one fixed step. So a platform that follows a path, a tween or an animation calls it once per fixed step, with the next position, before `world:step()`. The velocity stays until something changes it. A call with the place the platform already holds stops it.
+A kinematic platform that moves by velocity carries bodies. The method [`body:moveTo(position, rotation)`](../lua-api/physics2d.md#bodymovetoposition-rotation-seconds) gives it the velocity that reaches the target in one fixed step. So a platform that follows a path, a tween or an animation calls it once per fixed step, with the next position, before `world:step()`. The velocity stays until something changes it. A call with the place the platform already holds stops it.
 
 Characters ride the body they stand on by following the point under their feet. The field `velocity` of `character:ground()` tells the speed of that point. A jump from a moving platform adds it to its own speed.
 
@@ -674,12 +674,12 @@ local haylen = require('haylen')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local lift = world:addBody({type = 'kinematic', x = 0, y = 300, shape = physics2d.newBox({160, 16})})
+local lift = world:addBody({type = 'kinematic', position = {0, 300}, shape = physics2d.newBox({160, 16})})
 
 scene.push({
     fixedUpdate = function(self, step)
         local time = haylen.elapsed() + step
-        lift:moveTo(0, 300 - (math.sin(time) + 1) * 150)
+        lift:moveTo({0, 300 - (math.sin(time) + 1) * 150})
         world:step(step)
     end,
 })
@@ -687,7 +687,7 @@ scene.push({
 
 ### Fast falls onto thin platforms
 
-A body that falls a long way gets fast enough to cross a thin platform within one step. Continuous collision, on by default, catches it on static platforms. One-way platforms land fast bodies wherever they reach them. A moving platform is kinematic, and continuous collision skips kinematic shapes. So bodies that fall fast onto moving platforms set `bullet = true`. The world option `maxSpeed` caps the speed of every fall. A cap near the fastest speed the game needs keeps falls within reach of the sweeps.
+A body that falls a long way gets fast enough to cross a thin platform within one step. Continuous collision, on by default, catches it on static platforms. One-way platforms land fast bodies wherever they reach them. A moving platform is kinematic, and continuous collision skips kinematic shapes. So bodies that fall fast onto moving platforms set `bullet = true`. The world option `maxLinearSpeed` caps the speed of every fall. A cap near the fastest speed the game needs keeps falls within reach of the sweeps.
 
 ### Joints that stretch or explode
 
@@ -695,7 +695,7 @@ A chain of many bodies stretches under a heavy load, because the solver cannot h
 
 - More sub-steps make joints stiffer.
 - Keep the masses of joined bodies within about ten to one of each other. Then the solver stays accurate. So a heavy lamp hangs from a few strong links rather than many light ones.
-- A rope made with [`physics2d.newRope`](../lua-api/physics2d.md#physics2dnewropeworld-options) adds a slack distance joint between its two ends, unless `limitLength` is `false`. It holds a load a hundred times heavier than a segment at the length of the rope. The limit holds only while the rope is whole. In the next step after a link is cut, breaks or loses its segment, the limit goes too, and the pieces fall apart.
+- A rope made with [`world:addRope`](../lua-api/physics2d.md#worldaddropeoptions) adds a slack distance joint between its two ends, unless `limitLength` is `false`. It holds a load a hundred times heavier than a segment at the length of the rope. The limit holds only while the rope is whole. In the next step after a link is cut, breaks or loses its segment, the limit goes too, and the pieces fall apart.
 - Each joint holds itself together with its `constraintSpring`, 60 hertz with a damping of 2 by default. Lower values make a joint soft on purpose, like rubber.
 - A joint that should give way under a load breaks at `breakForce` or `breakTorque`, instead of tearing its bodies apart. The event `jointBreak` of the world reports it, as [breaking joints](../lua-api/physics2d.md#breaking-joints) shows.
 
@@ -705,8 +705,8 @@ Joints explode when they fight each other or fight the contacts. Two joints that
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({subSteps = 8})
-local anvil = world:addBody({x = 0, y = 400, shape = physics2d.newCircle(24), density = 40})
-local chain = physics2d.newRope(world, {from = {0, 0}, to = {0, 380}, segments = 20, pinStart = true, endBody = anvil, limitLength = true})
+local anvil = world:addBody({position = {0, 400}, shape = physics2d.newCircle(24), density = 40})
+local chain = world:addRope({start = {0, 0}, ['end'] = {0, 380}, segments = 20, pinStart = true, endBody = anvil, limitLength = true})
 ```
 
 ### Stacks that jitter and bodies that fly apart
@@ -740,30 +740,30 @@ Bodies that should stay quiet, such as debris, particles and decorations, turn o
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({restitutionThreshold = 96, hitThreshold = 300})
-local pebble = world:addBody({x = 0, y = 0, shape = physics2d.newCircle(4), contactEvents = false, hitEvents = false})
+local pebble = world:addBody({position = {0, 0}, shape = physics2d.newCircle(4), contactEvents = false, hitEvents = false})
 ```
 
 ### Dragging bodies with a mouse or a finger
 
 A target joint pulls one body toward the pointer with a force sized for that one body. So a heavy chain or a ragdoll held by one hand barely moves, while a pebble flies off.
 
-The helper [`physics2d.newGrabber`](../lua-api/physics2d.md#physics2dnewgrabberworld-options) solves this. It takes the dynamic body nearest to the pointer within its `pickRadius`, and holds it by the point it took. It pulls with a soft spring whose force is `strength` times the weight of the held body and of everything joined to it. So one hand of a ragdoll drags the whole figure, and a chain follows as well as a coin. A finger covers more than one point, so a pick radius the size of a fingertip finds thin and small bodies near the touch.
+The helper [`world:addGrabber`](../lua-api/physics2d.md#worldaddgrabberoptions) solves this. It takes the dynamic body nearest to the pointer within its `pickRadius`, and holds it by the point it took. It pulls with a soft spring whose force is `strength` times the weight of the held body and of everything joined to it. So one hand of a ragdoll drags the whole figure, and a chain follows as well as a coin. A finger covers more than one point, so a pick radius the size of a fingertip finds thin and small bodies near the touch.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 local input = require('haylen.input')
 
 local world = physics2d.newWorld()
-local hand = physics2d.newGrabber(world, {pickRadius = 24, strength = 30})
+local hand = world:addGrabber({pickRadius = 24, strength = 30})
 
 -- Called every frame with the pointer in world units.
 local function drag(x, y)
     if input.mousePressed() then
-        hand:grab(x, y)
+        hand:grab({x, y})
     elseif input.mouseReleased() then
         hand:release()
     end
-    hand:moveTo(x, y)
+    hand:moveTo({x, y})
 end
 ```
 
@@ -771,7 +771,7 @@ end
 
 A limp ragdoll folds into the corners of stairs and around the edges of steps. Its limbs catch on geometry while the rest of the figure is dragged on.
 
-A ragdoll made with [`physics2d.newRagdoll`](../lua-api/physics2d.md#physics2dnewragdollworld-options) resists bending with `stiffness`. Each joint gets a motor sized from the weight of the limb below it, so the same stiffness holds a small and a large figure alike, at any scale. Its capsule shapes slide over edges where boxes would catch. The angle limits of real joints keep its poses natural.
+A ragdoll made with [`world:addRagdoll`](../lua-api/physics2d.md#worldaddragdolloptions) resists bending with `stiffness`. Each joint gets a motor sized from the weight of the limb below it, so the same stiffness holds a small and a large figure alike, at any scale. Its capsule shapes slide over edges where boxes would catch. The angle limits of real joints keep its poses natural.
 
 Figures that should collide with each other take a negative `group` each, because parts that share a negative group never collide. A grabber drags a figure by one hand over a step instead of tearing that hand off.
 
@@ -779,15 +779,15 @@ Figures that should collide with each other take a negative `group` each, becaus
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local first = physics2d.newRagdoll(world, {x = 0, y = 0, stiffness = 0.3, group = -1})
-local second = physics2d.newRagdoll(world, {x = 200, y = 0, stiffness = 0.3, group = -2})
+local first = world:addRagdoll({position = {0, 0}, stiffness = 0.3, group = -1})
+local second = world:addRagdoll({position = {200, 0}, stiffness = 0.3, group = -2})
 ```
 
 ### Vehicles that flip
 
 A car built from a box and two motorized wheels flips easily. Its center of mass sits in the middle of the box, high above the axles. A motor with a large fixed torque spins the wheels up at once, which lifts the nose.
 
-The vehicle of [`physics2d.newVehicle`](../lua-api/physics2d.md#physics2dnewvehicleworld-options) avoids this:
+The vehicle of [`world:addVehicle`](../lua-api/physics2d.md#worldaddvehicleoptions) avoids this:
 
 - It puts the center of mass at the height of the axles.
 - It sizes the torque of its motors from its mass and the `acceleration` it should have. So the throttle speeds it up evenly, up to `topSpeed`.
@@ -796,15 +796,15 @@ The vehicle of [`physics2d.newVehicle`](../lua-api/physics2d.md#physics2dnewvehi
 - In the air, the throttle turns the chassis with `airControl`, so a player can land on the wheels.
 - The `brake` holds the wheels with the deceleration of `brakeAcceleration`.
 
-A car seen from above is [`physics2d.newTopDownVehicle`](../lua-api/physics2d.md#physics2dnewtopdownvehicleworld-options), in a world without gravity. Its tires grip sideways up to `grip`, so it drifts when a turn asks for more. The handbrake keeps only `handbrakeGrip` of the rear grip. The steering lock shrinks as the speed grows.
+A car seen from above is [`world:addTopDownVehicle`](../lua-api/physics2d.md#worldaddtopdownvehicleoptions), in a world without gravity. Its tires grip sideways up to `grip`, so it drifts when a turn asks for more. The hand brake keeps only `handBrakeGrip` of the rear grip. The steering lock shrinks as the speed grows.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local buggy = physics2d.newVehicle(world, {x = 0, y = 200, drive = 'all', acceleration = 700, topSpeed = 1100, antiRoll = 0.6, airControl = 5})
+local buggy = world:addVehicle({position = {0, 200}, drive = 'all', acceleration = 700, topSpeed = 1100, antiRoll = 0.6, airControl = 5})
 local space = physics2d.newWorld({gravity = {0, 0}})
-local racer = physics2d.newTopDownVehicle(space, {grip = 1600, handbrakeGrip = 0.2, drive = 'rear'})
+local racer = space:addTopDownVehicle({grip = 1600, handBrakeGrip = 0.2, drive = 'rear'})
 ```
 
 ### Tall bodies that tip over
@@ -815,7 +815,7 @@ A body's center of mass is where its shape puts it, usually in its middle. A tal
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local buoy = world:addBody({x = 0, y = 0, shape = physics2d.newBox({30, 120})})
+local buoy = world:addBody({position = {0, 0}, shape = physics2d.newBox({30, 120})})
 -- Low in the body, 50 units below its middle, so it stands back up.
 buoy.centerOfMass = {0, 50}
 ```
@@ -828,8 +828,8 @@ A piston, a sliding door or a bead on a wire moves along one line, and a turnsti
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local elevator = world:addBody({x = 0, y = 0, locks = {x = true, rotation = true}, shape = physics2d.newBox({120, 16})})
-local hero = world:addBody({x = 200, y = 0, locks = {rotation = true}, shape = physics2d.newCapsule({0, -20}, {0, 20}, 12)})
+local elevator = world:addBody({position = {0, 0}, locks = {x = true, rotation = true}, shape = physics2d.newBox({120, 16})})
+local hero = world:addBody({position = {200, 0}, locks = {rotation = true}, shape = physics2d.newCapsule({0, -20}, {0, 20}, 12)})
 elevator.locks = {x = true, y = true, rotation = true} -- The elevator stops where it is.
 ```
 
@@ -843,18 +843,18 @@ A contact takes the larger `rollingResistance` of its two bodies. So grass that 
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local lawn = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({2000, 40}), rollingResistance = 0.2})
+local lawn = world:addBody({type = 'static', position = {0, 300}, shape = physics2d.newBox({2000, 40}), rollingResistance = 0.2})
 ```
 
 ### Wind, magnets, planets and water
 
-A force applied from Lua to every body in an area costs one call per body per step. A force field of [`physics2d.newForceField`](../lua-api/physics2d.md#physics2dnewforcefieldworld-options) does the same work in C++, before every step:
+A force applied from Lua to every body in an area costs one call per body per step. A force field of [`world:addForceField`](../lua-api/physics2d.md#worldaddforcefieldoptions) does the same work in C++, before every step:
 
 - A `'radial'` field pulls toward its center, or pushes away with a negative strength. Use it for magnets, attractors and planets.
 - A `'directional'` field pushes one way. Use it for wind and jets.
 - A `'vortex'` field swirls.
 - A `'buoyancy'` field is water. It floats each shape by the area it has under the surface. So bodies lighter than the water float with the right share under it, and heavier ones sink.
-- A `'wind'` field is air. It pushes each shape by the size it shows the wind and by how fast the air passes it, so a light board flies away while an iron ball of the same size barely moves, and a body that already moves with the wind feels little of it. Its `lift` turns part of the push across the wind, so tilted plates and leaves sail and flags flutter. A shape that is very light for the area it shows the wind shakes, as the [reference](../lua-api/physics2d.md#physics2dnewforcefieldworld-options) explains.
+- A `'wind'` field is air. It pushes each shape by the size it shows the wind and by how fast the air passes it, so a light board flies away while an iron ball of the same size barely moves, and a body that already moves with the wind feels little of it. Its `lift` turns part of the push across the wind, so tilted plates and leaves sail and flags flutter. A shape that is very light for the area it shows the wind shakes, as the [reference](../lua-api/physics2d.md#worldaddforcefieldoptions) explains.
 
 The strength is an acceleration, the same for every body, unless `acceleration` is `false`, which pushes light bodies further. A field can fade with distance, with a `'linear'` falloff or an `'inverseSquare'` one, which works like gravity. Drags slow bodies toward a `flow`, for currents and air resistance. A field never wakes the bodies it pushes, so floating bodies fall asleep.
 
@@ -862,9 +862,9 @@ The strength is an acceleration, the same for every body, unless `acceleration` 
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local pool = physics2d.newForceField(world, {kind = 'buoyancy', x = 0, y = 300, width = 800, height = 200, density = 1.2, linearDrag = 1})
-local fan = physics2d.newForceField(world, {kind = 'directional', x = -600, y = 0, width = 300, height = 600, strength = 900, direction = {1, 0}})
-local breeze = physics2d.newForceField(world, {kind = 'wind', x = 600, y = 0, width = 800, height = 600, strength = 400, direction = {1, 0}, lift = 0.5})
+local pool = world:addForceField({kind = 'buoyancy', position = {0, 300}, size = {800, 200}, density = 1.2, linearDrag = 1})
+local fan = world:addForceField({kind = 'directional', position = {-600, 0}, size = {300, 600}, strength = 900, direction = {1, 0}})
+local breeze = world:addForceField({kind = 'wind', position = {600, 0}, size = {800, 600}, strength = 400, direction = {1, 0}, lift = 0.5})
 ```
 
 ### Aiming throws
@@ -898,7 +898,7 @@ print(#picked)
 
 ### Liquids
 
-A liquid made of circle bodies costs a body and its contacts per drop, and its drops never hold together. A fluid of [`physics2d.newFluid`](../lua-api/physics2d.md#physics2dnewfluidworld-options) keeps its particles outside Box2D, in flat arrays that a spatial hash sorts every step. It spreads its passes over the job system.
+A liquid made of circle bodies costs a body and its contacts per drop, and its drops never hold together. A fluid of [`world:addFluid`](../lua-api/physics2d.md#worldaddfluidoptions) keeps its particles outside Box2D, in flat arrays that a spatial hash sorts every step. It spreads its passes over the job system.
 
 How a fluid behaves:
 
@@ -916,7 +916,7 @@ local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
 local tank = world:addBody({type = 'static', shape = physics2d.newChain({{-300, -400}, {-300, 200}, {300, 200}, {300, -400}})})
-local water = physics2d.newFluid(world, {maxParticles = 3000})
+local water = world:addFluid({maxParticles = 3000})
 water:fill({-280, -200, 560, 200})
 ```
 

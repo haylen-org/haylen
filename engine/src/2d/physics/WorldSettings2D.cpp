@@ -25,7 +25,7 @@ void WorldSettings2D::readSection(const core::JsonReader& section) {
     contactHertz = readNotNegative(section, "contactHertz", contactHertz);
     contactDampingRatio = readNotNegative(section, "contactDampingRatio", contactDampingRatio);
     contactPushSpeed = readNotNegative(section, "contactPushSpeed", contactPushSpeed);
-    maxSpeed = readNotNegative(section, "maxSpeed", maxSpeed);
+    maxLinearSpeed = readNotNegative(section, "maxLinearSpeed", maxLinearSpeed);
     restitutionThreshold = readNotNegative(section, "restitutionThreshold", restitutionThreshold);
     hitThreshold = readNotNegative(section, "hitThreshold", hitThreshold);
 }

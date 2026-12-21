@@ -494,9 +494,9 @@ print(map:layer('shadow').visible) -- false
 
 ### Ray casts and outlines
 
-#### map:raycastTiles(layer, x1, y1, x2, y2, solid)
+#### map:raycastTiles(layer, from, to, solid)
 
-Casts a ray from `x1, y1` to `x2, y2`, in the world coordinates of the map, over the cells of the tile layer named `layer`, without a physics world. It returns the hit on the first solid cell, or `nil`. The hit is a table like those of [`haylen.math`](math.md#ray-casts), with the extra fields `column`, `row` and `gid`. Its normal points out of the side of the cell that the ray entered.
+Casts a ray from the point `from` to the point `to`, in the world coordinates of the map, over the cells of the tile layer named `layer`, without a physics world. It returns the hit on the first solid cell, or `nil`. The hit is a table like those of [`haylen.math`](math.md#ray-casts), with the extra fields `column`, `row` and `gid`. Its normal points out of the side of the cell that the ray entered.
 
 Every tile is solid, unless the optional function `solid` receives the gid of each tile along the ray and returns `false` for the tiles the ray passes through. The ray only travels over the cells the layer holds, so a far end costs no more than a walk across the layer. The function `solid` runs once the ray has gathered the tiles it crosses, so it may change the map. Positions include the offsets of the layer and its groups.
 
@@ -508,26 +508,26 @@ local tiled = require('haylen.tiled')
 
 local map = tiled.newMap(assets.load('maps/island.tmj'))
 local water = 1
-local hit = map:raycastTiles('ground', 100, 100, 900, 100, function(gid)
+local hit = map:raycastTiles('ground', {100, 100}, {900, 100}, function(gid)
     return tiled.tileId(gid) ~= water
 end)
 if hit then
-    print(hit.column, hit.row, hit.gid, hit.x, hit.normalX)
+    print(hit.column, hit.row, hit.gid, hit.point.x, hit.normal.x)
 end
 ```
 
-#### map:raycastObjects(layer, x1, y1, x2, y2)
+#### map:raycastObjects(layer, from, to)
 
-Casts a ray from `x1, y1` to `x2, y2` against the objects of the object layer named `layer`, or of every object layer when `layer` is `nil`. It returns the closest hit, or `nil`. The hit is a table like those of [`haylen.math`](math.md#ray-casts), with the extra fields `id`, `name` and `type` of the object. Rectangles, ellipses, capsules, polygons and tile objects, where their image draws, are solid. Polylines are hit from both sides. Points and text are never hit. An unknown layer raises `The map has no object layer named "<name>".`.
+Casts a ray from the point `from` to the point `to` against the objects of the object layer named `layer`, or of every object layer when `layer` is `nil`. It returns the closest hit, or `nil`. The hit is a table like those of [`haylen.math`](math.md#ray-casts), with the extra fields `id`, `name` and `type` of the object. Rectangles, ellipses, capsules, polygons and tile objects, where their image draws, are solid. Polylines are hit from both sides. Points and text are never hit. An unknown layer raises `The map has no object layer named "<name>".`.
 
 ```lua
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
 local map = tiled.newMap(assets.load('maps/island.tmj'))
-local hit = map:raycastObjects(nil, 0, 200, 2000, 200)
+local hit = map:raycastObjects(nil, {0, 200}, {2000, 200})
 if hit then
-    print('The arrow hits ' .. hit.name .. ' of class ' .. hit.type .. ' at ' .. hit.x .. '.')
+    print('The arrow hits ' .. hit.name .. ' of class ' .. hit.type .. ' at ' .. hit.point.x .. '.')
 end
 ```
 
@@ -831,7 +831,7 @@ A `Map2D`, named `haylen.Map2D` in messages, is a map that the app reads and edi
 | --- | --- |
 | [Cells and tiles](#cells-and-tiles) | [`map:tile`](#maptilelayer-column-row), [`map:setTile`](#mapsettilelayer-column-row-gid), [`map:cellToWorld`](#mapcelltoworldcolumn-row), [`map:worldToCell`](#mapworldtocellx-y), [`map:objectToWorld`](#mapobjecttoworldx-y), [`map:tileInfo`](#maptileinfogid) and [`map:tilesets`](#maptilesets) |
 | [Layers and objects](#layers-and-objects) | [`map:layer`](#maplayername), [`map:layers`](#maplayers), [`map:objects`](#mapobjectslayer), [`map:spawn`](#mapspawnfactories-layer) and [`map:setLayerVisible`](#mapsetlayervisiblename-visible) |
-| [Ray casts and outlines](#ray-casts-and-outlines) | [`map:raycastTiles`](#mapraycasttileslayer-x1-y1-x2-y2-solid), [`map:raycastObjects`](#mapraycastobjectslayer-x1-y1-x2-y2) and [`map:objectOutlines`](#mapobjectoutlineslayer) |
+| [Ray casts and outlines](#ray-casts-and-outlines) | [`map:raycastTiles`](#mapraycasttileslayer-from-to-solid), [`map:raycastObjects`](#mapraycastobjectslayer-from-to) and [`map:objectOutlines`](#mapobjectoutlineslayer) |
 | [Revisions](#revisions) | [`map.revision`](#map2d-properties) and [`map:changesSince`](#mapchangessincerevision) |
 | [Building maps at run time](#building-maps-at-run-time) | [`map:addTileset`](#mapaddtilesetoptions), [`map:addLayer`](#mapaddlayeroptions), [`map:removeLayer`](#mapremovelayername), [`map:fill`](#mapfilllayer-grid-firstgid-column-row), [`map:setChunk`](#mapsetchunklayer-column-row-grid-firstgid), [`map:removeChunk`](#mapremovechunklayer-column-row), [`map:paintTerrain`](#mappaintterrainlayer-wangset-column-row-color) and [`map:toJson`](#maptojsonpath) |
 | [Automapping](#automapping) | [`map:automap`](#mapautomaprules-options) |

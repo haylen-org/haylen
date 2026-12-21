@@ -36,7 +36,7 @@ class WorldBinding final {
 
     static void install(lua_State* L);
 
-    // Reads `{type, x, y, rotation, vx, vy, angularVelocity, linearDamping, angularDamping, gravityScale, locks, bullet, continuousThreshold, fastRotation, sleepEnabled, sleepThreshold}`, where `nil` gives the defaults.
+    // Reads `{type, position, rotation, linearVelocity, angularVelocity, linearDamping, angularDamping, gravityScale, locks, bullet, continuousThreshold, fastRotation, sleepEnabled, sleepVelocity}`, where `nil` gives the defaults.
     [[nodiscard]] static haylen::physics2d::Body2D::Options readBodyOptions(lua_State* L, int index);
 
     // Gives the world object at `index` a new state table, without listeners, step hooks or data of its bodies.
@@ -46,7 +46,7 @@ class WorldBinding final {
     [[nodiscard]] static haylen::physics2d::World2D& check(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 21> kBodyFields{"type", "shape", "sensor", "contactEvents", "hitEvents", "sensorEvents", "x", "y", "rotation", "vx", "vy", "angularVelocity", "linearDamping", "angularDamping", "gravityScale", "locks", "bullet", "continuousThreshold", "fastRotation", "sleepEnabled", "sleepThreshold"};
+    static constexpr std::array<std::string_view, 19> kBodyFields{"type", "shape", "sensor", "contactEvents", "hitEvents", "sensorEvents", "position", "rotation", "linearVelocity", "angularVelocity", "linearDamping", "angularDamping", "gravityScale", "locks", "bullet", "continuousThreshold", "fastRotation", "sleepEnabled", "sleepVelocity"};
     static void pushBodyOrNil(lua_State* L, int worldIndex, const haylen::physics2d::Body2D& body);
     [[nodiscard]] static lua::ObjectEvents& getEvents(lua_State* L, int worldIndex);
     static void releaseDestroyedData(lua_State* L, int worldIndex);
@@ -95,7 +95,7 @@ class WorldBinding final {
     static int setGravity(lua_State* L);
     static int getBackend(lua_State* L);
     static int getBodyCount(lua_State* L);
-    static int getAwakeBodyCount(lua_State* L);
+    static int getActiveBodyCount(lua_State* L);
     static int getPixelsPerMeter(lua_State* L);
     static int getThreads(lua_State* L);
     static int isInterpolating(lua_State* L);
@@ -105,8 +105,8 @@ class WorldBinding final {
     static int setContinuous(lua_State* L);
     static int isSleepEnabled(lua_State* L);
     static int setSleepEnabled(lua_State* L);
-    static int getMaxSpeed(lua_State* L);
-    static int setMaxSpeed(lua_State* L);
+    static int getMaxLinearSpeed(lua_State* L);
+    static int setMaxLinearSpeed(lua_State* L);
     static int getContactHertz(lua_State* L);
     static int setContactHertz(lua_State* L);
     static int getContactDampingRatio(lua_State* L);

@@ -74,7 +74,7 @@ function Raycasts:build()
     self.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
     self.bodies = {}
     local function add(kind, x, y, shape, category, material, name)
-        local body = self.world:addBody({type = kind, shape = shape, category = category, x = x, y = y})
+        local body = self.world:addBody({type = kind, shape = shape, category = category, position = {x, y}})
         Look.dress(body, material)
         body.data.name = name
         self.bodies[#self.bodies + 1] = body

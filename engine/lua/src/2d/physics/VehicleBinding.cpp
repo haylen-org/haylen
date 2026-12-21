@@ -51,15 +51,14 @@ haylen::physics2d::TopDownVehicle2D& VehicleBinding::checkTopDown(lua_State* L) 
     return vehicle;
 }
 
-// Builds a car with `newVehicle(world, {x, y, chassisWidth, chassisHeight, wheelRadius, rearWheel, frontWheel, acceleration, topSpeed, brakeAcceleration, centerOfMass, airControl, antiRoll, drive, ...})`. Its user value is the world object.
-int VehicleBinding::newVehicle(lua_State* L) {
+// Builds a car with `world:addVehicle({position, chassisWidth, chassisHeight, wheelRadius, rearWheel, frontWheel, acceleration, topSpeed, brakeAcceleration, centerOfMass, airControl, antiRoll, drive, ...})`. Its user value is the world object.
+int VehicleBinding::addVehicle(lua_State* L) {
     const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::Vehicle2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kVehicleFields});
-        fields.read("x", options.position.x);
-        fields.read("y", options.position.y);
+        fields.read("position", options.position);
         fields.read("chassisWidth", options.chassisSize.x);
         fields.read("chassisHeight", options.chassisSize.y);
         fields.read("wheelRadius", options.wheelRadius);
@@ -68,7 +67,7 @@ int VehicleBinding::newVehicle(lua_State* L) {
         fields.read("density", options.density);
         fields.read("wheelDensity", options.wheelDensity);
         fields.read("wheelFriction", options.wheelFriction);
-        fields.read("suspensionHertz", options.suspensionHertz);
+        fields.read("suspensionFrequency", options.suspensionFrequency);
         fields.read("suspensionDamping", options.suspensionDamping);
         fields.read("suspensionTravel", options.suspensionTravel);
         fields.read("acceleration", options.acceleration);
@@ -88,8 +87,8 @@ int VehicleBinding::newVehicle(lua_State* L) {
     return 1;
 }
 
-int VehicleBinding::vehicleChassis(lua_State* L) {
-    const haylen::physics2d::Body2D body = checkVehicle(L).getChassis();
+int VehicleBinding::vehicleBody(lua_State* L) {
+    const haylen::physics2d::Body2D body = checkVehicle(L).getBody();
     lua_getiuservalue(L, 1, 1);
     Physics2DBinding::push(L, -1, body);
     return 1;
@@ -116,13 +115,13 @@ int VehicleBinding::vehicleJoints(lua_State* L) {
     return 1;
 }
 
-int VehicleBinding::vehicleGetThrottle(lua_State* L) {
-    lua::Stack::push(L, checkVehicle(L).getThrottle());
+int VehicleBinding::vehicleGetForward(lua_State* L) {
+    lua::Stack::push(L, checkVehicle(L).getForward());
     return 1;
 }
 
-int VehicleBinding::vehicleSetThrottle(lua_State* L) {
-    checkVehicle(L).setThrottle(lua::Stack::read<float>(L, 3));
+int VehicleBinding::vehicleSetForward(lua_State* L) {
+    checkVehicle(L).setForward(lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -136,8 +135,8 @@ int VehicleBinding::vehicleSetBrake(lua_State* L) {
     return 0;
 }
 
-int VehicleBinding::vehicleGrounded(lua_State* L) {
-    lua::Stack::push(L, checkVehicle(L).isGrounded());
+int VehicleBinding::vehicleOnGround(lua_State* L) {
+    lua::Stack::push(L, checkVehicle(L).isOnGround());
     return 1;
 }
 
@@ -161,15 +160,14 @@ int VehicleBinding::vehicleValid(lua_State* L) {
     return 1;
 }
 
-// Builds a car seen from above with `newTopDownVehicle(world, {x, y, rotation, length, width, acceleration, topSpeed, grip, steeringLock, drive, ...})`. Its user value is the world object.
-int VehicleBinding::newTopDownVehicle(lua_State* L) {
+// Builds a car seen from above with `world:addTopDownVehicle({position, rotation, length, width, acceleration, topSpeed, grip, maxSteerAngle, drive, ...})`. Its user value is the world object.
+int VehicleBinding::addTopDownVehicle(lua_State* L) {
     const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::TopDownVehicle2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kTopDownFields});
-        fields.read("x", options.position.x);
-        fields.read("y", options.position.y);
+        fields.read("position", options.position);
         fields.read("rotation", options.rotation);
         fields.read("length", options.size.x);
         fields.read("width", options.size.y);
@@ -184,8 +182,8 @@ int VehicleBinding::newTopDownVehicle(lua_State* L) {
         fields.read("reverseSpeed", options.reverseSpeed);
         fields.read("brakeAcceleration", options.brakeAcceleration);
         fields.read("grip", options.grip);
-        fields.read("handbrakeGrip", options.handbrakeGrip);
-        fields.read("steeringLock", options.steeringLock);
+        fields.read("handBrakeGrip", options.handBrakeGrip);
+        fields.read("maxSteerAngle", options.maxSteerAngle);
         fields.read("steeringSpeed", options.steeringSpeed);
         fields.read("highSpeedLock", options.highSpeedLock);
         fields.read("rollingDrag", options.rollingDrag);
@@ -208,23 +206,23 @@ int VehicleBinding::topDownBody(lua_State* L) {
     return 1;
 }
 
-int VehicleBinding::topDownGetThrottle(lua_State* L) {
-    lua::Stack::push(L, checkTopDown(L).getThrottle());
+int VehicleBinding::topDownGetForward(lua_State* L) {
+    lua::Stack::push(L, checkTopDown(L).getForward());
     return 1;
 }
 
-int VehicleBinding::topDownSetThrottle(lua_State* L) {
-    checkTopDown(L).setThrottle(lua::Stack::read<float>(L, 3));
+int VehicleBinding::topDownSetForward(lua_State* L) {
+    checkTopDown(L).setForward(lua::Stack::read<float>(L, 3));
     return 0;
 }
 
-int VehicleBinding::topDownGetSteering(lua_State* L) {
-    lua::Stack::push(L, checkTopDown(L).getSteering());
+int VehicleBinding::topDownGetRight(lua_State* L) {
+    lua::Stack::push(L, checkTopDown(L).getRight());
     return 1;
 }
 
-int VehicleBinding::topDownSetSteering(lua_State* L) {
-    checkTopDown(L).setSteering(lua::Stack::read<float>(L, 3));
+int VehicleBinding::topDownSetRight(lua_State* L) {
+    checkTopDown(L).setRight(lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -238,13 +236,13 @@ int VehicleBinding::topDownSetBrake(lua_State* L) {
     return 0;
 }
 
-int VehicleBinding::topDownGetHandbrake(lua_State* L) {
-    lua::Stack::push(L, checkTopDown(L).isHandbrake());
+int VehicleBinding::topDownGetHandBrake(lua_State* L) {
+    lua::Stack::push(L, checkTopDown(L).isHandBrake());
     return 1;
 }
 
-int VehicleBinding::topDownSetHandbrake(lua_State* L) {
-    checkTopDown(L).setHandbrake(lua::Stack::read<bool>(L, 3));
+int VehicleBinding::topDownSetHandBrake(lua_State* L) {
+    checkTopDown(L).setHandBrake(lua::Stack::read<bool>(L, 3));
     return 0;
 }
 
@@ -279,17 +277,8 @@ int VehicleBinding::topDownValid(lua_State* L) {
 }
 
 void VehicleBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L).function("joints", &lua::Binding::native<&vehicleJoints>).function("destroy", &lua::Binding::native<&vehicleDestroy>).property("chassis", &lua::Binding::native<&vehicleChassis>).property("rearWheel", &lua::Binding::native<&vehicleRearWheel>).property("frontWheel", &lua::Binding::native<&vehicleFrontWheel>).property("throttle", &lua::Binding::native<&vehicleGetThrottle>, &lua::Binding::native<&vehicleSetThrottle>).property("brake", &lua::Binding::native<&vehicleGetBrake>, &lua::Binding::native<&vehicleSetBrake>).property("grounded", &lua::Binding::native<&vehicleGrounded>).property("speed", &lua::Binding::native<&vehicleSpeed>).property("drive", &lua::Binding::native<&vehicleDrive>).property("valid", &lua::Binding::native<&vehicleValid>).install();
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::TopDownVehicle2D>>(L).function("destroy", &lua::Binding::native<&topDownDestroy>).property("body", &lua::Binding::native<&topDownBody>).property("throttle", &lua::Binding::native<&topDownGetThrottle>, &lua::Binding::native<&topDownSetThrottle>).property("steering", &lua::Binding::native<&topDownGetSteering>, &lua::Binding::native<&topDownSetSteering>).property("brake", &lua::Binding::native<&topDownGetBrake>, &lua::Binding::native<&topDownSetBrake>).property("handbrake", &lua::Binding::native<&topDownGetHandbrake>, &lua::Binding::native<&topDownSetHandbrake>).property("steeringAngle", &lua::Binding::native<&topDownSteeringAngle>).property("speed", &lua::Binding::native<&topDownSpeed>).property("slip", &lua::Binding::native<&topDownSlip>).property("drifting", &lua::Binding::native<&topDownDrifting>).property("valid", &lua::Binding::native<&topDownValid>).install();
-}
-
-void VehicleBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newVehicle", &lua::Binding::native<&newVehicle>},
-        {"newTopDownVehicle", &lua::Binding::native<&newTopDownVehicle>},
-        {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L).function("joints", &lua::Binding::native<&vehicleJoints>).function("destroy", &lua::Binding::native<&vehicleDestroy>).property("body", &lua::Binding::native<&vehicleBody>).property("rearWheel", &lua::Binding::native<&vehicleRearWheel>).property("frontWheel", &lua::Binding::native<&vehicleFrontWheel>).property("forward", &lua::Binding::native<&vehicleGetForward>, &lua::Binding::native<&vehicleSetForward>).property("brake", &lua::Binding::native<&vehicleGetBrake>, &lua::Binding::native<&vehicleSetBrake>).property("onGround", &lua::Binding::native<&vehicleOnGround>).property("speed", &lua::Binding::native<&vehicleSpeed>).property("drive", &lua::Binding::native<&vehicleDrive>).property("valid", &lua::Binding::native<&vehicleValid>).install();
+    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::TopDownVehicle2D>>(L).function("destroy", &lua::Binding::native<&topDownDestroy>).property("body", &lua::Binding::native<&topDownBody>).property("forward", &lua::Binding::native<&topDownGetForward>, &lua::Binding::native<&topDownSetForward>).property("right", &lua::Binding::native<&topDownGetRight>, &lua::Binding::native<&topDownSetRight>).property("brake", &lua::Binding::native<&topDownGetBrake>, &lua::Binding::native<&topDownSetBrake>).property("handBrake", &lua::Binding::native<&topDownGetHandBrake>, &lua::Binding::native<&topDownSetHandBrake>).property("steeringAngle", &lua::Binding::native<&topDownSteeringAngle>).property("speed", &lua::Binding::native<&topDownSpeed>).property("slip", &lua::Binding::native<&topDownSlip>).property("drifting", &lua::Binding::native<&topDownDrifting>).property("valid", &lua::Binding::native<&topDownValid>).install();
 }
 
 } // namespace haylen::lua::physics2d

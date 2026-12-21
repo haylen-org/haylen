@@ -13,10 +13,10 @@ local outlines = require('categories.tiled.outlines')
 local Raycasts = haylen.class('Raycasts', MapTest)
 
 Raycasts.code = [[
-local tileHit = map:raycastTiles('walls', x1, y1, x2, y2, function(gid)
+local tileHit = map:raycastTiles('walls', eye, target, function(gid)
     return map:tileInfo(gid).type ~= 'water'  -- Rays pass over water.
 end)
-local objectHit = map:raycastObjects('obstacles', x1, y1, x2, y2)
+local objectHit = map:raycastObjects('obstacles', eye, target)
 if tileHit then print(tileHit.column, tileHit.row, tileHit.gid, tileHit.distance) end]]
 
 local kFanRays = 48
@@ -46,12 +46,12 @@ end
 
 -- Casts one ray over the tiles and the objects and returns the nearer hit with where it came from.
 function Raycasts:cast(x2, y2)
-    local map, x1, y1 = self.map, self.eye[1], self.eye[2]
-    local tileHit = map:raycastTiles('walls', x1, y1, x2, y2, function(gid)
+    local map, eye, target = self.map, self.eye, {x2, y2}
+    local tileHit = map:raycastTiles('walls', eye, target, function(gid)
         local kind = map:tileInfo(gid).type
         return (kind ~= 'water' or self.waterBlocks) and (kind ~= 'fence' or self.fencesBlock)
     end)
-    local objectHit = map:raycastObjects('obstacles', x1, y1, x2, y2)
+    local objectHit = map:raycastObjects('obstacles', eye, target)
     if tileHit and (objectHit == nil or tileHit.distance <= objectHit.distance) then
         return tileHit, 'tile'
     end
@@ -97,7 +97,7 @@ function Raycasts:drawRay(ray, single)
     local x1, y1 = self.eye[1], self.eye[2]
     local x2, y2 = ray.x2, ray.y2
     if ray.hit then
-        x2, y2 = ray.hit.x, ray.hit.y
+        x2, y2 = ray.hit.point.x, ray.hit.point.y
     end
     local width = single and 4 or 2.5
     graphics2d.drawStroke({x1, y1, x2, y2}, {width = width * 3.5, color = '#40FF8A84', cap = 'round', layer = 6})
@@ -108,7 +108,7 @@ function Raycasts:drawRay(ray, single)
     graphics2d.drawShape({x2 - 9, y2 - 9, 18, 18}, {kind = 'ellipse', color = '#80FF8A84', softness = 8, layer = 7})
     graphics2d.drawShape({x2 - 4, y2 - 4, 8, 8}, {kind = 'ellipse', color = '#FFFFFFFF', layer = 8})
     if single then
-        local nx, ny = ray.hit.normalX, ray.hit.normalY
+        local nx, ny = ray.hit.normal.x, ray.hit.normal.y
         local tipX, tipY = x2 + nx * 34, y2 + ny * 34
         graphics2d.drawStroke({x2, y2, tipX - nx * 8, tipY - ny * 8}, {width = 4, color = '#FF8FE3FF', cap = 'round', layer = 8})
         graphics2d.drawPolygon({{tipX, tipY}, {tipX - nx * 12 - ny * 7, tipY - ny * 12 + nx * 7}, {tipX - nx * 12 + ny * 7, tipY - ny * 12 - nx * 7}}, '#FF8FE3FF', {layer = 8})

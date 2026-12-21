@@ -23,7 +23,7 @@ namespace haylen::physics2d {
 class Fluid2D::Collider final {
   public:
     // A particle moves at most its top speed over the step and less than a smoothing radius by the density passes, so shapes reach that far beyond their bounds, which finds the shapes a particle crossed within the step.
-    Collider(const Fluid2D& owner, std::span<const math::Vec2> points, float deltaSeconds) : fluid(owner), simulation(owner.world.changeSimulation()), scale(owner.world.getPixelsPerMeter()), travel(owner.options.radius + owner.options.smoothingRadius + owner.options.maxSpeed * deltaSeconds), stepSeconds(deltaSeconds) {
+    Collider(const Fluid2D& owner, std::span<const math::Vec2> points, float deltaSeconds) : fluid(owner), simulation(owner.world.changeSimulation()), scale(owner.world.getPixelsPerMeter()), travel(owner.options.radius + owner.options.smoothingRadius + owner.options.maxLinearSpeed * deltaSeconds), stepSeconds(deltaSeconds) {
         math::Vec2 low{std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
         math::Vec2 high = -low;
         for (const math::Vec2 point : points) {
@@ -556,7 +556,7 @@ class Fluid2D::Collider final {
 
 Fluid2D::Fluid2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
     const bool materials = options.density >= 0.0F && options.friction >= 0.0F && options.restitution >= 0.0F && std::isfinite(options.gravityScale);
-    const bool motion = options.viscosity >= 0.0F && options.viscosity <= 1.0F && options.iterations >= 1 && options.iterations <= kMaxIterations && options.maxSpeed >= 0.0F;
+    const bool motion = options.viscosity >= 0.0F && options.viscosity <= 1.0F && options.iterations >= 1 && options.iterations <= kMaxIterations && options.maxLinearSpeed >= 0.0F;
     if (options.radius <= 0.0F || options.smoothingRadius <= options.radius || !materials || !motion) {
         throw std::invalid_argument("A fluid needs a positive particle radius, a larger smoothing radius, from 1 to " + std::to_string(kMaxIterations) + " iterations, a viscosity from 0 to 1, and a density, friction, restitution and top speed of zero or more.");
     }
@@ -783,7 +783,7 @@ void Fluid2D::smooth(std::size_t begin, std::size_t end) {
         }
 
         const math::Vec2 blended = total > 0.0F ? velocities[index] + change * (options.viscosity / std::max(total, 1.0F)) : velocities[index];
-        scratch[index] = blended.clampedLength(options.maxSpeed);
+        scratch[index] = blended.clampedLength(options.maxLinearSpeed);
     }
 }
 

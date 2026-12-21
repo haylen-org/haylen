@@ -146,7 +146,7 @@ void Physics2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::St
 
 bool Physics2DPlugin::isMoving() const {
     for (const std::weak_ptr<World2D>& known : worlds) {
-        if (const std::shared_ptr<World2D> world = known.lock(); world && !world->isDestroyed() && world->getAwakeBodyCount() > 0) {
+        if (const std::shared_ptr<World2D> world = known.lock(); world && !world->isDestroyed() && world->getActiveBodyCount() > 0) {
             return true;
         }
     }

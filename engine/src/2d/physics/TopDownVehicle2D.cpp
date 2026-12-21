@@ -11,9 +11,9 @@ namespace haylen::physics2d {
 TopDownVehicle2D::TopDownVehicle2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
     const bool sized = options.size.x > 0.0F && options.size.y > 0.0F && options.frontAxle > options.rearAxle;
     const bool driven = options.acceleration > 0.0F && options.reverseAcceleration > 0.0F && options.topSpeed > 0.0F && options.reverseSpeed > 0.0F && options.brakeAcceleration > 0.0F && options.grip > 0.0F;
-    const bool shares = options.handbrakeGrip >= 0.0F && options.handbrakeGrip <= 1.0F && options.highSpeedLock >= 0.0F && options.highSpeedLock <= 1.0F;
-    if (!sized || !driven || !shares || !(options.steeringLock >= 0.0F) || !(options.steeringSpeed > 0.0F) || !(options.rollingDrag >= 0.0F)) {
-        throw std::invalid_argument("A top-down vehicle needs a size, a front axle ahead of the rear one, positive accelerations, speeds, brake, grip and steering speed, a steering lock and rolling drag of zero or more, and a handbrake grip and high speed lock from 0 to 1.");
+    const bool shares = options.handBrakeGrip >= 0.0F && options.handBrakeGrip <= 1.0F && options.highSpeedLock >= 0.0F && options.highSpeedLock <= 1.0F;
+    if (!sized || !driven || !shares || !(options.maxSteerAngle >= 0.0F) || !(options.steeringSpeed > 0.0F) || !(options.rollingDrag >= 0.0F)) {
+        throw std::invalid_argument("A top-down vehicle needs a size, a front axle ahead of the rear one, positive accelerations, speeds, brake, grip and steering speed, a steering lock and rolling drag of zero or more, and a hand brake grip and high speed lock from 0 to 1.");
     }
 
     body = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{.size = options.size}), .material = {.density = options.density, .friction = options.friction, .restitution = options.restitution}, .filter = options.filter, .position = options.position, .rotation = options.rotation, .angularDamping = options.angularDamping, .bullet = options.bullet});
@@ -25,15 +25,15 @@ TopDownVehicle2D::~TopDownVehicle2D() {
     destroy();
 }
 
-void TopDownVehicle2D::setThrottle(float value) {
-    throttle = std::clamp(value, -1.0F, 1.0F);
-    if (throttle != 0.0F && body.isValid()) {
+void TopDownVehicle2D::setForward(float value) {
+    forward = std::clamp(value, -1.0F, 1.0F);
+    if (forward != 0.0F && body.isValid()) {
         body.setAwake(true);
     }
 }
 
-void TopDownVehicle2D::setSteering(float value) {
-    steering = std::clamp(value, -1.0F, 1.0F);
+void TopDownVehicle2D::setRight(float value) {
+    right = std::clamp(value, -1.0F, 1.0F);
 }
 
 void TopDownVehicle2D::setBrake(float value) {
@@ -52,8 +52,8 @@ float TopDownVehicle2D::getSlip() const {
 
 bool TopDownVehicle2D::updateAxle(float distance, float angle, float grip, bool driven, float deltaSeconds) {
     const float rotation = body.getRotation();
-    const math::Vec2 forward = math::Vec2::fromAngle(rotation + angle);
-    const math::Vec2 side = forward.getPerpendicular();
+    const math::Vec2 heading = math::Vec2::fromAngle(rotation + angle);
+    const math::Vec2 side = heading.getPerpendicular();
     const math::Vec2 point = body.getPosition() + math::Vec2::fromAngle(rotation, distance);
     const math::Vec2 velocity = body.getVelocityAt(point);
     const float mass = body.getMass() * 0.5F;
@@ -65,17 +65,17 @@ bool TopDownVehicle2D::updateAxle(float distance, float angle, float grip, bool 
     const bool slid = std::abs(lateral) > hold;
 
     // Each driven axle pushes its share of the whole car.
-    const float speed = math::Vec2::dot(velocity, forward);
+    const float speed = math::Vec2::dot(velocity, heading);
     const float pushed = body.getMass() * (options.drive == Vehicle2D::Drive::All ? 0.5F : 1.0F);
-    if (driven && throttle > 0.0F && speed < options.topSpeed) {
-        body.applyForce(forward * (throttle * options.acceleration * pushed), point);
-    } else if (driven && throttle < 0.0F && speed > -options.reverseSpeed) {
-        body.applyForce(forward * (throttle * options.reverseAcceleration * pushed), point);
+    if (driven && forward > 0.0F && speed < options.topSpeed) {
+        body.applyForce(heading * (forward * options.acceleration * pushed), point);
+    } else if (driven && forward < 0.0F && speed > -options.reverseSpeed) {
+        body.applyForce(heading * (forward * options.reverseAcceleration * pushed), point);
     }
 
     if (brake > 0.0F && speed != 0.0F) {
         const float stop = std::min(brake * options.brakeAcceleration * deltaSeconds, std::abs(speed)) * mass;
-        body.applyImpulse(forward * std::copysign(stop, -speed), point);
+        body.applyImpulse(heading * std::copysign(stop, -speed), point);
     }
 
     return slid;
@@ -89,19 +89,19 @@ void TopDownVehicle2D::update(float deltaSeconds) {
     // The steering lock shrinks with speed, so the car stays drivable when it is fast.
     const float speed = getSpeed();
     const float fast = std::clamp(std::abs(speed) / options.topSpeed, 0.0F, 1.0F);
-    const float target = steering * options.steeringLock * (1.0F + (options.highSpeedLock - 1.0F) * fast);
+    const float target = right * options.maxSteerAngle * (1.0F + (options.highSpeedLock - 1.0F) * fast);
     const float turn = options.steeringSpeed * deltaSeconds;
     steeringAngle += std::clamp(target - steeringAngle, -turn, turn);
 
     const bool frontDriven = options.drive != Vehicle2D::Drive::Rear;
     const bool rearDriven = options.drive != Vehicle2D::Drive::Front;
     const bool frontSlid = updateAxle(options.frontAxle, steeringAngle, options.grip, frontDriven, deltaSeconds);
-    const bool rearSlid = updateAxle(options.rearAxle, 0.0F, options.grip * (handbrake ? options.handbrakeGrip : 1.0F), rearDriven, deltaSeconds);
+    const bool rearSlid = updateAxle(options.rearAxle, 0.0F, options.grip * (handBrake ? options.handBrakeGrip : 1.0F), rearDriven, deltaSeconds);
     drifting = frontSlid || rearSlid;
 
-    const math::Vec2 forward = math::Vec2::fromAngle(body.getRotation());
+    const math::Vec2 heading = math::Vec2::fromAngle(body.getRotation());
     const float drag = std::min(1.0F, options.rollingDrag * deltaSeconds);
-    body.applyImpulse(forward * (-math::Vec2::dot(body.getLinearVelocity(), forward) * body.getMass() * drag));
+    body.applyImpulse(heading * (-math::Vec2::dot(body.getLinearVelocity(), heading) * body.getMass() * drag));
 }
 
 void TopDownVehicle2D::destroy() {

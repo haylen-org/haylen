@@ -100,7 +100,7 @@ class BackendRegistry2DTest : public ::testing::Test {
             [[nodiscard]] WorldStats2D getStats() const override {
                 return {.bodies = static_cast<int>(transforms.size())};
             }
-            [[nodiscard]] std::size_t getAwakeBodyCount() const override {
+            [[nodiscard]] std::size_t getActiveBodyCount() const override {
                 return transforms.size();
             }
             void drawDebug(const debug::DebugDrawClient&) const override {}

@@ -1,4 +1,4 @@
--- A race car seen from above from `physics2d.newTopDownVehicle` on a closed track, driven with the keyboard, a gamepad or touch: the tires hold the car on its line until a turn asks for more grip than they have, the handbrake lets the rear slide into a drift that leaves marks on the asphalt, and the camera follows the car. Cones and barrels slide where the car hits them.
+-- A race car seen from above from `world:addTopDownVehicle` on a closed track, driven with the keyboard, a gamepad or touch: the tires hold the car on its line until a turn asks for more grip than they have, the handbrake lets the rear slide into a drift that leaves marks on the asphalt, and the camera follows the car. Cones and barrels slide where the car hits them.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -13,10 +13,10 @@ local TopDownCar = haylen.class('TopDownCar', PhysicsTest)
 
 TopDownCar.code = [[
 local world = physics2d.newWorld({gravity = {0, 0}})
-local car = physics2d.newTopDownVehicle(world, {length = 96, width = 48, grip = 1400})
-car.throttle = input.value('throttle')
-car.steering = input.value('steer')
-car.handbrake = input.down('handbrake')
+local car = world:addTopDownVehicle({length = 96, width = 48, grip = 1400})
+car.forward = input.value('throttle')
+car.right = input.value('steer')
+car.handBrake = input.down('handbrake')
 world:addBody({type = 'static', shape = physics2d.newChain(outer, {loop = true}), restitution = 0.3})  -- Counterclockwise, it holds the car in.]]
 
 TopDownCar.actions = {
@@ -141,7 +141,7 @@ function TopDownCar:build()
         local radius = {x = (outer.x + inner.x) / 2, y = (outer.y + inner.y) / 2}
         local cone = index % 3 == 0
         local shape = cone and TopDownCar.coneShape or TopDownCar.barrelShape
-        local prop = self.world:addBody({shape = shape, density = cone and 0.5 or 1, x = math.cos(angle) * radius.x, y = math.sin(angle) * radius.y, linearDamping = cone and 3 or 1.5, angularDamping = 3})
+        local prop = self.world:addBody({shape = shape, density = cone and 0.5 or 1, position = {math.cos(angle) * radius.x, math.sin(angle) * radius.y}, linearDamping = cone and 3 or 1.5, angularDamping = 3})
         self.props[#self.props + 1] = {body = prop, cone = cone}
     end
     self.marks = {}
@@ -157,7 +157,7 @@ function TopDownCar:place(start)
         end
         self.car:destroy()
     end
-    self.car = physics2d.newTopDownVehicle(self.world, {x = x, y = y, rotation = rotation, length = TopDownCar.length, width = TopDownCar.width, frontAxle = TopDownCar.axle, rearAxle = -TopDownCar.axle, drive = self.drive, grip = self.grip, topSpeed = 1100, acceleration = 800})
+    self.car = self.world:addTopDownVehicle({position = {x, y}, rotation = rotation, length = TopDownCar.length, width = TopDownCar.width, frontAxle = TopDownCar.axle, rearAxle = -TopDownCar.axle, drive = self.drive, grip = self.grip, topSpeed = 1100, acceleration = 800})
     if start then
         self.rig:snapTo(x, y)
     end
@@ -177,12 +177,12 @@ function TopDownCar:update(dt)
     local throttle = input.value('throttle')
     -- Pressing against the way the car rolls brakes it before it drives the other way.
     if throttle < 0 and car.speed > 30 then
-        car.throttle, car.brake = 0, -throttle
+        car.forward, car.brake = 0, -throttle
     else
-        car.throttle, car.brake = throttle, 0
+        car.forward, car.brake = throttle, 0
     end
-    car.steering = input.value('steer')
-    car.handbrake = input.down('handbrake')
+    car.right = input.value('steer')
+    car.handBrake = input.down('handbrake')
 
     local body = car.body
     self.rig:update(body.x + body.linearVelocity.x * 0.25, body.y + body.linearVelocity.y * 0.25, dt)
@@ -193,7 +193,7 @@ end
 function TopDownCar:fixedUpdate(step)
     self:simulate(self.world, step)
     local car = self.car
-    if car.drifting or car.handbrake and math.abs(car.speed) > 100 then
+    if car.drifting or car.handBrake and math.abs(car.speed) > 100 then
         local body = car.body
         local cos, sin = math.cos(body.rotation), math.sin(body.rotation)
         for _, side in ipairs({-1, 1}) do

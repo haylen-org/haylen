@@ -26,7 +26,7 @@ class BodyTransferTest : public ::testing::Test {
 
 TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
     const std::shared_ptr<const CollisionShape2D> circle = CollisionShape2D::make(CollisionShape2D::Circle{20.0F});
-    Body2D ball = ground.addBody({.shape = circle, .material = {.density = 2.0F, .friction = 0.3F, .restitution = 0.8F}, .position = {100.0F, -50.0F}, .rotation = 0.5F, .linearVelocity = {300.0F, -120.0F}, .angularVelocity = 2.0F, .linearDamping = 0.25F, .angularDamping = 0.5F, .gravityScale = 1.5F, .bullet = true, .sleepThreshold = 3.0F});
+    Body2D ball = ground.addBody({.shape = circle, .material = {.density = 2.0F, .friction = 0.3F, .restitution = 0.8F}, .position = {100.0F, -50.0F}, .rotation = 0.5F, .linearVelocity = {300.0F, -120.0F}, .angularVelocity = 2.0F, .linearDamping = 0.25F, .angularDamping = 0.5F, .gravityScale = 1.5F, .bullet = true, .sleepVelocity = 3.0F});
     const float mass = ball.getMass();
     // The built-in backend holds a rotation as an approximate cosine and sine, so the moved body matches the rotation the body had, not the angle it was made with, within the error of that approximation.
     const float rotation = ball.getRotation();
@@ -46,7 +46,7 @@ TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
     EXPECT_FLOAT_EQ(moved.getAngularDamping(), 0.5F);
     EXPECT_FLOAT_EQ(moved.getGravityScale(), 1.5F);
     EXPECT_TRUE(moved.isBullet());
-    EXPECT_NEAR(moved.getSleepThreshold(), 3.0F, 1e-3F);
+    EXPECT_NEAR(moved.getSleepVelocity(), 3.0F, 1e-3F);
     EXPECT_NEAR(moved.getMass(), mass, mass * 1e-4F);
 
     EXPECT_EQ(moved.getShape(), circle);

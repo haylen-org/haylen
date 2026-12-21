@@ -402,7 +402,7 @@ class PhysicsBenchmark final {
 
         std::vector<physics2d::Ragdoll2D> dolls;
         for (int index = 0; index < 20; ++index) {
-            dolls.push_back(physics2d::Ragdoll2D::create(world, {.position = {60.0F + static_cast<float>(index % 5) * 30.0F, -200.0F - static_cast<float>(index / 5) * 260.0F}, .height = 200.0F, .filter = {.group = -1 - index}, .velocity = {200.0F, 0.0F}}));
+            dolls.push_back(physics2d::Ragdoll2D::create(world, {.position = {60.0F + static_cast<float>(index % 5) * 30.0F, -200.0F - static_cast<float>(index / 5) * 260.0F}, .height = 200.0F, .filter = {.group = -1 - index}, .linearVelocity = {200.0F, 0.0F}}));
         }
 
         measureSteps("20 ragdolls tumbling down stairs", world, 0, 300);
@@ -528,7 +528,7 @@ class PhysicsBenchmark final {
                 })})
                 local box = physics2d.newBox({24, 24})
                 for index = 0, 1999 do
-                    world:addBody({shape = box, x = -1140 + (index % 63) * 36, y = -40 - (index // 63) * 36})
+                    world:addBody({shape = box, position = {-1140 + (index % 63) * 36, -40 - (index // 63) * 36}})
                 end
                 return world
             end

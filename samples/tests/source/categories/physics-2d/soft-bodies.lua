@@ -77,7 +77,7 @@ function SoftBodies:build()
     for _, post in ipairs(SoftBodies.posts) do
         local radius, half = SoftBodies.postRadius, (SoftBodies.ground - post[2]) / 2
         local capsule = physics2d.newCapsule({0, radius - half}, {0, half - radius}, radius)
-        local bollard = self.world:addBody({type = 'static', shape = capsule, x = post[1], y = post[2] + half})
+        local bollard = self.world:addBody({type = 'static', shape = capsule, position = {post[1], post[2] + half}})
         Look.dress(bollard, 'darkWood')
         self.posts[#self.posts + 1] = bollard
     end
@@ -92,11 +92,11 @@ function SoftBodies:blob(x, y)
     local count, radius = SoftBodies.nodes, SoftBodies.radius
     self.groups = self.groups + 1
     local group = -self.groups
-    local center = self.world:addBody({shape = SoftBodies.centerShape, group = group, x = x, y = y})
+    local center = self.world:addBody({shape = SoftBodies.centerShape, group = group, position = {x, y}})
     local nodes = {}
     for index = 1, count do
         local angle = (index - 1) / count * math.pi * 2
-        local node = self.world:addBody({shape = SoftBodies.nodeShape, group = group, friction = 0.8, x = x + math.cos(angle) * radius, y = y + math.sin(angle) * radius})
+        local node = self.world:addBody({shape = SoftBodies.nodeShape, group = group, friction = 0.8, position = {x + math.cos(angle) * radius, y + math.sin(angle) * radius}})
         nodes[index] = node
     end
     local joints = {}

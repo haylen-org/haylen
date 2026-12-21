@@ -19,7 +19,7 @@ class Fluid2D final {
     // The most particles and solver iterations of one fluid.
     static constexpr std::size_t kMaxParticles = std::size_t{1} << 20;
     static constexpr int kMaxIterations = 64;
-    // Particles interact within the smoothing radius and collide with shapes at their radius. Each step pushes compressed particles apart in `iterations` passes, where more passes compress the liquid less. Viscosity, from 0 to 1, evens out the speeds of neighbors. The density, in kilograms per square meter of the area of a particle, gives the particles the mass they push bodies with. Friction slows particles that slide along shapes, and restitution bounces them off. Speeds are capped at `maxSpeed` world units per second.
+    // Particles interact within the smoothing radius and collide with shapes at their radius. Each step pushes compressed particles apart in `iterations` passes, where more passes compress the liquid less. Viscosity, from 0 to 1, evens out the speeds of neighbors. The density, in kilograms per square meter of the area of a particle, gives the particles the mass they push bodies with. Friction slows particles that slide along shapes, and restitution bounces them off. Speeds are capped at `maxLinearSpeed` world units per second.
     struct Options {
         float radius = 4.0F;
         float smoothingRadius = 16.0F;
@@ -29,7 +29,7 @@ class Fluid2D final {
         float viscosity = 0.1F;
         int iterations = 5;
         float gravityScale = 1.0F;
-        float maxSpeed = 3000.0F;
+        float maxLinearSpeed = 3000.0F;
         std::size_t maxParticles = 8192;
         CollisionFilter2D filter{};
     };

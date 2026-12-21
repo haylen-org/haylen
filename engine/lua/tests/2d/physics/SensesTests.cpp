@@ -16,7 +16,7 @@ class PhysicsSenses2DLuaTest : public ::testing::Test {
             ai = require('haylen.ai')
             world = physics2d.newWorld({gravity = {0, 0}})
             guard = world:addBody({type = 'kinematic', shape = physics2d.newBox({20, 20})})
-            player = world:addBody({type = 'kinematic', x = 200, shape = physics2d.newBox({20, 40}), category = 2})
+            player = world:addBody({type = 'kinematic', position = {200, 0}, shape = physics2d.newBox({20, 40}), category = 2})
         )");
         // clang-format on
     }
@@ -39,8 +39,8 @@ TEST_F(PhysicsSenses2DLuaTest, SeesHearsAndForgetsWithTheStepsOfTheWorld) {
         memory:on('lost', function(record) log[#log + 1] = 'lost' end)
         memory:on('forgotten', function(record) log[#log + 1] = 'forgotten' end)
         world:step(1 / 60)
-        player:setTransform(-200, 0, 0)
-        world:reportNoise(-200, 0, {range = 400, source = player})
+        player:setTransform({-200, 0}, 0)
+        world:reportNoise({-200, 0}, {range = 400, source = player})
         world:step(1 / 60)
         for step = 1, 40 do world:step(1 / 60) end
     )");
@@ -50,7 +50,7 @@ TEST_F(PhysicsSenses2DLuaTest, SeesHearsAndForgetsWithTheStepsOfTheWorld) {
     EXPECT_EQ(lua("return #sight.visible .. ' ' .. sight.range .. ' ' .. sight.mask .. ' ' .. tostring(sight.forward) .. ' ' .. hearing.range .. ' ' .. tostring(hearing.valid)"), "0 300.0 2 Vec2(1.0, 0.0) 500.0 true");
     EXPECT_NE(lua("physics2d.newSight(guard, {angle = 0})").find("The angle of a 2D sight must be a number of radians above 0 and at most two pi."), std::string::npos);
     EXPECT_NE(lua("physics2d.newSight(guard, {fov = 1})").find("Unknown option \"fov\"."), std::string::npos);
-    EXPECT_NE(lua("world:reportNoise(0, 0, {range = -1})").find("The range of a noise must be a finite number of world units above zero."), std::string::npos);
+    EXPECT_NE(lua("world:reportNoise({0, 0}, {range = -1})").find("The range of a noise must be a finite number of world units above zero."), std::string::npos);
     EXPECT_EQ(lua("hearing:destroy() return tostring(hearing.valid)"), "false");
 }
 

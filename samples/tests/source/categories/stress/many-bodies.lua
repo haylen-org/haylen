@@ -18,7 +18,7 @@ local world = physics2d.newWorld({owner = self, interpolate = true})
 world:addBody({shape = pill, friction = 0.5, contactEvents = false, hitEvents = true, sensorEvents = false})  -- Every pill shares one shape.
 world:readTransforms(bodies, buffer, 1, true)  -- The interpolated place of every toy in one call.
 batch:writeFields(buffer, {'x', 'y', 'rotation'})  -- The whole pile is one draw call.
-physics2d.explode(world, {x = x, y = y, radius = 560, impulse = 360, falloff = 'linear'})
+world:explode({center = {x, y}, radius = 560, impulse = 360, falloff = 'linear'})
 hitCount = hitCount + world:readHits(hits)  -- Every hit of the step in one call, into tables the list keeps.]]
 
 ManyBodies.start = 3000
@@ -231,21 +231,21 @@ function ManyBodies:update(dt)
         local step = self.steps > 0 and self.stepTotal / self.steps or 0
         local readout = self.readout
         readout:show('toys', Readout.count(self.bin:count()))
-        readout:show('awake', Readout.count(stats.awakeBodies))
+        readout:show('awake', Readout.count(stats.activeBodies))
         readout:show('contacts', Readout.count(stats.contacts))
         readout:show('hits', Readout.count(self.hitCount / self.hitSeconds))
         readout:show('stepTime', Readout.milliseconds(step))
         readout:show('waiting', Readout.count(self.bin.pending))
         self.stepTotal, self.steps = 0, 0
         self.hitCount, self.hitSeconds = 0, 0
-        self:status(string.format('%s toys, %s of them awake, stepped in %.2f ms, at %.0f frames per second.', Readout.count(self.bin:count()), Readout.count(stats.awakeBodies), step, readout.stats.frame.fps))
+        self:status(string.format('%s toys, %s of them awake, stepped in %.2f ms, at %.0f frames per second.', Readout.count(self.bin:count()), Readout.count(stats.activeBodies), step, readout.stats.frame.fps))
     end
 end
 
 function ManyBodies:draw(area)
     self.room:draw(self.camera, {layer = 0})
-    local x, y = self.bin.bin:renderTransform()
-    graphics2d.drawRect({x - ToyBin.width / 2, y - ToyBin.height, ToyBin.width, ToyBin.height}, ManyBodies.insideColor, {layer = 1})
+    local place = self.bin.bin:renderTransform()
+    graphics2d.drawRect({place.x - ToyBin.width / 2, place.y - ToyBin.height, ToyBin.width, ToyBin.height}, ManyBodies.insideColor, {layer = 1})
     self.bin:draw(self.planks)
 
     local chuteWidth, chuteHeight = ManyBodies.chuteSize[1], ManyBodies.chuteSize[2]

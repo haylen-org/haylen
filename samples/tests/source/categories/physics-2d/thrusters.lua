@@ -16,7 +16,7 @@ local Thrusters = haylen.class('Thrusters', PhysicsTest)
 
 Thrusters.code = [[
 local upX, upY = math.sin(lander.rotation), -math.cos(lander.rotation)
-lander:applyForce(upX * force, upY * force, nozzleX, nozzleY)  -- Off center, so one thruster also turns it.
+lander:applyForce({upX * force, upY * force}, {nozzleX, nozzleY})  -- Off center, so one thruster also turns it.
 pad:addChild(physics2d.newBox({200, 60}), {position = {0, -38}, sensor = true})
 local overPad = #pad:overlaps() > 0  -- The bodies inside its sensor part.
 -- A landing faster than 150 units a second crashes the lander.
@@ -95,12 +95,12 @@ function Thrusters:build()
 
     self.world:addBody({type = 'static', shape = physics2d.newChain(Thrusters.terrain), friction = 0.8})
     local pad = Thrusters.pad
-    self.padBody = self.world:addBody({type = 'static', friction = 0.9, x = pad[1], y = pad[2]})
+    self.padBody = self.world:addBody({type = 'static', friction = 0.9, position = {pad[1], pad[2]}})
     self.padBody:addChild(physics2d.newBox({pad[3], 16}))
     self.padBody:addChild(physics2d.newBox({pad[3], 60}), {position = {0, -38}, sensor = true})
 
     local start = Thrusters.start
-    self.lander = self.world:addBody({shape = Thrusters.landerShape, x = start[1], y = start[2], angularDamping = 4})
+    self.lander = self.world:addBody({shape = Thrusters.landerShape, position = {start[1], start[2]}, angularDamping = 4})
 
     self.world:on('hit', function(a, b, contact)
         if (a == self.lander or b == self.lander) and self.state ~= 'crashed' then
@@ -191,7 +191,7 @@ function Thrusters:fixedUpdate(step)
         local throttle = self.throttles[index]
         if throttle > 0 then
             local force = lander.mass * self.thrust * throttle
-            lander:applyForce(sin * force, -cos * force, lander.x + point[1] * cos - point[2] * sin, lander.y + point[1] * sin + point[2] * cos)
+            lander:applyForce({sin * force, -cos * force}, {lander.x + point[1] * cos - point[2] * sin, lander.y + point[1] * sin + point[2] * cos})
             self.fuel = math.max(0, self.fuel - throttle * Thrusters.burn * step)
         end
     end

@@ -59,7 +59,7 @@ local m = require('haylen.math')
 local door = m.rect2d(200, 100, 20, 80)
 local hit = m.raycastRect({0, 140}, {400, 140}, door)
 if hit then
-    print('The bolt stops at ' .. hit.x .. ', ' .. hit.y .. '.')
+    print('The bolt stops at ' .. hit.point.x .. ', ' .. hit.point.y .. '.')
 end
 ```
 

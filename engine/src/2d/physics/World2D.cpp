@@ -128,8 +128,8 @@ Body2D World2D::addBody(const Body2D::Options& options) {
     ValueValidator2D::checkDamping(options.linearDamping);
     ValueValidator2D::checkDamping(options.angularDamping);
     ValueValidator2D::checkContinuousThreshold(options.continuousThreshold);
-    if (options.sleepThreshold) {
-        ValueValidator2D::checkSpeed(*options.sleepThreshold);
+    if (options.sleepVelocity) {
+        ValueValidator2D::checkSpeed(*options.sleepVelocity);
     }
 
     const Body2D body{this, simulated.addBody(options)};
@@ -473,9 +473,9 @@ void World2D::setSleepEnabled(bool value) {
     configure(changed);
 }
 
-void World2D::setMaxSpeed(float value) {
+void World2D::setMaxLinearSpeed(float value) {
     WorldSettings2D changed = settings;
-    changed.maxSpeed = ValueValidator2D::checkSpeed(value);
+    changed.maxLinearSpeed = ValueValidator2D::checkSpeed(value);
     configure(changed);
 }
 
@@ -586,8 +586,8 @@ std::size_t World2D::getBodyCount() const {
     return static_cast<std::size_t>(getSimulation().getStats().bodies);
 }
 
-std::size_t World2D::getAwakeBodyCount() const {
-    return getSimulation().getAwakeBodyCount();
+std::size_t World2D::getActiveBodyCount() const {
+    return getSimulation().getActiveBodyCount();
 }
 
 WorldStats2D World2D::getStats() const {

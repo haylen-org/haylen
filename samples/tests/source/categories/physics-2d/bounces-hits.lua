@@ -60,10 +60,10 @@ function BouncesHits:build()
             options.restitutionThreshold, options.hitThreshold = 4, 8
         end
         local world = physics2d.newWorld(options)
-        world:addBody({type = 'static', shape = BouncesHits.floorShape, x = origin, y = BouncesHits.ground + 30})
+        world:addBody({type = 'static', shape = BouncesHits.floorShape, position = {origin, BouncesHits.ground + 30}})
         local half = {world = world, origin = origin, balls = {}, hits = 0}
         for slot = 1, #BouncesHits.heights do
-            local ball = world:addBody({shape = BouncesHits.ballShape, restitution = self.restitution, x = origin + (slot - 3) * 130})
+            local ball = world:addBody({shape = BouncesHits.ballShape, restitution = self.restitution, position = {origin + (slot - 3) * 130, 0}})
             ball.data = {flash = 0, slot = slot}
             Look.dress(ball, BouncesHits.colors[slot])
             half.balls[slot] = ball
@@ -84,7 +84,7 @@ end
 function BouncesHits:drop()
     for _, half in ipairs(self.halves) do
         for slot, ball in ipairs(half.balls) do
-            ball:setTransform(ball.x, BouncesHits.ground - BouncesHits.radius - BouncesHits.heights[slot], 0)
+            ball:setTransform({ball.x, BouncesHits.ground - BouncesHits.radius - BouncesHits.heights[slot]}, 0)
             ball.linearVelocity = {0, 0}
             ball.awake = true
         end

@@ -1,4 +1,4 @@
--- Ropes built by `physics2d.newRope` under a wooden frame: a lamp on a pinned rope, a loose end, a tightrope pinned at both ends between two posts, a chain of planks holding a crate and a bola of two balls on the ground.
+-- Ropes built by `world:addRope` under a wooden frame: a lamp on a pinned rope, a loose end, a tightrope pinned at both ends between two posts, a chain of planks holding a crate and a bola of two balls on the ground.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -14,11 +14,11 @@ local Scenery = require('categories.physics-2d.scenery')
 local Ropes = haylen.class('Ropes', PhysicsTest)
 
 Ropes.code = [[
-physics2d.newRope(world, {from = top, to = lampSpot, segments = 14, pinStart = true, endBody = lamp})
-physics2d.newRope(world, {from = top, to = {-380, -40}, segments = 16, pinStart = true})
-physics2d.newRope(world, {from = leftPost, to = rightPost, segments = 24, pinStart = true, pinEnd = true})
-physics2d.newRope(world, {from = top, to = crateTop, segments = 10, planks = true, pinStart = true, endBody = crate})
-physics2d.newRope(world, {from = {470, 300}, to = {690, 300}, startBody = left, endBody = right})
+world:addRope({start = top, ['end'] = lampSpot, segments = 14, pinStart = true, endBody = lamp})
+world:addRope({start = top, ['end'] = {-380, -40}, segments = 16, pinStart = true})
+world:addRope({start = leftPost, ['end'] = rightPost, segments = 24, pinStart = true, pinEnd = true})
+world:addRope({start = top, ['end'] = crateTop, segments = 10, planks = true, pinStart = true, endBody = crate})
+world:addRope({start = {470, 300}, ['end'] = {690, 300}, startBody = left, endBody = right})
 rope:joints()[7]:destroy()  -- Cuts the rope in the middle.]]
 
 Ropes.ground = 330
@@ -51,7 +51,7 @@ function Ropes:build()
     self.grab = Grab(self.world)
     self.bodies = {}
 
-    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), x = 0, y = Ropes.ground + 30})
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), position = {0, Ropes.ground + 30}})
     self.statics = {}
     self:static(0, Ropes.beam, 1520, 26)
     for _, x in ipairs({-740, 740}) do
@@ -62,19 +62,19 @@ function Ropes:build()
     end
 
     local weight = physics2d.newCircle(26)
-    self.lamp = self:body({shape = physics2d.newCircle(28), density = 3, x = -560, y = -60})
-    local crate = self:body({shape = physics2d.newBox({90, 70}), density = 2, x = 300, y = 35}, 'woodCrate')
-    local left = self:body({shape = weight, x = 470, y = 300}, 'red')
-    local right = self:body({shape = weight, x = 690, y = 300}, 'red')
+    self.lamp = self:body({shape = physics2d.newCircle(28), density = 3, position = {-560, -60}})
+    local crate = self:body({shape = physics2d.newBox({90, 70}), density = 2, position = {300, 35}}, 'woodCrate')
+    local left = self:body({shape = weight, position = {470, 300}}, 'red')
+    local right = self:body({shape = weight, position = {690, 300}}, 'red')
     self.bola = {left, right}
-    self:body({shape = physics2d.newCircle(34), restitution = 0.2, x = -100, y = -100}, 'blue')
+    self:body({shape = physics2d.newCircle(34), restitution = 0.2, position = {-100, -100}}, 'blue')
 
     self.ropes = {
-        {rope = physics2d.newRope(self.world, {from = {-560, Ropes.beam + 12}, to = {-560, -60}, segments = 14, thickness = 6, pinStart = true, endBody = self.lamp}), width = 10, caption = 'A lamp'},
-        {rope = physics2d.newRope(self.world, {from = {-380, Ropes.beam + 12}, to = {-380, -40}, segments = 16, thickness = 6, pinStart = true}), width = 10, caption = 'A loose end'},
-        {rope = physics2d.newRope(self.world, {from = {-300, 170}, to = {100, 170}, segments = 24, thickness = 8, pinStart = true, pinEnd = true}), width = 12, caption = 'A tightrope'},
-        {rope = physics2d.newRope(self.world, {from = {300, Ropes.beam + 12}, to = {300, 0}, segments = 10, thickness = 14, planks = true, pinStart = true, endBody = crate}), width = 14, planks = true, caption = 'Planks'},
-        {rope = physics2d.newRope(self.world, {from = {470, 300}, to = {690, 300}, segments = 12, thickness = 5, startBody = left, endBody = right}), width = 9, caption = 'A bola'},
+        {rope = self.world:addRope({start = {-560, Ropes.beam + 12}, ['end'] = {-560, -60}, segments = 14, thickness = 6, pinStart = true, endBody = self.lamp}), width = 10, caption = 'A lamp'},
+        {rope = self.world:addRope({start = {-380, Ropes.beam + 12}, ['end'] = {-380, -40}, segments = 16, thickness = 6, pinStart = true}), width = 10, caption = 'A loose end'},
+        {rope = self.world:addRope({start = {-300, 170}, ['end'] = {100, 170}, segments = 24, thickness = 8, pinStart = true, pinEnd = true}), width = 12, caption = 'A tightrope'},
+        {rope = self.world:addRope({start = {300, Ropes.beam + 12}, ['end'] = {300, 0}, segments = 10, thickness = 14, planks = true, pinStart = true, endBody = crate}), width = 14, planks = true, caption = 'Planks'},
+        {rope = self.world:addRope({start = {470, 300}, ['end'] = {690, 300}, segments = 12, thickness = 5, startBody = left, endBody = right}), width = 9, caption = 'A bola'},
     }
     for _, entry in ipairs(self.ropes) do
         entry.joints = #entry.rope:joints()
@@ -84,7 +84,7 @@ function Ropes:build()
 end
 
 function Ropes:static(x, y, width, height)
-    local body = self.world:addBody({type = 'static', shape = physics2d.newBox({width, height}), x = x, y = y})
+    local body = self.world:addBody({type = 'static', shape = physics2d.newBox({width, height}), position = {x, y}})
     Look.dress(body, 'darkWood')
     self.statics[#self.statics + 1] = body
 end
@@ -99,12 +99,12 @@ function Ropes:body(options, material)
 end
 
 function Ropes:swing()
-    self.lamp:applyImpulse(self.lamp.mass * 500, 0)
+    self.lamp:applyImpulse({self.lamp.mass * 500, 0})
 end
 
 function Ropes:throw()
     for index, ball in ipairs(self.bola) do
-        ball:applyImpulse(ball.mass * (index == 1 and -500 or 700), -ball.mass * 900)
+        ball:applyImpulse({ball.mass * (index == 1 and -500 or 700), -ball.mass * 900})
     end
 end
 
@@ -141,7 +141,7 @@ function Ropes:drawRope(entry)
     local segments = entry.rope:segments()
     if entry.planks then
         for _, segment in ipairs(segments) do
-            Look.block(segment.x, segment.y, segment.length + 2, entry.width, 'wood', 1, segment.rotation)
+            Look.block(segment.position.x, segment.position.y, segment.length + 2, entry.width, 'wood', 1, segment.rotation)
         end
         return
     end
@@ -150,10 +150,10 @@ function Ropes:drawRope(entry)
     for index, segment in ipairs(segments) do
         local hx, hy = math.cos(segment.rotation) * segment.length / 2, math.sin(segment.rotation) * segment.length / 2
         if count == 0 then
-            points[1], points[2] = segment.x - hx, segment.y - hy
+            points[1], points[2] = segment.position.x - hx, segment.position.y - hy
             count = 1
         end
-        points[count * 2 + 1], points[count * 2 + 2] = segment.x + hx, segment.y + hy
+        points[count * 2 + 1], points[count * 2 + 2] = segment.position.x + hx, segment.position.y + hy
         count = count + 1
         if index == split or index == #segments then
             for extra = #points, count * 2 + 1, -1 do

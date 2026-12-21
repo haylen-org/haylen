@@ -96,10 +96,10 @@ function TileSeams:launch()
         for kind, top in ipairs(TileSeams.rows) do
             local body
             if kind == 3 then
-                body = half.world:addBody({shape = TileSeams.ballShape, friction = 0.2, x = x, y = top - 16, vx = self.speed})
+                body = half.world:addBody({shape = TileSeams.ballShape, friction = 0.2, position = {x, top - 16}, linearVelocity = {self.speed, 0}})
                 Look.dress(body, 'yellow', {spin = true})
             else
-                body = half.world:addBody({shape = TileSeams.boxShape, friction = 0, x = x, y = top - 18, vx = self.speed, locks = {rotation = kind == 2}})
+                body = half.world:addBody({shape = TileSeams.boxShape, friction = 0, position = {x, top - 18}, linearVelocity = {self.speed, 0}, locks = {rotation = kind == 2}})
                 Look.dress(body, kind == 1 and 'red' or 'teal')
             end
             half.shots[#half.shots + 1] = {body = body, kind = kind, age = 0, start = x, top = top, furthest = x, speed = self.speed, rest = 0}

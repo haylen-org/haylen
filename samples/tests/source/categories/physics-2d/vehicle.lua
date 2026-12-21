@@ -1,4 +1,4 @@
--- A car from `physics2d.newVehicle` on a long grassy road over the hills, driven with the keyboard, a gamepad or touch pedals: the motors size their torque from the acceleration it asks for, so it climbs, brakes and coasts without lifting its nose, and the camera follows it inside the limits of the road.
+-- A car from `world:addVehicle` on a long grassy road over the hills, driven with the keyboard, a gamepad or touch pedals: the motors size their torque from the acceleration it asks for, so it climbs, brakes and coasts without lifting its nose, and the camera follows it inside the limits of the road.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -14,12 +14,12 @@ local Scenery = require('categories.physics-2d.scenery')
 local Vehicle = haylen.class('Vehicle', PhysicsTest)
 
 Vehicle.code = [[
-local options = {x = 0, y = 200, chassisWidth = 240, chassisHeight = 50, wheelRadius = 30, drive = 'all'}
-local car = physics2d.newVehicle(world, options)  -- With rearWheel and frontWheel offsets.
-car.throttle, car.brake = input.value('throttle'), input.down('brake') and 1 or 0  -- From -1 to 1.
+local options = {position = {0, 200}, chassisWidth = 240, chassisHeight = 50, wheelRadius = 30, drive = 'all'}
+local car = world:addVehicle(options)  -- With rearWheel and frontWheel offsets.
+car.forward, car.brake = input.value('throttle'), input.down('brake') and 1 or 0  -- From -1 to 1.
 local road = world:addBody({type = 'static', shape = physics2d.newChain(points), friction = 0.9})
 camera.limits = {-400, -1600, 9400, 2500}  -- The view never leaves the road.
-rig:update(car.chassis.x, car.chassis.y - 150, dt)  -- The rig of graphics2d.newCameraRig('follow', camera).]]
+rig:update(car.body.x, car.body.y - 150, dt)  -- The rig of graphics2d.newCameraRig('follow', camera).]]
 
 Vehicle.actions = {
     {name = 'throttle', type = 'axis', positive = {'key:d', 'key:right', 'axis:rightTrigger+', 'axis:leftX+', 'button:dpadRight', 'virtual:gas'}, negative = {'key:a', 'key:left', 'axis:leftTrigger+', 'axis:leftX-', 'button:dpadLeft', 'virtual:reverse'}},
@@ -41,7 +41,7 @@ function Vehicle:enter()
         controls = {
             ui.radioGroup{id = 'drive', items = {{id = 'rear', text = 'Rear wheel drive'}, {id = 'front', text = 'Front wheel drive'}, {id = 'all', text = 'All wheel drive'}}, selected = 'all', onChange = function(event)
                 self.drive = event.value
-                self:place(self.car.chassis.x, self.car.chassis.y - 40)
+                self:place(self.car.body.x, self.car.body.y - 40)
             end},
             ui.label{text = 'Anti-roll between the axles', font = 'caption', color = 'textMuted'},
             ui.slider{id = 'antiRoll', value = 0.5, min = 0, max = 1, showValue = true, decimals = 2, onChange = function(event) self.antiRoll = event.value end},
@@ -104,9 +104,9 @@ function Vehicle:place(x, y)
     if self.car then
         self.car:destroy()
     end
-    self.car = physics2d.newVehicle(self.world, {
-        x = x, y = y, chassisWidth = 240, chassisHeight = 50, wheelRadius = Vehicle.wheelRadius, rearWheel = {-70, 34}, frontWheel = {70, 34},
-        wheelDensity = 1.5, drive = self.drive, acceleration = 700, topSpeed = 1400, suspensionHertz = 4, suspensionTravel = 16, antiRoll = self.antiRoll,
+    self.car = self.world:addVehicle({
+        position = {x, y}, chassisWidth = 240, chassisHeight = 50, wheelRadius = Vehicle.wheelRadius, rearWheel = {-70, 34}, frontWheel = {70, 34},
+        wheelDensity = 1.5, drive = self.drive, acceleration = 700, topSpeed = 1400, suspensionFrequency = 4, suspensionTravel = 16, antiRoll = self.antiRoll,
     })
     for _, wheel in ipairs({self.car.rearWheel, self.car.frontWheel}) do
         Look.dress(wheel, 'wheel')
@@ -114,7 +114,7 @@ function Vehicle:place(x, y)
 end
 
 function Vehicle:recover()
-    local chassis = self.car.chassis
+    local chassis = self.car.body
     self:place(chassis.x, chassis.y - 80)
 end
 
@@ -128,13 +128,13 @@ function Vehicle:update(dt)
     if input.pressed('reset') then
         self:recover()
     end
-    self.car.throttle = input.value('throttle')
+    self.car.forward = input.value('throttle')
     self.car.brake = input.down('brake') and 1 or 0
-    local chassis = self.car.chassis
+    local chassis = self.car.body
     self.rig:update(chassis.x + chassis.linearVelocity.x * 0.3, chassis.y - 150, dt)
     local speed = math.floor(math.abs(self.car.speed) * Vehicle.metersPerUnit * 3.6 + 0.5)
-    local where = self.car.grounded and 'on the road' or 'in the air'
-    local driving = self.car.brake > 0 and 'braking' or self.car.throttle > 0.05 and 'speeding up' or self.car.throttle < -0.05 and 'reversing' or 'coasting'
+    local where = self.car.onGround and 'on the road' or 'in the air'
+    local driving = self.car.brake > 0 and 'braking' or self.car.forward > 0.05 and 'speeding up' or self.car.forward < -0.05 and 'reversing' or 'coasting'
     local distance = math.max(0, math.floor(chassis.x * Vehicle.metersPerUnit + 0.5))
     if speed == 0 and driving == 'coasting' then
         self:status(distance == 0 and 'The car waits at the start of the road for the pedals.' or string.format('The car stands still %d m down the road.', distance))
@@ -148,7 +148,7 @@ function Vehicle:fixedUpdate(step)
 end
 
 function Vehicle:drawCar()
-    local chassis = self.car.chassis
+    local chassis = self.car.body
     local cos, sin = math.cos(chassis.rotation), math.sin(chassis.rotation)
     local dx, dy = Vehicle.carOffset[1], Vehicle.carOffset[2]
     Look.draw(self.car.rearWheel, {layer = 1})

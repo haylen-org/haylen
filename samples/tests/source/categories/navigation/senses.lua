@@ -15,7 +15,7 @@ physics2d.newSight(guard, {perception = memory, angle = math.rad(80), range = 32
 physics2d.newHearing(guard, {perception = memory, range = 420, occlusion = 0.6})
 memory:on('perceived', function(record) chase(record.position) end, {owner = scene})
 memory:on('lost', function(record) search(record.position) end, {owner = scene})
-world:reportNoise(thief.x, thief.y, {range = 260, source = thief})]]
+world:reportNoise(thief.position, {range = 260, source = thief})]]
 
 local kWalls = 1
 local kThief = 2
@@ -32,14 +32,14 @@ function Senses:enter()
     }
     self.world = physics2d.newWorld({gravity = {0, 0}})
     for _, box in ipairs(kWallBoxes) do
-        self.world:addBody({type = 'static', shape = physics2d.newBox({box[3], box[4]}), category = kWalls, x = box[1] + box[3] / 2, y = box[2] + box[4] / 2})
+        self.world:addBody({type = 'static', shape = physics2d.newBox({box[3], box[4]}), category = kWalls, position = {box[1] + box[3] / 2, box[2] + box[4] / 2}})
     end
-    self.thief = self.world:addBody({type = 'kinematic', shape = physics2d.newCircle(16), category = kThief, x = 0, y = 0})
+    self.thief = self.world:addBody({type = 'kinematic', shape = physics2d.newCircle(16), category = kThief, position = {0, 0}})
     local guardShape = physics2d.newCircle(20)
     self.time = 0
     self.guards = {}
     for index, place in ipairs(kGuards) do
-        local body = self.world:addBody({type = 'kinematic', shape = guardShape, category = kWalls, x = place[1], y = place[2], rotation = place[3]})
+        local body = self.world:addBody({type = 'kinematic', shape = guardShape, category = kWalls, position = {place[1], place[2]}, rotation = place[3]})
         local guard = {body = body, watch = place[3], state = 'watch', phase = index}
         guard.memory = ai.newPerception({forgetAfter = 4})
         guard.sight = physics2d.newSight(body, {perception = guard.memory, angle = math.rad(80), range = 320, mask = kThief, occluders = kWalls})
@@ -66,7 +66,7 @@ function Senses:turn(guard, dt)
         local target = record and record.position or guard.target
         facing = math.atan(target.y - body.y, target.x - body.x)
     end
-    body:setTransform(body.x, body.y, facing)
+    body:setTransform(body.position, facing)
 end
 
 function Senses:update(dt)
@@ -79,10 +79,10 @@ function Senses:update(dt)
     local running = distance > 220
     local step = math.min(distance, (running and kRunSpeed or kWalkSpeed) * dt)
     if distance > 0.5 then
-        thief:setTransform(thief.x + dx / distance * step, thief.y + dy / distance * step, 0)
+        thief:setTransform({thief.x + dx / distance * step, thief.y + dy / distance * step}, 0)
     end
     if running then
-        self.world:reportNoise(thief.x, thief.y, {range = 260, source = thief})
+        self.world:reportNoise(thief.position, {range = 260, source = thief})
     end
 
     for _, guard in ipairs(self.guards) do

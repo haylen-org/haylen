@@ -1,4 +1,4 @@
--- Radial blasts from `physics2d.explode` with a falloff and optional occlusion, set off by a tap or a click on a tower of crates and on barrels behind a stone wall, with the impulse each body took drawn as an arrow.
+-- Radial blasts from `world:explode` with a falloff and optional occlusion, set off by a tap or a click on a tower of crates and on barrels behind a stone wall, with the impulse each body took drawn as an arrow.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -15,10 +15,10 @@ local Scenery = require('categories.physics-2d.scenery')
 local Explosions = haylen.class('Explosions', PhysicsTest)
 
 Explosions.code = [[
-local blast = {x = x, y = y, radius = 280, impulse = 900, falloff = 'quadratic', occlusion = true}
-local hits = physics2d.explode(world, blast)
+local blast = {center = {x, y}, radius = 280, impulse = 900, falloff = 'quadratic', occlusion = true}
+local hits = world:explode(blast)
 for _, hit in ipairs(hits) do
-    arrow(hit.x, hit.y, hit.impulseX, hit.impulseY)  -- The impulse each body took.
+    arrow(hit.point, hit.impulse)  -- The impulse each body took.
 end
 camera:addTrauma(0.6)  -- Shakes the view.]]
 
@@ -57,35 +57,35 @@ function Explosions:build()
     end
     self.world = physics2d.newWorld({owner = self})
     self.bodies = {}
-    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), x = 0, y = Explosions.ground + 30})
-    local wall = self.world:addBody({type = 'static', shape = physics2d.newBox({64, 260}), x = 380, y = Explosions.ground - 130})
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), position = {0, Explosions.ground + 30}})
+    local wall = self.world:addBody({type = 'static', shape = physics2d.newBox({64, 260}), position = {380, Explosions.ground - 130}})
     Look.dress(wall, 'stone')
     self.statics = {wall}
 
     local crateShape = physics2d.newBox({60, 60})
     for row = 0, 6 do
         for column = 0, 6 - row do
-            local crate = self.world:addBody({shape = crateShape, x = -300 + column * 64 + row * 32, y = Explosions.ground - 31 - row * 62})
+            local crate = self.world:addBody({shape = crateShape, position = {-300 + column * 64 + row * 32, Explosions.ground - 31 - row * 62}})
             Look.dress(crate, 'woodCrate')
             self.bodies[#self.bodies + 1] = crate
         end
     end
     local barrelShape = physics2d.newBox({56, 66})
     for index = 0, 3 do
-        local barrel = self.world:addBody({shape = barrelShape, x = 480 + index * 72, y = Explosions.ground - 34})
+        local barrel = self.world:addBody({shape = barrelShape, position = {480 + index * 72, Explosions.ground - 34}})
         Look.dress(barrel, 'barrel')
         self.bodies[#self.bodies + 1] = barrel
     end
 end
 
 function Explosions:explode(x, y)
-    local hits = physics2d.explode(self.world, {x = x, y = y, radius = Explosions.radius, impulse = self.impulse, falloff = self.falloff, occlusion = self.occlusion})
+    local hits = self.world:explode({center = {x, y}, radius = Explosions.radius, impulse = self.impulse, falloff = self.falloff, occlusion = self.occlusion})
     self.blast:fire(x, y, 0.6 + self.impulse / 2000)
     self.camera:addTrauma(0.35 + self.impulse / 4000)
     self.arrows, self.arrowTime = {}, 0
     self.center = {x = x, y = y}
     for _, hit in ipairs(hits) do
-        self.arrows[#self.arrows + 1] = {x = hit.x, y = hit.y, dx = hit.impulseX / hit.body.mass, dy = hit.impulseY / hit.body.mass}
+        self.arrows[#self.arrows + 1] = {x = hit.point.x, y = hit.point.y, dx = hit.impulse.x / hit.body.mass, dy = hit.impulse.y / hit.body.mass}
     end
     self.arrowTime = Explosions.arrowLife
     self.lastHits = #hits

@@ -24,7 +24,7 @@ ToyBin.shakeFrequency = 6
 ToyBin.order = {layer = 2}
 -- A little spin damping and a sleep speed of a tenth of a meter per second let a pile of rounded toys come to rest and fall asleep.
 ToyBin.angularDamping = 0.8
-ToyBin.sleepThreshold = 6.4
+ToyBin.sleepVelocity = 6.4
 
 -- The toys, with their weight in the mix, their size in world units and the row of the atlas, whose toys of 128 pixels sit in cells 144 pixels apart.
 ToyBin.kinds = {
@@ -126,7 +126,7 @@ function ToyBin:spawn(kindIndex, x, y)
     local random = self.random
     local kind = ToyBin.kinds[kindIndex]
     local material = kind.material
-    local body = self.world:addBody({shape = self.shapes[kindIndex], friction = material.friction, restitution = material.restitution, rollingResistance = material.rollingResistance, contactEvents = false, hitEvents = true, sensorEvents = false, x = x, y = y, rotation = random:range(0, math.pi * 2), vx = random:range(-60, 60), vy = ToyBin.dropSpeed + random:range(-80, 80), angularVelocity = random:range(-4, 4), angularDamping = ToyBin.angularDamping, sleepThreshold = ToyBin.sleepThreshold})
+    local body = self.world:addBody({shape = self.shapes[kindIndex], friction = material.friction, restitution = material.restitution, rollingResistance = material.rollingResistance, contactEvents = false, hitEvents = true, sensorEvents = false, position = {x, y}, rotation = random:range(0, math.pi * 2), linearVelocity = {random:range(-60, 60), ToyBin.dropSpeed + random:range(-80, 80)}, angularVelocity = random:range(-4, 4), angularDamping = ToyBin.angularDamping, sleepVelocity = ToyBin.sleepVelocity})
     self.bodies[#self.bodies + 1] = body
     self.batch:add(self:sprite(kind, random:integer(0, 3)))
 end
@@ -190,7 +190,7 @@ end
 -- Pushes every toy within the blast radius of `x`, `y` away from it, and returns how many it reached.
 function ToyBin:explode(x, y)
     local blast = ToyBin.blast
-    return #physics2d.explode(self.world, {x = x, y = y, radius = blast.radius, impulse = blast.impulse, falloff = blast.falloff})
+    return #self.world:explode({center = {x, y}, radius = blast.radius, impulse = blast.impulse, falloff = blast.falloff})
 end
 
 function ToyBin:startShake()
@@ -203,9 +203,9 @@ function ToyBin:step(step)
         self.shake = math.max(0, self.shake - step)
         local fade = self.shake / ToyBin.shakeDuration
         local offset = math.sin((ToyBin.shakeDuration - self.shake) * ToyBin.shakeFrequency * math.pi * 2) * ToyBin.shakeAmplitude * fade
-        self.bin:moveTo(offset, math.abs(offset) * 0.3, 0)
+        self.bin:moveTo({offset, math.abs(offset) * 0.3}, 0)
     elseif self.bin.x ~= 0 or self.bin.y ~= 0 then
-        self.bin:moveTo(0, 0, 0)
+        self.bin:moveTo({0, 0}, 0)
     end
     self.world:step(step)
 end
@@ -232,9 +232,9 @@ function ToyBin:removeEscaped()
 end
 
 function ToyBin:draw(planks)
-    local x, y = self.bin:renderTransform()
+    local place = self.bin:renderTransform()
     for _, rect in ipairs(self.planks) do
-        graphics2d.drawNineSlice(planks, {rect.x + x, rect.y + y, rect.width, rect.height}, nil, {layer = 3, borderScale = 0.6})
+        graphics2d.drawNineSlice(planks, {rect.x + place.x, rect.y + place.y, rect.width, rect.height}, nil, {layer = 3, borderScale = 0.6})
     end
     if #self.bodies > 0 then
         self.batch:draw(ToyBin.order)

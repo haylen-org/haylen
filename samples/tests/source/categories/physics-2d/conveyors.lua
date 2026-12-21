@@ -16,7 +16,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local Conveyors = haylen.class('Conveyors', PhysicsTest)
 
 Conveyors.code = [[
-local belt = world:addBody({type = 'static', shape = physics2d.newBox({800, 26}), friction = 0.9, tangentSpeed = 140, x = -250, y = -250})
+local belt = world:addBody({type = 'static', shape = physics2d.newBox({800, 26}), friction = 0.9, tangentSpeed = 140, position = {-250, -250}})
 belt.tangentSpeed = -belt.tangentSpeed  -- Turns the belt around.]]
 
 -- Each belt with its middle, its length and the speed of its surface, and the post it hangs from.
@@ -54,10 +54,10 @@ function Conveyors:enter()
     self.crates = {}
     self.belts = {}
     for _, spec in ipairs(Conveyors.belts) do
-        local body = self.world:addBody({type = 'static', shape = physics2d.newBox({spec[3], Conveyors.height}), friction = 0.9, tangentSpeed = spec[4], x = spec[1], y = spec[2]})
+        local body = self.world:addBody({type = 'static', shape = physics2d.newBox({spec[3], Conveyors.height}), friction = 0.9, tangentSpeed = spec[4], position = {spec[1], spec[2]}})
         self.belts[#self.belts + 1] = {body = body, width = spec[3], base = spec[4], post = spec[5], travel = 0}
     end
-    local floor = self.world:addBody({type = 'static', x = 0, y = Conveyors.ground + 30})
+    local floor = self.world:addBody({type = 'static', position = {0, Conveyors.ground + 30}})
     floor:addChild(physics2d.newBox({8000, 60}))
     local bin = Conveyors.bin
     local binWall = physics2d.newBox({14, Conveyors.ground - bin.top})
@@ -87,7 +87,7 @@ end
 
 function Conveyors:dropCrate(x, y)
     local start = self.direction > 0 and -600 or 600
-    local crate = self.world:addBody({shape = Conveyors.crateShape, friction = 0.8, x = x or start + self.random:range(-40, 40), y = y or -400, rotation = self.random:range(-0.2, 0.2)})
+    local crate = self.world:addBody({shape = Conveyors.crateShape, friction = 0.8, position = {x or start + self.random:range(-40, 40), y or -400}, rotation = self.random:range(-0.2, 0.2)})
     Look.dress(crate, 'woodCrate')
     self.crates[#self.crates + 1] = crate
     if #self.crates > Conveyors.maxCrates then

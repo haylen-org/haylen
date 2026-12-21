@@ -81,7 +81,7 @@ function Occluders:drop(x, y)
     if #self.crates >= Occluders.maxCrates then
         table.remove(self.crates, 1).body:destroy()
     end
-    local body = self.world:addBody({shape = Occluders.crateShape, friction = 0.7, x = x, y = y, rotation = #self.crates * 0.4})
+    local body = self.world:addBody({shape = Occluders.crateShape, friction = 0.7, position = {x, y}, rotation = #self.crates * 0.4})
     self.crates[#self.crates + 1] = {body = body, occluders = Occluders.shadeBehind(body:occluders())}
 end
 

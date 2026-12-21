@@ -121,7 +121,7 @@ TEST(SpriteLayoutTest, CopiesBodyTransformsAndParticlePositionsInBulk) {
         physics2d = require('haylen.physics2d')
         buffer = require('haylen.collections').newFloatBuffer(7)
         world = physics2d.newWorld()
-        bodies = {world:addBody({x = 10, y = 20, rotation = 0.5}), world:addBody({x = -4, y = 8})}
+        bodies = {world:addBody({position = {10, 20}, rotation = 0.5}), world:addBody({position = {-4, 8}})}
         world:readTransforms(bodies, buffer, 2)
         read = string.format('%g %g %.2f %g %g', buffer[2], buffer[3], buffer[4], buffer[5], buffer[6])
         buffer:set(1, {100, 200, 0, 300, 400, 1})

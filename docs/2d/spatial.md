@@ -93,7 +93,7 @@ local asteroids = spatial2d.newAabbTree(12)
 for index = 1, 300 do
     asteroids:set({id = index}, {index * 37 % 5000, index * 91 % 5000, 40, 40})
 end
-local hits = asteroids:raycast(0, 2500, 5000, 2500, 1)
+local hits = asteroids:raycast({0, 2500}, {5000, 2500}, 1)
 print(hits[1] and hits[1].value.id or 'The laser hits nothing.')
 ```
 
@@ -157,7 +157,7 @@ Every structure answers the same questions:
 | What lies in this box, such as a selection box or the view of the camera? | [`structure:query`](../lua-api/spatial2d.md#structurequeryrect) |
 | What lies within this distance, such as the reach of an explosion? | [`structure:queryCircle`](../lua-api/spatial2d.md#structurequerycirclex-y-radius) |
 | What lies at this point, such as under a bullet? | [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointx-y) |
-| What does this ray cross, and in what order? | [`structure:raycast`](../lua-api/spatial2d.md#structureraycastx1-y1-x2-y2-limit) |
+| What does this ray cross, and in what order? | [`structure:raycast`](../lua-api/spatial2d.md#structureraycastfrom-to-limit) |
 | What is closest, or what is the closest one that fits? | [`structure:nearest`](../lua-api/spatial2d.md#structurenearestx-y-maxdistance-accept) |
 | What are the closest few? | [`structure:kNearest`](../lua-api/spatial2d.md#structureknearestx-y-count-maxdistance) |
 | What is under the cursor or the finger? | [`camera:screenToWorld`](../lua-api/graphics2d.md#camerascreentoworldx-y) and [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointx-y) |

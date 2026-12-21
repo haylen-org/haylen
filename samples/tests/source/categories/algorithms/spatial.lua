@@ -16,7 +16,7 @@ local hash = spatial2d.newHashGrid(80)  -- Or newQuadTree, newAabbTree and newKd
 hash:set(enemy, {enemy.x - 16, enemy.y - 16, 32, 32})  -- Setting it again moves it.
 local inside = hash:query({x - 150, y - 100, 300, 200})
 local around, nearest = hash:queryCircle(x, y, 150), hash:kNearest(x, y, 5)
-local hits = hash:raycast(-760, 0, x, y, 3)  -- Each hit holds its value.]]
+local hits = hash:raycast({-760, 0}, {x, y}, 3)  -- Each hit holds its value.]]
 
 local kCount = 400
 local kArea = {-760, -410, 1520, 820}
@@ -110,7 +110,7 @@ function Spatial:ask(x, y)
     elseif self.query == 'point' then
         return structure:queryPoint(x, y)
     elseif self.query == 'ray' then
-        local hits, values = structure:raycast(-760, 0, x, y, 3), {}
+        local hits, values = structure:raycast({-760, 0}, {x, y}, 3), {}
         for index, hit in ipairs(hits) do
             values[index] = hit.value
         end
@@ -197,7 +197,7 @@ function Spatial:draw(area)
     elseif self.query == 'ray' then
         graphics2d.drawStroke({-760, 0, x, y}, {width = 3, color = '#FFFFFFFF', cap = 'round', layer = 3})
         for _, hit in ipairs(self.hits or {}) do
-            graphics2d.drawShape({hit.x - 8, hit.y - 8, 16, 16}, {kind = 'ellipse', color = '#FFFF6B5E', borderWidth = 2, borderColor = '#FF15172A', layer = 4})
+            graphics2d.drawShape({hit.point.x - 8, hit.point.y - 8, 16, 16}, {kind = 'ellipse', color = '#FFFF6B5E', borderWidth = 2, borderColor = '#FF15172A', layer = 4})
         end
     elseif self.query == 'nearest' then
         for _, entity in ipairs(self.found) do

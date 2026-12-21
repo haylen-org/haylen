@@ -47,7 +47,7 @@ function campfire:buildBarrier()
         points[#points + 1] = {math.cos(angle) * self.radius, math.sin(angle) * self.radius}
     end
     local ring = physics2d.newChain(points, {loop = true})
-    self.barrier = self.world:addBody({type = 'static', shape = ring, category = config.category.barrier, mask = config.category.enemy, x = self.x, y = self.y})
+    self.barrier = self.world:addBody({type = 'static', shape = ring, category = config.category.barrier, mask = config.category.enemy, position = {self.x, self.y}})
 end
 
 -- Burns fuel for one frame and returns `true` when the circle grew, so the game can push enemies that are now inside it.

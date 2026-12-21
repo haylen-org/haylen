@@ -423,7 +423,7 @@ function game:clearCircle()
             if fire:contains(x, y, 30) then
                 local dx, dy = x - fire.x, y - fire.y
                 local length = math.max(1, math.sqrt(dx * dx + dy * dy))
-                target.body:setTransform(fire.x + dx / length * (fire.radius + 40), fire.y + dy / length * (fire.radius + 40), 0)
+                target.body:setTransform({fire.x + dx / length * (fire.radius + 40), fire.y + dy / length * (fire.radius + 40)}, 0)
                 target:push(fire.x, fire.y, 500)
             end
         end

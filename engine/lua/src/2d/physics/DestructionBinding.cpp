@@ -33,8 +33,7 @@ namespace haylen::lua::physics2d {
 haylen::physics2d::Explosion2D::Options DestructionBinding::readExplosion(lua_State* L, int index, haylen::physics2d::Explosion2D::Options options) {
     luaL_checktype(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {kExplosionFields});
-    fields.read("x", options.center.x);
-    fields.read("y", options.center.y);
+    fields.read("center", options.center);
     fields.read("radius", options.radius);
     fields.read("impulse", options.impulse);
     fields.read("falloff", options.falloff);
@@ -51,23 +50,19 @@ void DestructionBinding::pushHits(lua_State* L, int worldIndex, const std::vecto
     const int world = lua_absindex(L, worldIndex);
     lua_createtable(L, static_cast<int>(hits.size()), 0);
     for (std::size_t index = 0; index < hits.size(); ++index) {
-        lua_createtable(L, 0, 5);
+        lua_createtable(L, 0, 3);
         Physics2DBinding::push(L, world, hits[index].body);
         lua_setfield(L, -2, "body");
-        lua::Stack::push(L, hits[index].point.x);
-        lua_setfield(L, -2, "x");
-        lua::Stack::push(L, hits[index].point.y);
-        lua_setfield(L, -2, "y");
-        lua::Stack::push(L, hits[index].impulse.x);
-        lua_setfield(L, -2, "impulseX");
-        lua::Stack::push(L, hits[index].impulse.y);
-        lua_setfield(L, -2, "impulseY");
+        lua::Stack::push(L, hits[index].point);
+        lua_setfield(L, -2, "point");
+        lua::Stack::push(L, hits[index].impulse);
+        lua_setfield(L, -2, "impulse");
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 }
 
-// Creates a terrain with `newTerrain(world, {columns, rows, cellSize, x, y, chunkSize, simplifyTolerance, friction, restitution, category, mask, group})`. Its user value is the world object, which its bodies belong to.
-int DestructionBinding::newTerrain(lua_State* L) {
+// Creates a terrain with `world:addTerrain({columns, rows, cellSize, position, chunkSize, simplifyTolerance, friction, restitution, category, mask, group})`. Its user value is the world object, which its bodies belong to.
+int DestructionBinding::addTerrain(lua_State* L) {
     const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::Terrain2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
@@ -76,8 +71,7 @@ int DestructionBinding::newTerrain(lua_State* L) {
         fields.read("columns", options.columns);
         fields.read("rows", options.rows);
         fields.read("cellSize", options.cellSize);
-        fields.read("x", options.origin.x);
-        fields.read("y", options.origin.y);
+        fields.read("position", options.origin);
         fields.read("chunkSize", options.chunkSize);
         fields.read("simplifyTolerance", options.simplifyTolerance);
         options.material = CollisionShape2DBinding::readMaterial(fields, options.material);
@@ -143,12 +137,12 @@ int DestructionBinding::terrainIsSolid(lua_State* L) {
 }
 
 int DestructionBinding::terrainFill(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.fill(haylen::math::Circle2D{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)});
+    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.fill(lua::Stack::read<haylen::math::Circle2D>(L, 2));
     return 0;
 }
 
 int DestructionBinding::terrainCarve(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.carve(haylen::math::Circle2D{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)});
+    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.carve(lua::Stack::read<haylen::math::Circle2D>(L, 2));
     return 0;
 }
 
@@ -162,13 +156,13 @@ int DestructionBinding::terrainCarvePolygon(lua_State* L) {
     return 0;
 }
 
-// Carves a crater with `explode(x, y, radius, blast)` and returns the hits of the blast, whose options default to the center of the crater and twice its radius.
+// Carves a crater with `explode(circle, blast)` and returns the hits of the blast, whose options default to the center of the crater and twice its radius.
 int DestructionBinding::terrainExplode(lua_State* L) {
     haylen::physics2d::Terrain2D& terrain = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object;
-    const haylen::math::Circle2D crater{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)};
+    const auto crater = lua::Stack::read<haylen::math::Circle2D>(L, 2);
     haylen::physics2d::Explosion2D::Options blast{.center = crater.center, .radius = crater.radius * 2.0F};
-    if (!lua_isnoneornil(L, 5)) {
-        blast = readExplosion(L, 5, blast);
+    if (!lua_isnoneornil(L, 3)) {
+        blast = readExplosion(L, 3, blast);
     }
 
     const std::vector<haylen::physics2d::Explosion2D::Hit> hits = terrain.explode(crater, blast);
@@ -224,7 +218,7 @@ int DestructionBinding::terrainDirtyChunkCount(lua_State* L) {
     return 1;
 }
 
-// Pushes bodies away with `explode(world, {x, y, radius, impulse, falloff, occlusion, category, mask})` and returns the hits.
+// Pushes bodies away with `world:explode({center, radius, impulse, falloff, occlusion, mask})` and returns the hits.
 int DestructionBinding::explode(lua_State* L) {
     haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
     pushHits(L, 1, haylen::physics2d::Explosion2D::apply(world, readExplosion(L, 2, {})));
@@ -271,7 +265,9 @@ void DestructionBinding::install(lua_State* L) {
 
 void DestructionBinding::addFunctions(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newTerrain", &lua::Binding::native<&newTerrain>}, {"explode", &lua::Binding::native<&explode>}, {"fracture", &lua::Binding::native<&fracture>}, {"splitPolygon", &lua::Binding::native<&splitPolygon>}, {nullptr, nullptr},
+        {"fracture", &lua::Binding::native<&fracture>},
+        {"splitPolygon", &lua::Binding::native<&splitPolygon>},
+        {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);
 }

@@ -188,21 +188,21 @@ int Senses2DBinding::newHearing(lua_State* L) {
     return 1;
 }
 
-// Reports a noise with `world:reportNoise(x, y, {range = 300, loudness = 1, source, team})`, which the hearings of the world hear in its next step.
+// Reports a noise with `world:reportNoise(position, {range = 300, loudness = 1, source, team})`, which the hearings of the world hear in its next step.
 int Senses2DBinding::reportNoise(lua_State* L) {
     static_cast<void>(lua::Userdata::check<haylen::physics2d::World2D>(L, 1));
     haylen::physics2d::Senses2D::Noise noise;
-    noise.position = {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    if (!lua_isnoneornil(L, 4)) {
-        luaL_checktype(L, 4, LUA_TTABLE);
-        const lua::Options fields(L, 4, {kNoiseFields});
+    noise.position = lua::Stack::read<haylen::math::Vec2>(L, 2);
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        const lua::Options fields(L, 3, {kNoiseFields});
         fields.read("range", noise.range);
         fields.read("loudness", noise.loudness);
-        if (lua_getfield(L, 4, "source") != LUA_TNIL) {
+        if (lua_getfield(L, 3, "source") != LUA_TNIL) {
             noise.source = lua::Userdata::check<ScriptedHandle<Body2D>>(L, -1).handle;
         }
         lua_pop(L, 1);
-        if (lua_getfield(L, 4, "team") != LUA_TNIL) {
+        if (lua_getfield(L, 3, "team") != LUA_TNIL) {
             noise.team = CollisionShape2DBinding::readCategories(L, -1, "a 2D noise", "team");
         }
         lua_pop(L, 1);

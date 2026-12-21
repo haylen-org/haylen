@@ -10,7 +10,7 @@
 
 namespace haylen::lua::math {
 
-// Adds the `Ray2D` class and the ray casts of `math::Raycast2D` to `haylen.math`. Hits cross into Lua as `{x, y, normalX, normalY, distance, fraction}` tables.
+// Adds the `Ray2D` class and the ray casts of `math::Raycast2D` to `haylen.math`. Hits cross into Lua as `{point, normal, distance, fraction}` tables, the fields of the hits of 2D physics.
 class Raycast2DBinding final {
   public:
     static void install(lua_State* L);

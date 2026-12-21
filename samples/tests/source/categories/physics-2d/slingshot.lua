@@ -14,7 +14,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local Slingshot = haylen.class('Slingshot', PhysicsTest)
 
 Slingshot.code = [[
-local shot = world:addBody({type = 'kinematic', shape = physics2d.newCircle(22), x = pouchX + pullX, y = pouchY + pullY})
+local shot = world:addBody({type = 'kinematic', shape = physics2d.newCircle(22), position = {pouchX + pullX, pouchY + pullY}})
 local vx, vy = -pullX * 7.5, -pullY * 7.5
 local points, hit = world:predictPath(shot.position, {vx, vy}, {steps = 150, radius = 22, mask = {kWorld, kTargets}})
 shot.type = 'dynamic'
@@ -79,17 +79,17 @@ function Slingshot:build()
         self.world:destroy()
     end
     self.world = physics2d.newWorld({owner = self})
-    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), category = Slingshot.worldCategory, x = 0, y = Slingshot.ground + 30})
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), category = Slingshot.worldCategory, position = {0, Slingshot.ground + 30}})
 
     self.blocks, self.critters, self.shots = {}, {}, {}
     for _, spec in ipairs(Slingshot.blocks) do
-        local block = self.world:addBody({shape = physics2d.newBox({spec[3], spec[4]}), category = Slingshot.worldCategory, density = 0.8, x = spec[1], y = spec[2]})
+        local block = self.world:addBody({shape = physics2d.newBox({spec[3], spec[4]}), category = Slingshot.worldCategory, density = 0.8, position = {spec[1], spec[2]}})
         Look.dress(block, spec[5])
         self.blocks[#self.blocks + 1] = block
     end
     local round = physics2d.newCircle(26)
     for _, spot in ipairs(Slingshot.targets) do
-        local critter = self.world:addBody({shape = round, category = Slingshot.targetCategory, density = 0.5, x = spot[1], y = spot[2]})
+        local critter = self.world:addBody({shape = round, category = Slingshot.targetCategory, density = 0.5, position = {spot[1], spot[2]}})
         critter.data = {target = true}
         self.critters[#self.critters + 1] = critter
     end
@@ -112,7 +112,7 @@ function Slingshot:build()
 end
 
 function Slingshot:loadShot()
-    self.shot = self.world:addBody({type = 'kinematic', shape = Slingshot.shotShape, category = Slingshot.shotCategory, density = 4, restitution = 0.2, x = Slingshot.pouch[1] + self.pull.x, y = Slingshot.pouch[2] + self.pull.y})
+    self.shot = self.world:addBody({type = 'kinematic', shape = Slingshot.shotShape, category = Slingshot.shotCategory, density = 4, restitution = 0.2, position = {Slingshot.pouch[1] + self.pull.x, Slingshot.pouch[2] + self.pull.y}})
     Look.dress(self.shot, 'slate', {spin = true})
     self.reload = nil
 end
@@ -179,7 +179,7 @@ function Slingshot:fixedUpdate(step)
         end
     end
     if self.shot then
-        self.shot:setTransform(Slingshot.pouch[1] + self.pull.x, Slingshot.pouch[2] + self.pull.y, 0)
+        self.shot:setTransform({Slingshot.pouch[1] + self.pull.x, Slingshot.pouch[2] + self.pull.y}, 0)
     end
     self:simulate(self.world, step)
 end

@@ -1,4 +1,4 @@
--- A rope bridge of planks from `physics2d.newBridge` across a gorge between two grassy cliffs, with a rope rail on posts, loaded with crates, barrels and a heavy block.
+-- A rope bridge of planks from `world:addBridge` across a gorge between two grassy cliffs, with a rope rail on posts, loaded with crates, barrels and a heavy block.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -14,9 +14,9 @@ local Scenery = require('categories.physics-2d.scenery')
 local Bridge = haylen.class('Bridge', PhysicsTest)
 
 Bridge.code = [[
-local bridge = physics2d.newBridge(world, {from = {-560, -8}, to = {560, -8}, segments = 22, thickness = 16, density = 2, friction = 0.8})
+local bridge = world:addBridge({start = {-560, -8}, ['end'] = {560, -8}, segments = 22, thickness = 16, density = 2, friction = 0.8})
 for _, segment in ipairs(bridge:segments()) do
-    plank(segment.x, segment.y, segment.rotation, segment.length)
+    plank(segment.position.x, segment.position.y, segment.rotation, segment.length)
 end
 local points = bridge:points()  -- The rope rail follows the ends of the planks.]]
 
@@ -76,7 +76,7 @@ function Bridge:build()
     for _, outline in ipairs({Bridge.left, Bridge.right}) do
         self.world:addBody({type = 'static', shape = physics2d.newPolygon(outline)})
     end
-    self.bridge = physics2d.newBridge(self.world, {from = {-560, Bridge.deck}, to = {560, Bridge.deck}, segments = 22, thickness = Bridge.thickness, density = 2, friction = 0.8})
+    self.bridge = self.world:addBridge({start = {-560, Bridge.deck}, ['end'] = {560, Bridge.deck}, segments = 22, thickness = Bridge.thickness, density = 2, friction = 0.8})
 
     for index = 1, 3 do
         self:drop('crate', -300 + index * 150, -300)
@@ -84,7 +84,7 @@ function Bridge:build()
 end
 
 function Bridge:drop(kind, x, y)
-    local options = {shape = Bridge.shapes[kind], x = x or self.random:range(-400, 400), y = y or -340, rotation = self.random:range(-0.3, 0.3)}
+    local options = {shape = Bridge.shapes[kind], position = {x or self.random:range(-400, 400), y or -340}, rotation = self.random:range(-0.3, 0.3)}
     if kind == 'crate' then
         Look.dress(self.world:addBody(options), 'woodCrate')
     elseif kind == 'barrel' then
@@ -140,7 +140,7 @@ function Bridge:draw(area)
     Scenery.drawGrass(self.leftGrass, -7)
     Scenery.drawGrass(self.rightGrass, -7)
     for _, segment in ipairs(self.bridge:segments()) do
-        Look.block(segment.x, segment.y, segment.length + 1, Bridge.thickness, 'wood', 1, segment.rotation)
+        Look.block(segment.position.x, segment.position.y, segment.length + 1, Bridge.thickness, 'wood', 1, segment.rotation)
     end
     self:drawRail(self.bridge:points())
     Look.drawAll(self.loads, {layer = 2})

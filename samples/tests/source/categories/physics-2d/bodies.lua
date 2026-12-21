@@ -74,11 +74,11 @@ function Bodies:build()
     self.grab = Grab(self.world)
     self.bodies = {}
 
-    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), x = 0, y = Bodies.ground + 30})
+    self.world:addBody({type = 'static', shape = physics2d.newBox({8000, 60}), position = {0, Bodies.ground + 30}})
     self.world:addBody({type = 'static', shape = physics2d.newChain(Bodies.hills)})
     local ramp = self.world:addBody({type = 'static', shape = physics2d.newSegment({Bodies.ramp[1], Bodies.ramp[2]}, {Bodies.ramp[3], Bodies.ramp[4]})})
     Look.dress(ramp, 'wood', {thickness = 14})
-    local post = self.world:addBody({type = 'static', shape = physics2d.newBox({24, Bodies.ground - Bodies.ramp[2] - 12}), x = Bodies.ramp[1] - 6, y = (Bodies.ramp[2] + Bodies.ground) / 2 + 6})
+    local post = self.world:addBody({type = 'static', shape = physics2d.newBox({24, Bodies.ground - Bodies.ramp[2] - 12}), position = {Bodies.ramp[1] - 6, (Bodies.ramp[2] + Bodies.ground) / 2 + 6}})
     Look.dress(post, 'darkWood')
     self.statics = {post, ramp}
 
@@ -88,7 +88,7 @@ function Bodies:build()
 end
 
 function Bodies:drop(kind, x, y)
-    local options = {x = x or self.random:range(-300, 300), y = y or -260, rotation = self.random:range(0, math.pi)}
+    local options = {position = {x or self.random:range(-300, 300), y or -260}, rotation = self.random:range(0, math.pi)}
     if kind == 'box' or kind == 'steel' then
         options.shape, options.density, options.friction = Bodies.shapes.box, 1, 0.5
     elseif kind == 'circle' or kind == 'ball' then

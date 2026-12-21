@@ -12,11 +12,11 @@ class FluidBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newFluid` on the module table at the top of the stack.
-    static void addFunctions(lua_State* L);
+    // The method `world:addFluid`, which takes the world at index 1.
+    static int addFluid(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 13> kFluidFields{"radius", "smoothingRadius", "density", "friction", "restitution", "viscosity", "iterations", "gravityScale", "maxSpeed", "maxParticles", "category", "mask", "group"};
+    static constexpr std::array<std::string_view, 13> kFluidFields{"radius", "smoothingRadius", "density", "friction", "restitution", "viscosity", "iterations", "gravityScale", "maxLinearSpeed", "maxParticles", "category", "mask", "group"};
     static constexpr std::array<std::string_view, 5> kDrawFields{"radius", "color", "outlineColor", "outlineWidth", "threshold"};
 
     // The metaballs of a fluid are this many smoothing radii wide unless its draw call names their radius.
@@ -25,7 +25,6 @@ class FluidBinding final {
     // Writes two values per particle into the float buffer at index 2 from the position at index 3, or into the list at index 2 or a new one, clearing the entries after them, and leaves it on top.
     static int pushPairs(lua_State* L, bool velocities);
 
-    static int newFluid(lua_State* L);
     static int spawn(lua_State* L);
     static int fill(lua_State* L);
     static int remove(lua_State* L);

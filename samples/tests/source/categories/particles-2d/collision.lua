@@ -63,10 +63,10 @@ function Collision:init(entry)
     self.balls = particles2d.newEmitter({texture = self.ballTexture, rate = 6, lifetime = {6, 8}, speed = {300, 600}, spread = m.tau, gravity = {0, 500}, startSize = 44, endSize = 44, colors = {'#00FFFFFF', '#FFFFFFFF', '#FFFFFFFF', '#00FFFFFF'}, colorTimes = {0, 0.05, 0.9, 1}, tints = {'#FFFF8080', '#FFFFD060', '#FF80E0A0', '#FF80B0FF', '#FFD090FF'}, collision = {type = 'bounds', area = Collision.area, bounce = 0.9}, maxParticles = 64, layer = 2, seed = 232})
 
     self.world = physics2d.newWorld({owner = self})
-    self.round = self.world:addBody({type = 'static', shape = physics2d.newCircle(70), x = 540, y = -170})
-    self.plank = self.world:addBody({type = 'static', shape = physics2d.newBox({280, 24}), x = 790, y = -10, rotation = -0.35})
-    self.paddle = self.world:addBody({type = 'kinematic', shape = physics2d.newBox({280, 22}), x = 600, y = 190, angularVelocity = 1.2})
-    self.base = self.world:addBody({type = 'static', shape = physics2d.newBox({1700, 200}), x = 500, y = Collision.floor + 100})
+    self.round = self.world:addBody({type = 'static', shape = physics2d.newCircle(70), position = {540, -170}})
+    self.plank = self.world:addBody({type = 'static', shape = physics2d.newBox({280, 24}), position = {790, -10}, rotation = -0.35})
+    self.paddle = self.world:addBody({type = 'kinematic', shape = physics2d.newBox({280, 22}), position = {600, 190}, angularVelocity = 1.2})
+    self.base = self.world:addBody({type = 'static', shape = physics2d.newBox({1700, 200}), position = {500, Collision.floor + 100}})
 
     self.drops = particles2d.newEmitter(ParticleTest.look('droplet', {rate = 110, lifetime = 2.6, speed = {60, 120}, direction = 1.5708, spread = 0.1, gravity = {0, 1000}, startSize = 18, endSize = 14, colors = {'#FFA0D0FF', '#FFA0D0FF', '#0080B0FF'}, colorTimes = {0, 0.8, 1}, shape = 'rectangle', shapeSize = {230, 4}, collision = {type = 'world', bounce = 0.35, friction = 0.1}, maxParticles = 512, layer = 2, seed = 233}))
     self.drops.x, self.drops.y = 640, -480

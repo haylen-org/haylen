@@ -20,7 +20,7 @@ PathPredictor2D::Path PathPredictor2D::predict(World2D& world, math::Vec2 positi
     const float subStep = options.step / static_cast<float>(subSteps);
     const math::Vec2 gravity = world.getGravity() * (options.gravityScale * subStep);
     const float damping = 1.0F / (1.0F + subStep * options.linearDamping);
-    const float maxSpeed = world.getMaxSpeed();
+    const float maxLinearSpeed = world.getMaxLinearSpeed();
 
     // A ray sweeps a point, and a radius sweeps a circle of that radius.
     const std::optional<CollisionShape2D> circle = options.radius > 0.0F ? std::optional<CollisionShape2D>(CollisionShape2D::Circle{options.radius}) : std::nullopt;
@@ -34,7 +34,7 @@ PathPredictor2D::Path PathPredictor2D::predict(World2D& world, math::Vec2 positi
         const math::Vec2 start = position;
 
         for (int sub = 0; sub < subSteps; ++sub) {
-            velocity = (gravity + velocity * damping).clampedLength(maxSpeed);
+            velocity = (gravity + velocity * damping).clampedLength(maxLinearSpeed);
             position += velocity * subStep;
         }
 

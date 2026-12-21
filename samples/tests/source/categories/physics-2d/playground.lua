@@ -15,9 +15,9 @@ local Playground = haylen.class('Playground', PhysicsTest)
 
 Playground.code = [[
 world.gravity = {0, 980}  -- Writing it wakes every body.
-local body = world:addBody({shape = physics2d.newBox({60, 60}), density = 1, friction = 0.6, restitution = 0.3, x = x, y = y, linearDamping = 0.2, angularDamping = 0.5, gravityScale = 1})
+local body = world:addBody({shape = physics2d.newBox({60, 60}), density = 1, friction = 0.6, restitution = 0.3, position = {x, y}, linearDamping = 0.2, angularDamping = 0.5, gravityScale = 1})
 body.restitution = 0.9  -- The material changes while it moves.
-body:applyImpulse(dragX * strength, dragY * strength)
+body:applyImpulse({dragX * strength, dragY * strength})
 print(body.mass, body.linearVelocity:length())]]
 
 Playground.tools = {{id = 'drop', text = 'Drop'}, {id = 'grab', text = 'Grab'}, {id = 'push', text = 'Push'}, {id = 'shoot', text = 'Shoot'}}
@@ -109,7 +109,7 @@ end
 -- Drops a body of the chosen kind with the values of the panel, and chooses it.
 function Playground:drop(x, y)
     local values = self.values
-    local body = self.world:addBody({shape = Playground.shapes[self.kind], density = values.density, friction = values.friction, restitution = values.restitution, x = x, y = y, linearDamping = values.linearDamping, angularDamping = values.angularDamping, gravityScale = values.gravityScale})
+    local body = self.world:addBody({shape = Playground.shapes[self.kind], density = values.density, friction = values.friction, restitution = values.restitution, position = {x, y}, linearDamping = values.linearDamping, angularDamping = values.angularDamping, gravityScale = values.gravityScale})
     Look.dress(body, Playground.materials[self.kind], {spin = self.kind == 'ball'})
     self.bodies[#self.bodies + 1] = body
     self.chosen = body
@@ -152,7 +152,7 @@ function Playground:shoot()
     local x, y, dx, dy = self:muzzle()
     local speed = self.values.shot
     local length = Playground.barrelLength
-    local ball = self.world:addBody({shape = Playground.shotShape, density = 4, restitution = 0.2, x = x + dx * length, y = y + dy * length, bullet = true, vx = dx * speed, vy = dy * speed})
+    local ball = self.world:addBody({shape = Playground.shotShape, density = 4, restitution = 0.2, position = {x + dx * length, y + dy * length}, bullet = true, linearVelocity = {dx * speed, dy * speed}})
     Look.dress(ball, 'iron')
     self.shots[#self.shots + 1] = ball
     -- The oldest shots leave, so a long stream of them never fills the room.
@@ -196,7 +196,7 @@ function Playground:update(dt)
         local body = self.chosen
         if body and body.valid then
             local strength = self.values.push * body.mass
-            body:applyImpulse((self.pushing[1] - x) * strength, (self.pushing[2] - y) * strength)
+            body:applyImpulse({(self.pushing[1] - x) * strength, (self.pushing[2] - y) * strength})
         end
         self.pushing = nil
     end

@@ -88,15 +88,15 @@ TEST_F(WorldTuningTest, StopsFastBodiesAtThinWalls) {
 
 TEST_F(WorldTuningTest, ClampsSpeedsToTheWorldLimit) {
     World2D world({.gravity = {}}, backend);
-    EXPECT_NEAR(world.getMaxSpeed(), 400.0F * 64.0F, 1.0F);
+    EXPECT_NEAR(world.getMaxLinearSpeed(), 400.0F * 64.0F, 1.0F);
     Body2D ball = world.addBody({.shape = circle(4.0F), .linearVelocity = {40000.0F, 0.0F}});
     world.step(1.0F / 60.0F);
     EXPECT_NEAR(ball.getLinearVelocity().x, 25600.0F, 1.0F);
-    world.setMaxSpeed(60000.0F);
+    world.setMaxLinearSpeed(60000.0F);
     ball.setLinearVelocity({40000.0F, 0.0F});
     world.step(1.0F / 60.0F);
     EXPECT_NEAR(ball.getLinearVelocity().x, 40000.0F, 1.0F);
-    EXPECT_THROW(world.setMaxSpeed(-1.0F), std::invalid_argument);
+    EXPECT_THROW(world.setMaxLinearSpeed(-1.0F), std::invalid_argument);
 }
 
 TEST_F(WorldTuningTest, StacksSettleAndSleep) {
@@ -105,12 +105,12 @@ TEST_F(WorldTuningTest, StacksSettleAndSleep) {
     simulate(world, 1.0F);
     const math::Vec2 settled = boxes.back().getPosition();
     simulate(world, 3.0F);
-    EXPECT_EQ(world.getAwakeBodyCount(), 0U);
+    EXPECT_EQ(world.getActiveBodyCount(), 0U);
     EXPECT_LT(math::Vec2::distance(boxes.back().getPosition(), settled), 1.0F);
 
     // A sleeping pile reacts to a change of gravity, which wakes every body.
     world.setGravity({0.0F, -980.0F});
-    EXPECT_EQ(world.getAwakeBodyCount(), 10U);
+    EXPECT_EQ(world.getActiveBodyCount(), 10U);
     world.step(1.0F / 60.0F);
     EXPECT_LT(boxes.back().getPosition().y, settled.y);
 
@@ -118,14 +118,14 @@ TEST_F(WorldTuningTest, StacksSettleAndSleep) {
     World2D restless({.subSteps = 8, .sleepEnabled = false}, backend);
     (void)stack(restless, 5);
     simulate(restless, 4.0F);
-    EXPECT_EQ(restless.getAwakeBodyCount(), 5U);
+    EXPECT_EQ(restless.getActiveBodyCount(), 5U);
     EXPECT_EQ(restless.getSubSteps(), 8);
     restless.setSubSteps(2);
     EXPECT_EQ(restless.getSubSteps(), 2);
     EXPECT_THROW(restless.setSubSteps(0), std::invalid_argument);
     const WorldStats2D stats = restless.getStats();
     EXPECT_EQ(stats.bodies, 6);
-    EXPECT_EQ(stats.awakeBodies, 5);
+    EXPECT_EQ(stats.activeBodies, 5);
     EXPECT_GE(stats.contacts, 5);
 }
 
@@ -230,10 +230,10 @@ TEST_F(WorldTuningTest, PicksTheNearestBodiesWithinARadius) {
 TEST_F(WorldTuningTest, ReadsTheSectionOfHaylenJson) {
     WorldSettings2D settings;
     CollisionCategories2D categories;
-    EXPECT_EQ(readSection(R"({"gravity": [0, 500], "subSteps": 8, "maxSpeed": 2000, "sleepEnabled": false, "categories": ["ground", "player"]})", settings, categories), "");
+    EXPECT_EQ(readSection(R"({"gravity": [0, 500], "subSteps": 8, "maxLinearSpeed": 2000, "sleepEnabled": false, "categories": ["ground", "player"]})", settings, categories), "");
     EXPECT_EQ(settings.gravity, math::Vec2(0.0F, 500.0F));
     EXPECT_EQ(settings.subSteps, 8);
-    EXPECT_EQ(settings.maxSpeed, 2000.0F);
+    EXPECT_EQ(settings.maxLinearSpeed, 2000.0F);
     EXPECT_FALSE(settings.sleepEnabled);
     EXPECT_EQ(categories.getBit("player"), 2U);
 

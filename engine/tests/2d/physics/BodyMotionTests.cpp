@@ -124,8 +124,8 @@ TEST_F(BodyMotionTest, ChangesMaterialsAndSleepWhileRunning) {
     EXPECT_THROW(box.setMaterial({.friction = -1.0F}), std::invalid_argument);
     EXPECT_FLOAT_EQ(box.getMaterial().friction, 1.0F);
 
-    box.setSleepThreshold(10.0F);
-    EXPECT_NEAR(box.getSleepThreshold(), 10.0F, 1e-3F);
+    box.setSleepVelocity(10.0F);
+    EXPECT_NEAR(box.getSleepVelocity(), 10.0F, 1e-3F);
     box.setSleepEnabled(false);
     EXPECT_FALSE(box.isSleepEnabled());
 }

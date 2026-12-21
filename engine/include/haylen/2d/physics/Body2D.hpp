@@ -76,7 +76,7 @@ class Body2D final {
         float continuousThreshold = 0.5F;
         bool fastRotation = false;
         bool sleepEnabled = true;
-        std::optional<float> sleepThreshold{};
+        std::optional<float> sleepVelocity{};
     };
 
     // The mass in kilograms, the center of mass in the space of the body and the rotational inertia around that center in kilograms times squared world units.
@@ -145,8 +145,8 @@ class Body2D final {
     void setAwake(bool value);
     [[nodiscard]] bool isSleepEnabled() const;
     void setSleepEnabled(bool value);
-    [[nodiscard]] float getSleepThreshold() const;
-    void setSleepThreshold(float value);
+    [[nodiscard]] float getSleepVelocity() const;
+    void setSleepVelocity(float value);
     [[nodiscard]] bool isEnabled() const;
     void setEnabled(bool value);
 

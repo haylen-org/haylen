@@ -12,17 +12,17 @@ Grab.reach = 28
 -- The table `options` takes the `strength` of the pull in multiples of the weight of the held bodies, and the `mask` of the categories it drags, which leaves out bodies that should not be dragged.
 function Grab:init(world, options)
     options = options or {}
-    self.grabber = physics2d.newGrabber(world, {strength = options.strength, mask = options.mask})
+    self.grabber = world:addGrabber({strength = options.strength, mask = options.mask})
 end
 
 function Grab:update(pointer, camera)
     if pointer.pressed then
         self.grabber.pickRadius = Grab.reach / camera.zoom.x
-        self.grabber:grab(pointer.worldX, pointer.worldY)
+        self.grabber:grab({pointer.worldX, pointer.worldY})
     elseif pointer.released then
         self.grabber:release()
     end
-    self.grabber:moveTo(pointer.worldX, pointer.worldY)
+    self.grabber:moveTo({pointer.worldX, pointer.worldY})
 end
 
 function Grab:release()

@@ -58,7 +58,7 @@ class Simulation2D {
         AngularDamping,
         GravityScale,
         ContinuousThreshold,
-        SleepThreshold,
+        SleepVelocity,
     };
 
     // The vectors of a body, of which the world sets only the linear velocity, since the world center follows the position and the center of mass.
@@ -239,7 +239,7 @@ class Simulation2D {
     virtual void wakeAll() = 0;
 
     [[nodiscard]] virtual WorldStats2D getStats() const = 0;
-    [[nodiscard]] virtual std::size_t getAwakeBodyCount() const = 0;
+    [[nodiscard]] virtual std::size_t getActiveBodyCount() const = 0;
 
     // Draws the shapes, joints and contacts in world units through a debug drawing.
     virtual void drawDebug(const debug::DebugDrawClient& target) const = 0;

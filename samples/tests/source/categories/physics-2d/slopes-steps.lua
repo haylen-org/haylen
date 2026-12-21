@@ -96,14 +96,14 @@ function SlopesSteps:build()
     for index = 1, 2 do
         local origin = index == 1 and -400 or 400
         local world = physics2d.newWorld({owner = self, gravity = {0, SlopesSteps.gravity}})
-        world:addBody({type = 'static', shape = outline, friction = 0.6, x = origin})
+        world:addBody({type = 'static', shape = outline, friction = 0.6, position = {origin, 0}})
         self.halves[index] = {world = world, origin = origin}
     end
 
     local left, right = self.halves[1], self.halves[2]
     local reach = SlopesSteps.height / 2 - SlopesSteps.radius
     local capsule = physics2d.newCapsule({0, -reach}, {0, reach}, SlopesSteps.radius)
-    self.capsule = left.world:addBody({shape = capsule, friction = 0, x = left.origin - 160, y = 80, locks = {rotation = true}, sleepEnabled = false})
+    self.capsule = left.world:addBody({shape = capsule, friction = 0, position = {left.origin - 160, 80}, locks = {rotation = true}, sleepEnabled = false})
     self.character = right.world:addCharacter({position = {right.origin - 160, 80}, radius = SlopesSteps.radius, height = SlopesSteps.height, stepHeight = 20, floorDistance = 20, maxSlopeAngle = self.maxSlope})
     self.velocity = {x = 0, y = 0}
 end

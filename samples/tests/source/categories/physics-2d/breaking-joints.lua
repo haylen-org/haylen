@@ -181,7 +181,7 @@ function BreakingJoints:sag(span, count, pitch)
 end
 
 function BreakingJoints:add(x, y, shape, material, density)
-    local body = self.world:addBody({shape = shape, density = density, x = x, y = y})
+    local body = self.world:addBody({shape = shape, density = density, position = {x, y}})
     if material then
         Look.dress(body, material)
         self.bodies[#self.bodies + 1] = body

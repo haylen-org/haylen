@@ -239,7 +239,7 @@ local navigation2d = require('haylen.navigation2d')
 local grid = navigation2d.newGrid(20, 12)
 grid:setWalkable(10, 2, false)
 local hit = grid:raycast({8, 80}, {600, 80}, 32)
-print(hit.column, hit.row, hit.x, hit.normalX) -- 10 2 320.0 -1.0
+print(hit.column, hit.row, hit.point.x, hit.normal.x) -- 10 2 320.0 -1.0
 ```
 
 ### grid:dijkstraMap(sources, options)

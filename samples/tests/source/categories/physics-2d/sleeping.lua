@@ -15,11 +15,11 @@ local Sleeping = haylen.class('Sleeping', PhysicsTest)
 
 Sleeping.code = [[
 local world = physics2d.newWorld({sleepEnabled = true})
-local block = world:addBody({x = 0, y = 345, sleepThreshold = 3.2})
+local block = world:addBody({position = {0, 345}, sleepVelocity = 3.2})
 local asleep = not block.awake
 world:wakeAll()
 local stats = world:stats()
-print(stats.awakeBodies, stats.stepMilliseconds)]]
+print(stats.activeBodies, stats.stepMilliseconds)]]
 
 Sleeping.rows = 22
 Sleeping.size = 24
@@ -62,12 +62,12 @@ function Sleeping:build()
     for index, sleeping in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
         local world = physics2d.newWorld({owner = self, sleepEnabled = sleeping})
-        world:addBody({type = 'static', shape = Sleeping.groundShape, x = origin, y = Sleeping.ground + 30})
+        world:addBody({type = 'static', shape = Sleeping.groundShape, position = {origin, Sleeping.ground + 30}})
         local blocks = {}
         for row = 0, Sleeping.rows - 1 do
             for column = 0, Sleeping.rows - row - 1 do
                 local x = origin + (column - (Sleeping.rows - row) / 2 + 0.5) * (size + 1)
-                local block = world:addBody({shape = Sleeping.blockShape, x = x, y = Sleeping.ground - size / 2 - row * size, sleepThreshold = self.threshold})
+                local block = world:addBody({shape = Sleeping.blockShape, position = {x, Sleeping.ground - size / 2 - row * size}, sleepVelocity = self.threshold})
                 Look.dress(block, Sleeping.awake)
                 blocks[#blocks + 1] = {body = block, look = block.data.look}
             end
@@ -80,7 +80,7 @@ function Sleeping:setThreshold(value)
     self.threshold = value
     for _, half in ipairs(self.halves) do
         for _, block in ipairs(half.blocks) do
-            block.body.sleepThreshold = value
+            block.body.sleepVelocity = value
         end
     end
 end
@@ -88,7 +88,7 @@ end
 function Sleeping:dropBall()
     local offset = self.random:range(-200, 200)
     for _, half in ipairs(self.halves) do
-        local ball = half.world:addBody({shape = Sleeping.ballShape, density = 4, x = half.origin + offset, y = -400})
+        local ball = half.world:addBody({shape = Sleeping.ballShape, density = 4, position = {half.origin + offset, -400}})
         Look.dress(ball, 'red', {spin = true})
         half.balls[#half.balls + 1] = ball
     end
@@ -118,7 +118,7 @@ end
 -- Takes the awake bodies of each world and the average time of its steps since the last sample, which the plates and the status show together.
 function Sleeping:sample()
     for _, half in ipairs(self.halves) do
-        half.awake = half.world:stats().awakeBodies
+        half.awake = half.world:stats().activeBodies
         half.cost = half.steps > 0 and half.total / half.steps or 0
         half.total, half.steps = 0, 0
     end

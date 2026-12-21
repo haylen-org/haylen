@@ -35,7 +35,7 @@ class Vehicle2D final {
         float density = 2.0F;
         float wheelDensity = 1.0F;
         float wheelFriction = 0.9F;
-        float suspensionHertz = 5.0F;
+        float suspensionFrequency = 5.0F;
         float suspensionDamping = 0.7F;
         float suspensionTravel = 10.0F;
         float acceleration = 600.0F;
@@ -56,10 +56,10 @@ class Vehicle2D final {
     Vehicle2D(const Vehicle2D&) = delete;
     Vehicle2D& operator=(const Vehicle2D&) = delete;
 
-    // The throttle runs from -1, full reverse, to 1, full ahead, and 0 lets the car roll. The brake runs from 0 to 1 and holds the wheels with that share of the brake. Values outside are clamped.
-    void setThrottle(float value);
-    [[nodiscard]] float getThrottle() const noexcept {
-        return throttle;
+    // The input `forward` is the throttle from -1, full reverse, to 1, full ahead, and 0 lets the car roll. The brake runs from 0 to 1 and holds the wheels with that share of the brake. Values outside are clamped.
+    void setForward(float value);
+    [[nodiscard]] float getForward() const noexcept {
+        return forward;
     }
     void setBrake(float value);
     [[nodiscard]] float getBrake() const noexcept {
@@ -67,12 +67,12 @@ class Vehicle2D final {
     }
 
     // Tells whether a wheel touched the ground in the last step.
-    [[nodiscard]] bool isGrounded() const;
+    [[nodiscard]] bool isOnGround() const;
     // Returns the speed of the chassis along its own axis in world units per second, positive when it drives toward its front.
     [[nodiscard]] float getSpeed() const;
 
-    [[nodiscard]] Body2D getChassis() const noexcept {
-        return chassis;
+    [[nodiscard]] Body2D getBody() const noexcept {
+        return body;
     }
     [[nodiscard]] Body2D getRearWheel() const noexcept {
         return wheels[0];
@@ -101,11 +101,11 @@ class Vehicle2D final {
 
     World2D& world;
     Options options;
-    Body2D chassis;
+    Body2D body;
     std::array<Body2D, 2> wheels{};
     std::array<Joint2D, 2> suspension{};
     std::array<math::Vec2, 2> axles{};
-    float throttle = 0.0F;
+    float forward = 0.0F;
     float brake = 0.0F;
     float driveTorque = 0.0F;
     float brakeTorque = 0.0F;

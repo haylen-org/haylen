@@ -13,11 +13,11 @@ ContactEvents.step = 1 / 60
 -- Every mode drops the same pile, so only the way Lua hears the hits changes.
 function ContactEvents.newPile()
     local world = physics2d.newWorld({gravity = {0, 980}})
-    world:addBody({type = 'static', x = 0, y = 1000, shape = physics2d.newBox({2400, 40})})
+    world:addBody({type = 'static', position = {0, 1000}, shape = physics2d.newBox({2400, 40})})
     local crate = physics2d.newBox({20, 20})
     for index = 0, ContactEvents.boxes - 1 do
         local column, row = index % ContactEvents.columns, index // ContactEvents.columns
-        local box = world:addBody({x = (column - ContactEvents.columns / 2) * ContactEvents.spacing, y = 900 - row * ContactEvents.spacing, shape = crate})
+        local box = world:addBody({position = {(column - ContactEvents.columns / 2) * ContactEvents.spacing, 900 - row * ContactEvents.spacing}, shape = crate})
         box.data = index
     end
     return world
