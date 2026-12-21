@@ -12,7 +12,7 @@ class ToolchainIdentity:
     """The toolchain that configured a build tree: the version that each of its compilers reports, and for the compilers of Apple, which the same path serves from whichever Xcode the developer folder names, the version and the build of that Xcode with its developer folder. Objects of two toolchains never meet in one tree, since they may disagree on the C++ library and the headers of the SDK."""
 
     APPLE_COMPILER = "Apple clang"
-    # MSVC prints its version only while it compiles, and its folder, such as `MSVC/14.44.35207/bin/Hostx64/x64`, names the version of its tools.
+    # MSVC prints its version only while it compiles, and its folder, such as `MSVC/14.44.35207/bin/Hostx64/x64`, names the version of its tools. Its messages are in English in every tree, which names the prefix of the headers that the configure of a tree reads from them.
     MSVC = "cl"
     MSVC_VERSION_DEPTH = 3
 
@@ -34,7 +34,7 @@ class ToolchainIdentity:
         if not compiler.is_file():
             return None
         if compiler.stem.lower() == ToolchainIdentity.MSVC:
-            return f"MSVC {compiler.parents[ToolchainIdentity.MSVC_VERSION_DEPTH].name}"
+            return f"MSVC {compiler.parents[ToolchainIdentity.MSVC_VERSION_DEPTH].name} with its messages in English"
         lines = context.process.capture([compiler, "--version"]).strip().splitlines()
         return lines[0].strip() if lines else ""
 

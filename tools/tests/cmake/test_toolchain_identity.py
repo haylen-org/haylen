@@ -99,5 +99,5 @@ class ToolchainIdentityTest:
         recorded = RecordedCommands(tmp_path)
 
         identity = ToolchainIdentity.of(recorded.context, [str(compiler)])
-        assert identity.compilers == {str(compiler): "MSVC 14.44.35207"}
+        assert identity.compilers == {str(compiler): "MSVC 14.44.35207 with its messages in English"}
         assert recorded.commands == [], "MSVC answers no version without compiling, so the tooling never runs it."

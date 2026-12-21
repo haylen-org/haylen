@@ -2,9 +2,11 @@ import os
 import shutil
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from types import MappingProxyType
 
 from haylen.cmake.toolchain_identity import ToolchainIdentity
 from haylen.core.folders import Folders
+from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.product_folders import ProductFolders
@@ -19,6 +21,8 @@ class CMakeTree:
     COMPILERS = ("CMAKE_C_COMPILER", "CMAKE_CXX_COMPILER")
     # Apps and plugins use no C++ modules, like the engine, so their trees compile without the scan for modules, which CMake would pair with a module `std` read from the standard library that it finds, the one of the host even for a cross compiler such as the one of the Android NDK.
     WITHOUT_MODULE_SCAN = "-DCMAKE_CXX_SCAN_FOR_MODULES=OFF"
+    # The Microsoft compiler writes the line of each header that "/showIncludes" prints, whose prefix Ninja reads the dependencies of an object from, in the language and the code page of its installation, which the prefix that CMake detects as text never matches for a language with accents, so every tree asks it for English, the language that Microsoft documents "VSLANG" with.
+    MICROSOFT_LANGUAGE = MappingProxyType({"VSLANG": "1033"})
 
     def __init__(self, context: ToolingContext, folder: Path) -> None:
         self.context = context
@@ -46,7 +50,7 @@ class CMakeTree:
     def configure(self, command: Sequence[object], env: Mapping[str, str] | None = None) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / CMakeTree.CONFIGURED).unlink(missing_ok=True)
-        self.context.process.run(command, env=env)
+        self.context.process.run(command, env=self.environment(env))
         compilers = [compiler for compiler in map(self.cache_value, CMakeTree.COMPILERS) if compiler]
         ToolchainIdentity.of(self.context, compilers).save(self.folder / CMakeTree.TOOLCHAIN)
         (self.folder / CMakeTree.CONFIGURED).write_text("", encoding="utf-8")
@@ -60,10 +64,16 @@ class CMakeTree:
         (self.folder / Emscripten.MARKER).write_text(Emscripten.VERSION, encoding="utf-8")
 
     def build(self, targets: Sequence[str], configuration: str) -> None:
-        self.context.process.run(["cmake", "--build", self.folder, "--config", configuration, "--target", *targets, "--parallel", str(self.context.jobs)])
+        self.context.process.run(["cmake", "--build", self.folder, "--config", configuration, "--target", *targets, "--parallel", str(self.context.jobs)], env=self.environment(None))
 
     def install(self, component: str, prefix: Path, configuration: str) -> None:
-        self.context.process.run(["cmake", "--install", self.folder, "--config", configuration, "--component", component, "--prefix", prefix])
+        self.context.process.run(["cmake", "--install", self.folder, "--config", configuration, "--component", component, "--prefix", prefix], env=self.environment(None))
+
+    def environment(self, env: Mapping[str, str] | None) -> Mapping[str, str] | None:
+        """The environment of the tools of the tree, the one given or else the one of the command, in which the Microsoft compiler of a Windows machine writes its messages in English whatever the language of its installation."""
+        if Host.system() != "windows":
+            return env
+        return {**(env if env is not None else self.context.environment), **CMakeTree.MICROSOFT_LANGUAGE}
 
     def holds_compiler(self, compilers: tuple[Path, Path] | None) -> bool:
         """Tells whether CMake configured the tree with these C and C++ compilers, or with any for nothing, which a tree keeps for good, since CMake cannot switch the compilers of a tree."""
