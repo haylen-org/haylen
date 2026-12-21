@@ -114,6 +114,7 @@ class StorageBinding final {
     static int setSaveVersion(lua_State* L);
     static int saveVersion(lua_State* L);
     static int addMigration(lua_State* L);
+    static int clearMigrations(lua_State* L);
     static int exportSlot(lua_State* L);
     static int importSlot(lua_State* L);
     static int writeSlot(lua_State* L);

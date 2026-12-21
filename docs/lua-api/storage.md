@@ -502,6 +502,20 @@ end)
 local game = storage.readSlot('slot-1')
 ```
 
+### storage.clearMigrations()
+
+Removes every migration that `storage.addMigration` registered, such as before an app registers the migrations of another set of saves. A read of an older slot then raises `The save slot "<slot>" has version <version> and no migration reaches version <version>.` until migrations come back.
+
+```lua
+local storage = require('haylen.storage')
+
+storage.clearMigrations()
+storage.addMigration(1, function(data)
+    data.version = 'remastered'
+    return data
+end)
+```
+
 ## Cloud saves
 
 A cloud save plugin moves slots between the devices of a player. It uploads the bytes that `storage.exportSlot` returns and gives downloaded bytes to `storage.importSlot`.

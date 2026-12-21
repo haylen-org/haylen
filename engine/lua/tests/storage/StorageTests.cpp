@@ -242,6 +242,7 @@ TEST(StorageLuaTest, MigratesSlotsAndMovesThemBetweenDevices) {
     // clang-format on
     EXPECT_EQ(fixture.lua("local data = storage.readSlot('slot-1') return data.inventory[1] .. ' ' .. data.stamina .. ' ' .. tostring(data.items) .. ' ' .. storage.saveVersion()"), "axe 100 nil 3");
     EXPECT_EQ(fixture.lua("local info = storage.slotInfo('slot-1') return info.version .. ' ' .. info.revision .. ' ' .. tostring(info.recovered) .. ' ' .. table.concat(written, ',')"), "1 1 false slot-1:1:1");
+    EXPECT_NE(fixture.lua("storage.clearMigrations() local ok, message = pcall(storage.readSlot, 'slot-1') storage.addMigration(1, function(data) data.inventory = data.items data.items = nil return data end) storage.addMigration(2, function(data) data.stamina = 100 return data end) return message").find("has version 1 and no migration reaches version 3."), std::string::npos);
 
     // clang-format off
     fixture.runLua(R"(
