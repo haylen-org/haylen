@@ -16,6 +16,8 @@
 #include "NativeDemoStore.hpp"
 #include "haylen/platform/native/HaylenNative.h"
 
+namespace native_demo {
+
 // The desktop part of the Native Demo plugin, a C++ library for macOS, Windows and Linux built on the standard library and the threads of each system. The function `native.load` hands its init function the `HaylenNativeApi` of the engine, through which the library answers the methods of the plugin, sends its events, pushes its video and audio streams, opens its screens over the window of the app and hears the errors that stop the app. Its handlers, their cancel functions, its screens and its error handler run on the frame thread, and its threads only emit events, answer calls, end screens and push frames and samples.
 // The desktops place no views of native libraries over the app, so the banner, the covering native screen and the map fail with the code `unsupported`, and so do the file picker and the share sheet, which the desktop systems offer through no shared API, the camera, the microphone and the location, whose desktop APIs differ on each system, and `parameters`, since native libraries receive no plugin parameters. The confirm screen, the fake store, the fake ads and the fake sign-in are windows of their own, which `NativeDemoScreen` opens with the window of the app from `getWindow`, and the other apps open through the shell of each system.
 class NativeDemoPlugin final {
@@ -134,3 +136,5 @@ class NativeDemoPlugin final {
     unsigned capturedFrames = 0;
     NativeDemoStore store;
 };
+
+} // namespace native_demo

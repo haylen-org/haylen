@@ -7,6 +7,8 @@
 
 #include "haylen/platform/native/HaylenNative.h"
 
+namespace native_demo {
+
 // The screens of the desktops: a native window over the window of the app with a title, a question and up to three buttons, Close, Decline and Confirm. The confirm screen, the fake store, the fake ads and the fake sign-in show their texts and results in it. The file `NativeDemoScreen.mm` opens it as a sheet of the window of the app on macOS, and `NativeDemoScreen.cpp` as a window that the window of the app owns on Windows and as a transient X11 window with a connection of its own on Linux.
 class NativeDemoScreen final {
   public:
@@ -32,3 +34,5 @@ class NativeDemoScreen final {
     struct Showing;
     [[nodiscard]] static Showing& getShowing();
 };
+
+} // namespace native_demo

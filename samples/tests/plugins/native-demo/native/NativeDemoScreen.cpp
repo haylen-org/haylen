@@ -20,6 +20,8 @@
 #include <thread>
 #endif
 
+namespace native_demo {
+
 #if defined(_WIN32)
 
 struct NativeDemoScreen::Showing {
@@ -273,3 +275,5 @@ void NativeDemoScreen::cancel(std::uint64_t screen) {
 }
 
 #endif
+
+} // namespace native_demo

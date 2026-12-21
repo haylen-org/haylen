@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <span>
 
+namespace native_demo {
+
 // The pictures of the demo. The island is a small island with a palm and its coconuts under the sun and two clouds, in a sea with waves, in fractions of the width and the height of the picture, the same on every platform. Every shape has the outline of the art, the sun a soft halo, the sand and the leaves a lighter highlight and the island a shadow on the water. The video moves the waves and floats the sun with the time.
 class NativeDemoPicture final {
   public:
@@ -71,3 +73,5 @@ class NativeDemoPicture final {
     // The color of one point of the picture at the time in seconds, painted from the back to the front.
     [[nodiscard]] static Color scene(float x, float y, float width, float height, float seconds);
 };
+
+} // namespace native_demo

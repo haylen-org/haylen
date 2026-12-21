@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+namespace native_demo {
+
 std::vector<std::uint8_t> NativeDemoPng::encode(std::span<const std::uint8_t> pixels, int width, int height) {
     const std::size_t row = static_cast<std::size_t>(width) * 4 + 1;
     const std::size_t raw = row * static_cast<std::size_t>(height);
@@ -61,3 +63,5 @@ void NativeDemoPng::appendChunk(std::vector<std::uint8_t>& file, std::string_vie
     file.insert(file.end(), data.begin(), data.end());
     put32(file, crc(std::span(file).subspan(start)));
 }
+
+} // namespace native_demo

@@ -6,8 +6,10 @@
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_demo(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     static_cast<void>(kernel);
-    return NativeDemoEngine::define(definition);
+    return native_demo::NativeDemoEngine::define(definition);
 }
+
+namespace native_demo {
 
 NativeDemoEngine NativeDemoEngine::instance;
 const HaylenCoreTypeAccessorsTable NativeDemoEngine::kAccessors{nullptr, nullptr, nullptr, &NativeDemoEngine::isValid};
@@ -52,3 +54,5 @@ bool NativeDemoEngine::isValid(void* self, HaylenInstance target) {
     static_cast<void>(target);
     return true;
 }
+
+} // namespace native_demo

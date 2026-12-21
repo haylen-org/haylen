@@ -6,6 +6,8 @@
 #include <string_view>
 #include <vector>
 
+namespace native_demo {
+
 // Encodes RGBA pixels as a PNG file with stored deflate blocks, which needs no compressor.
 class NativeDemoPng final {
   public:
@@ -21,3 +23,5 @@ class NativeDemoPng final {
     // Appends a chunk of the type with its data and the checksum of both.
     static void appendChunk(std::vector<std::uint8_t>& file, std::string_view type, std::span<const std::uint8_t> data);
 };
+
+} // namespace native_demo

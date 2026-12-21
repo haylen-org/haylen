@@ -14,20 +14,24 @@
 @property(nonatomic, strong) NSWindow* parent;
 @property(nonatomic, strong) NSWindow* sheet;
 
-- (instancetype)initWithContent:(NativeDemoScreen::Content)content;
+- (instancetype)initWithContent:(native_demo::NativeDemoScreen::Content)content;
 - (void)endWithResult:(const std::string&)json ok:(int)ok;
 
 @end
+
+namespace native_demo {
 
 struct NativeDemoScreen::Showing {
     NativeDemoSheet* sheet = nil;
 };
 
+} // namespace native_demo
+
 @implementation NativeDemoSheet {
-    NativeDemoScreen::Content content;
+    native_demo::NativeDemoScreen::Content content;
 }
 
-- (instancetype)initWithContent:(NativeDemoScreen::Content)given {
+- (instancetype)initWithContent:(native_demo::NativeDemoScreen::Content)given {
     self = [super init];
     if (self != nil) {
         content = std::move(given);
@@ -56,7 +60,7 @@ struct NativeDemoScreen::Showing {
 
 // The record of the screen that shows holds the only reference to the sheet, so it lets go last, once nothing reads the sheet anymore.
 - (void)endWithResult:(const std::string&)json ok:(int)ok {
-    NativeDemoScreen::Showing& showing = NativeDemoScreen::getShowing();
+    native_demo::NativeDemoScreen::Showing& showing = native_demo::NativeDemoScreen::getShowing();
     if (showing.sheet != self) {
         return;
     }
@@ -66,6 +70,8 @@ struct NativeDemoScreen::Showing {
 }
 
 @end
+
+namespace native_demo {
 
 NativeDemoScreen::Showing& NativeDemoScreen::getShowing() {
     static Showing* showing = new Showing();
@@ -117,3 +123,5 @@ void NativeDemoScreen::cancel(std::uint64_t screen) {
         [sheet endWithResult:R"({"message":"The app gave the screen up.","code":"cancelled"})" ok:0];
     }
 }
+
+} // namespace native_demo

@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <utility>
 
+namespace native_demo {
+
 const NativeDemoStore::Product* NativeDemoStore::findProduct(std::string_view id) {
     const auto found = std::ranges::find(kProducts, id, &Product::id);
     return found != kProducts.end() ? &*found : nullptr;
@@ -69,3 +71,5 @@ void NativeDemoStore::signOut() {
     const std::scoped_lock guard(lock);
     token.clear();
 }
+
+} // namespace native_demo

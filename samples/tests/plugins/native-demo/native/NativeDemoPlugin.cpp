@@ -27,6 +27,8 @@
 #include <crt_externs.h>
 #endif
 
+namespace native_demo {
+
 const std::array<std::pair<std::string_view, NativeDemoPlugin::Handler>, 20> NativeDemoPlugin::kHandlers{{
     {"echo", &NativeDemoPlugin::echo}, {"echoBytes", &NativeDemoPlugin::echoBytes}, {"generatedImage", &NativeDemoPlugin::generatedImage}, {"captureFrame", &NativeDemoPlugin::captureFrame}, {"checksumView", &NativeDemoPlugin::checksumView}, {"startVideo", &NativeDemoPlugin::startVideo}, {"stopVideo", &NativeDemoPlugin::stopVideo}, {"startTone", &NativeDemoPlugin::startTone}, {"stopTone", &NativeDemoPlugin::stopTone}, {"burst", &NativeDemoPlugin::burst}, {"compute", &NativeDemoPlugin::compute}, {"fail", &NativeDemoPlugin::failOnPurpose}, {"wait", &NativeDemoPlugin::wait}, {"ticks", &NativeDemoPlugin::ticks}, {"start", &NativeDemoPlugin::start}, {"products", &NativeDemoPlugin::products}, {"restorePurchases", &NativeDemoPlugin::restorePurchases}, {"currentUser", &NativeDemoPlugin::currentUser}, {"signOut", &NativeDemoPlugin::signOut}, {"openApp", &NativeDemoPlugin::openApp},
 }};
@@ -635,3 +637,5 @@ void NativeDemoPlugin::rewarded() const {
 NativeDemoPlugin::Json NativeDemoPlugin::describeAccount(std::string_view token) {
     return {{"userId", "demo-ana"}, {"name", "Ana Souza"}, {"email", "ana@example.com"}, {"token", token}, {"language", kLanguage}};
 }
+
+} // namespace native_demo

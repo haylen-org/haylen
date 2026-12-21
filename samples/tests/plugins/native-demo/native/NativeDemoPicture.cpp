@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstddef>
 
+namespace native_demo {
+
 void NativeDemoPicture::drawIsland(std::span<std::uint8_t> pixels, int width, int height, int frame, bool bgra) {
     const float seconds = static_cast<float>(frame) / static_cast<float>(kFramesPerSecond);
     for (int row = 0; row < height; ++row) {
@@ -147,3 +149,5 @@ NativeDemoPicture::Color NativeDemoPicture::scene(float x, float y, float width,
     }
     return color;
 }
+
+} // namespace native_demo
