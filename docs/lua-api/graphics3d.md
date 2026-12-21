@@ -30,6 +30,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.primitives`](#primitives) | The generators of meshes on the CPU | [Primitives](#primitives) |
 | [`graphics3d.meshTools`](#mesh-tools) | The tools that change meshes on the CPU | [Mesh tools](#mesh-tools) |
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
+| [`graphics3d.newLayerTexture(images)`](#graphics3dnewlayertextureimages) | The texture array of the maps of the layers of a material | [Material3D](#material3d) |
 | [`graphics3d.getShader(name)`](#graphics3dgetshadername) | A surface shader of the engine | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaterExclusions(material, boxes)`](#graphics3dsetwaterexclusionsmaterial-boxes) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaves(material, waves, time)`](#graphics3dsetwavesmaterial-waves-time) | Nothing | [Surface shaders](#surface-shaders) |
@@ -644,7 +645,7 @@ end
 
 #### graphics3d.features()
 
-Returns the features of 3D that `graphics3d.features` of `haylen.json` lists, in the order of their names, or `nil` for an app without the key, which keeps every feature. The app carries only the variants of the shaders of 3D that these features need, and a draw that needs a feature the list leaves out fails at its first draw with `The draw needs the feature of 3D "<feature>", which "graphics3d.features" in "haylen.json" does not list, so the app holds no shaders for it. Add "<feature>" to "graphics3d.features", or remove the key so the app keeps every feature.`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The features are `'alphaMask'`, `'logarithmicDepth'`, `'materialTextures'`, `'morphTargets'`, `'screenEffects'`, `'shadows'`, `'skinning'`, `'softShadows'`, `'transmission'`, `'transparentViews'`, `'vertexColors'` and `'weightedTransparency'`.
+Returns the features of 3D that `graphics3d.features` of `haylen.json` lists, in the order of their names, or `nil` for an app without the key, which keeps every feature. The app carries only the variants of the shaders of 3D that these features need, and a draw that needs a feature the list leaves out fails at its first draw with `The draw needs the feature of 3D "<feature>", which "graphics3d.features" in "haylen.json" does not list, so the app holds no shaders for it. Add "<feature>" to "graphics3d.features", or remove the key so the app keeps every feature.`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The features are `'alphaMask'`, `'logarithmicDepth'`, `'materialLayers'`, `'materialTextures'`, `'morphTargets'`, `'outlines'`, `'screenEffects'`, `'shadows'`, `'skinning'`, `'softShadows'`, `'transmission'`, `'transparentViews'`, `'vertexColors'` and `'weightedTransparency'`.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -1776,12 +1777,35 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | `thickness` | number | `0` | The depth in meters of the volume behind each point of a transmissive surface, along the scale of its instance, which a `'sphere'` or `'planar'` refraction crosses, and 0 for a thin wall whatever the refraction. A value below 0 raises `The thickness of a material must be a finite number of 0 or more.` |
 | `attenuationColor` | `Color` | white | The color that light takes after it crosses `attenuationDistance` meters of the volume. A color that is not finite raises `The attenuation color of a material must hold finite numbers.` |
 | `attenuationDistance` | number | `math.huge` | The meters after which light inside the volume takes the attenuation color. A value that is not above 0 raises `The attenuation distance of a material must be above 0, or infinite for light that keeps its color.` |
+| `dispersion` | number | `0` | How far the index of refraction of a transmissive volume spreads over the colors, 20 over the Abbe number of the glass, so the view behind the edges of a gem splits into colors, as the [rendering guide](../3d/rendering.md#layers-of-materials) explains. A value below 0 raises `The dispersion of a material must be a finite number of 0 or more.` |
+| `specular` | number | `1` | The strength of the reflection of a dielectric, from 0 to 1, by the specular layer of glTF. |
+| `specularColor` | `Color` | white | The tint in sRGB of the reflection of a dielectric at the angle it faces the light. |
+| `clearcoat` | number | `0` | The share of a clear varnish over the surface, from 0 to 1, as car paint and lacquered wood have. |
+| `clearcoatRoughness` | number | `0` | The roughness of the clear coat, from 0 to 1. |
+| `clearcoatNormalScale` | number | `1` | How far the normal map of the clear coat tilts it, any finite number. |
+| `sheenColor` | `Color` | black | The color in sRGB of the glow of the fibers of cloth at grazing angles, as velvet and satin show, and black for none. |
+| `sheenRoughness` | number | `0` | The roughness of the sheen, from 0 to 1. |
+| `iridescence` | number | `0` | The share of the thin film that tints the reflection, from 0 to 1, as a soap bubble or an oil slick does. |
+| `iridescenceIor` | number | `1.3` | The index of refraction of the thin film, 1 or more. A value below 1 raises `The index of refraction of the thin film of a material must be a finite number of 1 or more.` |
+| `iridescenceThicknessMinimum` | number | `100` | The thinnest film in nanometers, which the thickness map picks at 0. |
+| `iridescenceThicknessMaximum` | number | `400` | The thickest film in nanometers, which the thickness map picks at 1 and a material without the map takes. A thickness below 0 raises `The thicknesses of the thin film of a material must be finite numbers of nanometers of 0 or more.` |
+| `anisotropy` | number | `0` | How far the highlight stretches along the tangents of the mesh, from 0 to 1, as brushed metal and hair show. |
+| `anisotropyRotation` | number | `0` | The turn in radians of the direction of the stretch from the tangents. |
+| `diffuseTransmission` | number | `0` | The share of the light that reaches the back of a thin surface and passes through as a diffuse glow, from 0 to 1, as a leaf, paper or a lampshade lets it. |
+| `diffuseTransmissionColor` | `Color` | white | The color in sRGB of the light that passes from behind. |
+| `flakes` | number | `0` | The share of flakes of metal in the base, from 0 to 1, which sparkle near the eye and blend into a metal of their share far away, as metallic paint does. |
+| `flakeDensity` | number | `500` | The cells of the grid of flakes for each unit of the texture coordinates, above 0. Another value raises `The flake density of a material must be a finite number of cells above 0 for each unit of its texture coordinates.` |
+| `flakeTilt` | number | `0.3` | How far the normal of each flake tilts, from 0 to 1. |
+| `flakeRoughness` | number | `0.2` | The roughness of each flake, from 0 to 1. |
+| `flakeColor` | `Color` | white | The color of the flakes in sRGB. |
+| `layerTexture` | `Texture` or `nil` | `nil` | The texture array of the color space `'linear'` that holds every map of the layers, one layer each, such as one of [`graphics3d.newLayerTexture`](#graphics3dnewlayertextureimages). Another texture raises `The layer texture of a material must be a texture array of the color space "linear", which holds every map of its layers as values, such as one made with "graphics3d.newLayerTexture".` |
+| `clearcoatMap`, `clearcoatRoughnessMap`, `clearcoatNormalMap`, `sheenColorMap`, `sheenRoughnessMap`, `specularMap`, `specularColorMap`, `iridescenceMap`, `iridescenceThicknessMap`, `anisotropyMap`, `diffuseTransmissionMap`, `diffuseTransmissionColorMap` | table or `nil` | `nil` | A map of a layer, `{layer, texCoord, offset, rotation, scale, wrapU, wrapV}`: the `layer` of `layerTexture` from 1, the set of texture coordinates `0` or `1` it reads, `0` by default, the `offset` and the `scale` as `Vec2` values with the `rotation` in radians that the texture transform of glTF gives it, and its wraps `'clamp'`, `'repeat'` or `'mirror'`, `'repeat'` by default. Each map scales its value by the channel that glTF names, as the [rendering guide](../3d/rendering.md#layers-of-materials) lists. A map without a layer raises `A map of the layers of a material names its "layer", a layer of its layer texture counted from 1, or is nil for no map.`, a layer that the texture lacks raises `A map of the layers of a material names the layer <layer>, which its layer texture of <count> layers lacks. Name a layer of the layer texture, or -1 for no map.`, other texture coordinates raise `A map of the layers of a material reads the texture coordinates 0 or 1.`, and the wrap `'border'` raises `A map of the layers of a material wraps with "clamp", "repeat" or "mirror", not with "border".` A map that reads the coordinates `1` on a mesh without `uv1` fails at its first draw with `A map of the layers of a material reads the second texture coordinates, which the mesh it draws lacks. Give the mesh second texture coordinates, or set the "texCoord" of the map to 0.` |
 | `doubleSided` | boolean | `false` | Whether the back faces draw too. A blended surface draws its back faces before its front faces. |
 | `overlay` | boolean | `false` | Whether the surface draws in the overlay queue, after every other surface and over whatever lies in front of it, as the [rendering guide](../3d/rendering.md#the-order-of-the-draws) explains. |
 | `shader` | `Shader` or `nil` | `nil` | A surface shader, which gives each point its color, alpha, normal and the rest of the model of glTF in place of the standard surface and may move each vertex, as the [surface shaders guide](../3d/surfaces.md) explains, or a raw shader, which writes its own vertex and fragment stages and draws its color as it is, as the [raw shaders guide](../3d/raw-shaders.md) explains. The options above keep the model, the alpha mode, the depth write, the faces, the overlay queue and a transmission above 0, while the factors and textures of the standard surface stay unread. A shader that is neither raises `The shader "<name>" is neither a surface shader nor a raw shader of 3D. Compile it with "haylen app shaders" from a source that includes "haylen/surface3d.glsl" and declares no program of its own, or that includes "haylen/raw3d.glsl" and declares the program "raw3d".`, a raw shader of a material whose `model` is `'lit'` raises `The raw shader "<name>" draws its color as it is, without the lights of its world. Set the "model" of its material to "unlit".`, one with a `softDistance` above 0 raises `The raw shader "<name>" reads no depth of its view, so it does not fade softly. Set the "softDistance" of its material to 0.`, and a shader compiled with another version of the shader library fails at its first draw with `The shader "<name>" was compiled with another version of the shader library. Compile it again with "haylen app shaders".` |
 | `softDistance` | number | `0` | The meters over which a blended surface of a surface shader fades where it meets the opaque surfaces behind it, as soft particles do, and 0 for a hard edge. A soft surface makes its view draw a G-buffer. A value below 0 raises `The soft distance of a material must be a finite number of meters of 0 or more.`, and one on a material without a surface shader or with transmission raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.getShader", or set its soft distance to 0.` |
 
-A base color that is not finite raises `The base color of a material must hold finite numbers.`
+A base color that is not finite raises `The base color of a material must hold finite numbers.`, a share of a layer outside 0 to 1 raises a sentence such as `The clear coat of a material must lie from 0 to 1.`, and a color of a layer, the clear coat normal scale or the anisotropy rotation that is not finite raises `The colors, the clear coat normal scale and the anisotropy rotation of a material must hold finite numbers.`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -1801,6 +1825,18 @@ local graphics3d = require('haylen.graphics3d')
 
 local leaves = graphics3d.newMaterial({baseColor = {r = 0.4, g = 0.7, b = 0.3, a = 1}, alphaMode = 'mask', doubleSided = true})
 print(leaves.alphaCutoff) -- 0.5
+```
+
+### graphics3d.newLayerTexture(images)
+
+Returns a new `Texture`, the texture array that holds the maps of the layers of a material, from the list `images` of [`Image`](graphics.md#image) values, one for each layer in order, so the first image is the layer 1 of the maps. Every layer takes the widest width and the tallest height of the images, and a smaller image stretches with bilinear filtering, as the maps of one model often come at several sizes. The texture keeps the values of the images as they are, with the color space `'linear'`, the linear filter and mipmaps, and the maps of colors in it hold sRGB, which the surface decodes. A list without images raises `A layer texture needs at least one image, one for each map of the layers of its material.`, and an item that is no image raises `Item <index> of the images of a layer texture is not an image. Make images with "graphics.decodeImage" or "graphics.newImage".`
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics3d = require('haylen.graphics3d')
+
+local layers = graphics3d.newLayerTexture({graphics.decodeImage(coatBytes), graphics.decodeImage(sheenBytes)})
+local paint = graphics3d.newMaterial({clearcoat = 1, layerTexture = layers, clearcoatMap = {layer = 1}, sheenColor = {r = 1, g = 1, b = 1, a = 1}, sheenColorMap = {layer = 2, scale = m.vec2(4, 4)}})
 ```
 
 ### material:set(name, value)

@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <limits>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 
+#include "haylen/3d/graphics/LayerTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -119,6 +121,50 @@ TEST_F(Material3DTest, TakesOnlyLinearTexturesForItsValues) {
 
     EXPECT_THROW(static_cast<void>(Material3D::create({.metallicRoughnessTexture = colors})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.occlusionTexture = colors})), std::invalid_argument);
+}
+
+// The layers follow the ranges of their extensions of glTF, and a material has layers once one of them changes how its surface reflects.
+TEST_F(Material3DTest, TakesLayersWithinTheRangesOfTheirExtensions) {
+    EXPECT_FALSE(Material3D::create().hasLayers());
+    EXPECT_FALSE(Material3D::create({.dispersion = 0.5F}).hasLayers());
+    EXPECT_TRUE(Material3D::create({.clearcoat = 1.0F, .clearcoatRoughness = 0.1F}).hasLayers());
+    EXPECT_TRUE(Material3D::create({.sheenColor = math::Color::white()}).hasLayers());
+    EXPECT_TRUE(Material3D::create({.specular = 0.5F}).hasLayers());
+
+    EXPECT_THROW(static_cast<void>(Material3D::create({.dispersion = -1.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.clearcoat = 1.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.sheenColor = {.r = std::numeric_limits<float>::quiet_NaN()}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.iridescenceIor = 0.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.iridescenceThicknessMinimum = -1.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.flakeDensity = 0.0F})), std::invalid_argument);
+    try {
+        static_cast<void>(Material3D::create({.anisotropy = 2.0F}));
+        ADD_FAILURE() << "The material took an anisotropy past 1.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string_view(error.what()), "The anisotropy of a material must lie from 0 to 1.");
+    }
+}
+
+// Every map of the layers names a layer of one texture array of values, the first or second texture coordinates and a wrap without a border.
+TEST_F(Material3DTest, TakesTheMapsOfItsLayersFromOneTextureArrayOfValues) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::Image image(2, 2);
+    const std::array<const graphics::Image*, 2> images{&image, &image};
+    const graphics::Texture layers = LayerTexture3D::create(device, images);
+    const graphics::Texture flat = device.createTexture(image, {.colorSpace = graphics::Texture::ColorSpace::Linear});
+
+    EXPECT_NO_THROW(static_cast<void>(Material3D::create({.layerTexture = layers, .clearcoatMap = {.layer = 1, .texCoord = 1}, .sheenColorMap = {.layer = 0, .wrapU = graphics::Texture::Wrap::Mirror}})));
+    EXPECT_THROW(static_cast<void>(Material3D::create({.layerTexture = flat})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.layerTexture = layers, .specularMap = {.layer = 0, .texCoord = 2}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.layerTexture = layers, .anisotropyMap = {.layer = 0, .wrapV = graphics::Texture::Wrap::Border}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.layerTexture = layers, .iridescenceMap = {.layer = 0, .rotation = std::numeric_limits<float>::infinity()}})), std::invalid_argument);
+    try {
+        static_cast<void>(Material3D::create({.layerTexture = layers, .clearcoatNormalMap = {.layer = 2}}));
+        ADD_FAILURE() << "The material took a map of a layer that its layer texture lacks.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string_view(error.what()), "A map of the layers of a material names the layer 2, which its layer texture of 2 layers lacks. Name a layer of the layer texture, or -1 for no map.");
+    }
 }
 
 // The depth texture of a render target holds distances, so a material takes the color of the target and refuses its depth.

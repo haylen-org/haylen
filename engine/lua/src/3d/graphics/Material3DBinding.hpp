@@ -27,8 +27,11 @@ class Material3DBinding final {
     // Creates a material with `newMaterial([options])`, whose options are the properties of a material.
     static int create(lua_State* L);
 
+    // Makes the layer texture of a material with `newLayerTexture(images)` from a list of images, one for each layer in order.
+    static int createLayerTexture(lua_State* L);
+
   private:
-    static constexpr std::array<std::string_view, 26> kFields{"shader", "softDistance", "model", "baseColor", "baseColorTexture", "metallic", "roughness", "metallicRoughnessTexture", "normalTexture", "normalScale", "occlusionTexture", "occlusionStrength", "emissiveColor", "emissiveTexture", "emissiveStrength", "alphaMode", "alphaCutoff", "depthWrite", "transmission", "ior", "refraction", "thickness", "attenuationColor", "attenuationDistance", "doubleSided", "overlay"};
+    static constexpr std::array<std::string_view, 60> kFields{"shader", "softDistance", "model", "baseColor", "baseColorTexture", "metallic", "roughness", "metallicRoughnessTexture", "normalTexture", "normalScale", "occlusionTexture", "occlusionStrength", "emissiveColor", "emissiveTexture", "emissiveStrength", "alphaMode", "alphaCutoff", "depthWrite", "transmission", "ior", "refraction", "thickness", "attenuationColor", "attenuationDistance", "dispersion", "specular", "specularColor", "clearcoat", "clearcoatRoughness", "clearcoatNormalScale", "sheenColor", "sheenRoughness", "iridescence", "iridescenceIor", "iridescenceThicknessMinimum", "iridescenceThicknessMaximum", "anisotropy", "anisotropyRotation", "diffuseTransmission", "diffuseTransmissionColor", "flakes", "flakeDensity", "flakeTilt", "flakeRoughness", "flakeColor", "layerTexture", "clearcoatMap", "clearcoatRoughnessMap", "clearcoatNormalMap", "sheenColorMap", "sheenRoughnessMap", "specularMap", "specularColorMap", "iridescenceMap", "iridescenceThicknessMap", "anisotropyMap", "diffuseTransmissionMap", "diffuseTransmissionColorMap", "doubleSided", "overlay"};
 
     template <auto Field> static int getOption(lua_State* L);
     template <auto Field> static int setOption(lua_State* L);

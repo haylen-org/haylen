@@ -1,5 +1,6 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -55,6 +56,16 @@ Material3D Material3D::create() {
 bool Material3D::hasSurfaceTextures() const noexcept {
     const Options& options = state->options;
     return options.metallicRoughnessTexture.isValid() || options.normalTexture.isValid() || options.occlusionTexture.isValid() || options.emissiveTexture.isValid();
+}
+
+bool Material3D::hasLayers() const noexcept {
+    const Options& options = state->options;
+    const bool reflects = options.specular != 1.0F || options.specularColor != math::Color::white() || options.clearcoat > 0.0F || options.sheenColor != math::Color::black() || options.iridescence > 0.0F || options.anisotropy > 0.0F;
+    return reflects || options.diffuseTransmission > 0.0F || options.flakes > 0.0F || options.layerTexture.isValid();
+}
+
+std::array<const Material3D::LayerMap*, 12> Material3D::getLayerMaps(const Options& options) noexcept {
+    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap};
 }
 
 const Material3D::Options& Material3D::getOptions() const noexcept {
@@ -239,6 +250,74 @@ void Material3D::check(const Options& options) {
     checkData(options.metallicRoughnessTexture, "metallic and roughness");
     checkData(options.normalTexture, "normal");
     checkData(options.occlusionTexture, "occlusion");
+    checkLayers(options);
+}
+
+// The layers follow the ranges of their extensions of glTF, and their maps the layers of one texture array.
+void Material3D::checkLayers(const Options& options) {
+    if (!(std::isfinite(options.dispersion) && options.dispersion >= 0.0F)) {
+        throw std::invalid_argument("The dispersion of a material must be a finite number of 0 or more.");
+    }
+
+    checkShare(options.specular, "specular strength");
+    checkShare(options.clearcoat, "clear coat");
+    checkShare(options.clearcoatRoughness, "clear coat roughness");
+    checkShare(options.sheenRoughness, "sheen roughness");
+    checkShare(options.iridescence, "thin film");
+    checkShare(options.anisotropy, "anisotropy");
+    checkShare(options.diffuseTransmission, "diffuse transmission");
+    checkShare(options.flakes, "share of flakes");
+    checkShare(options.flakeTilt, "flake tilt");
+    checkShare(options.flakeRoughness, "flake roughness");
+    const std::array<math::Color, 4> colors{options.specularColor, options.sheenColor, options.diffuseTransmissionColor, options.flakeColor};
+    const bool finite = std::isfinite(options.clearcoatNormalScale) && std::isfinite(options.anisotropyRotation) && std::ranges::all_of(colors, &Material3D::isFinite);
+    if (!finite) {
+        throw std::invalid_argument("The colors, the clear coat normal scale and the anisotropy rotation of a material must hold finite numbers.");
+    }
+
+    if (!(std::isfinite(options.iridescenceIor) && options.iridescenceIor >= 1.0F)) {
+        throw std::invalid_argument("The index of refraction of the thin film of a material must be a finite number of 1 or more.");
+    }
+
+    const bool thicknesses = std::isfinite(options.iridescenceThicknessMinimum) && std::isfinite(options.iridescenceThicknessMaximum);
+    if (!(thicknesses && options.iridescenceThicknessMinimum >= 0.0F && options.iridescenceThicknessMaximum >= 0.0F)) {
+        throw std::invalid_argument("The thicknesses of the thin film of a material must be finite numbers of nanometers of 0 or more.");
+    }
+
+    if (!(std::isfinite(options.flakeDensity) && options.flakeDensity > 0.0F)) {
+        throw std::invalid_argument("The flake density of a material must be a finite number of cells above 0 for each unit of its texture coordinates.");
+    }
+
+    const graphics::Texture& texture = options.layerTexture;
+    if (texture.isValid() && (texture.getType() != gpu::Device::TextureType::Array || texture.getColorSpace() != graphics::Texture::ColorSpace::Linear)) {
+        throw std::invalid_argument("The layer texture of a material must be a texture array of the color space \"linear\", which holds every map of its layers as values, such as one made with \"graphics3d.newLayerTexture\".");
+    }
+
+    const int layers = texture.isValid() ? texture.getLayers() : 0;
+    for (const LayerMap* map : getLayerMaps(options)) {
+        if (map->layer < -1 || map->layer >= layers) {
+            throw std::invalid_argument(std::format("A map of the layers of a material names the layer {}, which its layer texture of {} layers lacks. Name a layer of the layer texture, or -1 for no map.", map->layer, layers));
+        }
+
+        if (map->texCoord != 0 && map->texCoord != 1) {
+            throw std::invalid_argument("A map of the layers of a material reads the texture coordinates 0 or 1.");
+        }
+
+        const bool transform = std::isfinite(map->offset.x) && std::isfinite(map->offset.y) && std::isfinite(map->rotation) && std::isfinite(map->scale.x) && std::isfinite(map->scale.y);
+        if (!transform) {
+            throw std::invalid_argument("The offset, rotation and scale of a map of the layers of a material must be finite numbers.");
+        }
+
+        if (map->wrapU == graphics::Texture::Wrap::Border || map->wrapV == graphics::Texture::Wrap::Border) {
+            throw std::invalid_argument("A map of the layers of a material wraps with \"clamp\", \"repeat\" or \"mirror\", not with \"border\".");
+        }
+    }
+}
+
+void Material3D::checkShare(float value, std::string_view name) {
+    if (!(value >= 0.0F && value <= 1.0F)) {
+        throw std::invalid_argument(std::format("The {} of a material must lie from 0 to 1.", name));
+    }
 }
 
 // A shader of a material holds the program of the surface contract or the program of a raw shader, and binds only flat, layered, cube and volume textures that a material sets.

@@ -72,11 +72,16 @@ class Shaders3DTest : public ::testing::Test {
         return std::string(R"({"name": "Test App", "identifier": "com.haylen.app.tests", "graphics3d": {"features": )") + std::string(list) + "}}";
     }
 
-    // Draws an outlined instance in an app with the features of the list until the shader packages of 3D read, and two frames more, and returns the sentence of the error of the engine, or nothing.
-    [[nodiscard]] static std::string drawOutlined(std::string_view list) {
+    // Draws an instance of a triangle, outlined or with a material of its options, in an app with the features of the list until the shader packages of 3D read, and two frames more, and returns the sentence of the error of the engine, or nothing.
+    [[nodiscard]] static std::string drawFirstFrames(std::string_view list, bool outlined, const Material3D::Options& material = {}) {
         test::EngineFixture fixture({{"haylen.json", features(list)}});
         const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
-        static_cast<void>(world->add({.mesh = makeMesh(fixture.engine(), false), .materials = {Material3D::create()}, .outline = RenderWorld3D::Outline{}}));
+        RenderWorld3D::InstanceOptions instance{.mesh = makeMesh(fixture.engine(), false), .materials = {Material3D::create(material)}};
+        if (outlined) {
+            instance.outline = RenderWorld3D::Outline{};
+        }
+
+        static_cast<void>(world->add(instance));
         Camera3D camera;
         camera.position = {0.0F, 0.0F, 10.0F};
         // clang-format off
@@ -165,8 +170,15 @@ TEST_F(Shaders3DTest, RefusesADeformedDrawWithoutTheFeatureOfItsDeformation) {
 
 // The outlines of mesh instances draw with the packages that the feature `outlines` keeps, beside the G-buffer of `screenEffects`, and a view whose instance draws one in an app that leaves the feature out fails with the sentence that names it.
 TEST_F(Shaders3DTest, DrawsOutlinesOnlyInAnAppThatDeclaresThem) {
-    EXPECT_EQ(drawOutlined(R"(["outlines", "screenEffects"])"), "");
-    EXPECT_EQ(drawOutlined(R"(["screenEffects"])"), Features3D::describeMissing("outlines"));
+    EXPECT_EQ(drawFirstFrames(R"(["outlines", "screenEffects"])", true), "");
+    EXPECT_EQ(drawFirstFrames(R"(["screenEffects"])", true), Features3D::describeMissing("outlines"));
+}
+
+// A lit material with layers draws through the variants of the feature `materialLayers`, and one with dispersion alone draws without them.
+TEST_F(Shaders3DTest, DrawsTheLayersOfMaterialsOnlyInAnAppThatDeclaresThem) {
+    EXPECT_EQ(drawFirstFrames(R"(["materialLayers"])", false, {.clearcoat = 1.0F, .sheenColor = math::Color::white()}), "");
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.clearcoat = 1.0F}), Features3D::describeMissing("materialLayers"));
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.dispersion = 0.5F}), "");
 }
 
 // An empty list leaves 3D out of the app: no package of 3D reads and a view of 3D fails with the sentence of the empty list.
@@ -224,7 +236,7 @@ TEST_F(Shaders3DTest, ReadsTheFeaturesOfHaylenJson) {
     };
     // clang-format on
     EXPECT_EQ(error(R"({"features": "shadows"})"), "The value of \"graphics3d.features\" in \"haylen.json\" must be a list of the features of 3D the app draws with, such as [\"shadows\", \"materialTextures\"], or [] for an app without 3D.");
-    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"logarithmicDepth\", \"materialTextures\", \"morphTargets\", \"outlines\", \"screenEffects\", \"shadows\", \"skinning\", \"softShadows\", \"transmission\", \"transparentViews\", \"vertexColors\" and \"weightedTransparency\".");
+    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"logarithmicDepth\", \"materialLayers\", \"materialTextures\", \"morphTargets\", \"outlines\", \"screenEffects\", \"shadows\", \"skinning\", \"softShadows\", \"transmission\", \"transparentViews\", \"vertexColors\" and \"weightedTransparency\".");
     EXPECT_EQ(error(R"({"features": ["shadows", "shadows"]})"), "The feature \"shadows\" appears twice in \"graphics3d.features\" in \"haylen.json\".");
 }
 

@@ -63,6 +63,25 @@ TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirOptionsAsProperties) {
     EXPECT_EQ(lua("return tostring(other.normalTexture) .. ' ' .. tostring(other.occlusionTexture == surface)"), "nil true");
 }
 
+// The layers of a material are properties too, and the maps of its layers are tables that name a layer of its layer texture from 1, or nil for no map.
+TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirLayersAndTheMapsOfTheirLayersAsProperties) {
+    EXPECT_EQ(lua("local coat = graphics3d.newMaterial({clearcoat = 1, clearcoatRoughness = 0.1, sheenColor = {r = 1, g = 0, b = 0, a = 1}, iridescenceIor = 1.5, dispersion = 0.3}) coat.anisotropy = 0.5 return f(coat.clearcoat, coat.clearcoatRoughness, coat.sheenColor.r, coat.iridescenceIor, coat.dispersion, coat.anisotropy, coat.specular, coat.flakeDensity)"), "1.00 0.10 1.00 1.50 0.30 0.50 1.00 500.00");
+    EXPECT_NE(lua("graphics3d.newMaterial({clearcoat = 2})").find("The clear coat of a material must lie from 0 to 1."), std::string::npos);
+
+    // clang-format off
+    fixture.runLua(R"(
+        graphics = require('haylen.graphics')
+        layers = graphics3d.newLayerTexture({graphics.newImage(4, 4), graphics.newImage(8, 2)})
+        coat = graphics3d.newMaterial({layerTexture = layers, clearcoatMap = {layer = 2, texCoord = 1, scale = m.vec2(2, 2), wrapU = 'mirror'}})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return layers.kind .. ' ' .. layers.layers .. ' ' .. layers.width .. ' ' .. layers.height"), "array 2 8 4");
+    EXPECT_EQ(lua("local map = coat.clearcoatMap return map.layer .. ' ' .. map.texCoord .. ' ' .. f(map.scale.x, map.rotation) .. ' ' .. map.wrapU .. ' ' .. map.wrapV .. ' ' .. tostring(coat.sheenColorMap)"), "2 1 2.00 0.00 mirror repeat nil");
+    EXPECT_EQ(lua("coat.clearcoatMap = nil return tostring(coat.clearcoatMap)"), "nil");
+    EXPECT_NE(lua("coat.sheenColorMap = {layer = 3}").find("which its layer texture of 2 layers lacks"), std::string::npos);
+    EXPECT_NE(lua("coat.sheenColorMap = {texCoord = 1}").find("A map of the layers of a material names its \"layer\""), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newLayerTexture({1})").find("Item 1 of the images of a layer texture is not an image."), std::string::npos);
+}
 TEST_F(RenderWorld3DLuaTest, LightsReadAndWriteTheirWorld) {
     fixture.runLua("sun = world:addLight() lamp = world:addLight({type = 'spot', intensity = 600, position = m.vec3(0, 3, 0), direction = m.vec3(0, -2, 0), range = 8, innerConeAngle = 0.2, outerConeAngle = 0.5})");
     EXPECT_EQ(lua("return world.lightCount .. ' ' .. sun.type .. ' ' .. f(sun.intensity, sun.direction.y, sun.outerConeAngle) .. ' ' .. tostring(world:containsLight(lamp))"), "2 directional 1.00 -1.00 0.79 true");
