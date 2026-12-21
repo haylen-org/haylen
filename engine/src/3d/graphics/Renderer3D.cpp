@@ -38,6 +38,7 @@
 #include "haylen/3d/graphics/ContactShadows3D.hpp"
 #include "haylen/3d/graphics/DepthOfField3D.hpp"
 #include "haylen/3d/graphics/Fxaa3D.hpp"
+#include "haylen/3d/graphics/Gizmo3D.hpp"
 #include "haylen/3d/graphics/Lens3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/LightShafts3D.hpp"
@@ -56,6 +57,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FramePass.hpp"
+#include "haylen/graphics/GizmoView.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -349,6 +351,7 @@ struct Renderer3D::State {
     using ToneEntry = Registration<graphics::Shader>;
     using AntialiasingEntry = Registration<std::shared_ptr<Antialiasing3D>>;
     using PostEffectEntry = Registration<std::shared_ptr<PostEffect3D>>;
+    using PickSourceEntry = Registration<const PickSource*>;
 
     // The range of the indices of a submesh that a draw takes, inside the draw range of its mesh.
     struct IndexRange {
@@ -1045,6 +1048,10 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getPresentPipeline(const graphics::FramePass& pass, bool over, bool adds, gpu::Device::ColorMask channels);
     void checkToneMapping(const Camera3D& camera) const;
 
+    // Offers the instances of a view on the screen to the picking: the nearest one under the point of a pick and the selected one.
+    void offerPicks(const RenderWorld3D& world, const Camera3D& camera, int order);
+    void offerPick(const RenderWorld3D& world, MeshInstance3D instance, const graphics::GizmoView& view, const debug::Picking::Depth& rank, std::optional<float> distance);
+
     // Adds a value to a registry under a name that no connected value holds, and returns the connection that removes it. A name whose value ended with its owner goes to the new value.
     template <typename Value> static core::Connection connect(typename Registration<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind);
 
@@ -1258,6 +1265,8 @@ struct Renderer3D::State {
     ToneEntry::Registry toneMappings;
     AntialiasingEntry::Registry antialiasings;
     PostEffectEntry::Registry postEffects;
+    PickSourceEntry::Registry pickSources;
+    debug::Picking* picking = nullptr;
 
     // The captures in the order they were asked for, the number of the last tile that drew, and the owner of the reads of their tiles, which ends with the renderer.
     std::vector<CaptureJob> captures;
@@ -6314,6 +6323,10 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         const math::Mat4 projection = camera.getProjectionMatrix(size, current.depth.depthRange, current.depth.reversedDepth);
         const State::Sight sight{.camera = &camera, .position = camera.position, .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getViewMatrix(), .projection = projection, .area = area};
         current.composer.addEntry(*this, current.addView(world, sight, destination, samples, format), options.order);
+        if (current.composer.getCurrentDestination() == 0) {
+            current.offerPicks(*world, camera, options.order);
+        }
+
         return;
     }
 
@@ -6516,6 +6529,77 @@ Tier3D Renderer3D::getTier() const noexcept {
 
 int Renderer3D::getDefaultSamples() const noexcept {
     return state->defaultSamples;
+}
+
+void Renderer3D::setPicking(debug::Picking* value) noexcept {
+    state->picking = value;
+}
+
+bool Renderer3D::isPicking() const noexcept {
+    return state->picking != nullptr && state->picking->isActive();
+}
+
+bool Renderer3D::isPickSearching() const noexcept {
+    return state->picking != nullptr && state->picking->isSearching();
+}
+
+debug::Picking::Tag Renderer3D::getPickTag(const RenderWorld3D& world, MeshInstance3D instance) noexcept {
+    return {.owner = debug::Picking::ownerOf(&world), .item = (static_cast<std::uint64_t>(instance.generation) << 32U) | instance.slot};
+}
+
+MeshInstance3D Renderer3D::getPickInstance(const debug::Picking::Tag& tag) noexcept {
+    return {.slot = static_cast<std::uint32_t>(tag.item & 0xFFFFFFFFU), .generation = static_cast<std::uint32_t>(tag.item >> 32U)};
+}
+
+core::Connection Renderer3D::addPickSource(std::string name, const PickSource& source, core::Lifetime owner) {
+    if (name.empty()) {
+        throw std::invalid_argument("A source of the picks of 3D views needs a name.");
+    }
+
+    return State::connect<const PickSource*>(state->pickSources, std::move(name), &source, std::move(owner), "source of picks");
+}
+
+// A view looks for the hit of a pick along the ray through its point, and the selected instance offers its placement in every view of its world.
+void Renderer3D::State::offerPicks(const RenderWorld3D& world, const Camera3D& camera, int order) {
+    if (picking == nullptr || !picking->isActive()) {
+        return;
+    }
+
+    const graphics::GizmoView view = Gizmo3D::getView(camera, composer.getViewport().getVisibleRect());
+    const debug::Picking::Depth rank{.canvasOrder = order};
+    const std::optional<math::Vec2>& point = picking->getSearchPoint();
+    if (point && view.getArea().contains(*point)) {
+        const std::optional<RenderWorld3D::Hit> hit = world.raycast(view.getRay(*point), {});
+        if (hit) {
+            offerPick(world, hit->instance, view, rank, hit->distance);
+        }
+    }
+
+    const std::optional<debug::Picking::Tag>& selected = picking->getSelected();
+    if (!selected || selected->owner != debug::Picking::ownerOf(&world)) {
+        return;
+    }
+
+    const MeshInstance3D instance = getPickInstance(*selected);
+    if (world.contains(instance)) {
+        offerPick(world, instance, view, rank, std::nullopt);
+    }
+}
+
+// A source of picks that moves the instance places it, and any other instance takes its matrix in the world, which only an affine matrix that keeps every axis splits into the parts that the gizmo moves.
+void Renderer3D::State::offerPick(const RenderWorld3D& world, MeshInstance3D instance, const graphics::GizmoView& view, const debug::Picking::Depth& rank, std::optional<float> distance) {
+    debug::Picking::Placement3D placement{.bounds = world.getMesh(instance).getBox(), .viewProjection = view.getViewProjection(), .area = view.getArea()};
+    const bool placed = std::ranges::any_of(pickSources, [&](const auto& entry) { return entry.second->isConnected() && entry.second->value->place(world, instance, placement); });
+    if (!placed) {
+        const math::Mat4& matrix = world.getTransform(instance);
+        if (matrix.getRow(3) != math::Vec4{0.0F, 0.0F, 0.0F, 1.0F} || !matrix.isInvertible()) {
+            return;
+        }
+
+        placement.transform = math::Transform3D::fromMatrix(matrix);
+    }
+
+    picking->offer(getPickTag(world, instance), placement, rank, distance);
 }
 
 const Renderer3D::Stats& Renderer3D::getStats() const noexcept {

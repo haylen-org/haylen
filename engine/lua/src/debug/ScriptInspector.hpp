@@ -38,6 +38,7 @@ class ScriptInspector final : public haylen::debug::Inspector::Provider {
     [[nodiscard]] static haylen::debug::Inspector::Entry& takeEntry(std::vector<haylen::debug::Inspector::Entry>& found, std::size_t& count);
     static void sort(haylen::debug::Inspector::Listing& listing);
     static void assign(lua_State* L, std::span<const std::string> path, std::string_view text);
+    static void readNumbers(std::span<const std::string> path, std::string_view text, std::span<float> values, std::string_view parts);
     static void pushWatched(lua_State* L);
     static void pushRoot(lua_State* L, std::string_view name);
     static void pushModuleField(lua_State* L, const char* module, const char* field, bool call);

@@ -26,6 +26,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/TransitionEffect.hpp"
+#include "haylen/debug/Picking.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/FrameSource.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -209,6 +210,29 @@ class Renderer3D final : public graphics::FrameSource {
 
     // The pixels of the destination in a point of the screen, which the widths of the outlines of mesh instances are in. The 3D plugin hands the renderer the density of the window in every frame. Throws `std::invalid_argument` for a number that is not above 0.
     void setPixelsPerPoint(float value);
+
+    // Places the mesh instances of render worlds that something else moves for the pick of the debug tools, such as the mesh component of 3D nodes, whose instances the app moves through their node.
+    class PickSource {
+      public:
+        virtual ~PickSource() = default;
+
+        // Sets the transform that the app edits, in the space of its parent, the matrix of that space and the form of the transform of an instance that this source moves and returns `true`, or returns `false` for an instance that it does not move.
+        virtual bool place(const RenderWorld3D& world, MeshInstance3D instance, debug::Picking::Placement3D& placement) const = 0;
+    };
+
+    // Hands the views that draw on the screen to the picking of the debug tools, or to none with null, so the mesh instances of their worlds offer themselves while the picking looks for a hit or follows a selection: the nearest instance under the point of a pick, which the ray of the view finds through `RenderWorld3D::raycast`, and the selected instance in every view that draws it. An instance offers its transform as its one matrix in the world, unless a source of picks moves it. A view of a stereo camera, a group camera or a capture offers nothing. The picking must outlive the renderer or be removed first.
+    void setPicking(debug::Picking* value) noexcept;
+
+    // Whether the views offer their instances now, and whether the picking looks for its hit in this frame, so a drawer records what its tags name.
+    [[nodiscard]] bool isPicking() const noexcept;
+    [[nodiscard]] bool isPickSearching() const noexcept;
+
+    // The tag of the picking that names a mesh instance of a world, whose owner is the world and whose item the instance.
+    [[nodiscard]] static debug::Picking::Tag getPickTag(const RenderWorld3D& world, MeshInstance3D instance) noexcept;
+    [[nodiscard]] static MeshInstance3D getPickInstance(const debug::Picking::Tag& tag) noexcept;
+
+    // Adds a source of picks under a name that no connected source holds, and returns the connection that removes it, which also ends with the owner. The source must outlive the connection.
+    core::Connection addPickSource(std::string name, const PickSource& source, core::Lifetime owner = {});
 
     [[nodiscard]] const Stats& getStats() const noexcept;
     void reportStats(debug::Counters& counters) const override;

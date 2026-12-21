@@ -1,5 +1,7 @@
 #include "haylen/debug/Picking.hpp"
 
+#include <bit>
+
 #include "haylen/math/Geometry2D.hpp"
 
 namespace haylen::debug {
@@ -13,6 +15,7 @@ void Picking::beginFrame() noexcept {
     requested.reset();
     best.reset();
     placement.reset();
+    placement3D.reset();
 }
 
 void Picking::offer(const Tag& tag, const Placement& drawn, const Depth& depth) noexcept {
@@ -29,6 +32,25 @@ void Picking::offer(const Tag& tag, const Placement& drawn, const Depth& depth) 
     }
 }
 
+void Picking::offer(const Tag& tag, const Placement3D& drawn, const Depth& depth, std::optional<float> distance) noexcept {
+    if (selected && *selected == tag) {
+        placement3D = drawn;
+    }
+
+    if (!searching || !distance) {
+        return;
+    }
+
+    const bool over = !best || best->depth < depth || (best->depth == depth && best->distance && *distance < *best->distance);
+    if (over) {
+        best = Hit{.tag = tag, .depth = depth, .distance = distance};
+    }
+}
+
+std::uint64_t Picking::ownerOf(const void* address) noexcept {
+    return static_cast<std::uint64_t>(std::bit_cast<std::uintptr_t>(address));
+}
+
 bool Picking::takeResult(std::optional<Tag>& hit) noexcept {
     if (!searching) {
         return false;
@@ -43,11 +65,13 @@ bool Picking::takeResult(std::optional<Tag>& hit) noexcept {
 void Picking::select(const Tag& tag) noexcept {
     selected = tag;
     placement.reset();
+    placement3D.reset();
 }
 
 void Picking::clear() noexcept {
     selected.reset();
     placement.reset();
+    placement3D.reset();
 }
 
 } // namespace haylen::debug

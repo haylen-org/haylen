@@ -9,6 +9,7 @@
 #include <format>
 #include <iterator>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
@@ -18,6 +19,11 @@
 #include "debug/PickRegistry.hpp"
 #include "haylen/debug/TypeInspector.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Transform3D.hpp"
 
 namespace haylen::lua::debug {
 
@@ -131,6 +137,33 @@ void ScriptInspector::set(std::span<const std::string> path, std::string_view te
     lua::Runtime::protectedRun(L, [path, text](lua_State* thread) { assign(thread, path, text); });
 }
 
+// The numbers of a matrix or a transform go apart by commas, with spaces around them or not.
+void ScriptInspector::readNumbers(std::span<const std::string> path, std::string_view text, std::span<float> values, std::string_view parts) {
+    std::size_t count = 0;
+    bool ended = false;
+    std::string_view rest = text;
+    while (count < values.size() && !ended) {
+        const std::size_t comma = rest.find(',');
+        std::string_view number = rest.substr(0, comma);
+        number.remove_prefix(std::min(number.find_first_not_of(' '), number.size()));
+        number.remove_suffix(number.size() - std::min(number.find_last_not_of(' ') + 1, number.size()));
+        float value = 0.0F;
+        const auto [end, error] = fast_float::from_chars(number.data(), number.data() + number.size(), value);
+        if (number.empty() || error != std::errc{} || end != number.data() + number.size() || !std::isfinite(value)) {
+            break;
+        }
+
+        values[count] = value;
+        ++count;
+        ended = comma == std::string_view::npos;
+        rest.remove_prefix(ended ? rest.size() : comma + 1);
+    }
+
+    if (count != values.size() || !ended) {
+        throw std::invalid_argument(std::format("The value at \"{}\" takes {} numbers apart by commas, {}, and \"{}\" is not that.", haylen::debug::Inspector::joinPath(path), values.size(), parts, text));
+    }
+}
+
 void ScriptInspector::assign(lua_State* L, std::span<const std::string> path, std::string_view text) {
     pushPath(L, path.first(path.size() - 1));
     const int container = lua_gettop(L);
@@ -139,6 +172,8 @@ void ScriptInspector::assign(lua_State* L, std::span<const std::string> path, st
     lua_pushvalue(L, key);
     lua_gettable(L, container);
     const int current = lua_type(L, -1);
+    const bool matrix = current == LUA_TUSERDATA && lua::Userdata::test<haylen::math::Mat4>(L, -1) != nullptr;
+    const bool transform = current == LUA_TUSERDATA && lua::Userdata::test<haylen::math::Transform3D>(L, -1) != nullptr;
     lua_pop(L, 1);
 
     lua_pushvalue(L, key);
@@ -162,8 +197,16 @@ void ScriptInspector::assign(lua_State* L, std::span<const std::string> path, st
         lua_pushboolean(L, text == "true" ? 1 : 0);
     } else if (current == LUA_TSTRING) {
         lua_pushlstring(L, text.data(), text.size());
+    } else if (matrix) {
+        std::array<float, 16> values{};
+        readNumbers(path, text, values, "the four columns of its matrix");
+        lua::Stack::push(L, haylen::math::Mat4::fromColumns({values[0], values[1], values[2], values[3]}, {values[4], values[5], values[6], values[7]}, {values[8], values[9], values[10], values[11]}, {values[12], values[13], values[14], values[15]}));
+    } else if (transform) {
+        std::array<float, 10> values{};
+        readNumbers(path, text, values, "its position, its rotation as a quaternion and its scale");
+        lua::Stack::push(L, haylen::math::Transform3D{.position = {values[0], values[1], values[2]}, .rotation = {values[3], values[4], values[5], values[6]}, .scale = {values[7], values[8], values[9]}});
     } else {
-        throw std::invalid_argument(std::format("The value at \"{}\" is of the type \"{}\", which the inspector does not edit. It edits numbers, booleans and strings.", haylen::debug::Inspector::joinPath(path), lua_typename(L, current)));
+        throw std::invalid_argument(std::format("The value at \"{}\" is of the type \"{}\", which the inspector does not edit. It edits numbers, booleans, strings, matrices and transforms of 3D.", haylen::debug::Inspector::joinPath(path), lua_typename(L, current)));
     }
 
     lua_settable(L, container);

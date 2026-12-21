@@ -133,6 +133,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   debug/GpuCaptureTests.cpp
   debug/InspectorTests.cpp
   debug/InspectorWindowTests.cpp
+  debug/Picking3DTests.cpp
   debug/PickingTests.cpp
   debug/StatsTests.cpp
   debug/TraceRecorderTests.cpp

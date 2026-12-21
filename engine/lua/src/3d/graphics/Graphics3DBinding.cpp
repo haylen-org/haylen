@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <memory>
 #include <optional>
@@ -40,6 +41,8 @@
 #include "3d/graphics/TemporalAntialiasing3DBinding.hpp"
 #include "3d/graphics/ViewEffect3DBinding.hpp"
 #include "3d/graphics/ViewGizmo3DBinding.hpp"
+#include "3d/nodes/Nodes3DBinding.hpp"
+#include "debug/PickRegistry.hpp"
 #include "graphics/ImageBinding.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -229,12 +232,37 @@ int Graphics3DBinding::tier(lua_State* L) {
     return 1;
 }
 
+// While a pick looks for its hit, the world tells the inspector which Lua value the tags of its instances name.
 int Graphics3DBinding::render(lua_State* L) {
     const std::shared_ptr<haylen::graphics3d::RenderWorld3D>& world = lua::Userdata::checkShared<haylen::graphics3d::RenderWorld3D>(L, 1);
     const haylen::graphics3d::Camera3D& camera = lua::Userdata::check<haylen::graphics3d::Camera3D>(L, 2);
     const haylen::graphics3d::Renderer3D::ViewOptions options = readViewOptions(L, 3);
-    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera, options);
+    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    if (renderer.isPickSearching()) {
+        lua::debug::PickRegistry::remember(L, 1, haylen::debug::Picking::ownerOf(world.get()), &lua::Binding::native<&pickInstance>);
+    }
+
+    renderer.render(world, camera, options);
     return 0;
+}
+
+int Graphics3DBinding::pickInstance(lua_State* L) {
+    const haylen::graphics3d::RenderWorld3D& world = *lua::Userdata::checkShared<haylen::graphics3d::RenderWorld3D>(L, 1);
+    const haylen::graphics3d::MeshInstance3D instance = haylen::graphics3d::Renderer3D::getPickInstance({.item = static_cast<std::uint64_t>(lua_tointeger(L, 2))});
+    if (!world.contains(instance)) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    const std::optional<haylen::nodes3d::Node3D> node = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().findNode(world, instance);
+    if (node) {
+        lua::Userdata::emplace<haylen::nodes3d::Node3D>(L, *node);
+        return 1;
+    }
+
+    lua::Userdata::emplace<haylen::graphics3d::MeshInstance3D>(L, instance);
+    lua::Userdata::setField(L, -1, "world", 1);
+    return 1;
 }
 
 // The subcameras stay in their list while the renderer reads them, and the renderer refuses an entry that is no camera and a list past the most subcameras, which reaches it with one entry past the most.

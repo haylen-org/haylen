@@ -279,7 +279,7 @@ int Graphics2DBinding::pushPick(lua_State* L, int options) {
 // The value names the draw by its address while it lives, and the inspector edits its fields, such as `x` and `y`, the way it edits a sprite.
 void Graphics2DBinding::offerPick(lua_State* L, int value, const haylen::debug::Picking::Placement& placement, int layer) {
     haylen::graphics2d::Renderer2D& renderer = getRenderer(L);
-    const std::uint64_t owner = lua::debug::PickRegistry::ownerOf(lua_topointer(L, value));
+    const std::uint64_t owner = haylen::debug::Picking::ownerOf(lua_topointer(L, value));
     if (renderer.isPickSearching()) {
         lua::debug::PickRegistry::remember(L, value, owner, nullptr);
     }

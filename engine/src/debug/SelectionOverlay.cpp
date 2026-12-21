@@ -8,6 +8,7 @@
 
 #include "debug/InspectorWindow.hpp"
 #include "haylen/input/MouseButton.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -39,23 +40,24 @@ void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::Ui
     // The gizmo follows the selection while nothing drags it, and the keys switch its mode and its space.
     ui::Backend& backend = ui.getBackend();
     const std::optional<Picking::Placement>& placement = picking.getPlacement();
-    const std::optional<math::Transform3D> transform = placement ? getTransform(*placement) : std::nullopt;
-    const std::optional<graphics::GizmoView> view = transform ? getView(*placement, backend) : std::nullopt;
+    const std::optional<Picking::Placement3D>& placement3D = picking.getPlacement3D();
+    std::optional<math::Transform3D> transform;
+    std::optional<graphics::GizmoView> view;
+    if (placement) {
+        transform = getTransform(*placement);
+        view = transform ? getView(*placement, backend) : std::nullopt;
+    } else if (placement3D) {
+        transform = getTransform(*placement3D);
+        view = transform ? std::optional(getView(*placement3D)) : std::nullopt;
+    }
+
     if (!view && dragging) {
         gizmo.release();
         dragging = false;
     }
     if (view && !dragging) {
+        setUp(placement.has_value(), backend);
         gizmo.setTransform(*transform);
-        const math::Vec2 middle = backend.getSafeRect().getCenter();
-        const float designPerPoint = (backend.toDesign(middle + math::Vec2{1.0F, 0.0F}) - backend.toDesign(middle)).getLength();
-        graphics::Gizmo::Options options = gizmo.getOptions();
-        options.size = kGizmoSize * designPerPoint;
-        options.hitRadius = kHitRadius * designPerPoint;
-        options.touchHitRadius = kTouchHitRadius * designPerPoint;
-        if (options.size != gizmo.getOptions().size) {
-            gizmo.setOptions(options);
-        }
     }
     if (!dragging && !backend.isEditingText()) {
         const graphics::Gizmo::Input keys = graphics::Gizmo::readInput(devices, {});
@@ -68,12 +70,18 @@ void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::Ui
     }
 
     if (follow(picking, view ? &*view : nullptr, backend)) {
-        apply(inspector);
+        if (placement) {
+            apply(inspector);
+        } else {
+            apply(inspector, *placement3D);
+        }
     }
 
     marks.clear();
-    if (view) {
+    if (view && placement) {
         mark(*placement, *view, backend);
+    } else if (view) {
+        mark(*placement3D, *view, backend);
     }
 
     surface->show(marks);
@@ -135,6 +143,40 @@ std::optional<graphics::GizmoView> SelectionOverlay::getView(const Picking::Plac
     return graphics::GizmoView::flat(placement.frame, area);
 }
 
+graphics::GizmoView SelectionOverlay::getView(const Picking::Placement3D& placement) {
+    return {placement.viewProjection, placement.area};
+}
+
+std::optional<math::Transform3D> SelectionOverlay::getTransform(const Picking::Placement3D& placement) {
+    const math::Mat4 world = placement.parent * placement.transform.toMatrix();
+    if (world.getRow(3) != math::Vec4{0.0F, 0.0F, 0.0F, 1.0F} || !world.isInvertible()) {
+        return std::nullopt;
+    }
+
+    return math::Transform3D::fromMatrix(world);
+}
+
+// A selection of 2D lies on a plane, so the gizmo moves it along `x` and `y` and on their plane, turns it around `z` and scales it along `x` and `y`, while a selection of 3D takes every axis and the turn around the view. The size and the reach of the gizmo stay the same in points of the UI.
+void SelectionOverlay::setUp(bool plane, ui::Backend& backend) {
+    const math::Vec2 middle = backend.getSafeRect().getCenter();
+    const float designPerPoint = (backend.toDesign(middle + math::Vec2{1.0F, 0.0F}) - backend.toDesign(middle)).getLength();
+    const float size = kGizmoSize * designPerPoint;
+    if (plane == flat && size == gizmo.getOptions().size) {
+        return;
+    }
+
+    flat = plane;
+    graphics::Gizmo::Options options = gizmo.getOptions();
+    options.moveAxes = {.x = true, .y = true, .z = !plane};
+    options.rotateAxes = {.x = !plane, .y = !plane, .z = true};
+    options.scaleAxes = {.x = true, .y = true, .z = !plane};
+    options.viewRotate = !plane;
+    options.size = size;
+    options.hitRadius = kHitRadius * designPerPoint;
+    options.touchHitRadius = kTouchHitRadius * designPerPoint;
+    gizmo.setOptions(options);
+}
+
 std::optional<math::Transform3D> SelectionOverlay::getTransform(const Picking::Placement& placement) noexcept {
     if (placement.scale.x == 0.0F || placement.scale.y == 0.0F || !placement.position.isFinite() || !std::isfinite(placement.rotation)) {
         return std::nullopt;
@@ -190,11 +232,46 @@ void SelectionOverlay::apply(InspectorWindow& inspector) {
     set(inspector, "scaleY", transform.scale.y);
 }
 
+// The transform takes the space of the parent of the selection back out of the place of the gizmo in the world, and goes as the numbers of one matrix by columns, or as the position, the rotation and the scale, apart by commas.
+void SelectionOverlay::apply(InspectorWindow& inspector, const Picking::Placement3D& placement) {
+    const math::Mat4 local = placement.parent.getInverse() * gizmo.getTransform().toMatrix();
+    if (!local.isInvertible()) {
+        return;
+    }
+
+    text.clear();
+    if (placement.form == Picking::Placement3D::Form::Matrix) {
+        for (std::size_t column = 0; column < 4; ++column) {
+            const math::Vec4 values = local.getColumn(column);
+            write(values.x);
+            write(values.y);
+            write(values.z);
+            write(values.w);
+        }
+    } else {
+        const math::Transform3D parts = math::Transform3D::fromMatrix(local);
+        for (const float value : {parts.position.x, parts.position.y, parts.position.z, parts.rotation.x, parts.rotation.y, parts.rotation.z, parts.rotation.w, parts.scale.x, parts.scale.y, parts.scale.z}) {
+            write(value);
+        }
+    }
+
+    path[1] = "transform";
+    inspector.apply(path, text);
+}
+
 void SelectionOverlay::set(InspectorWindow& inspector, std::string_view key, float value) {
     path[1] = key;
     text.clear();
     std::format_to(std::back_inserter(text), "{}", value);
     inspector.apply(path, text);
+}
+
+void SelectionOverlay::write(float value) {
+    if (!text.empty()) {
+        text += ", ";
+    }
+
+    std::format_to(std::back_inserter(text), "{}", value);
 }
 
 void SelectionOverlay::mark(const Picking::Placement& placement, const graphics::GizmoView& view, ui::Backend& backend) {
@@ -204,6 +281,35 @@ void SelectionOverlay::mark(const Picking::Placement& placement, const graphics:
     }
 
     marks.addLine(outline, kLineWidth, kAccentColor, true);
+    markGizmo(view, backend);
+}
+
+// The outline of a selection of 3D is the box that bounds what it draws, whose twelve edges join the corners that differ along one axis, and an edge with a corner behind the eye leaves no line.
+void SelectionOverlay::mark(const Picking::Placement3D& placement, const graphics::GizmoView& view, ui::Backend& backend) {
+    const math::Mat4 world = placement.parent * placement.transform.toMatrix();
+    const math::Box3D& box = placement.bounds;
+    std::array<std::optional<math::Vec2>, 8> corners{};
+    for (std::size_t corner = 0; corner < corners.size(); ++corner) {
+        const math::Vec3 point{(corner & 1U) != 0 ? box.max.x : box.min.x, (corner & 2U) != 0 ? box.max.y : box.min.y, (corner & 4U) != 0 ? box.max.z : box.min.z};
+        corners[corner] = toScreen(view, backend, world, point);
+    }
+
+    for (std::size_t corner = 0; corner < corners.size(); ++corner) {
+        for (const std::size_t axis : {1U, 2U, 4U}) {
+            const std::size_t other = corner | axis;
+            if (other == corner || !corners[corner] || !corners[other]) {
+                continue;
+            }
+
+            const std::array<math::Vec2, 2> edge{*corners[corner], *corners[other]};
+            marks.addLine(edge, kLineWidth, kAccentColor, false);
+        }
+    }
+
+    markGizmo(view, backend);
+}
+
+void SelectionOverlay::markGizmo(const graphics::GizmoView& view, ui::Backend& backend) {
     gizmo.layout(view);
     for (const graphics::GizmoPiece& piece : gizmo.getPieces()) {
         markPiece(view, piece, backend);

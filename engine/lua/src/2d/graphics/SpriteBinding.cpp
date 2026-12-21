@@ -69,7 +69,7 @@ int SpriteBinding::draw(lua_State* L) {
 }
 
 void SpriteBinding::offerPick(lua_State* L, haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Sprite& sprite) {
-    const std::uint64_t owner = lua::debug::PickRegistry::ownerOf(&sprite);
+    const std::uint64_t owner = haylen::debug::Picking::ownerOf(&sprite);
     if (renderer.isPickSearching()) {
         lua::debug::PickRegistry::remember(L, 1, owner, nullptr);
     }

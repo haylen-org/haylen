@@ -22,6 +22,7 @@
 #include "debug/StatsWindow.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -107,9 +108,12 @@ void DebugPlugin::start(core::Engine& engine) {
     builtInWindows.push_back(addWindow(statsWindow, getLifetime()));
     builtInWindows.push_back(addWindow(inspectorWindow, getLifetime()));
 
-    // Only development gives the renderer something to offer its draws to, so outside it no draw ever offers itself.
+    // Only development gives the renderers something to offer their draws to, so outside it no draw ever offers itself. An app that leaves out the 3D graphics has no 3D views to pick in.
     if (development) {
         engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().setPicking(&picker);
+        if (graphics3d::Graphics3DPlugin* graphics = engine.findService<graphics3d::Graphics3DPlugin>()) {
+            graphics->getRenderer().setPicking(&picker);
+        }
     }
 }
 
@@ -141,6 +145,10 @@ void DebugPlugin::stop(core::Engine& engine) {
     picking = false;
     picker.clear();
     engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().setPicking(nullptr);
+    if (graphics3d::Graphics3DPlugin* graphics = engine.findService<graphics3d::Graphics3DPlugin>()) {
+        graphics->getRenderer().setPicking(nullptr);
+    }
+
     detachTrace();
     trace.reset();
     engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().removeCanvasOverlay(overlay);

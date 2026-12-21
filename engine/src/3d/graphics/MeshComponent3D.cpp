@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -50,6 +51,35 @@ void MeshComponent3D::sync() {
     for (Pool* pool : attachments->pools) {
         pool->sync();
     }
+}
+
+std::optional<nodes3d::Node3D> MeshComponent3D::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {
+    for (const Pool* pool : attachments->pools) {
+        if (std::optional<nodes3d::Node3D> node = pool->findNode(world, instance)) {
+            return node;
+        }
+    }
+
+    return std::nullopt;
+}
+
+// The world matrix of a node is the matrix of its space times its own, whatever it inherits, so the space is the world matrix without its own, which a scale of zero leaves without an inverse.
+bool MeshComponent3D::place(const RenderWorld3D& world, MeshInstance3D instance, debug::Picking::Placement3D& placement) const {
+    const std::optional<nodes3d::Node3D> node = findNode(world, instance);
+    if (!node) {
+        return false;
+    }
+
+    const math::Transform3D local = node->getTransform();
+    const math::Mat4 own = local.toMatrix();
+    if (!own.isInvertible()) {
+        return false;
+    }
+
+    placement.transform = local;
+    placement.parent = node->getWorldMatrix() * own.getInverse();
+    placement.form = debug::Picking::Placement3D::Form::Parts;
+    return true;
 }
 
 void MeshComponent3D::setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials) {
@@ -205,6 +235,19 @@ void MeshComponent3D::Pool::show(const Entry& entry) {
     attached->setCastsShadows(*entry.instance, settings.castsShadows);
     attached->setVisible(*entry.instance, settings.visible && entry.node.isWorldVisible());
     attached->setLodBias(*entry.instance, settings.lodBias);
+}
+
+std::optional<nodes3d::Node3D> MeshComponent3D::Pool::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {
+    if (attached.get() != &world) {
+        return std::nullopt;
+    }
+
+    const auto found = std::ranges::find_if(entries, [instance](const Entry& entry) { return entry.instance == instance; });
+    if (found == entries.end()) {
+        return std::nullopt;
+    }
+
+    return found->node;
 }
 
 } // namespace haylen::graphics3d

@@ -91,10 +91,6 @@ void PickRegistry::pushSelected(lua_State* L) {
     lua_replace(L, selection);
 }
 
-std::uint64_t PickRegistry::ownerOf(const void* address) noexcept {
-    return static_cast<std::uint64_t>(std::bit_cast<std::uintptr_t>(address));
-}
-
 // The values that a pick recorded serve its one search, and the next search records them again.
 void PickRegistry::forget(lua_State* L) {
     lua_pushnil(L);

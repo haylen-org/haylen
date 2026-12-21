@@ -1,13 +1,16 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -61,6 +64,9 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getMeshType() const noexcept;
     void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials) const;
 
+    // The node of 3D whose `mesh` component shows as the instance of the world, or nothing when no node holds it, such as for the inspector of the debug tools, which edits a node that a pick of its instance selects.
+    [[nodiscard]] std::optional<nodes3d::Node3D> findNode(const RenderWorld3D& world, MeshInstance3D instance) const;
+
   private:
     // A view that adapts its exposure keeps moving it, a capture draws over several frames and a view waits for the shader packages of 3D to read, so an app that redraws on change keeps drawing while one does.
     [[nodiscard]] bool isMoving() const;
@@ -69,6 +75,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::unique_ptr<Renderer3D> renderer;
     std::vector<core::Connection> transitions;
     std::shared_ptr<MeshComponent3D> mesh;
+    core::Connection meshPicks;
     HaylenObject nodesObject{};
 };
 

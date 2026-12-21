@@ -91,7 +91,7 @@ TEST_F(InspectorTest, EditsValuesThroughTheirSettersWithTheirChecks) {
     EXPECT_EQ(fixture.lua("return run('set watched.player.speed 300') .. ' ' .. player.speed .. ' ' .. math.type(player.speed)"), "true Set \"watched.player.speed\". 300 integer");
     EXPECT_EQ(fixture.lua("run('set watched.player.name Brave Hero') run('set watched.player.alive false') run('set watched.player.items.2 lamp') return player.name .. ' ' .. tostring(player.alive) .. ' ' .. player.items[2]"), "Brave Hero false lamp");
     EXPECT_EQ(fixture.lua("return run('set watched.player.speed fast')"), "false The value at \"watched.player.speed\" is a number, and \"fast\" is not one.");
-    EXPECT_EQ(fixture.lua("return run('set watched.player.stats 1')"), "false The value at \"watched.player.stats\" is of the type \"table\", which the inspector does not edit. It edits numbers, booleans and strings.");
+    EXPECT_EQ(fixture.lua("return run('set watched.player.stats 1')"), "false The value at \"watched.player.stats\" is of the type \"table\", which the inspector does not edit. It edits numbers, booleans, strings, matrices and transforms of 3D.");
     EXPECT_EQ(fixture.lua("return run('set watched.camera.x 42') .. ' ' .. camera.x"), "true Set \"watched.camera.x\". 42.0");
     EXPECT_NE(fixture.lua("return run('set watched.camera.minZoom -1')").find("The smallest zoom must be above 0 and not above the largest zoom."), std::string::npos);
     EXPECT_NE(fixture.lua("return run('inspect nowhere')").find("The inspector has no root \"nowhere\"."), std::string::npos);

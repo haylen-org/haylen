@@ -31,6 +31,9 @@ class Graphics3DBinding final {
 
     // Draws a world through a camera into a view of the frame with `render(world, camera, {order})`.
     static int render(lua_State* L);
+
+    // Pushes the thing that a pick of an instance of the world selects: the node of 3D whose mesh it shows, or the instance, or nil once it is gone.
+    static int pickInstance(lua_State* L);
     [[nodiscard]] static haylen::graphics3d::Renderer3D::ViewOptions readViewOptions(lua_State* L, int index);
 
     // Draws a world through each subcamera of a list into a view of the frame, with one preparation of the world through the group camera, with `renderGroup(world, camera, subcameras, {order})`.

@@ -55,6 +55,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
 
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
     mesh = std::make_shared<MeshComponent3D>(engine.getTypes());
+    meshPicks = renderer->addPickSource("mesh", *mesh, getLifetime());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(mesh);
     }
@@ -66,6 +67,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     }
 
     transitions.clear();
+    meshPicks.disconnect();
     if (renderer) {
         engine.getFrameComposer().removeSource(*renderer);
     }
@@ -133,6 +135,10 @@ void Graphics3DPlugin::setMesh(const nodes::Component& component, Mesh3D value, 
     }
 
     MeshComponent3D::setMesh(component, std::move(value), std::move(materials));
+}
+
+std::optional<nodes3d::Node3D> Graphics3DPlugin::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {
+    return mesh ? mesh->findNode(world, instance) : std::nullopt;
 }
 
 Renderer3D& Graphics3DPlugin::getRenderer() const {

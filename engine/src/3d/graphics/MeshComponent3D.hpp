@@ -14,6 +14,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -25,8 +26,8 @@
 
 namespace haylen::graphics3d {
 
-// The `mesh` component type of 3D nodes: an instance of a mesh with its materials in the render world that the tree is attached to, at the world transform of its node. The type runs in no phase of the nodes: before each frame draws, `sync` places only the instances of the nodes whose world state changed since, so a tree at rest costs nothing however many meshes it holds.
-class MeshComponent3D final : public nodes::ComponentType {
+// The `mesh` component type of 3D nodes: an instance of a mesh with its materials in the render world that the tree is attached to, at the world transform of its node. The type runs in no phase of the nodes: before each frame draws, `sync` places only the instances of the nodes whose world state changed since, so a tree at rest costs nothing however many meshes it holds. It places its instances for the pick of the debug tools as the transforms of their nodes, which the app edits.
+class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::PickSource {
   public:
     // The values of an instance that a component sets, with the meanings of `RenderWorld3D::InstanceOptions`. An instance shows while its component is visible and its node is visible in the hierarchy.
     struct Settings {
@@ -96,6 +97,9 @@ class MeshComponent3D final : public nodes::ComponentType {
         // Follows the render world of the tree, adds the instances that wait and places those of the nodes that moved.
         void sync();
 
+        // The node whose mesh shows as the instance of the world, or nothing when no node of the tree holds it.
+        [[nodiscard]] std::optional<nodes3d::Node3D> findNode(const RenderWorld3D& world, MeshInstance3D instance) const;
+
         [[nodiscard]] const Entry& at(std::size_t index) const noexcept {
             return entries[index];
         }
@@ -126,6 +130,12 @@ class MeshComponent3D final : public nodes::ComponentType {
 
     // Places the instances of every tree, which the 3D graphics plugin runs before each frame draws.
     void sync();
+
+    // The node whose mesh shows as the instance of the world, or nothing when no node holds it.
+    [[nodiscard]] std::optional<nodes3d::Node3D> findNode(const RenderWorld3D& world, MeshInstance3D instance) const;
+
+    // Places an instance of a node at the transform of the node in the space that its parent and what it inherits make, which the app edits as its position, rotation and scale.
+    bool place(const RenderWorld3D& world, MeshInstance3D instance, debug::Picking::Placement3D& placement) const override;
 
     // Gives a component of this type its mesh and materials, as `Pool::setMesh` does. Throws as `nodes::ComponentStore::locate` does.
     static void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials);

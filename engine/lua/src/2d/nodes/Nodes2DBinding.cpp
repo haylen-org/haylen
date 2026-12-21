@@ -89,7 +89,7 @@ int Nodes2DBinding::treeDraw(lua_State* L) {
     NodeTree2D& tree = checkTree(L, 1);
     haylen::graphics2d::Graphics2DPlugin& graphics = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>();
     if (graphics.getRenderer().isPickSearching()) {
-        lua::debug::PickRegistry::remember(L, 1, lua::debug::PickRegistry::ownerOf(&tree), &lua::Binding::native<&pickNode>);
+        lua::debug::PickRegistry::remember(L, 1, haylen::debug::Picking::ownerOf(&tree), &lua::Binding::native<&pickNode>);
     }
 
     const haylen::graphics2d::NodeDrawer2D::Result result = graphics.drawTree(tree);

@@ -199,7 +199,7 @@ In C++, a handle is a class derived from `graphics::GizmoHandle` that `Gizmo::ad
 
 ## From C++
 
-The gizmo itself, `graphics::Gizmo`, knows no dimension and no renderer. It sees the world through a `graphics::GizmoView`, a view-projection matrix and the area of the destination, lays out its handles into `graphics::GizmoPiece` values and leaves the drawing to its drawer. The class `graphics3d::Gizmo3D` draws it through the 3D renderer, and the inspector of the engine draws it over the things of 2D it picks, through `GizmoView::flat`.
+The gizmo itself, `graphics::Gizmo`, knows no dimension and no renderer. It sees the world through a `graphics::GizmoView`, a view-projection matrix and the area of the destination, lays out its handles into `graphics::GizmoPiece` values and leaves the drawing to its drawer. The class `graphics3d::Gizmo3D` draws it through the 3D renderer, and the inspector of the engine draws it over the things of 2D it picks, through `GizmoView::flat`, and over the mesh instances and the nodes of 3D it picks, through the camera of the view that draws them. A view offers its instances to the pick of the inspector while it draws on the screen, through `Renderer3D::setPicking`, and a source of picks, `Renderer3D::PickSource`, places the instances that something else moves, as the `mesh` component places the instances of nodes as the transforms of their nodes.
 
 ```cpp
 #include "haylen/3d/graphics/Gizmo3D.hpp"
