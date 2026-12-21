@@ -864,7 +864,7 @@ class ScoreModule final : public haylen::lua::Module {
     }
 };
 
-// Adds the script plugin and the plugin of the score, then runs `source/main.lua` exactly like an app written only in Lua.
+// Adds the plugins of the Lua layer, with the Lua parts of the plugins of the app, and the plugin of the score, then runs `source/main.lua` exactly like an app written only in Lua.
 class App final : public haylen::core::Application {
   public:
     void configurePlugins(haylen::core::PluginSet& set) override {
@@ -889,6 +889,8 @@ std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
 
 void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}
 ```
+
+The one call `lua::Application::configurePlugins` adds every plugin that running Lua needs: the script plugin, the tools of development and the Lua part of every plugin of the app that has a [plugin file](../platform/plugins.md#the-plugin-file). So an application that runs Lua delegates to it and never adds those plugins itself.
 
 Scripts use the module like any other.
 
