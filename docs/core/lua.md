@@ -713,7 +713,7 @@ The command `haylen engine bench --suite lua` runs the Lua sprite benchmark `eng
 | `bulk` | The positions in a plain Lua array, copied into the buffer with one `buffer:set(1, positions)`, and the buffer drawn. |
 | `batch` | The update of `bulk`, and a sprite batch moved with `batch:writeFields`. |
 
-These are the average CPU milliseconds of one frame on an Apple M5 Pro in Release. The draw column is the recording of the draw calls, including the conversion of the sprites on worker threads, and the frame column covers the whole frame of the engine.
+The package prints each mode as three rows, its update, its draw and its whole frame, through the table that every benchmark prints, with the average and the percentiles of its frames that the [benchmarks guide](../tools/benchmarks.md#what-the-numbers-mean) explains. These are the average CPU milliseconds of one frame on an Apple M5 Pro in Release. The draw column is the recording of the draw calls, including the conversion of the sprites on worker threads, and the frame column covers the whole frame of the engine.
 
 | Sprites | Mode | Update | Draw | Frame |
 | --- | --- | --- | --- | --- |
@@ -743,7 +743,7 @@ What the numbers show:
 
 Keep `buffer[index]` for values that C++ fills, such as the transforms that `world:readTransforms` writes, where Lua reads only a few of them.
 
-Events follow the same rule. After the sprites, the benchmark drops a pile of 4000 boxes twice, once hearing every hit through the `hit` event of the world, which calls into Lua for each hit, and once reading the hits of each step with one `world:readHits(list)` into tables that the list keeps, and it prints the average milliseconds of a step with its hits in each way. A step with hundreds of events reads them in one call, as the [physics guide](../2d/physics.md#reading-events-in-one-call) shows.
+Events follow the same rule. After the sprites, the benchmark drops a pile of 4000 boxes twice, once hearing every hit through the `hit` event of the world, which calls into Lua for each hit, and once reading the hits of each step with one `world:readHits(list)` into tables that the list keeps, and it prints the milliseconds of a step with its hits in each way, with the hits that Lua saw. A step with hundreds of events reads them in one call, as the [physics guide](../2d/physics.md#reading-events-in-one-call) shows.
 
 ## Extending the engine from C++
 

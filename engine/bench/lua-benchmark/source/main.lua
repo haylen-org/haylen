@@ -1,10 +1,11 @@
--- A sprite benchmark for Lua: sprites fall, bounce off the edges of the screen and draw every frame. Each phase keeps them in a different way and logs the average CPU milliseconds of the process spent updating them, drawing them and on the whole frame. CPU time stays steady when other programs load the machine, while wall time does not.
+-- A sprite benchmark for Lua: sprites fall, bounce off the edges of the screen and draw every frame. Each phase keeps them in a different way and adds, through the module `benchmark`, the rows of the CPU milliseconds of the process that each frame spent updating them, drawing them and on the whole frame. CPU time stays steady when other programs load the machine, while wall time does not.
 --   `tables`  One Lua table for each sprite, drawn with `graphics2d.drawBatch(texture, tables)`.
 --   `calls`   The same tables, each drawn with its own `graphics2d.draw(texture, x, y, options)` call.
 --   `buffer`  Positions in a `FloatBuffer` written one value at a time, drawn with `graphics2d.drawBatch(texture, buffer, layout)`.
 --   `bulk`    Positions in a plain Lua array copied into the `FloatBuffer` with one `buffer:set` call, drawn the same way.
 --   `batch`   The bulk update feeding a persistent `SpriteBatch` through `batch:writeFields`.
 -- Once the sprites are done, the hit benchmark of `contact-events.lua` runs.
+local benchmark = require('benchmark')
 local haylen = require('haylen')
 local debugging = require('haylen.debug')
 local graphics = require('haylen.graphics')
@@ -137,7 +138,7 @@ end
 local bench = {}
 
 function bench:enter()
-    print(string.format('%9s %-7s %10s %10s %10s', 'sprites', 'mode', 'update ms', 'draw ms', 'frame ms'))
+    benchmark.titles('Lua sprites')
     self.index = 0
     self:next()
 end
@@ -151,11 +152,19 @@ function bench:next()
     if self.phase then
         self.state = Motion.setup(self.phase)
         self.frames = 0
-        self.totals = {update = 0, draw = 0, frame = 0}
+        self.samples = {update = {}, draw = {}, frame = {}}
     end
 end
 
--- A frame lasts from one update to the next, and a phase adds up the frames after its warmup and reports once it has enough of them.
+-- Keeps the milliseconds of one part of a measured frame.
+function bench:record(part, seconds)
+    if self.frames > warmup then
+        local samples = self.samples[part]
+        samples[#samples + 1] = seconds * 1000
+    end
+end
+
+-- A frame lasts from one update to the next, and a phase keeps the frames after its warmup and adds its rows once it has enough of them.
 function bench:update()
     local now = os.clock()
     if not self.phase then
@@ -168,12 +177,14 @@ function bench:update()
     end
 
     local count, mode = self.phase.count, self.phase.mode
-    if self.frames > warmup then
-        self.totals.frame = self.totals.frame + (now - self.frameStart)
+    if self.frameStart then
+        self:record('frame', now - self.frameStart)
     end
     if self.frames == warmup + measured[count] then
-        local frames = measured[count] / 1000
-        print(string.format('%9d %-7s %10.2f %10.2f %10.2f', count, mode, self.totals.update / frames, self.totals.draw / frames, self.totals.frame / frames))
+        local subject = string.format('%d sprites in %s', count, mode)
+        benchmark.row(subject .. ', update', self.samples.update)
+        benchmark.row(subject .. ', draw', self.samples.draw)
+        benchmark.row(subject .. ', frame', self.samples.frame)
         self:next()
         return
     end
@@ -183,9 +194,7 @@ function bench:update()
     debugging.beginScope('spritesUpdate')
     updates[mode](self.state)
     debugging.endScope()
-    if self.frames > warmup then
-        self.totals.update = self.totals.update + (os.clock() - now)
-    end
+    self:record('update', os.clock() - now)
 end
 
 function bench:render()
@@ -197,9 +206,7 @@ function bench:render()
     debugging.beginScope('spritesDraw')
     draws[self.phase.mode](self.state)
     debugging.endScope()
-    if self.frames > warmup then
-        self.totals.draw = self.totals.draw + (os.clock() - started)
-    end
+    self:record('draw', os.clock() - started)
 end
 
 scene.push(bench)

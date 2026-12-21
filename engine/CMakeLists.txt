@@ -1729,8 +1729,8 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   target_link_libraries(haylen-benchmark-table PUBLIC haylen::engine)
   haylen_enable_warnings(haylen-benchmark-table)
 
-  # The benchmarks that time what scripts cost run their Lua through one helper, which times each frame of a script.
-  add_library(haylen-benchmark-lua STATIC bench/support/BenchmarkLua.cpp)
+  # The benchmarks that time what scripts cost run their Lua through one helper, which times each frame of a script, and the Lua of a benchmark package prints its rows through the module `benchmark`.
+  add_library(haylen-benchmark-lua STATIC bench/support/BenchmarkLua.cpp bench/support/BenchmarkModule.cpp)
   target_link_libraries(haylen-benchmark-lua PUBLIC haylen::lua haylen-benchmark-table)
   haylen_enable_warnings(haylen-benchmark-lua)
 
@@ -1839,7 +1839,7 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   # The Lua benchmark runs the sprite package in bench/lua-benchmark on the headless platform, which times what Lua costs to update and draw many sprites through tables and through float buffers.
   add_executable(haylen-lua-benchmark bench/LuaBenchmark.cpp)
   target_include_directories(haylen-lua-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-lua-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app)
+  target_link_libraries(haylen-lua-benchmark PRIVATE haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app)
   set_target_properties(haylen-lua-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-lua-benchmark)
 

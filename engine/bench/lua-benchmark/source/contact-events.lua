@@ -1,4 +1,5 @@
--- A hit benchmark for Lua: 4000 boxes fall onto a floor and into each other with hit events on, and the same pile steps twice, once hearing every hit through the `hit` event of the world and once reading the hits of each step with one `world:readHits(list)`. It logs the average CPU milliseconds of a step with its events and the hits that Lua saw.
+-- A hit benchmark for Lua: 4000 boxes fall onto a floor and into each other with hit events on, and the same pile steps twice, once hearing every hit through the `hit` event of the world and once reading the hits of each step with one `world:readHits(list)`. It adds, through the module `benchmark`, the rows of the CPU milliseconds of each step with its events, with the hits that Lua saw.
+local benchmark = require('benchmark')
 local physics2d = require('haylen.physics2d')
 
 local ContactEvents = {}
@@ -31,21 +32,22 @@ function ContactEvents.measure(mode)
         end)
     end
 
+    local milliseconds = {}
     collectgarbage()
-    local started = os.clock()
-    for _ = 1, ContactEvents.steps do
+    for step = 1, ContactEvents.steps do
+        local started = os.clock()
         world:step(ContactEvents.step)
         if mode == 'batch' then
             hits = hits + world:readHits(list)
         end
+        milliseconds[step] = (os.clock() - started) * 1000
     end
-    local milliseconds = (os.clock() - started) * 1000 / ContactEvents.steps
-    print(string.format('%9d %-10s %10.3f %10d', ContactEvents.boxes, mode, milliseconds, hits))
+    benchmark.row(string.format('%d boxes with hits through %s', ContactEvents.boxes, mode), milliseconds, {hits})
     world:destroy()
 end
 
 function ContactEvents.run()
-    print(string.format('%9s %-10s %10s %10s', 'boxes', 'mode', 'step ms', 'hits seen'))
+    benchmark.titles('Lua hits of 2D physics', {'Hits seen'})
     ContactEvents.measure('callbacks')
     ContactEvents.measure('batch')
 end
