@@ -1,6 +1,5 @@
 #include "platform/android/AndroidWindowService.hpp"
 
-#include <format>
 #include <functional>
 #include <utility>
 
@@ -14,11 +13,12 @@
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/android/AndroidActivity.hpp"
+#include "platform/android/AndroidPointer.hpp"
 #include "platform/android/AndroidRuntime.hpp"
 
 namespace haylen::platform {
 
-AndroidWindowService::AndroidWindowService(std::shared_ptr<AndroidActivity> reporter, std::shared_ptr<AndroidRuntime> frames) : activity(std::move(reporter)), runtime(std::move(frames)) {}
+AndroidWindowService::AndroidWindowService(std::shared_ptr<AndroidActivity> reporter, std::shared_ptr<AndroidRuntime> frames, std::shared_ptr<AndroidPointer> mouse) : activity(std::move(reporter)), runtime(std::move(frames)), pointer(std::move(mouse)) {}
 
 void AndroidWindowService::openFor(GpuApi api) {
     runtime->getGraphics().open(ContractWindow::read(api));
@@ -85,17 +85,12 @@ void AndroidWindowService::leaveFullscreen(HaylenCallback answer) noexcept {
 
 void AndroidWindowService::setTitle(std::string_view) noexcept {}
 
-void AndroidWindowService::setCursor(WindowClient::Cursor) noexcept {}
+void AndroidWindowService::setCursor(WindowClient::Cursor value) noexcept {
+    pointer->setCursor(ContractWindow::read(value));
+}
 
 void AndroidWindowService::setMouseMode(WindowClient::MouseMode mode, HaylenCallback answer) noexcept {
-    const std::function<void(SystemAnswer answer)> reply = ContractAnswers::hold(answer);
-    const Window::MouseMode value = ContractWindow::read(mode);
-    if (value != Window::MouseMode::Normal) {
-        reply({.state = SystemAnswer::State::Unsupported, .message = std::format("Android apps of the engine read the pointer as it moves on the screen, so the mouse keeps the mode \"normal\" instead of \"{}\".", Window::mouseModeName(value))});
-        return;
-    }
-
-    reply({.state = SystemAnswer::State::Granted});
+    ContractAnswers::hold(answer)(pointer->setMouseMode(ContractWindow::read(mode)));
 }
 
 bool AndroidWindowService::canBeTransparent() noexcept {

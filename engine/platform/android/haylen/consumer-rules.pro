@@ -74,6 +74,11 @@
     static void hide();
 }
 
+-keep class dev.haylen.HaylenPointer {
+    static void setCursor(int);
+    static void setMode(int);
+}
+
 -keep class dev.haylen.HaylenBackgroundAudio {
     static boolean isDeclared();
     static void setEnabled(boolean);

@@ -12,6 +12,7 @@ final class HaylenProcess {
     private final HaylenTextInput.State textInput = new HaylenTextInput.State();
     private final HaylenAccessibilityTree.State accessibilityTree = new HaylenAccessibilityTree.State();
     private final HaylenTurnScreen.State turnScreen = new HaylenTurnScreen.State();
+    private final HaylenPointer.State pointer = new HaylenPointer.State();
     private final HaylenBackgroundAudio.State backgroundAudio = new HaylenBackgroundAudio.State();
     private final HaylenBackgroundHolds.State backgroundHolds = new HaylenBackgroundHolds.State();
     private final HaylenRequirements.State requirements = new HaylenRequirements.State();
@@ -52,6 +53,10 @@ final class HaylenProcess {
 
     HaylenTurnScreen.State turnScreen() {
         return turnScreen;
+    }
+
+    HaylenPointer.State pointer() {
+        return pointer;
     }
 
     HaylenBackgroundAudio.State backgroundAudio() {

@@ -9,12 +9,13 @@
 namespace haylen::platform {
 
 class AndroidActivity;
+class AndroidPointer;
 class AndroidRuntime;
 
-// Provides `haylen.platform.Window` for the surface of the `GameActivity` that `AndroidRuntime` runs. The window always fills the screen, so it is always fullscreen and has no title, no cursor and no style.
+// Provides `haylen.platform.Window` for the surface of the `GameActivity` that `AndroidRuntime` runs, with the cursor and the mouse modes of `AndroidPointer`. The window always fills the screen, so it is always fullscreen and has no title and no style.
 class AndroidWindowService final : public WindowProvider {
   public:
-    AndroidWindowService(std::shared_ptr<AndroidActivity> reporter, std::shared_ptr<AndroidRuntime> frames);
+    AndroidWindowService(std::shared_ptr<AndroidActivity> reporter, std::shared_ptr<AndroidRuntime> frames, std::shared_ptr<AndroidPointer> mouse);
 
     AndroidWindowService(const AndroidWindowService&) = delete;
     AndroidWindowService& operator=(const AndroidWindowService&) = delete;
@@ -50,6 +51,7 @@ class AndroidWindowService final : public WindowProvider {
   private:
     std::shared_ptr<AndroidActivity> activity;
     std::shared_ptr<AndroidRuntime> runtime;
+    std::shared_ptr<AndroidPointer> pointer;
 };
 
 } // namespace haylen::platform

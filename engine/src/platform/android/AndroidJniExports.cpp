@@ -24,6 +24,7 @@
 #include "platform/android/AndroidMouseWheel.hpp"
 #include "platform/android/AndroidOutputs.hpp"
 #include "platform/android/AndroidPluginDisplays.hpp"
+#include "platform/android/AndroidPointer.hpp"
 #include "platform/android/AndroidRuntime.hpp"
 #include "platform/android/AndroidStreams.hpp"
 #include "platform/android/AndroidTextInput.hpp"
@@ -109,6 +110,18 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeDensity(JNIEnv*, jcl
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeOrientation(JNIEnv*, jclass, jboolean portrait) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::AndroidActivity>().setOrientation(portrait == JNI_TRUE ? haylen::platform::Orientation::Portrait : haylen::platform::Orientation::Landscape); });
+}
+
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenPointer_nativeMove(JNIEnv*, jclass, jfloat x, jfloat y, jfloat deltaX, jfloat deltaY) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidPointer::receiveMove({x, y}, {deltaX, deltaY}); });
+}
+
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenPointer_nativeButton(JNIEnv*, jclass, jint button, jboolean pressed, jfloat x, jfloat y) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidPointer::receiveButton(button, pressed == JNI_TRUE, {x, y}); });
+}
+
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenPointer_nativeScroll(JNIEnv*, jclass, jfloat x, jfloat y, jfloat stepsX, jfloat stepsY) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidPointer::receiveScroll({x, y}, {stepsX, stepsY}); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenTurnScreen_nativeWindowShape(JNIEnv*, jclass, jboolean free, jboolean filling) {

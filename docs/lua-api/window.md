@@ -226,7 +226,8 @@ A mode that holds the pointer, `'locked'`, `'confined'` or `'confinedHidden'`, l
 | macOS, Windows, Linux | Every mode. |
 | Web | `'normal'` and `'hidden'`. A browser locks the pointer only during a click or a key of the person, at once or at the next one, and the promise rejects with the code `'denied'` when no lock comes within 5 seconds. The modes `'confined'` and `'confinedHidden'` reject with the code `'unsupported'`, since a browser keeps no pointer inside a page. |
 | iPadOS, Mac Catalyst | `'normal'` and `'hidden'`, which hides the pointer of a mouse or a trackpad over the app. The system locks the pointer only while a mouse or a trackpad is connected and the window of the app fills the screen with no other app beside it, so `'locked'` rejects with the code `'denied'` when the system does not lock it within a second. The modes `'confined'` and `'confinedHidden'` reject with the code `'unsupported'`, since the system keeps no pointer inside the window of an iPad app. |
-| iOS on iPhone, tvOS, visionOS, Android | `'normal'`. Every other mode rejects with the code `'unsupported'`, since an iPhone, an Apple TV and an Apple Vision Pro have no pointer that an app controls and the engine reads the pointer of Android as it moves on the screen. |
+| Android | `'normal'`, `'hidden'`, which shows no cursor for a mouse over the app, and `'locked'`, which captures the pointer, whose clicks then reach the app as the buttons of the mouse instead of touches. Android captures the pointer only while the window of the app has the focus. The modes `'confined'` and `'confinedHidden'` reject with the code `'unsupported'`, since Android keeps no pointer inside a window. |
+| iOS on iPhone, tvOS, visionOS | `'normal'`. Every other mode rejects with the code `'unsupported'`, since an iPhone, an Apple TV and an Apple Vision Pro have no pointer that an app controls. |
 
 ```lua
 local async = require('async')

@@ -50,6 +50,7 @@
 #include "platform/android/AndroidOutputs.hpp"
 #include "platform/android/AndroidPluginDisplays.hpp"
 #include "platform/android/AndroidPlugins.hpp"
+#include "platform/android/AndroidPointer.hpp"
 #include "platform/android/AndroidRuntime.hpp"
 #include "platform/android/AndroidScreens.hpp"
 #include "platform/android/AndroidSystem.hpp"
@@ -130,7 +131,7 @@ void AndroidServices::provide(RuntimePlugin& runtime, JavaVM& vm) {
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&AndroidServices::getUserDataDirectory, nullptr, nullptr);
     const auto textInput = std::make_shared<TextInputService>([androidTextInput]() -> TextInput& { return *androidTextInput; });
-    runtime.provide(port::Provision::of(std::make_shared<AndroidWindowService>(activity, androidRuntime)));
+    runtime.provide(port::Provision::of(std::make_shared<AndroidWindowService>(activity, androidRuntime, std::make_shared<AndroidPointer>(jni))));
     runtime.provide(port::Provision::of(std::make_shared<DeviceScreenService>(describeScreen(activity))));
     runtime.provide(port::Provision::of(clipboard));
     runtime.provide(port::Provision::of(gamepads));

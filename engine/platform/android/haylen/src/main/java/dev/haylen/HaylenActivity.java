@@ -140,6 +140,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), this::applyInsets);
         getWindow().getDecorView().addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> layoutChanged());
         turnScreen.refresh();
+        mSurfaceView.setOnCapturedPointerListener(HaylenPointer::receive);
+        applyPointer();
 
         backCallback = new OnBackPressedCallback(state().backCaptured) {
             @Override
@@ -299,6 +301,10 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            applyPointer();
+        }
+
         HaylenPlugins.windowFocusChanged(hasFocus);
     }
 
@@ -500,6 +506,11 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
             nativeLink(intent.getData().toString().getBytes(StandardCharsets.UTF_8));
         }
+    }
+
+    // Shows the cursor of the app on the surface and captures the pointer in the mode `locked`, on the main thread.
+    void applyPointer() {
+        HaylenPointer.apply(mSurfaceView);
     }
 
     HaylenOverlayLayer overlays() {

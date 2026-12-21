@@ -118,6 +118,7 @@ void AndroidRuntime::postWindowEvent(Event event) {
     messages.push(AndroidMessageQueue::Task{.run = [event]() mutable {
         const float scale = NativeWindow::getScale();
         event.position = event.position * scale;
+        event.delta = event.delta * scale;
         event.keyboardFrame = {event.keyboardFrame.x * scale, event.keyboardFrame.y * scale, event.keyboardFrame.width * scale, event.keyboardFrame.height * scale};
         Player::handleEvent(event);
     }});

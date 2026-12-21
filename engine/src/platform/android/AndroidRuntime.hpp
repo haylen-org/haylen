@@ -80,7 +80,7 @@ class AndroidRuntime final {
     // Runs the task on the frame thread in order with the messages of the activity, or at once on this thread while the frame thread does not run, from any thread, and returns the sequence of its message for `waitHandled`, or 0 when it ran at once.
     std::uint64_t runOnFrameThread(std::function<void()> task);
 
-    // Hands the frame thread an event of another thread whose position and keyboard frame are in pixels of the window, which it turns into framebuffer pixels at the scale that the window has as the event arrives, from any thread.
+    // Hands the frame thread an event of another thread whose position, delta and keyboard frame are in pixels of the window, which it turns into framebuffer pixels at the scale that the window has as the event arrives, from any thread.
     void postWindowEvent(Event event);
 
     void waitHandled(std::uint64_t sequence) {
