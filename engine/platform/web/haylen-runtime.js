@@ -372,6 +372,151 @@ class HaylenSockets {
     }
 }
 
+// The WebTransport sessions that the app opened through `haylen.net`, by the id that `BrowserWebTransports.cpp` gave them, which the runtime opens itself on the page as in the Worker mode, since browsers offer WebTransport to workers too. Each session opens two bidirectional streams once it is ready, in the order of `WebTransportConnection.Stream` of the plugin contract, the first for the messages that keep their order and the second for those that need not wait for them, and sends the rest as datagrams. Their events reach the app on its next frame.
+class HaylenWebTransports {
+    static kStatsMilliseconds = 1000;
+
+    constructor() {
+        this.open = new Map();
+    }
+
+    static report(id, name, types, values) {
+        HaylenEngineCalls.callWithStrings(name, null, ["number", ...types], [id, ...values]);
+    }
+
+    // The bytes of a SHA-256 hash that the app gave in hexadecimal.
+    static toBytes(hash) {
+        const bytes = new Uint8Array(hash.length / 2);
+        for (let index = 0; index < bytes.length; ++index) {
+            bytes[index] = parseInt(hash.substring(index * 2, index * 2 + 2), 16);
+        }
+
+        return bytes;
+    }
+
+    // A browser without WebTransport or an address that it refuses fails the session after the call that opens it returns, like any session that fails, and the session then closes.
+    connect(id, url, hashes) {
+        if (typeof WebTransport === "undefined") {
+            queueMicrotask(() => HaylenWebTransports.end(id, "This browser has no WebTransport, so the app cannot reach the server with messages that may be lost."));
+            return;
+        }
+
+        const options = hashes.length === 0 ? {} : { serverCertificateHashes: hashes.map((hash) => ({ algorithm: "sha-256", value: HaylenWebTransports.toBytes(hash) })) };
+        let transport;
+        try {
+            transport = new WebTransport(url, options);
+        } catch (error) {
+            queueMicrotask(() => HaylenWebTransports.end(id, "The browser refused the WebTransport address \"" + url + "\". " + String(error.message)));
+            return;
+        }
+
+        const entry = { transport, writers: [], timer: null };
+        this.open.set(id, entry);
+        transport.closed.then(
+            (info) => this.close(id, entry, info.reason),
+            (error) => this.fail(id, entry, "The WebTransport session with \"" + url + "\" failed. " + String(error.message)),
+        );
+        this.start(id, entry).catch((error) => this.fail(id, entry, "The WebTransport session with \"" + url + "\" could not open its streams. " + String(error.message)));
+    }
+
+    // Once the session is ready, it opens its two streams, reports the room of its datagrams and reads what arrives.
+    async start(id, entry) {
+        await entry.transport.ready;
+        const ordered = await entry.transport.createBidirectionalStream();
+        const unordered = await entry.transport.createBidirectionalStream();
+        if (this.open.get(id) !== entry) {
+            return;
+        }
+
+        const datagrams = entry.transport.datagrams;
+        entry.writers = [ordered.writable.getWriter(), unordered.writable.getWriter(), datagrams.writable.getWriter()];
+        HaylenWebTransports.report(id, "haylen_web_transport_opened", ["number"], [datagrams.maxDatagramSize]);
+        [ordered.readable, unordered.readable, datagrams.readable].forEach((readable, stream) => this.read(id, entry, readable, stream));
+        if (typeof entry.transport.getStats === "function") {
+            entry.timer = setInterval(() => this.measure(id, entry), HaylenWebTransports.kStatsMilliseconds);
+        }
+    }
+
+    // A stream that ends or fails while the session lasts ends the session, since the messages after it can no longer arrive.
+    async read(id, entry, readable, stream) {
+        const reader = readable.getReader();
+        try {
+            for (;;) {
+                const { value, done } = await reader.read();
+                if (done) {
+                    this.fail(id, entry, "The server ended a stream of the WebTransport session.");
+                    return;
+                }
+
+                if (this.open.get(id) !== entry) {
+                    return;
+                }
+
+                HaylenEngineCalls.withBuffers([value], (table, count) => HaylenWebTransports.report(id, "haylen_web_transport_received", ["number", "number", "number"], [stream, table, count]));
+            }
+        } catch (error) {
+            this.fail(id, entry, "A stream of the WebTransport session failed. " + String(error.message));
+        }
+    }
+
+    // The round trip is the smoothed one of the session, which the browser reports in milliseconds.
+    measure(id, entry) {
+        entry.transport.getStats().then(
+            (stats) => {
+                if (this.open.get(id) === entry && stats.smoothedRtt !== undefined) {
+                    HaylenWebTransports.report(id, "haylen_web_transport_measured", ["number"], [stats.smoothedRtt / 1000]);
+                }
+            },
+            (error) => this.fail(id, entry, "The WebTransport session could not measure its round trip. " + String(error.message)),
+        );
+    }
+
+    // Bytes for a session that is gone are dropped, since the end of the session reaches the app, and a write that fails fails the session.
+    write(id, stream, bytes) {
+        const entry = this.open.get(id);
+        if (entry === undefined || entry.writers.length === 0) {
+            return;
+        }
+
+        entry.writers[stream].write(bytes).catch((error) => this.fail(id, entry, "The WebTransport session could not send. " + String(error.message)));
+    }
+
+    close(id, entry, reason) {
+        if (this.open.get(id) !== entry) {
+            return;
+        }
+
+        this.release(id);
+        HaylenWebTransports.report(id, "haylen_web_transport_closed", ["string"], [reason ?? ""]);
+    }
+
+    fail(id, entry, message) {
+        if (this.open.get(id) !== entry) {
+            return;
+        }
+
+        this.release(id);
+        HaylenWebTransports.end(id, message);
+    }
+
+    static end(id, message) {
+        HaylenWebTransports.report(id, "haylen_web_transport_failed", ["string"], [message]);
+        HaylenWebTransports.report(id, "haylen_web_transport_closed", ["string"], [""]);
+    }
+
+    // Closes a session that the app let go of, without reporting anything more.
+    release(id) {
+        const entry = this.open.get(id);
+        if (entry === undefined) {
+            return;
+        }
+
+        this.open.delete(id);
+        clearInterval(entry.timer);
+        entry.transport.close();
+    }
+}
+
 // The content store of a protected release keeps downloaded content in the private file system of the origin through the worker of `haylen-content-store.js`, so a later visit finds it there. The runtime writes the small files of the store, its state, journal, manifests, shard indexes and staged records, to `/content-store` and hands every change to the worker in order, while segments stay with the worker and come in by range when the runtime asks for them. A browser without the private file system, or a store that another tab of the same app holds, leaves the downloads in memory for the visit.
 class HaylenContentStoreLink {
     constructor() {
@@ -1545,6 +1690,7 @@ class HaylenRuntime {
         this.userData = new HaylenUserData(this, options.storageNamespace);
         this.editor = new HaylenEditorHost(this);
         this.sockets = new HaylenSockets();
+        this.webTransports = new HaylenWebTransports();
         this.contentStore = new HaylenContentStoreLink();
         this.downloads = new HaylenDownloads(this);
         this.mixer = new HaylenMixer(this);

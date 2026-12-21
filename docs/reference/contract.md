@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 72 of the contract.
+The engine follows version 73 of the contract.
 
 ## The context content
 
@@ -1376,6 +1376,25 @@ How a channel delivers its messages.
 | `reliableUnordered` | Every message once in any order. |
 | `unreliable` | A message at most once, which nothing sends again. |
 
+### `haylen.platform.WebTransportConnection`
+
+An interface. One connection of `haylen.platform.WebTransports`, which writes on the frame thread. The one who opened it lets it go once with `release`, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that. The C++ layer calls it through `platform::WebTransportConnectionClient` and implements it through `platform::WebTransportConnectionProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `write(stream: enum<Stream>, data: bytes)` | Nothing | `frame` | `failed` | Writes bytes on a stream of the open connection, or sends them as one datagram. |
+| `release()` | Nothing | `frame` | None | Closes the session without reporting anything more and lets the object go. |
+
+#### The enum `WebTransportConnection.Stream` of platform
+
+Where the bytes travel.
+
+| Value | Description |
+| --- | --- |
+| `ordered` | The first bidirectional stream that the connection opens, which delivers every byte once and in order. |
+| `unordered` | The second bidirectional stream that the connection opens, which delivers every byte once and in order without waiting for the first. |
+| `datagrams` | The datagrams of the session, each of which arrives whole at most once, in any order, or never. |
+
 ### `haylen.platform.VideoDecoder`
 
 An interface. A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `platform::VideoDecoderClient` and implements it through `platform::VideoDecoderProvider`.
@@ -1701,6 +1720,41 @@ What happened to a connection, with what it carries.
 | `data` | `bytes` | The bytes of a message that arrived, which stay valid while the callback runs. |
 | `roundTrip` | `f64` | The seconds of a round trip that the connection measured. |
 | `text` | `string` | The signal for the other side or the sentence of a failure, which stays valid while the callback runs. |
+
+### `haylen.platform.WebTransports`
+
+A singleton service. The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the platform provides it, and a port brings its own. The C++ layer calls it through `platform::WebTransportsClient` and implements it through `platform::WebTransportsProvider`.
+
+Without a provider: This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(url: string, serverCertificateHashes: list<string>, events: callback<Event>)` | `object<WebTransportConnection>` | `frame` | `failed`, `unsupported` | Opens a session with an `https://` address and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it. |
+
+#### The enum `WebTransports.EventKind` of platform
+
+What happened to a connection.
+
+| Value | Description |
+| --- | --- |
+| `opened` | The session is ready and both streams opened. |
+| `received` | Bytes of the server arrived on a stream, in pieces of any size, or a datagram arrived whole. |
+| `measured` | The connection measured the time of a round trip to the server. |
+| `failed` | The connection failed, which a closed event follows. |
+| `closed` | The session ended, after which the connection reports nothing more. |
+
+#### The struct `WebTransports.Event` of platform
+
+What happened to a connection, with what it carries.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `stream` | `enum<WebTransportConnection.Stream>` | Where bytes that arrived traveled. |
+| `data` | `bytes` | The bytes that arrived, which stay valid while the callback runs. |
+| `maxDatagramSize` | `u32` | The most bytes that one datagram of an opened connection holds. |
+| `roundTrip` | `f64` | The seconds of a round trip that the connection measured. |
+| `text` | `string` | The reason of the server for a closed session or the sentence of a failure, which stays valid while the callback runs. |
 
 ### `haylen.platform.TurnScreen`
 

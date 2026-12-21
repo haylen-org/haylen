@@ -210,6 +210,40 @@
       ]
     },
     {
+      "name": "WebTransportConnection",
+      "documentation": "One connection of `haylen.platform.WebTransports`, which writes on the frame thread. The one who opened it lets it go once with `release`, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that.",
+      "enums": [
+        {
+          "name": "Stream",
+          "documentation": "Where the bytes travel.",
+          "values": [
+            {"name": "ordered", "documentation": "The first bidirectional stream that the connection opens, which delivers every byte once and in order."},
+            {"name": "unordered", "documentation": "The second bidirectional stream that the connection opens, which delivers every byte once and in order without waiting for the first."},
+            {"name": "datagrams", "documentation": "The datagrams of the session, each of which arrives whole at most once, in any order, or never."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "write",
+          "documentation": "Writes bytes on a stream of the open connection, or sends them as one datagram.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "stream", "type": "enum<Stream>", "documentation": "Where the bytes travel."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes, which a datagram holds whole."}
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Closes the session without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "VideoDecoder",
       "documentation": "A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.",
       "enums": [
@@ -711,6 +745,53 @@
             {"name": "events", "type": "callback<Event>", "documentation": "The callback that receives what happens to the connection, which the connection releases with itself."}
           ],
           "returns": {"type": "object<PeerConnection>", "documentation": "The connection, which the caller releases."}
+        }
+      ]
+    },
+    {
+      "name": "WebTransports",
+      "kind": "singleton",
+      "documentation": "The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the platform provides it, and a port brings its own.",
+      "absent": "This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.",
+      "enums": [
+        {
+          "name": "EventKind",
+          "documentation": "What happened to a connection.",
+          "values": [
+            {"name": "opened", "documentation": "The session is ready and both streams opened."},
+            {"name": "received", "documentation": "Bytes of the server arrived on a stream, in pieces of any size, or a datagram arrived whole."},
+            {"name": "measured", "documentation": "The connection measured the time of a round trip to the server."},
+            {"name": "failed", "documentation": "The connection failed, which a closed event follows."},
+            {"name": "closed", "documentation": "The session ended, after which the connection reports nothing more."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Event",
+          "documentation": "What happened to a connection, with what it carries.",
+          "fields": [
+            {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
+            {"name": "stream", "type": "enum<WebTransportConnection.Stream>", "documentation": "Where bytes that arrived traveled."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes that arrived, which stay valid while the callback runs."},
+            {"name": "maxDatagramSize", "type": "u32", "documentation": "The most bytes that one datagram of an opened connection holds."},
+            {"name": "roundTrip", "type": "f64", "documentation": "The seconds of a round trip that the connection measured."},
+            {"name": "text", "type": "string", "documentation": "The reason of the server for a closed session or the sentence of a failure, which stays valid while the callback runs."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens a session with an `https://` address and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "url", "type": "string", "documentation": "The address of the server."},
+            {"name": "serverCertificateHashes", "type": "list<string>", "documentation": "The SHA-256 hashes of the certificates in hexadecimal that the connection trusts without a certificate authority, such as the one of a server for development, or none."},
+            {"name": "events", "type": "callback<Event>", "documentation": "The callback that receives what happens to the connection, which the connection releases with itself."}
+          ],
+          "returns": {"type": "object<WebTransportConnection>", "documentation": "The connection, which the caller releases."}
         }
       ]
     },

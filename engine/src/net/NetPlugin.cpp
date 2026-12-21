@@ -22,6 +22,7 @@ void NetPlugin::define(core::PluginDefinition& definition) {
     definition.require(platform::NetworkClient::kName, networkObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::WebSocketsClient::kName, webSocketsObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::PeerConnectionsClient::kName, peerConnectionsObject, core::PluginDefinition::Need::Optional);
+    definition.require(platform::WebTransportsClient::kName, webTransportsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&NetPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&NetPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
@@ -36,6 +37,7 @@ void NetPlugin::start(core::Engine& engine) {
     network = platform::NetworkClient(networkObject);
     webSockets = platform::WebSocketsClient(webSocketsObject);
     peerConnections = platform::PeerConnectionsClient(peerConnectionsObject);
+    webTransports = platform::WebTransportsClient(webTransportsObject);
 }
 
 std::shared_ptr<WebSocket> NetPlugin::connectWebSocket(std::string url, WebSocket::Options options) {
@@ -63,6 +65,12 @@ std::shared_ptr<Socket> NetPlugin::connectSocket(std::string host, int port, Soc
 std::shared_ptr<WebRtcSession> NetPlugin::createWebRtcSession(const WebRtcSession::Options& options) {
     std::shared_ptr<WebRtcSession> session = WebRtcSession::create(peerConnections, options);
     webRtcSessions.push_back(session);
+    return session;
+}
+
+std::shared_ptr<WebTransportSession> NetPlugin::createWebTransportSession(WebTransportSession::Options options) {
+    std::shared_ptr<WebTransportSession> session = WebTransportSession::create(webTransports, std::move(options));
+    webTransportSessions.push_back(session);
     return session;
 }
 
@@ -97,6 +105,7 @@ void NetPlugin::stop(core::Engine&) {
     sockets.clear();
     tcpSockets.clear();
     webRtcSessions.clear();
+    webTransportSessions.clear();
 }
 
 // Listeners run during the pump, so the sockets are pumped from a copy, and sockets they open wait for the next frame. The copy keeps its memory from frame to frame.
@@ -113,7 +122,7 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
         delivered = socket->pump() || delivered;
     }
 
-    if (delivered || hasWebRtcEvents()) {
+    if (delivered || hasSessionEvents()) {
         engine.requestRedraw();
     }
 
@@ -129,14 +138,20 @@ void NetPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageCon
     }
 }
 
-bool NetPlugin::hasWebRtcEvents() {
+bool NetPlugin::hasSessionEvents() {
     std::erase_if(webRtcSessions, [](const std::weak_ptr<WebRtcSession>& session) { return session.expired(); });
+    std::erase_if(webTransportSessions, [](const std::weak_ptr<WebTransportSession>& session) { return session.expired(); });
     // clang-format off
-    return std::ranges::any_of(webRtcSessions, [](const std::weak_ptr<WebRtcSession>& session) {
+    const bool webRtc = std::ranges::any_of(webRtcSessions, [](const std::weak_ptr<WebRtcSession>& session) {
         const std::shared_ptr<WebRtcSession> held = session.lock();
         return held && held->hasEvents();
     });
+    const bool webTransport = std::ranges::any_of(webTransportSessions, [](const std::weak_ptr<WebTransportSession>& session) {
+        const std::shared_ptr<WebTransportSession> held = session.lock();
+        return held && held->hasEvents();
+    });
     // clang-format on
+    return webRtc || webTransport;
 }
 
 bool NetPlugin::isMoving() const {

@@ -294,6 +294,7 @@ set(HAYLEN_TEST_SOURCES
   net/SocketTests.cpp
   net/SocketsServiceTests.cpp
   net/WebRtcSessionTests.cpp
+  net/WebTransportSessionTests.cpp
   net/WebSocketProtocolTests.cpp
   net/WebSocketTests.cpp
   nodes/NodeSerializerTests.cpp

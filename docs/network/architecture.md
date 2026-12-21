@@ -1,6 +1,6 @@
 # 🧱 Network architecture
 
-This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the WebRTC sessions of the browser, the thread of each part, what each platform carries, how a plugin brings a peer of its own and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
+This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the WebRTC and WebTransport sessions of the browser, the thread of each part, what each platform carries, how a plugin brings a peer of its own and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
 
 ## The layers
 
@@ -9,7 +9,7 @@ Each layer reaches only the layer under it, so a layer changes without touching 
 | Layer | What it holds | Where it lives |
 | --- | --- | --- |
 | Transports | The HTTP client, the WebSocket client, the TCP and UDP sockets and servers of Varn, and MessagePack. | The engine, on every platform that allows each one. |
-| Peers | `net::Peer`, the connection of one player to a session of players, the local network and the WebRTC session. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
+| Peers | `net::Peer`, the connection of one player to a session of players, the local network, the WebRTC session and the WebTransport session. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
 | Sessions and models | Matchmaking, the server of a game and the models that keep a match in step, such as one that rolls back. | Plugins and apps. |
 
 The code of the top layer reaches the network only through `net::Peer`, so it runs on every transport. The engine holds only the general pieces that every model of a match uses, and each model is a plugin that apps choose. A client of the game server of another company is a plugin too, written in Lua on the transports of the first layer with the model of its own server, so it skips the peers.
@@ -127,6 +127,53 @@ session->connect(2);
 
 The page carries the connections through the service `haylen.platform.PeerConnections` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and their events reach the engine at the next frame. The round trip of `stats` is the one that the browser measures, and its loss is `0`, since the reliable channels send again what was lost. The tests `WebRtcSessionTest` run the suite `PeerContractTest` on a session whose connections a fake platform carries in memory.
 
+## WebTransport
+
+A WebTransport session connects the player of a page to the server of a session over HTTP/3, which brings messages that may be lost to the browser, where no UDP socket opens. A WebSocket delivers everything in order, so one lost packet holds back every message after it, while a datagram of WebTransport arrives on its own or never. The session holds the client peer of its player, so a match runs on it as it runs on the other peers. The app gives the player its ID and the server its ID, `1` by default, such as the IDs that its lobby handed out.
+
+Once the session is ready, it opens two bidirectional streams: the first carries the messages of `reliableOrdered`, and the second those of `reliableUnordered`, so they never wait for the first. The messages of `unreliable` travel in datagrams, one message in each. Every message has the form of `MessageFraming`, so a server reads the channel of each from its first byte, whatever carried it. The largest message is 256 KiB on the reliable channels and the room of a datagram that the browser reports, less the channel byte, on the unreliable one. A larger unreliable message fails with a sentence that says to send it on a reliable channel, since a datagram is never split.
+
+```lua
+local net = require('haylen.net')
+
+local session = net.newWebTransportSession({url = 'https://play.example.com/match', serverPlayer = 1})
+local peer = session:addPeer(lobby.localId)
+local scene = {}
+
+function scene:update(dt)
+    for _, item in ipairs(session:receive()) do
+        print('The session ended: ' .. item.text)
+    end
+
+    for _, event in ipairs(peer:receive()) do
+        -- The same events as on the local network.
+    end
+
+    peer:send(1, net.encodeMessagePack({x = 4, y = 2}), {channel = 'unreliable'})
+end
+
+return scene
+```
+
+```cpp
+#include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/WebTransportSession.hpp"
+
+haylen::net::NetPlugin& plugin = engine.getService<haylen::net::NetPlugin>();
+const std::shared_ptr<haylen::net::WebTransportSession> session = plugin.createWebTransportSession({.url = "https://play.example.com/match"});
+haylen::net::Peer peer = session->addPeer(2);
+```
+
+The runtime of the web opens the session itself, on the page and in the worker of the Worker mode, since browsers offer WebTransport to workers too, through the service `haylen.platform.WebTransports` of the plugin contract, and its events reach the engine at the next frame. A server for development with a certificate that no authority signed is reached through the SHA-256 hashes of its certificates in `serverCertificateHashes`. The round trip of `stats` is the one that the browser measures where it reports one, and its loss is `0`, since a lost datagram leaves no trace. The tests `WebTransportSessionTest` run the suite `PeerContractTest` on a session whose server and connections a double carries in memory.
+
+| Browser | WebTransport |
+| --- | --- |
+| Chrome, Edge and the other browsers of Chromium | Yes |
+| Firefox | Yes |
+| Safari on macOS, iOS and iPadOS | Yes, from version 26.4 |
+
+A browser without WebTransport fails the session with a sentence that says so.
+
 ## Threads and the path of a message
 
 Every peer and every transport of the engine works on the frame thread, and no call of a peer blocks it. A message of the local network is a copy in the memory of the network, which `advance` moves to the peer it goes to. Once the buffers of the network have grown to the size of a step, a send, a step and a receive allocate nothing.
@@ -139,6 +186,7 @@ A WebSocket of the engine runs on the sockets of the event loop of the engine on
 | --- | --- | --- | --- | --- |
 | Local network | Yes | Yes | Yes | Yes |
 | WebRTC session | No, since the engine holds no library of WebRTC | No, for the same reason | No, for the same reason | Yes, through the `RTCPeerConnection` of the page |
+| WebTransport session | No, since the engine holds no library of QUIC and HTTP/3 | No, for the same reason | No, for the same reason | Yes, through the `WebTransport` of the browser |
 | WebSocket client | Yes | Yes | Yes | Yes, through the WebSocket of the page |
 | HTTP client | Yes | Yes, through `NSURLSession` | Yes, through `HttpURLConnection` | Yes, through `fetch` of the page |
 | TCP and UDP sockets | Yes | Yes | Yes | No, since browsers open no raw sockets |
@@ -187,7 +235,7 @@ while (reader.next(message)) {
 }
 ```
 
-The suite `PeerContractTest` of `engine/tests/net/PeerContractTests.cpp` checks these rules on any peer: joins, the delivery of each channel under loss, the refusals, the leaves and the counts of bytes. A transport runs it through a `PeerHarness` of `engine/tests/net/PeerHarness.hpp`, which starts its sessions and lets its transport carry what was sent for one step. The tests of the local network instantiate it in `engine/tests/net/LocalNetworkTests.cpp`, and a plugin compiles the suite into its own test program with a harness of its peer the same way.
+The suite `PeerContractTest` of `engine/tests/net/PeerContractTests.cpp` checks these rules on any peer: joins, the delivery of each channel under loss, the refusals, the leaves and the counts of bytes. A transport runs it through a `PeerHarness` of `engine/tests/net/PeerHarness.hpp`, which starts its sessions, tells whether its sessions hold members, which a transport of a server and its clients alone has none of, and lets its transport carry what was sent for one step. The tests of the local network instantiate it in `engine/tests/net/LocalNetworkTests.cpp`, and a plugin compiles the suite into its own test program with a harness of its peer the same way.
 
 ## Performance goals
 

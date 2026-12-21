@@ -144,6 +144,10 @@ class WebRtcSessionTest : public ::testing::Test {
             return peers;
         }
 
+        [[nodiscard]] bool hasMembers() const noexcept override {
+            return true;
+        }
+
         [[nodiscard]] std::vector<Peer> startMembers(std::size_t count) override {
             std::vector<Peer> peers;
             for (std::uint32_t player = 1; player <= count; ++player) {

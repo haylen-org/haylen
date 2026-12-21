@@ -1,0 +1,464 @@
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/net/MessageFraming.hpp"
+#include "haylen/net/PeerProvider.hpp"
+#include "haylen/net/WebTransportSession.hpp"
+#include "haylen/platform/WebTransportConnectionClient.hpp"
+#include "haylen/platform/WebTransportConnectionProvider.hpp"
+#include "haylen/platform/WebTransportsClient.hpp"
+#include "haylen/platform/WebTransportsProvider.hpp"
+#include "net/PeerContractTest.hpp"
+
+namespace haylen::net {
+
+class WebTransportSessionTest : public ::testing::Test {
+  public:
+    // The WebTransport client of a platform and the server it reaches as one double that carries their bytes in memory. The server is a peer of the player 1 that reads and writes the form of `MessageFraming`, and it hears a client once the test tells it which player a connection belongs to. Each step hands the connections the events that waited for them, in their order.
+    class Transports final : public platform::WebTransportsProvider {
+      public:
+        using EventKind = platform::WebTransportsClient::EventKind;
+        using Stream = platform::WebTransportConnectionClient::Stream;
+
+        static constexpr std::uint32_t kServerPlayer = 1;
+
+        Transports() : server(std::make_unique<ServerPeer>(*this)) {}
+
+        [[nodiscard]] platform::WebTransportConnectionClient open(std::string_view value, std::span<const HaylenString> hashes, HaylenCallback events) override {
+            url = value;
+            serverCertificateHashes.clear();
+            for (const HaylenString& hash : hashes) {
+                serverCertificateHashes.emplace_back(core::ContractValues::fromC(hash));
+            }
+
+            const int id = nextId++;
+            auto connection = std::make_unique<Connection>(*this, id, events);
+            const platform::WebTransportConnectionClient client = connection->getClient();
+            connections.emplace(id, std::move(connection));
+            if (refusing) {
+                post({.to = id, .kind = EventKind::Failed, .text = "The server refused the session."});
+                post({.to = id, .kind = EventKind::Closed});
+                return client;
+            }
+
+            post({.to = id, .kind = EventKind::Opened, .maxDatagramSize = datagramSize});
+            return client;
+        }
+
+        // Delivers what waited, while what the deliveries post waits for the next step.
+        void step() {
+            std::vector<Pending> delivering;
+            std::swap(delivering, pending);
+            for (const Pending& event : delivering) {
+                if (const auto found = connections.find(event.to); found != connections.end()) {
+                    found->second->report({.kind = event.kind, .stream = event.stream, .data = event.data, .maxDatagramSize = event.maxDatagramSize, .text = event.text});
+                }
+            }
+        }
+
+        // The server hears the player of the last connection join.
+        void accept(std::uint32_t player) {
+            const int id = nextId - 1;
+            links[id].player = player;
+            arrivals.push_back({.kind = Peer::EventKind::Joined, .player = player});
+        }
+
+        [[nodiscard]] Peer getServer() noexcept {
+            return Peer(server->getClient());
+        }
+
+        // Writes bytes from the server to the last connection as they are, such as bytes that the framing refuses.
+        void sendRaw(Stream stream, std::vector<std::byte> data) {
+            post({.to = nextId - 1, .kind = EventKind::Received, .stream = stream, .data = std::move(data)});
+        }
+
+        // The server closes the last connection with its reason.
+        void closeLast(std::string reason) {
+            post({.to = nextId - 1, .kind = EventKind::Closed, .text = std::move(reason)});
+        }
+
+        void refuse() noexcept {
+            refusing = true;
+        }
+
+        void setDatagramSize(std::uint32_t value) noexcept {
+            datagramSize = value;
+        }
+
+        [[nodiscard]] const std::string& getUrl() const noexcept {
+            return url;
+        }
+
+        [[nodiscard]] const std::vector<std::string>& getServerCertificateHashes() const noexcept {
+            return serverCertificateHashes;
+        }
+
+        [[nodiscard]] bool isOpen() const noexcept {
+            return !connections.empty();
+        }
+
+      private:
+        struct Pending {
+            int to = 0;
+            EventKind kind = EventKind::Opened;
+            Stream stream = Stream::Ordered;
+            std::vector<std::byte> data;
+            std::uint32_t maxDatagramSize = 0;
+            std::string text;
+        };
+
+        // What the server knows of one connection.
+        struct Link {
+            std::uint32_t player = 0;
+            MessageFraming::StreamReader ordered{WebTransportSession::kMaxReliableSize};
+            MessageFraming::StreamReader unordered{WebTransportSession::kMaxReliableSize};
+            std::uint64_t sentBytes = 0;
+            std::uint64_t receivedBytes = 0;
+        };
+
+        // An event that the server received, with a copy of its bytes.
+        struct Arrival {
+            Peer::EventKind kind = Peer::EventKind::Received;
+            std::uint32_t player = 0;
+            Peer::Channel channel = Peer::Channel::ReliableOrdered;
+            std::vector<std::byte> data;
+        };
+
+        class Connection final : public platform::WebTransportConnectionProvider {
+          public:
+            Connection(Transports& owner, int value, HaylenCallback events) : transports(owner), id(value), listener(events) {}
+
+            void write(Stream stream, std::span<const std::byte> data) override {
+                transports.hear(id, stream, data);
+            }
+
+            // The server hears the session close, and the connection ends with this call.
+            void release() noexcept override {
+                transports.drop(id);
+            }
+
+            void report(const platform::WebTransportsClient::Event& event) const {
+                const HaylenPlatformWebTransportsEvent item = platform::WebTransportsClient::Event::toC(event);
+                listener.invoke(item.header);
+            }
+
+          private:
+            Transports& transports;
+            int id = 0;
+            core::ContractCallback listener;
+        };
+
+        // The peer of the server, which reaches every client that joined.
+        class ServerPeer final : public PeerProvider {
+          public:
+            explicit ServerPeer(Transports& owner) noexcept : transports(owner) {}
+
+            [[nodiscard]] std::uint32_t getLocalPlayer() noexcept override {
+                return kServerPlayer;
+            }
+
+            [[nodiscard]] PeerClient::Role getRole() noexcept override {
+                return PeerClient::Role::Server;
+            }
+
+            [[nodiscard]] std::uint64_t getMaxMessageSize(PeerClient::Channel channel) noexcept override {
+                return channel == PeerClient::Channel::Unreliable ? transports.datagramSize - MessageFraming::kPacketHeaderSize : WebTransportSession::kMaxReliableSize;
+            }
+
+            void send(std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data) override {
+                const auto [id, link] = transports.findLink(player);
+                if (data.size() > getMaxMessageSize(channel)) {
+                    throw std::invalid_argument("The message is larger than its channel carries.");
+                }
+
+                std::vector<std::byte> framed;
+                if (channel == PeerClient::Channel::Unreliable) {
+                    MessageFraming::writePacket(framed, channel, data);
+                } else {
+                    MessageFraming::writeStream(framed, channel, data);
+                }
+
+                transports.post({.to = id, .kind = EventKind::Received, .stream = toStream(channel), .data = std::move(framed)});
+                link->sentBytes += data.size();
+            }
+
+            void receive(HaylenSink events) noexcept override {
+                std::vector<Arrival> reading;
+                std::swap(reading, transports.arrivals);
+                for (const Arrival& arrival : reading) {
+                    const HaylenNetPeerEvent item = PeerClient::Event::toC({.kind = arrival.kind, .player = arrival.player, .channel = arrival.channel, .data = arrival.data});
+                    events.write(events.user, &item);
+                }
+            }
+
+            [[nodiscard]] PeerClient::Stats getStats(std::uint32_t player) override {
+                const Link* link = transports.findLink(player).second;
+                return {.roundTrip = 0.0, .loss = 0.0F, .sentBytes = link->sentBytes, .receivedBytes = link->receivedBytes};
+            }
+
+            // The client hears its session close with the reason of the server.
+            void disconnect(std::uint32_t player) override {
+                const int id = transports.findLink(player).first;
+                transports.post({.to = id, .kind = EventKind::Closed, .text = "The server let the player go."});
+                transports.links.erase(id);
+                transports.arrivals.push_back({.kind = Peer::EventKind::Left, .player = player});
+            }
+
+            void release() noexcept override {
+                for (const auto& [id, link] : transports.links) {
+                    transports.post({.to = id, .kind = EventKind::Closed, .text = "The server stopped."});
+                }
+
+                transports.links.clear();
+            }
+
+          private:
+            [[nodiscard]] static Stream toStream(PeerClient::Channel channel) noexcept {
+                switch (channel) {
+                case PeerClient::Channel::ReliableOrdered:
+                    return Stream::Ordered;
+                case PeerClient::Channel::ReliableUnordered:
+                    return Stream::Unordered;
+                case PeerClient::Channel::Unreliable:
+                    return Stream::Datagrams;
+                }
+
+                return Stream::Ordered;
+            }
+
+            Transports& transports;
+        };
+
+        void post(Pending event) {
+            pending.push_back(std::move(event));
+        }
+
+        [[nodiscard]] std::pair<int, Link*> findLink(std::uint32_t player) {
+            for (auto& [id, link] : links) {
+                if (link.player == player) {
+                    return {id, &link};
+                }
+            }
+
+            throw std::invalid_argument("The server does not reach the player.");
+        }
+
+        // The server reads what a client wrote in the form of the framing.
+        void hear(int id, Stream stream, std::span<const std::byte> data) {
+            const auto found = links.find(id);
+            if (found == links.end()) {
+                return;
+            }
+
+            Link& link = found->second;
+            if (stream == Stream::Datagrams) {
+                const MessageFraming::Message message = MessageFraming::readPacket(data, datagramSize - MessageFraming::kPacketHeaderSize);
+                arrive(link, message);
+                return;
+            }
+
+            MessageFraming::StreamReader& reader = stream == Stream::Ordered ? link.ordered : link.unordered;
+            reader.append(data);
+            MessageFraming::Message message;
+            while (reader.next(message)) {
+                arrive(link, message);
+            }
+        }
+
+        void arrive(Link& link, const MessageFraming::Message& message) {
+            link.receivedBytes += message.data.size();
+            arrivals.push_back({.kind = Peer::EventKind::Received, .player = link.player, .channel = message.channel, .data = {message.data.begin(), message.data.end()}});
+        }
+
+        void drop(int id) {
+            if (const auto found = links.find(id); found != links.end()) {
+                arrivals.push_back({.kind = Peer::EventKind::Left, .player = found->second.player});
+                links.erase(found);
+            }
+
+            connections.erase(id);
+        }
+
+        std::map<int, std::unique_ptr<Connection>> connections;
+        std::map<int, Link> links;
+        std::vector<Pending> pending;
+        std::vector<Arrival> arrivals;
+        std::unique_ptr<ServerPeer> server;
+        std::string url;
+        std::vector<std::string> serverCertificateHashes;
+        std::uint32_t datagramSize = 1200;
+        int nextId = 1;
+        bool refusing = false;
+    };
+
+    // The server of the double with clients whose sessions connect to it.
+    class Harness final : public PeerHarness {
+      public:
+        [[nodiscard]] std::string_view getName() const noexcept override {
+            return "WebTransportSession";
+        }
+
+        [[nodiscard]] bool hasMembers() const noexcept override {
+            return false;
+        }
+
+        [[nodiscard]] std::vector<Peer> startServer(std::size_t clients) override {
+            std::vector<Peer> peers;
+            peers.push_back(transports->getServer());
+            for (std::uint32_t player = 2; player < clients + 2; ++player) {
+                const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports->getClient(), {.url = "https://server.example.com/match"});
+                peers.push_back(session->addPeer(player));
+                transports->accept(player);
+            }
+
+            return peers;
+        }
+
+        [[nodiscard]] std::vector<Peer> startMembers(std::size_t) override {
+            return {};
+        }
+
+        void step() override {
+            transports->step();
+        }
+
+      private:
+        std::unique_ptr<Transports> transports = std::make_unique<Transports>();
+    };
+
+    [[nodiscard]] static std::unique_ptr<PeerHarness> makeHarness() {
+        return std::make_unique<Harness>();
+    }
+
+  protected:
+    // The events that the session handed the app.
+    [[nodiscard]] static std::vector<std::pair<WebTransportSession::EventKind, std::string>> readEvents(WebTransportSession& session) {
+        std::vector<std::pair<WebTransportSession::EventKind, std::string>> events;
+        session.receive([&events](const WebTransportSession::Event& event) { events.emplace_back(event.kind, std::string(event.text)); });
+        return events;
+    }
+
+    // The kinds of the events that the peer received.
+    [[nodiscard]] static std::vector<Peer::EventKind> readPeer(const Peer& peer) {
+        std::vector<Peer::EventKind> kinds;
+        peer.receive([&kinds](const Peer::Event& event) { kinds.push_back(event.kind); });
+        return kinds;
+    }
+
+    // A session of the player 2 whose connection opened.
+    [[nodiscard]] std::pair<std::shared_ptr<WebTransportSession>, Peer> open() {
+        const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com/match"});
+        Peer peer = session->addPeer(2);
+        transports.accept(2);
+        transports.step();
+        EXPECT_EQ(readPeer(peer), std::vector<Peer::EventKind>{Peer::EventKind::Joined});
+        return {session, std::move(peer)};
+    }
+
+    Transports transports;
+};
+
+INSTANTIATE_TEST_SUITE_P(WebTransportSession, PeerContractTest, ::testing::Values(&WebTransportSessionTest::makeHarness));
+
+TEST_F(WebTransportSessionTest, IsUnsupportedWhereThePlatformHasNoWebTransport) {
+    try {
+        (void)WebTransportSession::create(platform::WebTransportsClient(), {.url = "https://server.example.com"});
+        FAIL() << "A session without the service of the platform was made.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);
+        EXPECT_EQ(std::string_view(error.what()), platform::WebTransportsClient::kAbsent);
+    }
+}
+
+TEST_F(WebTransportSessionTest, HandsThePlatformTheAddressAndTheHashesOfTheCertificates) {
+    const std::string hash(64, 'a');
+    const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://localhost:4433/match", .serverCertificateHashes = {hash}});
+    const Peer peer = session->addPeer(2);
+    EXPECT_EQ(transports.getUrl(), "https://localhost:4433/match");
+    EXPECT_EQ(transports.getServerCertificateHashes(), std::vector<std::string>{hash});
+
+    EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "wss://server.example.com"}), std::invalid_argument);
+    EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverCertificateHashes = {"ab"}}), std::invalid_argument);
+    EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverCertificateHashes = {std::string(64, 'g')}}), std::invalid_argument);
+    EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverPlayer = 0}), std::invalid_argument);
+    EXPECT_THROW((void)session->addPeer(3), std::logic_error);
+}
+
+TEST_F(WebTransportSessionTest, RefusesAsItsPlayerTheServerAndTheIdZero) {
+    const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com"});
+    EXPECT_THROW((void)session->addPeer(0), std::invalid_argument);
+    EXPECT_THROW((void)session->addPeer(Transports::kServerPlayer), std::invalid_argument);
+    EXPECT_FALSE(transports.isOpen());
+}
+
+TEST_F(WebTransportSessionTest, HandsTheAppTheFailureOfTheSession) {
+    transports.refuse();
+    const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com"});
+    const Peer peer = session->addPeer(2);
+    transports.step();
+
+    const std::vector<std::pair<WebTransportSession::EventKind, std::string>> events = readEvents(*session);
+    ASSERT_EQ(events.size(), 2U);
+    EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("The server refused the session.")));
+    EXPECT_EQ(events[1].first, WebTransportSession::EventKind::Closed);
+    EXPECT_TRUE(readPeer(peer).empty());
+    EXPECT_FALSE(transports.isOpen());
+}
+
+TEST_F(WebTransportSessionTest, HandsTheAppTheReasonOfTheServerThatClosedTheSession) {
+    const auto [session, peer] = open();
+    transports.closeLast("The match ended.");
+    transports.step();
+
+    EXPECT_EQ(readPeer(peer), std::vector<Peer::EventKind>{Peer::EventKind::Left});
+    const std::vector<std::pair<WebTransportSession::EventKind, std::string>> events = readEvents(*session);
+    ASSERT_EQ(events.size(), 1U);
+    EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Closed, std::string("The match ended.")));
+    EXPECT_FALSE(transports.isOpen());
+}
+
+TEST_F(WebTransportSessionTest, EndsTheSessionOnBytesThatTheFramingRefuses) {
+    const auto [session, peer] = open();
+    transports.sendRaw(Transports::Stream::Ordered, {std::byte{0x01}, std::byte{0x09}, std::byte{0x41}});
+    transports.step();
+
+    EXPECT_EQ(readPeer(peer), std::vector<Peer::EventKind>{Peer::EventKind::Left});
+    const std::vector<std::pair<WebTransportSession::EventKind, std::string>> events = readEvents(*session);
+    ASSERT_EQ(events.size(), 1U);
+    EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("The connection carried a message that is damaged or was not made by this version of Haylen.")));
+    EXPECT_FALSE(transports.isOpen());
+}
+
+TEST_F(WebTransportSessionTest, SendsAnUnreliableMessageInOneDatagramAndRefusesOneThatDoesNotFit) {
+    transports.setDatagramSize(100);
+    const auto [session, peer] = open();
+    EXPECT_EQ(peer.getMaxMessageSize(Peer::Channel::Unreliable), 99U);
+    const std::vector<std::byte> fitting(99, std::byte{1});
+    EXPECT_NO_THROW(peer.send(Transports::kServerPlayer, Peer::Channel::Unreliable, fitting));
+
+    const std::vector<std::byte> larger(100, std::byte{1});
+    try {
+        peer.send(Transports::kServerPlayer, Peer::Channel::Unreliable, larger);
+        FAIL() << "A message larger than a datagram was sent.";
+    } catch (const core::ContractError& error) {
+        EXPECT_NE(std::string_view(error.what()).find("Send it on a reliable channel."), std::string_view::npos) << error.what();
+    }
+
+    EXPECT_NO_THROW(peer.send(Transports::kServerPlayer, Peer::Channel::ReliableOrdered, larger));
+}
+
+} // namespace haylen::net

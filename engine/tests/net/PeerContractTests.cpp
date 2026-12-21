@@ -40,6 +40,10 @@ TEST_P(PeerContractTest, JoinsEveryClientToTheServer) {
 }
 
 TEST_P(PeerContractTest, JoinsEveryMemberToEveryOther) {
+    if (!harness->hasMembers()) {
+        GTEST_SKIP() << "The sessions of " << harness->getName() << " are a server and its clients, with no members.";
+    }
+
     const std::vector<Peer> peers = harness->startMembers(3);
     ASSERT_EQ(peers.size(), 3U);
     for (const Peer& peer : peers) {

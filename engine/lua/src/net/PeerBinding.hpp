@@ -12,6 +12,7 @@
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/Peer.hpp"
 #include "haylen/net/WebRtcSession.hpp"
+#include "haylen/net/WebTransportSession.hpp"
 
 namespace haylen::lua {
 
@@ -25,6 +26,11 @@ template <> struct Type<haylen::net::WebRtcSession> {
     using Storage = std::shared_ptr<haylen::net::WebRtcSession>;
 };
 
+template <> struct Type<haylen::net::WebTransportSession> {
+    static constexpr const char* kName = "haylen.WebTransportSession";
+    using Storage = std::shared_ptr<haylen::net::WebTransportSession>;
+};
+
 template <> struct Type<haylen::net::Peer> {
     static constexpr const char* kName = "haylen.Peer";
     using Storage = haylen::net::Peer;
@@ -34,12 +40,12 @@ template <> struct Type<haylen::net::Peer> {
 
 namespace haylen::lua::net {
 
-// Installs the `Peer` class, which a script uses to talk with the other players of a session, the `LocalNetwork` class of the local network that simulates one in the process and the `WebRtcSession` class of the connections of WebRTC.
+// Installs the `Peer` class, which a script uses to talk with the other players of a session, the `LocalNetwork` class of the local network that simulates one in the process, the `WebRtcSession` class of the connections of WebRTC and the `WebTransportSession` class of the connection to a server over WebTransport.
 class PeerBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newLocalNetwork` and `newWebRtcSession` on the module table at the top of the stack.
+    // Sets `newLocalNetwork`, `newWebRtcSession` and `newWebTransportSession` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
   private:
@@ -58,10 +64,17 @@ class PeerBinding final {
         std::string text;
     };
 
+    // A copy of an event of a WebTransport session, which the binding turns into a table once the session handed every event over.
+    struct TransportNotice {
+        haylen::net::WebTransportSession::EventKind kind = haylen::net::WebTransportSession::EventKind::Failed;
+        std::string text;
+    };
+
     static constexpr std::array<std::string_view, 6> kNetworkOptions{"latency", "jitter", "loss", "maxReliableSize", "maxUnreliableSize", "seed"};
     static constexpr std::array<std::string_view, 1> kSendOptions{"channel"};
     static constexpr std::array<std::string_view, 1> kSessionOptions{"iceServers"};
     static constexpr std::array<std::string_view, 3> kIceServerFields{"urls", "username", "credential"};
+    static constexpr std::array<std::string_view, 3> kTransportOptions{"url", "serverPlayer", "serverCertificateHashes"};
 
     [[nodiscard]] static haylen::net::Peer& checkOpen(lua_State* L);
     static void pushEvent(lua_State* L, const Received& event);
@@ -73,6 +86,9 @@ class PeerBinding final {
     static int connect(lua_State* L);
     static int signal(lua_State* L);
     static int receiveSession(lua_State* L);
+    static int newWebTransportSession(lua_State* L);
+    static int addTransportPeer(lua_State* L);
+    static int receiveTransport(lua_State* L);
     static int addPeer(lua_State* L);
     static int advance(lua_State* L);
     static int getTime(lua_State* L);

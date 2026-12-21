@@ -1,6 +1,6 @@
 # 📖 `haylen.net`
 
-The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app or over the WebRTC connections of a browser. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
+The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app or over the WebRTC and WebTransport connections of a browser. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
 
 ```lua
 local net = require('haylen.net')
@@ -182,6 +182,22 @@ local session = net.newWebRtcSession({
         {urls = {'turn:turn.example.com'}, username = 'player', credential = 'secret'},
     },
 })
+```
+
+### net.newWebTransportSession(options)
+
+Makes the session of a connection from the player of this app to the server of a session over WebTransport, and returns a [`WebTransportSession`](#webtransportsession). Its datagrams bring messages that may be lost to the browser. Only the browser build offers WebTransport, and other platforms raise `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.`. The [network architecture guide](../network/architecture.md#webtransport) explains it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `url` | string | none | The `https://` address of the server. |
+| `serverPlayer` | integer | `1` | The ID of the player of the server. |
+| `serverCertificateHashes` | table | `{}` | The SHA-256 hashes in hexadecimal of the certificates that the session trusts without a certificate authority, such as the one of a server for development. |
+
+```lua
+local net = require('haylen.net')
+
+local session = net.newWebTransportSession({url = 'https://play.example.com/match'})
 ```
 
 ## WebSocket
@@ -661,6 +677,33 @@ for _, item in ipairs(session:receive()) do
 end
 ```
 
+## WebTransportSession
+
+A `WebTransportSession`, named `haylen.WebTransportSession` in messages, is the session that [`net.newWebTransportSession`](#netnewwebtransportsessionoptions) makes. It holds the client [peer](#peer) of the player of this app, which the server joins once the session is ready. Its peer keeps it alive.
+
+### session:addPeer(player)
+
+Adds the client peer of the player of this app with its ID `player`, above `0` and other than the one of the server, opens the session and returns the peer. A session holds one peer. Messages of the channel `'unreliable'` travel in datagrams, and the largest one is the room of a datagram less one byte.
+
+```lua
+local peer = session:addPeer(lobby.localId)
+```
+
+### session:receive()
+
+Returns the list of what the session tells the app since the last call, in order. Each item is a table with `kind` and `text`.
+
+| Kind | Meaning |
+| --- | --- |
+| `'failed'` | The session failed with the sentence `text`, such as a browser without WebTransport or bytes of the server that are damaged. |
+| `'closed'` | The session ended, with the reason `text` of the server, which may be empty. |
+
+```lua
+for _, item in ipairs(session:receive()) do
+    print(item.kind .. ': ' .. item.text)
+end
+```
+
 ## Errors
 
 These messages are raised by the functions and methods.
@@ -695,6 +738,13 @@ These messages are raised by the functions and methods.
 | `The MessagePack extension of type <type> already has a decoder. Disconnect it before another one decodes the type.` | Another extension decodes the type. |
 | `Another MessagePack extension already encodes the values of this metatable. Disconnect it before another one encodes them.` | Another extension encodes the values of the metatable. |
 | `The encoder of the MessagePack extension of type <type> returned no string of bytes.` | The `encode` function of an extension returned another value. |
+| `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.` | The function `net.newWebTransportSession` ran outside the browser build. |
+| `The WebTransport address "<url>" must start with "https://".` | The option `url` of `net.newWebTransportSession` has another scheme or is missing. |
+| `The server of a WebTransport session has an ID above 0.` | The option `serverPlayer` is `0`. |
+| `The certificate hash "<hash>" of a WebTransport session is not the 64 hexadecimal digits of a SHA-256 hash.` | An item of the option `serverCertificateHashes` is something else. |
+| `The player of a WebTransport session has an ID above 0 other than the <id> of its server.` | The method `session:addPeer` got `0` or the ID of the server. |
+| `A WebTransport session holds the peer of one player, which it already has.` | The method `session:addPeer` ran a second time. |
+| `A message of <size> bytes is larger than the <largest> bytes that one datagram of this WebTransport session carries. Send it on a reliable channel.` | The method `peer:send` of a WebTransport peer got an unreliable message larger than a datagram. |
 | `A local network needs a latency and a jitter of 0 seconds or more.` | The option `latency` or `jitter` of `net.newLocalNetwork` is negative or not finite. |
 | `A local network needs a loss from 0 up to below 1.` | The option `loss` of `net.newLocalNetwork` is out of its range. |
 | `A local network needs messages of 1 byte or more on every channel.` | The option `maxReliableSize` or `maxUnreliableSize` of `net.newLocalNetwork` is `0`. |

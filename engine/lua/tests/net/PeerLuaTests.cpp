@@ -52,4 +52,12 @@ TEST_F(PeerLuaTest, RefusesAWebRtcSessionWhereThePlatformHasNoConnections) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+TEST_F(PeerLuaTest, RefusesAWebTransportSessionWhereThePlatformHasNoClient) {
+    test::LuaFixture fixture;
+
+    EXPECT_NE(fixture.lua("require('haylen.net').newWebTransportSession({url = 'https://server.example.com', serverPlayer = 1})").find("This platform has no WebTransport client"), std::string::npos);
+    EXPECT_NE(fixture.lua("require('haylen.net').newWebTransportSession({address = 'https://server.example.com'})").find("Unknown option \"address\""), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 } // namespace haylen::lua::net

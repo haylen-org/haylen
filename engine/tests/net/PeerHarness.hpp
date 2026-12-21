@@ -21,7 +21,10 @@ class PeerHarness {
     // Starts a session of a server and its clients, with the server first.
     [[nodiscard]] virtual std::vector<Peer> startServer(std::size_t clients) = 0;
 
-    // Starts a session of members that all reach each other.
+    // Whether the sessions of the transport hold members, which a transport whose sessions are a server and its clients alone has none of.
+    [[nodiscard]] virtual bool hasMembers() const noexcept = 0;
+
+    // Starts a session of members that all reach each other, which the suite asks for only where the transport has them.
     [[nodiscard]] virtual std::vector<Peer> startMembers(std::size_t count) = 0;
 
     // Lets the transport carry what its peers sent for one step, which the suite repeats until what it waits for arrives or its bound runs out.

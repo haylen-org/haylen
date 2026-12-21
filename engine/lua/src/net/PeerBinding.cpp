@@ -2,6 +2,7 @@
 
 #include <span>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
@@ -132,6 +133,48 @@ int PeerBinding::receiveSession(lua_State* L) {
     return 1;
 }
 
+// Makes the session of a connection to a server over WebTransport with `newWebTransportSession({url = text, serverPlayer = id, serverCertificateHashes = {...}})`.
+int PeerBinding::newWebTransportSession(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    lua::Table::checkFields(L, 1, {kTransportOptions});
+    haylen::net::WebTransportSession::Options options;
+    lua::Table::readField(L, 1, "url", options.url);
+    lua::Table::readField(L, 1, "serverPlayer", options.serverPlayer);
+    lua::Table::readField(L, 1, "serverCertificateHashes", options.serverCertificateHashes);
+    lua::Userdata::emplace<haylen::net::WebTransportSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebTransportSession(std::move(options)));
+    return 1;
+}
+
+int PeerBinding::addTransportPeer(lua_State* L) {
+    haylen::net::WebTransportSession& session = lua::Userdata::check<haylen::net::WebTransportSession>(L, 1);
+    const auto player = lua::Stack::read<std::uint32_t>(L, 2);
+    lua::Userdata::emplace<haylen::net::Peer>(L, session.addPeer(player));
+    return 1;
+}
+
+// Answers the list of the failures and the close of the session since the last call, which the session hands over before any of them becomes a table.
+int PeerBinding::receiveTransport(lua_State* L) {
+    haylen::net::WebTransportSession& session = lua::Userdata::check<haylen::net::WebTransportSession>(L, 1);
+    std::vector<TransportNotice> notices;
+    // clang-format off
+    session.receive([&notices](const haylen::net::WebTransportSession::Event& event) {
+        notices.push_back(TransportNotice{.kind = event.kind, .text = std::string(event.text)});
+    });
+    // clang-format on
+
+    lua_createtable(L, static_cast<int>(notices.size()), 0);
+    for (std::size_t index = 0; index < notices.size(); ++index) {
+        lua_createtable(L, 0, 2);
+        lua::Stack::push(L, notices[index].kind);
+        lua_setfield(L, -2, "kind");
+        lua::Stack::push(L, std::string_view(notices[index].text));
+        lua_setfield(L, -2, "text");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
 haylen::net::Peer& PeerBinding::checkOpen(lua_State* L) {
     haylen::net::Peer& peer = lua::Userdata::check<haylen::net::Peer>(L, 1);
     if (!peer.getClient().isPresent()) {
@@ -239,6 +282,7 @@ void PeerBinding::addFunctions(lua_State* L) {
     const luaL_Reg functions[] = {
         {"newLocalNetwork", &lua::Binding::native<&newLocalNetwork>},
         {"newWebRtcSession", &lua::Binding::native<&newWebRtcSession>},
+        {"newWebTransportSession", &lua::Binding::native<&newWebTransportSession>},
         {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);
@@ -247,6 +291,7 @@ void PeerBinding::addFunctions(lua_State* L) {
 void PeerBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::net::LocalNetwork>(L).function("addPeer", &lua::Binding::native<&addPeer>).function("advance", &lua::Binding::native<&advance>).property("time", &getTime).install();
     lua::ClassBuilder<haylen::net::WebRtcSession>(L).function("addPeer", &lua::Binding::native<&addSessionPeer>).function("connect", &lua::Binding::native<&connect>).function("signal", &lua::Binding::native<&signal>).function("receive", &lua::Binding::native<&receiveSession>).install();
+    lua::ClassBuilder<haylen::net::WebTransportSession>(L).function("addPeer", &lua::Binding::native<&addTransportPeer>).function("receive", &lua::Binding::native<&receiveTransport>).install();
     lua::ClassBuilder<haylen::net::Peer>(L).function("maxMessageSize", &lua::Binding::native<&maxMessageSize>).function("send", &lua::Binding::native<&send>).function("receive", &lua::Binding::native<&receive>).function("stats", &lua::Binding::native<&stats>).function("disconnect", &lua::Binding::native<&disconnect>).function("close", &lua::Binding::native<&close>).property("localPlayer", &getLocalPlayer).property("role", &getRole).install();
 }
 

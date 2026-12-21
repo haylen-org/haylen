@@ -36,6 +36,10 @@ class LocalNetworkTest : public ::testing::Test {
             return peers;
         }
 
+        [[nodiscard]] bool hasMembers() const noexcept override {
+            return true;
+        }
+
         [[nodiscard]] std::vector<Peer> startMembers(std::size_t count) override {
             std::vector<Peer> peers;
             for (std::size_t index = 0; index < count; ++index) {
