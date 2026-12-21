@@ -51,7 +51,7 @@ void SelectionOverlay::draw(Picking& picking, InspectorWindow& inspector, Inspec
             gizmo.setOptions(options);
         }
     }
-    if (!dragging && !ImGui::GetIO().WantTextInput) {
+    if (!dragging && !backend.isEditingText()) {
         const graphics::Gizmo::Input keys = graphics::Gizmo::readInput(devices, {});
         if (keys.mode) {
             gizmo.setMode(*keys.mode);
