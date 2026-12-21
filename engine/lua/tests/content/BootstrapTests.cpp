@@ -195,7 +195,7 @@ class BootstrapTest : public ::testing::Test {
         }
     }
 
-    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>(), lua::Application::kSections};
+    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>()};
 };
 
 TEST_F(BootstrapTest, SealsKeysThatOnlyTheProviderOpens) {

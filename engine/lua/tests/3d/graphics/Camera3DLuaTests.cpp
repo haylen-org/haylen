@@ -208,4 +208,13 @@ TEST_F(Camera3DLuaTest, LooksThroughScreensAndWithTwoEyes) {
     EXPECT_NE(lua("camera.stereo = {eyes = 2}").find("Unknown option \"eyes\"."), std::string::npos);
 }
 
+// A camera starts from the camera of the `graphics3d` section of `haylen.json`, which its options change.
+TEST(Camera3DSettingsLuaTest, StartsFromTheCameraOfTheGraphics3DSectionOfHaylenJson) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "graphics3d": {"quality": "medium", "toneMapping": "aces"}})"}});
+    fixture.runLua("graphics3d = require('haylen.graphics3d')");
+
+    EXPECT_EQ(fixture.lua("local camera = graphics3d.newCamera() return camera.antialiasing .. ' ' .. camera.samples .. ' ' .. camera.post.toneMapping"), "fxaa 1 aces");
+    EXPECT_EQ(fixture.lua("return graphics3d.newCamera({samples = 4, resolutionScale = 2}).samples"), "4");
+}
+
 } // namespace haylen::lua::graphics3d

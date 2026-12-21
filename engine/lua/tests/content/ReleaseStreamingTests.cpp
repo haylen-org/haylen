@@ -27,7 +27,7 @@ namespace haylen::lua::content {
 // Plays sounds that stream from a protected release, whose reader decrypts the chunks that a range covers and nothing else. The release is the first base, so its folder goes only after the mixer of the second base let go of the voices whose readers hold its files open.
 class ReleaseStreamingTest : protected test::ReleaseFixture, public haylen::audio::MixerFixture {
   protected:
-    ReleaseStreamingTest() : test::ReleaseFixture(std::make_shared<lua::content::BytecodeCompiler>(), lua::Application::kSections) {}
+    ReleaseStreamingTest() : test::ReleaseFixture(std::make_shared<lua::content::BytecodeCompiler>()) {}
 };
 
 TEST_F(ReleaseStreamingTest, DecryptsOnlyTheChunksAroundTheCursorOfAVoice) {

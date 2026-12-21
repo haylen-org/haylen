@@ -16,8 +16,6 @@
 
 namespace haylen::lua {
 
-const std::array<std::string_view, 1> Application::kSections{Config::kSection};
-
 void Application::configure(haylen::core::AppConfig& config) {
     (void)Config::fromConfig(config);
 }

@@ -41,15 +41,17 @@ haylen::math::Rect2D Camera3DBinding::readDestination(lua_State* L, int index) {
 }
 
 // The options are the properties of the camera, which take their checks, and `target` turns the camera to look at a point once it stands at its position.
+// A camera starts from the camera of the `graphics3d` section of `haylen.json`, which its options then change.
 int Camera3DBinding::create(lua_State* L) {
+    const Camera3D& defaults = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getSettings().camera;
     if (lua_isnoneornil(L, 1)) {
-        lua::Userdata::emplace<Camera3D>(L);
+        lua::Userdata::emplace<Camera3D>(L, defaults);
         return 1;
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kFields});
-    Camera3D& camera = lua::Userdata::emplace<Camera3D>(L);
+    Camera3D& camera = lua::Userdata::emplace<Camera3D>(L, defaults);
     const int self = lua_gettop(L);
     for (const std::string_view field : kFields) {
         if (field == "target") {

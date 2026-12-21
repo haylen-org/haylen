@@ -28,8 +28,8 @@ class ReleaseFixture {
     static constexpr std::string_view kProfile = "desktop";
     static constexpr std::uint64_t kAppBuild = 7;
 
-    // Builds releases with the modules that the compiler compiles and the sections of `haylen.json` that the application of the app reads.
-    explicit ReleaseFixture(std::shared_ptr<const content::ModuleCompiler> moduleCompiler, std::span<const std::string_view> applicationSections = {});
+    // Builds releases with the modules that the compiler compiles.
+    explicit ReleaseFixture(std::shared_ptr<const content::ModuleCompiler> moduleCompiler);
 
     void build(const io::Package& source, std::uint64_t shardTarget = content::ContentBuilder::kDefaultShardTarget);
     void build(const std::map<std::string, std::string>& files, std::uint64_t shardTarget = content::ContentBuilder::kDefaultShardTarget);
@@ -72,7 +72,6 @@ class ReleaseFixture {
     content::Digest contentKeyId;
     std::shared_ptr<const content::SigningKey> signingKey;
     std::shared_ptr<const content::ModuleCompiler> compiler;
-    std::span<const std::string_view> sections;
     int builds = 0;
     std::filesystem::path folder;
     content::ReleaseBuilder::Result result;

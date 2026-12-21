@@ -28,7 +28,7 @@ ChannelPublisher::Publication ChannelPublisher::publish(const io::Package& app, 
         throw std::invalid_argument("A publication needs the name of a channel, with at most 64 lowercase letters, digits, dashes and dots, not \"" + options.channel + "\".");
     }
 
-    core::AppConfig config = core::AppConfig::fromPackage(app, options.sections);
+    core::AppConfig config = core::AppConfig::fromPackageKeepingSections(app);
     config.content.expandGroups(app);
     const haylen::content::Digest application = haylen::content::Manifest::identifyApplication(config.identifier);
     const std::optional<haylen::content::ChannelDescriptor> current = readChannel(tree, options.channel);

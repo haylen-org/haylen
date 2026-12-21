@@ -147,8 +147,8 @@ TEST_F(AppPluginTest, LeavesOutTheModulesOfThePluginsThatTheSetLacks) {
     fixture.engine().getService<lua::ScriptPlugin>().addModule(std::make_unique<OrderModule>("game.absent", "game.missing", installed));
     EXPECT_TRUE(installed.empty());
 
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(require, 'haylen.video') return tostring(ok) .. ' ' .. message"), R"(false The Lua module "haylen.video" needs the plugin "haylen.video", which this app leaves out. Take "haylen.video" out of "engine.remove" in "haylen.json", or add the plugin in the application.)");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(require, 'game.absent') return tostring(ok) .. ' ' .. message"), R"(false The Lua module "game.absent" needs the plugin "game.missing", which this app leaves out. Take "game.missing" out of "engine.remove" in "haylen.json", or add the plugin in the application.)");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(require, 'haylen.video') return tostring(ok) .. ' ' .. message"), R"(false The Lua module "haylen.video" needs the plugin "haylen.video", which this app leaves out. Keep its module in the "modules" list of "haylen.json" and take "haylen.video" out of "engine.remove" there, or add the plugin in the application.)");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(require, 'game.absent') return tostring(ok) .. ' ' .. message"), R"(false The Lua module "game.absent" needs the plugin "game.missing", which this app leaves out. Keep its module in the "modules" list of "haylen.json" and take "game.missing" out of "engine.remove" there, or add the plugin in the application.)");
     EXPECT_EQ(fixture.lua("return require('game.counter').updates()"), "0");
 }
 

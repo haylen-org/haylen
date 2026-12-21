@@ -10,7 +10,7 @@
 
 namespace haylen::test {
 
-ReleaseFixture::ReleaseFixture(std::shared_ptr<const content::ModuleCompiler> moduleCompiler, std::span<const std::string_view> applicationSections) : signingKey(std::make_shared<const content::SigningKey>(makeKey(101))), compiler(std::move(moduleCompiler)), sections(applicationSections) {
+ReleaseFixture::ReleaseFixture(std::shared_ptr<const content::ModuleCompiler> moduleCompiler) : signingKey(std::make_shared<const content::SigningKey>(makeKey(101))), compiler(std::move(moduleCompiler)) {
     contentKeyId = keys->add(makeKey(1));
 }
 
@@ -51,7 +51,7 @@ void ReleaseFixture::build(const std::map<std::string, std::string>& files, std:
 void ReleaseFixture::build(const io::Package& source, std::uint64_t shardTarget) {
     const std::optional<std::filesystem::path> earlier = builds > 0 ? std::optional(folder) : std::nullopt;
     folder = directory.getPath() / ("release-" + std::to_string(++builds));
-    result = makeBuilder().build(source, *compiler, folder, earlier, {.profile = std::string(kProfile), .appBuild = kAppBuild, .shardTarget = shardTarget, .sections = sections});
+    result = makeBuilder().build(source, *compiler, folder, earlier, {.profile = std::string(kProfile), .appBuild = kAppBuild, .shardTarget = shardTarget});
 }
 
 std::shared_ptr<const io::Package> ReleaseFixture::getFiles() const {

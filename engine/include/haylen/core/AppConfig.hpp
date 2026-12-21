@@ -222,12 +222,6 @@ struct AppConfig {
     Content content{};
     Localization localization{};
 
-    // The features of 3D the app draws with, which the 3D graphics plugin reads and checks when it starts, before any script runs. The engine keeps the section as `haylen.json` wrote it.
-    Json graphics3d = Json::object();
-
-    // The settings that every 3D physics world of the app starts from, which the 3D physics plugin reads and checks when it starts, before any script runs. The engine keeps the section as `haylen.json` wrote it.
-    Json physics3d = Json::object();
-
     // The native libraries the app ships by name, which the backend of each target builds and places in the app. The engine keeps the section as `haylen.json` wrote it.
     Json native = Json::object();
 
@@ -244,30 +238,37 @@ struct AppConfig {
     // The plugins the app uses by id.
     std::map<std::string, Plugin> plugins;
 
-    // The plugins of the engine that the app removes, such as `haylen.video`, and the plugin that it chooses for each service that several plugins provide, which the engine applies to the plugin set of the app before any plugin starts and before any Lua runs.
+    // The plugins of the engine that the app removes, such as `haylen.video`, the plugin that it chooses for each service that several plugins provide, and the modules of the engine that it keeps from the top-level `modules` list, such as `physics3d`, every module without the list, which the engine applies to the plugin set of the app before any plugin starts and before any Lua runs.
     struct EnginePlugins {
         std::vector<std::string> remove;
         std::map<std::string, std::string, std::less<>> choose;
+        std::optional<std::vector<std::string>> modules;
 
         friend bool operator==(const EnginePlugins&, const EnginePlugins&) = default;
     };
 
-    // The `engine` section of `haylen.json`.
+    // The `engine` section and the `modules` list of `haylen.json`.
     EnginePlugins engine;
 
-    // The sections of `haylen.json` that the application reads itself, such as the `lua` section of a Lua app, by name and as `haylen.json` wrote them.
+    // The sections of `haylen.json` that the plugins of the app read, such as the `lua` section of the Lua layer and the `physics3d` section of the 3D physics plugin, by name and as `haylen.json` wrote them.
     std::map<std::string, Json, std::less<>> sections;
 
-    // Reads every present field and validates it, keeping the sections that the application names in `sections`, which the application reads itself. Throws `std::invalid_argument` with the offending field on bad values and on a key that neither the engine nor the application reads.
-    [[nodiscard]] static AppConfig fromJson(const Json& document, std::span<const std::string_view> applicationSections = {});
+    // Reads every present field and validates it, keeping the sections that the plugins of the app read, which `PluginSet::getConfigSections` names, in `sections`. Throws `std::invalid_argument` with the offending field on bad values and on a key that neither the engine nor a plugin of the app reads.
+    [[nodiscard]] static AppConfig fromJson(const Json& document, std::span<const std::string_view> pluginSections = {});
+
+    // Reads like `fromJson` for a reader of the manifest of an app that runs none of its plugins, such as the content tool or an app that shows another app, which reads the identity of the app and a section that it knows, keeping every key that the engine does not read in `sections` as `haylen.json` wrote it, since the schema of the tooling checks them when the app builds and the plugins that read them check them when the app runs.
+    [[nodiscard]] static AppConfig fromJsonKeepingSections(const Json& document);
 
     // Reads `haylen.json` of the package like `fromJson` and also checks that the package holds `plugins/<id>/plugin.json` for every plugin the app lists, which a folder that the player runs directly lacks for a plugin that `haylen.json` references elsewhere. A package whose `haylen.json` names no identifier takes the one of its location, which the tooling generates for the same folder too, and a package without a location, such as a damaged bundle of an app, throws. It reads no content, so the rules that name preload groups stay until `Content::expandGroups`.
-    [[nodiscard]] static AppConfig fromPackage(const io::Package& package, std::span<const std::string_view> applicationSections = {});
+    [[nodiscard]] static AppConfig fromPackage(const io::Package& package, std::span<const std::string_view> pluginSections = {});
+
+    // Reads `haylen.json` of the package like `fromPackage`, keeping its sections as `fromJsonKeepingSections` does.
+    [[nodiscard]] static AppConfig fromPackageKeepingSections(const io::Package& package);
 
     // Reads only the plugins that `haylen.json` of the package lists, as `fromPackage` checks them, for a runtime that loads their native parts before it creates the application.
     [[nodiscard]] static std::map<std::string, Plugin> readPlugins(const io::Package& package);
 
-    // Reads only the `engine` section of `haylen.json` of the package, as `fromPackage` checks it, which the plugin set of the app follows before the plugins read their sections.
+    // Reads only the `engine` section and the `modules` list of `haylen.json` of the package, as `fromPackage` checks them, which the plugin set of the app follows before the plugins read their sections.
     [[nodiscard]] static EnginePlugins readEnginePlugins(const io::Package& package);
     [[nodiscard]] Json toJson() const;
 
@@ -275,7 +276,13 @@ struct AppConfig {
     static constexpr std::uint32_t kMaxBuild = 2'100'000'000;
 
   private:
-    static const std::array<std::string_view, 32> kKeys;
+    // Whether a reader keeps only the sections that the plugins of the app read, or every key that the engine does not read.
+    enum class Sections : std::uint8_t {
+        Named,
+        Every,
+    };
+
+    static const std::array<std::string_view, 34> kKeys;
 
     // Reads a key that holds a number above 0, or a whole number of at least 1, into the target, which keeps its value without the key.
     template <typename Value> static void readPositive(const JsonReader& section, std::string_view key, Value& target);
@@ -287,7 +294,10 @@ struct AppConfig {
     [[nodiscard]] static std::vector<std::string> readNames(const JsonReader& list, std::string_view needs);
     [[nodiscard]] static std::string readName(const JsonReader& file);
     [[nodiscard]] static std::uint32_t readBuild(const JsonReader& file);
-    static void readKeys(const JsonReader& file, std::span<const std::string_view> applicationSections, AppConfig& config);
+    [[nodiscard]] static AppConfig read(const Json& document, std::span<const std::string_view> pluginSections, Sections sections);
+    [[nodiscard]] static AppConfig readPackage(const io::Package& package, std::span<const std::string_view> pluginSections, Sections sections);
+    static void readKeys(const JsonReader& file, std::span<const std::string_view> pluginSections, Sections sections, AppConfig& config);
+    [[nodiscard]] static std::vector<std::string> readModules(const JsonReader& list);
     static void readPlugins(const JsonReader& section, AppConfig& config);
     [[nodiscard]] static EnginePlugins readEngine(const JsonReader& section);
     static void requirePluginManifests(const io::Package& package, const AppConfig& config);

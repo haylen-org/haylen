@@ -9,12 +9,13 @@ from haylen.content.shader_packages import ShaderPackages
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
+from haylen.model.engine_sections import EngineSections
 from haylen.model.resolved_product import ResolvedProduct
 
 
 class ProjectInspectCommand(Command):
     PATH = ("project", "inspect")
-    HELP = "Show the resolved project of an app for a target: every value with its origin and why it has it, the plugins in load order with their parameters, the merged contributions with their owners, the SDK slice of every architecture and the shader packages of 3D with the variants and the bytes that the app keeps."
+    HELP = "Show the resolved project of an app for a target: every value with its origin and why it has it, the plugins in load order with their parameters, every key of the sections of the engine with its origin, the merged contributions with their owners, the SDK slice of every architecture and the shader packages of 3D with the variants and the bytes that the app keeps."
 
     PROJECT_COLUMNS = (
         Terminal.Column("Target", style=Terminal.EXPRESSION),
@@ -31,6 +32,11 @@ class ProjectInspectCommand(Command):
     )
     SETTING_COLUMNS = (
         Terminal.Column("Setting", style=Terminal.EXPRESSION),
+        Terminal.Column("Value", shrink=1),
+        Terminal.Column("Origin", shrink=2, cut=True),
+    )
+    SECTION_COLUMNS = (
+        Terminal.Column("Key", style=Terminal.EXPRESSION),
         Terminal.Column("Value", shrink=1),
         Terminal.Column("Origin", shrink=2, cut=True),
     )
@@ -57,7 +63,7 @@ class ProjectInspectCommand(Command):
 
     @staticmethod
     def show(terminal: Terminal, product: ResolvedProduct, shaders: Mapping[str, object]) -> None:
-        """Prints the projects of every architecture, then the plugins in load order, the settings of the platform sections and the merged contributions of the primary project, and the shader packages of 3D that the app keeps, each as a group with a table."""
+        """Prints the projects of every architecture, then the plugins in load order, the settings of the platform sections, the keys of the sections of the engine and the merged contributions of the primary project, and the shader packages of 3D that the app keeps, each as a group with a table."""
         terminal.group(f"{product.app.name} for {product.target_name}, {product.configuration.value}, with the backend {product.backend}")
         terminal.group("Projects", len(product.projects))
         projects = []
@@ -80,6 +86,13 @@ class ProjectInspectCommand(Command):
         if settings:
             terminal.group("Settings", len(settings))
             terminal.table(ProjectInspectCommand.SETTING_COLUMNS, settings)
+
+        sections = []
+        for key, value in EngineSections.values(product.app).items():
+            shown = None if value.origin == EngineSections.DEFAULT_ORIGIN else json.dumps(value.value)
+            sections.append((key, shown, Terminal.plain(f"From {value.origin}. {value.justification}")))
+        terminal.group("Sections of the engine", len(sections))
+        terminal.table(ProjectInspectCommand.SECTION_COLUMNS, sections)
 
         contributions = [(contribution.type, ", ".join(contribution.owners), json.dumps(contribution.describe()["fields"])) for contribution in primary.contributions]
         if contributions:

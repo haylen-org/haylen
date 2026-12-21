@@ -314,6 +314,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/RadialBlur3D.cpp
   src/3d/graphics/RailControl3D.cpp
   src/3d/graphics/Renderer3D.cpp
+  src/3d/graphics/RenderSettings3D.cpp
   src/3d/graphics/RenderWorld3D.cpp
   src/3d/graphics/SceneTransition3D.cpp
   src/3d/graphics/ScreenGlobalIllumination3D.cpp

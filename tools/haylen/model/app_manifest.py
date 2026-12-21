@@ -10,6 +10,7 @@ from haylen.core.schema_validator import SchemaValidator
 from haylen.model.app_category import AppCategory
 from haylen.model.app_identifier import AppIdentifier
 from haylen.model.app_kind import AppKind
+from haylen.model.asset_profiles import AssetProfiles
 from haylen.model.cpp_sources import CppSources
 from haylen.model.native_library import NativeLibrary
 from haylen.model.plugin_reference import PluginReference
@@ -64,6 +65,7 @@ class AppManifest:
             raise InvalidManifestError(f"The file `{origin}` is not JSON: {error.msg} at line {error.lineno}, column {error.colno}.", origin=origin) from None
 
         SchemaValidator.of("haylen.schema.json").require(document, origin)
+        AssetProfiles.check(document, origin)
         kind = AppKind(document.get("kind", AppKind.LUA.value))
         if kind is AppKind.CPP and "cpp" not in document:
             raise InvalidManifestError(f'The file `{origin}` describes a C++ app, so it names its sources in the "cpp" section.', origin=origin)

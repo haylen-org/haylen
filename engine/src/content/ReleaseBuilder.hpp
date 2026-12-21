@@ -33,9 +33,6 @@ class ReleaseBuilder final {
         std::uint64_t appBuild = 0;
         std::uint64_t generation = 1;
         std::uint64_t shardTarget = ContentBuilder::kDefaultShardTarget;
-
-        // The sections of `haylen.json` that the application of the app reads itself, such as the `lua` section of a Lua app, which the release keeps as they are.
-        std::span<const std::string_view> sections{};
     };
 
     struct Domain {

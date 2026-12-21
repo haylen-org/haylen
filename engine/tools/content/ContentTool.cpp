@@ -21,11 +21,11 @@
 #include "content/ReleasePackage.hpp"
 #include "content/ReleaseStager.hpp"
 #include "content/ShaderStripper.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
-#include "haylen/lua/Application.hpp"
 
 namespace haylen::tools::content {
 
@@ -221,7 +221,7 @@ void ContentTool::printKeys(const KeyStore& store) {
 void ContentTool::runBuild(Arguments& arguments) {
     const std::filesystem::path app = arguments.takePositional("app folder");
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
-    haylen::content::ReleaseBuilder::Options options{.profile = arguments.takeOption("profile"), .appBuild = arguments.takeNumber("build"), .sections = lua::Application::kSections};
+    haylen::content::ReleaseBuilder::Options options{.profile = arguments.takeOption("profile"), .appBuild = arguments.takeNumber("build")};
     const std::filesystem::path folder = arguments.takeOption("output");
     const std::optional<std::string> earlier = arguments.takeOptional("previous");
     const std::optional<std::string> cache = arguments.takeOptional("cache");
@@ -233,7 +233,7 @@ void ContentTool::runBuild(Arguments& arguments) {
     }
 
     const std::shared_ptr<const io::Package> package = io::Package::openDirectory(app);
-    const core::AppConfig config = core::AppConfig::fromPackage(*package, lua::Application::kSections);
+    const core::AppConfig config = core::AppConfig::fromPackageKeepingSections(*package);
     if (config.identifier != store.getIdentifier()) {
         throw std::invalid_argument("The app \"" + config.identifier + "\" cannot build with the keys of \"" + store.getIdentifier() + "\".");
     }
@@ -261,7 +261,7 @@ ReleaseInspector ContentTool::makeInspector(const KeyStore& store) {
 
 core::AppConfig::Content ContentTool::readDeliveryRules(const std::filesystem::path& app) {
     const std::shared_ptr<const io::Package> package = io::Package::openDirectory(app);
-    core::AppConfig::Content rules = core::AppConfig::fromPackage(*package, lua::Application::kSections).content;
+    core::AppConfig::Content rules = core::AppConfig::fromPackageKeepingSections(*package).content;
     rules.expandGroups(*package);
     return rules;
 }
@@ -378,14 +378,14 @@ void ContentTool::runDiff(Arguments& arguments) {
 void ContentTool::runPublish(Arguments& arguments) {
     const std::filesystem::path app = arguments.takePositional("app folder");
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
-    ChannelPublisher::Options options{.profile = arguments.takeOption("profile"), .appBuild = arguments.takeNumber("build"), .channel = arguments.takeOption("channel"), .sections = lua::Application::kSections};
+    ChannelPublisher::Options options{.profile = arguments.takeOption("profile"), .appBuild = arguments.takeNumber("build"), .channel = arguments.takeOption("channel")};
     const std::filesystem::path tree = arguments.takeOption("output");
     const std::optional<std::string> cache = arguments.takeOptional("cache");
     options.release = arguments.takeOptional("release").value_or("");
     arguments.finish();
 
     const std::shared_ptr<const io::Package> package = io::Package::openDirectory(app);
-    if (core::AppConfig::fromPackage(*package, lua::Application::kSections).identifier != store.getIdentifier()) {
+    if (core::AppConfig::fromPackageKeepingSections(*package).identifier != store.getIdentifier()) {
         throw std::invalid_argument("The app cannot publish with the keys of \"" + store.getIdentifier() + "\".");
     }
 
@@ -453,8 +453,9 @@ void ContentTool::runFracture(Arguments& arguments) {
 graphics3d::Features3D ContentTool::readFeatures(const std::filesystem::path& app) {
     const std::unique_ptr<io::Package> source = io::Package::openDirectory(app);
     const core::Json document = core::JsonValidator::parse(source->readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
-    const core::AppConfig config = core::AppConfig::fromJson(document, lua::Application::kSections);
-    return graphics3d::Features3D::readSection(config.graphics3d);
+    const core::AppConfig config = core::AppConfig::fromJsonKeepingSections(document);
+    const auto section = config.sections.find(graphics3d::Graphics3DPlugin::kSection);
+    return section != config.sections.end() ? graphics3d::Features3D::readSection(section->second) : graphics3d::Features3D{};
 }
 
 // Writes the shader packages of 3D of an app from those of the SDK by the features of 3D that its `haylen.json` declares, or only measures them without "--output", and prints each package with the variants and the bytes it keeps, as JSON with "--json".

@@ -57,7 +57,7 @@ class ContentAppFixture : public ::testing::Test {
     std::function<void(core::PluginSet&)> configurePlugins;
     TemporaryDirectory tree;
     ContentServer server{tree.getPath()};
-    ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>(), lua::Application::kSections};
+    ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>()};
     Files game;
     TemporaryDirectory shipped;
     TemporaryDirectory storeFolder;

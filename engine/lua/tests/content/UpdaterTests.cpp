@@ -247,7 +247,7 @@ class UpdaterTest : public ::testing::Test {
         return {bytes.begin(), bytes.end()};
     }
 
-    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>(), lua::Application::kSections};
+    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>()};
     Files game;
     test::TemporaryDirectory tree;
     test::TemporaryDirectory store;

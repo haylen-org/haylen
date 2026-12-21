@@ -1,6 +1,10 @@
 #include "plugins/BuiltInPlugins.hpp"
 
+#include <algorithm>
+#include <format>
 #include <memory>
+#include <stdexcept>
+#include <string>
 
 #include "2d/tiled/TiledPlugin.hpp"
 #include "content/ContentPlugin.hpp"
@@ -74,6 +78,21 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<net::NetPlugin>());
     set.addBuiltIn(std::make_unique<platform::PlatformPlugin>(setup.systemState.getAccessibilityRelay(), setup.nativeReplies.getBridgeRelay(), setup.nativeApi, setup.nativeLibraries, setup.pluginStreams));
     set.addBuiltIn(std::make_unique<scenes::ScenesPlugin>());
+}
+
+void BuiltInPlugins::keepModules(core::PluginSet& set, std::span<const std::string> modules) {
+    for (const std::string& module : modules) {
+        if (std::ranges::find(kModules, module) == kModules.end()) {
+            throw std::invalid_argument(std::format("The \"modules\" list of \"haylen.json\" names \"{}\", which is no module of the engine. Name \"animation2d\", \"particles2d\", \"physics2d\", \"tiled\", \"graphics3d\", \"gltf\", \"animation3d\", \"navigation3d\" or \"physics3d\".", module));
+        }
+    }
+
+    for (const std::string_view module : kModules) {
+        const std::string plugin = std::string("haylen.").append(module);
+        if (std::ranges::find(modules, module) == modules.end() && set.contains(plugin)) {
+            set.remove(plugin);
+        }
+    }
 }
 
 // The mix plays through the audio output of the runtime, or else through the device of the system where the audio library of the engine knows it, and the mixer of a runtime with neither keeps time without sound.

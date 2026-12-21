@@ -1010,7 +1010,7 @@ camera.post = {effects = {'glow'}, glow = {mask = {layers = 2, stencil = 1}}}
 
 ### graphics3d.newCamera(options)
 
-Returns a new [`Camera3D`](#camera3d). The table `options` is optional and takes every property of a camera, with its checks, and `target`, a point that the camera turns to look at once it stands at its `position`. An unknown key raises `Unknown option "<key>".`
+Returns a new [`Camera3D`](#camera3d), which starts from the camera of the `graphics3d` section of `haylen.json`, its quality, antialiasing, samples, tone mapping and resolution scale, as the [rendering guide](../3d/rendering.md#the-camera-of-the-app) explains. The table `options` is optional and takes every property of a camera, with its checks, and `target`, a point that the camera turns to look at once it stands at its `position`. An unknown key raises `Unknown option "<key>".`
 
 ```lua
 local m = require('haylen.math')

@@ -52,7 +52,7 @@ class ReleaseAcceptanceTest : public ::testing::Test {
         return {release.getKeys(), {release.getSigningKey().getVerifyingKey()}};
     }
 
-    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>(), lua::Application::kSections};
+    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>()};
 };
 
 TEST_F(ReleaseAcceptanceTest, ShipsASmallGameWithoutAnyReadableFile) {

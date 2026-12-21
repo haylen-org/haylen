@@ -82,6 +82,10 @@ PluginSet Engine::createPlugins(const Setup& setup, Application& application, co
 
     application.configurePlugins(set);
 
+    if (engine.modules) {
+        plugins::BuiltInPlugins::keepModules(set, *engine.modules);
+    }
+
     for (const std::string& id : engine.remove) {
         if (!set.contains(id)) {
             throw std::invalid_argument(std::format("The \"engine.remove\" list of \"haylen.json\" names the plugin \"{}\", which the app does not have. Name a plugin of the engine or of the app, such as \"haylen.video\".", id));

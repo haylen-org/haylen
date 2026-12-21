@@ -38,7 +38,7 @@ class ReleaseLuaTest : public ::testing::Test {
         return value;
     }
 
-    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>(), lua::Application::kSections};
+    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>()};
     std::shared_ptr<haylen::io::Package> package;
     std::unique_ptr<test::LuaFixture> app;
     haylen::core::Engine* engine = nullptr;

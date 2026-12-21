@@ -31,9 +31,6 @@ class ChannelPublisher final {
         std::string channel;
         std::uint64_t shardTarget = haylen::content::ContentBuilder::kDefaultShardTarget;
 
-        // The sections of `haylen.json` that the application of the app reads itself, such as the `lua` section of a Lua app.
-        std::span<const std::string_view> sections{};
-
         // The release that ships with the app, whose shards the first generation of a channel keeps and publishes, so an app that holds them downloads only what changed. Empty for none.
         std::filesystem::path release{};
     };

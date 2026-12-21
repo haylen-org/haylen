@@ -15,9 +15,6 @@ namespace haylen::graphics3d {
 // The features of 3D that an app draws with, which `graphics3d.features` of `haylen.json` declares, so the app carries only the variants of the shaders of 3D that they need. An app without the key keeps every feature, and an empty list keeps no 3D at all. The tooling strips the shader packages of an app by these features and the renderer refuses a draw that needs a feature the app did not declare, with the sentence that names it, in every configuration alike.
 class Features3D final {
   public:
-    // The keys of the `graphics3d` section of `haylen.json`.
-    static constexpr std::array<std::string_view, 1> kKeys{"features"};
-
     static constexpr std::array<std::string_view, 13> kFeatures{"alphaMask", "logarithmicDepth", "materialTextures", "morphTargets", "outlines", "screenEffects", "shadows", "skinning", "softShadows", "transmission", "transparentViews", "vertexColors", "weightedTransparency"};
 
     // A feature of the shaders of 3D with the features of an app that keep it, any one of them, such as the G-buffer, which the effects of the screen and the transmissive surfaces both read. The features of shaders that no row names, such as `lit`, `normal` and `uv`, belong to every app that draws in 3D.
@@ -43,7 +40,7 @@ class Features3D final {
     // The features of an app without the key, which keeps every feature.
     Features3D() noexcept;
 
-    // Reads the `graphics3d` section of `haylen.json`. Throws `std::invalid_argument` with the key as `haylen.json` writes it for a value that is no list of the names of `kFeatures`, or a name given twice.
+    // Reads the key `features` of the `graphics3d` section of `haylen.json`, whose other keys `RenderSettings3D` reads. Throws `std::invalid_argument` with the key as `haylen.json` writes it for a value that is no list of the names of `kFeatures`, or a name given twice.
     [[nodiscard]] static Features3D readSection(const core::Json& section);
 
     [[nodiscard]] bool has(std::string_view feature) const noexcept;

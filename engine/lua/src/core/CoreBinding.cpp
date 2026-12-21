@@ -114,7 +114,7 @@ CoreBinding::PackageInfo CoreBinding::readPackageInfo(const std::filesystem::pat
     }
 
     const std::unique_ptr<haylen::io::Package> package = haylen::io::Package::open(path);
-    const haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, lua::Application::kSections);
+    const haylen::core::AppConfig config = haylen::core::AppConfig::fromPackageKeepingSections(*package);
     PackageInfo info{.name = config.name, .identifier = config.identifier, .version = config.version, .build = config.build, .logo = config.splash.logo};
     if (!info.logo.empty()) {
         info.logoBytes = package->read(haylen::io::Path::asset(info.logo));

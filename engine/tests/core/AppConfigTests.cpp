@@ -146,6 +146,37 @@ TEST_F(AppConfigTest, KeepsTheSectionsThatTheApplicationReads) {
     EXPECT_FALSE(AppConfig::fromJson(Json::object(), kSections).sections.contains("lua"));
 }
 
+// A reader that runs none of the plugins of the app keeps every section that the engine does not read, while the keys of the engine keep their checks.
+TEST_F(AppConfigTest, KeepsEverySectionForAReaderThatRunsNoPlugin) {
+    const Json document = Json::parse(R"({"name": "Sections", "lua": {"autoloads": ["state"]}, "physics3d": {"velocitySteps": 12}})");
+    const AppConfig config = AppConfig::fromJsonKeepingSections(document);
+
+    EXPECT_EQ(config.sections.at("lua"), document.at("lua"));
+    EXPECT_EQ(config.sections.at("physics3d"), document.at("physics3d"));
+    EXPECT_THROW((void)AppConfig::fromJsonKeepingSections(Json{{"window", {{"width", 0}}}}), std::invalid_argument);
+    EXPECT_EQ(refusal(document.dump()), "The file \"haylen.json\" has the unknown key \"lua\".");
+}
+
+// The sections that only the tooling reads hold objects, which the engine keeps out of its configuration.
+TEST_F(AppConfigTest, ChecksOnlyTheTypesOfTheSectionsOfTheTooling) {
+    EXPECT_NO_THROW((void)AppConfig::fromJson(Json::parse(R"({"textures": {"profiles": {}}, "models": {"rules": []}, "xr": {"modes": ["immersiveVr"]}})")));
+    EXPECT_EQ(refusal(R"({"textures": []})"), "The key \"textures\" of \"haylen.json\" needs an object, not [].");
+    EXPECT_EQ(refusal(R"({"xr": "immersiveVr"})"), "The key \"xr\" of \"haylen.json\" needs an object, not \"immersiveVr\".");
+}
+
+TEST_F(AppConfigTest, ReadsTheModulesThatTheAppKeeps) {
+    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"modules": ["physics3d", "gltf"]})"));
+    EXPECT_EQ(config.engine.modules, (std::vector<std::string>{"physics3d", "gltf"}));
+    EXPECT_EQ(AppConfig::fromJson(config.toJson()).engine, config.engine);
+    EXPECT_EQ(AppConfig::fromJson(Json::object()).engine.modules, std::nullopt);
+
+    io::MemoryPackage package("app", {{"haylen.json", test::TestFiles::bytes(R"({"modules": []})")}}, kLocation);
+    EXPECT_EQ(AppConfig::readEnginePlugins(package).modules, std::vector<std::string>{});
+
+    EXPECT_EQ(refusal(R"({"modules": "physics3d"})"), "The key \"modules\" of \"haylen.json\" needs a list, not \"physics3d\".");
+    EXPECT_EQ(refusal(R"({"modules": ["gltf", "gltf"]})"), "The \"modules\" list of \"haylen.json\" names the module \"gltf\" twice. Name it once.");
+}
+
 // The description, the company and the copyright that desktops and installers show follow the name of the app until it gives its own, and the website stays empty.
 TEST_F(AppConfigTest, ThePublisherFollowsTheNameUntilTheAppGivesItsOwn) {
     const AppConfig named = AppConfig::fromJson(Json{{"name", "Haylen Island"}});

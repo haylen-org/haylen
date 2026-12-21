@@ -126,7 +126,7 @@ int ScriptPlugin::refuseModule(lua_State* L) {
     for (std::size_t index = 0; index < added.size(); ++index) {
         if (added[index].getName() == name) {
             const std::string plugin(added[index].getPlugin());
-            throw std::runtime_error("The Lua module \"" + std::string(name) + "\" needs the plugin \"" + plugin + "\", which this app leaves out. Take \"" + plugin + "\" out of \"engine.remove\" in \"haylen.json\", or add the plugin in the application.");
+            throw std::runtime_error("The Lua module \"" + std::string(name) + "\" needs the plugin \"" + plugin + "\", which this app leaves out. Keep its module in the \"modules\" list of \"haylen.json\" and take \"" + plugin + "\" out of \"engine.remove\" there, or add the plugin in the application.");
         }
     }
 

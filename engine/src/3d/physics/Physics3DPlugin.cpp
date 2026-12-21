@@ -37,6 +37,7 @@ void Physics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setName("3D physics");
     definition.provide(*this);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
+    definition.readSection(kSection);
     definition.hook<&Physics3DPlugin::requestFrames>(core::Stages::kPlatform);
 }
 
@@ -44,8 +45,12 @@ void Physics3DPlugin::start(core::Engine& engine) {
     running = &engine;
     const int workers = static_cast<int>(engine.getJobs().getWorkerCount());
     defaults.threads = std::clamp(workers, 1, kDefaultThreads);
-    defaults.readSection(engine.getConfig().physics3d);
-    categories.readSection(engine.getConfig().physics3d);
+    const core::AppConfig& config = engine.getConfig();
+    if (const auto section = config.sections.find(kSection); section != config.sections.end()) {
+        defaults.readSection(section->second);
+        categories.readSection(section->second);
+    }
+
     backends.add(std::make_unique<jolt::Backend>());
     core::TypeRegistry& registry = engine.getTypes();
     registry.add<CollisionShape3D>();

@@ -3,6 +3,7 @@ from pathlib import Path
 
 from haylen.model.app_manifest import AppManifest
 from haylen.model.configuration import Configuration
+from haylen.model.engine_sections import EngineSections
 from haylen.model.package_layout import PackageLayout
 from haylen.model.product_request import ProductRequest
 from haylen.model.resolved_plugin import ResolvedPlugin
@@ -64,4 +65,5 @@ class ResolvedProduct:
             "backend": self.backend,
             "identity": self.identity,
             "targets": [project.describe() for project in self.projects],
+            "engineSections": EngineSections.describe(self.app),
         }

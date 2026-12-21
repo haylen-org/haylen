@@ -242,6 +242,8 @@ An app removes plugins of the engine and chooses providers in the `engine` secti
 }
 ```
 
+The top-level `modules` list of `haylen.json` keeps only the modules of the engine that it names, such as `["physics3d", "gltf"]`, each the built-in plugin `haylen.<module>`, and the engine removes the plugin of every other module before it applies `remove`. Without the list the app keeps every module.
+
 A removal of a plugin that neither the engine nor the app adds stops the app with a sentence that names `engine.remove`, and a choice of a plugin that does not provide the service fails the check of the set with the problem `Choice`. The Lua module of a removed plugin is left out with it, so `require('haylen.video')` in an app that removes `haylen.video` raises an error that names the plugin. Scripts read the section as `haylen.config.engine`, and the [manifest reference](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins) lists its keys. A built app still links every plugin of the engine.
 
 ### Plugins of the app

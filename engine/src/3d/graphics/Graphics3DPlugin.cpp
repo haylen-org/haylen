@@ -9,13 +9,16 @@
 
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
+#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/io/Path.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -28,6 +31,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics3d");
     definition.setName("3D graphics");
     definition.provide(*this);
+    definition.readSection(kSection);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Graphics3DPlugin::requestFrames>(core::Stages::kPlatform);
@@ -38,7 +42,12 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
 
 // The shader packages of 3D start reading once the app uses 3D, so an app that never draws 3D reads none.
 void Graphics3DPlugin::start(core::Engine& engine) {
-    shaders = std::make_unique<Shaders3D>(Features3D::readSection(engine.getConfig().graphics3d), engine.getPackage(), engine.getJobs());
+    const core::AppConfig& config = engine.getConfig();
+    if (const auto section = config.sections.find(kSection); section != config.sections.end()) {
+        settings = RenderSettings3D::readSection(core::JsonReader::fromSection(section->second, io::Path::kAppConfigFile, kSection));
+    }
+
+    shaders = std::make_unique<Shaders3D>(settings.features, engine.getPackage(), engine.getJobs());
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer = std::make_unique<Renderer3D>(engine.getGraphics(), engine.getJobs(), composer, *shaders);
     composer.addSource(*renderer);

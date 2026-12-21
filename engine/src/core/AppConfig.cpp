@@ -22,7 +22,7 @@
 
 namespace haylen::core {
 
-const std::array<std::string_view, 32> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "maxFixedSteps", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "debug", "content", "localization", "graphics3d", "physics3d", "native", "engine", "plugins", "category", "kind", "cpp", "platforms"};
+const std::array<std::string_view, 34> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "maxFixedSteps", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "debug", "content", "localization", "native", "engine", "modules", "plugins", "category", "kind", "cpp", "platforms", "textures", "models", "xr"};
 
 content::Delivery AppConfig::Content::getDelivery(std::string_view path) const noexcept {
     for (const Rule& rule : delivery) {
@@ -346,7 +346,7 @@ AppConfig::Plugin AppConfig::readPlugin(const JsonReader& entry, const std::stri
     return plugin;
 }
 
-// The tooling builds the app from `category`, `kind`, `cpp` and `platforms`, so the engine checks only their values and types.
+// The tooling builds the app from `category`, `kind`, `cpp`, `platforms`, `textures`, `models` and `xr`, so the engine checks only their values and types.
 void AppConfig::requireToolingSections(const JsonReader& file) {
     if (const std::optional<JsonReader> category = file.find("category")) {
         (void)category->readName<Category>();
@@ -357,8 +357,10 @@ void AppConfig::requireToolingSections(const JsonReader& file) {
         kind->fail("\"lua\" or \"cpp\"");
     }
 
-    if (const std::optional<JsonReader> cpp = file.find("cpp")) {
-        cpp->requireObject();
+    for (const std::string_view key : {"cpp", "textures", "models", "xr"}) {
+        if (const std::optional<JsonReader> section = file.find(key)) {
+            section->requireObject();
+        }
     }
 
     const std::optional<JsonReader> platforms = file.find("platforms");
@@ -431,9 +433,17 @@ void AppConfig::Content::expandGroups(const io::Package& package) {
     delivery = std::move(expanded);
 }
 
-AppConfig AppConfig::fromPackage(const io::Package& package, std::span<const std::string_view> applicationSections) {
+AppConfig AppConfig::fromPackage(const io::Package& package, std::span<const std::string_view> pluginSections) {
+    return readPackage(package, pluginSections, Sections::Named);
+}
+
+AppConfig AppConfig::fromPackageKeepingSections(const io::Package& package) {
+    return readPackage(package, {}, Sections::Every);
+}
+
+AppConfig AppConfig::readPackage(const io::Package& package, std::span<const std::string_view> pluginSections, Sections sections) {
     const Json document = JsonReader::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
-    AppConfig config = fromJson(document, applicationSections);
+    AppConfig config = read(document, pluginSections, sections);
 
     // A package without an identifier takes the one of its location, which the tooling gives the same folder too, so no two apps share an identifier or their storage however they run.
     if (!document.contains("identifier")) {
@@ -464,26 +474,45 @@ std::map<std::string, AppConfig::Plugin> AppConfig::readPlugins(const io::Packag
 AppConfig::EnginePlugins AppConfig::readEnginePlugins(const io::Package& package) {
     const Json document = JsonReader::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
     const JsonReader file(document, io::Path::kAppConfigFile);
+    EnginePlugins plugins;
     if (const std::optional<JsonReader> engine = file.requireObject().find("engine")) {
-        return readEngine(*engine);
+        plugins = readEngine(*engine);
     }
 
-    return {};
+    if (const std::optional<JsonReader> modules = file.find("modules")) {
+        plugins.modules = readModules(*modules);
+    }
+
+    return plugins;
 }
 
-// The sections that the application reads itself stay as `haylen.json` wrote them, and every other key is one that the engine reads.
-void AppConfig::readKeys(const JsonReader& file, std::span<const std::string_view> applicationSections, AppConfig& config) {
+// The sections that the plugins read stay as `haylen.json` wrote them, and every other key is one that the engine reads.
+void AppConfig::readKeys(const JsonReader& file, std::span<const std::string_view> pluginSections, Sections sections, AppConfig& config) {
     file.requireObject();
     for (const auto& [key, value] : file.getValue().items()) {
-        if (std::ranges::find(applicationSections, key) != applicationSections.end()) {
-            config.sections.emplace(key, value);
+        if (std::ranges::find(kKeys, key) != kKeys.end()) {
             continue;
         }
 
-        if (std::ranges::find(kKeys, key) == kKeys.end()) {
+        if (sections == Sections::Named && std::ranges::find(pluginSections, key) == pluginSections.end()) {
             file.failUnknownKey(key);
         }
+
+        config.sections.emplace(key, value);
     }
+}
+
+std::vector<std::string> AppConfig::readModules(const JsonReader& list) {
+    std::vector<std::string> modules;
+    for (std::string& module : readNames(list, "the name of a module of the engine, such as \"physics3d\"")) {
+        if (std::ranges::find(modules, module) != modules.end()) {
+            throw std::invalid_argument("The \"modules\" list of \"haylen.json\" names the module \"" + module + "\" twice. Name it once.");
+        }
+
+        modules.push_back(std::move(module));
+    }
+
+    return modules;
 }
 
 void AppConfig::requirePluginManifests(const io::Package& package, const AppConfig& config) {
@@ -685,10 +714,18 @@ void AppConfig::readDebug(const JsonReader& section, AppConfig& config) {
     }
 }
 
-AppConfig AppConfig::fromJson(const Json& document, std::span<const std::string_view> applicationSections) {
+AppConfig AppConfig::fromJson(const Json& document, std::span<const std::string_view> pluginSections) {
+    return read(document, pluginSections, Sections::Named);
+}
+
+AppConfig AppConfig::fromJsonKeepingSections(const Json& document) {
+    return read(document, {}, Sections::Every);
+}
+
+AppConfig AppConfig::read(const Json& document, std::span<const std::string_view> pluginSections, Sections sections) {
     const JsonReader file(document, io::Path::kAppConfigFile);
     AppConfig config;
-    readKeys(file, applicationSections, config);
+    readKeys(file, pluginSections, sections, config);
     config.name = readName(file);
     file.readInto("identifier", config.identifier);
     file.readInto("version", config.version);
@@ -744,20 +781,16 @@ AppConfig AppConfig::fromJson(const Json& document, std::span<const std::string_
         readDebug(*section, config);
     }
 
-    if (const std::optional<JsonReader> section = file.find("graphics3d")) {
-        config.graphics3d = section->getValue();
-    }
-
-    if (const std::optional<JsonReader> section = file.find("physics3d")) {
-        config.physics3d = section->getValue();
-    }
-
     if (const std::optional<JsonReader> section = file.find("native")) {
         config.native = section->requireObject().getValue();
     }
 
     if (const std::optional<JsonReader> section = file.find("engine")) {
         config.engine = readEngine(*section);
+    }
+
+    if (const std::optional<JsonReader> modules = file.find("modules")) {
+        config.engine.modules = readModules(*modules);
     }
 
     if (const std::optional<JsonReader> section = file.find("plugins")) {
@@ -875,8 +908,12 @@ Json AppConfig::toJson() const {
     }
 
     Json document{
-        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", core::EnumNames<platform::Orientation>::name(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", core::EnumNames<audio::Session::Category>::name(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", core::EnumNames<audio::OutputSettings::Latency>::name(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}, {"returnHold", getReturnHoldJson()}}}, {"ui", {{"scaleMode", std::string(core::EnumNames<ui::Scaling::Mode>::name(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
+        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", core::EnumNames<platform::Orientation>::name(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", core::EnumNames<audio::Session::Category>::name(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", core::EnumNames<audio::OutputSettings::Latency>::name(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}, {"returnHold", getReturnHoldJson()}}}, {"ui", {{"scaleMode", std::string(core::EnumNames<ui::Scaling::Mode>::name(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
     };
+    if (engine.modules) {
+        document["modules"] = *engine.modules;
+    }
+
     for (const auto& [section, value] : sections) {
         document[section] = value;
     }

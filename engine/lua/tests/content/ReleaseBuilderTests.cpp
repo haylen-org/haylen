@@ -107,7 +107,7 @@ class ReleaseBuilderTest : public ::testing::Test {
         return fixture.open(haylen::io::Package::openDirectory(directory.getPath() / name));
     }
 
-    test::ReleaseFixture fixture{std::make_shared<lua::content::BytecodeCompiler>(), lua::Application::kSections};
+    test::ReleaseFixture fixture{std::make_shared<lua::content::BytecodeCompiler>()};
     test::TemporaryDirectory directory;
 };
 

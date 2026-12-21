@@ -14,12 +14,6 @@ Features3D Features3D::readSection(const core::Json& section) {
         throw std::invalid_argument("The \"graphics3d\" section of \"haylen.json\" must be an object, such as {\"features\": [\"shadows\"]}.");
     }
 
-    for (const auto& [key, value] : section.items()) {
-        if (std::ranges::find(kKeys, key) == kKeys.end()) {
-            throw std::invalid_argument(std::format("Unknown key \"{}\" in the \"graphics3d\" section of \"haylen.json\". The section takes \"features\".", key));
-        }
-    }
-
     const auto found = section.find("features");
     if (found == section.end()) {
         return features;

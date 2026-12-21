@@ -64,6 +64,9 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     static constexpr std::string_view kService = "haylen.physics3d.Physics3D";
     static constexpr std::string_view kDrawing = "physics3d";
 
+    // The section of `haylen.json` that the plugin reads before any Lua runs, with the settings that every world starts from.
+    static constexpr std::string_view kSection = "physics3d";
+
     Physics3DPlugin();
     ~Physics3DPlugin() override;
     Physics3DPlugin(const Physics3DPlugin&) = delete;

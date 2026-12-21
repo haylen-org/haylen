@@ -62,6 +62,29 @@ The [surface shaders](surfaces.md) and [raw shaders](raw-shaders.md) of an app f
 
 The shader packages of 3D are files of the package of the app, in the folder `haylen-shaders`, which the content tool writes from the full packages of the SDK for every build. The engine reads the header and the index of each package by range on the I/O pool once the app uses 3D, and never the whole file: when a script first requires `haylen.graphics3d`, or at the first view, group, capture or anchor of the renderer, so an app that never draws 3D reads none. Until the packages are read, views and captures draw nothing and the frame is incomplete, so the splash screen stays. The code of a program is read by range and decodes on the queue of preparations the first time a view draws with it, so no frame reads or decodes a package. A folder or a zip file that the desktop player, the headless player or the engine tests run from a path, and that holds no `haylen-shaders` of its own, plays with the full packages that the SDK keeps next to the players, while a built app always carries its own folder.
 
+## The camera of the app
+
+Every camera that [`graphics3d.newCamera`](../lua-api/graphics3d.md#graphics3dnewcameraoptions) makes starts from the camera of the `graphics3d` section of `haylen.json`, and its options then change it. The key `quality` picks a start for the whole app: `low` draws three quarters of the pixels of each view without [antialiasing](#antialiasing), for modest devices, `medium` smooths the edges of each frame with `fxaa`, and `high` gathers samples over the frames with `temporal`. The keys `antialiasing`, `samples`, `toneMapping` and `resolutionScale` then set one setting each, where `antialiasing` takes `null` for none. The 3D graphics plugin reads the section before any Lua runs and refuses an unknown key or a wrong value with a sentence that names the key.
+
+```json
+{
+    "graphics3d": {
+        "features": ["shadows", "materialTextures"],
+        "quality": "medium",
+        "toneMapping": "aces"
+    }
+}
+```
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({fieldOfView = 1})
+print(camera.antialiasing, camera.post.toneMapping)
+```
+
+A C++ app reads the same camera from `Graphics3DPlugin::getSettings().camera` and copies it into the cameras it makes.
+
 ## Views and 2D canvases
 
 Views and 2D canvases share the screen. The engine orders the views of the 3D renderer and the canvases of the 2D renderer together, by their `order`, lowest first, and those with the same order in the order they began. A HUD over a 3D scene is a screen canvas with a higher order, and a 2D background is a canvas with a lower order under a view that clears only its depth.

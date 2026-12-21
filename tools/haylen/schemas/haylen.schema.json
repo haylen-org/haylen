@@ -185,14 +185,21 @@
         },
         "graphics3d": {
             "type": "object",
-            "description": "The features of 3D that the app draws with, so it carries only the variants of the shaders of 3D that they need. Without the key the app keeps every feature, and an empty list leaves 3D out of the app.",
+            "description": "The section of the 3D graphics plugin, which the engine reads before any Lua runs: the features of 3D that the app draws with, so it carries only the variants of the shaders of 3D that they need, the most lights of one view and the camera that every camera of the app starts from.",
             "additionalProperties": false,
             "properties": {
                 "features": {
                     "type": "array",
+                    "description": "The features of 3D that the app draws with. Without the key the app keeps every feature, and an empty list leaves 3D out of the app.",
                     "uniqueItems": true,
                     "items": {"enum": ["alphaMask", "logarithmicDepth", "materialTextures", "morphTargets", "outlines", "screenEffects", "shadows", "skinning", "softShadows", "transmission", "transparentViews", "vertexColors", "weightedTransparency"]}
-                }
+                },
+                "quality": {"enum": ["low", "medium", "high"], "description": "The quality that every camera starts from: \"low\" draws three quarters of the pixels without antialiasing, \"medium\" smooths the edges of each frame with \"fxaa\", and \"high\" gathers samples over the frames with \"temporal\"."},
+                "antialiasing": {"type": ["string", "null"], "minLength": 1, "description": "The antialiasing that every camera starts with, such as \"temporal\", \"fxaa\", \"smaa\" or the name that a plugin adds, or null for none."},
+                "samples": {"enum": [1, 2, 4, 8], "description": "The samples of each pixel that every camera starts with."},
+                "toneMapping": {"type": "string", "minLength": 1, "description": "The tone mapping that every camera starts with, such as \"agx\", \"aces\", \"reinhard\", \"cineon\", \"neutral\", \"none\" or the name that a plugin adds."},
+                "resolutionScale": {"type": "number", "minimum": 0.25, "maximum": 4, "description": "The size of the views of every camera against their areas in pixels."},
+                "lights": {"type": "integer", "minimum": 1, "maximum": 2048, "default": 1024, "description": "The most lights that one view takes, nearest first, past which the lights of the view are cut."}
             }
         },
         "physics2d": {
@@ -240,6 +247,42 @@
                 "enhancedInternalEdgeRemoval": {"type": "boolean"},
                 "categories": {"type": "array", "items": {"type": "string", "minLength": 1}, "maxItems": 32, "uniqueItems": true}
             }
+        },
+        "textures": {
+            "type": "object",
+            "description": "The compression profiles of the textures of the app, which the tooling reads when it builds the app: each rule gives the images whose paths under \"content\" match its pattern the profile that it names, and the first rule that matches decides.",
+            "additionalProperties": false,
+            "properties": {
+                "profiles": {"type": "object", "propertyNames": {"$ref": "#/$defs/profileName"}, "additionalProperties": {"$ref": "#/$defs/textureProfile"}},
+                "rules": {"type": "array", "items": {"$ref": "#/$defs/profileRule"}}
+            }
+        },
+        "models": {
+            "type": "object",
+            "description": "The import and preparation profiles of the glTF models of the app, which the tooling reads when it builds the app: each rule gives the models whose paths under \"content\" match its pattern the profile that it names, the first rule that matches decides, and a model that no rule matches reaches the package as it is.",
+            "additionalProperties": false,
+            "properties": {
+                "profiles": {"type": "object", "propertyNames": {"$ref": "#/$defs/profileName"}, "additionalProperties": {"$ref": "#/$defs/modelProfile"}},
+                "rules": {"type": "array", "items": {"$ref": "#/$defs/profileRule"}}
+            }
+        },
+        "xr": {
+            "type": "object",
+            "description": "The XR sessions that the app opens, which the tooling declares in the projects of the targets that run XR.",
+            "additionalProperties": false,
+            "properties": {
+                "modes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["immersiveVr", "immersiveAr"]}, "description": "The kinds of sessions that the app opens: a virtual world that covers the view, or the world of the app over the room around the person."},
+                "required": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/xrFeature"}, "description": "The features without which the app opens no session."},
+                "optional": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/xrFeature"}, "description": "The features that the app uses where the device has them."},
+                "referenceSpace": {"enum": ["viewer", "local", "localFloor", "boundedFloor", "unbounded"], "description": "The space that the poses of a session are relative to, \"localFloor\" by default."},
+                "frameRate": {"type": "number", "exclusiveMinimum": 0, "description": "The frames per second that a session asks the device for, where the device offers it."}
+            }
+        },
+        "modules": {
+            "type": "array",
+            "description": "The modules of the engine that the app keeps, which the engine applies before any plugin starts. Without the key the app keeps every module.",
+            "uniqueItems": true,
+            "items": {"enum": ["animation2d", "particles2d", "physics2d", "tiled", "graphics3d", "gltf", "animation3d", "navigation3d", "physics3d"]}
         },
         "native": {
             "type": "object",
@@ -305,6 +348,54 @@
             },
             "oneOf": [{"required": ["files"], "not": {"required": ["cmake"]}}, {"required": ["cmake", "platforms"], "not": {"required": ["files"]}}]
         },
+        "profileName": {"type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$", "description": "The name of a profile in camelCase, such as \"ui\" or \"normalMaps\"."},
+        "profileRule": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["match", "profile"],
+            "properties": {
+                "match": {"type": "string", "minLength": 1, "description": "A pattern of paths relative to \"content\", such as \"ui/**\"."},
+                "profile": {"$ref": "#/$defs/profileName"}
+            }
+        },
+        "textureProfile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "formats": {"type": "object", "propertyNames": {"$ref": "#/$defs/nativePlatform"}, "additionalProperties": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["uastc", "etc1s", "astc", "bc", "none"]}}, "description": "The formats of the textures on each platform, in the order the build tries them, where \"none\" keeps the image as it is."},
+                "quality": {"type": "number", "minimum": 0, "maximum": 1, "description": "The quality of the encoding, from 0 for the smallest files to 1 for the closest images."},
+                "mipmaps": {"type": "boolean", "description": "Whether the textures carry their levels of detail."},
+                "maxSize": {"type": "integer", "minimum": 1, "maximum": 16384, "description": "The longest side of a texture in pixels, which a larger image shrinks to."},
+                "normalMap": {"type": "boolean", "description": "Whether the textures are normal maps, which keep their directions through the encoding."},
+                "colorSpace": {"enum": ["srgb", "linear"], "description": "The color space of the pixels of the images."}
+            }
+        },
+        "modelProfile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "weld": {"type": "boolean", "description": "Whether the vertices that hold the same values join."},
+                "optimize": {"type": "boolean", "description": "Whether the triangles and vertices take the order that draws them fastest."},
+                "quantize": {"type": "boolean", "description": "Whether the vertices keep their values in fewer bits."},
+                "compress": {"enum": ["none", "meshopt"], "description": "The compression of the buffers of the model."},
+                "tangents": {"type": "boolean", "description": "Whether the meshes that lack tangents gain them."},
+                "levels": {"type": "array", "uniqueItems": true, "items": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}, "description": "The shares of the triangles of each coarser level of detail, such as [0.5, 0.25]."},
+                "lightmapUvs": {"type": "boolean", "description": "Whether the meshes gain a second set of coordinates for lightmaps."},
+                "textures": {"$ref": "#/$defs/profileName", "description": "The profile of \"textures\" that the images of the model take."},
+                "animation": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "clips": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["name", "start", "end"], "properties": {"name": {"type": "string", "minLength": 1}, "start": {"type": "number", "minimum": 0}, "end": {"type": "number", "exclusiveMinimum": 0}}}, "description": "The named clips that a long clip splits into, by their times in seconds."},
+                        "sampleRate": {"type": "number", "exclusiveMinimum": 0, "description": "The samples in each second that the clips take."},
+                        "maxError": {"type": "number", "minimum": 0, "description": "The largest error in meters and radians that the optimization of the clips allows."},
+                        "rootMotion": {"type": "boolean", "description": "Whether the motion of the root bakes into the clips."},
+                        "tracks": {"type": "array", "uniqueItems": true, "items": {"enum": ["translation", "rotation", "scale"]}, "description": "The tracks that the clips keep."}
+                    }
+                }
+            }
+        },
+        "xrFeature": {"enum": ["handTracking", "eyeTracking", "passthrough", "planes", "meshes", "anchors", "hitTest", "layers", "depthSensing"]},
         "nativePlatform": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",

@@ -43,7 +43,7 @@ class ReleaseStagerTest : public ::testing::Test {
         return haylen::content::ReleaseStager(inspector, config.content).stage(release.getFolder(), folder / "shipped", folder / "deferred", folder / "packs", content);
     }
 
-    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>(), lua::Application::kSections};
+    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>()};
     Files files;
     test::TemporaryDirectory work;
 };

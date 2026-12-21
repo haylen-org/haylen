@@ -60,7 +60,7 @@ class ChannelPublisherTest : public ::testing::Test {
         }
     }
 
-    test::ReleaseFixture fixture{std::make_shared<lua::content::BytecodeCompiler>(), lua::Application::kSections};
+    test::ReleaseFixture fixture{std::make_shared<lua::content::BytecodeCompiler>()};
     test::TemporaryDirectory tree;
     std::shared_ptr<const haylen::content::SigningKey> signingKey;
     haylen::content::ChannelPublisher publisher;

@@ -15,6 +15,9 @@
 #include <vector>
 
 #include "CounterPlugin.h"
+#include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
@@ -256,6 +259,24 @@ TEST_F(EnginePluginsTest, RemovesAndChoosesThePluginsThatTheEngineSectionOfHayle
         FAIL() << "The set removed a plugin that it does not hold.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The \"engine.remove\" list of \"haylen.json\" names the plugin \"test.missing\", which the app does not have. Name a plugin of the engine or of the app, such as \"haylen.video\".");
+    }
+}
+
+TEST_F(EnginePluginsTest, KeepsOnlyTheModulesOfTheEngineThatTheModulesListNames) {
+    const std::map<std::string, std::string> files{{"haylen.json", R"({"name": "Modules", "identifier": "com.haylen.app.modules", "modules": ["physics3d"]})"}};
+    test::EngineFixture fixture(files, std::make_unique<test::TestApplication>(nullptr, nullptr));
+
+    EXPECT_NE(fixture.engine().findService<physics3d::Physics3DPlugin>(), nullptr);
+    EXPECT_EQ(fixture.engine().findService<graphics3d::Graphics3DPlugin>(), nullptr);
+    EXPECT_EQ(fixture.engine().findService<physics2d::Physics2DPlugin>(), nullptr);
+    EXPECT_NE(fixture.engine().findService<graphics::VideoPlugin>(), nullptr);
+
+    test::TestApplication emptyApplication(nullptr, {});
+    try {
+        (void)Engine::createPlugins(platform::Player::getEngineSetup(), emptyApplication, {.remove = {}, .choose = {}, .modules = std::vector<std::string>{"physics4d"}});
+        FAIL() << "The set kept a module that the engine does not have.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The \"modules\" list of \"haylen.json\" names \"physics4d\", which is no module of the engine. Name \"animation2d\", \"particles2d\", \"physics2d\", \"tiled\", \"graphics3d\", \"gltf\", \"animation3d\", \"navigation3d\" or \"physics3d\".");
     }
 }
 
