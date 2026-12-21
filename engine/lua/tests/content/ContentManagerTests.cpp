@@ -23,6 +23,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Plugin.hpp"
@@ -202,7 +203,8 @@ TEST_F(ContentManagerTest, LoadsAnAssetOnDemandOnlyAsynchronously) {
 TEST_F(ContentManagerTest, PreloadsAGroupWhoseAssetsDownload) {
     run(ship());
     engine->frame(1.0 / 60.0);
-    engine->getAssets().defineGroups(haylen::core::Json::parse(R"({"groups": {"forest": ["levels/", "data/config.json"]}})"));
+    const haylen::core::Json manifest = haylen::core::Json::parse(R"({"groups": {"forest": ["levels/", "data/config.json"]}})");
+    engine->getAssets().defineGroups(haylen::core::JsonReader(manifest, "groups.json"));
 
     std::vector<float> fractions;
     std::optional<std::vector<std::string>> errors;

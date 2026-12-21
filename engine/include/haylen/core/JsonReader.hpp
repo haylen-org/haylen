@@ -20,11 +20,14 @@
 
 namespace haylen::core {
 
-// Reads the values of a JSON document that configures the engine, such as `haylen.json`, a theme, a particle effect or a map, and refuses a value of the wrong type with one sentence that names the document, the key and what it needs, such as `The key "emitter.rate" of "effects/fire.json" needs a number, not "fast".`. A reader stands for one value of the document, and `at`, `find` and `item` give the reader of a key or an item, whose path grows from the path of its parent, with items as `layers[0]`. A mistake of syntax, which `parse` finds, names its line and column instead, since the values of a document keep no place in its text.
+// Reads the values of a JSON document that configures the engine, such as `haylen.json`, a theme, a particle effect or a map, or of a table that a script hands a function of the engine, and refuses a value of the wrong type with one sentence that names the document, the key and what it needs, such as `The key "emitter.rate" of "effects/fire.json" needs a number, not "fast".`. A reader stands for one value of the document, and `at`, `find` and `item` give the reader of a key or an item, whose path grows from the path of its parent, with items as `layers[0]`. A mistake of syntax, which `parse` finds, names its line and column instead, since the values of a document keep no place in its text.
 class JsonReader final {
   public:
     // A reader of the whole document, which must outlive the reader and every reader made from it. The name is how people know the document, such as its path in the package.
     JsonReader(const Json& root, std::string_view name);
+
+    // A reader of the table that a script hands the function, such as `assets.defineGroups`, whose sentences name the table, such as `The key "groups.ui[0]" of the table of "assets.defineGroups" needs a text, not 3.`.
+    [[nodiscard]] static JsonReader fromTable(const Json& root, std::string_view function);
 
     // Parses the text of the document as `JsonValidator::parse` does, so a mistake of syntax names the document with its line and column.
     [[nodiscard]] static Json parse(std::string_view text, std::string_view name);
@@ -154,18 +157,22 @@ class JsonReader final {
     // The most keys that the sentence of an unknown key lists, beyond which a list would hide the key that was wrong.
     static constexpr std::size_t kListedKeys = 8;
 
-    JsonReader(const Json& item, std::string documentName, std::string itemPath);
+    JsonReader(const Json& item, std::string documentName, std::string itemPath, bool fromScript);
 
     // The word that joins the item at index of a list of choices to the ones before it: nothing, a comma or `or`.
     [[nodiscard]] static std::string joiner(std::size_t index, std::size_t count);
 
     // Names the value at its path, or the whole document without one.
     [[nodiscard]] std::string describeSubject() const;
+    [[nodiscard]] std::string describeDocument() const;
     [[nodiscard]] std::string joinPath(std::string_view key) const;
 
     const Json* value;
     std::string document;
     std::string path;
+
+    // Whether the document is a table of a script, which `document` names by the function it was handed to, instead of a file.
+    bool table = false;
 };
 
 } // namespace haylen::core

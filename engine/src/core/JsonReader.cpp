@@ -13,7 +13,11 @@ namespace haylen::core {
 
 JsonReader::JsonReader(const Json& root, std::string_view name) : value(&root), document(name) {}
 
-JsonReader::JsonReader(const Json& item, std::string documentName, std::string itemPath) : value(&item), document(std::move(documentName)), path(std::move(itemPath)) {}
+JsonReader::JsonReader(const Json& item, std::string documentName, std::string itemPath, bool fromScript) : value(&item), document(std::move(documentName)), path(std::move(itemPath)), table(fromScript) {}
+
+JsonReader JsonReader::fromTable(const Json& root, std::string_view function) {
+    return {root, std::string(function), "", true};
+}
 
 Json JsonReader::parse(std::string_view text, std::string_view name) {
     return JsonValidator::parse(text, name);
@@ -65,7 +69,7 @@ const JsonReader& JsonReader::requireList() const {
 JsonReader JsonReader::at(std::string_view key) const {
     std::optional<JsonReader> found = find(key);
     if (!found) {
-        throw std::invalid_argument("The file \"" + document + "\" lacks the key \"" + joinPath(key) + "\".");
+        throw std::invalid_argument(describeDocument() + " lacks the key \"" + joinPath(key) + "\".");
     }
 
     return std::move(*found);
@@ -78,7 +82,7 @@ std::optional<JsonReader> JsonReader::find(std::string_view key) const {
         return std::nullopt;
     }
 
-    return JsonReader(*found, document, joinPath(key));
+    return JsonReader(*found, document, joinPath(key), table);
 }
 
 JsonReader JsonReader::item(std::size_t index) const {
@@ -87,7 +91,7 @@ JsonReader JsonReader::item(std::size_t index) const {
         throw std::invalid_argument(describeSubject() + " holds " + std::to_string(value->size()) + " items, so it has no item " + std::to_string(index) + ".");
     }
 
-    return {(*value)[index], document, path + "[" + std::to_string(index) + "]"};
+    return {(*value)[index], document, path + "[" + std::to_string(index) + "]", table};
 }
 
 std::size_t JsonReader::size() const {
@@ -216,10 +220,18 @@ std::string JsonReader::joiner(std::size_t index, std::size_t count) {
 
 std::string JsonReader::describeSubject() const {
     if (path.empty()) {
-        return "The file \"" + document + "\"";
+        return describeDocument();
+    }
+
+    if (table) {
+        return "The key \"" + path + "\" of the table of \"" + document + "\"";
     }
 
     return "The key \"" + path + "\" of \"" + document + "\"";
+}
+
+std::string JsonReader::describeDocument() const {
+    return (table ? "The table of \"" : "The file \"") + document + "\"";
 }
 
 std::string JsonReader::joinPath(std::string_view key) const {

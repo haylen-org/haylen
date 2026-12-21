@@ -405,7 +405,8 @@ void AppConfig::Content::expandGroups(const io::Package& package) {
         throw std::invalid_argument("The group manifest \"" + manifest + "\" that \"content.groups\" in \"haylen.json\" names is not in the package.");
     }
 
-    const std::map<std::string, std::vector<assets::GroupManifest::Entry>> defined = assets::GroupManifest::read(JsonReader::parse(package.readText(manifest), manifest));
+    const Json document = JsonReader::parse(package.readText(manifest), manifest);
+    const std::map<std::string, std::vector<assets::GroupManifest::Entry>> defined = assets::GroupManifest::read(JsonReader(document, manifest));
     std::vector<Rule> expanded;
     for (Rule& rule : delivery) {
         if (rule.group.empty() || !rule.match.empty()) {

@@ -330,9 +330,10 @@ TEST_F(AssetsLuaTest, ExplainsInvalidOptionsAndGroups) {
     EXPECT_EQ(lua("return select(2, pcall(assets.font, 'fonts/ui.ttf', {size = 32}))"), "Unknown option \"size\".");
     EXPECT_EQ(lua("return select(2, pcall(assets.load, 'data/level.json', nil, {strict = true}))"), "Unknown option \"strict\".");
     EXPECT_NE(lua("return assets.texture('images/hero.png', 'linear')").find("bad argument #2 to 'texture' (table expected, got string)"), std::string::npos);
-    EXPECT_NE(lua("assets.defineGroups({})").find("The asset group manifest needs \"groups\", which maps each group name to its list of entries."), std::string::npos);
-    EXPECT_NE(lua("assets.defineGroup('level', 'images/')").find("The asset group \"level\" must be a list of entries."), std::string::npos);
-    EXPECT_NE(lua("assets.defineGroup('level', {{type = 'texture'}})").find("The asset group \"level\" has the entry {\"type\":\"texture\"}, which is not a path or an object with a \"path\" string, an optional \"type\" string and optional \"options\"."), std::string::npos);
+    EXPECT_NE(lua("assets.defineGroups({})").find("The table of \"assets.defineGroups\" lacks the key \"groups\"."), std::string::npos);
+    EXPECT_NE(lua("assets.defineGroups({groups = {level = {{path = 'images/hero.png', kind = 'texture'}}}})").find("The key \"groups.level[0]\" of the table of \"assets.defineGroups\" has the unknown key \"kind\". It takes \"path\", \"type\" or \"options\"."), std::string::npos);
+    EXPECT_NE(lua("assets.defineGroup('level', 'images/')").find("The table of \"assets.defineGroup\" needs a list, not \"images/\"."), std::string::npos);
+    EXPECT_NE(lua("assets.defineGroup('level', {{type = 'texture'}})").find("The table of \"assets.defineGroup\" lacks the key \"[0].path\"."), std::string::npos);
     EXPECT_EQ(lua("assets.defineGroup('level', {}) return #assets.groups()"), "1");
 }
 

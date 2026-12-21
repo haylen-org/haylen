@@ -2,10 +2,10 @@
 
 #include <map>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 
 namespace haylen::assets {
 
@@ -18,12 +18,14 @@ class GroupManifest final {
         core::Json options = core::Json::object();
     };
 
-    // Reads every group of a manifest by its name. Throws `std::invalid_argument` with the reason for a manifest that does not follow the format.
-    [[nodiscard]] static std::map<std::string, std::vector<Entry>> read(const core::Json& manifest);
+    // Reads every group of a manifest by its name. Throws `std::invalid_argument` with the sentence of `core::JsonReader` for a manifest that does not follow the format.
+    [[nodiscard]] static std::map<std::string, std::vector<Entry>> read(const core::JsonReader& manifest);
+
+    // Reads the list of entries of one group, where an empty object counts as an empty list.
+    [[nodiscard]] static std::vector<Entry> readEntries(const core::JsonReader& entries);
 
   private:
-    [[nodiscard]] static bool isList(const core::Json& value) noexcept;
-    [[nodiscard]] static Entry readEntry(std::string_view group, const core::Json& item);
+    [[nodiscard]] static Entry readEntry(const core::JsonReader& item);
 };
 
 } // namespace haylen::assets

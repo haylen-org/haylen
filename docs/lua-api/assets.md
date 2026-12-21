@@ -573,13 +573,12 @@ A group manifest is a table or a JSON file with a `groups` object. Each group is
 
 ### assets.defineGroups(manifest)
 
-Defines every group of a manifest, given as a table or as the path of a JSON file in the content folder. A group that already exists gets the new entries. An empty table counts as an empty list. A manifest that breaks the format raises one of these messages:
+Defines every group of a manifest, given as a table or as the path of a JSON file in the content folder. A group that already exists gets the new entries. An empty table counts as an empty list. A manifest that breaks the format raises one sentence that names the file, or the table of `assets.defineGroups`, with the key that is wrong and what it needs:
 
-- A manifest key other than `groups` raises `Unknown key "<key>" in the asset group manifest.`.
-- An entry key other than `path`, `type` and `options` raises `Unknown key "<key>" in an asset group entry.`.
-- A manifest without a `groups` table raises `The asset group manifest needs "groups", which maps each group name to its list of entries.`.
-- A group that is not a list raises `The asset group "<name>" must be a list of entries.`.
-- An entry that is neither a path nor a table with a `path` string, an optional `type` string and an optional `options` table raises `The asset group "<name>" has the entry <entry>, which is not a path or an object with a "path" string, an optional "type" string and optional "options".`, with the entry as JSON.
+- A manifest without a `groups` table raises `The table of "assets.defineGroups" lacks the key "groups".`, or `The file "<path>" lacks the key "groups".` for a file.
+- A key that the manifest or an entry does not take raises `The key "groups.level[0]" of the table of "assets.defineGroups" has the unknown key "kind". It takes "path", "type" or "options".`.
+- A group that is not a list, an entry that is neither a path nor a table, and a `path` or `type` that is not a text raise `The key "groups.level" of the table of "assets.defineGroups" needs a list, not "images/".`, with the value that was given.
+- An entry table without `path` raises `The table of "assets.defineGroups" lacks the key "groups.level[0].path".`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -592,7 +591,7 @@ assets.defineGroups({groups = {
 
 ### assets.defineGroup(name, entries)
 
-Defines one group from a list of entries in the manifest format.
+Defines one group from a list of entries in the manifest format. A list that breaks the format raises the sentences of `assets.defineGroups` for the table of `assets.defineGroup`, such as `The table of "assets.defineGroup" lacks the key "[0].path".`.
 
 ```lua
 local assets = require('haylen.assets')

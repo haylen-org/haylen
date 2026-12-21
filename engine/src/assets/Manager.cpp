@@ -608,7 +608,7 @@ void Manager::defineGroup(std::string name, std::vector<GroupManifest::Entry> en
     group.entries = std::move(entries);
 }
 
-void Manager::defineGroups(const core::Json& manifest) {
+void Manager::defineGroups(const core::JsonReader& manifest) {
     for (auto& [name, entries] : GroupManifest::read(manifest)) {
         defineGroup(name, std::move(entries));
     }

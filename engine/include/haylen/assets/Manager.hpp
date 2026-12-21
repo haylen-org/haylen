@@ -215,7 +215,7 @@ class Manager final {
 
     // Groups name a set of assets that load together and are released together. A path ending with a slash includes every file under that folder.
     void defineGroup(std::string name, std::vector<GroupManifest::Entry> entries);
-    void defineGroups(const core::Json& manifest);
+    void defineGroups(const core::JsonReader& manifest);
     void preload(std::string_view group, GroupProgress progress = {}, GroupCompletion completion = {});
     void unloadGroup(std::string_view group);
     [[nodiscard]] float getGroupProgress(std::string_view group) const;

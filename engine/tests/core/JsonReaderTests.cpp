@@ -74,4 +74,12 @@ TEST_F(JsonReaderTest, RefusesAWrongValueWithTheFileAndTheKey) {
     EXPECT_NE(refusal([] { (void)JsonReader::parse("{\"a\": }", "effects/fire.json"); }).find("line 1"), std::string::npos);
 }
 
+// A table that a script hands a function of the engine is named by that function, since it has no file.
+TEST_F(JsonReaderTest, RefusesAWrongValueOfATableWithTheFunction) {
+    const JsonReader table = JsonReader::fromTable(document, "particles.newEffect");
+    EXPECT_EQ(refusal([&table] { (void)table.at("layers").item(1).at("name").readText(); }), "The key \"layers[1].name\" of the table of \"particles.newEffect\" needs a text, not 4.");
+    EXPECT_EQ(refusal([&table] { (void)table.at("emitter").at("speed"); }), "The table of \"particles.newEffect\" lacks the key \"emitter.speed\".");
+    EXPECT_EQ(refusal([&table] { (void)table.at("count").requireList(); }), "The key \"count\" of the table of \"particles.newEffect\" needs a list, not 3.0.");
+}
+
 } // namespace haylen::core

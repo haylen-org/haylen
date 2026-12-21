@@ -27,6 +27,8 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -524,7 +526,8 @@ TEST_F(AssetsManagerTest, SpreadsUploadsOverFramesWithinTheBudget) {
 TEST_F(AssetsManagerTest, PreloadsAndUnloadsGroups) {
     test::LuaFixture fixture(getAssetFiles());
     haylen::assets::Manager& assets = fixture.engine().getAssets();
-    assets.defineGroups(*assets.load<std::shared_ptr<const haylen::core::Json>>("json", "preload.json"));
+    const std::shared_ptr<const haylen::core::Json> manifest = assets.load<std::shared_ptr<const haylen::core::Json>>("json", "preload.json");
+    assets.defineGroups(haylen::core::JsonReader(*manifest, "preload.json"));
     EXPECT_EQ(assets.getGroups(), (std::vector<std::string>{"broken", "empty", "menu"}));
 
     std::vector<float> progress;
@@ -580,7 +583,8 @@ TEST_F(AssetsManagerTest, PreloadsAndUnloadsGroups) {
 TEST_F(AssetsManagerTest, ReportsOneProgressForAGroupWhoseAssetsDownloadFirst) {
     test::LuaFixture fixture(getAssetFiles());
     haylen::assets::Manager& assets = fixture.engine().getAssets();
-    assets.defineGroups(*assets.load<std::shared_ptr<const haylen::core::Json>>("json", "preload.json"));
+    const std::shared_ptr<const haylen::core::Json> manifest = assets.load<std::shared_ptr<const haylen::core::Json>>("json", "preload.json");
+    assets.defineGroups(haylen::core::JsonReader(*manifest, "preload.json"));
     haylen::assets::Source::Progress downloading;
     haylen::assets::Source::Completion downloaded;
     bool delivered = false;

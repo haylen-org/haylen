@@ -13,11 +13,14 @@
 #include "assets/ScriptedAsset.hpp"
 #include "assets/ScriptedSource.hpp"
 #include "assets/ScriptedType.hpp"
+#include "haylen/assets/GroupManifest.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -207,14 +210,22 @@ int AssetsBinding::loadAsync(lua_State* L) {
 
 int AssetsBinding::defineGroups(lua_State* L) {
     haylen::assets::Manager& manager = getAssets(L);
-    manager.defineGroups(lua_type(L, 1) == LUA_TSTRING ? *manager.load<std::shared_ptr<const haylen::core::Json>>("json", lua::Stack::read<std::string_view>(L, 1)) : lua::JsonConverter::read(L, 1));
+    if (lua_type(L, 1) == LUA_TSTRING) {
+        const std::string path = lua::Stack::read<std::string>(L, 1);
+        const std::shared_ptr<const haylen::core::Json> manifest = manager.load<std::shared_ptr<const haylen::core::Json>>("json", path);
+        manager.defineGroups(haylen::core::JsonReader(*manifest, path));
+        return 0;
+    }
+
+    const haylen::core::Json manifest = lua::JsonConverter::read(L, 1);
+    manager.defineGroups(haylen::core::JsonReader::fromTable(manifest, "assets.defineGroups"));
     return 0;
 }
 
 int AssetsBinding::defineGroup(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
     const haylen::core::Json entries = lua::JsonConverter::read(L, 2);
-    getAssets(L).defineGroups(haylen::core::Json{{"groups", {{name, entries}}}});
+    getAssets(L).defineGroup(name, haylen::assets::GroupManifest::readEntries(haylen::core::JsonReader::fromTable(entries, "assets.defineGroup")));
     return 0;
 }
 
