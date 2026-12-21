@@ -5,9 +5,6 @@
 #include <cmath>
 #include <utility>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/Context.hpp"
@@ -184,7 +181,6 @@ void KeyCapture::render(Context& context, const math::Rect&) {
     const bool wasCapturing = capturing;
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
     const Widgets::Interaction state = Widgets::interact(context, getBounds(), radius, "##capture");
-    const ImGuiID itemId = state.id;
 
     if (takeFocusRequest()) {
         Widgets::focusItem(context, state.id, state.bounds);
@@ -194,19 +190,9 @@ void KeyCapture::render(Context& context, const math::Rect&) {
         start(context.getInput(), context.getFrame());
     }
 
-    // While it listens, the field holds every key, button and the pointer, so nothing else in the UI reacts to the input it takes.
-    if (capturing) {
-        ImGui::SetActiveID(itemId, ImGui::GetCurrentWindow());
-        ImGui::SetActiveIdUsingAllKeyboardKeys();
-
-        for (const ImGuiKey held : {ImGuiKey_GamepadFaceDown, ImGuiKey_GamepadFaceRight, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadDpadDown, ImGuiKey_MouseLeft}) {
-            ImGui::SetKeyOwner(held, itemId);
-        }
-
-        if (context.getFrame() > startedFrame) {
-            if (const std::optional<std::string> binding = listen(context.getInput())) {
-                finish(context, *binding);
-            }
+    if (capturing && context.getFrame() > startedFrame) {
+        if (const std::optional<std::string> binding = listen(context.getInput())) {
+            finish(context, *binding);
         }
     }
 
@@ -294,7 +280,6 @@ std::optional<std::string> KeyCapture::listen(const input::Input& devices) const
 void KeyCapture::finish(Context& context, const std::string& binding) {
     if (std::ranges::find(cancelWith, binding) != cancelWith.end()) {
         capturing = false;
-        ImGui::ClearActiveID();
         context.emit(*this, Cancelled{});
         return;
     }
@@ -306,7 +291,6 @@ void KeyCapture::finish(Context& context, const std::string& binding) {
     }
 
     capturing = false;
-    ImGui::ClearActiveID();
     value = binding;
     context.emit(*this, Changed{.value = value});
 }

@@ -176,6 +176,7 @@ class GuiLayer final : public Layer {
     [[nodiscard]] GestureInterest getInterest(const Target& target, const PointerEvent& down) const;
 
     bool press(const PointerEvent& event);
+    bool holdFocused(Press& record, const PointerEvent& event);
     bool move(const PointerEvent& event);
     bool end(const PointerEvent& event);
     bool wheel(const PointerEvent& event);

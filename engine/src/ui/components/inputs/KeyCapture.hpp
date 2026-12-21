@@ -63,6 +63,20 @@ class KeyCapture final : public Component {
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void drawingStopped(Context&) override;
 
+    // While it listens, the field takes every key, text, action and pointer, so nothing else in the UI or the game reacts to the input it waits for.
+    bool handleKey(InputContext&, const KeyEvent&) override {
+        return capturing;
+    }
+    bool handleText(InputContext&, const TextEvent&) override {
+        return capturing;
+    }
+    bool handleAction(InputContext&, const ActionEvent&) override {
+        return capturing;
+    }
+    [[nodiscard]] bool holdsInput() const noexcept override {
+        return capturing;
+    }
+
   private:
     enum class Source : std::uint8_t {
         Key,
