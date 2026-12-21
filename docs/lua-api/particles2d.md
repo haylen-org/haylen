@@ -139,6 +139,14 @@ The `subEmitters` key takes a list of sub-emitters. Each spawns the particles of
 
 A composite effect in `effect` raises `A sub-emitter needs an effect of one emitter, not a composite effect.`, and any other value raises `A sub-emitter needs a "ParticleEffect" or an options table in "effect".` An options table that holds itself, as the `effect` or the `overrides` of one of its sub-emitters at any depth, raises `A sub-emitter cannot take as its effect an options table that holds it.`, or the same sentence with `overrides`.
 
+#### Modules
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `modules` | table | none | A list of the names of the modules of particles that plugins added, such as `{'weather.wind'}`, which the emitter runs in that order in every update, after its particles moved and before the expired ones leave. The [particles guide](../2d/particles.md#modules-of-plugins) explains how a plugin adds one. |
+
+A name that no plugin added raises `No particle module is named "<name>". Add the plugin that provides it to the app.`, and an emitter whose module a plugin removed raises an error at its next update that names the module.
+
 #### Trails and lights
 
 | Key | Type | Default | Meaning |
@@ -267,6 +275,7 @@ The file takes the keys of the emitter options, except `seed` and `material`, wi
 | `sizeCurve`, `speedCurve`, `spinCurve` | A curve name such as `"quadOut"`, or an object such as `{"curve": "backOut", "overshoot": 3}`, `{"curve": "elasticOut", "amplitude": 1.5, "period": 0.4}`, `{"steps": 4, "position": "end"}`, `{"cubicBezier": [0.2, 0, 0.4, 1]}` or `{"points": [0, 1.2, 1]}`. |
 | `frameGrid`, `turbulence`, `collision`, `trail`, `light`, `particleLights` | Objects with the keys of the options table, where colors are strings, vectors are pairs and `collision.area` is a rectangle. The `texture` of a trail is a path relative to the effect file. |
 | `attractors` | A list of objects with the keys of the options table. |
+| `modules` | A list of the names of modules of plugins. |
 | `subEmitters` | A list of objects whose `effect` is the path of another effect file relative to this one, with `overrides`, an object of emitter keys applied on top of it, and the other keys of the options table. |
 | `shapeImage` | The path of an image relative to the effect file, or `{"path", "source", "alphaThreshold"}`, which the effect reads into an image shape while it loads. |
 | `cycle`, `shape`, `frameMode`, `directionMode`, `colorBlend`, `tintMode`, `boundsMode`, `particleOrder`, `blend` | Names, as in the options table. |

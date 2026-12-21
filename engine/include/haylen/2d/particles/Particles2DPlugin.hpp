@@ -3,9 +3,13 @@
 #include <memory>
 
 #include "haylen/2d/particles/Emitter.hpp"
+#include "haylen/2d/particles/EmitterConfig.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"
+#include "haylen/2d/particles/ModuleClient.hpp"
+#include "haylen/2d/particles/ModulesProvider.hpp"
 #include "haylen/2d/particles/System.hpp"
 #include "haylen/2d/particles/Trail.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
@@ -13,15 +17,22 @@
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 
+namespace haylen::core {
+template <typename Provider, typename Client> class NamedRegistry;
+} // namespace haylen::core
+
 namespace haylen::particles2d {
 
 struct Effect;
 class ParticlesComponent2D;
 
-// Registers the `particles2d` asset type for the particle effects of `.particles` files, whose textures load as textures of the cache before the effect is finalized, and the `imageShape2d` asset type that image shapes of emitters load as. It registers the `particles2d` component type of 2D nodes in the nodes plugin. It follows the emitters, systems and trails that the app creates, so an app that redraws on change draws while one of them lives.
+// Registers the `particles2d` asset type for the particle effects of `.particles` files, whose textures load as textures of the cache and whose modules resolve before the effect is finalized, and the `imageShape2d` asset type that image shapes of emitters load as. It registers the `particles2d` component type of 2D nodes in the nodes plugin, and provides the registry `haylen.particles2d.Modules` of the modules of particles that plugins add by name. It follows the emitters, systems and trails that the app creates, so an app that redraws on change draws while one of them lives.
 class Particles2DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.particles2d.Particles2D";
+
+    Particles2DPlugin();
+    ~Particles2DPlugin() override;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -37,6 +48,9 @@ class Particles2DPlugin final : public core::Plugin {
     // Plays an effect made in code, or the particles of one emitter, in a `particles2d` component, which saving leaves out. Both throw `std::invalid_argument` for a component of another type or no effect.
     void setEffect(const nodes::Component& component, std::shared_ptr<const Effect> effect) const;
     void setEmitter(const nodes::Component& component, const EmitterConfig& config) const;
+
+    // Finds the module of a plugin that `haylen.particles2d.Modules` holds under the name, for the `modules` of an emitter. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a name that no module holds.
+    [[nodiscard]] EmitterConfig::Module findModule(std::string_view name) const;
 
     // The system that plays the effect of a `particles2d` component, or the emitter that plays its particles, of which one is set while it plays. Throws `std::invalid_argument` for a component of another type.
     [[nodiscard]] std::shared_ptr<System> getSystem(const nodes::Component& component) const;
@@ -57,7 +71,9 @@ class Particles2DPlugin final : public core::Plugin {
     core::LiveObjects<System> systems;
     core::LiveObjects<Trail> trails;
     std::shared_ptr<const ParticlesComponent2D> particles;
+    std::unique_ptr<core::NamedRegistry<ModulesProvider, ModuleClient>> modules;
     HaylenObject nodesObject{};
+    HaylenObject lifetimesObject{};
 };
 
 } // namespace haylen::particles2d

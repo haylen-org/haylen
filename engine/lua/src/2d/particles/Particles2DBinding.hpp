@@ -56,8 +56,8 @@ class Particles2DBinding final {
         const OpenTable* outer = nullptr;
     };
 
-    static constexpr std::array<std::string_view, 71> kConfigFields{
-        "texture", "frames", "frameGrid", "frameMode", "frameRate", "rate", "rateOverDistance", "bursts", "delay", "cycle", "duration", "prewarm", "maxParticles", "lifetime", "speed", "speedCurve", "direction", "directionMode", "spread", "inheritVelocity", "gravity", "radialAcceleration", "tangentialAcceleration", "damping", "turbulence", "attractors", "collision", "bounds", "boundsMode", "startSize", "endSize", "endSizeScale", "sizeCurve", "aspect", "stretch", "rotation", "rotationStep", "tilt", "alignToVelocity", "spin", "spinCurve", "colors", "colorTimes", "colorBlend", "tints", "tintMode", "shape", "shapeSize", "shapeAngle", "shapeArc", "shapePoints", "shapeThickness", "shapeImage", "colorFromImage", "localSpace", "pixelSnap", "particleOrder", "subEmitters", "trail", "light", "particleLights", "layer", "depth", "sortOffset", "visibility", "blend", "material", "emission", "unshaded", "lightMask", "distortion",
+    static constexpr std::array<std::string_view, 72> kConfigFields{
+        "texture", "frames", "frameGrid", "frameMode", "frameRate", "rate", "rateOverDistance", "bursts", "delay", "cycle", "duration", "prewarm", "maxParticles", "lifetime", "speed", "speedCurve", "direction", "directionMode", "spread", "inheritVelocity", "gravity", "radialAcceleration", "tangentialAcceleration", "damping", "turbulence", "attractors", "collision", "bounds", "boundsMode", "startSize", "endSize", "endSizeScale", "sizeCurve", "aspect", "stretch", "rotation", "rotationStep", "tilt", "alignToVelocity", "spin", "spinCurve", "colors", "colorTimes", "colorBlend", "tints", "tintMode", "shape", "shapeSize", "shapeAngle", "shapeArc", "shapePoints", "shapeThickness", "shapeImage", "colorFromImage", "localSpace", "pixelSnap", "particleOrder", "subEmitters", "modules", "trail", "light", "particleLights", "layer", "depth", "sortOffset", "visibility", "blend", "material", "emission", "unshaded", "lightMask", "distortion",
     };
     static constexpr std::array<std::string_view, 1> kSeedFields{"seed"};
     static constexpr std::array<std::string_view, 5> kBurstFields{"time", "count", "cycles", "interval", "probability"};
@@ -82,6 +82,9 @@ class Particles2DBinding final {
     static void readAttractors(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::Attractor>& attractors);
     static void readCollision(lua_State* L, haylen::particles2d::EmitterConfig::Collision& collision);
     static void readSubEmitters(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::SubEmitter>& subEmitters, const OpenTable& open);
+
+    // Reads the names of the modules of plugins and finds each one in the registry of the engine.
+    static void readModules(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::Module>& modules);
     [[nodiscard]] static bool isOpen(lua_State* L, int index, const OpenTable& open);
     static void readLight(lua_State* L, haylen::particles2d::EmitterConfig& config);
     static void readParticleLights(lua_State* L, haylen::particles2d::EmitterConfig& config);

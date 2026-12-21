@@ -5,6 +5,8 @@
 
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"
+#include "haylen/2d/particles/ModuleProvider.hpp"
+#include "haylen/2d/particles/ModulesClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -60,6 +62,36 @@ TEST(Particles2DTest, CreatesAndConfiguresEmittersFromLua) {
     EXPECT_NE(fixture.lua("particles2d.newEmitter({texture = graphics.whiteTexture(), shape = 'fan'})").find("unknown value 'fan'"), std::string::npos);
     EXPECT_NE(fixture.lua("particles2d.newEmitter({})").find("needs a texture"), std::string::npos);
     EXPECT_NE(fixture.lua("fire:configure({lifetime = 0})").find("positive lifetime"), std::string::npos);
+}
+
+// A module of particles that a plugin adds in C++ changes the emitters whose options name it in a script.
+TEST(Particles2DTest, NamesTheModulesOfPluginsInTheOptionsOfAnEmitter) {
+    class Counter final : public haylen::particles2d::ModuleProvider {
+      public:
+        void update(const haylen::particles2d::ModuleClient::Step& step) override {
+            particles += step.count;
+        }
+
+        unsigned particles = 0;
+    };
+
+    // The engine keeps the entry until it stops, so the module outlives the fixture.
+    Counter counter;
+    test::LuaFixture fixture;
+    (void)fixture.engine().getClient<haylen::particles2d::ModulesClient>().add("test.counter", counter.getClient(), 0);
+
+    // clang-format off
+    fixture.runLua(R"(
+        particles2d = require('haylen.particles2d')
+        graphics = require('haylen.graphics')
+        counted = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, bursts = {{time = 0, count = 5}}, lifetime = 1, modules = {'test.counter'}})
+        counted:update(0.1)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(counter.particles, 5U);
+    EXPECT_EQ(fixture.lua("local names = counted.config.modules return #names .. ' ' .. names[1]"), "1 test.counter");
+    EXPECT_NE(fixture.lua("particles2d.newEmitter({texture = graphics.whiteTexture(), modules = {'test.lost'}})").find("No particle module is named \"test.lost\""), std::string::npos);
 }
 
 TEST(Particles2DTest, ReadsAndReturnsEveryOption) {

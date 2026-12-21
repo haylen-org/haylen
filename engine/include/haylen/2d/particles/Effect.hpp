@@ -22,7 +22,7 @@
 
 namespace haylen::particles2d {
 
-// A particle effect file holds the options of `particles2d.newEmitter` as JSON, with the files it names relative to the effect file, or a composite of several emitters under `emitters`, each its own options or another effect file. Colors use `#AARRGGBB` and ranges take a number or `[min, max]`.
+// A particle effect file holds the options of `particles2d.newEmitter` as JSON, with the files it names relative to the effect file, or a composite of several emitters under `emitters`, each its own options or another effect file. Colors use `#AARRGGBB` and ranges take a number or `[min, max]`. The `modules` of an emitter name the modules of plugins, which `resolveModules` finds once the file is read.
 struct Effect {
     // The files an emitter of the effect names, which the loader turns into textures, in the shape of its sub-emitters.
     struct Files {
@@ -46,6 +46,9 @@ struct Effect {
     // Reads a file of the package by its path, for the effect files and images that a file names.
     using Reader = std::function<std::vector<std::uint8_t>(const std::string& path)>;
 
+    // Finds the module of a plugin by its name, which throws for a name that no module holds.
+    using ModuleFinder = std::function<EmitterConfig::Module(std::string_view name)>;
+
     // Hands out the texture of a path with the options the file gives it.
     using TextureMaker = std::function<graphics::Texture(const std::string& path, const core::Json& options)>;
 
@@ -68,6 +71,9 @@ struct Effect {
 
     // Gives every emitter of the effect and of its sub-emitters the textures of the files they name.
     void applyTextures(const TextureMaker& make);
+
+    // Gives every emitter of the effect and of its sub-emitters the modules that their names find.
+    void resolveModules(const ModuleFinder& find);
 
     // Lists the images of the effect once each with their options, which the loader loads as textures.
     [[nodiscard]] std::vector<TextureFile> getTextureFiles() const;
@@ -115,6 +121,7 @@ struct Effect {
         return items;
     }
 
+    static void resolveModules(EmitterConfig& config, const ModuleFinder& find);
     static void applyTextures(EmitterConfig& config, const Files& files, const TextureMaker& make);
     static void collectTextures(const Files& files, std::vector<TextureFile>& found);
 };

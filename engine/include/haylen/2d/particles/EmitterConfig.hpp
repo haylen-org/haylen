@@ -5,13 +5,16 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/lighting/Light.hpp"
+#include "haylen/2d/particles/ModuleClient.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
@@ -212,6 +215,13 @@ struct EmitterConfig {
         graphics::Texture texture{};
     };
 
+    // A module of a plugin that the emitter runs in every update, which `Particles2DPlugin::findModule` gives by its name, with the lifetime that ends when the module leaves the registry `haylen.particles2d.Modules`. A `.particles` file names its modules, which the loader of the effect resolves.
+    struct Module {
+        std::string name;
+        ModuleClient client{};
+        core::Lifetime lifetime{};
+    };
+
     graphics::Texture texture;
     std::vector<math::Rect2D> frames{};
     FrameGrid frameGrid{};
@@ -278,6 +288,7 @@ struct EmitterConfig {
     float pixelSnap = 0.0F;
     ParticleOrder particleOrder = ParticleOrder::OldestFirst;
     std::vector<SubEmitter> subEmitters{};
+    std::vector<Module> modules{};
     ParticleTrail trail{};
     std::optional<Light> light{};
     std::optional<ParticleLights> particleLights{};

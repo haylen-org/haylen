@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -20,6 +21,7 @@
 #include "haylen/math/Noise2D.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::core {
 class JobSystem;
@@ -35,7 +37,7 @@ class World2D;
 
 namespace haylen::particles2d {
 
-// Simulates particles on the frame thread and draws them in one batch. Particles live in parallel arrays, so large emitters update in parallel chunks when given the job system, and the features a configuration leaves out cost nothing. The emitters of the sub-emitters update and draw with their parent.
+// Simulates particles on the frame thread and draws them in one batch. Particles live in parallel arrays, so large emitters update in parallel chunks when given the job system, and the features a configuration leaves out cost nothing. The modules of plugins that the configuration names change the particles after they moved, through views of those arrays that the emitter makes once for each configuration. The emitters of the sub-emitters update and draw with their parent.
 class Emitter final {
   public:
     // A live particle as it moves and draws now: its place in the world, its velocity, its age and lifetime, and the sprite it draws as.
@@ -166,6 +168,7 @@ class Emitter final {
     static void validateMotion(const EmitterConfig& settings);
     static void validateLook(const EmitterConfig& settings);
     static void validateShape(const EmitterConfig& settings);
+    static void validateModules(const EmitterConfig& settings);
 
     // Derives what the configuration implies: the frames, the firings of the bursts, the weights of the spawn area, the arrays of optional features and the emitters of the sub-emitters.
     void prepare();
@@ -181,6 +184,13 @@ class Emitter final {
 
     void prewarm();
     void step(float deltaSeconds, core::JobSystem* jobs);
+
+    // Makes the views of the arrays that the modules change, over the memory that the arrays keep for `maxParticles`, so an update makes none.
+    void prepareModuleViews();
+
+    // Runs the modules of the configuration in order over the live particles. Throws `std::logic_error` for a module that left its registry.
+    void runModules(float deltaSeconds);
+
     void emit(float deltaSeconds);
     void simulate(float deltaSeconds, std::size_t begin, std::size_t end) noexcept;
     void collide(std::size_t index, math::Vec2 contact, math::Vec2 normal) noexcept;
@@ -230,6 +240,9 @@ class Emitter final {
     mutable std::vector<math::Vec2> trailLine;
     mutable std::vector<float> trailPlaces;
     mutable Ribbon ribbon;
+
+    // The views of the positions, the velocities, the ages and the lifetimes, which the modules receive, empty without modules.
+    std::array<varn::dataview::DataView, 4> moduleViews{};
 
     // The positions before the step, which world collision casts rays from, and then the positions where the particles of the step were born.
     std::vector<math::Vec2> previousPositions;

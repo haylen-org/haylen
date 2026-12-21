@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -53,6 +54,19 @@ void Emitter::validate(const EmitterConfig& settings) {
     validateMotion(settings);
     validateLook(settings);
     validateShape(settings);
+    validateModules(settings);
+}
+
+void Emitter::validateModules(const EmitterConfig& settings) {
+    for (const EmitterConfig::Module& module : settings.modules) {
+        if (!module.client.isPresent()) {
+            throw std::invalid_argument(std::format("A particle emitter names the module \"{}\", which no plugin added.", module.name));
+        }
+
+        if (module.lifetime.isEnded()) {
+            throw std::invalid_argument(std::format("A particle emitter names the module \"{}\", which left its registry.", module.name));
+        }
+    }
 }
 
 void Emitter::validateBursts(const EmitterConfig& settings) {
@@ -270,6 +284,44 @@ void Emitter::prepare() {
     }
 
     particles.trails.reserve(capacity * config.trail.length);
+    prepareModuleViews();
+}
+
+// The arrays reserve their memory for `maxParticles` above and never grow past it, so the views stay over their memory until the next configuration.
+void Emitter::prepareModuleViews() {
+    if (config.modules.empty()) {
+        moduleViews = {};
+        return;
+    }
+
+    const std::size_t capacity = config.maxParticles;
+    moduleViews[0] = varn::dataview::DataView::wrap(particles.positions.data(), capacity * sizeof(math::Vec2), {});
+    moduleViews[1] = varn::dataview::DataView::wrap(particles.velocities.data(), capacity * sizeof(math::Vec2), {});
+    moduleViews[2] = varn::dataview::DataView::wrap(particles.ages.data(), capacity * sizeof(float), {});
+    moduleViews[3] = varn::dataview::DataView::wrap(particles.lifetimes.data(), capacity * sizeof(float), {});
+}
+
+void Emitter::runModules(float deltaSeconds) {
+    if (config.modules.empty()) {
+        return;
+    }
+
+    const ModuleClient::Step moduleStep{
+        .deltaSeconds = deltaSeconds,
+        .count = static_cast<std::uint32_t>(getCount()),
+        .center = getCenter(),
+        .positions = moduleViews[0].handle(),
+        .velocities = moduleViews[1].handle(),
+        .ages = moduleViews[2].handle(),
+        .lifetimes = moduleViews[3].handle(),
+    };
+    for (const EmitterConfig::Module& module : config.modules) {
+        if (module.lifetime.isEnded()) {
+            throw std::logic_error(std::format("The particle module \"{}\" left its registry while an emitter still named it. Remove a module once the emitters that name it ended.", module.name));
+        }
+
+        module.client.update(moduleStep);
+    }
 }
 
 // Polygons spawn inside their triangles and polylines along their segments, each picked by its share of the area or the length.
@@ -653,6 +705,7 @@ void Emitter::step(float deltaSeconds, core::JobSystem* jobs) {
         collideWithWorld(0);
     }
 
+    runModules(deltaSeconds);
     runTriggers(deltaSeconds);
     removeExpired();
 

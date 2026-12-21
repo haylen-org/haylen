@@ -261,6 +261,50 @@ local rain = particles2d.newEmitter({
 })
 ```
 
+## Modules of plugins
+
+A module changes the particles of an emitter in a way that its options cannot express, such as a wind that follows the weather of a game, a vortex or a swarm. A plugin adds it in C++ under a name through the service `haylen.particles2d.Modules` of the [plugin contract](../tools/contract.md), and an emitter runs the modules that its `modules` option or its effect file names, in that order, in every update.
+
+A module receives the arrays of the particles of the emitter as data views, so it reads and writes every particle in one call and the emitter allocates nothing for it. It runs after the particles moved and before the expired ones leave, so a module that sets the age of a particle to its lifetime ends it and fires its sub-emitters of death. A script names modules and never runs one, since a call across the Lua boundary for every update of every emitter would cost more than the particles themselves.
+
+```cpp
+#include <span>
+
+#include "haylen/2d/particles/ModuleProvider.hpp"
+#include "haylen/core/Engine.hpp"
+#include "varn/dataview/DataView.h"
+
+namespace weather {
+
+class Wind final : public haylen::particles2d::ModuleProvider {
+  public:
+    void update(const haylen::particles2d::ModuleClient::Step& step) override {
+        const varn::dataview::DataView velocities = varn::dataview::DataView::share(step.velocities);
+        const std::span<haylen::math::Vec2> velocity(reinterpret_cast<haylen::math::Vec2*>(velocities.data()), step.count);
+        for (haylen::math::Vec2& value : velocity) {
+            value.x += strength * step.deltaSeconds;
+        }
+    }
+
+    float strength = 80.0F;
+};
+
+} // namespace weather
+```
+
+The plugin adds the module with the owner of its lifetime, so the module leaves when the plugin stops, and an emitter that still names it fails at its next update with a sentence that names the module.
+
+```cpp
+const HaylenHandle wind = engine.getClient<haylen::particles2d::ModulesClient>().add("weather.wind", windModule.getClient(), owner);
+```
+
+```lua
+local graphics = require('haylen.graphics')
+local particles2d = require('haylen.particles2d')
+
+local leaves = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 30, lifetime = 3, speed = 20, modules = {'weather.wind'}})
+```
+
 ## Trails
 
 A trail is a ribbon behind a moving point. There are two kinds:
@@ -350,9 +394,10 @@ Every update runs these steps:
 2. The emitter measures its own velocity from its move since the last update. The options `inheritVelocity` and `rateOverDistance` use it.
 3. The particles move: gravity, radial and tangential acceleration, turbulence, which samples `math::Noise2D` at the position of each particle, attractors, damping, the speed and spin curves, and the floor, bounds and walls. When Lua updates the emitter, they move in chunks of 4096 on the job system. A chunk touches only its own particles, so the result is the same as on one thread.
 4. World collision casts the move of every particle through the physics world in one `physics2d::RayBatch2D`, also on the job system.
-5. The sub-emitters of hits and of living particles fire. A living particle fires at moments spread over the update, each where the particle was then, and what it spawns moves for the rest of the update. Then the expired particles fire the sub-emitters of death and leave the arrays, which close their gaps in place and keep the order the particles draw in.
-6. New particles spawn. Bursts spawn at the position of the emitter. The particles of the rate and of the distance spread along the path the emitter moved and over the time of the update. Each particle is born at its own moment inside the update, then moves, collides and ages for the part of the update it lived. So a long frame, a slow device or a fast emitter leaves an even stream, not a clump at the emitter and a gap behind it. World collision casts these first moves from where the particles were born. Each new particle fires the sub-emitters of births where it was born.
-7. The trails record the positions of the particles at fixed moments.
+5. The [modules of plugins](#modules-of-plugins) that the emitter names change the particles, in the order the emitter names them.
+6. The sub-emitters of hits and of living particles fire. A living particle fires at moments spread over the update, each where the particle was then, and what it spawns moves for the rest of the update. Then the expired particles fire the sub-emitters of death and leave the arrays, which close their gaps in place and keep the order the particles draw in.
+7. New particles spawn. Bursts spawn at the position of the emitter. The particles of the rate and of the distance spread along the path the emitter moved and over the time of the update. Each particle is born at its own moment inside the update, then moves, collides and ages for the part of the update it lived. So a long frame, a slow device or a fast emitter leaves an even stream, not a clump at the emitter and a gap behind it. World collision casts these first moves from where the particles were born. Each new particle fires the sub-emitters of births where it was born.
+8. The trails record the positions of the particles at fixed moments.
 
 ## How drawing works
 
@@ -433,6 +478,7 @@ The classes live in `haylen/2d/particles/`, in the namespace `haylen::particles2
 - `EmitterConfig` (`EmitterConfig.hpp`) holds the options, which a Lua table or an effect file fills with the same keys. Every enum of it has one table of names, such as `EmitterConfig::kShapeNames`, which the file parser and the Lua binding read with `EmitterConfig::fromName` and `EmitterConfig::nameOf`.
 - `Effect` (`Effect.hpp`) parses a `.particles` file. Its `Effect::parse(document, path, read)` reads the keys in one pass. It follows the effect files that sub-emitters and composite entries name through `read`, which the asset loader gives the package. It refuses an effect that refers to itself, and reads image shapes from their images. The particles plugin decodes the textures of every emitter of a file on the worker thread that loads it, and shares them with the texture cache on the frame thread.
 - `System` (`System.hpp`) holds the emitters of an effect, one for each entry of a composite file, or one for an effect of a single emitter.
+- `ModulesClient` (`ModulesClient.hpp`) is the registry of the [modules of plugins](#modules-of-plugins), and `ModuleProvider` (`ModuleProvider.hpp`) is the base of a module. The particles plugin finds a module by name with `Particles2DPlugin::findModule`, which fills an item of `EmitterConfig::modules`.
 - `Trail` (`Trail.hpp`) is the ribbon behind one moving point, and `Ribbon` draws the trails of particles as strokes of the renderer.
 
 ```cpp

@@ -110,6 +110,8 @@ void Particles2DBinding::readKey(lua_State* L, std::string_view key, haylen::par
         lua::Table::readValue(L, key, order.distortion);
     } else if (key == "subEmitters") {
         readSubEmitters(L, config.subEmitters, open);
+    } else if (key == "modules") {
+        readModules(L, config.modules);
     } else if (key == "light") {
         readLight(L, config);
     } else if (key == "particleLights") {
@@ -339,6 +341,15 @@ void Particles2DBinding::readCollision(lua_State* L, haylen::particles2d::Emitte
     fields.read("result", collision.result);
     fields.read("lifeLoss", collision.lifeLoss);
     fields.read("sizeScale", collision.sizeScale);
+}
+
+void Particles2DBinding::readModules(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::Module>& modules) {
+    lua::Table::requireType(L, "modules", LUA_TTABLE);
+    const haylen::particles2d::Particles2DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>();
+    modules.clear();
+    for (const std::string& name : lua::Stack::read<std::vector<std::string>>(L, -1)) {
+        modules.push_back(plugin.findModule(name));
+    }
 }
 
 // Each sub-emitter takes a `ParticleEffect` or an options table as its effect, with overrides on top of an effect.
@@ -629,6 +640,14 @@ void Particles2DBinding::pushLook(lua_State* L, const haylen::particles2d::Emitt
     }
 
     lua_setfield(L, -2, "subEmitters");
+
+    lua_createtable(L, static_cast<int>(config.modules.size()), 0);
+    for (std::size_t index = 0; index < config.modules.size(); ++index) {
+        lua::Stack::push(L, config.modules[index].name);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, "modules");
 
     const haylen::particles2d::EmitterConfig::ParticleTrail& trail = config.trail;
     lua_createtable(L, 0, 6);

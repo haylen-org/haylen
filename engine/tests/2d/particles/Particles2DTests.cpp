@@ -6,6 +6,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -17,26 +18,67 @@
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"
+#include "haylen/2d/particles/ModuleProvider.hpp"
+#include "haylen/2d/particles/ModulesClient.hpp"
+#include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/2d/particles/Ribbon.hpp"
 #include "haylen/2d/particles/System.hpp"
 #include "haylen/2d/particles/Trail.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestFiles.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::particles2d {
 
 class Particles2DTest : public ::testing::Test {
   protected:
+    // A module of a plugin that blows every particle to the right and ends the oldest one, through the views of the arrays of its emitter.
+    class Wind final : public ModuleProvider {
+      public:
+        void update(const ModuleClient::Step& step) override {
+            ++updates;
+            const varn::dataview::DataView velocities = varn::dataview::DataView::share(step.velocities);
+            const varn::dataview::DataView ages = varn::dataview::DataView::share(step.ages);
+            const varn::dataview::DataView lifetimes = varn::dataview::DataView::share(step.lifetimes);
+            const std::span<math::Vec2> velocity(reinterpret_cast<math::Vec2*>(velocities.data()), step.count);
+            const std::span<float> age(reinterpret_cast<float*>(ages.data()), step.count);
+            const std::span<const float> lifetime(reinterpret_cast<const float*>(lifetimes.data()), step.count);
+            for (math::Vec2& value : velocity) {
+                value.x = 50.0F;
+            }
+
+            if (step.count > 0) {
+                age[0] = lifetime[0];
+            }
+        }
+
+        int updates = 0;
+    };
+
+    // The result of a call of the contract, which is `HAYLEN_RESULT_OK` for a call that did not fail.
+    [[nodiscard]] static HaylenResult resultOf(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const core::ContractError& error) {
+            return error.getResult();
+        }
+
+        return HAYLEN_RESULT_OK;
+    }
+
     [[nodiscard]] graphics::Texture texture(int width = 4, int height = 4) {
         return fixture.engine().getGraphics().createTexture(graphics::Image(width, height, math::Color::white()));
     }
@@ -714,6 +756,67 @@ TEST_F(Particles2DTest, DelaysAndRicherBurstsTimeTheEmission) {
     EXPECT_THROW(Emitter({.texture = texture(), .bursts = {{.time = 0.5F, .count = {1, 1}, .cycles = 3, .interval = 0.3F}}, .cycle = EmitterConfig::Cycle::Once, .duration = 1.0F}), std::invalid_argument);
     EXPECT_THROW(Emitter({.texture = texture(), .bursts = {{.count = {3, 1}}}}), std::invalid_argument);
     EXPECT_THROW(Emitter({.texture = texture(), .delay = -1.0F}), std::invalid_argument);
+}
+
+// A module that a plugin adds to `haylen.particles2d.Modules` changes the particles of the emitters that name it after they moved, without allocating, and an emitter that names a module that left fails with its name.
+TEST_F(Particles2DTest, RunsTheModulesOfPluginsThatTheEmittersName) {
+    const ModulesClient modules = fixture.engine().getClient<ModulesClient>();
+    const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
+    const Particles2DPlugin& plugin = fixture.engine().getService<Particles2DPlugin>();
+    Wind wind;
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    const HaylenHandle added = modules.add("test.wind", wind.getClient(), owner);
+    EXPECT_EQ(modules.find("test.wind").getObject().self, wind.getClient().getObject().self);
+
+    EXPECT_EQ(resultOf([&] { (void)modules.add("test.wind", wind.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { (void)modules.add("wind", wind.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { (void)modules.find("test.calm"); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { (void)plugin.findModule("test.calm"); }), HAYLEN_RESULT_NOT_FOUND);
+
+    Emitter emitter({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.0F, .count = {4, 4}}}, .maxParticles = 8, .lifetime = {1.0F, 1.0F}, .speed = {0.0F, 0.0F}, .modules = {plugin.findModule("test.wind")}}, 3);
+    emitter.update(0.1F);
+    EXPECT_EQ(emitter.getCount(), 4U);
+    {
+        const test::AllocationTracker tracker;
+        emitter.update(0.1F);
+        EXPECT_EQ(tracker.getAllocations(), 0U);
+    }
+
+    EXPECT_EQ(wind.updates, 2);
+    EXPECT_EQ(emitter.getCount(), 3U);
+    EXPECT_FLOAT_EQ(emitter.getParticle(0).velocity.x, 50.0F);
+
+    modules.remove(added);
+    EXPECT_EQ(resultOf([&] { modules.remove(added); }), HAYLEN_RESULT_STALE);
+    EXPECT_THROW(emitter.update(0.1F), std::logic_error);
+    EXPECT_THROW(Emitter({.texture = texture(), .modules = {{.name = "test.wind"}}}), std::invalid_argument);
+
+    // The end of the owner takes the module out of the registry as `remove` does.
+    (void)modules.add("test.wind", wind.getClient(), owner);
+    lifetimes.end(owner);
+    EXPECT_EQ(resultOf([&] { (void)modules.find("test.wind"); }), HAYLEN_RESULT_NOT_FOUND);
+}
+
+// The `modules` of an effect file name the modules of plugins, which the effect finds as it loads.
+TEST_F(Particles2DTest, EffectFilesNameTheModulesOfPlugins) {
+    // The module outlives the engine, which keeps the entry of the owner 0 until it stops.
+    Wind wind;
+    const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFFFFFFFFU);
+    test::EngineFixture loaded({
+        {"content/effects/windy.particles", R"({"texture": "spark.png", "modules": ["test.wind"], "subEmitters": [{"effect": "calm.particles", "trigger": "death"}]})"},
+        {"content/effects/calm.particles", R"({"texture": "spark.png", "modules": ["test.wind"]})"},
+        {"content/effects/lost.particles", R"({"texture": "spark.png", "modules": ["test.lost"]})"},
+        {"content/effects/spark.png", std::string(png.begin(), png.end())},
+    });
+    (void)loaded.engine().getClient<ModulesClient>().add("test.wind", wind.getClient(), 0);
+
+    assets::Manager& assets = loaded.engine().getAssets();
+    const auto effect = assets.load<std::shared_ptr<Effect>>("particles2d", "effects/windy.particles");
+    ASSERT_EQ(effect->config.modules.size(), 1U);
+    EXPECT_EQ(effect->config.modules.front().name, "test.wind");
+    EXPECT_TRUE(effect->config.modules.front().client.isPresent());
+    EXPECT_TRUE(effect->config.subEmitters.front().config->modules.front().client.isPresent());
+    EXPECT_THROW((void)assets.load<std::shared_ptr<Effect>>("particles2d", "effects/lost.particles"), std::exception);
 }
 
 TEST_F(Particles2DTest, SubEmittersSpawnOnEveryTrigger) {

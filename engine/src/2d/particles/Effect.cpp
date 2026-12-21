@@ -117,8 +117,8 @@ math::EasingCurve Effect::readCurve(const core::JsonReader& value) {
 }
 
 bool Effect::isEmitterKey(std::string_view key) noexcept {
-    static constexpr std::array<std::string_view, 72> kKeys{
-        "texture", "filter", "wrap", "frames", "frameGrid", "frameMode", "frameRate", "rate", "rateOverDistance", "bursts", "delay", "cycle", "duration", "prewarm", "maxParticles", "lifetime", "speed", "speedCurve", "direction", "directionMode", "spread", "inheritVelocity", "gravity", "radialAcceleration", "tangentialAcceleration", "damping", "turbulence", "attractors", "collision", "bounds", "boundsMode", "startSize", "endSize", "endSizeScale", "sizeCurve", "aspect", "stretch", "rotation", "rotationStep", "tilt", "alignToVelocity", "spin", "spinCurve", "colors", "colorTimes", "colorBlend", "tints", "tintMode", "shape", "shapeSize", "shapeAngle", "shapeArc", "shapePoints", "shapeThickness", "shapeImage", "colorFromImage", "localSpace", "pixelSnap", "particleOrder", "subEmitters", "trail", "light", "particleLights", "layer", "depth", "sortOffset", "visibility", "blend", "emission", "unshaded", "lightMask", "distortion",
+    static constexpr std::array<std::string_view, 73> kKeys{
+        "texture", "filter", "wrap", "frames", "frameGrid", "frameMode", "frameRate", "rate", "rateOverDistance", "bursts", "delay", "cycle", "duration", "prewarm", "maxParticles", "lifetime", "speed", "speedCurve", "direction", "directionMode", "spread", "inheritVelocity", "gravity", "radialAcceleration", "tangentialAcceleration", "damping", "turbulence", "attractors", "collision", "bounds", "boundsMode", "startSize", "endSize", "endSizeScale", "sizeCurve", "aspect", "stretch", "rotation", "rotationStep", "tilt", "alignToVelocity", "spin", "spinCurve", "colors", "colorTimes", "colorBlend", "tints", "tintMode", "shape", "shapeSize", "shapeAngle", "shapeArc", "shapePoints", "shapeThickness", "shapeImage", "colorFromImage", "localSpace", "pixelSnap", "particleOrder", "subEmitters", "modules", "trail", "light", "particleLights", "layer", "depth", "sortOffset", "visibility", "blend", "emission", "unshaded", "lightMask", "distortion",
     };
     return std::find(kKeys.begin(), kKeys.end(), key) != kKeys.end();
 }
@@ -262,6 +262,8 @@ void Effect::readKey(const std::string& key, const core::JsonReader& value, std:
         files.textureOptions["filter"] = core::EnumNames<graphics::Texture::Filter>::name(value.readName<graphics::Texture::Filter>());
     } else if (key == "wrap") {
         files.textureOptions["wrap"] = core::EnumNames<graphics::Texture::Wrap>::name(value.readName<graphics::Texture::Wrap>());
+    } else if (key == "modules") {
+        config.modules = readList<EmitterConfig::Module>(value, [](const core::JsonReader& item) { return EmitterConfig::Module{.name = item.readText()}; });
     } else if (key == "subEmitters") {
         value.requireList();
         config.subEmitters.clear();
@@ -572,6 +574,26 @@ void Effect::applyTextures(EmitterConfig& config, const Files& files, const Text
 
     for (std::size_t index = 0; index < files.subEmitters.size(); ++index) {
         applyTextures(*config.subEmitters[index].config, files.subEmitters[index], make);
+    }
+}
+
+void Effect::resolveModules(EmitterConfig& config, const ModuleFinder& find) {
+    for (EmitterConfig::Module& module : config.modules) {
+        module = find(module.name);
+    }
+
+    for (EmitterConfig::SubEmitter& sub : config.subEmitters) {
+        resolveModules(*sub.config, find);
+    }
+}
+
+void Effect::resolveModules(const ModuleFinder& find) {
+    if (!isComposite()) {
+        resolveModules(config, find);
+    }
+
+    for (Part& part : parts) {
+        resolveModules(part.config, find);
     }
 }
 

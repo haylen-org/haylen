@@ -9,10 +9,13 @@
 #include "ParticlesComponent2D.hpp"
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"
+#include "haylen/2d/particles/ModulesClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonNumber.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/NamedRegistry.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -23,10 +26,16 @@
 
 namespace haylen::particles2d {
 
+Particles2DPlugin::Particles2DPlugin() : modules(std::make_unique<core::NamedRegistry<ModulesProvider, ModuleClient>>("particle module", "weather.wind", ModulesClient::kName)) {}
+
+Particles2DPlugin::~Particles2DPlugin() = default;
+
 void Particles2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.particles2d");
     definition.setName("2D particles");
     definition.provide(*this);
+    definition.provide(ModulesClient::kName, modules->getObject());
+    definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Particles2DPlugin::requestFrames>(core::Stages::kPlatform);
 }
@@ -64,6 +73,7 @@ ImageShape::Options Particles2DPlugin::shapeOptionsFromJson(const core::Json& op
 }
 
 void Particles2DPlugin::start(core::Engine& engine) {
+    modules->start(core::LifetimesClient(lifetimesObject));
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<Effect>, std::shared_ptr<Effect>, Effect>({
         .name = "particles2d",
@@ -77,7 +87,8 @@ void Particles2DPlugin::start(core::Engine& engine) {
                 return package.readAsset(path);
             }));
         },
-        .finalize = [&manager = engine.getAssets()](std::shared_ptr<Effect> effect, const assets::Manager::Request& request) {
+        .finalize = [this, &manager = engine.getAssets()](std::shared_ptr<Effect> effect, const assets::Manager::Request& request) {
+            effect->resolveModules([this](std::string_view name) { return findModule(name); });
             effect->applyTextures([&](const std::string& path, const core::Json& fileOptions) {
                 return manager.load<graphics::Texture>("texture", path, textureOptions(fileOptions, request.options));
             });
@@ -117,6 +128,12 @@ void Particles2DPlugin::stop(core::Engine&) {
     emitters.clear();
     systems.clear();
     trails.clear();
+    modules->stop();
+}
+
+EmitterConfig::Module Particles2DPlugin::findModule(std::string_view name) const {
+    const auto entry = modules->resolve(name);
+    return {.name = std::string(name), .client = entry.client, .lifetime = entry.lifetime};
 }
 
 void Particles2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
