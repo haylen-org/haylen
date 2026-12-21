@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-#include "debug/ConnectionHandles.hpp"
+#include "core/ConnectionHandles.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/debug/DrawerClient.hpp"
 #include "haylen/debug/DrawingsProvider.hpp"
@@ -37,7 +37,7 @@ class DrawingsService final : public DrawingsProvider {
   private:
     DebugPlugin& plugin;
     core::Engine* engine = nullptr;
-    ConnectionHandles handles;
+    core::ConnectionHandles handles;
 };
 
 } // namespace haylen::debug

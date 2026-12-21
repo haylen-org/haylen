@@ -1,6 +1,6 @@
 #pragma once
 
-#include "debug/ConnectionHandles.hpp"
+#include "core/ConnectionHandles.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/debug/DebugWindowClient.hpp"
 #include "haylen/debug/DebugWindowsProvider.hpp"
@@ -29,7 +29,7 @@ class DebugWindowsService final : public DebugWindowsProvider {
   private:
     DebugPlugin& plugin;
     core::Engine* engine = nullptr;
-    ConnectionHandles handles;
+    core::ConnectionHandles handles;
 };
 
 } // namespace haylen::debug

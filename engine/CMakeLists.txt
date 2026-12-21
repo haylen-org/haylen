@@ -555,6 +555,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/Application.cpp
   src/core/ByteReader.cpp
   src/core/ByteWriter.cpp
+  src/core/ConnectionHandles.cpp
   src/core/ConnectionScope.cpp
   src/core/ContractChain.cpp
   src/core/EasingRegistry.cpp
@@ -621,7 +622,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/Utf8.cpp
   src/core/Variant.cpp
   src/core/VariantJson.cpp
-  src/debug/ConnectionHandles.cpp
   src/debug/Console.cpp
   src/debug/ConsoleCommandsService.cpp
   src/debug/ConsoleService.cpp

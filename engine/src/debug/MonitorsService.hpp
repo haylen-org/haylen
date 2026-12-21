@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-#include "debug/ConnectionHandles.hpp"
+#include "core/ConnectionHandles.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/debug/MonitorClient.hpp"
 #include "haylen/debug/MonitorsProvider.hpp"
@@ -31,7 +31,7 @@ class MonitorsService final : public MonitorsProvider {
   private:
     DebugPlugin& plugin;
     core::Engine* engine = nullptr;
-    ConnectionHandles handles;
+    core::ConnectionHandles handles;
 };
 
 } // namespace haylen::debug

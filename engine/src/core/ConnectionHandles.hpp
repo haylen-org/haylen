@@ -6,9 +6,9 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 
-namespace haylen::debug {
+namespace haylen::core {
 
-// The handles that the registries of the debug tools answer for the entries they add, each one the connection of an entry of the debug plugin, so a handle fails once its entry was removed or its owner ended.
+// The handles that the registries of the contract answer for the entries they add, each one the connection of an entry of the C++ layer of their plugin, so a handle fails once its entry was removed or its owner ended.
 class ConnectionHandles final {
   public:
     [[nodiscard]] HaylenHandle add(core::Connection connection);
@@ -21,4 +21,4 @@ class ConnectionHandles final {
     HaylenHandle next = 1;
 };
 
-} // namespace haylen::debug
+} // namespace haylen::core

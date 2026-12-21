@@ -1,11 +1,11 @@
-#include "debug/ConnectionHandles.hpp"
+#include "core/ConnectionHandles.hpp"
 
 #include <format>
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
 
-namespace haylen::debug {
+namespace haylen::core {
 
 // The entries whose owners ended leave with every new one, so the handles never pile up.
 HaylenHandle ConnectionHandles::add(core::Connection connection) {
@@ -25,4 +25,4 @@ void ConnectionHandles::remove(HaylenHandle handle, std::string_view subject) {
     added.erase(found);
 }
 
-} // namespace haylen::debug
+} // namespace haylen::core

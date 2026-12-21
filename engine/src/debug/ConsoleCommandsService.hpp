@@ -3,7 +3,7 @@
 #include <span>
 #include <string_view>
 
-#include "debug/ConnectionHandles.hpp"
+#include "core/ConnectionHandles.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/debug/ConsoleCommandClient.hpp"
 #include "haylen/debug/ConsoleCommandsProvider.hpp"
@@ -32,7 +32,7 @@ class ConsoleCommandsService final : public ConsoleCommandsProvider {
   private:
     DebugPlugin& plugin;
     core::Engine* engine = nullptr;
-    ConnectionHandles handles;
+    core::ConnectionHandles handles;
 };
 
 } // namespace haylen::debug
