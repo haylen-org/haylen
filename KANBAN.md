@@ -18131,6 +18131,7 @@ Para cada commit funcionar sozinho, o tooling escreve o `haylen-plugins.json` ju
 - **Complexity:** 7
 - **Parent:** [KB-431 · A GUI retida tem desenho, input e foco próprios, sem o Dear ImGui](#kb-431)
 - **Dependencies:** [KB-499](#kb-499), [KB-523](#kb-523)
+- **Progress:** No `main`: os serviços `haylen.ui.Guis`, `Themes` e `Navigation` (0fb1b532d), o serviço `ui::Ui` no lugar do plugin (708e74590, 8927c4911), os registros `ComponentKinds`, `Layers` e `AccessibilityProviders` (bb10d4cbc) e os identificadores de um `core::SlotMap` (ea072a8e8). Faltam `TextInputSessions` e o tipo de asset `theme`.
 
 #### Description
 
