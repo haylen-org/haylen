@@ -20,8 +20,35 @@ ImageRules::Description ImageRules::check(const Device::ImageDesc& desc, const D
     return {.type = desc.type, .width = desc.width, .height = desc.height, .layers = desc.layers, .mipLevels = desc.mipLevels, .sampleCount = desc.sampleCount, .format = desc.format, .kind = desc.kind, .transient = desc.transient};
 }
 
+ImageRules::Description ImageRules::checkExternal(const Device::ExternalImage& desc, const Device::Capabilities& capabilities) {
+    const bool framebuffer = desc.kind == Device::ExternalImage::Kind::Framebuffer;
+    if (!capabilities.externalImages || (framebuffer && !capabilities.externalFramebuffers) || desc.handle == 0) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    if (desc.width < 1 || desc.height < 1 || desc.width > capabilities.maxImageSize || desc.height > capabilities.maxImageSize) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    if (desc.layers < 1 || desc.layer < 0 || desc.layer >= desc.layers || !capabilities.getFormat(desc.format).render) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    const bool depth = ImageInfo::isDepth(desc.format);
+    if (framebuffer && (depth || desc.layers != 1)) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    const Device::ImageKind kind = depth ? Device::ImageKind::DepthStencil : Device::ImageKind::RenderTarget;
+    return {.width = desc.width, .height = desc.height, .format = desc.format, .kind = kind, .external = true, .framebuffer = framebuffer};
+}
+
+void ImageRules::refuseExternal() {
+    throw ContractError(ContractError::Rule::Image);
+}
+
 ImageRules::Description ImageRules::checkView(const Description& image, const Device::ViewDesc& desc, const Device::Capabilities& capabilities) {
-    if (!capabilities.imageViews || image.isView() || image.sampleCount != 1 || image.transient) {
+    if (!capabilities.imageViews || image.isView() || image.sampleCount != 1 || image.transient || image.external) {
         throw ContractError(ContractError::Rule::View);
     }
 
@@ -95,13 +122,13 @@ void ImageRules::checkDistinctWrites(std::span<const Device::ImageWrite> writes)
 
 void ImageRules::checkMipmaps(const Description& image, const Device::Capabilities& capabilities) {
     const bool generates = image.kind == Device::ImageKind::Dynamic || image.kind == Device::ImageKind::RenderTarget;
-    if (image.isView() || !generates || image.mipLevels < 2 || image.sampleCount != 1 || !capabilities.getFormat(image.format).mipmaps) {
+    if (image.isView() || image.external || !generates || image.mipLevels < 2 || image.sampleCount != 1 || !capabilities.getFormat(image.format).mipmaps) {
         throw ContractError(ContractError::Rule::Mipmaps);
     }
 }
 
 void ImageRules::checkSampled(const Description& image, const ProgramSlots::Texture& slot, const Device::Capabilities& capabilities) {
-    if (image.transient || image.type != slot.type || (image.sampleCount > 1) != slot.multisampled) {
+    if (image.transient || image.external || image.type != slot.type || (image.sampleCount > 1) != slot.multisampled) {
         throw ContractError(ContractError::Rule::Bindings);
     }
 
@@ -120,7 +147,7 @@ void ImageRules::checkSampled(const Description& image, const ProgramSlots::Text
 }
 
 void ImageRules::checkReadback(const Description& image, int width, int height) {
-    if (image.isView() || image.kind != Device::ImageKind::RenderTarget || image.sampleCount != 1 || image.transient || ImageInfo::isDepth(image.format)) {
+    if (image.isView() || image.kind != Device::ImageKind::RenderTarget || image.sampleCount != 1 || image.transient || image.external || ImageInfo::isDepth(image.format)) {
         throw ContractError(ContractError::Rule::Readback);
     }
 

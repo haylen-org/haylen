@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <format>
 #include <stdexcept>
@@ -103,6 +104,7 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     result.independentBlend = true;
     result.depthResolves = 0;
     result.memorylessAttachments = false;
+    result.externalImages = true;
     result.gpuTiming = connection.hasFeature(WGPUFeatureName_TimestampQuery);
     result.maxAnisotropy = 16;
     result.maxVertexStorageBuffers = static_cast<int>(std::min(limits.maxStorageBuffersPerShaderStage, static_cast<std::uint32_t>(kMaxStorageBuffers)));
@@ -669,10 +671,20 @@ void Device::releaseImage(ImageRecord& image) noexcept {
         retire(Retired::Kind::TextureView, source.view);
     }
 
-    retire(Retired::Kind::TextureView, image.sampled);
-    if (image.texture != nullptr) {
-        retire(Retired::Kind::Texture, image.texture);
+    if (image.sampled != nullptr) {
+        retire(Retired::Kind::TextureView, image.sampled);
     }
+
+    if (image.texture == nullptr) {
+        return;
+    }
+
+    if (image.description.external) {
+        wgpuTextureRelease(image.texture);
+        return;
+    }
+
+    retire(Retired::Kind::Texture, image.texture);
 }
 
 // A destroyed object may hand its address to the next one, so the state the pass encoder holds is sent again. The commands that recorded a bind group keep what it points at, so the groups of a destroyed buffer go away at once.
@@ -863,6 +875,26 @@ void Device::openEncoder() {
     if (encoder == nullptr) {
         encoder = wgpuDeviceCreateCommandEncoder(device, nullptr);
     }
+}
+
+// A texture of an owner outside the device draws through a view of the layer that the owner named, which takes the place of the attachment of its first layer, and the device holds a reference to the texture until the image is destroyed, while its owner keeps destroying it.
+gpu::Device::Image Device::importImage(const ExternalImage& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    const ImageRules::Description description = ImageRules::checkExternal(desc, capabilities);
+    auto* texture = reinterpret_cast<WGPUTexture>(static_cast<std::uintptr_t>(desc.handle));
+    wgpuTextureAddRef(texture);
+
+    WGPUTextureViewDescriptor descriptor = WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT;
+    descriptor.dimension = WGPUTextureViewDimension_2D;
+    descriptor.baseArrayLayer = static_cast<std::uint32_t>(desc.layer);
+    descriptor.arrayLayerCount = 1;
+    retired.hold(1).keep();
+    ImageRecord record{.texture = texture, .description = description};
+    record.attachments.emplace_back(0U, wgpuTextureCreateView(texture, &descriptor));
+    return {images.add(std::move(record))};
 }
 
 // The view of an attachment covers one mip level and one layer, and a volume is drawn into through a view of its level with the slice the pass names.

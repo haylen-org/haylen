@@ -73,6 +73,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Program makeProgram(const ProgramDesc& desc) override;
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
+    [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
     void destroy(Buffer buffer) noexcept override;
@@ -142,12 +143,14 @@ class Device final : public gpu::Device {
     };
 
     // A multisampled image is a renderbuffer, whose target is `Gl::kRenderbuffer`, and the others are textures, with the format they are stored in. An image keeps the ids of its views, which go with it.
+    // The name of a texture or a framebuffer of an owner outside the device, which the device never deletes, draws into the layer of its texture that the owner named.
     struct ImageRecord {
         Gl::Uint name = 0;
         Gl::Enum target = Gl::kTexture2d;
         Conversions::Pixel pixel;
         ImageRules::Description description;
         std::vector<std::uint64_t> views{};
+        int layer = 0;
     };
 
     struct SamplerRecord {
@@ -171,10 +174,11 @@ class Device final : public gpu::Device {
         PipelineRules::Description description{};
     };
 
-    // The pass that is open: the size of what it draws into, its framebuffer and what its attachments do when it ends. A pass into the swapchain of a frame without a surface records nothing.
+    // The pass that is open: the size of what it draws into, whether it keeps the bottom row first, as the swapchain and the images that an owner outside the device shows do, its framebuffer and what its attachments do when it ends. A pass into the swapchain of a frame without a surface records nothing.
     struct PassState {
         bool skipped = false;
         bool swapchain = false;
+        bool upright = false;
         int width = 0;
         int height = 0;
         Gl::Uint framebuffer = 0;

@@ -78,6 +78,7 @@ struct DeviceState {
 
     // Creates a render target of the attachments with the sampling of the options, which the device checked.
     [[nodiscard]] RenderTarget createRenderTarget(int width, int height, Texture::Options options, const RenderTarget::Options& attachments);
+    [[nodiscard]] RenderTarget importRenderTarget(const RenderTarget::External& images);
 
     // Creates a texture whose image takes the pixels of the first level of each layer with the next upload, which keeps them for later uploads when the texture is dynamic. With `mipmaps` the image holds every mip level, which the GPU generates after each upload.
     [[nodiscard]] Texture createStagedTexture(const Device::TextureData& data, Texture::Options options, bool dynamic);

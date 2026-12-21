@@ -17,13 +17,15 @@ class PassRules final {
 
     PassRules() = delete;
 
-    // Throws `ContractError` of the rule `PassAttachments` for more color attachments than `Device::kMaxColorTargets` or an attachment that breaks the rules of `checkColor` and `checkDepthStencil`, and returns the size and the sample count of the pass. The function `find` takes an image of the pass and returns its description.
+    // Throws `ContractError` of the rule `PassAttachments` for more color attachments than `Device::kMaxColorTargets`, an attachment that breaks the rules of `checkColor` and `checkDepthStencil`, or a framebuffer of an owner outside the device with other attachments, and returns the size and the sample count of the pass. The function `find` takes an image of the pass and returns its description.
     template <typename Find> [[nodiscard]] static Extent check(const Device::PassDesc& desc, const Device::Capabilities& capabilities, const Find& find) {
         checkCount(desc);
 
         Extent extent;
         for (const Device::ColorAttachment& color : desc.colors) {
-            checkColor(color, find(color.image), color.resolve.isValid() ? &find(color.resolve) : nullptr, extent);
+            const ImageRules::Description& image = find(color.image);
+            checkColor(color, image, color.resolve.isValid() ? &find(color.resolve) : nullptr, extent);
+            checkFramebuffer(image, desc);
         }
 
         if (desc.depthStencil) {
@@ -37,6 +39,9 @@ class PassRules final {
   private:
     // Throws `ContractError` of the rule `PassAttachments` for more color attachments than `Device::kMaxColorTargets`.
     static void checkCount(const Device::PassDesc& desc);
+
+    // Throws `ContractError` of the rule `PassAttachments` for the framebuffer of an owner outside the device that is not the one attachment of its pass, since its owner keeps its other attachments.
+    static void checkFramebuffer(const ImageRules::Description& image, const Device::PassDesc& desc);
 
     // Throws `ContractError` of the rule `PassAttachments` for a color attachment that is no render target at a mip level and a layer it holds, of another size or sample count than the pass, a transient image that loads or stores, or a resolve that is no render target of one sample of the same format and size at its mip level and layer, a volume, a view or a transient image. The description of the resolve image comes when the attachment names one.
     static void checkColor(const Device::ColorAttachment& color, const ImageRules::Description& image, const ImageRules::Description* resolve, Extent& extent);

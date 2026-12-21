@@ -11,6 +11,12 @@ void PassRules::checkCount(const Device::PassDesc& desc) {
     }
 }
 
+void PassRules::checkFramebuffer(const ImageRules::Description& image, const Device::PassDesc& desc) {
+    if (image.framebuffer && (desc.colors.size() != 1 || desc.depthStencil)) {
+        throw ContractError(ContractError::Rule::PassAttachments);
+    }
+}
+
 void PassRules::checkColor(const Device::ColorAttachment& color, const ImageRules::Description& image, const ImageRules::Description* resolve, Extent& extent) {
     if (image.isView() || image.kind != Device::ImageKind::RenderTarget) {
         throw ContractError(ContractError::Rule::PassAttachments);
@@ -87,9 +93,9 @@ void PassRules::checkLevel(const ImageRules::Description& image, int mipLevel, i
     }
 }
 
-// A multisampled attachment resolves into a mip level and a layer of an image of one sample of its format and of its size there, which is neither a view nor transient.
+// A multisampled attachment resolves into a mip level and a layer of an image of one sample of its format and of its size there, which is neither a view, transient nor the framebuffer of an owner outside the device.
 void PassRules::checkResolve(const ImageRules::Description& image, int mipLevel, const ImageRules::Description& resolve, int resolveMipLevel, int resolveLayer) {
-    if (image.sampleCount == 1 || resolve.isView() || resolve.transient || resolve.sampleCount != 1 || resolve.format != image.format) {
+    if (image.sampleCount == 1 || resolve.isView() || resolve.transient || resolve.framebuffer || resolve.sampleCount != 1 || resolve.format != image.format) {
         throw ContractError(ContractError::Rule::PassAttachments);
     }
 

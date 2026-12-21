@@ -120,6 +120,7 @@ class NullDevice final : public Device {
     [[nodiscard]] Program makeProgram(const ProgramDesc& desc) override;
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
+    [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
     void destroy(Buffer buffer) noexcept override;
@@ -177,6 +178,11 @@ class NullDevice final : public Device {
     // How many images exist now, so a test sees that a part of the engine keeps none it does not need.
     [[nodiscard]] std::size_t getImageCount() const noexcept {
         return static_cast<std::size_t>(images.size());
+    }
+
+    // How many of those images belong to another owner, such as the runtime of an XR session, which `importImage` hands the device.
+    [[nodiscard]] std::size_t getExternalImageCount() const noexcept {
+        return externalImages;
     }
 
     void resizeSurface(const Surface::Size& size) override;
@@ -377,6 +383,9 @@ class NullDevice final : public Device {
     // The bytes of the first level of the images and of the buffers that the device destroyed since the last trim, and the trims so far.
     std::size_t spare = 0;
     int trims = 0;
+
+    // The images of other owners that exist now.
+    std::size_t externalImages = 0;
 
     // The frames of each capture, and the captures of the tool that a test names.
     std::vector<std::uint64_t> capturedFrames;

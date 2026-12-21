@@ -190,6 +190,8 @@ void Device::readCapabilities() {
     // OpenGL resolves depth through blits in a manner of the driver that no mode of the contract names, and keeps no attachment in the memory of tiles, so a transient image is an ordinary one that its passes invalidate.
     capabilities.depthResolves = 0;
     capabilities.memorylessAttachments = false;
+    capabilities.externalImages = true;
+    capabilities.externalFramebuffers = true;
 
     capabilities.gpuTiming = timer.isAvailable();
 
@@ -584,6 +586,18 @@ Device::Image Device::makeImage(const ImageDesc& desc) {
     return {images.add(std::move(record))};
 }
 
+// A texture of an owner outside the device attaches by its name like a texture of the device, and a framebuffer of such an owner becomes the framebuffer of the passes that draw into it.
+Device::Image Device::importImage(const ExternalImage& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    const ImageRules::Description description = ImageRules::checkExternal(desc, capabilities);
+    const Gl::Enum target = desc.layers > 1 ? Gl::kTexture2dArray : Gl::kTexture2d;
+    ImageRecord record{.name = static_cast<Gl::Uint>(desc.handle), .target = target, .pixel = Conversions::getPixel(desc.format, gl.isDesktop()), .description = description, .layer = desc.layer};
+    return {images.add(std::move(record))};
+}
+
 // A view is a texture of its own that shares the immutable storage of its image over the range of the view, in the format the image is stored in. The layers of a view of a volume are its one layer of slices, and those of a cube or a cube array count faces.
 Device::Image Device::makeView(const ViewDesc& desc) {
     if (isLost()) {
@@ -756,7 +770,7 @@ void Device::destroy(Image image) noexcept {
 }
 
 void Device::deleteImage(const ImageRecord& record) noexcept {
-    if (context->isLost()) {
+    if (context->isLost() || record.description.external) {
         return;
     }
 
@@ -970,7 +984,7 @@ void Device::generateMipmaps(Image image) {
 
 FramebufferCache::Attachment Device::toAttachment(Image image, int mipLevel, int layer) {
     const ImageRecord& record = images.get(image.id);
-    return {.image = image.id, .name = record.name, .target = record.target, .mipLevel = mipLevel, .layer = layer};
+    return {.image = image.id, .name = record.name, .target = record.target, .mipLevel = mipLevel, .layer = layer + record.layer};
 }
 
 Gl::Uint Device::getSingleFramebuffer(Image image, int mipLevel, int layer, std::string_view label) {
@@ -1004,12 +1018,14 @@ const ImageRules::Description* Device::findImage(Image image) const noexcept {
 // Each pass starts with the viewport on all of its attachments, no scissor, no stencil reference and a transparent blend color, as the passes of every device do.
 void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
     const bool swapchain = desc.colors.empty() && !desc.depthStencil;
+    const bool shown = !desc.colors.empty() && images.get(desc.colors.front().image.id).description.external;
     beginFrame();
     pass = {};
+    pass.upright = swapchain || shown;
     applied = nullptr;
 
-    // Render targets keep their first row at the top, as the images that the device uploads do, while the swapchain keeps the bottom row of the window first, as the window system shows it.
-    state.setRowsFlipped(!swapchain);
+    // Render targets keep their first row at the top, as the images that the device uploads do, while the swapchain keeps the bottom row of the window first, as the window system shows it, and so do the images that an owner outside the device shows, such as the eyes of an XR runtime.
+    state.setRowsFlipped(!pass.upright);
 
     if (swapchain) {
         beginSwapchainPass(desc);
@@ -1086,6 +1102,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     }
 }
 
+// A pass into the framebuffer of an owner outside the device draws into that framebuffer, whose attachments its owner keeps, and every other pass into the framebuffer of its attachments.
 void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent) {
     pass.width = extent.width;
     pass.height = extent.height;
@@ -1110,7 +1127,9 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         pass.stencil = record.pixel.stencil;
     }
 
-    pass.framebuffer = framebuffers.get(key, desc.label);
+    const ImageRecord* first = desc.colors.empty() ? nullptr : &images.get(desc.colors.front().image.id);
+    const bool external = first != nullptr && first->description.framebuffer;
+    pass.framebuffer = external ? first->name : framebuffers.get(key, desc.label);
     timer.beginPass();
     state.bindDrawFramebuffer(pass.framebuffer);
     state.setFramebufferSrgb(srgb);
@@ -1245,7 +1264,7 @@ StateCache::Rectangle Device::toWindow(const math::Rect2D& pixels) const noexcep
     const auto right = static_cast<Gl::Int>(std::lround(pixels.x + pixels.width));
     const auto top = static_cast<Gl::Int>(std::lround(pixels.y));
     const auto bottom = static_cast<Gl::Int>(std::lround(pixels.y + pixels.height));
-    const Gl::Int first = pass.swapchain ? pass.height - bottom : top;
+    const Gl::Int first = pass.upright ? pass.height - bottom : top;
     return {.x = left, .y = first, .width = std::max(0, right - left), .height = std::max(0, bottom - top)};
 }
 
@@ -1289,7 +1308,7 @@ void Device::applyPipeline(Pipeline pipeline) {
     applied = &record;
     appliedUnits = 0;
     state.useProgram(applied->shader->getName());
-    applied->shader->setFlipped(!pass.swapchain);
+    applied->shader->setFlipped(!pass.upright);
     state.bindVertexArray(applied->vertexArray->getName());
     state.applyRaster(applied->raster);
 }

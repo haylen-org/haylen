@@ -34,6 +34,8 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     capabilities.multisampledTextures = true;
     capabilities.depthLayers = true;
     capabilities.memorylessAttachments = true;
+    capabilities.externalImages = true;
+    capabilities.externalFramebuffers = true;
     for (const auto& [name, mode] : core::EnumNames<DepthResolve>::kNames) {
         capabilities.depthResolves |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(mode));
     }
@@ -116,6 +118,18 @@ Device::Image NullDevice::makeImage(const ImageDesc& desc) {
 
     const ImageRules::Description description = ImageRules::check(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
+    ++externalImages;
+    return {images.add(ImageState{.description = description, .views = {}})};
+}
+
+// An image of an owner outside the device is a handle that the null device only checks and keeps, since it draws nothing.
+Device::Image NullDevice::importImage(const ExternalImage& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    const ImageRules::Description description = ImageRules::checkExternal(desc, features);
+    requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     return {images.add(ImageState{.description = description, .views = {}})};
 }
 
@@ -184,7 +198,7 @@ void NullDevice::destroy(Buffer buffer) noexcept {
     }
 }
 
-// Destroying an image destroys its views with it, while a view holds no memory of its own.
+// Destroying an image destroys its views with it, while a view and an image of another owner hold no memory of the device.
 void NullDevice::destroy(Image image) noexcept {
     const std::optional<ImageState> removed = images.remove(image.id);
     if (!removed) {
@@ -192,6 +206,11 @@ void NullDevice::destroy(Image image) noexcept {
     }
 
     const ImageRules::Description& desc = removed->description;
+    if (desc.external) {
+        --externalImages;
+        return;
+    }
+
     if (desc.isView()) {
         if (ImageState* viewed = images.find(desc.viewed.id)) {
             std::erase(viewed->views, image.id);

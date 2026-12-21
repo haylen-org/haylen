@@ -153,6 +153,29 @@ RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Opt
     return RenderTarget(std::move(resource));
 }
 
+// The images of an owner outside the engine take no memory of the engine, and the depth is an attachment without a texture.
+RenderTarget DeviceState::importRenderTarget(const RenderTarget::External& images) {
+    auto resource = std::make_shared<RenderTargetResource>();
+    resource->options.colors = {images.color.format};
+    if (images.depth) {
+        resource->options.depthFormat = images.depth->format;
+        resource->depth = own(gpu->importImage(*images.depth));
+    }
+
+    const Texture::Options options = samplers.settle({});
+    auto texture = std::make_shared<TextureResource>(TextureResource::targets);
+    texture->image = own(gpu->importImage(images.color));
+    texture->sampler = samplers.get(options);
+    texture->width = images.color.width;
+    texture->height = images.color.height;
+    texture->id = nextTextureId++;
+    texture->options = options;
+    texture->format = images.color.format;
+    texture->target = true;
+    resource->textures.push_back(Texture(std::move(texture)));
+    return RenderTarget(std::move(resource));
+}
+
 Texture DeviceState::createTargetTexture(int width, int height, gpu::Device::PixelFormat format, gpu::Device::ImageKind kind, Texture::Options options) {
     settleColorSpace(options, format);
     auto texture = std::make_shared<TextureResource>(TextureResource::targets);

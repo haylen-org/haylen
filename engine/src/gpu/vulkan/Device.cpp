@@ -1094,6 +1094,11 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     }
 }
 
+// No runtime of this platform hands the device the images of its graphics API yet, so it draws into none, as `Capabilities::externalImages` tells.
+gpu::Device::Image Device::importImage(const ExternalImage&) {
+    ImageRules::refuseExternal();
+}
+
 // A view samples its range of the image as an image of its own type. Array views of the faces of cubes need nothing of their image, and cube views of the cubes of a cube array need the cube compatible image that `makeImage` makes of every cube array.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     if (isLost()) {

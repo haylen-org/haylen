@@ -497,6 +497,10 @@ class Device {
         // Whether programs whose vertex stages require `multiview` run, in passes that draw two views at once, which no device of the engine draws yet.
         bool multiview = false;
 
+        // Whether the device draws into the textures that `importImage` takes, and into the framebuffers of an owner outside it, which only the devices of OpenGL, OpenGL ES and WebGL2 have.
+        bool externalImages = false;
+        bool externalFramebuffers = false;
+
         // The most bytes of one uniform block of a program, which a uniform buffer feeds or `applyUniforms` takes.
         std::size_t maxUniformBlockSize = 0;
 
@@ -566,6 +570,23 @@ class Device {
         int maxAnisotropy = 1;
         std::optional<CompareFunction> compare{};
         BorderColor borderColor = BorderColor::TransparentBlack;
+        std::string_view label{};
+    };
+
+    // An image of the graphics API that something outside the device owns and hands it to draw into, such as the image of an eye that an XR runtime gives a frame: a texture, or a layer of an array of textures, of a color or a depth format, or on OpenGL, OpenGL ES and WebGL2 a framebuffer whose attachments its owner keeps. The handle is the name of the texture or the framebuffer on OpenGL, OpenGL ES and WebGL2, an `id<MTLTexture>` on Metal, a `VkImage` on Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` on Direct3D and a `WGPUTexture` on WebGPU. A color image is a render target and a depth image a depth stencil image of one mip level, which passes draw into and nothing samples, views or reads back, and a framebuffer is the one attachment of the passes that draw into it, which draw into the depth that its owner keeps.
+    struct ExternalImage {
+        enum class Kind : std::uint8_t {
+            Texture,
+            Framebuffer,
+        };
+
+        Kind kind = Kind::Texture;
+        std::uint64_t handle = 0;
+        int width = 0;
+        int height = 0;
+        int layer = 0;
+        int layers = 1;
+        PixelFormat format = PixelFormat::Rgba8;
         std::string_view label{};
     };
 
@@ -875,6 +896,9 @@ class Device {
 
     // Makes a view of a range of the mip levels and layers of an image, which bindings take in the place of an image. Destroying the image destroys its views with it, and destroying a view leaves its image as it was.
     [[nodiscard]] virtual Image makeView(const ViewDesc& desc) = 0;
+
+    // Makes an image over an image of the graphics API that something outside the device owns, which the device draws into without owning it, so destroying it leaves the image of its owner as it was. The image stays valid only while its owner keeps it, such as one frame of an XR session. Needs `Capabilities::externalImages`, and a framebuffer `Capabilities::externalFramebuffers`.
+    [[nodiscard]] virtual Image importImage(const ExternalImage& desc) = 0;
 
     // Starts compiling the stages of a program where the API compiles them when the program is made, so making it later waits less. A device that compiles on a worker does it on the queue of preparations, which runs one preparation at a time on the workers of the task pool, so however many programs a shader holds, a few threads that live as long as the engine call the driver to prepare them. The engine calls it on the frame thread, and it copies what it needs from the description.
     virtual void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) = 0;

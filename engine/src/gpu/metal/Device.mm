@@ -837,6 +837,11 @@ void Device::uploadLevels(Image image, std::span<const std::span<const std::byte
     }
 }
 
+// No runtime of this platform hands the device the images of its graphics API yet, so it draws into none, as `Capabilities::externalImages` tells.
+gpu::Device::Image Device::importImage(const ExternalImage&) {
+    ImageRules::refuseExternal();
+}
+
 // A view is a texture view of Metal of the same pixel format, which changes the type of a cube or a cube array to a 2D array of its faces without a usage of its own. Metal counts the faces of cubes as slices, as the contract counts layers, and a volume as one slice.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     if (isLost()) {

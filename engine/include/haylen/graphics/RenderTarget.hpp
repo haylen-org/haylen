@@ -25,6 +25,12 @@ class RenderTarget final {
         bool memoryless = false;
     };
 
+    // The images of an owner outside the engine that a render target draws into, a color and an optional depth, such as the image of an eye that an XR runtime gives a frame with the depth that the runtime reprojects it with. The target never samples or reads them back, and they stay valid only while their owner keeps them.
+    struct External {
+        gpu::Device::ExternalImage color{};
+        std::optional<gpu::Device::ExternalImage> depth{};
+    };
+
     RenderTarget() = default;
     explicit RenderTarget(std::shared_ptr<RenderTargetResource> value) noexcept : resource(std::move(value)) {}
 

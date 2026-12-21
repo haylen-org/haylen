@@ -76,6 +76,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Program makeProgram(const ProgramDesc& desc) override;
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
+    [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
     void destroy(Buffer buffer) noexcept override;

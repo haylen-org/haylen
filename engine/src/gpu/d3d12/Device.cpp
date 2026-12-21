@@ -674,6 +674,11 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     return made;
 }
 
+// No runtime of this platform hands the device the images of its graphics API yet, so it draws into none, as `Capabilities::externalImages` tells.
+gpu::Device::Image Device::importImage(const ExternalImage&) {
+    ImageRules::refuseExternal();
+}
+
 // The view shares the resource of its image and rests in its state, and the image keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     if (isLost()) {

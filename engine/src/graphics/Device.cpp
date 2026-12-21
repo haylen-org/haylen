@@ -526,6 +526,35 @@ RenderTarget Device::createRenderTarget(int width, int height, Texture::Options 
     return state->createRenderTarget(width, height, options, attachments);
 }
 
+RenderTarget Device::importRenderTarget(const RenderTarget::External& images) {
+    const gpu::Device::Capabilities& capabilities = state->gpu->getCapabilities();
+    const gpu::Device::ExternalImage& color = images.color;
+    const bool framebuffer = color.kind == gpu::Device::ExternalImage::Kind::Framebuffer;
+    if (!capabilities.externalImages || (framebuffer && !capabilities.externalFramebuffers)) {
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device draws into no images of an owner outside the engine.", getApiName()));
+    }
+
+    validateSize(color.width, color.height, getMaxTextureSize());
+    if (gpu::ImageInfo::isDepth(color.format) || !capabilities.getFormat(color.format).render) {
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device draws into no color of the format \"{}\" of the image of an owner outside the engine.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(color.format)));
+    }
+
+    if (!images.depth) {
+        return state->importRenderTarget(images);
+    }
+
+    const gpu::Device::ExternalImage& depth = *images.depth;
+    if (framebuffer || depth.width != color.width || depth.height != color.height) {
+        throw std::invalid_argument("The depth of the images of an owner outside the engine has the size of their color, and a framebuffer keeps its own depth.");
+    }
+
+    if (!gpu::ImageInfo::isDepth(depth.format) || !capabilities.getFormat(depth.format).render) {
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device draws into no depth of the format \"{}\" of the image of an owner outside the engine.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(depth.format)));
+    }
+
+    return state->importRenderTarget(images);
+}
+
 // Every color is a format that the device draws into and filters, the depth a depth format that it draws into, each of them takes the samples, and a kept depth is one the device samples, which a target of several samples resolves by a mode the device has from a format without stencil.
 void Device::validateAttachments(const RenderTarget::Options& attachments) const {
     const gpu::Device::Capabilities& capabilities = state->gpu->getCapabilities();
