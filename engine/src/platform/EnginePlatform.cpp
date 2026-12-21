@@ -34,7 +34,6 @@
 #include "platform/NativeWindow.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/ScreenRelay.hpp"
-#include "viewport/ViewportPlugin.hpp"
 
 namespace haylen::platform {
 
@@ -384,9 +383,6 @@ void EnginePlatform::refreshForegroundState() {
 void EnginePlatform::applyWindowAttachment(bool attached) {
     if (windowAttached != attached) {
         windowAttached = attached;
-        if (viewport::ViewportPlugin* viewport = engine.findService<viewport::ViewportPlugin>()) {
-            viewport->remap();
-        }
         engine.requestRedraw();
         if (attached) {
             state.events.emit(core::Engine::WindowAttached{});
@@ -609,8 +605,10 @@ bool EnginePlatform::isBackgroundAudio() const noexcept {
     return backgroundAudio;
 }
 
+// Plugins and the viewport hear the simulated safe area at once, so the app reads it before the next frame.
 void EnginePlatform::setSafeAreaSimulation(std::optional<SafeAreaSimulation> value) {
     safeAreaSimulation = std::move(value);
+    safeArea.publish();
 }
 
 const std::optional<SafeAreaSimulation>& EnginePlatform::getSafeAreaSimulation() const noexcept {

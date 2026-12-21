@@ -1,9 +1,13 @@
 #include "viewport/ViewportPlugin.hpp"
 
+#include <stdexcept>
+
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/EdgeInsets.hpp"
@@ -32,6 +36,16 @@ void ViewportPlugin::start(core::Engine& owner) {
     scaling = config.scaling;
     designSize = config.designSize;
     map(getFramebufferSize());
+
+    const core::EventBus::Options first{.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}};
+    core::EventBus& events = owner.getEvents();
+    const core::TypeDescriptor* safeAreaChanged = owner.getTypes().find(platform::SafeAreaClient::SafeAreaChanged::kName);
+    if (safeAreaChanged == nullptr) {
+        throw std::logic_error("The event \"SafeAreaChanged\" of the safe area is not registered, so the viewport cannot follow the safe area.");
+    }
+    events.on(*safeAreaChanged, [this](core::EventBus::Event&) { remap(); }, first);
+    events.on<core::Engine::WindowAttached>([this](const core::Engine::WindowAttached&, core::EventBus::Event&) { remap(); }, first);
+    events.on<core::Engine::WindowDetached>([this](const core::Engine::WindowDetached&, core::EventBus::Event&) { remap(); }, first);
 }
 
 void ViewportPlugin::stop(core::Engine&) {
