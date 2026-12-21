@@ -126,12 +126,12 @@ int VideoBinding::release(lua_State* L) {
     return 0;
 }
 
-// Listens with `on(event, function, {owner})` to `ready`, `ended` and `error`, whose listener receives a table with the `message` and the `code`, `unsupported` where the platform has no decoder and `failed` otherwise. A listener with an owner ends with it, like the listeners of events and signals.
+// Listens with `on(event, function, {owner})` to `ready`, `complete` and `error`, whose listener receives a table with the `message` and the `code`, `unsupported` where the platform has no decoder and `failed` otherwise. A listener with an owner ends with it, like the listeners of events and signals.
 int VideoBinding::on(lua_State* L) {
     haylen::graphics::Video& video = lua::Userdata::check<haylen::graphics::Video>(L, 1);
     const auto event = lua::Stack::read<std::string_view>(L, 2);
-    if (event != "ready" && event != "ended" && event != "error") {
-        return luaL_error(L, "Unknown video event \"%s\". Videos report \"ready\", \"ended\" and \"error\".", std::string(event).c_str());
+    if (event != "ready" && event != "complete" && event != "error") {
+        return luaL_error(L, "The video has no event \"%s\". Its events are \"ready\", \"complete\" and \"error\".", std::string(event).c_str());
     }
 
     luaL_checktype(L, 3, LUA_TFUNCTION);
@@ -221,7 +221,7 @@ int VideoBinding::isPlaying(lua_State* L) {
     return 1;
 }
 
-int VideoBinding::isEnded(lua_State* L) {
+int VideoBinding::isCompleted(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Video>(L, 1).isEnded());
     return 1;
 }
@@ -332,7 +332,7 @@ void VideoBinding::install(lua_State* L) {
         .property("duration", &getDuration)
         .property("time", &getTime, &lua::Binding::native<&setTime>)
         .property("playing", &isPlaying)
-        .property("ended", &isEnded)
+        .property("completed", &isCompleted)
         .property("state", &getState)
         .property("error", &getError)
         .property("frameCount", &getFrameCount)

@@ -17,7 +17,7 @@ local viewport = require('haylen.viewport')
 scene.push({
     enter = function(self)
         self.intro = video.load('videos/intro.mp4', {autoplay = true, owner = self})
-        self.intro:on('ended', function() scene.replace(require('scenes.menu')) end, {owner = self})
+        self.intro:on('complete', function() scene.replace(require('scenes.menu')) end, {owner = self})
     end,
     render = function(self)
         local area = viewport.visibleRect()
@@ -36,7 +36,7 @@ Returns a [`Video`](#video) of `file`, a [`VideoFile`](#videofile) that [`assets
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `autoplay` | boolean | `false` | Plays as soon as the video is ready. |
-| `loop` | boolean | `false` | Plays again from the start at the end, without `ended`. |
+| `loop` | boolean | `false` | Plays again from the start at the end, without `complete`. |
 | `rate` | number | `1` | The speed of the playback, from 0.25 to 4. The sound plays faster and higher, or slower and lower, with it. |
 | `volume` | number | `1` | The volume of the sound, zero or more. |
 | `muted` | boolean | `false` | Silences the sound and keeps the volume. |
@@ -90,7 +90,7 @@ A `Video` is a video file that plays into a texture. The functions `video.load` 
 | `duration` | number | read | The length in seconds, 0 until the video is ready. |
 | `time` | number | read and write | The time the playback is at, in seconds. It stops at the duration, where the video waits for its last frame before it ends, so it never depends on how fast the decoder runs. Setting it seeks. |
 | `playing` | boolean | read | Whether the video plays. |
-| `ended` | boolean | read | Whether the video played to its end. |
+| `completed` | boolean | read | Whether the video played to its end. |
 | `state` | string | read | `'loading'`, `'ready'` or `'failed'`. |
 | `error` | string or `nil` | read | Why the video failed. |
 | `frameCount` | integer | read | How many frames the texture has shown. |
@@ -111,7 +111,7 @@ scene.push({
         clip.rate = clip.playing and 1.5 or 1
         clip.volume = 0.8
         clip.muted = false
-        clip.loop = not clip.ended
+        clip.loop = not clip.completed
     end,
     ui = function(self)
         graphics2d.beginScreen()
@@ -171,7 +171,7 @@ end)
 
 ### clip:on(event, fn, options)
 
-Calls `fn` every time the video reports `event`, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. The [events](#events) section lists the events and what their listeners receive. The table `options` may hold an `owner`, and the listener ends with it, like the listeners of [`haylen.events`](events.md#owners). Without an `owner`, a listener that a module adds at its top level in development belongs to that module, so a reload of the module ends it. Other keys raise `Unknown option "<key>".`, and an unknown event raises `Unknown video event "<event>". Videos report "ready", "ended" and "error".`.
+Calls `fn` every time the video reports `event`, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. The [events](#events) section lists the events and what their listeners receive. The table `options` may hold an `owner`, and the listener ends with it, like the listeners of [`haylen.events`](events.md#owners). Without an `owner`, a listener that a module adds at its top level in development belongs to that module, so a reload of the module ends it. Other keys raise `Unknown option "<key>".`, and an unknown event raises `The video has no event "<event>". Its events are "ready", "complete" and "error".`.
 
 ```lua
 local video = require('haylen.video')
@@ -191,7 +191,7 @@ Stops the video and its sound for good. The texture keeps the last frame it show
 local video = require('haylen.video')
 
 local clip = video.load('videos/intro.mp4', {autoplay = true})
-clip:on('ended', function()
+clip:on('complete', function()
     clip:release()
 end)
 ```
@@ -218,7 +218,7 @@ The method [`clip:on`](#cliponevent-fn-options) listens to these events, which r
 | Event | When | Data |
 | --- | --- | --- |
 | `ready` | The video opened, so its size and duration are known, and its first frame shows once it decoded. | None. |
-| `ended` | The video played to its end without `loop`. | None. |
+| `complete` | The video played to its end without `loop`. | None. |
 | `error` | The video cannot play. | A table `{message, code}`. The `code` is `'unsupported'` on a platform without a decoder of video files, and `'failed'` for a file the platform cannot decode or that breaks while it plays, and for a video that opens or grows larger than a texture of the GPU holds, whose message is `The video is <width> by <height> pixels, larger than the <size> pixels that a texture of this GPU holds on each side.`. |
 
 ```lua
@@ -252,7 +252,7 @@ end)
 | `A video seeks to a finite number of seconds.` | The time of `clip:seek` or of the property `time` is not finite. |
 | `The audio bus "<bus>" does not exist. Add it with "audio.addBus" first.` | The option `bus` of `video.load` or `video.loadAsync` names a bus that the mixer does not have. |
 | `The video was released, so it no longer plays.` | The method `clip:play` or `clip:seek` ran after `clip:release`. |
-| `Unknown video event "<event>". Videos report "ready", "ended" and "error".` | The method `clip:on` names another event. |
+| `The video has no event "<event>". Its events are "ready", "complete" and "error".` | The method `clip:on` names another event. |
 
 ## C++
 

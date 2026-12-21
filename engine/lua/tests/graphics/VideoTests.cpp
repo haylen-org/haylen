@@ -49,7 +49,7 @@ class VideoTest : public ::testing::Test {
 
     // Loads the intro with the options and waits until it is ready.
     void loadIntro(const std::string& options = "{}") {
-        fixture.runLua("intro = video.load('videos/intro.mp4', " + options + ") intro:on('ready', function() events[#events + 1] = 'ready' end) intro:on('ended', function() events[#events + 1] = 'ended' end)");
+        fixture.runLua("intro = video.load('videos/intro.mp4', " + options + ") intro:on('ready', function() events[#events + 1] = 'ready' end) intro:on('complete', function() events[#events + 1] = 'ended' end)");
         ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return intro.state") != "loading"; }));
     }
 
@@ -90,7 +90,7 @@ TEST_F(VideoTest, LoadsInTheBackgroundAndShowsTheFirstFrame) {
     EXPECT_EQ(fixture.lua("return intro.state .. ' ' .. intro.width .. ' ' .. intro.duration .. ' ' .. intro.texture.width"), "loading 0 0.0 1");
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return intro.frameCount") == "1"; }));
     EXPECT_EQ(fixture.lua("return intro.state .. ' ' .. intro.width .. 'x' .. intro.height .. ' ' .. intro.duration .. ' ' .. intro.texture.width .. 'x' .. intro.texture.height"), "ready 4x2 1.0 4x2");
-    EXPECT_EQ(fixture.lua("return tostring(intro.playing) .. ' ' .. tostring(intro.ended) .. ' ' .. intro.time .. ' ' .. tostring(intro.error)"), "false false 0.0 nil");
+    EXPECT_EQ(fixture.lua("return tostring(intro.playing) .. ' ' .. tostring(intro.completed) .. ' ' .. intro.time .. ' ' .. tostring(intro.error)"), "false false 0.0 nil");
 
     // A paused video keeps its first frame and decodes only the few frames it keeps ahead.
     fixture.frames(10);
@@ -102,14 +102,14 @@ TEST_F(VideoTest, LoadsInTheBackgroundAndShowsTheFirstFrame) {
 TEST_F(VideoTest, PlaysToItsEndOnceAndPlaysAgainFromTheStart) {
     loadIntro("{autoplay = true}");
     EXPECT_EQ(fixture.lua("return table.concat(events, ' ') .. ' ' .. tostring(intro.playing)"), "ready true");
-    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(intro.ended)") == "true"; }));
-    EXPECT_EQ(fixture.lua("return table.concat(events, ' ') .. ' ' .. tostring(intro.playing)"), "ready ended false");
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(intro.completed)") == "true"; }));
+    EXPECT_EQ(fixture.lua("return table.concat(events, ' ') .. ' ' .. tostring(intro.playing)"), "ready complete false");
     fixture.frames(10);
-    EXPECT_EQ(fixture.lua("return table.concat(events, ' ')"), "ready ended");
+    EXPECT_EQ(fixture.lua("return table.concat(events, ' ')"), "ready complete");
     EXPECT_GE(std::stoi(fixture.lua("return intro.frameCount")), 5);
 
     fixture.runLua("intro:play()");
-    EXPECT_EQ(fixture.lua("return intro.time .. ' ' .. tostring(intro.ended)"), "0.0 false");
+    EXPECT_EQ(fixture.lua("return intro.time .. ' ' .. tostring(intro.completed)"), "0.0 false");
     playUntil(0.3);
     const std::scoped_lock lock(log->mutex);
     EXPECT_EQ(log->seeks.front(), 0.0);
@@ -153,9 +153,9 @@ TEST_F(VideoTest, SeeksPausesAndPlaysAtItsRate) {
     hold(true);
     fixture.runLua("intro.rate = 2 intro:play()");
     fixture.frames(6, 0.05);
-    EXPECT_EQ(fixture.lua("return intro.time .. ' ' .. tostring(intro.playing) .. ' ' .. tostring(intro.ended)"), "1.0 true false");
+    EXPECT_EQ(fixture.lua("return intro.time .. ' ' .. tostring(intro.playing) .. ' ' .. tostring(intro.completed)"), "1.0 true false");
     hold(false);
-    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(intro.ended)") == "true"; }));
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(intro.completed)") == "true"; }));
     EXPECT_EQ(fixture.lua("return intro.time .. ' ' .. tostring(intro.playing)"), "1.0 false");
     fixture.runLua("intro:seek(0.1) intro:pause()");
     fixture.frames(5, 0.05);
@@ -233,7 +233,7 @@ TEST_F(VideoTest, ReportsFilesThatFailAndPlatformsWithoutADecoder) {
     EXPECT_EQ(fixture.lua("return broken.error"), "The file is no video this platform decodes.");
     EXPECT_NE(fixture.lua("video.load('videos/missing.mp4')").find("content/videos/missing.mp4\" was not found."), std::string::npos);
     EXPECT_NE(fixture.lua("video.load('videos/intro.mp4', {speed = 2})").find("Unknown option \"speed\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("broken:on('paused', function() end)").find("Unknown video event \"paused\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("broken:on('paused', function() end)").find("The video has no event \"paused\". Its events are \"ready\", \"complete\" and \"error\"."), std::string::npos);
 
     // A decoder that breaks while the video plays fails it with its message.
     useDecoder({.failAt = 3});

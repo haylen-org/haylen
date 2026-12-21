@@ -124,7 +124,7 @@ ui.mount(ui.column{gap = 12,
 
 The methods [`clip:play`](../lua-api/video.md#clipplay), [`clip:pause`](../lua-api/video.md#clippause) and [`clip:seek`](../lua-api/video.md#clipseekseconds) control the playback, and the properties `loop` and `rate` change it while it plays. A video that still loads starts once it is ready, so code can call `play` right after `load`. A seek shows the frame of the new time as soon as the decoder reaches it.
 
-The video tells what happens through three events of [`clip:on`](../lua-api/video.md#cliponevent-fn-options): `ready`, `ended` and `error`. They reach Lua on the frame thread, so a listener may change scenes or the UI. A video that loops never reports `ended`.
+The video tells what happens through three events of [`clip:on`](../lua-api/video.md#cliponevent-fn-options): `ready`, `complete` and `error`. They reach Lua on the frame thread, so a listener may change scenes or the UI. A video that loops never reports `ended`.
 
 ```lua
 local input = require('haylen.input')
@@ -139,7 +139,7 @@ end
 
 function Intro:enter()
     self.clip = video.load('videos/intro.mp4', {autoplay = true, owner = self})
-    self.clip:on('ended', function()
+    self.clip:on('complete', function()
         self:finish()
     end, {owner = self})
 end

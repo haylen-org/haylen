@@ -28,7 +28,7 @@ function Playback:enter()
         ui.setImage('@clip', self.clip.texture)
         self:set('picture', {visible = true})
     end, {owner = self})
-    self.clip:on('ended', function() self:note('The clip ended.') end, {owner = self})
+    self.clip:on('complete', function() self:note('The clip ended.') end, {owner = self})
     self.clip:on('error', function(error) self:note('The clip failed with the code "' .. error.code .. '": ' .. error.message) end, {owner = self})
     self:frame{
         code = Playback.code,
