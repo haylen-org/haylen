@@ -1180,6 +1180,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/style/StyleWriter.cpp
   src/ui/style/TextStyle.cpp
   src/ui/Surfaces.cpp
+  src/ui/TextInputSessionsService.cpp
   src/ui/Theme.cpp
   src/ui/ThemesService.cpp
   src/ui/tools/BuiltInEditors.cpp

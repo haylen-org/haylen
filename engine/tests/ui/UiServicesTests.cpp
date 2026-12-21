@@ -31,6 +31,8 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityClient.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/AccessibilityElementsClient.hpp"
 #include "haylen/ui/AccessibilityProviderProvider.hpp"
 #include "haylen/ui/AccessibilityProvidersClient.hpp"
@@ -41,10 +43,13 @@
 #include "haylen/ui/LayersClient.hpp"
 #include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/PainterClient.hpp"
+#include "haylen/ui/TextInputSessionProvider.hpp"
+#include "haylen/ui/TextInputSessionsClient.hpp"
 #include "haylen/ui/ThemesClient.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "runtime/Process.hpp"
+#include "runtime/headless/TextInput.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -151,6 +156,26 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         }
 
         std::vector<std::pair<std::uint64_t, platform::AccessibilityClient::Action>> performed;
+    };
+
+    // The field of a plugin that edits through the native text input, which keeps what it heard.
+    class Entry final : public TextInputSessionProvider {
+      public:
+        void edit(std::string_view text, std::int32_t, std::int32_t selectionEnd) override {
+            heard = text;
+            caret = selectionEnd;
+        }
+        void submit() override {
+            ++submits;
+        }
+        void end() override {
+            ++ends;
+        }
+
+        std::string heard;
+        std::int32_t caret = 0;
+        int submits = 0;
+        int ends = 0;
     };
 
     // Registers the type of the dials with the level as a property that tools write.
@@ -347,6 +372,53 @@ TEST_F(UiServicesTest, GraftsTheElementsOfAnAccessibilityProvider) {
     providers.remove(handle);
     frames(2);
     EXPECT_THROW((void)getElement("Blip"), std::runtime_error);
+}
+
+// A field of a plugin edits through the native field of the platform before the GUIs hear its edits, and ends when a field of a GUI takes the input.
+TEST_F(UiServicesTest, EditsTheFieldOfAPluginThroughTheNativeTextInput) {
+    getFixture().device().setNativeTextInput(true);
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "width": 300}]})");
+    frames(2);
+    const auto sessions = getEngine().getClient<TextInputSessionsClient>();
+    Entry entry;
+    const HaylenHandle handle = sessions.add({.id = 900, .revision = 1, .text = "Ada", .selectionStart = 3, .selectionEnd = 3}, entry.getClient(), 0);
+    const platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();
+    ASSERT_FALSE(input.getPublished().empty());
+    EXPECT_EQ(input.getPublished().back().id, 900U);
+    EXPECT_TRUE(input.isEditing());
+
+    getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = 900, .revision = 1, .text = "Ada L", .selectionStart = 5, .selectionEnd = 5}});
+    EXPECT_EQ(entry.heard, "Ada L");
+    EXPECT_EQ(entry.caret, 5);
+    getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = 900}, .textAction = platform::TextInput::Action::Submit});
+    EXPECT_EQ(entry.submits, 1);
+    EXPECT_EQ(resultOf([&] { sessions.update(handle, {.id = 901}); }), HAYLEN_RESULT_INVALID);
+
+    // A tap on a field of a GUI takes the input, and the session hears that its editing ended.
+    click(*gui, "name");
+    frames(2);
+    EXPECT_EQ(entry.ends, 1);
+    EXPECT_EQ(resultOf([&] { sessions.remove(handle); }), HAYLEN_RESULT_STALE);
+    EXPECT_NE(input.getPublished().back().id, 900U);
+    EXPECT_TRUE(input.isEditing());
+
+    // A new session takes the input from the field of the GUI, which lets it go without closing it.
+    const HaylenHandle again = sessions.add({.id = 900, .revision = 2, .text = "Ada"}, entry.getClient(), 0);
+    frames(3);
+    EXPECT_EQ(input.getPublished().back().id, 900U);
+    EXPECT_TRUE(input.isEditing());
+    sessions.remove(again);
+    EXPECT_FALSE(input.isEditing());
+    EXPECT_EQ(entry.ends, 1);
+}
+
+TEST_F(UiServicesTest, RefusesATextInputSessionWhereThePlatformHasNoNativeField) {
+    frames(1);
+    Entry entry;
+    const auto sessions = getEngine().getClient<TextInputSessionsClient>();
+    EXPECT_EQ(resultOf([&] { (void)sessions.add({.id = 900}, entry.getClient(), 0); }), HAYLEN_RESULT_UNSUPPORTED);
+    getFixture().device().setNativeTextInput(true);
+    EXPECT_EQ(resultOf([&] { (void)sessions.add({.id = 0}, entry.getClient(), 0); }), HAYLEN_RESULT_INVALID);
 }
 
 } // namespace haylen::ui

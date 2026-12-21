@@ -6,6 +6,7 @@ namespace haylen::platform {
 
 void SharedTextInput::edit(const Field& field) {
     held = true;
+    edited = field.id;
     if (field.id == kKeyboardField) {
         showKeyboard(field, false);
         return;
@@ -19,6 +20,7 @@ void SharedTextInput::edit(const Field& field) {
 // The plain keyboard of the app takes the input back from the editor that finishes.
 void SharedTextInput::finish() {
     held = false;
+    edited = 0;
     if (keyboardWanted) {
         showKeyboard(getKeyboardField(), true);
         return;

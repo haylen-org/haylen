@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 84 of the contract.
+The engine follows version 85 of the contract.
 
 ## The context content
 
@@ -3373,6 +3373,16 @@ An interface. What screen readers read for something that a plugin draws without
 | `describe(elements: object<AccessibilityElements>)` | Nothing | `frame` | `failed` | Adds the elements of this frame, which the UI asks for only while the platform or the app wants the tree and compares with those of the last frame, so the platform hears only what changed. |
 | `perform(element: u64, action: enum<platform.Accessibility.Action>)` | `bool` | `frame` | `failed` | Performs an action that a screen reader asked of an element of the provider, and returns whether it did. |
 
+### `haylen.ui.TextInputSession`
+
+An interface. A field of text that a plugin draws itself, such as a field of a layer of its own, which edits through the text input of the platform with its input methods and its on-screen keyboard while its session lasts. The C++ layer calls it through `ui::TextInputSessionClient` and implements it through `ui::TextInputSessionProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `edit(text: string, selectionStart: i32, selectionEnd: i32)` | Nothing | `frame` | `failed` | Hears the text and the selection of the field after the person typed, composed, pasted or moved the caret. |
+| `submit()` | Nothing | `frame` | `failed` | Hears that the person pressed the return key of a field of one line. |
+| `end()` | Nothing | `frame` | `failed` | Hears that the editing ended without the plugin, such as when the person closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field. |
+
 ### `haylen.ui.Guis`
 
 A singleton service. The GUIs of the app, each a tree of nodes that the UI lays out, draws and hands the input of the player. The C++ layer calls it through `ui::GuisClient` and implements it through `ui::GuisProvider`.
@@ -3449,6 +3459,16 @@ A registry service. The providers of what screen readers read for what plugins d
 | --- | --- | --- | --- | --- |
 | `add(label: string, provider: object<AccessibilityProvider>, owner: owner)` | `handle<AccessibilityProvider>` | `frame` | `invalid`, `stale` | Adds a provider under an owner whose end removes it, whose elements join the tree of the UI as a group. |
 | `remove(provider: handle<AccessibilityProvider>)` | Nothing | `frame` | `stale` | Removes a provider. |
+
+### `haylen.ui.TextInputSessions`
+
+A registry service. The fields of text that plugins draw themselves, which take the text input of the platform from the fields of the GUIs while their session lasts, one at a time. The C++ layer calls it through `ui::TextInputSessionsClient` and implements it through `ui::TextInputSessionsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(field: struct<platform.TextInput.Field>, session: object<TextInputSession>, owner: owner)` | `handle<TextInputSession>` | `frame` | `invalid`, `stale`, `unsupported` | Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. A platform whose text input has no native field, as on the desktops, answers `unsupported`. |
+| `update(session: handle<TextInputSession>, field: struct<platform.TextInput.Field>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Tells the platform what changed of the field of a session, such as its text that the plugin changed itself, with a revision that grew, or its place. |
+| `remove(session: handle<TextInputSession>)` | Nothing | `frame` | `stale` | Ends a session, which closes the text input of the platform while the field of the session still holds it. |
 
 ## The context viewport
 

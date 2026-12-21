@@ -1527,10 +1527,11 @@ C++ code reaches the same system through `haylen::ui::Ui` (`haylen/ui/Ui.hpp`), 
 
 A plugin of any language reaches the GUIs, the themes and the navigation through the services `haylen.ui.Guis`, `haylen.ui.Themes` and `haylen.ui.Navigation` of the [plugin contract](../tools/contract.md), whose C++ clients are `haylen::ui::GuisClient`, `ThemesClient` and `NavigationClient`. A GUI mounts from a tree of nodes as a variant map, as a GUI file holds it, and its handle goes stale once it unmounts. The [reference of the contract](../reference/contract.md) lists every function.
 
-Three registries of the contract let a plugin of any language extend the UI with what it draws itself. Each entry leaves once the plugin removes it or its owner ends, and its handle then goes stale.
+Four registries of the contract let a plugin of any language extend the UI with what it draws itself. Each entry leaves once the plugin removes it or its owner ends, and its handle then goes stale.
 
 - `haylen.ui.ComponentKinds` adds a kind of nodes. The kind names a type that the plugin registered through `haylen.core.Types`, whose properties are the properties of the kind: a node reads them from its JSON or Lua table, `gui:get` writes them back, and tools such as tweens and the inspector write them through the type registry. Each node asks the plugin for an object of that type, and the plugin measures, arranges and paints it through the `haylen.ui.Painter` it receives. A color takes the forms of every color of the UI, an enum the name of a value and a vector a list of numbers.
 - `haylen.ui.Layers` adds a layer above or below the GUIs by its order. The layer hears the pointer, the keys and the navigation actions that the layers above it leave and paints through a `haylen.ui.Painter` in its turn.
+- `haylen.ui.TextInputSessions` edits a field that a plugin draws itself through the native text input of the platform, one session at a time, as [the text input guide](text-input.md#from-c) describes.
 - `haylen.ui.AccessibilityProviders` adds what screen readers read for what a plugin draws without nodes, such as a game in a play area. The tree grafts the elements of the provider under a group with its label, and the actions of screen readers on them reach the provider by the ids it gave them.
 
 ```cpp

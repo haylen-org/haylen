@@ -17,6 +17,9 @@ class SharedTextInput final : public TextInput {
     }
     void edit(const Field& field) override;
     void finish() override;
+    [[nodiscard]] std::uint64_t getEditedField() const noexcept override {
+        return edited;
+    }
     void setVisibleFields(std::span<const Field> fields, float tapSlop) override {
         input.setVisibleFields(fields, tapSlop);
     }
@@ -42,6 +45,7 @@ class SharedTextInput final : public TextInput {
 
     TextInput& input;
     std::uint64_t keyboardRevision = 0;
+    std::uint64_t edited = 0;
     bool held = false;
     bool keyboardWanted = false;
     bool keyboardShown = false;

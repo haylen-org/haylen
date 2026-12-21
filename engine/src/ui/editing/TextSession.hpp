@@ -296,6 +296,9 @@ class TextSession final {
     bool systemMenuShown = false;
     ItemStack::Id active = 0;
     bool activeThisFrame = false;
+
+    // The field whose native input another editor took, such as the field of a plugin, which publishes nothing until it stops editing.
+    ItemStack::Id yielded = 0;
     bool pressed = false;
     std::uint64_t revision = 0;
     std::string text;

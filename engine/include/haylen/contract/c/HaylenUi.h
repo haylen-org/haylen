@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f4756c35734469a7fc3e887291a2746e4183f525c64741605575b3675584f1dd`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d21271975c8c4b5fd5560ac4beee304c2173cef7d4fcc638e9f3f58c2c31a54b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -156,6 +156,16 @@ typedef struct HaylenUiAccessibilityProviderTable {
     HaylenResult (*perform)(void* self, uint64_t element, uint32_t action, bool* result, HaylenError* error);
 } HaylenUiAccessibilityProviderTable;
 
+// A field of text that a plugin draws itself, such as a field of a layer of its own, which edits through the text input of the platform with its input methods and its on-screen keyboard while its session lasts.
+typedef struct HaylenUiTextInputSessionTable {
+    // Hears the text and the selection of the field after the person typed, composed, pasted or moved the caret.
+    HaylenResult (*edit)(void* self, HaylenString text, int32_t selectionStart, int32_t selectionEnd, HaylenError* error);
+    // Hears that the person pressed the return key of a field of one line.
+    HaylenResult (*submit)(void* self, HaylenError* error);
+    // Hears that the editing ended without the plugin, such as when the person closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field.
+    HaylenResult (*end)(void* self, HaylenError* error);
+} HaylenUiTextInputSessionTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiGuisTable`.
 static const char HAYLEN_UI_GUIS_SERVICE[] = "haylen.ui.Guis";
 
@@ -231,6 +241,19 @@ typedef struct HaylenUiAccessibilityProvidersTable {
     // Removes a provider.
     HaylenResult (*remove)(void* self, HaylenHandle provider, HaylenError* error);
 } HaylenUiAccessibilityProvidersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenUiTextInputSessionsTable`.
+static const char HAYLEN_UI_TEXT_INPUT_SESSIONS_SERVICE[] = "haylen.ui.TextInputSessions";
+
+// The fields of text that plugins draw themselves, which take the text input of the platform from the fields of the GUIs while their session lasts, one at a time.
+typedef struct HaylenUiTextInputSessionsTable {
+    // Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. A platform whose text input has no native field, as on the desktops, answers `unsupported`.
+    HaylenResult (*add)(void* self, const HaylenPlatformTextInputField* field, HaylenObject session, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Tells the platform what changed of the field of a session, such as its text that the plugin changed itself, with a revision that grew, or its place.
+    HaylenResult (*update)(void* self, HaylenHandle session, const HaylenPlatformTextInputField* field, HaylenError* error);
+    // Ends a session, which closes the text input of the platform while the field of the session still holds it.
+    HaylenResult (*remove)(void* self, HaylenHandle session, HaylenError* error);
+} HaylenUiTextInputSessionsTable;
 
 #ifdef __cplusplus
 }

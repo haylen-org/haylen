@@ -145,6 +145,11 @@ class TextInput {
     // Ends editing and hides the keyboard.
     virtual void finish() {}
 
+    // Returns the id of the field that edits from its edit until its finish, or 0 while no field edits, so an editor tells whether another editor took the input from it.
+    [[nodiscard]] virtual std::uint64_t getEditedField() const noexcept {
+        return 0;
+    }
+
     // Lists the text fields on screen, so a platform that opens its keyboard only inside a user gesture can focus its native field as soon as one is tapped, and a platform that fills the fields of a form fills those of the form at once, each as a `TextAutofilled` event. Each field carries its current text, so the system reads what a form holds and keeps it once the form is sent. A press taps a field only while it travels less than `tapSlop` framebuffer pixels, as the UI decides.
     virtual void setVisibleFields(std::span<const Field>, float) {}
 

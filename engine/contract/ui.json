@@ -718,6 +718,55 @@
           }
         }
       ]
+    },
+    {
+      "name": "TextInputSession",
+      "documentation": "A field of text that a plugin draws itself, such as a field of a layer of its own, which edits through the text input of the platform with its input methods and its on-screen keyboard while its session lasts.",
+      "functions": [
+        {
+          "name": "edit",
+          "documentation": "Hears the text and the selection of the field after the person typed, composed, pasted or moved the caret.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "text",
+              "type": "string",
+              "documentation": "The whole text of the field, valid during the call."
+            },
+            {
+              "name": "selectionStart",
+              "type": "i32",
+              "documentation": "The first code point of the selection."
+            },
+            {
+              "name": "selectionEnd",
+              "type": "i32",
+              "documentation": "The code point after the selection, the start again for a caret."
+            }
+          ]
+        },
+        {
+          "name": "submit",
+          "documentation": "Hears that the person pressed the return key of a field of one line.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
+        },
+        {
+          "name": "end",
+          "documentation": "Hears that the editing ended without the plugin, such as when the person closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
+        }
+      ]
     }
   ],
   "services": [
@@ -1125,6 +1174,81 @@
               "name": "provider",
               "type": "handle<AccessibilityProvider>",
               "documentation": "The handle of the provider."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "TextInputSessions",
+      "kind": "registry",
+      "documentation": "The fields of text that plugins draw themselves, which take the text input of the platform from the fields of the GUIs while their session lasts, one at a time.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. A platform whose text input has no native field, as on the desktops, answers `unsupported`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "field",
+              "type": "struct<platform.TextInput.Field>",
+              "documentation": "The field, in framebuffer pixels, with an id of the plugin's own that no field of the GUIs takes and a revision that grows whenever the plugin changes its text."
+            },
+            {
+              "name": "session",
+              "type": "object<TextInputSession>",
+              "documentation": "What hears the editing."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the session, or 0 for a session that lasts until it is removed or the editing ends."
+            }
+          ],
+          "returns": {
+            "type": "handle<TextInputSession>",
+            "documentation": "The handle of the session, which `update` and `remove` take."
+          }
+        },
+        {
+          "name": "update",
+          "documentation": "Tells the platform what changed of the field of a session, such as its text that the plugin changed itself, with a revision that grew, or its place.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "session",
+              "type": "handle<TextInputSession>",
+              "documentation": "The handle of the session."
+            },
+            {
+              "name": "field",
+              "type": "struct<platform.TextInput.Field>",
+              "documentation": "The field, with the id it began with."
+            }
+          ]
+        },
+        {
+          "name": "remove",
+          "documentation": "Ends a session, which closes the text input of the platform while the field of the session still holds it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "session",
+              "type": "handle<TextInputSession>",
+              "documentation": "The handle of the session."
             }
           ]
         }

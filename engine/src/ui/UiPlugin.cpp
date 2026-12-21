@@ -9,6 +9,7 @@
 #include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/LayersClient.hpp"
 #include "haylen/ui/NavigationClient.hpp"
+#include "haylen/ui/TextInputSessionsClient.hpp"
 #include "haylen/ui/ThemesClient.hpp"
 
 namespace haylen::ui {
@@ -23,6 +24,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.provide(ComponentKindsClient::kName, componentKindsService.getObject());
     definition.provide(LayersClient::kName, layersService.getObject());
     definition.provide(AccessibilityProvidersClient::kName, accessibilityProvidersService.getObject());
+    definition.provide(TextInputSessionsClient::kName, textInputSessionsService.getObject());
     definition.hook<&UiPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&UiPlugin::handleInput>(core::Stages::kInput);
     definition.hook<&UiPlugin::beginFrame>(core::Stages::kPreUpdate);
@@ -38,10 +40,12 @@ void UiPlugin::start(core::Engine& engine) {
     layersService.start(engine);
     accessibilityProvidersService.start(engine);
     ui.start(engine, getLifetime());
+    textInputSessionsService.start(engine, getLifetime());
 }
 
 void UiPlugin::stop(core::Engine& engine) {
     guisService.clear();
+    textInputSessionsService.stop();
     ui.stop(engine);
 }
 
@@ -58,6 +62,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
 }
 
 void UiPlugin::update(core::Engine& engine, const core::Plugin::StageContext& stage) {
+    textInputSessionsService.update();
     ui.update(engine, stage);
 }
 

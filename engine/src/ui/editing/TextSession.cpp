@@ -364,8 +364,16 @@ std::optional<std::pair<int, int>> TextSession::getComposition(ItemStack::Id id)
 }
 
 void TextSession::publish() {
+    // Another editor that took the native input ends the editing of the field as a dismiss of the platform does, and the field never takes the input back as it lets the editing go.
+    if (published && input.getEditedField() != published->id) {
+        yielded = active;
+        published.reset();
+        action = platform::TextInput::Action::Dismissed;
+    }
+
     const bool composing = compositionStart >= 0 && compositionEnd > compositionStart;
     if (!activeThisFrame) {
+        yielded = 0;
         active = 0;
         pending.reset();
         action.reset();
@@ -381,7 +389,7 @@ void TextSession::publish() {
             published.reset();
             input.finish();
         }
-    } else if (!composing && !isOpenedByAHeldPress()) {
+    } else if (active != yielded && !composing && !isOpenedByAHeldPress()) {
         // The field compares with the one the platform has in place, so a field that did not change costs no copy of its text.
         const math::Rect2D fieldBounds = toFramebuffer(bounds);
         const math::Rect2D caret = toFramebuffer(caretRect);
