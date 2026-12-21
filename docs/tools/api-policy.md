@@ -52,11 +52,21 @@ graphics2d.drawCircle(320, 180, 24, '#FFE0A040', {layer = 2, blend = 'additive'}
 - Lists are Lua sequences. A list whose items describe things holds tables.
 - C++ returns structs for the same reason, and a struct gains members with defaults.
 
+### Objects
+
+- Everything that the app starts and may end early returns an object that ends it, never an id that a module function takes: a [`Timer`](../lua-api/timer.md#timer) of `timer.after` with `cancel()`, and a [`Task`](../lua-api/haylen.md#task) of `haylen.spawn` and `jobs.spawn` with `cancel()`.
+- An object ends with one verb of the [table of verbs](#the-verbs-of-the-lua-api), the one of its kind, and never with a synonym of it.
+- An object reports its events through `object:on(event, listener, {owner})`, which returns a [`Connection`](../lua-api/signal.md#connection). An object never takes a function as a property, and a callback of one call, such as `onComplete` of a tween, is an option of that call.
+- A state that the app only reads is a property, such as `batch.size` and `world.bodyCount`, and a state of a module is a function `name()` with its setter `setName(value)`.
+- A switch or a setting of a call goes into its options table, never after it, such as `audio.play(sound, {volume = 0.5, loop = true})`.
+- An object keeps its state with `save()`, which returns it, and takes it back with `restore(saved)`, while `encode()` and `decode(bytes)` work on bytes that a file or the network carries, and `load` reads a file of the package.
+
 ### Events and callbacks
 
 - An event or a callback that carries data passes it as one table with named fields, or as at most two values whose order is part of the contract, such as `code` and `reason` of a closed socket. A later version adds fields to the table, never values before existing ones.
 - Engine events of [`haylen.events`](../lua-api/events.md) that carry data pass one table, so `sceneEntered` passes `{scene}` and `guiMounted` passes `{gui}`. An event without data gains a table when it first carries some.
 - Event names and callback names use the same verbs for the same ideas across modules: `onComplete` and `'complete'` when something reaches its end, `onCancel` when it ends before it completes, `Started` and `Finished` for the phases of a transition, and `Changed` for a value that changed.
+- An event of an object uses the word of the same moment on the event bus, such as `'connected'` and `'closed'` of a socket and `'complete'` of a video. A name that an object lacks raises one sentence for every object, `The <object> has no event "<name>". Its events are "<a>" and "<b>".`, through `lua::ObjectEvents`.
 - Every function that registers a listener, starts a task or starts a job takes an `owner`. Without one it takes the default owner. So nothing runs for an owner that is gone, as the [owners of `haylen.events`](../lua-api/events.md#owners) describe.
 - An asynchronous call of the C++ API that answers through a callback, such as those of `platform::Window`, `platform::System`, `platform::Bridge` and `platform::Screens`, takes an empty callback when the caller does not want the answer, and the answer then reaches nobody.
 
