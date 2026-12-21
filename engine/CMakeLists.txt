@@ -786,8 +786,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/WeightedChoice.cpp
   src/net/ContractWebSocket.cpp
   src/net/HttpClient.cpp
+  src/net/LocalNetwork.cpp
+  src/net/LocalPeer.cpp
   src/net/NativeWebSocket.cpp
   src/net/NetPlugin.cpp
+  src/net/Peer.cpp
   src/net/Socket.cpp
   src/net/SocketLink.cpp
   src/net/WebSocket.cpp
@@ -1689,6 +1692,12 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   target_link_libraries(haylen-text-benchmark PRIVATE haylen::engine)
   set_target_properties(haylen-text-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-text-benchmark)
+
+  # The network benchmark times the steps of sessions of players on the local network and counts their allocations on the CPU, so it is a plain executable too.
+  add_executable(haylen-net-benchmark bench/NetBenchmark.cpp)
+  target_link_libraries(haylen-net-benchmark PRIVATE haylen::engine)
+  set_target_properties(haylen-net-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  haylen_enable_warnings(haylen-net-benchmark)
 
   # The algorithm benchmark times path finding, crowds, spatial queries, ray casts and batch math on the CPU, so it is a plain executable too. The physics world links the debug drawing of the renderer, whose GPU calls the null GPU device of the headless platform satisfies.
   add_executable(haylen-algorithm-benchmark bench/AlgorithmBenchmark.cpp)

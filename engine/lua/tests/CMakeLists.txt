@@ -182,6 +182,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   net/HttpDownloadTests.cpp
   net/NetLuaTests.cpp
   net/NetPluginTests.cpp
+  net/PeerLuaTests.cpp
   nodes/ComponentTests.cpp
   platform/AccessibilityTests.cpp
   platform/AppCoverTests.cpp

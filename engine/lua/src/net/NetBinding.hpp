@@ -20,7 +20,7 @@ template <> struct Type<haylen::net::WebSocket> {
 
 namespace haylen::lua::net {
 
-// Installs `haylen.net`, which opens WebSockets, and the `WebSocket` class.
+// Installs `haylen.net`, which opens WebSockets and local networks, with the `WebSocket` class and the classes of the peers.
 class NetBinding final {
   public:
     static void install(lua_State* L);

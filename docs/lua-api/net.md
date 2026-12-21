@@ -1,6 +1,6 @@
 # 📖 `haylen.net`
 
-The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers and encodes and decodes MessagePack. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows.
+The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
 
 ```lua
 local net = require('haylen.net')
@@ -100,6 +100,27 @@ async.spawn(function()
     local decoded, failure = net.decodeMessagePackAsync(replay):await()
     print(decoded and #decoded.frames or failure) -- 2
 end)
+```
+
+### net.newLocalNetwork(options)
+
+Makes a network inside the app that carries the messages of its peers with the latency, the jitter and the loss that the options simulate, so several players run in one app, such as in the tests of a match. Its clock moves only with [`network:advance`](#networkadvanceseconds), so the same seed and the same steps deliver the same events. The [network architecture guide](../network/architecture.md#the-local-network) explains it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `latency` | number | `0` | The seconds that a message takes from one peer to another. |
+| `jitter` | number | `0` | The most seconds that each message takes on top of the latency, drawn at random. |
+| `loss` | number | `0` | The share of the packets that the network loses, from `0` up to below `1`. A lost message of the channel `'unreliable'` never arrives, and a lost message of a reliable channel arrives one round trip later for each loss. |
+| `maxReliableSize` | integer | `262144` | The largest message in bytes of the reliable channels. |
+| `maxUnreliableSize` | integer | `1200` | The largest message in bytes of the channel `'unreliable'`. |
+| `seed` | integer | `1` | The seed of the jitter and the loss. |
+
+```lua
+local net = require('haylen.net')
+
+local network = net.newLocalNetwork({latency = 0.05, jitter = 0.01, loss = 0.02})
+local server = network:addPeer('server')
+local client = network:addPeer('client')
 ```
 
 ## WebSocket
@@ -375,6 +396,140 @@ events.on('webSocketDisconnected', function(socket)
 end)
 ```
 
+## LocalNetwork
+
+A `LocalNetwork`, named `haylen.LocalNetwork` in messages, is the network that [`net.newLocalNetwork`](#netnewlocalnetworkoptions) makes. Its peers keep it alive.
+
+### network:addPeer(role)
+
+Adds a peer with the next player ID, from `1` up, and returns it. The `role` is `'server'`, `'client'` or `'member'`. A network holds one server with its clients, where the server comes first, or members that all reach each other. Every peer that the new one reaches hears it join one latency later, and it hears each of them.
+
+```lua
+local net = require('haylen.net')
+
+local network = net.newLocalNetwork({latency = 0.03})
+local members = {network:addPeer('member'), network:addPeer('member')}
+```
+
+### network:advance(seconds)
+
+Moves the clock of the network by `seconds` and hands each peer what arrived meanwhile, which [`peer:receive`](#peerreceive) then returns. Call it once for each step of the match, such as from `update` with the time of the frame.
+
+```lua
+local net = require('haylen.net')
+
+local network = net.newLocalNetwork({latency = 0.05})
+local scene = {}
+
+function scene:update(dt)
+    network:advance(dt)
+end
+
+return scene
+```
+
+### network.time
+
+Read-only number with the seconds that the network advanced since it was made.
+
+```lua
+local net = require('haylen.net')
+
+local network = net.newLocalNetwork()
+network:advance(0.25)
+print(network.time) -- 0.25
+```
+
+## Peer
+
+A `Peer`, named `haylen.Peer` in messages, is the connection of one player to a session of players. The peers of every transport have the same methods, so code that plays a match runs on the local network and on the network alike. Messages are strings of bytes, such as the bytes of [`net.encodeMessagePack`](#netencodemessagepackvalue). The [network architecture guide](../network/architecture.md#the-peer) explains roles, channels and events. Once closed, a peer raises `The peer is closed.` for every call.
+
+### peer:send(player, data, options)
+
+Sends the string `data` to the player with the ID `player`, which the peer reaches: a client reaches the server, the server reaches each client, and a member reaches every other member. The option `channel` picks how the message travels, `'reliableOrdered'` by default.
+
+| Channel | Meaning |
+| --- | --- |
+| `'reliableOrdered'` | Every message arrives once, in the order it was sent. |
+| `'reliableUnordered'` | Every message arrives once, in any order. |
+| `'unreliable'` | A message arrives at most once, in any order, or never, which suits a state that the next message replaces. |
+
+```lua
+local net = require('haylen.net')
+
+local network = net.newLocalNetwork()
+local server = network:addPeer('server')
+local client = network:addPeer('client')
+client:send(server.localPlayer, net.encodeMessagePack({x = 4, y = 2}), {channel = 'unreliable'})
+```
+
+### peer:receive()
+
+Returns the list of the events that arrived since the last call, in the order they arrived. Each event is a table with `kind` and `player`, and a message adds `channel` and `data`.
+
+| Kind | Meaning |
+| --- | --- |
+| `'joined'` | The player `player` became reachable. |
+| `'left'` | The player `player` is no longer reachable, and a send to it raises an error. |
+| `'received'` | A message of the player `player` arrived on `channel` with the bytes `data`. |
+
+```lua
+for _, event in ipairs(server:receive()) do
+    if event.kind == 'received' then
+        print('Player ' .. event.player .. ' sent ' .. #event.data .. ' bytes.')
+    end
+end
+```
+
+### peer:maxMessageSize(channel)
+
+Returns the largest message in bytes that one send carries on the channel.
+
+```lua
+print(client:maxMessageSize('unreliable')) -- 1200
+```
+
+### peer:stats(player)
+
+Returns how the connection to a player performs, as a table with `roundTrip`, the seconds that a message and its answer take, `loss`, the share of the packets lost from `0` to `1`, and `sentBytes` and `receivedBytes`.
+
+```lua
+local stats = client:stats(server.localPlayer)
+print(string.format('Ping %.0f ms.', stats.roundTrip * 1000))
+```
+
+### peer:disconnect(player)
+
+Ends the connection to a player that the peer reaches. Both sides then hear that the other left: a server drops a client this way, and a client leaves its session by naming the server.
+
+```lua
+server:disconnect(2)
+```
+
+### peer:close()
+
+Leaves the session, and every peer that this one reached hears it leave. Closing a closed peer does nothing, and a peer that the app no longer holds closes when Lua collects it.
+
+```lua
+client:close()
+```
+
+### peer.localPlayer
+
+Read-only integer with the ID of the player of this peer, which is above `0` and unique in its session.
+
+```lua
+print(client.localPlayer) -- 2
+```
+
+### peer.role
+
+Read-only string with the place of the peer in its session: `'server'`, `'client'` or `'member'`.
+
+```lua
+print(server.role) -- server
+```
+
 ## Errors
 
 These messages are raised by the functions and methods.
@@ -398,6 +553,16 @@ These messages are raised by the functions and methods.
 | `A WebSocket close reason fits in 123 bytes.` | The reason of `socket:close` is longer. |
 | `The type "haylen.WebSocket" has no member "<name>".` | The code read a member that a socket does not have. |
 | `The bytes are not valid MessagePack: <problem>.` | The bytes of `net.decodeMessagePack` or `net.decodeMessagePackAsync` are broken. |
+| `A local network needs a latency and a jitter of 0 seconds or more.` | The option `latency` or `jitter` of `net.newLocalNetwork` is negative or not finite. |
+| `A local network needs a loss from 0 up to below 1.` | The option `loss` of `net.newLocalNetwork` is out of its range. |
+| `A local network needs messages of 1 byte or more on every channel.` | The option `maxReliableSize` or `maxUnreliableSize` of `net.newLocalNetwork` is `0`. |
+| `A local network advances by a finite step of 0 seconds or more.` | The step of `network:advance` is negative or not finite. |
+| `A local network holds one server at most.` | The method `network:addPeer` adds a second server. |
+| `A client joins a local network that holds a server, so add the server first.` | The method `network:addPeer` adds a client to a network without a server. |
+| `A local network holds a server with its clients or members, never both.` | The method `network:addPeer` mixes members with a server or clients. |
+| `The player <id> does not reach the player <other>.` | The methods `peer:send`, `peer:stats` or `peer:disconnect` name a player that the peer does not reach. |
+| `A message of <size> bytes is larger than the <largest> bytes that the channel "<channel>" carries.` | The data of `peer:send` is larger than `peer:maxMessageSize` of its channel. |
+| `The peer is closed.` | A method of a peer ran after `peer:close`. |
 
 These messages reach the `error` event of a socket.
 

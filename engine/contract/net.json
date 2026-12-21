@@ -1,8 +1,244 @@
 {
   "context": "net",
-  "documentation": "The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus.",
+  "documentation": "The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, and the peers of the sessions of players, which every transport implements.",
   "luaModules": [
     "haylen.net"
+  ],
+  "interfaces": [
+    {
+      "name": "Peer",
+      "documentation": "The connection of one player to a session of players, which matchmaking and the network models use without knowing what carries the bytes: a server with its clients, or members that all reach each other. Every transport of the engine and of plugins implements it on the frame thread. The one who holds the peer lets it go once with `release`, which leaves the session, and no call reaches it after that.",
+      "enums": [
+        {
+          "name": "Role",
+          "documentation": "The place of a peer in its session.",
+          "values": [
+            {
+              "name": "server",
+              "documentation": "The peer serves the session, and every client reaches it."
+            },
+            {
+              "name": "client",
+              "documentation": "The peer reaches the server of the session alone."
+            },
+            {
+              "name": "member",
+              "documentation": "The peer is a member of a session where every member reaches every other, such as a match that rolls back."
+            }
+          ]
+        },
+        {
+          "name": "Channel",
+          "documentation": "How a channel delivers its messages.",
+          "values": [
+            {
+              "name": "reliableOrdered",
+              "documentation": "Every message arrives once, in the order it was sent."
+            },
+            {
+              "name": "reliableUnordered",
+              "documentation": "Every message arrives once, in any order."
+            },
+            {
+              "name": "unreliable",
+              "documentation": "A message arrives at most once, in any order, or never, which suits a state that the next message replaces."
+            }
+          ]
+        },
+        {
+          "name": "EventKind",
+          "documentation": "What happened in the session.",
+          "values": [
+            {
+              "name": "joined",
+              "documentation": "A player became reachable."
+            },
+            {
+              "name": "left",
+              "documentation": "A player is no longer reachable, and a send to it fails."
+            },
+            {
+              "name": "received",
+              "documentation": "A message of a player arrived."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Event",
+          "documentation": "What happened in the session, with what it carries.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "enum<EventKind>",
+              "documentation": "What happened."
+            },
+            {
+              "name": "player",
+              "type": "u32",
+              "documentation": "The player that joined, left or sent the message."
+            },
+            {
+              "name": "channel",
+              "type": "enum<Channel>",
+              "documentation": "The channel of a message that arrived."
+            },
+            {
+              "name": "data",
+              "type": "bytes",
+              "documentation": "The bytes of a message that arrived, which stay valid while the sink runs."
+            }
+          ]
+        },
+        {
+          "name": "Stats",
+          "documentation": "How the connection to a player performs.",
+          "fields": [
+            {
+              "name": "roundTrip",
+              "type": "f64",
+              "documentation": "The seconds that a message and its answer take."
+            },
+            {
+              "name": "loss",
+              "type": "f32",
+              "documentation": "The share of the packets to the player that the network lost, from 0 to 1."
+            },
+            {
+              "name": "sentBytes",
+              "type": "u64",
+              "documentation": "The bytes of the messages sent to the player."
+            },
+            {
+              "name": "receivedBytes",
+              "type": "u64",
+              "documentation": "The bytes of the messages received from the player."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getLocalPlayer",
+          "documentation": "Answers the ID of the player of this peer, which is above 0 and unique in its session.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "u32",
+            "documentation": "The ID of the player."
+          }
+        },
+        {
+          "name": "getRole",
+          "documentation": "Answers the place of this peer in its session.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "enum<Role>",
+            "documentation": "The role of the peer."
+          }
+        },
+        {
+          "name": "getMaxMessageSize",
+          "documentation": "Answers the largest message that one send carries on a channel.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "channel",
+              "type": "enum<Channel>",
+              "documentation": "The channel."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The size in bytes."
+          }
+        },
+        {
+          "name": "send",
+          "documentation": "Sends a message to a player that the peer reaches. It fails for a player that the peer does not reach and for a message larger than the largest one of its channel.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "player",
+              "type": "u32",
+              "documentation": "The ID of the player."
+            },
+            {
+              "name": "channel",
+              "type": "enum<Channel>",
+              "documentation": "The channel that carries the message."
+            },
+            {
+              "name": "data",
+              "type": "bytes",
+              "documentation": "The bytes of the message."
+            }
+          ]
+        },
+        {
+          "name": "receive",
+          "documentation": "Writes every event that arrived since the last call, in the order they arrived.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "events",
+              "type": "sink<Event>",
+              "documentation": "The sink that receives each event."
+            }
+          ]
+        },
+        {
+          "name": "getStats",
+          "documentation": "Answers how the connection to a player that the peer reaches performs.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "player",
+              "type": "u32",
+              "documentation": "The ID of the player."
+            }
+          ],
+          "returns": {
+            "type": "struct<Stats>",
+            "documentation": "The figures of the connection."
+          }
+        },
+        {
+          "name": "disconnect",
+          "documentation": "Ends the connection to a player that the peer reaches, which then leaves: a server drops a client, and a client leaves its session by naming the server.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "player",
+              "type": "u32",
+              "documentation": "The ID of the player."
+            }
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Leaves the session without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    }
   ],
   "services": [
     {

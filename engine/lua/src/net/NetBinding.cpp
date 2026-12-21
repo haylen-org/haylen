@@ -19,6 +19,7 @@
 #include "haylen/net/SocketLink.hpp"
 #include "haylen/net/SocketsClient.hpp"
 #include "net/MessagePackBinding.hpp"
+#include "net/PeerBinding.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::net {
@@ -244,11 +245,13 @@ int NetBinding::open(lua_State* L) {
     };
     lua::Binding::newModule(L, functions);
     MessagePackBinding::addFunctions(L);
+    PeerBinding::addFunctions(L);
     return 1;
 }
 
 void NetBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::net::WebSocket>(L).function("send", &lua::Binding::native<&send>).function("sendBinary", &lua::Binding::native<&sendBinary>).function("ping", &lua::Binding::native<&ping>).function("close", &lua::Binding::native<&close>).function("on", &lua::Binding::native<&on>).property("state", &getState).property("url", &getUrl).property("protocol", &getProtocol).property("attempt", &getAttempt).property("bufferedAmount", &getBufferedAmount).install();
+    PeerBinding::install(L);
     lua::Binding::preload(L, "haylen.net", &open);
 }
 

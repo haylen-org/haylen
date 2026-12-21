@@ -283,7 +283,9 @@ set(HAYLEN_TEST_SOURCES
   math/VectorTests.cpp
   net/ContractWebSocketTests.cpp
   net/HttpClientTests.cpp
+  net/LocalNetworkTests.cpp
   net/NetRedrawTests.cpp
+  net/PeerContractTests.cpp
   net/SocketTests.cpp
   net/SocketsServiceTests.cpp
   net/WebSocketProtocolTests.cpp

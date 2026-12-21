@@ -1,0 +1,134 @@
+# 🧱 Network architecture
+
+This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the thread of each part, what each platform carries, how a plugin brings a peer of its own and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
+
+## The layers
+
+Each layer reaches only the layer under it, so a layer changes without touching the ones above.
+
+| Layer | What it holds | Where it lives |
+| --- | --- | --- |
+| Transports | The HTTP client, the WebSocket client, the TCP and UDP sockets and servers of Varn, and MessagePack. | The engine, on every platform that allows each one. |
+| Peers | `net::Peer`, the connection of one player to a session of players, and the local network. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
+| Sessions and models | Matchmaking, the server of a game and the models that keep a match in step, such as one that rolls back. | Plugins and apps. |
+
+The code of the top layer reaches the network only through `net::Peer`, so it runs on every transport. The engine holds only the general pieces that every model of a match uses, and each model is a plugin that apps choose. A client of the game server of another company is a plugin too, written in Lua on the transports of the first layer with the model of its own server, so it skips the peers.
+
+## The peer
+
+A peer is the connection of one player to a session. Every player has an ID above `0` that is unique in its session. A peer has one of three roles:
+
+- A `server` serves the session, and every client reaches it.
+- A `client` reaches the server alone.
+- A `member` reaches every other member, such as in a match that rolls back where every player sends its input to all the others.
+
+A message travels on one of three channels. `reliableOrdered` delivers every message once and in order, such as chat and commands. `reliableUnordered` delivers every message once in any order, such as the pieces of a level. `unreliable` delivers a message at most once, such as the state of a moving player that the next message replaces. Each channel has a largest message, which `getMaxMessageSize` answers.
+
+A peer never calls the app. The app asks for the events with `receive` once for each step of the match, which keeps the step in one place and costs nothing between steps. An event tells that a player `joined`, `left` or that a message was `received`, with its bytes.
+
+```lua
+local net = require('haylen.net')
+
+local network = net.newLocalNetwork({latency = 0.05})
+local server = network:addPeer('server')
+local client = network:addPeer('client')
+
+client:send(server.localPlayer, 'Jump.')
+network:advance(0.1)
+for _, event in ipairs(server:receive()) do
+    print(event.kind, event.player, event.data)
+end
+```
+
+In C++, `net::Peer` holds a peer and lets it go when it is destroyed. Its `receive` hands each event to a function without allocating, and the bytes of a message stay valid while the function runs.
+
+```cpp
+#include "haylen/net/LocalNetwork.hpp"
+
+const std::shared_ptr<haylen::net::LocalNetwork> network = haylen::net::LocalNetwork::create({.latency = 0.05});
+const haylen::net::Peer server = network->addPeer(haylen::net::Peer::Role::Server);
+const haylen::net::Peer client = network->addPeer(haylen::net::Peer::Role::Client);
+
+const std::array<std::byte, 2> input{std::byte{1}, std::byte{0}};
+client.send(server.getLocalPlayer(), haylen::net::Peer::Channel::Unreliable, input);
+network->advance(0.1);
+server.receive([](const haylen::net::Peer::Event& event) { std::printf("%u sent %zu bytes.\n", event.player, event.data.size()); });
+```
+
+The [`haylen.net` reference](../lua-api/net.md#peer) lists every method of a peer.
+
+## The local network
+
+The local network runs every player of a session inside one app, with the latency, the jitter and the loss that its options simulate. A lost message of the `unreliable` channel never arrives, and a lost message of a reliable channel arrives one round trip later for each loss, as a transport that sends it again would deliver it. A message of `reliableOrdered` waits for the ones sent before it.
+
+Its clock moves only with `advance`, and its jitter and loss come from the seed of its options. So the same seed and the same steps deliver the same events on every platform, which makes a test of a match repeat exactly. A network holds one server with its clients, where the server comes first, or members.
+
+```lua
+local net = require('haylen.net')
+
+-- Four members that roll back, on a network as bad as a busy phone network.
+local network = net.newLocalNetwork({latency = 0.08, jitter = 0.03, loss = 0.05, seed = 42})
+local members = {}
+for index = 1, 4 do
+    members[index] = network:addPeer('member')
+end
+```
+
+## Threads and the path of a message
+
+Every peer and every transport of the engine works on the frame thread, and no call of a peer blocks it. A message of the local network is a copy in the memory of the network, which `advance` moves to the peer it goes to. Once the buffers of the network have grown to the size of a step, a send, a step and a receive allocate nothing.
+
+A WebSocket of the engine runs on the sockets of the event loop of the engine on the desktops, iOS, iPadOS, tvOS, Mac Catalyst and Android. The poll of the event loop at the start of each frame reads and writes the bytes and delivers the events on the frame thread. In the browser, the WebSocket of the page carries the bytes through the service `haylen.platform.WebSockets` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and its events reach the engine at the next frame.
+
+## What each platform carries
+
+| Transport | Desktops | iOS, iPadOS, tvOS and Mac Catalyst | Android | Web |
+| --- | --- | --- | --- | --- |
+| Local network | Yes | Yes | Yes | Yes |
+| WebSocket client | Yes | Yes | Yes | Yes, through the WebSocket of the page |
+| HTTP client | Yes | Yes, through `NSURLSession` | Yes, through `HttpURLConnection` | Yes, through `fetch` of the page |
+| TCP and UDP sockets | Yes | Yes | Yes | No, since browsers open no raw sockets |
+| HTTP and WebSocket servers | Yes | Yes | Yes | No, since a page cannot accept connections |
+
+The [networking guide](networking.md#what-each-platform-offers) explains each limit of the browser and of Android.
+
+## A peer of a plugin
+
+A peer is the interface `haylen.net.Peer` of the [plugin contract](../reference/contract.md), so a plugin of any language that calls C brings a peer of its own transport, such as the network of a store or a relay of a cloud service. A C++ plugin derives from `net::PeerProvider` and hands its peers as a `PeerClient`, which `net::Peer` holds. Its peer follows the contract of the interface:
+
+- Every call comes on the frame thread and never blocks it.
+- `send` fails for a player that the peer does not reach and for a message larger than the largest one of its channel, and it delivers by the rules of the channel.
+- `receive` writes every event that arrived since the last call, in the order they arrived, and the bytes of a message stay valid while the sink runs.
+- `disconnect` makes both sides hear that the other left, and `release` makes every player that the peer reached hear it leave, and no call reaches the peer after it.
+
+```cpp
+#include "haylen/net/PeerProvider.hpp"
+
+class StorePeer final : public haylen::net::PeerProvider {
+  public:
+    std::uint32_t getLocalPlayer() noexcept override;
+    haylen::net::PeerClient::Role getRole() noexcept override;
+    std::uint64_t getMaxMessageSize(haylen::net::PeerClient::Channel channel) noexcept override;
+    void send(std::uint32_t player, haylen::net::PeerClient::Channel channel, std::span<const std::byte> data) override;
+    void receive(HaylenSink events) noexcept override;
+    haylen::net::PeerClient::Stats getStats(std::uint32_t player) override;
+    void disconnect(std::uint32_t player) override;
+    void release() noexcept override;
+};
+```
+
+The suite `PeerContractTest` of `engine/tests/net/PeerContractTests.cpp` checks these rules on any peer: joins, the delivery of each channel under loss, the refusals, the leaves and the counts of bytes. A transport runs it through a `PeerHarness` of `engine/tests/net/PeerHarness.hpp`, which starts its sessions and lets its transport carry what was sent for one step. The tests of the local network instantiate it in `engine/tests/net/LocalNetworkTests.cpp`, and a plugin compiles the suite into its own test program with a harness of its peer the same way.
+
+## Performance goals
+
+The peers keep these goals, which the tests and the benchmark of the network check:
+
+- A send, a step of the network and a receive allocate nothing once the buffers have grown to the size of a step. The test `LocalNetworkTest.SendsCarriesAndReceivesWithoutAllocatingOnceWarm` fails on an allocation.
+- A step reads the events of a peer in one call, so a model of a match crosses the plugin contract once for each peer in a step, never once for each message or object.
+- The events of a step reach Lua as one list for each peer, so a script never pays a call across the Lua boundary for each message.
+
+The command `haylen engine bench --suite net` builds `haylen-net-benchmark` and prints the average microseconds and the allocations of each measurement: the step of a server with 64 clients that send their input unreliably and receive their state reliably, the step of 8 members that send their input to each other, and 10 thousand messages of one step between two peers.
+
+```bash
+./haylen engine bench --suite net
+```

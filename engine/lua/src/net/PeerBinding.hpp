@@ -1,0 +1,68 @@
+#pragma once
+
+#include <lua.hpp>
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+
+#include "haylen/lua/Type.hpp"
+#include "haylen/net/LocalNetwork.hpp"
+#include "haylen/net/Peer.hpp"
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::net::LocalNetwork> {
+    static constexpr const char* kName = "haylen.LocalNetwork";
+    using Storage = std::shared_ptr<haylen::net::LocalNetwork>;
+};
+
+template <> struct Type<haylen::net::Peer> {
+    static constexpr const char* kName = "haylen.Peer";
+    using Storage = haylen::net::Peer;
+};
+
+} // namespace haylen::lua
+
+namespace haylen::lua::net {
+
+// Installs the `Peer` class, which a script uses to talk with the other players of a session, and the `LocalNetwork` class of the local network that simulates one in the process.
+class PeerBinding final {
+  public:
+    static void install(lua_State* L);
+
+    // Sets `newLocalNetwork` on the module table at the top of the stack.
+    static void addFunctions(lua_State* L);
+
+  private:
+    // A copy of an event that a peer received, which the binding turns into a table once the peer handed every event over.
+    struct Received {
+        haylen::net::Peer::EventKind kind = haylen::net::Peer::EventKind::Received;
+        std::uint32_t player = 0;
+        haylen::net::Peer::Channel channel = haylen::net::Peer::Channel::ReliableOrdered;
+        std::string data;
+    };
+
+    static constexpr std::array<std::string_view, 6> kNetworkOptions{"latency", "jitter", "loss", "maxReliableSize", "maxUnreliableSize", "seed"};
+    static constexpr std::array<std::string_view, 1> kSendOptions{"channel"};
+
+    [[nodiscard]] static haylen::net::Peer& checkOpen(lua_State* L);
+    static void pushEvent(lua_State* L, const Received& event);
+
+    static int newLocalNetwork(lua_State* L);
+    static int addPeer(lua_State* L);
+    static int advance(lua_State* L);
+    static int getTime(lua_State* L);
+    static int getLocalPlayer(lua_State* L);
+    static int getRole(lua_State* L);
+    static int maxMessageSize(lua_State* L);
+    static int send(lua_State* L);
+    static int receive(lua_State* L);
+    static int stats(lua_State* L);
+    static int disconnect(lua_State* L);
+    static int close(lua_State* L);
+};
+
+} // namespace haylen::lua::net

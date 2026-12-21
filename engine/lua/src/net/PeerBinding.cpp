@@ -1,0 +1,166 @@
+#include "net/PeerBinding.hpp"
+
+#include <span>
+#include <stdexcept>
+#include <vector>
+
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
+#include "haylen/lua/Userdata.hpp"
+
+namespace haylen::lua::net {
+
+// Makes a local network with `newLocalNetwork({latency = seconds, jitter = seconds, loss = share, maxReliableSize = bytes, maxUnreliableSize = bytes, seed = number})`.
+int PeerBinding::newLocalNetwork(lua_State* L) {
+    haylen::net::LocalNetwork::Options options;
+    if (!lua_isnoneornil(L, 1)) {
+        luaL_checktype(L, 1, LUA_TTABLE);
+        lua::Table::checkFields(L, 1, {kNetworkOptions});
+        lua::Table::readField(L, 1, "latency", options.latency);
+        lua::Table::readField(L, 1, "jitter", options.jitter);
+        lua::Table::readField(L, 1, "loss", options.loss);
+        lua::Table::readField(L, 1, "maxReliableSize", options.maxReliableSize);
+        lua::Table::readField(L, 1, "maxUnreliableSize", options.maxUnreliableSize);
+        lua::Table::readField(L, 1, "seed", options.seed);
+    }
+
+    lua::Userdata::emplace<haylen::net::LocalNetwork>(L, haylen::net::LocalNetwork::create(options));
+    return 1;
+}
+
+int PeerBinding::addPeer(lua_State* L) {
+    haylen::net::LocalNetwork& network = lua::Userdata::check<haylen::net::LocalNetwork>(L, 1);
+    const auto role = lua::Stack::read<haylen::net::Peer::Role>(L, 2);
+    lua::Userdata::emplace<haylen::net::Peer>(L, network.addPeer(role));
+    return 1;
+}
+
+int PeerBinding::advance(lua_State* L) {
+    lua::Userdata::check<haylen::net::LocalNetwork>(L, 1).advance(lua::Stack::read<double>(L, 2));
+    return 0;
+}
+
+int PeerBinding::getTime(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::LocalNetwork>(L, 1).getTime());
+    return 1;
+}
+
+haylen::net::Peer& PeerBinding::checkOpen(lua_State* L) {
+    haylen::net::Peer& peer = lua::Userdata::check<haylen::net::Peer>(L, 1);
+    if (!peer.getClient().isPresent()) {
+        throw std::invalid_argument("The peer is closed.");
+    }
+
+    return peer;
+}
+
+int PeerBinding::getLocalPlayer(lua_State* L) {
+    lua::Stack::push(L, checkOpen(L).getLocalPlayer());
+    return 1;
+}
+
+int PeerBinding::getRole(lua_State* L) {
+    lua::Stack::push(L, checkOpen(L).getRole());
+    return 1;
+}
+
+int PeerBinding::maxMessageSize(lua_State* L) {
+    const haylen::net::Peer& peer = checkOpen(L);
+    lua::Stack::push(L, peer.getMaxMessageSize(lua::Stack::read<haylen::net::Peer::Channel>(L, 2)));
+    return 1;
+}
+
+// Sends a Lua string byte for byte with `send(player, data, {channel = name})`, on the channel `reliableOrdered` unless the options name another.
+int PeerBinding::send(lua_State* L) {
+    const haylen::net::Peer& peer = checkOpen(L);
+    const auto player = lua::Stack::read<std::uint32_t>(L, 2);
+    const std::string_view data = lua::Stack::read<std::string_view>(L, 3);
+    haylen::net::Peer::Channel channel = haylen::net::Peer::Channel::ReliableOrdered;
+    if (!lua_isnoneornil(L, 4)) {
+        luaL_checktype(L, 4, LUA_TTABLE);
+        lua::Table::checkFields(L, 4, {kSendOptions});
+        lua::Table::readField(L, 4, "channel", channel);
+    }
+
+    peer.send(player, channel, std::as_bytes(std::span(data.data(), data.size())));
+    return 0;
+}
+
+void PeerBinding::pushEvent(lua_State* L, const Received& event) {
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, event.kind);
+    lua_setfield(L, -2, "kind");
+    lua::Stack::push(L, event.player);
+    lua_setfield(L, -2, "player");
+    if (event.kind != haylen::net::Peer::EventKind::Received) {
+        return;
+    }
+
+    lua::Stack::push(L, event.channel);
+    lua_setfield(L, -2, "channel");
+    lua::Stack::push(L, std::string_view(event.data));
+    lua_setfield(L, -2, "data");
+}
+
+// Answers the list of the events that arrived since the last call, which the peer hands over before any of them becomes a table.
+int PeerBinding::receive(lua_State* L) {
+    const haylen::net::Peer& peer = checkOpen(L);
+    std::vector<Received> events;
+    // clang-format off
+    peer.receive([&events](const haylen::net::Peer::Event& event) {
+        const std::string data(reinterpret_cast<const char*>(event.data.data()), event.data.size());
+        events.push_back(Received{.kind = event.kind, .player = event.player, .channel = event.channel, .data = data});
+    });
+    // clang-format on
+
+    lua_createtable(L, static_cast<int>(events.size()), 0);
+    for (std::size_t index = 0; index < events.size(); ++index) {
+        pushEvent(L, events[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int PeerBinding::stats(lua_State* L) {
+    const haylen::net::Peer& peer = checkOpen(L);
+    const haylen::net::Peer::Stats figures = peer.getStats(lua::Stack::read<std::uint32_t>(L, 2));
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, figures.roundTrip);
+    lua_setfield(L, -2, "roundTrip");
+    lua::Stack::push(L, figures.loss);
+    lua_setfield(L, -2, "loss");
+    lua::Stack::push(L, figures.sentBytes);
+    lua_setfield(L, -2, "sentBytes");
+    lua::Stack::push(L, figures.receivedBytes);
+    lua_setfield(L, -2, "receivedBytes");
+    return 1;
+}
+
+int PeerBinding::disconnect(lua_State* L) {
+    checkOpen(L).disconnect(lua::Stack::read<std::uint32_t>(L, 2));
+    return 0;
+}
+
+// Leaves the session, after which the peer refuses every call. Closing a closed peer does nothing.
+int PeerBinding::close(lua_State* L) {
+    lua::Userdata::check<haylen::net::Peer>(L, 1) = haylen::net::Peer(haylen::net::PeerClient());
+    return 0;
+}
+
+void PeerBinding::addFunctions(lua_State* L) {
+    const luaL_Reg functions[] = {
+        {"newLocalNetwork", &lua::Binding::native<&newLocalNetwork>},
+        {nullptr, nullptr},
+    };
+    luaL_setfuncs(L, functions, 0);
+}
+
+void PeerBinding::install(lua_State* L) {
+    lua::ClassBuilder<haylen::net::LocalNetwork>(L).function("addPeer", &lua::Binding::native<&addPeer>).function("advance", &lua::Binding::native<&advance>).property("time", &getTime).install();
+    lua::ClassBuilder<haylen::net::Peer>(L).function("maxMessageSize", &lua::Binding::native<&maxMessageSize>).function("send", &lua::Binding::native<&send>).function("receive", &lua::Binding::native<&receive>).function("stats", &lua::Binding::native<&stats>).function("disconnect", &lua::Binding::native<&disconnect>).function("close", &lua::Binding::native<&close>).property("localPlayer", &getLocalPlayer).property("role", &getRole).install();
+}
+
+} // namespace haylen::lua::net

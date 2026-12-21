@@ -12,6 +12,7 @@ Haylen gives an app three modules for the network. The modules `http` and `socke
 | Keep a live connection where the server can send at any time, such as a chat or a match | `net.connectWebSocket` | [`haylen.net`](../lua-api/net.md) |
 | Speak a protocol of your own over TCP or UDP, such as a game on the local network | `socket.tcp` and `socket.udp` | `socket` of Varn |
 | Serve HTTP or WebSockets from the app itself, such as a tool on the local network or a test server | `http.createServer` and `http.createApp` | `http` of Varn |
+| Play a session of players through one interface on any transport, or several players inside one app | `net.newLocalNetwork` and the methods of a peer | [`haylen.net`](../lua-api/net.md#netnewlocalnetworkoptions) |
 | Pack messages into small binary data | `net.encodeMessagePack` and `net.decodeMessagePack` | [`haylen.net`](../lua-api/net.md#netencodemessagepackvalue) |
 | Know whether the device is online | `haylen.networkState()` and the events `networkOnline` and `networkOffline` | [`haylen`](../lua-api/haylen.md#haylennetworkstate) |
 

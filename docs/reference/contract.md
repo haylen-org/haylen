@@ -1119,9 +1119,76 @@ A registry service. The sources of texts that plugins add to the catalog, whose 
 
 ## The context net
 
-The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus.
+The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, and the peers of the sessions of players, which every transport implements.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.net`.
+
+### `haylen.net.Peer`
+
+An interface. The connection of one player to a session of players, which matchmaking and the network models use without knowing what carries the bytes: a server with its clients, or members that all reach each other. Every transport of the engine and of plugins implements it on the frame thread. The one who holds the peer lets it go once with `release`, which leaves the session, and no call reaches it after that. The C++ layer calls it through `net::PeerClient` and implements it through `net::PeerProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getLocalPlayer()` | `u32` | `frame` | None | Answers the ID of the player of this peer, which is above 0 and unique in its session. |
+| `getRole()` | `enum<Role>` | `frame` | None | Answers the place of this peer in its session. |
+| `getMaxMessageSize(channel: enum<Channel>)` | `u64` | `frame` | None | Answers the largest message that one send carries on a channel. |
+| `send(player: u32, channel: enum<Channel>, data: bytes)` | Nothing | `frame` | `failed` | Sends a message to a player that the peer reaches. It fails for a player that the peer does not reach and for a message larger than the largest one of its channel. |
+| `receive(events: sink<Event>)` | Nothing | `frame` | None | Writes every event that arrived since the last call, in the order they arrived. |
+| `getStats(player: u32)` | `struct<Stats>` | `frame` | `failed` | Answers how the connection to a player that the peer reaches performs. |
+| `disconnect(player: u32)` | Nothing | `frame` | `failed` | Ends the connection to a player that the peer reaches, which then leaves: a server drops a client, and a client leaves its session by naming the server. |
+| `release()` | Nothing | `frame` | None | Leaves the session without reporting anything more and lets the object go. |
+
+#### The enum `Peer.Role` of net
+
+The place of a peer in its session.
+
+| Value | Description |
+| --- | --- |
+| `server` | The peer serves the session, and every client reaches it. |
+| `client` | The peer reaches the server of the session alone. |
+| `member` | The peer is a member of a session where every member reaches every other, such as a match that rolls back. |
+
+#### The enum `Peer.Channel` of net
+
+How a channel delivers its messages.
+
+| Value | Description |
+| --- | --- |
+| `reliableOrdered` | Every message arrives once, in the order it was sent. |
+| `reliableUnordered` | Every message arrives once, in any order. |
+| `unreliable` | A message arrives at most once, in any order, or never, which suits a state that the next message replaces. |
+
+#### The enum `Peer.EventKind` of net
+
+What happened in the session.
+
+| Value | Description |
+| --- | --- |
+| `joined` | A player became reachable. |
+| `left` | A player is no longer reachable, and a send to it fails. |
+| `received` | A message of a player arrived. |
+
+#### The struct `Peer.Event` of net
+
+What happened in the session, with what it carries.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `player` | `u32` | The player that joined, left or sent the message. |
+| `channel` | `enum<Channel>` | The channel of a message that arrived. |
+| `data` | `bytes` | The bytes of a message that arrived, which stay valid while the sink runs. |
+
+#### The struct `Peer.Stats` of net
+
+How the connection to a player performs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `roundTrip` | `f64` | The seconds that a message and its answer take. |
+| `loss` | `f32` | The share of the packets to the player that the network lost, from 0 to 1. |
+| `sentBytes` | `u64` | The bytes of the messages sent to the player. |
+| `receivedBytes` | `u64` | The bytes of the messages received from the player. |
 
 ### `haylen.net.Sockets`
 
