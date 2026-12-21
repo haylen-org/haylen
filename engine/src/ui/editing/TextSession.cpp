@@ -9,6 +9,7 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Utf8.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 
 namespace haylen::ui {
@@ -49,7 +50,7 @@ void TextSession::receiveAutofill(platform::TextInput::Edit edit) {
     autofills.push_back(std::move(edit));
 }
 
-bool TextSession::takeAutofill(ImGuiID id, std::string& value) {
+bool TextSession::takeAutofill(ItemStack::Id id, std::string& value) {
     const auto filled = std::ranges::find(autofills, std::uint64_t{id}, &platform::TextInput::Edit::field);
     if (filled == autofills.end()) {
         return false;
@@ -60,7 +61,7 @@ bool TextSession::takeAutofill(ImGuiID id, std::string& value) {
     return true;
 }
 
-std::optional<std::pair<std::uint32_t, std::uint32_t>> TextSession::takeSelection(ImGuiID id) noexcept {
+std::optional<std::pair<std::uint32_t, std::uint32_t>> TextSession::takeSelection(ItemStack::Id id) noexcept {
     if (!selectionRequest || selectionRequest->field != id) {
         return std::nullopt;
     }
@@ -69,7 +70,7 @@ std::optional<std::pair<std::uint32_t, std::uint32_t>> TextSession::takeSelectio
     return std::pair{taken.start, taken.end};
 }
 
-std::optional<TextSession::Replacement> TextSession::takeReplacement(ImGuiID id) noexcept {
+std::optional<TextSession::Replacement> TextSession::takeReplacement(ItemStack::Id id) noexcept {
     if (!replacement || replacement->field != id) {
         return std::nullopt;
     }
@@ -112,7 +113,7 @@ void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiSc
     keyboardOffset = LayoutContext::roundTo(keyboardLift, frameViewport.getPixelsPerUnit().y * uiScale);
 }
 
-void TextSession::addField(ImGuiID id, const math::Rect2D& fieldBounds, float lift, const platform::TextInput::Options& fieldOptions) {
+void TextSession::addField(ItemStack::Id id, const math::Rect2D& fieldBounds, float lift, const platform::TextInput::Options& fieldOptions) {
     fields.push_back({.id = id, .bounds = fieldBounds, .lift = lift, .options = fieldOptions, .form = currentForm});
 
     // The texts outlive the frame in the place of their field, so a field whose text did not grow reuses the storage of the frames before.
@@ -121,7 +122,7 @@ void TextSession::addField(ImGuiID id, const math::Rect2D& fieldBounds, float li
     }
 }
 
-void TextSession::placeHandles(ImGuiID id, const TextHandles::Field& field, const EditableText::Look& look) {
+void TextSession::placeHandles(ItemStack::Id id, const TextHandles::Field& field, const EditableText::Look& look) {
     if (id != active) {
         return;
     }
@@ -130,7 +131,7 @@ void TextSession::placeHandles(ImGuiID id, const TextHandles::Field& field, cons
     handleLook = &look;
 }
 
-void TextSession::setFieldText(ImGuiID id, std::string_view value) {
+void TextSession::setFieldText(ItemStack::Id id, std::string_view value) {
     const auto entry = std::ranges::find(fields, id, &Entry::id);
     if (entry == fields.end()) {
         return;
@@ -140,7 +141,7 @@ void TextSession::setFieldText(ImGuiID id, std::string_view value) {
     fieldTexts[index].assign(value);
 }
 
-void TextSession::submit(ImGuiID id) {
+void TextSession::submit(ItemStack::Id id) {
     const auto entry = std::ranges::find(fields, id, &Entry::id);
     if (entry == fields.end() || entry->form == 0) {
         return;
@@ -149,7 +150,7 @@ void TextSession::submit(ImGuiID id) {
     submittedForm = entry->form;
 }
 
-TextEditing::Result TextSession::synchronize(ImGuiID id, TextEditing& editing, bool changed, double time) {
+TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& editing, bool changed, double time) {
     const auto entry = std::ranges::find(fields, id, &Entry::id);
     if (entry == fields.end()) {
         return {};
@@ -290,7 +291,7 @@ bool TextSession::focusNextField() {
     return true;
 }
 
-bool TextSession::takeFocus(ImGuiID id) noexcept {
+bool TextSession::takeFocus(ItemStack::Id id) noexcept {
     if (id == 0 || id != focusTarget) {
         return false;
     }
@@ -346,7 +347,7 @@ void TextSession::hideEditMenus() {
     closeEditMenu();
 }
 
-std::optional<platform::TextInput::Action> TextSession::takeAction(ImGuiID id) {
+std::optional<platform::TextInput::Action> TextSession::takeAction(ItemStack::Id id) {
     if (id != active) {
         return std::nullopt;
     }
@@ -354,7 +355,7 @@ std::optional<platform::TextInput::Action> TextSession::takeAction(ImGuiID id) {
     return std::exchange(action, std::nullopt);
 }
 
-std::optional<std::pair<int, int>> TextSession::getComposition(ImGuiID id) const {
+std::optional<std::pair<int, int>> TextSession::getComposition(ItemStack::Id id) const {
     if (id != active || compositionStart < 0 || compositionEnd <= compositionStart) {
         return std::nullopt;
     }

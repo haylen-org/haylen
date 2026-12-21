@@ -17,6 +17,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/text/Style.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -99,7 +100,7 @@ class EditableText final {
         bool caretChanged = false;
 
         // The item of the field, which its focus target and the element of a screen reader take.
-        ImGuiID item = 0;
+        ItemStack::Id item = 0;
     };
 
     EditableText() = default;
@@ -206,10 +207,10 @@ class EditableText final {
     [[nodiscard]] static math::Rect2D getMenuTarget(const Look& shown, const math::Rect2D& caret);
 
     // Where the press of the field asks it to edit or moves its caret: a mouse where it went down, a finger where it tapped or where it held still long enough, or nothing.
-    [[nodiscard]] static std::optional<EditingPress> findEditingPress(const Context& context, ImGuiID id);
+    [[nodiscard]] static std::optional<EditingPress> findEditingPress(const Context& context, ItemStack::Id id);
 
     // Starts the editing of the field and gives it the focus, as a press of the pointer does when `pressed` and as the navigation or the app does otherwise.
-    void begin(Context& context, ImGuiID id, const math::Rect2D& bounds, std::string_view value, bool pressed);
+    void begin(Context& context, ItemStack::Id id, const math::Rect2D& bounds, std::string_view value, bool pressed);
     void end();
 
     // Applies the presses of the pointer, the handles of touch editing and the menu of a right click to the field being edited.
@@ -232,17 +233,17 @@ class EditableText final {
     [[nodiscard]] bool replaceForReader(Context& context, std::string& value, std::pair<std::uint32_t, std::uint32_t> characters, std::string_view text);
 
     // Starts the editing for a selection that a screen reader asked for and places it.
-    void selectForReader(Context& context, ImGuiID id, const math::Rect2D& bounds, std::string_view value, std::pair<std::uint32_t, std::uint32_t> characters);
+    void selectForReader(Context& context, ItemStack::Id id, const math::Rect2D& bounds, std::string_view value, std::pair<std::uint32_t, std::uint32_t> characters);
 
     // Returns the scroll of the text in this frame, from the wheel, a finger, the caret of a field being edited and the scroll bar.
-    [[nodiscard]] math::Vec2 scrollText(Context& context, ImGuiID id, const math::Rect2D& bounds, const Options& options, const Geometry& geometry, float overflow, bool barShown);
+    [[nodiscard]] math::Vec2 scrollText(Context& context, ItemStack::Id id, const math::Rect2D& bounds, const Options& options, const Geometry& geometry, float overflow, bool barShown);
 
     // Keeps what the field shows in the look and returns whether its parts changed.
     [[nodiscard]] bool keepText(Context& context, std::string_view placeholder, bool centered, math::Vec2 offset);
     [[nodiscard]] bool keepSelection(Context& context, math::Vec2 offset);
     [[nodiscard]] bool keepCaret(Context& context, TextSession& session, math::Vec2 offset);
-    [[nodiscard]] bool keepComposition(Context& context, const TextSession& session, ImGuiID id, math::Vec2 offset);
-    void placeHandles(TextSession& session, ImGuiID id, const Geometry& geometry);
+    [[nodiscard]] bool keepComposition(Context& context, const TextSession& session, ItemStack::Id id, math::Vec2 offset);
+    void placeHandles(TextSession& session, ItemStack::Id id, const Geometry& geometry);
 
     TextEditing editing;
     TextView view;
@@ -260,7 +261,7 @@ class EditableText final {
     std::string original;
 
     // What the field ran with in the frame it last drew, which the keys it hears before the next frame read.
-    ImGuiID item = 0;
+    ItemStack::Id item = 0;
     TextEditing::Keys keys = TextEditing::Keys::Standard;
     bool editingNow = false;
     bool multiline = false;

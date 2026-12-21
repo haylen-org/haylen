@@ -14,6 +14,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/components/ChoiceItem.hpp"
@@ -81,7 +82,7 @@ class Tree final : public Component {
     void drawItems(Context& context, const math::Rect2D& bounds, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row);
     void paintItems(PaintContext& paintContext, Painter& painter, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row, bool highlight);
     void toggle(Context& context, const ChoiceItem& item);
-    void addPart(Context& context, ImGuiID row, const ChoiceItem& item, const math::Rect2D& area, bool open) const;
+    void addPart(Context& context, ItemStack::Id row, const ChoiceItem& item, const math::Rect2D& area, bool open) const;
 
     std::vector<ChoiceItem> items;
     std::string selected;

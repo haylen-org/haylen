@@ -7,14 +7,15 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 
 namespace haylen::ui {
 
-DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& component, std::string_view entry, std::string_view image, ImGuiID part, const math::Rect2D& bounds, bool carries) {
+DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& component, std::string_view entry, std::string_view image, ItemStack::Id part, const math::Rect2D& bounds, bool carries) {
     Result result;
-    const ImGuiID item = part;
+    const ItemStack::Id item = part;
     const Component::CommonProperties& common = component.getCommon();
     DragSession& drag = context.getDrag();
     const DragSession::PayloadView payload{.type = common.dragType, .source = component.getId(), .item = entry, .image = image};
@@ -99,7 +100,7 @@ void DragAndDrop::drawPicture(Context& context, std::string_view image, const ma
     context.endDragLayer();
 }
 
-void DragAndDrop::drawCarried(Context& context, ImGuiID item, const math::Rect2D& bounds) {
+void DragAndDrop::drawCarried(Context& context, ItemStack::Id item, const math::Rect2D& bounds) {
     const DragSession& drag = context.getDrag();
     if (!drag.isCarried() || drag.getPayload().image.empty() || context.getFocus().getFocusedTarget() != item) {
         return;

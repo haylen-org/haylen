@@ -23,6 +23,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/CollectionSource.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
@@ -496,9 +497,9 @@ class Collection : public Component {
     // Picks the focused item up or drops the carried one when accept presses an interactive cell of a reorderable collection, and returns whether it did.
     [[nodiscard]] bool takeCarry(Context& context, const CollectionCell& cell);
     [[nodiscard]] std::optional<std::size_t> findCellIndex(std::string_view item) const;
-    bool drawLifted(Context& context, ImGuiID reveal);
+    bool drawLifted(Context& context, ItemStack::Id reveal);
     void paintDropMark(Painter& painter, Context& context, const math::Rect2D& target, bool before) const;
-    void paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect, ImGuiID item) const;
+    void paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect, ItemStack::Id item) const;
     void takePaging(Context& context);
     void requestScroll(std::size_t index, ScrollRequest request);
     void checkFinite(double value, std::string_view what) const;
@@ -511,11 +512,11 @@ class Collection : public Component {
     void bindWindow(Context& context);
     void drawContent(Context& context, const math::Rect2D& bounds);
     void drawCells(Context& context, const Range& window, std::optional<std::size_t> sticky);
-    bool drawSticky(Context& context, std::size_t index, ImGuiID reveal);
-    bool drawCell(Context& context, CollectionCell& cell, const math::Rect2D& layoutRect, ImGuiID reveal);
+    bool drawSticky(Context& context, std::size_t index, ItemStack::Id reveal);
+    bool drawCell(Context& context, CollectionCell& cell, const math::Rect2D& layoutRect, ItemStack::Id reveal);
     [[nodiscard]] bool drawInteractive(Context& context, CollectionCell& cell, const math::Rect2D& rect);
     void select(std::size_t index, bool value);
-    void drawProxy(Context& context, bool focusDrawn, ImGuiID reveal);
+    void drawProxy(Context& context, bool focusDrawn, ItemStack::Id reveal);
     void drawFaded(Context& context, CollectionCell& cell, const math::Rect2D& rect);
     void drawLeaving(Context& context);
     void drawEmpty(Context& context);
@@ -617,8 +618,8 @@ class Collection : public Component {
     float idle = 0.0F;
     bool moving = false;
 
-    ImGuiID focusedTarget = 0;
-    ImGuiID rememberedTarget = 0;
+    ItemStack::Id focusedTarget = 0;
+    ItemStack::Id rememberedTarget = 0;
     std::optional<std::size_t> focusedIndex;
     std::string focusedItem;
     std::optional<std::size_t> pendingFocus;

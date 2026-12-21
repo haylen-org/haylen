@@ -3,6 +3,7 @@
 #include <imgui.h>
 
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/ui/ItemStack.hpp"
 
 namespace haylen::ui {
 
@@ -13,7 +14,7 @@ class Scroller;
 class ScrollFinger final {
   public:
     // Follows the press of the frame over the area `id` inside `bounds` and moves `scroller` with it, forward as the finger moves up or to the left, or to the right for a horizontal area laid out `rightToLeft`, whose content starts at its right end. Returns whether the finger took hold of the content in this frame, so a scroll that the app asked for ends.
-    bool follow(Context& context, Scroller& scroller, ImGuiID id, const math::Rect2D& bounds, bool horizontal, bool underPointer, bool rightToLeft = false);
+    bool follow(Context& context, Scroller& scroller, ItemStack::Id id, const math::Rect2D& bounds, bool horizontal, bool underPointer, bool rightToLeft = false);
 
     [[nodiscard]] bool isDragging() const noexcept {
         return dragging;
@@ -21,7 +22,7 @@ class ScrollFinger final {
 
   private:
     // The content catches up with the finger at once, and a field being edited keeps editing while the finger scrolls the area, while any other item lets the finger go.
-    [[nodiscard]] bool take(Context& context, Scroller& scroller, ImGuiID id, const math::Rect2D& bounds, bool horizontal);
+    [[nodiscard]] bool take(Context& context, Scroller& scroller, ItemStack::Id id, const math::Rect2D& bounds, bool horizontal);
     [[nodiscard]] double toOffset(float fingerMotion) const noexcept;
 
     bool pressed = false;

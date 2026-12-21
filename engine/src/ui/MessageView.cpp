@@ -11,6 +11,7 @@
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/MessageStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/Transform.hpp"
@@ -150,11 +151,11 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
     const float alpha = message.appear * fade * (1.0F - std::min(1.0F, std::fabs(message.swipe) / std::max(1.0F, layout.size.x)));
 
     // Each message draws in a pane of its own, above every GUI and every presentation, with the messages behind the front of a deck under it. The messages behind the front of a deck that never opens leave every press to the front one. The edges of the message fade over a pixel that reaches past its frame, so its paint may cross the frame by a little.
-    const Panes::Id pane = Panes::makeId("message", static_cast<std::uintptr_t>(message.key));
+    const Panes::Id pane = Panes::makeId("message", static_cast<std::uint64_t>(message.key));
     const bool input = fade >= 1.0F && !going && !(deck && !content.expandable && place->depth > 0);
     const math::Rect2D reach = frame.expanded(context.getMetric(Theme::Metric::BorderWidth) + 2.0F);
     context.beginPane({.id = pane, .area = frame, .clip = reach, .input = input, .stack = Panes::Stack::Front, .rank = kMessageRank - place->depth});
-    ImGui::PushID(static_cast<int>(pane));
+    context.pushId(static_cast<int>(pane));
     AccessibilityTree& tree = context.getAccessibility();
     if (tree.isEnabled()) {
         describe(message);
@@ -172,7 +173,7 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
     painter.popOpacity();
     context.play(parts);
     context.popReshape();
-    ImGui::PopID();
+    context.popId();
     context.endPane();
 
     const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
@@ -323,8 +324,8 @@ void MessageView::drawParts(Painter& painter, Message& message, const Layout& la
         const float radius = area.height * 0.5F;
         const std::string_view action = context.getText(content.action);
         message.actionRegion->setInterest({.tap = true});
-        const Widgets::Interaction pressed = Widgets::interactRegion(context, layer, message.actionRegion, area, ImGui::GetID("##action"));
-        const ImGuiID item = pressed.id;
+        const Widgets::Interaction pressed = Widgets::interactRegion(context, layer, message.actionRegion, area, context.getId("##action"));
+        const ItemStack::Id item = pressed.id;
         tree.addButton(context, item, area, action);
         if (pressed.isHovered()) {
             Surfaces::fill(painter, area, colors.ink.withAlpha(colors.ink.a * (pressed.isPressed() ? 0.24F : 0.14F)), radius);
@@ -350,8 +351,8 @@ void MessageView::drawParts(Painter& painter, Message& message, const Layout& la
     }
 
     message.closeRegion->setInterest({.tap = true});
-    const Widgets::Interaction pressed = Widgets::interactRegion(context, layer, message.closeRegion, area, ImGui::GetID("##close"));
-    const ImGuiID item = pressed.id;
+    const Widgets::Interaction pressed = Widgets::interactRegion(context, layer, message.closeRegion, area, context.getId("##close"));
+    const ItemStack::Id item = pressed.id;
     tree.addButton(context, item, area, "Close");
     if (!Widgets::closeImage(painter, context, area, pressed.state)) {
         Widgets::cross(painter, area.getCenter(), area.height * 0.28F, context.getMetric(Theme::Metric::StrokeWidth), colors.ink.withAlpha(colors.ink.a * (pressed.isHovered() ? 1.0F : 0.75F)));

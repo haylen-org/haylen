@@ -34,6 +34,7 @@
 #include "haylen/ui/FocusWrap.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/Invalidation.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindDescriptor.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/NodeHandle.hpp"
@@ -515,7 +516,7 @@ class Component {
     }
 
     // Folds the state of a part of the node into what decides its highlight, such as the hovered arrow of a stepper, so a change of the state of any part records the highlight again.
-    void addPartState(ImGuiID item, const InteractionState& state) noexcept;
+    void addPartState(ItemStack::Id item, const InteractionState& state) noexcept;
 
     // Keeps the focus ring the node shows this frame around an item, in UI coordinates, with the corner radius of the item and whether the clip of its window cuts it, which the node paints into its focus layer once it moves or changes.
     void setFocusRing(const math::Rect2D& ring, float radius, bool clipped) noexcept;
@@ -654,6 +655,9 @@ class Component {
 
     // The common properties of a kind that moves entries of its own, which take the entries of the default type, so entries move between every such kind unless the app names other types.
     [[nodiscard]] static CommonProperties makeEntryDefaults(bool draggable);
+
+    // Shows a tooltip of a text by the pointer for this frame, with the surface of the theme, such as the hint of a part of rich text.
+    static void showTooltip(Context& context, std::string_view text);
 
     // Whether the kind drags and takes entries of its own through `draggable` and `accepts`, such as the rows of a list, instead of the node.
     [[nodiscard]] virtual bool hasDragEntries() const noexcept {
@@ -912,7 +916,7 @@ class Component {
     std::vector<NodeHandle>* relayoutRoots = nullptr;
     bool relayoutListed = false;
     std::shared_ptr<Transform> transform = std::make_shared<Transform>();
-    ImGuiID drawId = 0;
+    ItemStack::Id drawId = 0;
 
     // Names the ImGui items of the node, so a node that its GUI builds again keeps the state of its items: its id, or its kind and its place among its siblings, and in the template of a collection cell its place in the template, so the items follow the item the cell shows.
     NodeKey key;

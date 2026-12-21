@@ -14,6 +14,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -163,7 +164,7 @@ void SlotGrid::paint(PaintContext& paintContext, Painter& painter) {
         const Slot& slot = slots[index];
         const math::Rect2D area = getSlotArea(context, paintContext.getContent(), index);
         if (!slot.enabled) {
-            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+            painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
         }
 
         if (!slot.image.empty()) {
@@ -193,7 +194,7 @@ void SlotGrid::paintHighlight(PaintContext& paintContext, Painter& painter) {
         const Theme::Color hoverFill = slotHovered ? Theme::Color::BorderStrong : Theme::Color::Raised;
         const Theme::Color fill = chosen ? Theme::Color::Selection : hoverFill;
         if (!slot.enabled) {
-            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+            painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
         }
 
         Surfaces::draw(painter, context, surface, area, context.getColor(fill), context.getColor(chosen ? Theme::Color::Accent : Theme::Color::Border), context.getMetric(Theme::Metric::ControlRadius));
@@ -207,11 +208,11 @@ void SlotGrid::paintHighlight(PaintContext& paintContext, Painter& painter) {
 void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect2D& area, bool focusTarget) {
     const Slot& slot = slots[index];
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
-    ImGui::PushID(slot.id.c_str());
-    ImGui::BeginDisabled(!slot.enabled);
+    context.pushId(slot.id.c_str());
+    context.beginDisabled(!slot.enabled);
     const Widgets::Interaction state = Widgets::interact(context, area, radius, "##slot");
     shown.show(index, state);
-    const ImGuiID item = state.id;
+    const ItemStack::Id item = state.id;
     const bool activated = context.getFocus().isActivated(item);
 
     if (focusTarget) {
@@ -229,8 +230,8 @@ void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect2D&
     }
 
     DragAndDrop::drawCarried(context, item, area);
-    ImGui::EndDisabled();
-    ImGui::PopID();
+    context.endDisabled();
+    context.popId();
 
     if (moved.dragged && dragging != slot.id) {
         dragging = slot.id;

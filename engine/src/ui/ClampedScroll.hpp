@@ -5,6 +5,7 @@
 #include <imgui.h>
 
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
 #include "ui/ScrollFinger.hpp"
 #include "ui/Scroller.hpp"
@@ -17,7 +18,7 @@ class Context;
 class ClampedScroll final {
   public:
     // Moves the content of the area `id` inside `bounds` by the input of the frame with the curves of `physics`, or of the theme without it, and returns how far it shows from its top, out of `maximum`, for a view `view` long.
-    double update(Context& context, ImGuiID id, const math::Rect2D& bounds, double maximum, double view, bool hovered, std::optional<ScrollPhysics> physics);
+    double update(Context& context, ItemStack::Id id, const math::Rect2D& bounds, double maximum, double view, bool hovered, std::optional<ScrollPhysics> physics);
 
     // Jumps to an offset that something else asks for, such as the caret of a field or a scroll bar.
     void jumpTo(double offset) noexcept {

@@ -292,7 +292,7 @@ void Dialog::drawContent(Context& context, const math::Rect2D& frame, const math
         // The place of an answer moves only with the layout of the card, which records its paint again.
         button.place = place.translated(-frame.getMin());
 
-        ImGui::PushID(button.id.c_str());
+        context.pushId(button.id.c_str());
         const Widgets::Interaction press = Widgets::interact(context, place, context.getMetric(Theme::Metric::ControlRadius));
         button.state = press.state;
         context.getAccessibility().addPart(context, press.id, place, platform::AccessibilityElement::Role::Button, text, 0);
@@ -302,7 +302,7 @@ void Dialog::drawContent(Context& context, const math::Rect2D& frame, const math
             Widgets::focusItem(context, press.id, press.bounds);
         }
 
-        ImGui::PopID();
+        context.popId();
 
         if (press.clicked) {
             context.playSound(Theme::Sound::Press);
@@ -379,7 +379,7 @@ void Dialog::drawBody(Context& context, const math::Rect2D& body, const math::Re
     const double reach = std::max(0.0F, y - spacing - start + cover - body.height);
     const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
     const bool overBody = getPointerState().isOver() && pointer && body.contains(*pointer);
-    const double offset = scroll.update(context, ImGui::GetID("##body"), body, reach, body.height, overBody, std::nullopt);
+    const double offset = scroll.update(context, context.getId("##body"), body, reach, body.height, overBody, std::nullopt);
     if (const std::optional<double> revealed = focus.revealIn(firstTarget, body, false, offset, reach)) {
         scroll.jumpTo(*revealed);
     }

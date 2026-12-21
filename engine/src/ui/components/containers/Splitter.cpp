@@ -330,9 +330,9 @@ void Splitter::followHandles(Context& context, const math::Rect2D& bounds) {
             flags |= ImGuiButtonFlags_NoNavFocus;
         }
 
-        ImGui::PushID(static_cast<int>(index));
+        context.pushId(static_cast<int>(index));
         const Widgets::Interaction state = Widgets::drag(context, getHandleRect(context, bounds, index, reach), 0.0F, "##handle", flags);
-        ImGui::PopID();
+        context.popId();
 
         if (index == focusedHandle && focusMoved) {
             Widgets::focusItem(context, state.id, state.bounds);

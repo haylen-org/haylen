@@ -13,6 +13,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -253,9 +254,9 @@ std::optional<TimePicker::Cell> TimePicker::drawGrids(Context& context) {
     std::optional<Cell> picked;
     for (std::size_t index = 0; index < cells.size(); ++index) {
         const Cell& cell = cells[index];
-        ImGui::PushID(static_cast<int>(index));
+        context.pushId(static_cast<int>(index));
         const Widgets::Interaction state = Widgets::interact(context, cell.area, context.getMetric(Theme::Metric::ControlRadius), "##cell");
-        ImGui::PopID();
+        context.popId();
         cellItems[index] = state.id;
         cellStates[index] = state.state;
         tree.addPart(context, state.id, cell.area, Element::Role::Button, cellNames[index], isChosen(cell) ? Element::Selected : 0);
@@ -304,7 +305,7 @@ void TimePicker::paintGrids(Painter& painter, Context& context) const {
 }
 
 // The rings of the focus paint over the grids, since the layers of the field lie under its popup.
-void TimePicker::paintRing(Painter& painter, Context& context, const math::Rect2D& area, ImGuiID item) const {
+void TimePicker::paintRing(Painter& painter, Context& context, const math::Rect2D& area, ItemStack::Id item) const {
     if (!context.getFocus().isRingShown(item)) {
         return;
     }

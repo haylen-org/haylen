@@ -8,6 +8,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 
@@ -75,7 +76,7 @@ class RangeSlider final : public Component {
     bool held = false;
 
     // The part of the knobs in the frame being drawn, whether accept switched the knob it moves and whether a press or accept holds it.
-    ImGuiID part = 0;
+    ItemStack::Id part = 0;
     math::Rect2D partBounds;
     bool switched = false;
     bool holding = false;

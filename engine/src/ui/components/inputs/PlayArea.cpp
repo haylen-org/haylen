@@ -7,6 +7,7 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
@@ -27,7 +28,7 @@ GestureInterest PlayArea::getGestureInterest(const PointerEvent&) const {
 
 void PlayArea::render(Context& context, const math::Rect2D&) {
     const math::Rect2D& bounds = getBounds();
-    const ImGuiID itemId = ImGui::GetID("##play");
+    const ItemStack::Id itemId = context.getId("##play");
     context.getFocus().addPlayArea(itemId, bounds);
 
     const std::optional<PointerState::Press>& press = getPointerState().getPress();

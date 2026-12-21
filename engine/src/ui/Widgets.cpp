@@ -18,6 +18,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/input/PointerRegion.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
@@ -102,7 +103,7 @@ Widgets::Interaction Widgets::drag(Context& context, const math::Rect2D& bounds,
 }
 
 Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, ImGuiButtonFlags flags, bool claims) {
-    const ImGuiID id = ImGui::GetID(label.data(), label.data() + label.size());
+    const ItemStack::Id id = context.getId(label);
 
     // Parts scrolled out of view still register, so navigation can reach them and scroll them in. Parts that never take the focus, such as the arrows of a stepper, stay out of navigation.
     const bool navigable = (flags & ImGuiButtonFlags_NoNavFocus) == 0;
@@ -121,7 +122,7 @@ Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect2D&
     Component* node = context.getDrawingNode();
     bool hovered = false;
     bool held = false;
-    if (node != nullptr && (GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0) {
+    if (node != nullptr && !context.isDisabled()) {
         const PointerState& pointer = node->getPointerState();
         const std::optional<PointerState::Press>& press = pointer.getPress();
         const bool pressed = press && press->part == id;
@@ -154,7 +155,7 @@ Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect2D&
     return interaction;
 }
 
-Widgets::Interaction Widgets::interactRegion(Context& context, GuiLayer& layer, const std::shared_ptr<PointerRegion>& region, const math::Rect2D& area, ImGuiID id) {
+Widgets::Interaction Widgets::interactRegion(Context& context, GuiLayer& layer, const std::shared_ptr<PointerRegion>& region, const math::Rect2D& area, ItemStack::Id id) {
     layer.showRegion(region, area, context.getPointerPane());
     PointerState& pointer = region->getState();
     const std::optional<PointerState::Press>& press = pointer.getPress();
@@ -173,7 +174,7 @@ bool Widgets::isVisible(const Context& context, const math::Rect2D& bounds) {
 }
 
 // The line runs a gap away from the edge of the control, and it may reach past the clip of a scrolled area so an item at the edge still shows it whole. The layers of a node lie under the overlays it opens, so an overlay shows the focus of its controls itself.
-void Widgets::showFocusRing(Context& context, const math::Rect2D& bounds, ImGuiID id, float radius) {
+void Widgets::showFocusRing(Context& context, const math::Rect2D& bounds, ItemStack::Id id, float radius) {
     Component* node = context.getDrawingNode();
     if (node == nullptr || context.getFocus().isDrawingOverlay() || !context.getFocus().isRingShown(id)) {
         return;
@@ -208,7 +209,7 @@ void Widgets::paintFocusRing(Painter& painter, Context& context, const math::Rec
     }
 }
 
-void Widgets::focusItem(Context& context, ImGuiID part, const math::Rect2D& bounds) {
+void Widgets::focusItem(Context& context, ItemStack::Id part, const math::Rect2D& bounds) {
     context.getFocus().focus(part, bounds);
 }
 
@@ -504,7 +505,7 @@ math::Vec2 Widgets::measureToggle(Context& context, std::string_view label, floa
 }
 
 // The knob slides toward its side over the transition duration of the theme, and ImGui storage keeps where it was.
-float Widgets::slideToggle(Context& context, ImGuiID item, bool value) {
+float Widgets::slideToggle(Context& context, ItemStack::Id item, bool value) {
     float& position = *ImGui::GetStateStorage()->GetFloatRef(item, value ? 1.0F : 0.0F);
     const float target = value ? 1.0F : 0.0F;
     const float duration = context.getMetric(Theme::Metric::TransitionDuration);
@@ -553,7 +554,7 @@ void Widgets::paintToggleMark(Painter& painter, Context& context, const math::Re
 }
 
 Widgets::SliderInteraction Widgets::slider(Context& context, const math::Rect2D& bounds, double& value, double minimum, double maximum, double step) {
-    const ImGuiID id = ImGui::GetID("##slider");
+    const ItemStack::Id id = context.getId("##slider");
     context.getFocus().addTarget(id, bounds);
 
     SliderInteraction result{.id = id, .bounds = bounds};
@@ -565,7 +566,7 @@ Widgets::SliderInteraction Widgets::slider(Context& context, const math::Rect2D&
     context.addPointerPart(bounds, id, true);
     const PointerState& pointer = node->getPointerState();
     const std::optional<PointerState::Press>& press = pointer.getPress();
-    const bool enabled = (GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0;
+    const bool enabled = !context.isDisabled();
     const bool held = enabled && press && press->part == id && press->isHeld();
     const bool hovered = enabled && (pointer.getHoveredPart() == id || held);
     if (held && press->began && context.getFocus().isFocusable()) {

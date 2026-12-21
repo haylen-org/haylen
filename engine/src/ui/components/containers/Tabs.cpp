@@ -70,12 +70,12 @@ void Tabs::render(Context& context, const math::Rect2D& bounds) {
         const math::Rect2D tab = context.mirror({x, bounds.y, getTabWidth(context, item), height}, bounds);
         x += tab.width;
         const bool current = static_cast<int>(index) == chosen;
-        ImGui::PushID(static_cast<int>(index));
-        ImGui::BeginDisabled(!item.enabled);
+        context.pushId(static_cast<int>(index));
+        context.beginDisabled(!item.enabled);
         const Widgets::Interaction state = Widgets::interact(context, tab, context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##tab");
         context.getAccessibility().addPart(context, state.id, tab, platform::AccessibilityElement::Role::Tab, context.getText(item.text), (current ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
-        ImGui::EndDisabled();
-        ImGui::PopID();
+        context.endDisabled();
+        context.popId();
 
         if (state.isHovered()) {
             hoveredTab = static_cast<int>(index);

@@ -30,6 +30,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/EventQueue.hpp"
 #include "haylen/ui/GuiHandover.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/MessageStack.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
 #include "haylen/ui/Style.hpp"
@@ -173,7 +174,7 @@ class Context final {
         SoundLoader soundFiles;
     };
 
-    Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, const localization::Catalog& textCatalog, const input::Input& devices, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
+    Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, const localization::Catalog& textCatalog, const input::Input& devices, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
 
     // The active theme, which every node reads from unless a node around it gives a theme or a style of its own.
     void setTheme(const Theme& value) noexcept {
@@ -211,7 +212,7 @@ class Context final {
         return layers.front().theme->getImageFilter();
     }
 
-    // A node with a theme, named as registered, or a style pushes it around its measuring and drawing, so it and every node inside it read its values. A node that draws also sets the ImGui style of the parts ImGui draws, such as the opacity of disabled items.
+    // A node with a theme, named as registered, or a style pushes it around its measuring and drawing, so it and every node inside it read its values. A node that draws also loads the sounds of its style.
     void pushStyle(std::string_view themeName, const Style* style, bool drawing);
     void popStyle();
 
@@ -253,16 +254,16 @@ class Context final {
     [[nodiscard]] math::Vec2 getWheelDistance() const noexcept;
 
     // Returns the wheel of the frame for an area that scrolls along one axis, and nothing while the gesture belongs to another area. A gesture keeps the axis it starts along and goes to the innermost area under the pointer that can move along it the way it scrolls, then stays with that area until it pauses. The `position` is how far the area shows from its top or left end, out of `maximum`, and `hovered` says whether the pointer is over the area and nothing covers it.
-    [[nodiscard]] WheelScroll takeWheel(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered);
+    [[nodiscard]] WheelScroll takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered);
 
     // Returns whether the finger that drags belongs to an area that it pressed and that can scroll along `horizontal`. The finger goes to the innermost such area once it travels past the slop along that axis more than across it, or at once to an area whose gliding content it caught, and stays with it until it lifts.
-    [[nodiscard]] bool takeDrag(ImGuiID area, const math::Rect2D& bounds, bool horizontal);
+    [[nodiscard]] bool takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal);
 
     // Keeps the finger that holds `item` when it travels or shares the screen, for a control that follows the pointer while held, such as a slider. A finger lets go of every other item then, so a swipe or a pinch never clicks it.
-    void keepDrag(ImGuiID item);
+    void keepDrag(ItemStack::Id item);
 
     // Returns how far an area scrolls in this frame, toward its bottom or right end when positive, while the player drags an item near one of its ends: within a quarter of its length or the theme metric `listRowHeight`, whichever is shorter, in the innermost area that can move that way, faster the closer the item gets to the edge. The `position` is how far the area shows from its top or left end, out of `maximum`.
-    [[nodiscard]] float takeEdgeScroll(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum);
+    [[nodiscard]] float takeEdgeScroll(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum);
 
     // A scroll that brings a node into view hands the arguments of its `scrollTo` to the scrolls that draw in this frame and the next one, since a command may come between two frames, so every scroll that holds the node brings it into view too, from the innermost one out to the scrolls around it.
     void revealNode(const core::Json& arguments);
@@ -383,6 +384,29 @@ class Context final {
     // The drag and drop that every GUI shares.
     [[nodiscard]] DragSession& getDrag() const noexcept {
         return drag;
+    }
+
+    // The scopes of the ids of the items being drawn, and the disabled scopes around them, whose items take no input and draw at the disabled opacity of the theme.
+    [[nodiscard]] ItemStack& getItems() const noexcept {
+        return items;
+    }
+    template <typename Name> void pushId(const Name& name) {
+        items.pushId(name);
+    }
+    void popId() {
+        items.popId();
+    }
+    template <typename Name> [[nodiscard]] ItemStack::Id getId(const Name& name) const noexcept {
+        return items.getId(name);
+    }
+    void beginDisabled(bool disabled) {
+        items.beginDisabled(disabled, getMetric(Theme::Metric::DisabledOpacity));
+    }
+    void endDisabled() {
+        items.endDisabled();
+    }
+    [[nodiscard]] bool isDisabled() const noexcept {
+        return items.isDisabled();
     }
     [[nodiscard]] const input::Input& getInput() const noexcept {
         return input;
@@ -627,7 +651,6 @@ class Context final {
     struct Layer {
         const Theme* theme = nullptr;
         const Style* style = nullptr;
-        bool imgui = false;
     };
 
     [[nodiscard]] const Theme::Cue* findSound(Theme::Sound role) const noexcept;
@@ -676,6 +699,7 @@ class Context final {
     Backend& backend;
     FocusNavigator& focus;
     DragSession& drag;
+    ItemStack& items;
     const localization::Catalog& catalog;
     const input::Input& input;
     Sources sources;

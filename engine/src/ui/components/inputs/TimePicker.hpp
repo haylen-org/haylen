@@ -12,6 +12,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/InteractionState.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
@@ -81,7 +82,7 @@ class TimePicker final : public Component {
     // Draws the grids while they are open, and returns the cell that the person picked.
     [[nodiscard]] std::optional<Cell> drawGrids(Context& context);
     void paintGrids(Painter& painter, Context& context) const;
-    void paintRing(Painter& painter, Context& context, const math::Rect2D& area, ImGuiID item) const;
+    void paintRing(Painter& painter, Context& context, const math::Rect2D& area, ItemStack::Id item) const;
 
     std::string value;
     TextValue placeholder;
@@ -103,7 +104,7 @@ class TimePicker final : public Component {
 
     // The cells of the open grids, with their items and what the pointer does to them.
     std::vector<Cell> cells;
-    std::vector<ImGuiID> cellItems;
+    std::vector<ItemStack::Id> cellItems;
     std::vector<InteractionState> cellStates;
 };
 

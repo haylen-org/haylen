@@ -9,6 +9,7 @@
 
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
@@ -71,7 +72,7 @@ void TextEditMenuView::draw(const math::Rect2D& screen) {
         const math::Rect2D item = context.mirror(laid, frame);
         along += widths[index];
 
-        const Widgets::Interaction state = Widgets::interactRegion(context, layer, regions[static_cast<std::size_t>(command)], item, ImGui::GetID(label.data(), label.data() + label.size()));
+        const Widgets::Interaction state = Widgets::interactRegion(context, layer, regions[static_cast<std::size_t>(command)], item, context.getId(label));
         context.getAccessibility().addButton(context, state.id, item, label);
         ListRow::paintHighlight(painter, context, item, state.state, false, rowRadii);
         Typography::drawAligned(painter, context, Theme::Font::Body, item, context.getColor(Theme::Color::Text), label, Alignment::Center);
@@ -91,7 +92,7 @@ void TextEditMenuView::draw(const math::Rect2D& screen) {
         return;
     }
 
-    const ImGuiID field = menu.field;
+    const ItemStack::Id field = menu.field;
     context.playSound(Theme::Sound::Press);
     session.closeEditMenu();
     context.getBackend().runEditCommand(field, *picked);

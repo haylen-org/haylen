@@ -9,6 +9,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
 
@@ -59,13 +60,13 @@ class ScrollArbiter final {
     }
 
     // Returns the wheel of the frame for an area that scrolls along one axis, and nothing while the gesture belongs to another area. The `position` is how far the area shows from its top or left end, out of `maximum`.
-    [[nodiscard]] AxisWheel takeWheel(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered);
+    [[nodiscard]] AxisWheel takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered);
 
     // Returns whether the drag of the finger belongs to an area that can scroll along `horizontal`.
-    [[nodiscard]] bool takeDrag(ImGuiID area, const math::Rect2D& bounds, bool horizontal);
+    [[nodiscard]] bool takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal);
 
     // Gives the drag of the press to an area that it landed on while the content of the area glided, from where the finger is.
-    void catchDrag(ImGuiID area) noexcept;
+    void catchDrag(ItemStack::Id area) noexcept;
 
     // How far the finger is along an axis past the slop from where it pressed, or from where it caught gliding content, which the content of the area that takes the drag moves by at once.
     [[nodiscard]] float getDragTravel(bool horizontal) const noexcept;
@@ -108,12 +109,12 @@ class ScrollArbiter final {
     }
 
     // Returns how far an area scrolls in this frame while the player drags an item within `edge` of one of its ends, toward its bottom or right end when positive. The `position` is how far the area shows from its top or left end, out of `maximum`.
-    [[nodiscard]] float takeEdgeScroll(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, float edge);
+    [[nodiscard]] float takeEdgeScroll(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, float edge);
 
   private:
     // An area that scrolls by the wheel, as it registered in a frame.
     struct Area {
-        ImGuiID id = 0;
+        ItemStack::Id id = 0;
         math::Rect2D bounds;
         bool horizontal = false;
         double position = 0.0;
@@ -123,7 +124,7 @@ class ScrollArbiter final {
 
     // An area that scrolls under a dragged item, as it registered in a frame.
     struct EdgeArea {
-        ImGuiID id = 0;
+        ItemStack::Id id = 0;
         math::Rect2D bounds;
         bool horizontal = false;
         double position = 0.0;
@@ -141,7 +142,7 @@ class ScrollArbiter final {
     };
 
     struct Offer {
-        ImGuiID area = 0;
+        ItemStack::Id area = 0;
         float size = 0.0F;
         bool movable = false;
     };
@@ -156,7 +157,7 @@ class ScrollArbiter final {
     static constexpr float kTurnPoints = 16.0F;
 
     // Returns the smallest area that offered, among those that can move when any can, so an area inside another wins over it.
-    [[nodiscard]] static ImGuiID choose(std::span<const Offer> offers) noexcept;
+    [[nodiscard]] static ItemStack::Id choose(std::span<const Offer> offers) noexcept;
 
     // Chooses the area of a gesture under the pointer among the areas of the frame before.
     void chooseArea();
@@ -185,7 +186,7 @@ class ScrollArbiter final {
     bool phased = false;
     bool gesture = false;
     bool vertical = true;
-    ImGuiID wheelArea = 0;
+    ItemStack::Id wheelArea = 0;
     float quiet = 0.0F;
     std::optional<math::Vec2> pointer;
     std::optional<math::Vec2> wheelPointer;
@@ -194,7 +195,7 @@ class ScrollArbiter final {
     std::vector<Offer> wheelOffers;
     Press press;
     std::optional<HeldFinger> held;
-    ImGuiID dragArea = 0;
+    ItemStack::Id dragArea = 0;
     math::Vec2 dragOrigin;
     float dragSlop = 0.0F;
     float dragSlopUnits = GestureArena::kSlopPoints;
@@ -202,7 +203,7 @@ class ScrollArbiter final {
     bool carrying = false;
     bool itemDragged = false;
     float frameSeconds = 0.0F;
-    ImGuiID edgeArea = 0;
+    ItemStack::Id edgeArea = 0;
     float edgeFactor = 0.0F;
     std::vector<EdgeArea> edgeAreas;
     std::vector<EdgeArea> previousEdgeAreas;

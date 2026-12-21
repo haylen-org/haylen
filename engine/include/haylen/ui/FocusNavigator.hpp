@@ -18,6 +18,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/FocusDirection.hpp"
 #include "haylen/ui/FocusWrap.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/OverlayCollector.hpp"
@@ -67,7 +68,7 @@ class FocusNavigator final {
 
     static constexpr std::size_t kHistoryLimit = 32;
 
-    FocusNavigator(DragSession& dragSession, const Panes& framePanes) : drag(dragSession), panes(framePanes) {}
+    FocusNavigator(DragSession& dragSession, const Panes& framePanes, const ItemStack& itemStack) : drag(dragSession), panes(framePanes), items(itemStack) {}
 
     // Reads the navigation actions, which the backend hands ImGui as gamepad keys, and moves, presses or cancels among the targets of the last frame, leaving alone the actions that `withheld` marks, which a node or a layer above took. It runs after ImGui starts the frame and before GUIs draw.
     void update(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer);
@@ -410,6 +411,7 @@ class FocusNavigator final {
     // The drag and drop of the UI, whose carried payload cancel puts back instead of reaching a GUI.
     DragSession& drag;
     const Panes& panes;
+    const ItemStack& items;
     std::vector<std::optional<Panes::Id>> cancelPanes;
     OverlayCollector overlays;
     std::vector<TargetId> drawingOverlays;

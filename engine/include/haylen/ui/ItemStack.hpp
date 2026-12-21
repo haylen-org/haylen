@@ -1,0 +1,70 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/Fnv1a.hpp"
+
+namespace haylen::ui {
+
+// The scopes of the items that the GUIs draw in a frame: the ids that every node, row and part pushes, so an item keeps its id from frame to frame while its place among its scopes stays, and the scopes whose items are disabled. It also keeps the values that items carry from frame to frame, such as where the knob of a toggle slides. Its storage is reused by the next frames, so a frame that draws what the frame before drew allocates nothing.
+class ItemStack final {
+  public:
+    using Id = std::uint32_t;
+
+    // Forgets the scopes that a frame which failed while it drew left open.
+    void beginFrame() noexcept;
+
+    // Pushes a scope of ids named by a word, a number or an object, inside the scope that was pushed last, and pops it.
+    void pushId(std::string_view name);
+    void pushId(const char* name) {
+        pushId(std::string_view(name));
+    }
+    void pushId(int number);
+    void pushId(const void* object);
+    void popId();
+
+    // The id of an item named by a word, a number or an object inside the scope that was pushed last, which is never 0.
+    [[nodiscard]] Id getId(std::string_view name) const noexcept;
+    [[nodiscard]] Id getId(const char* name) const noexcept {
+        return getId(std::string_view(name));
+    }
+    [[nodiscard]] Id getId(int number) const noexcept;
+    [[nodiscard]] Id getId(const void* object) const noexcept;
+
+    // Opens a scope whose items are disabled when `disabled` is true or a scope around it disables them, and closes it. The items of a scope that disables them draw at `opacity`, once, however many scopes inside it disable them again.
+    void beginDisabled(bool disabled, float opacity);
+    void endDisabled();
+
+    [[nodiscard]] bool isDisabled() const noexcept {
+        return !disabledScopes.empty() && disabledScopes.back().disabled;
+    }
+
+    // The opacity that the disabled scopes around the items being drawn give them, 1 outside every disabled scope.
+    [[nodiscard]] float getOpacity() const noexcept {
+        return disabledScopes.empty() ? 1.0F : disabledScopes.back().opacity;
+    }
+
+    // The value that an item keeps from frame to frame, which starts at `initial` the first time the item asks for it. The reference stays valid until another item asks for a value it has not kept yet.
+    [[nodiscard]] float& getValue(Id item, float initial);
+
+  private:
+    struct DisabledScope {
+        bool disabled = false;
+        float opacity = 1.0F;
+    };
+
+    [[nodiscard]] core::Fnv1a<Id> getSeed() const noexcept;
+
+    // The id that a hash names, which is never 0, since 0 names no item.
+    [[nodiscard]] static Id toId(const core::Fnv1a<Id>& hash) noexcept;
+
+    std::vector<Id> idScopes;
+    std::vector<DisabledScope> disabledScopes;
+    std::vector<std::pair<Id, float>> values;
+};
+
+} // namespace haylen::ui

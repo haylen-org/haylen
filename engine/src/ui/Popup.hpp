@@ -39,7 +39,7 @@ class Popup final {
   private:
     static constexpr float kAnchorGap = 4.0F;
 
-    [[nodiscard]] TargetId getKey() const;
+    [[nodiscard]] TargetId getKey(const Context& context) const;
 
     const char* name;
     ClampedScroll scroll;

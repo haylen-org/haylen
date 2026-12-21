@@ -12,6 +12,7 @@
 
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
@@ -116,7 +117,7 @@ void Tree::paintItems(PaintContext& paintContext, Painter& painter, const std::v
         ++row;
 
         if (!item.enabled) {
-            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+            painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
         }
 
         if (highlight) {
@@ -192,8 +193,8 @@ void Tree::drawItems(Context& context, const math::Rect2D& bounds, const std::ve
         y += height;
         ++row;
 
-        ImGui::PushID(item.id.c_str());
-        ImGui::BeginDisabled(!item.enabled);
+        context.pushId(item.id.c_str());
+        context.beginDisabled(!item.enabled);
 
         // The arrow lies above the row, so it takes the pointer over it, and only the row takes the focus, where left and right close and open the item.
         const Widgets::Interaction state = ListRow::interact(context, area);
@@ -211,8 +212,8 @@ void Tree::drawItems(Context& context, const math::Rect2D& bounds, const std::ve
             pressedDirection.reset();
         }
 
-        ImGui::EndDisabled();
-        ImGui::PopID();
+        context.endDisabled();
+        context.popId();
 
         if (toggled) {
             toggle(context, item);
@@ -244,7 +245,7 @@ void Tree::toggle(Context& context, const ChoiceItem& item) {
 }
 
 // Every row reads as an element of the tree, with its text and whether it is selected, open and disabled.
-void Tree::addPart(Context& context, ImGuiID row, const ChoiceItem& item, const math::Rect2D& area, bool open) const {
+void Tree::addPart(Context& context, ItemStack::Id row, const ChoiceItem& item, const math::Rect2D& area, bool open) const {
     std::uint8_t states = item.id == selected ? platform::AccessibilityElement::Selected : 0;
     if (!item.enabled) {
         states |= platform::AccessibilityElement::Disabled;

@@ -15,6 +15,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
@@ -180,7 +181,7 @@ void EditableText::follow(math::Vec2& scroll, math::Vec2 size, const math::Rect2
 }
 
 // A mouse asks the field to edit where it went down, and a finger only once it taps the field, as on a phone, so a drag that starts on the field scrolls the area around it, or where it held still long enough to select the word there.
-std::optional<EditableText::EditingPress> EditableText::findEditingPress(const Context& context, ImGuiID id) {
+std::optional<EditableText::EditingPress> EditableText::findEditingPress(const Context& context, ItemStack::Id id) {
     const Component* node = context.getDrawingNode();
     const std::optional<PointerState::Press>* press = node != nullptr ? &node->getPointerState().getPress() : nullptr;
     if (press == nullptr || !*press || (*press)->part != id || (*press)->button != input::MouseButton::Left) {
@@ -265,7 +266,7 @@ bool EditableText::replaceForReader(Context& context, std::string& value, std::p
     return changed;
 }
 
-void EditableText::selectForReader(Context& context, ImGuiID id, const math::Rect2D& bounds, std::string_view value, std::pair<std::uint32_t, std::uint32_t> characters) {
+void EditableText::selectForReader(Context& context, ItemStack::Id id, const math::Rect2D& bounds, std::string_view value, std::pair<std::uint32_t, std::uint32_t> characters) {
     if (!editingNow) {
         begin(context, id, bounds, value, false);
     }
@@ -277,7 +278,7 @@ void EditableText::selectForReader(Context& context, ImGuiID id, const math::Rec
 }
 
 // The field takes the focus the way a press focuses a control, or the way the navigation and the app focus one, which also brings it into view, and holds the active item of its window while it edits, so the focus never moves away under the keys that edit it.
-void EditableText::begin(Context& context, ImGuiID id, const math::Rect2D& bounds, std::string_view value, bool pressed) {
+void EditableText::begin(Context& context, ItemStack::Id id, const math::Rect2D& bounds, std::string_view value, bool pressed) {
     if (pressed) {
         context.getFocus().focusPressed(id, bounds);
     } else {
@@ -418,7 +419,7 @@ void EditableText::applySteps(Context& context, bool& submitted, bool& cancelled
 }
 
 // The wheel and a finger scroll the lines of a field of many lines, the scroll then keeps the caret of a field being edited in view, and the scroll bar moves the lines last. A field of one line that does not edit shows the start of its text.
-math::Vec2 EditableText::scrollText(Context& context, ImGuiID id, const math::Rect2D& bounds, const Options& options, const Geometry& geometry, float overflow, bool barShown) {
+math::Vec2 EditableText::scrollText(Context& context, ItemStack::Id id, const math::Rect2D& bounds, const Options& options, const Geometry& geometry, float overflow, bool barShown) {
     math::Vec2 next = scroll;
 
     // The lines that the on-screen keyboard covers scroll above it, as the content of every area that scrolls does.
@@ -538,7 +539,7 @@ bool EditableText::keepCaret(Context& context, TextSession& session, math::Vec2 
     return true;
 }
 
-bool EditableText::keepComposition(Context& context, const TextSession& session, ImGuiID id, math::Vec2 offset) {
+bool EditableText::keepComposition(Context& context, const TextSession& session, ItemStack::Id id, math::Vec2 offset) {
     std::vector<math::Rect2D>& boxes = context.getSelectionBoxes();
     boxes.clear();
     const std::optional<std::pair<int, int>> composition = editingNow && !editing.getOptions().secret ? session.getComposition(id) : std::nullopt;
@@ -560,7 +561,7 @@ bool EditableText::keepComposition(Context& context, const TextSession& session,
 }
 
 // The handles follow the ends of the selection, or the caret without one, as the field shows them in UI coordinates, within the area that shows its text.
-void EditableText::placeHandles(TextSession& session, ImGuiID id, const Geometry& geometry) {
+void EditableText::placeHandles(TextSession& session, ItemStack::Id id, const Geometry& geometry) {
     if (!editingNow) {
         return;
     }
@@ -600,7 +601,7 @@ math::Rect2D EditableText::getMenuTarget(const Look& shown, const math::Rect2D& 
 }
 
 EditableText::Result EditableText::update(Context& context, const math::Rect2D& bounds, math::Vec2 offset, std::string& value, const Options& options) {
-    const ImGuiID id = ImGui::GetID("##field");
+    const ItemStack::Id id = context.getId("##field");
     const bool secret = options.input.keyboard == platform::TextInput::Keyboard::Password;
     item = id;
     multiline = options.input.keyboard == platform::TextInput::Keyboard::Multiline;

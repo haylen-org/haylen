@@ -12,6 +12,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -161,7 +162,7 @@ float RangeSlider::toPosition(const Context& context, double amount, const math:
 
 // The pointer grabs the knob nearer to where it presses and drags it up to the other knob, claiming the pointer of its press, while accept switches the knob that the focus moves.
 bool RangeSlider::follow(Context& context, const math::Rect2D& bounds, const math::Rect2D& track) {
-    const ImGuiID itemId = ImGui::GetID("##range");
+    const ItemStack::Id itemId = context.getId("##range");
     context.getFocus().addTarget(itemId, bounds);
     part = itemId;
     partBounds = bounds;
@@ -179,7 +180,7 @@ bool RangeSlider::follow(Context& context, const math::Rect2D& bounds, const mat
     holding = activation.held;
 
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
-    const bool enabled = (GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0;
+    const bool enabled = !context.isDisabled();
     if (!enabled || !press || press->part != itemId || !press->isHeld()) {
         return false;
     }

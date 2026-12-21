@@ -11,6 +11,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
@@ -119,9 +120,9 @@ void PresentationView::followRegions(Presentation& presentation, const Presentat
         layer.showRegion(presentation.grabberRegion, reach, pane);
         const std::optional<PointerState::Press>& press = presentation.grabberRegion->getState().getPress();
         const bool clicked = press && press->tapped && press->over == PointerRegion::kWhole;
-        ImGui::PushID(&presentation);
-        const ImGuiID item = ImGui::GetID("##grabber");
-        ImGui::PopID();
+        context.pushId(&presentation);
+        const ItemStack::Id item = context.getId("##grabber");
+        context.popId();
         AccessibilityTree& tree = context.getAccessibility();
         tree.addButton(context, item, reach, "Sheet grabber");
         const bool pressed = clicked || tree.takePress(item);

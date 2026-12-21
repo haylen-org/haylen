@@ -21,26 +21,26 @@
 
 namespace haylen::ui {
 
-TargetId Popup::getKey() const {
-    return ImGui::GetID(name);
+TargetId Popup::getKey(const Context& context) const {
+    return context.getId(name);
 }
 
 void Popup::open(Context& context) {
     FocusNavigator& focus = context.getFocus();
-    focus.getOverlays().open(getKey(), focus.getFocusedTarget());
+    focus.getOverlays().open(getKey(context), focus.getFocusedTarget());
     shown = false;
 }
 
 void Popup::close(Context& context) {
-    static_cast<void>(context.getFocus().getOverlays().close(getKey()));
+    static_cast<void>(context.getFocus().getOverlays().close(getKey(context)));
 }
 
 bool Popup::isOpen(Context& context) const {
-    return context.getFocus().getOverlays().isOpen(getKey());
+    return context.getFocus().getOverlays().isOpen(getKey(context));
 }
 
 std::optional<math::Rect2D> Popup::begin(Context& context, float contentPadding, math::Vec2 content, const math::Rect2D& anchor, float minimumWidth) {
-    key = getKey();
+    key = getKey(context);
     FocusNavigator& focus = context.getFocus();
     if (!focus.getOverlays().isOpen(key)) {
         shown = false;

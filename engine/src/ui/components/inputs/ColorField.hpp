@@ -15,6 +15,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/FocusDirection.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/Popup.hpp"
@@ -101,7 +102,7 @@ class ColorField final : public Component {
 
     // Adds the channels and the field of the picker as focus targets and elements of screen readers, and moves the channel that has the focus by a step of the focus, and returns whether the color changed.
     bool describeChannels(Context& context, const Parts& parts);
-    [[nodiscard]] std::optional<Channel> getFocusedChannel(ImGuiID focused) const noexcept;
+    [[nodiscard]] std::optional<Channel> getFocusedChannel(ItemStack::Id focused) const noexcept;
     [[nodiscard]] float getChannel(Channel channel) const noexcept;
     void setChannel(Channel channel, float share) noexcept;
     static void writeChannel(std::string& written, Channel channel, float share);
@@ -113,7 +114,7 @@ class ColorField final : public Component {
     bool type(Context& context, const math::Rect2D& field);
     static void writeColor(std::string& written, math::Color color, bool opacity);
     void paintPicker(Context& context, const Parts& parts) const;
-    void paintFocusRing(Painter& painter, Context& context, const math::Rect2D& area, ImGuiID item, float radius) const;
+    void paintFocusRing(Painter& painter, Context& context, const math::Rect2D& area, ItemStack::Id item, float radius) const;
     static void paintMarker(Painter& painter, const math::Rect2D& bar, float share);
 
     // The hue, saturation and value that the picker shows, which keep the hue of a gray and the hue and saturation of black while the person picks.
@@ -123,10 +124,10 @@ class ColorField final : public Component {
     bool alpha = true;
     Popup popup{"##picker"};
     math::Color::Hsv picked{};
-    std::array<ImGuiID, kChannelCount> channelItems{};
+    std::array<ItemStack::Id, kChannelCount> channelItems{};
     math::Color pickedColor = math::Color::white();
     std::string entry;
-    ImGuiID entryItem = 0;
+    ItemStack::Id entryItem = 0;
     bool entryInvalid = false;
     EditableText entryField;
 };

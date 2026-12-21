@@ -87,9 +87,9 @@ void Stepper::render(Context& context, const math::Rect2D& bounds) {
     const Widgets::Interaction body = Widgets::interact(context, getBounds(), radius, "##value");
     int stepped = 0;
     for (const auto& [area, direction] : {std::pair{arrows.previous, -1}, std::pair{arrows.next, 1}}) {
-        ImGui::PushID(direction);
+        context.pushId(direction);
         const Widgets::Interaction arrow = Widgets::interact(context, area, radius, "##arrow", ImGuiButtonFlags_NoNavFocus);
-        ImGui::PopID();
+        context.popId();
 
         InteractionState& kept = direction < 0 ? previousState : nextState;
         kept = arrow.state;

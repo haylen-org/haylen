@@ -9,6 +9,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
@@ -79,7 +80,7 @@ std::optional<double> Scrollbar::interact(Context& context, const math::Rect2D& 
     const float start = (reversed ? 1.0F - progress : progress) * travel;
     thumb = horizontal ? math::Rect2D{track.x + start, track.y, length, size} : math::Rect2D{track.x, track.y + start, size, length};
 
-    const ImGuiID id = ImGui::GetID("##scrollbar");
+    const ItemStack::Id id = context.getId("##scrollbar");
     Component* node = context.getDrawingNode();
     if (!Widgets::isVisible(context, hit) || node == nullptr) {
         hovered = held = grabbing = false;
@@ -90,7 +91,7 @@ std::optional<double> Scrollbar::interact(Context& context, const math::Rect2D& 
     context.addPointerPart(hit, id, true);
     const PointerState& pointer = node->getPointerState();
     const std::optional<PointerState::Press>& press = pointer.getPress();
-    const bool enabled = (GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0;
+    const bool enabled = !context.isDisabled();
     held = enabled && press && press->part == id && press->isHeld();
     hovered = enabled && (pointer.getHoveredPart() == id || (held && press->over == id));
     if (!held) {

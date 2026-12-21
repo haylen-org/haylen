@@ -257,7 +257,7 @@ void FocusNavigator::addProxyTarget(TargetId item, const math::Rect2D& bounds) {
 }
 
 void FocusNavigator::addItem(TargetId item, const math::Rect2D& bounds, bool play, bool shown, bool inputable) {
-    if (suspended || levels.empty() || !levels.back().focusable || (GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) != 0) {
+    if (suspended || levels.empty() || !levels.back().focusable || items.isDisabled()) {
         return;
     }
 
@@ -926,7 +926,7 @@ bool FocusNavigator::stepTarget(TargetId item, FocusDirection direction) {
 
 // An item that takes the press of accept holds it until accept goes up.
 FocusNavigator::Activation FocusNavigator::takeActivation(TargetId item, bool takesFocus) {
-    if ((GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) != 0) {
+    if (items.isDisabled()) {
         return {};
     }
 

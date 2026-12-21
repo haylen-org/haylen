@@ -167,9 +167,9 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
             flags = ImGuiButtonFlags_NoNavFocus;
         }
 
-        ImGui::PushID(static_cast<int>(index));
+        context.pushId(static_cast<int>(index));
         const Widgets::Interaction state = Widgets::interact(context, area.rect.translated(origin), context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##link", flags);
-        ImGui::PopID();
+        context.popId();
 
         if (first) {
             context.getAccessibility().addPart(context, state.id, state.bounds, platform::AccessibilityElement::Role::Link, linkLabels[area.index], 0);
@@ -242,11 +242,7 @@ void RichText::showHint(Context& context, math::Vec2 origin) {
     for (const text::Layout::Area& area : richText->getLayout().hints) {
         const math::Rect2D rect = area.rect.translated(origin);
         if (context.getBackend().isPointerIn(rect)) {
-            const std::string& hint = richText->getDocument().hints[area.index];
-            const ImVec2 textSize = ImGui::CalcTextSize(hint.c_str());
-            const ImVec2 padding = ImGui::GetStyle().WindowPadding;
-            context.getBackend().placeTooltip({textSize.x + padding.x * 2.0F, textSize.y + padding.y * 2.0F});
-            ImGui::SetTooltip("%s", hint.c_str());
+            showTooltip(context, richText->getDocument().hints[area.index]);
             return;
         }
     }

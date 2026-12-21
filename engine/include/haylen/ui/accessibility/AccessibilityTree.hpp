@@ -15,6 +15,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/ui/ItemStack.hpp"
 
 namespace haylen::ui {
 
@@ -37,7 +38,7 @@ class AccessibilityTree final {
     void beginFrame() noexcept;
 
     // Wrap the drawing of a component, whose bounds are in UI coordinates.
-    void enter(Context& context, const Component& component, ImGuiID node, const math::Rect2D& bounds);
+    void enter(Context& context, const Component& component, ItemStack::Id node, const math::Rect2D& bounds);
     void leave(const FocusNavigator& focus);
 
     // Names the first element that describes itself from here on with the label of a field around it, such as the control inside a form field, until `endFieldLabel` brings back the label that named elements before. Returns that label.
@@ -66,30 +67,30 @@ class AccessibilityTree final {
     void endGroup();
 
     // Wrap a part of the component being drawn that is one element whose descendants' labels merge into its own, such as a row of a collection, which a screen reader reads and activates whole through the focus target of the part, while the tree is enabled. The texts drawn inside it make no elements of their own, and the other elements inside it are its children.
-    void beginMerged(const Context& context, ImGuiID target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::uint8_t states);
+    void beginMerged(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::uint8_t states);
     void endMerged();
 
     // Adds a part of the component being drawn as an element of its own, with the focus target that its actions reach, while the tree is enabled.
-    void addPart(const Context& context, ImGuiID target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::uint8_t states);
+    void addPart(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::uint8_t states);
 
     // Adds a part of the component being drawn that holds a value, such as a bar or the field of a picker, with the value as people read it and the actions that its focus target takes besides the focus, while the tree is enabled.
-    void addValuePart(const Context& context, ImGuiID target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value, std::uint8_t actions);
+    void addValuePart(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value, std::uint8_t actions);
 
     // Adds a button of the component being drawn that takes no focus, such as the grabber of a sheet or the action of a message, while the tree is enabled. A screen reader presses it through `press`, and the code that draws it hears the press from `takePress` in the next frame.
-    void addButton(const Context& context, ImGuiID item, const math::Rect2D& bounds, std::string_view label);
+    void addButton(const Context& context, ItemStack::Id item, const math::Rect2D& bounds, std::string_view label);
 
     // Presses the button of `addButton` that an element of the last frame is, and returns whether the element is one.
     bool press(std::uint64_t element) noexcept;
 
     // Returns whether a screen reader pressed the button of `addButton` with this item since the last frame, once.
-    [[nodiscard]] bool takePress(ImGuiID item) noexcept;
+    [[nodiscard]] bool takePress(ItemStack::Id item) noexcept;
 
     // Leave the elements of what draws in between out of the tree, such as the GUIs under a modal presentation, which screen readers do not reach.
     void beginHidden();
     void endHidden();
 
     // Marks the element whose target holds the focus, and forgets a press that no button took.
-    void endFrame(ImGuiID focusedItem);
+    void endFrame(ItemStack::Id focusedItem);
 
     // The elements of the last frame, with bounds in UI coordinates until the UI turns them into framebuffer pixels.
     [[nodiscard]] std::span<platform::AccessibilityElement> getElements() noexcept {
@@ -103,7 +104,7 @@ class AccessibilityTree final {
     static void appendParts(std::string& text, std::initializer_list<std::string_view> parts);
 
     // Returns the focus target that the actions of an element of the last frame reach.
-    [[nodiscard]] std::optional<ImGuiID> findTarget(std::uint64_t element) const noexcept;
+    [[nodiscard]] std::optional<ItemStack::Id> findTarget(std::uint64_t element) const noexcept;
 
   private:
     // A node being drawn, with the id that the elements of its parts start from, its element if it has one, and the clip of the content of an element that clips its children.
@@ -131,7 +132,7 @@ class AccessibilityTree final {
     platform::AccessibilityElement& add(const Context& context, std::uint64_t id, const math::Rect2D& bounds);
     [[nodiscard]] std::uint64_t getParent() const noexcept;
     [[nodiscard]] std::uint64_t getNode() const noexcept;
-    [[nodiscard]] std::uint64_t getNodeId(const Context& context, const Component& component, ImGuiID drawId) const noexcept;
+    [[nodiscard]] std::uint64_t getNodeId(const Context& context, const Component& component, ItemStack::Id drawId) const noexcept;
     [[nodiscard]] const Level* findClipping() const noexcept;
 
     // Joins the id of a node and the id of one of its parts into an id that no other pair is likely to give and that is never 0.
@@ -141,14 +142,14 @@ class AccessibilityTree final {
     static constexpr float kClipTolerance = 0.5F;
 
     std::vector<platform::AccessibilityElement> elements;
-    std::vector<ImGuiID> targets;
-    std::vector<ImGuiID> buttons;
+    std::vector<ItemStack::Id> targets;
+    std::vector<ItemStack::Id> buttons;
     std::vector<std::optional<Provided>> provided;
     std::vector<Graft> grafts;
     std::size_t graftCount = 0;
     std::optional<std::size_t> grafting;
     std::vector<Level> levels;
-    ImGuiID pressed = 0;
+    ItemStack::Id pressed = 0;
     std::string_view fieldLabel;
     std::size_t count = 0;
     std::uint64_t focused = 0;

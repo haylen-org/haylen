@@ -102,7 +102,7 @@ void Window::render(Context& context, const math::Rect2D&) {
 
     // The window floats in a pane of its own over the GUIs, which a press on it or the focus that moves into it brings to the front of the other windows, as on a window of the system, and a window comes to the front as it opens.
     const math::Rect2D frame{placed.x, placed.y, size.x, size.y};
-    const Panes::Id pane = Panes::makeId("window", ImGui::GetID("##window"));
+    const Panes::Id pane = Panes::makeId("window", context.getId("##window"));
     const bool focused = context.getFocus().getFocusedPane() == pane;
     const bool pressed = getPointerState().isOver() && context.getBackend().getPointer().hasAnyBegun();
     if (rank == 0 || pressed || (focused && !focusedBefore)) {

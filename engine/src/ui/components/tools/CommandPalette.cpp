@@ -16,6 +16,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
@@ -354,7 +355,7 @@ void CommandPalette::followScroll(Context& context, const math::Rect2D& list) {
     const double content = row * static_cast<double>(shown.size());
     scroll.setRange(std::max(0.0, content - static_cast<double>(list.height)), list.height);
 
-    const ImGuiID id = ImGui::GetID("##rows");
+    const ItemStack::Id id = context.getId("##rows");
     const bool underPointer = getPointerState().isOver();
     const Context::WheelScroll wheel = context.takeWheel(id, list, false, scroll.getOffset(), scroll.getMaximum(), underPointer);
     scroll.follow(wheel, -1.0, context.getDeltaSeconds());
@@ -370,7 +371,7 @@ void CommandPalette::drawRows(Context& context, const math::Rect2D& list) {
     AccessibilityTree& accessibility = context.getAccessibility();
     const bool described = accessibility.isEnabled();
     if (described) {
-        accessibility.beginGroup(context, ImGui::GetID("##list"), list, platform::AccessibilityElement::Role::List, {});
+        accessibility.beginGroup(context, context.getId("##list"), list, platform::AccessibilityElement::Role::List, {});
     }
 
     const float radius = context.getMetric(Theme::Metric::ControlRadius) * 0.5F;
@@ -389,9 +390,9 @@ void CommandPalette::drawRows(Context& context, const math::Rect2D& list) {
 
         const Command& command = commands[shown[place]];
         const math::Rect2D area = row.intersection(list);
-        ImGui::PushID(command.id.data(), command.id.data() + command.id.size());
+        context.pushId(command.id);
         const Widgets::Interaction state = Widgets::interact(context, area, radius, "##row", ImGuiButtonFlags_NoNavFocus);
-        ImGui::PopID();
+        context.popId();
 
         if (command.enabled && !state.state.isEmpty()) {
             lit = place;

@@ -22,6 +22,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/NodeTable.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -576,7 +577,7 @@ InteractionState Component::getSteadyState(InteractionState state) noexcept {
     return state;
 }
 
-void Component::addPartState(ImGuiID item, const InteractionState& state) noexcept {
+void Component::addPartState(ItemStack::Id item, const InteractionState& state) noexcept {
     using State = InteractionState::State;
     const std::uint64_t pressed = state.has(State::Pressed) ? 2U : 0U;
     const std::uint64_t value = (std::uint64_t{item} << 2U) | pressed | (state.has(State::Hovered) ? 1U : 0U);
@@ -908,8 +909,8 @@ void Component::draw(Context& context) {
         }
     }
 
-    ImGui::PushID(static_cast<int>(key.getValue()));
-    drawId = ImGui::GetID("##node");
+    context.pushId(static_cast<int>(key.getValue()));
+    drawId = context.getId("##node");
     FocusNavigator& focus = context.getFocus();
     focus.enter(*this, drawId, bounds);
     AccessibilityTree& accessibility = context.getAccessibility();
@@ -944,7 +945,7 @@ void Component::draw(Context& context) {
     }
 
     if (!common.enabled) {
-        ImGui::BeginDisabled();
+        context.beginDisabled(true);
     }
 
     // The node enters the display list of its GUI before what it draws, so the nodes inside it lie in it and over it. A node that the pointer drags leaves the pointer to the targets under it.
@@ -1027,12 +1028,12 @@ void Component::draw(Context& context) {
     recordPaint(context);
 
     // A node that is disabled, itself or through a node around it, reports nothing of the pointer.
-    if (isListeningToPointer() && (ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0) {
+    if (isListeningToPointer() && !context.isDisabled()) {
         reportPointer(context);
     }
 
     if (!common.enabled) {
-        ImGui::EndDisabled();
+        context.endDisabled();
     }
 
     drawTooltip(context);
@@ -1049,7 +1050,7 @@ void Component::draw(Context& context) {
 
     focus.leave();
     pointerState.settle();
-    ImGui::PopID();
+    context.popId();
 
     if (lifted) {
         context.popTranslation();
@@ -1463,11 +1464,14 @@ void Component::drawTooltip(Context& context) {
         return;
     }
 
-    // The tooltip takes the size of the text, and the theme paints the tooltip surface behind it, keeping the text inside the padding of a surface image. It takes no input, so the pointer reaches what lies under it.
+    showTooltip(context, context.getText(common.tooltip));
+}
+
+// The tooltip takes the size of the text, and the theme paints the tooltip surface behind it, keeping the text inside the padding of a surface image. It takes no input, so the pointer reaches what lies under it.
+void Component::showTooltip(Context& context, std::string_view text) {
     const math::Insets padding = Surfaces::getPadding(context, Theme::Surface::Tooltip);
     const ImVec2 spacing = ImGui::GetStyle().WindowPadding;
     const math::Vec2 inset{spacing.x + std::max(padding.left, padding.right), spacing.y + std::max(padding.top, padding.bottom)};
-    const std::string_view text = context.getText(common.tooltip);
     const math::Vec2 measured = Typography::measureParagraph(context, Theme::Font::Caption, text, context.getMetric(Theme::Metric::TooltipWidth));
     const std::optional<math::Rect2D> placed = context.getBackend().placeTooltip({measured.x + inset.x * 2.0F, measured.y + inset.y * 2.0F});
     if (!placed) {
@@ -1475,7 +1479,7 @@ void Component::drawTooltip(Context& context) {
     }
 
     const math::Rect2D& frame = *placed;
-    context.beginPane({.id = Panes::makeId("tooltip", ImGui::GetID("##tooltip")), .area = frame, .input = false, .stack = Panes::Stack::Front});
+    context.beginPane({.id = Panes::makeId("tooltip", context.getId("##tooltip")), .area = frame, .input = false, .stack = Panes::Stack::Front});
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
     Surfaces::drawShadow(painter, context, frame, context.getMetric(Theme::Metric::ControlRadius));

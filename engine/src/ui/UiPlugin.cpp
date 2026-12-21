@@ -55,6 +55,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/style/BorderSide.hpp"
@@ -169,7 +170,7 @@ void UiPlugin::start(core::Engine& engine) {
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },
         .soundFiles = [this](std::string_view path) { sounds->load(path); },
     };
-    context = std::make_unique<ui::Context>(*backend, focus, drag, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), std::move(sources), engine.getService<haylen::text::TextPlugin>().getRegistry());
+    context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), std::move(sources), engine.getService<haylen::text::TextPlugin>().getRegistry());
     // clang-format on
 
     for (const auto& [name, theme] : themes) {
@@ -357,6 +358,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     drawBegun = false;
     currentDrawn = false;
     host->beginFrame();
+    items.beginFrame();
     navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), guiLayer->getHeldKeys(), engine.isHalted() || engine.getService<core::SceneManager>().isInputBlocked(), focus.getOwner() == ui::FocusNavigator::Owner::PlayArea);
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const math::Vec2 pixelsPerUnit = viewport.getPixelsPerUnit();
@@ -423,7 +425,7 @@ void UiPlugin::perform(const platform::Accessibility::Request& request) {
         return;
     }
 
-    const std::optional<ImGuiID> target = tree.findTarget(request.element);
+    const std::optional<ItemStack::Id> target = tree.findTarget(request.element);
     if (!target) {
         return;
     }

@@ -107,14 +107,14 @@ void NumberField::render(Context& context, const math::Rect2D& bounds) {
     const Parts parts = getParts(context, bounds);
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
 
-    ImGui::PushID("minus");
+    context.pushId("minus");
     const Widgets::Interaction lowered = Widgets::interact(context, parts.minus, radius);
     minusState = lowered.state;
-    ImGui::PopID();
-    ImGui::PushID("plus");
+    context.popId();
+    context.pushId("plus");
     const Widgets::Interaction raised = Widgets::interact(context, parts.plus, radius);
     plusState = raised.state;
-    ImGui::PopID();
+    context.popId();
     const bool lower = lowered.clicked;
     const bool raise = raised.clicked;
 

@@ -26,6 +26,7 @@
 #include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
 #include "ui/ScrollArbiter.hpp"
 
@@ -49,7 +50,7 @@ Context::EventRedirect::~EventRedirect() {
     context.redirectCell = previousCell;
 }
 
-Context::Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, const localization::Catalog& textCatalog, const input::Input& devices, Sources contextSources, std::shared_ptr<text::RichTextRegistry> registry) : backend(uiBackend), focus(focusNavigator), drag(dragSession), catalog(textCatalog), input(devices), sources(std::move(contextSources)), textRegistry(std::move(registry)) {}
+Context::Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, const localization::Catalog& textCatalog, const input::Input& devices, Sources contextSources, std::shared_ptr<text::RichTextRegistry> registry) : backend(uiBackend), focus(focusNavigator), drag(dragSession), items(itemStack), catalog(textCatalog), input(devices), sources(std::move(contextSources)), textRegistry(std::move(registry)) {}
 
 template <typename Value, typename FromStyle, typename FromTheme> Value Context::resolve(const FromStyle& fromStyle, const FromTheme& fromTheme) const {
     for (auto layer = layers.rbegin(); layer != layers.rend(); ++layer) {
@@ -67,7 +68,6 @@ template <typename Value, typename FromStyle, typename FromTheme> Value Context:
     return fromTheme(*layers.front().theme);
 }
 
-// A node that draws also pushes the opacity of disabled nodes into the ImGui style, which ImGui draws with.
 void Context::noticeScreen(math::Vec2 density, float pointsPerUnit) noexcept {
     if (density == screenDensity && pointsPerUnit == screenPointsPerUnit) {
         return;
@@ -87,26 +87,15 @@ void Context::pushStyle(std::string_view themeName, const Style* style, bool dra
         }
     }
 
-    layers.push_back({.theme = theme, .style = style, .imgui = drawing});
-
-    if (!drawing) {
-        return;
-    }
-
-    if (style != nullptr) {
+    layers.push_back({.theme = theme, .style = style});
+    if (drawing && style != nullptr) {
         style->loadSounds(sources.soundFiles);
     }
-
-    ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, getMetric(Theme::Metric::DisabledOpacity));
 }
 
 void Context::popStyle() {
     if (layers.size() <= 1) {
         return;
-    }
-
-    if (layers.back().imgui) {
-        ImGui::PopStyleVar();
     }
 
     layers.pop_back();
@@ -181,7 +170,7 @@ math::Vec2 Context::getWheelDistance() const noexcept {
     return wheel.lines * getMetric(Theme::Metric::ScrollLine) + (wheel.points + wheel.momentum) / getBackend().getPointsPerUnit();
 }
 
-Context::WheelScroll Context::takeWheel(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered) {
+Context::WheelScroll Context::takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered) {
     using Motion = WheelScroll::Motion;
     const ScrollArbiter::AxisWheel wheel = getBackend().getScrollArbiter().takeWheel(area, bounds, horizontal, position, maximum, hovered);
     Motion motion = Motion::None;
@@ -198,15 +187,15 @@ Context::WheelScroll Context::takeWheel(ImGuiID area, const math::Rect2D& bounds
     return {.distance = distance, .momentum = wheel.momentum / pointsPerUnit, .motion = motion, .touched = wheel.touched, .lifted = wheel.lifted};
 }
 
-void Context::keepDrag(ImGuiID item) {
+void Context::keepDrag(ItemStack::Id item) {
     getBackend().keepDrag(item);
 }
 
-bool Context::takeDrag(ImGuiID area, const math::Rect2D& bounds, bool horizontal) {
+bool Context::takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal) {
     return getBackend().getScrollArbiter().takeDrag(area, bounds, horizontal);
 }
 
-float Context::takeEdgeScroll(ImGuiID area, const math::Rect2D& bounds, bool horizontal, double position, double maximum) {
+float Context::takeEdgeScroll(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum) {
     const float edge = std::min((horizontal ? bounds.width : bounds.height) * 0.25F, getMetric(Theme::Metric::ListRowHeight));
     return getBackend().getScrollArbiter().takeEdgeScroll(area, bounds, horizontal, position, maximum, edge);
 }
@@ -709,7 +698,7 @@ Context::Reshape Context::getClipReshape() const noexcept {
 
 DrawListPlayer::Segment Context::makeSegment(const DrawList& list, math::Vec2 offset) const {
     const Reshape reshape = getReshape();
-    const math::Color tint = reshape.color.withAlpha(reshape.color.a * ImGui::GetStyle().Alpha);
+    const math::Color tint = reshape.color.withAlpha(reshape.color.a * items.getOpacity());
     return {.list = &list, .transform = reshape.toTransform() * math::Transform2D::translation(offset), .tint = tint, .clipMap = getClipReshape().toTransform()};
 }
 

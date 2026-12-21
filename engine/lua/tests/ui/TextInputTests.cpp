@@ -27,6 +27,7 @@
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/UiPlugin.hpp"
@@ -320,7 +321,7 @@ TEST_F(TextInputTest, WaitsForTheInputMethodToCommit) {
     auto gui = mount(R"({"kind": "textField", "id": "name", "maxLength": 3})");
     focus(*gui, "name");
     const std::size_t published = getInput().getPublished().size();
-    const ImGuiID field = static_cast<ImGuiID>(getPublished().id);
+    const haylen::ui::ItemStack::Id field = static_cast<haylen::ui::ItemStack::Id>(getPublished().id);
     const haylen::ui::TextSession& session = getUi().getBackend().getTextSession();
 
     edit("かな", 2, 2, 0, 2);
@@ -411,7 +412,7 @@ TEST_F(TextInputTest, KeepsTypingAfterSuggestionsAndCompositions) {
     auto gui = mount(R"({"kind": "textField", "id": "name"})");
     focus(*gui, "name");
     const std::uint64_t revision = getPublished().revision;
-    const ImGuiID field = static_cast<ImGuiID>(getPublished().id);
+    const haylen::ui::ItemStack::Id field = static_cast<haylen::ui::ItemStack::Id>(getPublished().id);
     const haylen::ui::TextSession& session = getUi().getBackend().getTextSession();
     // clang-format off
     const auto expectText = [&](const std::string& text) {

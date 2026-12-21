@@ -185,17 +185,17 @@ void DataGrid::drawEditor(Context& context) {
 
     const GridColumns::Column& entry = getColumns().get(edited->column);
     const math::Rect2D area = getShownRect(context, edited->column, *row);
-    ImGui::PushID("##edit");
+    context.pushId("##edit");
     if (entry.type == GridColumns::Type::Choice) {
         drawChoices(context, *index, area);
-        ImGui::PopID();
+        context.popId();
         return;
     }
 
     const platform::TextInput::Keyboard keyboard = entry.type == GridColumns::Type::Number ? platform::TextInput::Keyboard::Decimal : platform::TextInput::Keyboard::Text;
     const EditableText::Options options{.input = {.keyboard = keyboard, .returnKey = platform::TextInput::ReturnKey::Done, .capitalization = platform::TextInput::Capitalization::None}, .focus = std::exchange(editFocus, false), .invalid = editInvalid};
     const EditableText::Result typed = editField.update(context, area, {}, editText, options);
-    ImGui::PopID();
+    context.popId();
     context.getAccessibility().addValuePart(context, typed.item, area, platform::AccessibilityElement::Role::TextField, context.getText(entry.text), editText, platform::AccessibilityElement::Activate);
 
     if (typed.changed) {

@@ -15,6 +15,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/InteractionState.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
@@ -107,7 +108,7 @@ class DatePicker final : public Component {
     [[nodiscard]] std::optional<Date> drawCalendar(Context& context);
     void paintCalendar(Painter& painter, Context& context, const Places& places) const;
     void paintDays(Painter& painter, Context& context, const Places& places) const;
-    void paintRing(Painter& painter, Context& context, const math::Rect2D& area, ImGuiID item) const;
+    void paintRing(Painter& painter, Context& context, const math::Rect2D& area, ItemStack::Id item) const;
 
     std::string value;
     std::string minimum;
@@ -136,9 +137,9 @@ class DatePicker final : public Component {
     std::optional<Date> namedMonth;
 
     // The items of the buttons and the days of the open calendar, for their rings of the focus.
-    ImGuiID previousItem = 0;
-    ImGuiID nextItem = 0;
-    std::vector<ImGuiID> dayItems;
+    ItemStack::Id previousItem = 0;
+    ItemStack::Id nextItem = 0;
+    std::vector<ItemStack::Id> dayItems;
     std::vector<InteractionState> dayStates;
 };
 

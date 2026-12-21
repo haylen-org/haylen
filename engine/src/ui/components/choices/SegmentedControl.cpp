@@ -177,12 +177,12 @@ void SegmentedControl::render(Context& context, const math::Rect2D& bounds) {
         const ChoiceItem& item = items[index];
         const math::Rect2D segment = getSegment(context, inner, offset, widths[index]);
         offset += widths[index];
-        ImGui::PushID(item.id.c_str());
-        ImGui::BeginDisabled(!item.enabled);
+        context.pushId(item.id.c_str());
+        context.beginDisabled(!item.enabled);
         const Widgets::Interaction state = Widgets::interact(context, segment, radius, "##segment", ImGuiButtonFlags_NoNavFocus);
         segmentStates[index] = state.state;
-        ImGui::EndDisabled();
-        ImGui::PopID();
+        context.endDisabled();
+        context.popId();
 
         if (state.clicked) {
             clicked = static_cast<int>(index);
@@ -228,7 +228,7 @@ void SegmentedControl::paint(PaintContext& paintContext, Painter& painter) {
         offset += widths[index];
         const bool chosen = static_cast<int>(index) == current;
         if (!item.enabled) {
-            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+            painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
         }
 
         if (chosen) {
@@ -270,7 +270,7 @@ void SegmentedControl::paintHighlight(PaintContext& paintContext, Painter& paint
 
         const bool disabled = !items[index].enabled;
         if (disabled) {
-            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+            painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
         }
 
         Surfaces::fill(painter, segment, context.getColor(state.has(InteractionState::State::Pressed) ? Theme::Color::Pressed : Theme::Color::Hover), radius);

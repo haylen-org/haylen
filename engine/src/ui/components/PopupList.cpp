@@ -32,7 +32,7 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const
 
     // Screen readers read the rows as the items of a menu that holds them.
     AccessibilityTree& accessibility = context.getAccessibility();
-    accessibility.beginGroup(context, ImGui::GetID("##menu"), popup.getFrame(), platform::AccessibilityElement::Role::Menu, {});
+    accessibility.beginGroup(context, context.getId("##menu"), popup.getFrame(), platform::AccessibilityElement::Role::Menu, {});
 
     // The rows record again every frame the menu shows, in the coordinates of the menu, and a disabled row fades as a disabled item does.
     const float rowRadius = Surfaces::getInnerRadius(context.getMetric(Theme::Metric::PanelRadius), padding);
@@ -43,8 +43,8 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const
     for (std::size_t index = 0; index < items.size(); ++index) {
         const ChoiceItem& item = items[index];
         const math::Rect2D row{box->x, box->y + height * static_cast<float>(index), box->width, height};
-        ImGui::PushID(item.id.c_str());
-        ImGui::BeginDisabled(!item.enabled);
+        context.pushId(item.id.c_str());
+        context.beginDisabled(!item.enabled);
         const Widgets::Interaction state = ListRow::interact(context, row, rowRadius);
         accessibility.addPart(context, state.id, row, platform::AccessibilityElement::Role::MenuItem, context.getText(item.text), (item.id == current ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
 
@@ -53,7 +53,7 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const
         }
 
         if (!item.enabled) {
-            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+            painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
         }
 
         ListRow::paintHighlight(painter, context, row, state.state, item.id == current, radii);
@@ -63,8 +63,8 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const
             painter.popOpacity();
         }
 
-        ImGui::EndDisabled();
-        ImGui::PopID();
+        context.endDisabled();
+        context.popId();
 
         if (state.clicked) {
             picked = item.id;

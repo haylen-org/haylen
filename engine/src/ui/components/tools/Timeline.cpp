@@ -16,6 +16,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
@@ -458,7 +459,7 @@ void Timeline::followPan(Context& context, const math::Rect2D& lanes, const math
         zoomScale = 1.0;
     }
 
-    const ImGuiID id = ImGui::GetID("##pan");
+    const ItemStack::Id id = context.getId("##pan");
     const bool underPointer = getPointerState().isOver();
     const bool mirrored = context.isRightToLeft();
     const double position = mirrored ? pan.getMaximum() - pan.getOffset() : pan.getOffset();
@@ -658,13 +659,13 @@ void Timeline::describeParts(Context& context, const math::Rect2D& lanes) {
         for (std::size_t index = 0; index < tracks[track].clips.size(); ++index) {
             const Clip& clip = tracks[track].clips[index];
             const math::Rect2D area = getClipRect(context, lanes, {.grip = Grip::Clip, .track = track, .index = index}).intersection(lanes);
-            accessibility.addElement(context, ImGui::GetID(clip.id.data(), clip.id.data() + clip.id.size()), area, platform::AccessibilityElement::Role::Text, context.getText(clip.text));
+            accessibility.addElement(context, context.getId(clip.id), area, platform::AccessibilityElement::Role::Text, context.getText(clip.text));
         }
 
         for (std::size_t index = 0; index < tracks[track].keys.size(); ++index) {
             const Key& key = tracks[track].keys[index];
             const math::Rect2D area = getKeyRect(context, lanes, {.grip = Grip::Key, .track = track, .index = index}).intersection(lanes);
-            accessibility.addElement(context, ImGui::GetID(key.id.data(), key.id.data() + key.id.size()), area, platform::AccessibilityElement::Role::Text, context.getText(key.text));
+            accessibility.addElement(context, context.getId(key.id), area, platform::AccessibilityElement::Role::Text, context.getText(key.text));
         }
     }
 }

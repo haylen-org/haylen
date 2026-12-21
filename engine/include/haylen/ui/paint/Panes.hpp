@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/paint/WindowPaint.hpp"
@@ -50,18 +51,13 @@ class Panes final {
         std::vector<WindowPaint::Command> commands;
     };
 
-    // The id of a pane named by a word and a key, such as the pane of the overlay of a node, which stays the same in every frame. The id hashes the name and then the key with FNV-1a.
-    [[nodiscard]] static constexpr Id makeId(std::string_view name, std::uintptr_t key = 0) noexcept {
-        Id hash = kHashBasis;
-        for (const char letter : name) {
-            hash = (hash ^ static_cast<std::uint8_t>(letter)) * kHashPrime;
-        }
-
-        for (std::size_t shift = 0; shift < sizeof(key) * 8; shift += 8) {
-            hash = (hash ^ static_cast<std::uint8_t>(key >> shift)) * kHashPrime;
-        }
-
-        return hash;
+    // The id of a pane named by a word and a key, such as the pane of the overlay of a node, which stays the same in every frame. The id hashes the name and then the key in two halves with FNV-1a.
+    [[nodiscard]] static constexpr Id makeId(std::string_view name, std::uint64_t key = 0) noexcept {
+        core::Fnv1a<Id> hash;
+        hash.mix(name);
+        hash.mix(static_cast<Id>(key));
+        hash.mix(static_cast<Id>(key >> 32U));
+        return hash.getValue();
     }
 
     // Keeps the panes that the last frame drew, which the pointer finds while the next frame builds, and forgets their paint.
@@ -104,9 +100,6 @@ class Panes final {
     [[nodiscard]] std::optional<Id> findAt(math::Vec2 point, bool frameActive) const noexcept;
 
   private:
-    static constexpr Id kHashBasis = 2166136261U;
-    static constexpr Id kHashPrime = 16777619U;
-
     struct Shown {
         Id id = 0;
         math::Rect2D area{};

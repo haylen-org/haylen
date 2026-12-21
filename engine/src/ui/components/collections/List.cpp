@@ -12,6 +12,7 @@
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -102,7 +103,7 @@ void List::paint(PaintContext& paintContext, Painter& painter) {
     for (const std::size_t index : shown.getRows()) {
         const ChoiceItem& item = items[index];
         if (!item.enabled) {
-            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+            painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
         }
 
         ListRow::paintContent(painter, context, {bounds.x, bounds.y + height * static_cast<float>(index), bounds.width, height}, item);
@@ -141,11 +142,11 @@ std::pair<std::size_t, std::size_t> List::findRowRange(const Context& context, c
 void List::drawRow(Context& context, const math::Rect2D& bounds, float height, std::size_t index, std::string_view focused) {
     const ChoiceItem& item = items[index];
     const math::Rect2D area{bounds.x, bounds.y + height * static_cast<float>(index), bounds.width, height};
-    ImGui::PushID(item.id.c_str());
-    ImGui::BeginDisabled(!item.enabled);
+    context.pushId(item.id.c_str());
+    context.beginDisabled(!item.enabled);
     const Widgets::Interaction state = ListRow::interact(context, area);
     shown.show(index, state);
-    const ImGuiID row = state.id;
+    const ItemStack::Id row = state.id;
     context.getAccessibility().addPart(context, row, area, platform::AccessibilityElement::Role::Button, context.getText(item.text), (item.id == selected ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
     const bool activated = context.getFocus().isActivated(row);
     const bool draggable = getCommon().draggable;
@@ -169,8 +170,8 @@ void List::drawRow(Context& context, const math::Rect2D& bounds, float height, s
     }
 
     DragAndDrop::drawCarried(context, row, area);
-    ImGui::EndDisabled();
-    ImGui::PopID();
+    context.endDisabled();
+    context.popId();
 
     if (moved.dragged && dragging != item.id) {
         dragging = item.id;

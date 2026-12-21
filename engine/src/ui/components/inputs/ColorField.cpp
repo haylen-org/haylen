@@ -17,6 +17,7 @@
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/input/PointerState.hpp"
@@ -199,7 +200,7 @@ bool ColorField::describeChannels(Context& context, const Parts& parts) {
             continue;
         }
 
-        const ImGuiID item = ImGui::GetID(kChannelItems[index]);
+        const ItemStack::Id item = context.getId(kChannelItems[index]);
         channelItems[index] = item;
         context.getFocus().addTarget(item, *areas[index]);
 
@@ -221,7 +222,7 @@ bool ColorField::describeChannels(Context& context, const Parts& parts) {
     return commitPicked();
 }
 
-std::optional<ColorField::Channel> ColorField::getFocusedChannel(ImGuiID focused) const noexcept {
+std::optional<ColorField::Channel> ColorField::getFocusedChannel(ItemStack::Id focused) const noexcept {
     for (std::size_t index = 0; index < kChannelCount; ++index) {
         if (channelItems[index] != 0 && channelItems[index] == focused) {
             return static_cast<Channel>(index);
@@ -363,7 +364,7 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
     context.play(list);
 }
 
-void ColorField::paintFocusRing(Painter& painter, Context& context, const math::Rect2D& area, ImGuiID item, float radius) const {
+void ColorField::paintFocusRing(Painter& painter, Context& context, const math::Rect2D& area, ItemStack::Id item, float radius) const {
     if (item == 0 || !context.getFocus().isRingShown(item)) {
         return;
     }

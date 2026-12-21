@@ -17,6 +17,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -569,7 +570,7 @@ void Chart::followZoom(Context& context, const math::Rect2D& plot) {
         zoomAnchor.reset();
     }
 
-    const ImGuiID id = ImGui::GetID("##zoom");
+    const ItemStack::Id id = context.getId("##zoom");
     const bool underPointer = getPointerState().isOver();
     const double before = zoomWheel.getOffset();
     const Context::WheelScroll wheel = context.takeWheel(id, plot, false, length - before, length, underPointer);
@@ -610,7 +611,7 @@ void Chart::followPan(Context& context, const math::Rect2D& plot) {
         pan.jumpTo(offset);
     }
 
-    const ImGuiID id = ImGui::GetID("##pan");
+    const ItemStack::Id id = context.getId("##pan");
     const bool underPointer = getPointerState().isOver();
     const bool mirrored = context.isRightToLeft();
     const double position = mirrored ? pan.getMaximum() - pan.getOffset() : pan.getOffset();

@@ -11,6 +11,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -185,7 +186,7 @@ void GridCollection::followSideways(Context& context, const math::Rect2D& rows) 
     const float body = std::max(0.0F, rowSpan.width - columns.getPinnedWidth());
     sideways.setRange(columns.getScrollRange(rowSpan.width), body);
 
-    const ImGuiID area = ImGui::GetID("##sideways");
+    const ItemStack::Id area = context.getId("##sideways");
     const bool underPointer = getPointerState().isOver();
     const bool mirrored = context.isRightToLeft();
     const double position = mirrored ? sideways.getMaximum() - sideways.getOffset() : sideways.getOffset();
@@ -252,13 +253,13 @@ void GridCollection::drawTitles(Context& context, const math::Rect2D& titles) {
         const GridColumns::Column& entry = columns.get(column);
         const math::Rect2D placed = columns.getColumn(context, column, titles, offset);
         const math::Rect2D area = entry.pinned ? placed : placed.intersection(body);
-        ImGui::PushID(entry.key.data(), entry.key.data() + entry.key.size());
+        context.pushId(entry.key);
         if (!entry.sortable && !entry.movable) {
             if (accessibility.isEnabled()) {
-                accessibility.addElement(context, ImGui::GetID("##title"), area, platform::AccessibilityElement::Role::Heading, context.getText(entry.text));
+                accessibility.addElement(context, context.getId("##title"), area, platform::AccessibilityElement::Role::Heading, context.getText(entry.text));
             }
 
-            ImGui::PopID();
+            context.popId();
             continue;
         }
 
@@ -276,7 +277,7 @@ void GridCollection::drawTitles(Context& context, const math::Rect2D& titles) {
             accessibility.addElement(context, state.id, area, platform::AccessibilityElement::Role::Heading, context.getText(entry.text));
         }
 
-        ImGui::PopID();
+        context.popId();
         pendingStates[column] = state.state;
         const bool dragged = followTitle(context, titles, column, false, state);
 
@@ -295,9 +296,9 @@ void GridCollection::drawTitles(Context& context, const math::Rect2D& titles) {
             continue;
         }
 
-        ImGui::PushID(entry.key.data(), entry.key.data() + entry.key.size());
+        context.pushId(entry.key);
         const Widgets::Interaction state = Widgets::drag(context, handle, 0.0F, "##resize", ImGuiButtonFlags_NoNavFocus);
-        ImGui::PopID();
+        context.popId();
         if (state.isHovered() || state.isPressed()) {
             ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
         }
@@ -447,9 +448,9 @@ void GridCollection::drawFilters(Context& context, const math::Rect2D& band) {
             Filter& filter = filters[column];
             const math::Rect2D field = columns.getColumn(context, column, band, offset).inset(inset);
             const std::string_view title = context.getText(entry.text);
-            ImGui::PushID(entry.key.data(), entry.key.data() + entry.key.size());
+            context.pushId(entry.key);
             const EditableText::Result typed = filter.field.update(context, field, {}, filter.text, {.placeholder = title, .input = input});
-            ImGui::PopID();
+            context.popId();
             context.getAccessibility().addValuePart(context, typed.item, field, platform::AccessibilityElement::Role::TextField, title, filter.text, platform::AccessibilityElement::Activate);
             filter.field.paintAlone(painter, context);
 

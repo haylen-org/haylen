@@ -3,10 +3,11 @@
 #include <algorithm>
 
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/ItemStack.hpp"
 
 namespace haylen::ui {
 
-double ClampedScroll::update(Context& context, ImGuiID id, const math::Rect2D& bounds, double maximum, double view, bool hovered, std::optional<ScrollPhysics> physics) {
+double ClampedScroll::update(Context& context, ItemStack::Id id, const math::Rect2D& bounds, double maximum, double view, bool hovered, std::optional<ScrollPhysics> physics) {
     const float seconds = context.getDeltaSeconds();
     motion.setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), false, false);
     motion.setRange(maximum, view);

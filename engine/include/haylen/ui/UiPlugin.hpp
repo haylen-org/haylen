@@ -340,7 +340,8 @@ class UiPlugin final : public core::Plugin {
     std::unique_ptr<ui::ComponentRegistry> components;
     ui::DragSession drag;
     ui::Panes panes;
-    ui::FocusNavigator focus{drag, panes};
+    ui::ItemStack items;
+    ui::FocusNavigator focus{drag, panes, items};
     ui::NavigationInput navigationInput;
     std::unique_ptr<ui::Navigation> navigation;
 

@@ -17,6 +17,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
@@ -175,7 +176,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
     const math::Rect2D box = contentBox.translated(getBounds().getMin() - getLayoutBounds().getMin());
     const math::Rect2D arranged = child != nullptr ? child->getArrangedRect() : math::Rect2D{};
     const float view = horizontal ? box.width : box.height;
-    const ImGuiID area = ImGui::GetID("##scroll");
+    const ItemStack::Id area = context.getId("##scroll");
 
     // The part of the area that the on-screen keyboard covers joins the end of the content, so what lies under the keyboard scrolls above it.
     const float cover = horizontal ? 0.0F : context.getBackend().getKeyboardCover(box);

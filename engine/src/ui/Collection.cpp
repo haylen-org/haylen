@@ -19,6 +19,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -1341,7 +1342,7 @@ void Collection::takeInput(Context& context) {
 void Collection::followWheel(Context& context, bool underPointer) {
     const bool mirrored = rightToLeft && !isVertical();
     const double position = mirrored ? scroller->getMaximum() - scroller->getOffset() : scroller->getOffset();
-    const Context::WheelScroll wheel = context.takeWheel(ImGui::GetID(this), viewport, !isVertical(), position, scroller->getMaximum(), underPointer);
+    const Context::WheelScroll wheel = context.takeWheel(context.getId(this), viewport, !isVertical(), position, scroller->getMaximum(), underPointer);
     scroller->follow(wheel, mirrored ? 1.0 : -1.0, delta);
 
     if (wheel.motion != Context::WheelScroll::Motion::None) {
@@ -1350,7 +1351,7 @@ void Collection::followWheel(Context& context, bool underPointer) {
     }
 
     // An item that the player drags near an end of the view scrolls it, the lifted item of the collection as well as an item of drag and drop.
-    const float edge = context.takeEdgeScroll(ImGui::GetID(this), viewport, !isVertical(), position, scroller->getMaximum());
+    const float edge = context.takeEdgeScroll(context.getId(this), viewport, !isVertical(), position, scroller->getMaximum());
     if (edge != 0.0F) {
         scroller->jumpTo(scroller->getOffset() + static_cast<double>(mirrored ? -edge : edge));
         pendingScroll.reset();
@@ -1372,7 +1373,7 @@ void Collection::followPress(Context& context, bool underPointer) {
         if (pressed && press.touch && scroller->isGliding()) {
             scroller->stop();
             pendingScroll.reset();
-            arbiter.catchDrag(ImGui::GetID(this));
+            arbiter.catchDrag(context.getId(this));
         }
     }
 
@@ -1419,7 +1420,7 @@ void Collection::followPress(Context& context, bool underPointer) {
 
 // A list that pulls to refresh takes the finger even while all its items show. The content catches up with the finger at once, and a field being edited keeps editing while the finger scrolls the list, while any other item lets the finger go.
 void Collection::takeFinger(Context& context) {
-    if ((scroller->getMaximum() <= 0.0 && !(refreshable && isVertical())) || !context.takeDrag(ImGui::GetID(this), viewport, !isVertical())) {
+    if ((scroller->getMaximum() <= 0.0 && !(refreshable && isVertical())) || !context.takeDrag(context.getId(this), viewport, !isVertical())) {
         return;
     }
 
@@ -1519,7 +1520,7 @@ std::optional<std::size_t> Collection::findCellIndex(std::string_view item) cons
 }
 
 // The lifted item follows the pointer above the other cells, along the axis of a list and freely in a grid, with a mark where it would land.
-bool Collection::drawLifted(Context& context, ImGuiID reveal) {
+bool Collection::drawLifted(Context& context, ItemStack::Id reveal) {
     CollectionCell* cell = findCell(lift->index);
     if (cell == nullptr || cell->waiting) {
         return false;
@@ -1571,7 +1572,7 @@ void Collection::paintDropMark(Painter& painter, Context& context, const math::R
 }
 
 // The carried item shows an outline, and the focused item a mark on the side the carried item would land on.
-void Collection::paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect, ImGuiID item) const {
+void Collection::paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect, ItemStack::Id item) const {
     const std::string& carried = context.getDrag().getPayload().item;
     if (carried == cell.item) {
         Surfaces::outline(painter, rect, context.getColor(Theme::Color::Accent), context.getMetric(Theme::Metric::CellRadius), context.getMetric(Theme::Metric::FocusWidth));
@@ -1733,7 +1734,7 @@ double Collection::findSnapPoint() const {
 
 // Cells draw in item order inside the clip of the view, and the current sticky item draws last at the start of the view, pushed out by the next one.
 void Collection::drawCells(Context& context, const Range& window, std::optional<std::size_t> sticky) {
-    const ImGuiID reveal = context.getFocus().getReveal();
+    const ItemStack::Id reveal = context.getFocus().getReveal();
     bool focusDrawn = false;
     for (const std::shared_ptr<CollectionCell>& cell : cells) {
         if (cell->index >= window.first && cell->index <= window.last && cell->index != sticky && !cell->waiting && (!lift || cell->index != lift->index)) {
@@ -1760,7 +1761,7 @@ void Collection::drawCells(Context& context, const Range& window, std::optional<
 }
 
 // The sticky item stays at the start of the view until the next sticky item reaches it and pushes it out.
-bool Collection::drawSticky(Context& context, std::size_t index, ImGuiID reveal) {
+bool Collection::drawSticky(Context& context, std::size_t index, ItemStack::Id reveal) {
     CollectionCell* cell = findCell(index);
     if (cell == nullptr || cell->waiting) {
         return false;
@@ -1786,14 +1787,14 @@ bool Collection::drawSticky(Context& context, std::size_t index, ImGuiID reveal)
 }
 
 // A cell draws between the id of its item, so the ImGui state of its controls follows the item, with its events turned into events of the collection. An interactive cell is one focus target that paints its state behind its parts. Returns whether the cell holds the focus.
-bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Rect2D& layoutRect, ImGuiID reveal) {
+bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Rect2D& layoutRect, ItemStack::Id reveal) {
     FocusNavigator& focus = context.getFocus();
     const math::Rect2D rect = layoutRect.translated(cell.slide);
     const std::size_t index = cell.index;
     if (cell.item.empty()) {
-        ImGui::PushID(static_cast<int>(index));
+        context.pushId(static_cast<int>(index));
     } else {
-        ImGui::PushID(cell.item.data(), cell.item.data() + cell.item.size());
+        context.pushId(cell.item);
     }
 
     const std::size_t firstTarget = focus.getTargetCount();
@@ -1809,7 +1810,7 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
             clicked = drawInteractive(context, cell, rect);
             const bool chosen = selection != Selection::None && selected[index] != 0;
             const auto states = static_cast<std::uint8_t>((chosen ? platform::AccessibilityElement::Selected : 0) | describeCellAccessibility(cell));
-            const ImGuiID target = ImGui::GetID(kCellTarget.data(), kCellTarget.data() + kCellTarget.size());
+            const ItemStack::Id target = context.getId(kCellTarget);
             accessibility.beginMerged(context, target, rect, platform::AccessibilityElement::Role::Button, states);
         }
 
@@ -1821,7 +1822,7 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
         focus.leaveCell();
     }
 
-    ImGui::PopID();
+    context.popId();
 
     // The item a press starts on is the one a drag lifts, which the press of a control inside its cell does not hide.
     const PointerFrame& pointer = context.getBackend().getPointer();
@@ -1847,7 +1848,7 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
         pendingFocus.reset();
     }
 
-    const std::optional<ImGuiID> focused = focus.findFocusedSince(firstTarget);
+    const std::optional<ItemStack::Id> focused = focus.findFocusedSince(firstTarget);
     if (!focused) {
         return false;
     }
@@ -1872,7 +1873,7 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
 bool Collection::drawInteractive(Context& context, CollectionCell& cell, const math::Rect2D& rect) {
     const float radius = context.getMetric(Theme::Metric::CellRadius);
     const Widgets::Interaction state = Widgets::interact(context, rect, radius, kCellTarget);
-    const ImGuiID item = state.id;
+    const ItemStack::Id item = state.id;
     const bool chosen = selection != Selection::None && selected[cell.index] != 0;
 
     // The surface of the cell follows the pointer, the selection and the carried item every frame, while the cell paints its parts over it.
@@ -1929,7 +1930,7 @@ void Collection::select(std::size_t index, bool value) {
 }
 
 // The focused item whose cell does not draw keeps a target at its place, so the focus stays on it until the player asks to see it again. Focus that went elsewhere leaves the collection.
-void Collection::drawProxy(Context& context, bool focusDrawn, ImGuiID reveal) {
+void Collection::drawProxy(Context& context, bool focusDrawn, ItemStack::Id reveal) {
     if (focusDrawn) {
         return;
     }
@@ -1973,16 +1974,16 @@ void Collection::drawFaded(Context& context, CollectionCell& cell, const math::R
 void Collection::drawLeaving(Context& context) {
     for (const std::shared_ptr<CollectionCell>& cell : leaving) {
         if (cell->item.empty()) {
-            ImGui::PushID(cell.get());
+            context.pushId(cell.get());
         } else {
-            ImGui::PushID(cell->item.data(), cell->item.data() + cell->item.size());
+            context.pushId(cell->item);
         }
 
         const Context::EventRedirect redirect(context, *this, *cell);
-        ImGui::BeginDisabled();
+        context.beginDisabled(true);
         drawFaded(context, *cell, cell->placed);
-        ImGui::EndDisabled();
-        ImGui::PopID();
+        context.endDisabled();
+        context.popId();
     }
 }
 

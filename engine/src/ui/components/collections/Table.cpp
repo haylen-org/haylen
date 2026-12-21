@@ -15,6 +15,7 @@
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -58,10 +59,10 @@ void Table::render(Context& context, const math::Rect2D& bounds) {
     for (std::size_t index = 0; index < rows.size(); ++index) {
         const Row& entry = rows[index];
         const math::Rect2D area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
-        ImGui::PushID(entry.id.c_str());
+        context.pushId(entry.id.c_str());
         const Widgets::Interaction state = ListRow::interact(context, area);
         addPart(context, state.id, entry, area);
-        ImGui::PopID();
+        context.popId();
 
         // A row scrolled out of view still takes the focus and the pointer, and only its cells are left unpainted.
         if (Widgets::isVisible(context, area)) {
@@ -271,7 +272,7 @@ float Table::getFlexibleWidth(float total) const {
 }
 
 // While the accessibility tree is enabled, every row reads as an element of the table, its cells separated by commas, with whether it is selected.
-void Table::addPart(Context& context, ImGuiID row, const Row& entry, const math::Rect2D& area) const {
+void Table::addPart(Context& context, ItemStack::Id row, const Row& entry, const math::Rect2D& area) const {
     if (!context.getAccessibility().isEnabled()) {
         return;
     }

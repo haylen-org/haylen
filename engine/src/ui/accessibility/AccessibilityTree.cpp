@@ -10,6 +10,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/NodeTable.hpp"
 #include "haylen/ui/accessibility/AccessibilityProvider.hpp"
 
@@ -31,7 +32,7 @@ std::string_view AccessibilityTree::beginFieldLabel(std::string_view label) noex
 }
 
 // A node that the app hides from screen readers hides its children too, and a node that its kind leaves out still becomes an element when the app gives it a role or a label.
-void AccessibilityTree::enter(Context& context, const Component& component, ImGuiID drawId, const math::Rect2D& bounds) {
+void AccessibilityTree::enter(Context& context, const Component& component, ItemStack::Id drawId, const math::Rect2D& bounds) {
     const Component::CommonProperties& common = component.getCommon();
     const std::uint64_t node = getNodeId(context, component, drawId);
     if ((!levels.empty() && levels.back().hidden) || common.accessibilityHidden) {
@@ -138,7 +139,7 @@ void AccessibilityTree::endGroup() {
     levels.pop_back();
 }
 
-void AccessibilityTree::beginMerged(const Context& context, ImGuiID target, const math::Rect2D& bounds, Element::Role role, std::uint8_t states) {
+void AccessibilityTree::beginMerged(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, Element::Role role, std::uint8_t states) {
     const std::size_t before = count;
     addPart(context, target, bounds, role, {}, states);
     if (count == before) {
@@ -189,7 +190,7 @@ void AccessibilityTree::endMerged() {
     count = kept;
 }
 
-void AccessibilityTree::addPart(const Context& context, ImGuiID target, const math::Rect2D& bounds, Element::Role role, std::string_view label, std::uint8_t states) {
+void AccessibilityTree::addPart(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, Element::Role role, std::string_view label, std::uint8_t states) {
     const std::size_t before = count;
     addElement(context, target, bounds, role, label);
     if (count == before) {
@@ -204,7 +205,7 @@ void AccessibilityTree::addPart(const Context& context, ImGuiID target, const ma
     }
 }
 
-void AccessibilityTree::addValuePart(const Context& context, ImGuiID target, const math::Rect2D& bounds, Element::Role role, std::string_view label, std::string_view value, std::uint8_t actions) {
+void AccessibilityTree::addValuePart(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, Element::Role role, std::string_view label, std::string_view value, std::uint8_t actions) {
     const std::size_t before = count;
     addPart(context, target, bounds, role, label, 0);
     if (count == before) {
@@ -216,7 +217,7 @@ void AccessibilityTree::addValuePart(const Context& context, ImGuiID target, con
     element.actions = static_cast<std::uint8_t>(Element::Focus | actions);
 }
 
-void AccessibilityTree::addButton(const Context& context, ImGuiID item, const math::Rect2D& bounds, std::string_view label) {
+void AccessibilityTree::addButton(const Context& context, ItemStack::Id item, const math::Rect2D& bounds, std::string_view label) {
     const std::size_t before = count;
     addElement(context, item, bounds, Element::Role::Button, label);
     if (count == before) {
@@ -238,7 +239,7 @@ bool AccessibilityTree::press(std::uint64_t element) noexcept {
     return false;
 }
 
-bool AccessibilityTree::takePress(ImGuiID item) noexcept {
+bool AccessibilityTree::takePress(ItemStack::Id item) noexcept {
     if (pressed == 0 || pressed != item) {
         return false;
     }
@@ -318,7 +319,7 @@ void AccessibilityTree::endHidden() {
     levels.pop_back();
 }
 
-void AccessibilityTree::endFrame(ImGuiID focusedItem) {
+void AccessibilityTree::endFrame(ItemStack::Id focusedItem) {
     pressed = 0;
     if (focusedItem == 0) {
         return;
@@ -348,7 +349,7 @@ void AccessibilityTree::appendParts(std::string& text, std::initializer_list<std
     }
 }
 
-std::optional<ImGuiID> AccessibilityTree::findTarget(std::uint64_t element) const noexcept {
+std::optional<ItemStack::Id> AccessibilityTree::findTarget(std::uint64_t element) const noexcept {
     for (std::size_t index = 0; index < count; ++index) {
         if (elements[index].id == element && targets[index] != 0) {
             return targets[index];
@@ -403,7 +404,7 @@ std::uint64_t AccessibilityTree::getNode() const noexcept {
 }
 
 // A node of a GUI takes its id from its handle in the table of its GUI, and a node drawn outside a GUI, which has no handle, from its place among the nodes around it.
-std::uint64_t AccessibilityTree::getNodeId(const Context& context, const Component& component, ImGuiID drawId) const noexcept {
+std::uint64_t AccessibilityTree::getNodeId(const Context& context, const Component& component, ItemStack::Id drawId) const noexcept {
     const NodeTable* table = context.getNodeTable();
     const NodeHandle handle = component.getHandle();
     if (table == nullptr || handle.isNull()) {

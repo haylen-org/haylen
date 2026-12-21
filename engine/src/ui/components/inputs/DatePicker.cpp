@@ -15,6 +15,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -248,8 +249,8 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
         const Date target = getMonth(step);
         const bool enabled = isMonthShown(target);
         const char* label = step < 0 ? "##previous" : "##next";
-        ImGuiID& item = step < 0 ? previousItem : nextItem;
-        item = ImGui::GetID(label);
+        ItemStack::Id& item = step < 0 ? previousItem : nextItem;
+        item = context.getId(label);
         if (enabled && Widgets::interact(context, *area, area->height * 0.5F, label).clicked) {
             shownMonth = target;
             context.playSound(Theme::Sound::Step);
@@ -272,7 +273,7 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
         const math::Rect2D rect = context.mirror(getDayRect(places, lead + day - 1), places.days);
         const bool pickable = isPickable(shown);
         const auto index = static_cast<std::size_t>(day - 1);
-        ImGui::PushID(day);
+        context.pushId(day);
         if (pickable) {
             const Widgets::Interaction cell = Widgets::interact(context, rect, rect.height * 0.5F, "##day");
             dayItems[index] = cell.id;
@@ -285,10 +286,10 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
                 picked = shown;
             }
         } else {
-            dayItems[index] = ImGui::GetID("##day");
+            dayItems[index] = context.getId("##day");
         }
 
-        ImGui::PopID();
+        context.popId();
         const std::uint8_t states = (date == shown ? Element::Selected : 0) | (pickable ? 0 : Element::Disabled);
         tree.addPart(context, dayItems[index], rect, Element::Role::Button, dayNames[index], states);
     }
@@ -316,7 +317,7 @@ void DatePicker::paintCalendar(Painter& painter, Context& context, const Places&
     Typography::drawAligned(painter, context, Theme::Font::Body, places.title, context.getColor(Theme::Color::Text), title, Alignment::Center);
 
     const bool mirrored = context.isRightToLeft();
-    const std::array<std::pair<const math::Rect2D*, ImGuiID>, 2> buttons{{{&places.previous, previousItem}, {&places.next, nextItem}}};
+    const std::array<std::pair<const math::Rect2D*, ItemStack::Id>, 2> buttons{{{&places.previous, previousItem}, {&places.next, nextItem}}};
     for (std::size_t index = 0; index < buttons.size(); ++index) {
         const auto& [area, item] = buttons[index];
         const bool backward = index == 0;
@@ -378,7 +379,7 @@ void DatePicker::paintDays(Painter& painter, Context& context, const Places& pla
 }
 
 // The rings of the focus paint over the calendar, since the layers of the field lie under its popup.
-void DatePicker::paintRing(Painter& painter, Context& context, const math::Rect2D& area, ImGuiID item) const {
+void DatePicker::paintRing(Painter& painter, Context& context, const math::Rect2D& area, ItemStack::Id item) const {
     if (item == 0 || !context.getFocus().isRingShown(item)) {
         return;
     }

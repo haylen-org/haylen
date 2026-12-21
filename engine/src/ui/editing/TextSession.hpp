@@ -14,6 +14,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/TextInput.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "ui/editing/EditableText.hpp"
 #include "ui/editing/TextEditing.hpp"
 #include "ui/editing/TextHandles.hpp"
@@ -25,7 +26,7 @@ class TextSession final {
   public:
     // The edit menu that the UI shows itself where the system has none: the field it edits, the selection or the point it opens at in UI coordinates, whether a mouse opened it at that point, and its commands.
     struct EditMenu {
-        ImGuiID field = 0;
+        ItemStack::Id field = 0;
         math::Rect2D target;
         bool atPoint = false;
         std::vector<platform::TextInput::EditCommand> commands;
@@ -51,7 +52,7 @@ class TextSession final {
     void receiveAutofill(platform::TextInput::Edit edit);
 
     // Replaces the text of a field that does not edit with the value that the system filled into it, and returns whether it did.
-    [[nodiscard]] bool takeAutofill(ImGuiID id, std::string& value);
+    [[nodiscard]] bool takeAutofill(ItemStack::Id id, std::string& value);
 
     // Keeps a submit, cancel or dismiss of the platform for the focused field until its editor applies it.
     void receiveAction(platform::TextInput::Action value) noexcept {
@@ -72,7 +73,7 @@ class TextSession final {
     }
 
     // Returns the selection that a screen reader asked of the field, once.
-    [[nodiscard]] std::optional<std::pair<std::uint32_t, std::uint32_t>> takeSelection(ImGuiID id) noexcept;
+    [[nodiscard]] std::optional<std::pair<std::uint32_t, std::uint32_t>> takeSelection(ItemStack::Id id) noexcept;
 
     // Keeps a text that a screen reader puts in a field, which the field takes as it draws next, whether it edits or not.
     void requestReplacement(Replacement value) {
@@ -80,13 +81,13 @@ class TextSession final {
     }
 
     // Returns the text that a screen reader put in the field, once.
-    [[nodiscard]] std::optional<Replacement> takeReplacement(ImGuiID id) noexcept;
+    [[nodiscard]] std::optional<Replacement> takeReplacement(ItemStack::Id id) noexcept;
 
     // Moves the editing to the next field of the form of the field being edited, or to the next field outside every form, in the order the fields drew, and returns whether there is one.
     [[nodiscard]] bool focusNextField();
 
     // Returns whether the field takes the focus that `focusNextField` moved to it, once.
-    [[nodiscard]] bool takeFocus(ImGuiID id) noexcept;
+    [[nodiscard]] bool takeFocus(ItemStack::Id id) noexcept;
 
     // Asks for the edit menu of the field being edited, at a point for a mouse or over the selection for a finger. It shows at the end of the frame, once the field placed its selection, through the edit menu of the system, or through the one of the UI where the system has none.
     void requestEditMenu(std::optional<math::Vec2> point) noexcept {
@@ -94,7 +95,7 @@ class TextSession final {
     }
 
     // Returns whether the field asked for the edit menu in this frame, which it then points at its selection with `placeEditMenu`.
-    [[nodiscard]] bool isEditMenuRequested(ImGuiID id) const noexcept {
+    [[nodiscard]] bool isEditMenuRequested(ItemStack::Id id) const noexcept {
         return menuRequest.has_value() && id == active;
     }
 
@@ -137,10 +138,10 @@ class TextSession final {
     }
 
     // Declares a text field drawn this frame before it edits, with the keyboard lift that moved it up from where its GUI laid it out.
-    void addField(ImGuiID id, const math::Rect2D& bounds, float lift, const platform::TextInput::Options& options);
+    void addField(ItemStack::Id id, const math::Rect2D& bounds, float lift, const platform::TextInput::Options& options);
 
     // Keeps the text that a field declared in this frame holds once it drew, which the platform hears with the fields on screen.
-    void setFieldText(ImGuiID id, std::string_view value);
+    void setFieldText(ItemStack::Id id, std::string_view value);
 
     // Groups the fields drawn until `leaveForm` in a form, so the platform fills them together and keeps what they hold when the form is sent. Returns the form that held the fields before, which `leaveForm` brings back.
     [[nodiscard]] std::uint64_t enterForm(std::uint64_t id) noexcept {
@@ -151,7 +152,7 @@ class TextSession final {
     }
 
     // Records the form of a field that the person submitted, which the platform hears at the end of the frame, after the fields on screen with the text they hold, so it offers to keep what the fields of the form hold.
-    void submit(ImGuiID id);
+    void submit(ItemStack::Id id);
 
     // Returns whether a field of the form was submitted in this frame.
     [[nodiscard]] bool isSubmitted(std::uint64_t id) const noexcept {
@@ -159,7 +160,7 @@ class TextSession final {
     }
 
     // Keeps the field being edited in step with the native field as it draws, once the field applied what the person did to it in the frame, which `changed` tells: applies an edit of the native field that answers the current revision, the cancel that brings back the text the field had when it took the focus, and the paste and the command of an edit menu that wait for it. Returns what they changed, with the text that a cut or a copy hands the clipboard.
-    TextEditing::Result synchronize(ImGuiID id, TextEditing& editing, bool changed, double time);
+    TextEditing::Result synchronize(ItemStack::Id id, TextEditing& editing, bool changed, double time);
 
     // Records that the player pressed the focused field, which the platform hears as a change of the field, so a field whose keyboard hid shows it again, as a tap on a native field does.
     void notePress() noexcept {
@@ -183,7 +184,7 @@ class TextSession final {
     }
 
     // Places the handles of the field being edited as it draws in this frame, with the look that the loupe shows magnified, which lasts until the frame ends.
-    void placeHandles(ImGuiID id, const TextHandles::Field& field, const EditableText::Look& look);
+    void placeHandles(ItemStack::Id id, const TextHandles::Field& field, const EditableText::Look& look);
 
     // The look of the field whose handles show in this frame, or null.
     [[nodiscard]] const EditableText::Look* getHandleLook() const noexcept {
@@ -204,7 +205,7 @@ class TextSession final {
     [[nodiscard]] bool isNativeEditing() const noexcept {
         return active != 0 && input.isNative();
     }
-    [[nodiscard]] ImGuiID getActiveField() const noexcept {
+    [[nodiscard]] ItemStack::Id getActiveField() const noexcept {
         return active;
     }
     [[nodiscard]] const math::Rect2D& getFieldBounds() const noexcept {
@@ -215,10 +216,10 @@ class TextSession final {
     }
 
     // Hands the editor of a field the action waiting for it. A cancel already brought back the text the field had when it took the focus.
-    [[nodiscard]] std::optional<platform::TextInput::Action> takeAction(ImGuiID id);
+    [[nodiscard]] std::optional<platform::TextInput::Action> takeAction(ItemStack::Id id);
 
     // Returns the code point range the input method composes in the field, or nothing when it composes nothing there.
-    [[nodiscard]] std::optional<std::pair<int, int>> getComposition(ImGuiID id) const;
+    [[nodiscard]] std::optional<std::pair<int, int>> getComposition(ItemStack::Id id) const;
 
     // Returns the code point where the caret of the focused field stands.
     [[nodiscard]] int getCaret() const noexcept {
@@ -244,7 +245,7 @@ class TextSession final {
     };
 
     struct Entry {
-        ImGuiID id = 0;
+        ItemStack::Id id = 0;
         math::Rect2D bounds;
         float lift = 0.0F;
         platform::TextInput::Options options;
@@ -292,12 +293,12 @@ class TextSession final {
     std::optional<platform::TextInput::Action> action;
     std::optional<platform::TextInput::EditCommand> command;
     std::optional<std::string> pasted;
-    ImGuiID focusTarget = 0;
+    ItemStack::Id focusTarget = 0;
     std::optional<MenuRequest> menuRequest;
     std::optional<EditMenu> editMenu;
     math::Rect2D editMenuArea;
     bool systemMenuShown = false;
-    ImGuiID active = 0;
+    ItemStack::Id active = 0;
     bool activeThisFrame = false;
     bool pressed = false;
     std::uint64_t revision = 0;

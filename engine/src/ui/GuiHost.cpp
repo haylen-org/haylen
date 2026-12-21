@@ -311,7 +311,7 @@ void GuiHost::drawPresented(const Mounted& entry, Presentation& presentation, co
     const math::Vec2 lifted = offset - math::Vec2{0.0F, lift};
     const bool detached = !presentation.isModal() && !inert;
     if (detached) {
-        context.beginPane({.id = Panes::makeId("sheet", ImGui::GetID(&presentation)), .area = layout.surface.translated(lifted)});
+        context.beginPane({.id = Panes::makeId("sheet", context.getId(&presentation)), .area = layout.surface.translated(lifted)});
     }
 
     presentationView.drawChrome(presentation, layout, look, lifted, !inert);
@@ -340,11 +340,11 @@ void GuiHost::drawScreenGui(const Mounted& entry, const Navigation::Look& look, 
     }
 
     const std::uint64_t waitsBefore = images.getWaits();
-    ImGui::PushID(entry.gui.get());
+    context.pushId(entry.gui.get());
     context.setKeyboardLift(lift);
     entry.gui->draw(context, area.translated(offset), opacity);
     context.setKeyboardLift(0.0F);
-    ImGui::PopID();
+    context.popId();
     if (images.getWaits() != waitsBefore) {
         waitingGuis.push_back(entry.gui.get());
     }
@@ -425,9 +425,9 @@ void GuiHost::drawDebugWindows() {
 void GuiHost::drawDebugGuis(const std::vector<std::shared_ptr<Gui>>& tools, const math::Rect2D& safe) {
     for (const std::shared_ptr<Gui>& gui : tools) {
         gui->prepare(context);
-        ImGui::PushID(gui.get());
+        context.pushId(gui.get());
         gui->draw(context, safe);
-        ImGui::PopID();
+        context.popId();
         guiLayer.show(gui, std::nullopt, false);
     }
 }

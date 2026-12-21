@@ -112,8 +112,8 @@ void Accordion::render(Context& context, const math::Rect2D& bounds) {
         const bool open = expanded.contains(item.id);
         const math::Rect2D row{bounds.x, bounds.y + rows[index].top, bounds.width, header};
 
-        ImGui::PushID(item.id.c_str());
-        ImGui::BeginDisabled(!item.enabled);
+        context.pushId(item.id.c_str());
+        context.beginDisabled(!item.enabled);
         const Widgets::Interaction state = ListRow::interact(context, row);
         context.getAccessibility().addPart(context, state.id, row, platform::AccessibilityElement::Role::Button, context.getText(item.text), (open ? platform::AccessibilityElement::Expanded : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
 
@@ -121,8 +121,8 @@ void Accordion::render(Context& context, const math::Rect2D& bounds) {
             Widgets::focusItem(context, state.id, state.bounds);
         }
 
-        ImGui::EndDisabled();
-        ImGui::PopID();
+        context.endDisabled();
+        context.popId();
 
         // The background of a row rounds with the surfaces around it, which lie in UI coordinates, so the row keeps its corners for its highlight.
         const std::array<float, 4> radii = ListRow::getRadii(context, row);
@@ -156,7 +156,7 @@ void Accordion::paint(PaintContext& paintContext, Painter& painter) {
         const bool open = expanded.contains(item.id);
         const math::Rect2D row{bounds.x, bounds.y + rows[index].top, bounds.width, header};
         if (!item.enabled) {
-            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+            painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
         }
 
         Widgets::arrow(painter, context, context.mirror({row.x + padding, row.y, arrow, row.height}, row).getCenter(), arrow * 0.4F, Widgets::mirror(context, open ? ImGuiDir_Down : ImGuiDir_Right), context.getColor(Theme::Color::TextMuted));

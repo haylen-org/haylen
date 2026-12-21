@@ -74,8 +74,8 @@ void RadioGroup::render(Context& context, const math::Rect2D& bounds) {
         const std::string_view text = context.getText(item.text);
         const math::Vec2 size = Widgets::measureChoice(context, text, horizontal ? Constraints::kUnbounded : bounds.width);
         const math::Rect2D option = context.mirror({cursor.x, cursor.y, horizontal ? size.x : bounds.width, size.y}, bounds);
-        ImGui::PushID(item.id.c_str());
-        ImGui::BeginDisabled(!item.enabled);
+        context.pushId(item.id.c_str());
+        context.beginDisabled(!item.enabled);
         const Widgets::Interaction state = Widgets::interact(context, option, context.getMetric(Theme::Metric::ControlRadius), "##option");
         optionStates[index] = state.state;
         context.getAccessibility().addPart(context, state.id, option, platform::AccessibilityElement::Role::RadioButton, text, (item.id == selected ? platform::AccessibilityElement::Checked : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
@@ -84,8 +84,8 @@ void RadioGroup::render(Context& context, const math::Rect2D& bounds) {
             Widgets::focusItem(context, state.id, state.bounds);
         }
 
-        ImGui::EndDisabled();
-        ImGui::PopID();
+        context.endDisabled();
+        context.popId();
 
         if (state.clicked && item.id != selected) {
             selected = item.id;
@@ -120,7 +120,7 @@ void RadioGroup::paintOptions(PaintContext& paintContext, Painter& painter, bool
         const math::Vec2 size = Widgets::measureChoice(context, text, horizontal ? Constraints::kUnbounded : bounds.width);
         const math::Rect2D option = context.mirror({cursor.x, cursor.y, horizontal ? size.x : bounds.width, size.y}, bounds);
         if (!item.enabled) {
-            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+            painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
         }
 
         if (marks) {

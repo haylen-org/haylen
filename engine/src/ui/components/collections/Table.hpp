@@ -13,6 +13,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
@@ -64,7 +65,7 @@ class Table final : public Component {
     [[nodiscard]] float measureWidth(Context& context) const;
     // Returns the width each column without a width of its own gets, an even share of what the others leave.
     [[nodiscard]] float getFlexibleWidth(float total) const;
-    void addPart(Context& context, ImGuiID row, const Row& entry, const math::Rect2D& area) const;
+    void addPart(Context& context, ItemStack::Id row, const Row& entry, const math::Rect2D& area) const;
 
     std::vector<Column> columns;
     std::vector<Row> rows;

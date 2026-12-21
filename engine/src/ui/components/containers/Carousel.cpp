@@ -212,9 +212,9 @@ int Carousel::interactArrows(Context& context, const math::Rect2D& area, std::si
             continue;
         }
 
-        ImGui::PushID(direction);
+        context.pushId(direction);
         const Widgets::Interaction state = Widgets::interact(context, getArrow(context, area, direction), radius, "##arrow", ImGuiButtonFlags_NoNavFocus);
-        ImGui::PopID();
+        context.popId();
         kept = state.state;
 
         if (state.clicked) {
@@ -239,9 +239,9 @@ int Carousel::interactIndicators(Context& context, const math::Rect2D& bounds, s
     }
 
     for (std::size_t index = 0; index < count; ++index) {
-        ImGui::PushID(static_cast<int>(index));
+        context.pushId(static_cast<int>(index));
         const Widgets::Interaction state = Widgets::interact(context, getDot(context, dots, index).expanded(size * 0.5F), size, "##dot", ImGuiButtonFlags_NoNavFocus);
-        ImGui::PopID();
+        context.popId();
 
         if (state.isHovered()) {
             hoveredDot = static_cast<int>(index);
