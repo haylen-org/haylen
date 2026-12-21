@@ -43,7 +43,7 @@ void ListenerComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
 }
 
 // A listener that comes back on measures no velocity from where it was before.
-void ListenerComponent3D::Pool::run(Phase, const Batch& batch) {
+void ListenerComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     tree.update();
     bool placed = false;
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {

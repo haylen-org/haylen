@@ -184,7 +184,7 @@ void ComponentStore::load(const Node& node, const core::Json& components, const 
 }
 
 // The pools only grow, so a phase walks the pools the store had when it began, and a pool reads its arrays without a copy.
-void ComponentStore::run(ComponentType::Phase phase, float deltaSeconds) {
+void ComponentStore::run(Phase phase, float deltaSeconds) {
     const std::size_t count = pools.size();
     for (std::size_t index = 0; index < count; ++index) {
         Pool& pool = pools[index];

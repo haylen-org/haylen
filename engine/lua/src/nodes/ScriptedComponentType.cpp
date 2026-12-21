@@ -30,7 +30,7 @@ std::unique_ptr<haylen::nodes::ComponentPool> ScriptedComponentType::createPool(
 }
 
 // A type that left the registry while the phase ran, such as by the script of another type, lets go of what its pools recorded.
-void ScriptedComponentType::finishPhase(Phase phase, float seconds) const {
+void ScriptedComponentType::finishPhase(haylen::nodes::Phase phase, float seconds) const {
     std::vector<haylen::nodes::Node>& recorded = pending[static_cast<std::size_t>(phase)];
     if (recorded.empty()) {
         return;
@@ -52,7 +52,7 @@ void ScriptedComponentType::finishPhase(Phase phase, float seconds) const {
     running.clear();
 }
 
-void ScriptedComponentType::callScript(lua_State* L, Phase phase, float seconds) const {
+void ScriptedComponentType::callScript(lua_State* L, haylen::nodes::Phase phase, float seconds) const {
     if (!script->push(L)) {
         return;
     }
@@ -95,7 +95,7 @@ const void* ScriptedComponentType::Pool::getValues(std::size_t index) const noex
     return values.data() + (index * owner.definition.properties.size());
 }
 
-void ScriptedComponentType::Pool::run(Phase phase, const Batch& batch) {
+void ScriptedComponentType::Pool::run(haylen::nodes::Phase phase, const Batch& batch) {
     std::vector<haylen::nodes::Node>& recorded = owner.pending[static_cast<std::size_t>(phase)];
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         if (batch.active[index] != 0) {

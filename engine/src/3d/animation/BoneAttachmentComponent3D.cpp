@@ -58,7 +58,7 @@ void BoneAttachmentComponent3D::Pool::apply(std::size_t index) {
     attachment.warned = false;
 }
 
-void BoneAttachmentComponent3D::Pool::run(Phase, const Batch& batch) {
+void BoneAttachmentComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         if (batch.active[index] != 0) {
             follow(attachments[index], nodes3d::Node3D::from(batch.nodes[index]));

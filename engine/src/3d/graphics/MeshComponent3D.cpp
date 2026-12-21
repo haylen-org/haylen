@@ -165,7 +165,7 @@ void MeshComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
     }
 }
 
-void MeshComponent3D::Pool::run(Phase, const Batch&) {}
+void MeshComponent3D::Pool::run(nodes::Phase, const Batch&) {}
 
 void MeshComponent3D::Pool::setMesh(std::size_t index, Mesh3D mesh, std::vector<Material3D> materials) {
     if (!mesh.isValid()) {

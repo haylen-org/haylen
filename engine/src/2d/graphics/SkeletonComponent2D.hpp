@@ -49,7 +49,7 @@ class SkeletonComponent2D final : public nodes::ComponentType {
             return &entries[index].settings;
         }
         void copy(std::size_t index, const nodes::Node& node) override;
-        void run(Phase phase, const Batch& batch) override;
+        void run(nodes::Phase phase, const Batch& batch) override;
 
         // The area of the regions and meshes of the pose in the space of the node, or nothing without a pose to draw.
         [[nodiscard]] std::optional<math::Rect2D> getBounds(std::size_t index) const override;
@@ -71,7 +71,7 @@ class SkeletonComponent2D final : public nodes::ComponentType {
     [[nodiscard]] std::string_view getGroup() const noexcept override {
         return DrawablePool2D::kGroup;
     }
-    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+    [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
         return {};
     }
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {

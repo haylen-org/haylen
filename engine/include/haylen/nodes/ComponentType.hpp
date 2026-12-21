@@ -9,9 +9,9 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/Phase.hpp"
 
 namespace haylen::nodes {
 
@@ -21,13 +21,6 @@ class NodeTree;
 // A kind of component that nodes hold, such as a sprite, a body or an agent. A type names the dimensions whose nodes take it and the phases of the frame it runs in, describes the values of one component through the type registry, and makes for every tree the pool that keeps the components of that tree in arrays, so one call runs every component of the type in a phase. Built-in types and the types of plugins register alike, in the `ComponentTypes` of the nodes plugin.
 class ComponentType {
   public:
-    // The phases of the frame that the nodes plugin runs: with the fixed steps, before the scenes update and after them.
-    enum class Phase : std::uint8_t {
-        FixedUpdate,
-        Update,
-        LateUpdate,
-    };
-
     // Takes the type of the values of one component in the type registry of the engine, which outlives the component type.
     explicit ComponentType(const core::TypeDescriptor& valueType) noexcept : values(valueType) {}
     virtual ~ComponentType() = default;
@@ -64,11 +57,3 @@ class ComponentType {
 };
 
 } // namespace haylen::nodes
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::nodes::ComponentType::Phase> : EnumTable<haylen::nodes::ComponentType::Phase> {
-    static constexpr std::array<Entry, 3> kNames{{{"fixedUpdate", Value::FixedUpdate}, {"update", Value::Update}, {"lateUpdate", Value::LateUpdate}}};
-};
-
-} // namespace haylen::core

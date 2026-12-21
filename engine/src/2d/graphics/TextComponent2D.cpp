@@ -107,7 +107,7 @@ void TextComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
     entries.push_back(std::move(copied));
 }
 
-void TextComponent2D::Pool::run(Phase, const Batch&) {}
+void TextComponent2D::Pool::run(nodes::Phase, const Batch&) {}
 
 void TextComponent2D::Pool::setFont(std::size_t index, std::shared_ptr<text::Font> value) {
     Entry& entry = entries[index];

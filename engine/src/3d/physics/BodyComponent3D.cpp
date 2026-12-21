@@ -105,7 +105,7 @@ void BodyComponent3D::Pool::apply(std::size_t index) {
 }
 
 // A tree that changes its world lets go of every body first. The run then builds what waits, moves the bodies that follow their nodes toward them and places the nodes of the bodies that move them.
-void BodyComponent3D::Pool::run(Phase, const Batch& batch) {
+void BodyComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     const std::shared_ptr<World> world = worlds->find(tree);
     if (world != attached) {
         releaseAll();

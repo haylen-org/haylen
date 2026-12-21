@@ -4,6 +4,7 @@
 
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::nodes2d {
 
@@ -17,6 +18,24 @@ Node2D Node2D::from(const nodes::Node& node) {
     }
 
     return Node2D{node};
+}
+
+void Node2D::describe(core::TypeBuilder<Node2D>& type) {
+    type.name("Node2D");
+    type.validity<&Node2D::isValid>();
+    type.property<&Node2D::getName, &Node2D::setName>("name");
+    type.property<&Node2D::isEnabled, &Node2D::setEnabled>("enabled");
+    type.property<&Node2D::getPosition, &Node2D::setPosition>("position");
+    type.property<&Node2D::getRotation, &Node2D::setRotation>("rotation");
+    type.property<&Node2D::getScale, &Node2D::setScale>("scale");
+    type.property<&Node2D::getColor, &Node2D::setColor>("color");
+    type.property<&Node2D::isVisible, &Node2D::setVisible>("visible");
+    type.property<&Node2D::getLayer, &Node2D::setLayer>("layer");
+    type.property<&Node2D::getDepth, &Node2D::setDepth>("depth");
+    type.property<&Node2D::getSortOffset, &Node2D::setSortOffset>("sortOffset");
+    type.property<&Node2D::getWorldPosition, &Node2D::setWorldPosition>("worldPosition");
+    type.property<&Node2D::getWorldRotation, &Node2D::setWorldRotation>("worldRotation");
+    type.property<&Node2D::getWorldScale>("worldScale");
 }
 
 std::shared_ptr<NodeTree2D> Node2D::lockTree() const {

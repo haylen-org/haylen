@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 127 of the contract.
+The engine follows version 128 of the contract.
 
 ## The context audio
 
@@ -2158,6 +2158,75 @@ In Lua: the module `haylen.net` reaches it.
 | `add(name: string, authenticator: object<Authenticator>, owner: owner)` | `handle<Authenticator>` | `frame` | `invalid`, `stale` | Adds an authenticator under a name and an owner, whose end removes it. |
 | `remove(authenticator: handle<Authenticator>)` | Nothing | `frame` | `stale` | Removes an authenticator, so `find` no longer answers it, while what it opened before stays with whoever holds it. |
 | `find(name: string)` | `object<Authenticator>` | `frame` | `notFound` | Finds the authenticator of a name. |
+
+## The context nodes
+
+The nodes of the engine, which the built-in plugin `haylen.nodes` provides: the one registry of the component types that the nodes of both dimensions hold, where the built-in types and the types of plugins register alike and where saved scenes and scripts find them by name. A type of a plugin receives the nodes of its components as objects of the registered type of the nodes of their dimension, `Node2D` with its transform in 2D and `Node3D` in 3D, whose properties `haylen.core.Types` reads and writes.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.nodes`, `haylen.nodes2d`.
+
+#### The enum `Phase` of nodes
+
+The phases of the frame that the nodes plugin runs the components in.
+
+| Value | Description |
+| --- | --- |
+| `fixedUpdate` | With every fixed step, before the scenes step. |
+| `update` | Before the scenes update. |
+| `lateUpdate` | After the scenes update, before the trees place their nodes in the world. |
+
+### `haylen.nodes.ComponentType`
+
+An interface. A component type that a plugin adds, such as a spinner or a health bar, whose components each hold an object of the registered type of its values, which the type makes and destroys and whose properties the engine reads and writes through the accessors of that type. The object of the type stays usable until it destroyed the last component it made, which a tree outside a world keeps until the tree goes. The C++ layer calls it through `nodes::ComponentTypeClient` and implements it through `nodes::ComponentTypeProvider`.
+
+In Lua: The values of a component of this interface are objects of a type that a plugin of C or C++ registers with its accessors, while a script adds its own component types with `nodes.addComponentType` of `haylen.nodes`, whose values the engine keeps and whose script runs once for each phase with every node that it ran.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(options: struct<Component>)` | `instance` | `frame` | `failed`, `unsupported` | Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into. |
+| `destroy(component: instance)` | Nothing | `frame` | None | Destroys the values of a component that left its node. |
+| `run(phase: enum<Phase>, batch: struct<Batch>)` | Nothing | `frame` | `failed`, `unsupported` | Runs the components of one tree in a phase that the type names, once for every tree, so a type never runs once for each node. The call changes no component of the tree, while it moves the nodes through their properties. |
+| `isAnimating(components: list<instance>)` | `bool` | `frame` | None | Tells whether a component whose node is on moves by itself, such as an animator that plays, so an app that redraws on change keeps drawing while it moves. |
+
+#### The struct `ComponentType.Component` of nodes
+
+What the engine tells of a component that a type makes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the type of the component, which tells the types apart when one object of a plugin serves several. |
+
+#### The struct `ComponentType.Batch` of nodes
+
+The components of one tree that a phase runs, those whose nodes are on in the hierarchy, in the order of the components of the type in the tree.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `seconds` | `f32` | The time of the phase in seconds, the fixed step or the time of the frame. |
+| `components` | `list<instance>` | The values of each component. |
+| `nodes` | `list<instance>` | The node of each component, an object of the registered type `Node2D` or `Node3D` of the dimension of the tree, which stays valid during the call. |
+
+### `haylen.nodes.ComponentTypes`
+
+A registry service. The component types that plugins add to the nodes of both dimensions, which apps add to nodes, saved scenes name and scripts find by name like the built-in types, such as `{"spinner": {"speed": 2}}` in the components of a node. The C++ layer calls it through `nodes::ComponentTypesClient` and implements it through `nodes::ComponentTypesProvider`.
+
+In Lua: the module `haylen.nodes` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, description: struct<Description>, component: object<ComponentType>, owner: owner)` | `handle<ComponentType>` | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Adds a component type under an owner whose end removes it, which takes its components out of the trees of every world. |
+| `remove(component: handle<ComponentType>)` | Nothing | `frame` | `stale` | Removes a component type, which takes its components out of the trees of every world. |
+
+#### The struct `ComponentTypes.Description` of nodes
+
+What a component type holds and when it runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `u32` | The id of the registered type of the values of one component, which `haylen.core.Types` gave. Its properties marked `serialize` are the options of a component, which saving writes. |
+| `dimensions` | `list<u32>` | The dimensions whose nodes take the type, each 2 or 3. |
+| `phases` | `list<enum<Phase>>` | The phases of the frame that the type runs its components in. |
+| `group` | `string` | The group of the type, such as `drawable2d` for what a 2D node shows, of which a node holds at most one component, or empty for a type of no group. |
 
 ## The context platform
 

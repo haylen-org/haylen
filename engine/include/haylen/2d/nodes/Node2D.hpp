@@ -9,6 +9,10 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Node.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::nodes2d {
 
 class NodeTree2D;
@@ -21,6 +25,9 @@ class Node2D final : public nodes::Node {
 
     // Returns the 2D handle of a node of a 2D tree, or an invalid handle for an invalid node. Throws `std::invalid_argument` for a node of another dimension.
     [[nodiscard]] static Node2D from(const nodes::Node& node);
+
+    // Describes the handle to the type registry as the type `Node2D` with its name, whether it is on and its transform, color, visibility and order as properties, through which the component types of plugins move their nodes.
+    static void describe(core::TypeBuilder<Node2D>& type);
 
     [[nodiscard]] NodeTree2D& getTree() const;
 

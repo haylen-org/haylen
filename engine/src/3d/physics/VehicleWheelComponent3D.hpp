@@ -71,7 +71,7 @@ class VehicleWheelComponent3D final : public nodes::ComponentType {
 
         // Checks the numbers of the wheel and tells the vehicles to gather their wheels again. Throws `std::invalid_argument` for a number that is not finite and a friction curve whose points are not finite.
         void apply(std::size_t index) override;
-        void run(Phase phase, const Batch& batch) override;
+        void run(nodes::Phase phase, const Batch& batch) override;
 
         [[nodiscard]] const Wheel& at(std::size_t index) const noexcept {
             return wheels[index];
@@ -88,7 +88,7 @@ class VehicleWheelComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "vehicleWheel3d";
     }
-    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+    [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
         return {};
     }
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {

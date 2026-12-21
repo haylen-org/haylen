@@ -187,7 +187,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
             return entries[index].get();
         }
         void copy(std::size_t index, const nodes::Node& node) override;
-        void run(Phase phase, const Batch& batch) override;
+        void run(nodes::Phase phase, const Batch& batch) override;
 
         // Whether an animator whose node is on plays a clip that moves, crossfades or fades the weight of a layer.
         [[nodiscard]] bool isAnimating(std::span<const std::uint8_t> active) const override;
@@ -216,7 +216,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "animator2d";
     }
-    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+    [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
         return kPhases;
     }
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
@@ -228,7 +228,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
     void deliverEvents() const;
 
   private:
-    static constexpr std::array<Phase, 1> kPhases{Phase::Update};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::Update};
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
 
     std::shared_ptr<Queue> queue = std::make_shared<Queue>();

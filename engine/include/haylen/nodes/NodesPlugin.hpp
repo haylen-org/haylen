@@ -17,10 +17,21 @@
 
 namespace haylen::nodes {
 
-// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread, the `listener2d` and `listener3d` component types, which place the listener of the audio service while one runs, and the `sound3d` component type, which plays a sound at a 3D node, and runs the trees of the worlds that it makes: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree while their world is not paused, and then the update of each tree on the job system, so the world state of every node is current before anything draws.
+class ComponentTypesService;
+class NodeObjects;
+
+// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread, the `listener2d` and `listener3d` component types, which place the listener of the audio service while one runs, and the `sound3d` component type, which plays a sound at a 3D node, and runs the trees of the worlds that it makes: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree while their world is not paused, and then the update of each tree on the job system, so the world state of every node is current before anything draws. Plugins of every language add component types through `haylen.nodes.ComponentTypes`, whose components receive their nodes as objects of the registered types `Node2D` and `Node3D`.
 class NodesPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.nodes.Nodes";
+
+    NodesPlugin();
+    ~NodesPlugin() override;
+
+    NodesPlugin(const NodesPlugin&) = delete;
+    NodesPlugin& operator=(const NodesPlugin&) = delete;
+    NodesPlugin(NodesPlugin&&) = delete;
+    NodesPlugin& operator=(NodesPlugin&&) = delete;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -79,7 +90,7 @@ class NodesPlugin final : public core::Plugin {
     // Whether a component of a tree that runs moves by itself, so an app that redraws on change draws while an animator plays.
     [[nodiscard]] bool isMoving() const;
 
-    void run(ComponentType::Phase phase, float seconds);
+    void run(Phase phase, float seconds);
 
     // Makes an empty tree of the dimension for a world.
     [[nodiscard]] std::shared_ptr<NodeTree> createTree(Dimension dimension) const;
@@ -113,6 +124,11 @@ class NodesPlugin final : public core::Plugin {
     std::vector<std::shared_ptr<const ComponentType>> phaseTypes;
     HaylenObject audioObject{};
     core::LiveObjects<World> worlds;
+
+    // The objects that lend the nodes of each dimension to the component types of plugins, which register the types of the nodes as the plugin starts.
+    std::unique_ptr<NodeObjects> objects2D;
+    std::unique_ptr<NodeObjects> objects3D;
+    std::unique_ptr<ComponentTypesService> componentTypesService;
 };
 
 } // namespace haylen::nodes

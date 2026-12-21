@@ -30,7 +30,7 @@ class ScriptedComponentType final : public haylen::nodes::ComponentType {
     struct Definition {
         std::string name;
         std::vector<haylen::nodes::Dimension> dimensions;
-        std::vector<Phase> phases;
+        std::vector<haylen::nodes::Phase> phases;
 
         // The properties in the order of their names.
         std::vector<PropertySlots::Property> properties;
@@ -47,11 +47,11 @@ class ScriptedComponentType final : public haylen::nodes::ComponentType {
     [[nodiscard]] std::span<const haylen::nodes::Dimension> getDimensions() const noexcept override {
         return definition.dimensions;
     }
-    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+    [[nodiscard]] std::span<const haylen::nodes::Phase> getPhases() const noexcept override {
         return definition.phases;
     }
     [[nodiscard]] std::unique_ptr<haylen::nodes::ComponentPool> createPool(haylen::nodes::NodeTree& tree) const override;
-    void finishPhase(Phase phase, float seconds) const override;
+    void finishPhase(haylen::nodes::Phase phase, float seconds) const override;
 
   private:
     // The components of the type in one tree, whose values lie in one array with a stride of the count of the properties. Running a phase only records the nodes that are on for the type.
@@ -66,7 +66,7 @@ class ScriptedComponentType final : public haylen::nodes::ComponentType {
         void remove(std::size_t index) override;
         [[nodiscard]] void* getValues(std::size_t index) noexcept override;
         [[nodiscard]] const void* getValues(std::size_t index) const noexcept override;
-        void run(Phase phase, const Batch& batch) override;
+        void run(haylen::nodes::Phase phase, const Batch& batch) override;
 
       private:
         const ScriptedComponentType& owner;
@@ -76,7 +76,7 @@ class ScriptedComponentType final : public haylen::nodes::ComponentType {
 
     [[nodiscard]] static std::string getValuesName(std::string_view name);
 
-    void callScript(lua_State* L, Phase phase, float seconds) const;
+    void callScript(lua_State* L, haylen::nodes::Phase phase, float seconds) const;
 
     Definition definition;
     const haylen::nodes::ComponentTypes& registry;

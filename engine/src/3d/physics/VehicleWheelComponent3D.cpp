@@ -63,6 +63,6 @@ void VehicleWheelComponent3D::Pool::apply(std::size_t index) {
     ++*revision;
 }
 
-void VehicleWheelComponent3D::Pool::run(Phase, const Batch&) {}
+void VehicleWheelComponent3D::Pool::run(nodes::Phase, const Batch&) {}
 
 } // namespace haylen::physics3d

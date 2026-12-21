@@ -102,7 +102,7 @@ class NodeTree3DTest : public ::testing::Test {
                 base.setEnabled(false);
             }
 
-            tree->getComponents().run(nodes::ComponentType::Phase::Update, kStep);
+            tree->getComponents().run(nodes::Phase::Update, kStep);
             tree->update();
         }
 

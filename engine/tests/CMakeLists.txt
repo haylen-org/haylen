@@ -347,6 +347,7 @@ set(HAYLEN_TEST_SOURCES
   net/quic/Http3WireTests.cpp
   net/quic/QpackTests.cpp
   net/quic/WebTransportWireTests.cpp
+  nodes/ComponentTypesServiceTests.cpp
   nodes/NodeSerializerTests.cpp
   nodes/WorldTests.cpp
   runtime/AccessibilityServiceTests.cpp

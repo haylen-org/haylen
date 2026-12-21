@@ -109,7 +109,7 @@ class VehicleComponent3D final : public nodes::ComponentType {
 
         // Checks the numbers of the settings, and builds the vehicle again in its next run when they changed. Throws `std::invalid_argument` for a number that is not finite.
         void apply(std::size_t index) override;
-        void run(Phase phase, const Batch& batch) override;
+        void run(nodes::Phase phase, const Batch& batch) override;
 
         [[nodiscard]] Vehicle& at(std::size_t index) noexcept {
             return *vehicles[index];
@@ -157,7 +157,7 @@ class VehicleComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "vehicle3d";
     }
-    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+    [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
         return kPhases;
     }
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
@@ -166,7 +166,7 @@ class VehicleComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:
-    static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 
     std::shared_ptr<const TreeWorlds3D> worlds;

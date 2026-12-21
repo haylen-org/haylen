@@ -86,7 +86,7 @@ class TextComponent2D final : public nodes::ComponentType {
         // Loads the font that the settings name, which throws as the assets of the engine do for a font that does not load, and measures the text.
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
-        void run(Phase phase, const Batch& batch) override;
+        void run(nodes::Phase phase, const Batch& batch) override;
         [[nodiscard]] std::optional<math::Rect2D> getBounds(std::size_t index) const override;
         void draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) override;
 
@@ -112,7 +112,7 @@ class TextComponent2D final : public nodes::ComponentType {
     [[nodiscard]] std::string_view getGroup() const noexcept override {
         return DrawablePool2D::kGroup;
     }
-    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+    [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
         return {};
     }
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {

@@ -126,7 +126,7 @@ ScriptedComponentType::Definition ComponentBinding::readType(lua_State* L, int i
         definition.dimensions.push_back(static_cast<haylen::nodes::Dimension>(dimension));
     }
 
-    definition.phases = {ScriptedComponentType::Phase::Update};
+    definition.phases = {haylen::nodes::Phase::Update};
     fields.read("phases", definition.phases);
     if (definition.dimensions.empty() || definition.phases.empty()) {
         throw std::invalid_argument("The component type \"" + definition.name + "\" needs at least one dimension and one phase.");
@@ -149,7 +149,7 @@ int ComponentBinding::types(lua_State* L) {
         lua_createtable(L, 0, 4);
         lua::Stack::push(L, componentType.getName());
         lua_setfield(L, -2, "name");
-        lua::Stack::push(L, std::vector<haylen::nodes::ComponentType::Phase>(componentType.getPhases().begin(), componentType.getPhases().end()));
+        lua::Stack::push(L, std::vector<haylen::nodes::Phase>(componentType.getPhases().begin(), componentType.getPhases().end()));
         lua_setfield(L, -2, "phases");
 
         const std::span<const haylen::nodes::Dimension> dimensions = componentType.getDimensions();

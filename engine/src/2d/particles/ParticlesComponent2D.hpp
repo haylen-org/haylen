@@ -71,7 +71,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         void copy(std::size_t index, const nodes::Node& node) override;
 
         // Places the particles of every node that is on at their node and advances them by the time of the phase.
-        void run(Phase phase, const Batch& batch) override;
+        void run(nodes::Phase phase, const Batch& batch) override;
         [[nodiscard]] bool isAnimating(std::span<const std::uint8_t> active) const override;
         [[nodiscard]] std::optional<math::Rect2D> getBounds(std::size_t index) const override;
         void draw(graphics2d::Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) override;
@@ -104,7 +104,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
     [[nodiscard]] std::string_view getGroup() const noexcept override {
         return graphics2d::DrawablePool2D::kGroup;
     }
-    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+    [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
         return kPhases;
     }
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
@@ -114,7 +114,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
 
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
-    static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
 
     [[nodiscard]] static Pool& poolOf(const nodes::Component& component, std::size_t& index);
 

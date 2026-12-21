@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::nodes3d {
 
@@ -16,6 +17,20 @@ Node3D Node3D::from(const nodes::Node& node) {
     }
 
     return Node3D{node};
+}
+
+void Node3D::describe(core::TypeBuilder<Node3D>& type) {
+    type.name("Node3D");
+    type.validity<&Node3D::isValid>();
+    type.property<&Node3D::getName, &Node3D::setName>("name");
+    type.property<&Node3D::isEnabled, &Node3D::setEnabled>("enabled");
+    type.property<&Node3D::getPosition, &Node3D::setPosition>("position");
+    type.property<&Node3D::getRotation, &Node3D::setRotation>("rotation");
+    type.property<&Node3D::getScale, &Node3D::setScale>("scale");
+    type.property<&Node3D::isVisible, &Node3D::setVisible>("visible");
+    type.property<&Node3D::getWorldPosition, &Node3D::setWorldPosition>("worldPosition");
+    type.property<&Node3D::getWorldRotation, &Node3D::setWorldRotation>("worldRotation");
+    type.property<&Node3D::getWorldScale>("worldScale");
 }
 
 std::shared_ptr<NodeTree3D> Node3D::lockTree() const {

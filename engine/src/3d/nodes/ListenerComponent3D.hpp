@@ -58,7 +58,7 @@ class ListenerComponent3D final : public nodes::ComponentType {
         void copy(std::size_t index, const nodes::Node& node) override;
 
         // Brings the world state of the tree up to date and places the listener at the first active listener.
-        void run(Phase phase, const Batch& batch) override;
+        void run(nodes::Phase phase, const Batch& batch) override;
 
       private:
         NodeTree3D& tree;
@@ -72,7 +72,7 @@ class ListenerComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "listener3d";
     }
-    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+    [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
         return kPhases;
     }
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
@@ -82,7 +82,7 @@ class ListenerComponent3D final : public nodes::ComponentType {
 
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
-    static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
 
     audio::Audio& audio;
 };

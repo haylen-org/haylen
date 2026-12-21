@@ -12,6 +12,10 @@
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Node.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::nodes3d {
 
 class NodeTree3D;
@@ -24,6 +28,9 @@ class Node3D final : public nodes::Node {
 
     // Returns the 3D handle of a node of a 3D tree, or an invalid handle for an invalid node. Throws `std::invalid_argument` for a node of another dimension.
     [[nodiscard]] static Node3D from(const nodes::Node& node);
+
+    // Describes the handle to the type registry as the type `Node3D` with its name, whether it is on and its transform and visibility as properties, through which the component types of plugins move their nodes.
+    static void describe(core::TypeBuilder<Node3D>& type);
 
     [[nodiscard]] NodeTree3D& getTree() const;
 

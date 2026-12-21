@@ -265,11 +265,11 @@ TEST_F(Animator3DTest, UpdatesItsLayersWithoutAllocating) {
     animator.setClip("reach");
     animator.addLayer("wave", {.clip = "wave", .mode = Animator3D::Layer::Mode::Additive});
     animator.fadeLayer("wave", 0.0F, 1.0F);
-    tree->getComponents().run(nodes::ComponentType::Phase::Update, 1.0F / 60.0F);
+    tree->getComponents().run(nodes::Phase::Update, 1.0F / 60.0F);
 
     const test::AllocationTracker tracker;
     for (int frame = 0; frame < 10; ++frame) {
-        tree->getComponents().run(nodes::ComponentType::Phase::Update, 1.0F / 60.0F);
+        tree->getComponents().run(nodes::Phase::Update, 1.0F / 60.0F);
     }
 
     EXPECT_EQ(tracker.getTotal(), 0U);
@@ -299,7 +299,7 @@ TEST_F(Animator3DTest, RollsBackItsClipLayersAndFadesThroughAPartOfTheSnapshots)
                 animator.setClip("lift");
             }
 
-            tree->getComponents().run(nodes::ComponentType::Phase::Update, kStep);
+            tree->getComponents().run(nodes::Phase::Update, kStep);
         }
     };
     // clang-format on

@@ -54,7 +54,7 @@ class BoneAttachmentComponent3D final : public nodes::ComponentType {
 
         // Checks the offset, keeps the rotation normalized and looks for the bone again. Throws `std::invalid_argument` for an offset that is not finite and a rotation without a length.
         void apply(std::size_t index) override;
-        void run(Phase phase, const Batch& batch) override;
+        void run(nodes::Phase phase, const Batch& batch) override;
 
       private:
         // Places the node at its bone, or tells once that no animator above it holds the bone and leaves the node where it is.
@@ -71,7 +71,7 @@ class BoneAttachmentComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "boneAttachment3d";
     }
-    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+    [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
         return kPhases;
     }
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
@@ -80,7 +80,7 @@ class BoneAttachmentComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:
-    static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 
     std::shared_ptr<const AnimatorComponent3D> animators;

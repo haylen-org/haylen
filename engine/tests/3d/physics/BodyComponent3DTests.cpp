@@ -97,7 +97,7 @@ TEST_F(BodyComponent3DTest, LeavesTheNodesOfSleepingBodiesAlone) {
     first.setPosition({0.0F, 3.0F, 0.0F});
     {
         const test::AllocationTracker tracker;
-        tree->getComponents().run(nodes::ComponentType::Phase::LateUpdate, static_cast<float>(kStep));
+        tree->getComponents().run(nodes::Phase::LateUpdate, static_cast<float>(kStep));
         EXPECT_EQ(tracker.getTotal(), 0U);
     }
     EXPECT_EQ(first.getWorldPosition().y, 3.0F);

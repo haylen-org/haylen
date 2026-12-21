@@ -86,7 +86,7 @@ class ComponentStore final {
     void load(const Node& node, const core::Json& components, const ComponentTypes& registry);
 
     // Runs every pool whose type runs in the phase, with the time of the phase.
-    void run(ComponentType::Phase phase, float deltaSeconds);
+    void run(Phase phase, float deltaSeconds);
 
     // Whether a component of the tree moves by itself, as its pool answers.
     [[nodiscard]] bool isAnimating() const;

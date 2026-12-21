@@ -104,7 +104,7 @@ void FrameComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
     entries.push_back(std::move(copied));
 }
 
-void FrameComponent2D::Pool::run(Phase, const Batch&) {}
+void FrameComponent2D::Pool::run(nodes::Phase, const Batch&) {}
 
 void FrameComponent2D::Pool::setTexture(std::size_t index, const graphics::Texture& value) {
     Entry& entry = entries[index];

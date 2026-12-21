@@ -97,7 +97,7 @@ void SoundComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
     entries.push_back({.settings = source.settings, .node = Node3D::from(node), .sound = source.sound, .soundPath = source.soundPath, .bus = source.bus, .loop = source.loop});
 }
 
-void SoundComponent3D::Pool::run(Phase, const Batch& batch) {
+void SoundComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     tree.update();
     audio::Mixer& mixer = audio.getMixer();
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {

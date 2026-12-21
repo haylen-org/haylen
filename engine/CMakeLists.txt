@@ -174,6 +174,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/navigation/Wanderer2D.cpp
   src/2d/nodes/ListenerComponent2D.cpp
   src/2d/nodes/Node2D.cpp
+  src/2d/nodes/NodeObjects2D.cpp
   src/2d/nodes/NodeTree2D.cpp
   src/2d/nodes/Placement2D.cpp
   src/2d/particles/Effect.cpp
@@ -395,6 +396,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/navigation/Wanderer3D.cpp
   src/3d/nodes/ListenerComponent3D.cpp
   src/3d/nodes/Node3D.cpp
+  src/3d/nodes/NodeObjects3D.cpp
   src/3d/nodes/NodeTree3D.cpp
   src/3d/nodes/SoundComponent3D.cpp
   src/3d/particles/Emitter3D.cpp
@@ -937,6 +939,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/ComponentStore.cpp
   src/nodes/ComponentType.cpp
   src/nodes/ComponentTypes.cpp
+  src/nodes/ComponentTypesService.cpp
+  src/nodes/ContractComponentType.cpp
   src/nodes/DescriptionReader.cpp
   src/nodes/Node.cpp
   src/nodes/NodeSerializer.cpp

@@ -366,6 +366,65 @@ A draw records every node in C++ without a call from Lua per node, and a culled 
 
 The command `haylen engine bench --suite nodes` times a tree of 100,000 sprite nodes on the headless platform: a thousand roots with 99 children each. It reports the update after every root moved and after one root in a hundred moved, on one thread and on the job system, and the draw with every node in view and with most of them culled.
 
+## Component types of plugins
+
+A plugin of any language adds a component type through `haylen.nodes.ComponentTypes` of the [plugin contract](../tools/contract.md). Its components go on nodes, saves and prefabs by its name like the built-in types, such as `{"spinner2d": {"speed": 2}}` in the `components` of a node. The plugin registers the type of the values of one component with `haylen.core.Types`, and the properties marked `serialize` are the options of a component. The object of the type makes and destroys the values of each component, and the engine calls its `run` once for each tree in each phase that the type names, with the values of the components whose nodes are on and their nodes. Each node arrives as an object of the registered type `Node2D`, whose properties, such as `position`, `rotation`, `scale`, `color`, `visible`, `layer`, `worldPosition` and `worldRotation`, the plugin reads and writes through `haylen.core.Types`. A 3D type receives objects of the type `Node3D` the same way. The type answers `isAnimating` for an app that redraws on change, and it leaves with its owner, which takes its components off the nodes of every world.
+
+```cpp
+#include <array>
+#include <cstdint>
+#include <deque>
+#include <span>
+
+#include "haylen/core/TypesClient.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/nodes/ComponentTypeProvider.hpp"
+#include "haylen/nodes/ComponentTypesClient.hpp"
+
+// Turns the node of each spinner at its speed in radians per second.
+class Spinner final : public haylen::nodes::ComponentTypeProvider {
+  public:
+    struct Spin {
+        double speed = 1.0;
+    };
+
+    Spinner(haylen::core::TypesClient typesClient, std::uint32_t spinType) noexcept : types(typesClient), type(spinType) {}
+
+    HaylenInstance create(const haylen::nodes::ComponentTypeClient::Component&) override {
+        spins.emplace_back();
+        return {.type = type, .pointer = &spins.back()};
+    }
+
+    void destroy(HaylenInstance) noexcept override {}
+
+    void run(haylen::nodes::Phase, const haylen::nodes::ComponentTypeClient::Batch& batch) override {
+        for (std::size_t index = 0; index < batch.components.size(); ++index) {
+            const HaylenInstance node = batch.nodes[index];
+            const std::uint32_t rotation = types.findProperty(node.type, "rotation");
+            const double speed = static_cast<const Spin*>(batch.components[index].pointer)->speed;
+            const double turned = types.read(node, rotation).getNumber() + speed * batch.seconds;
+            types.write(node, rotation, haylen::core::Variant::fromNumber(turned));
+        }
+    }
+
+    bool isAnimating(std::span<const HaylenInstance> components) noexcept override {
+        return !components.empty();
+    }
+
+  private:
+    haylen::core::TypesClient types;
+    std::uint32_t type = 0;
+    std::deque<Spin> spins;
+};
+
+// In the start of the plugin, once the type of the values of a spinner is registered as "spinType", with the client "componentTypes" of the registry.
+const std::array<std::uint32_t, 1> dimensions{2};
+const std::array<std::uint32_t, 1> phases{static_cast<std::uint32_t>(haylen::nodes::Phase::Update)};
+const HaylenHandle handle = componentTypes.add("spinner2d", {.type = spinType, .dimensions = dimensions, .phases = phases}, spinner.getClient(), owner);
+```
+
+A script adds its own component types with [`nodes.addComponentType`](../lua-api/nodes.md#nodesaddcomponenttypetype-options), whose values the engine keeps and whose function runs once for each phase with every node that it ran.
+
 ## From C++
 
 The same tree is `haylen::nodes2d::NodeTree2D` in `haylen/2d/nodes/NodeTree2D.hpp`. It derives from `haylen::nodes::NodeTree`, which holds what nodes of every dimension share: the hierarchy, names, tags, data, events, clones and components, as the [3D nodes guide](../3d/nodes.md#from-c) describes. The `nodes::World` of a scene, which `core::Scene::getWorld()` returns, holds the tree whose components the engine runs, which `getTree<nodes2d::NodeTree2D>()` gives, and `NodeTree2D::create()` makes a tree that nothing runs. Its `Node2D` handles derive from `nodes::Node` and watch the tree, so a handle reports `isValid()` as `false` once its node or its tree is gone.

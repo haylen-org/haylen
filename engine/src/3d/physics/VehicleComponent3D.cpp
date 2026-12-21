@@ -83,7 +83,7 @@ void VehicleComponent3D::Pool::apply(std::size_t index) {
 }
 
 // A vehicle builds once its tree has a world, builds again when it or its wheels changed, and then places its nodes. A vehicle whose tree lost its world lets go of what it built.
-void VehicleComponent3D::Pool::run(Phase, const Batch& batch) {
+void VehicleComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     const std::shared_ptr<World> world = worlds->find(tree);
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Vehicle& vehicle = *vehicles[index];

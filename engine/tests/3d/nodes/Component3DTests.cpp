@@ -69,7 +69,7 @@ class Component3DTest : public ::testing::Test {
             void copy(std::size_t index, const nodes::Node&) override {
                 counters.push_back(counters[index]);
             }
-            void run(Phase, const Batch& batch) override {
+            void run(nodes::Phase, const Batch& batch) override {
                 for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
                     counters[index].runs += batch.active[index];
                 }
@@ -86,7 +86,7 @@ class Component3DTest : public ::testing::Test {
         [[nodiscard]] std::string_view getGroup() const noexcept override {
             return group;
         }
-        [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+        [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
             return kPhases;
         }
         [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
@@ -97,7 +97,7 @@ class Component3DTest : public ::testing::Test {
         }
 
       private:
-        static constexpr std::array<Phase, 1> kPhases{Phase::Update};
+        static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::Update};
         static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 
         std::string name;
@@ -126,8 +126,8 @@ TEST_F(Component3DTest, RegistersEachTypeOnceByName) {
     core::TypeRegistry otherTypes;
     EXPECT_THROW(registry.add(std::make_shared<test::SpinnerComponent3D>(otherTypes)), std::invalid_argument);
     EXPECT_EQ(registry.getTypes().size(), 1U);
-    EXPECT_TRUE(spinner->runsIn(nodes::ComponentType::Phase::Update));
-    EXPECT_FALSE(spinner->runsIn(nodes::ComponentType::Phase::LateUpdate));
+    EXPECT_TRUE(spinner->runsIn(nodes::Phase::Update));
+    EXPECT_FALSE(spinner->runsIn(nodes::Phase::LateUpdate));
     ASSERT_NE(spinner->getValues().findProperty("axis"), nullptr);
     EXPECT_EQ(spinner->getValues().findProperty("axis")->getKind(), core::Variant::Kind::Vec3);
 }
@@ -168,19 +168,19 @@ TEST_F(Component3DTest, RunsComponentsInBulkAndRestsThemWhileTheirNodeIsOff) {
     EXPECT_FALSE(bare.findComponent(spinner).isValid());
     EXPECT_EQ(tree->getComponents().size(), 2U);
 
-    tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.5F);
-    tree->getComponents().run(nodes::ComponentType::Phase::LateUpdate, 0.5F);
+    tree->getComponents().run(nodes::Phase::Update, 0.5F);
+    tree->getComponents().run(nodes::Phase::LateUpdate, 0.5F);
     expectTurned(fast, 1.0F);
     expectTurned(slow, 0.5F);
 
     // The components of a node that is off rest, and wake when it turns on again.
     group.setEnabled(false);
-    tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.5F);
+    tree->getComponents().run(nodes::Phase::Update, 0.5F);
     expectTurned(fast, 1.0F);
     group.setEnabled(true);
     fastSpin.set("speed", core::Variant::fromNumber(4.0));
     EXPECT_EQ(fastSpin.get("speed").getNumber(), 4.0);
-    tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.25F);
+    tree->getComponents().run(nodes::Phase::Update, 0.25F);
     expectTurned(fast, 2.0F);
     expectTurned(slow, 0.75F);
     EXPECT_THROW(fastSpin.set("axis", core::Variant::fromInteger(1)), std::invalid_argument);
@@ -229,8 +229,8 @@ TEST_F(Component3DTest, CopiesTheStateThatATypeKeepsBesideItsOptionsToAClone) {
     (void)lid.addComponent(spinner, {{"speed", 2.0F}});
     const auto resource = std::make_shared<const std::string>("wood");
     counterOf(crate, *counter).resource = resource;
-    tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.1F);
-    tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.1F);
+    tree->getComponents().run(nodes::Phase::Update, 0.1F);
+    tree->getComponents().run(nodes::Phase::Update, 0.1F);
     EXPECT_THROW((void)tree->getComponents().locate(lid, *counter), std::invalid_argument);
 
     // The clone shares the resource and keeps the count, while the spinner of the lid copies from its options as every type does by default.
@@ -243,7 +243,7 @@ TEST_F(Component3DTest, CopiesTheStateThatATypeKeepsBesideItsOptionsToAClone) {
 
     // Each copy goes on with its own state.
     crate.setEnabled(false);
-    tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.1F);
+    tree->getComponents().run(nodes::Phase::Update, 0.1F);
     EXPECT_EQ(counterOf(crate, *counter).runs, 2);
     EXPECT_EQ(counterOf(copy, *counter).runs, 3);
 }

@@ -92,7 +92,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         // Hands the settings to the instance of the component, with the errors of the setters of `RenderWorld3D`.
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
-        void run(Phase phase, const Batch& batch) override;
+        void run(nodes::Phase phase, const Batch& batch) override;
 
         // Gives the component its mesh and materials, which its instance shows from the next `sync`. Throws `std::invalid_argument` for an invalid mesh, no material or an invalid material.
         void setMesh(std::size_t index, Mesh3D mesh, std::vector<Material3D> materials);
@@ -158,7 +158,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "mesh3d";
     }
-    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+    [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
         return {};
     }
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {

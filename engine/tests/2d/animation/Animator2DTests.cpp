@@ -249,11 +249,11 @@ TEST_F(Animator2DTest, UpdatesItsCrossfadesAndLayersWithoutAllocating) {
     animator.fadeLayer("wave", 0.0F, 1.0F);
     Animator2D::StateGraphTarget target(animator);
     target.play("wave", 0.0F, 1.0F);
-    tree->getComponents().run(nodes::ComponentType::Phase::Update, 1.0F / 60.0F);
+    tree->getComponents().run(nodes::Phase::Update, 1.0F / 60.0F);
 
     const test::AllocationTracker tracker;
     for (int frame = 0; frame < 10; ++frame) {
-        tree->getComponents().run(nodes::ComponentType::Phase::Update, 1.0F / 60.0F);
+        tree->getComponents().run(nodes::Phase::Update, 1.0F / 60.0F);
     }
 
     EXPECT_EQ(tracker.getTotal(), 0U);
@@ -276,7 +276,7 @@ TEST_F(Animator2DTest, RollsBackItsClipCrossfadeAndLayersThroughAPartOfTheSnapsh
             animator.fadeLayer("flap", 1.0F, 0.3F);
         }
 
-        tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.1F);
+        tree->getComponents().run(nodes::Phase::Update, 0.1F);
         return boneOf(animator, "upper").rotation;
     };
     // clang-format on

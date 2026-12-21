@@ -90,7 +90,7 @@ void SpriteComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
     entries.push_back(std::move(copied));
 }
 
-void SpriteComponent2D::Pool::run(Phase, const Batch&) {}
+void SpriteComponent2D::Pool::run(nodes::Phase, const Batch&) {}
 
 void SpriteComponent2D::Pool::setSprite(std::size_t index, const Sprite& value) {
     Entry& entry = entries[index];

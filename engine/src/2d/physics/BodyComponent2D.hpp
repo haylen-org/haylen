@@ -93,7 +93,7 @@ class BodyComponent2D final : public nodes::ComponentType {
 
         // Makes the shape and the filter of the settings and builds the body again in the next run. Throws `std::invalid_argument` for a number that is not finite, a material that `Material2D::validate` refuses, a shape that does not make, a category that the app does not name and a static body whose sync is not `type`.
         void apply(std::size_t index) override;
-        void run(Phase phase, const Batch& batch) override;
+        void run(nodes::Phase phase, const Batch& batch) override;
 
         [[nodiscard]] const Entry& at(std::size_t index) const noexcept {
             return entries[index];
@@ -149,7 +149,7 @@ class BodyComponent2D final : public nodes::ComponentType {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "body2d";
     }
-    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+    [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
         return kPhases;
     }
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
@@ -158,7 +158,7 @@ class BodyComponent2D final : public nodes::ComponentType {
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:
-    static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
 
     std::shared_ptr<const TreeWorlds2D> worlds;

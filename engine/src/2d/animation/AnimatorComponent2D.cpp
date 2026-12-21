@@ -171,7 +171,7 @@ void AnimatorComponent2D::Pool::copy(std::size_t index, const nodes::Node& node)
     }
 }
 
-void AnimatorComponent2D::Pool::run(Phase, const Batch& batch) {
+void AnimatorComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Entry& entry = *entries[index];
         if (batch.active[index] == 0 || !entry.pose || !entry.isPlaying()) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1ce38d95120582abf86267413a68221f34e18101d1fc28ccd11d4b9fef2bda3b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `df03eb7874ee68bd5a780e4c3d0b6c9e35cf1afe219e3f42caa1f66aaa7dcf99`.
 #pragma once
 
 #include <array>
@@ -63,6 +63,7 @@
 #include "haylen/lua/net/SocketsClientBinding.hpp"
 #include "haylen/lua/net/TransportClientBinding.hpp"
 #include "haylen/lua/net/TransportsClientBinding.hpp"
+#include "haylen/lua/nodes/ComponentTypesClientBinding.hpp"
 #include "haylen/lua/platform/AccessibilityClientBinding.hpp"
 #include "haylen/lua/platform/AudioMixClientBinding.hpp"
 #include "haylen/lua/platform/AudioOutputClientBinding.hpp"
@@ -205,6 +206,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::net::LobbyClientBinding::kMetatable, haylen::lua::net::LobbyClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::MatchmakerClientBinding::kMetatable, haylen::lua::net::MatchmakerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::AuthenticatorClientBinding::kMetatable, haylen::lua::net::AuthenticatorClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::nodes::ComponentTypesClientBinding::kMetatable, haylen::lua::nodes::ComponentTypesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AccessibilityClientBinding::kMetatable, haylen::lua::platform::AccessibilityClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::BackgroundAudioClientBinding::kMetatable, haylen::lua::platform::BackgroundAudioClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NetworkClientBinding::kMetatable, haylen::lua::platform::NetworkClientBinding::getMethods());

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6bdb51f66c1c8ca05611b04512f690f73269fe1692fbc2b91a1ebd711a9103bd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c5d491f9efcf045a413b0c4ae60c91a537a478e6c1029e606ce34c6a1ed2da99`.
 #pragma once
 
 #include <array>
@@ -31,6 +31,7 @@
 #include "haylen/lua/net/ScriptedMatchmakers.hpp"
 #include "haylen/lua/net/ScriptedSockets.hpp"
 #include "haylen/lua/net/ScriptedTransports.hpp"
+#include "haylen/lua/nodes/ScriptedComponentTypes.hpp"
 #include "haylen/lua/platform/ScriptedAccessibility.hpp"
 #include "haylen/lua/platform/ScriptedBackgroundAudio.hpp"
 #include "haylen/lua/platform/ScriptedBridgeHandlers.hpp"
@@ -152,6 +153,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.net.Authenticators") {
             return std::make_unique<haylen::lua::net::ScriptedAuthenticators>();
+        }
+        if (service == "haylen.nodes.ComponentTypes") {
+            return std::make_unique<haylen::lua::nodes::ScriptedComponentTypes>();
         }
         if (service == "haylen.platform.Accessibility") {
             return std::make_unique<haylen::lua::platform::ScriptedAccessibility>();

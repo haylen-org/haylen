@@ -108,7 +108,7 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
     }
 }
 
-void AnimatorComponent3D::Pool::run(Phase, const Batch& batch) {
+void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Animator& animator = *animators[index];
         const bool layered = std::ranges::any_of(animator.layers, [](const Layer& layer) { return layer.player != nullptr; });

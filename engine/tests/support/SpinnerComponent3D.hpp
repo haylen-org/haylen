@@ -37,7 +37,7 @@ class SpinnerComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "spinner";
     }
-    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+    [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
         return kPhases;
     }
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
@@ -68,7 +68,7 @@ class SpinnerComponent3D final : public nodes::ComponentType {
         [[nodiscard]] const void* getValues(std::size_t index) const noexcept override {
             return &spins[index];
         }
-        void run(Phase, const Batch& batch) override {
+        void run(nodes::Phase, const Batch& batch) override {
             for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
                 if (batch.active[index] == 0) {
                     continue;
@@ -83,7 +83,7 @@ class SpinnerComponent3D final : public nodes::ComponentType {
         std::vector<Spin> spins;
     };
 
-    static constexpr std::array<Phase, 1> kPhases{Phase::Update};
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::Update};
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 };
 

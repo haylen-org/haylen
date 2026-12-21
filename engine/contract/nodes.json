@@ -1,0 +1,126 @@
+{
+  "context": "nodes",
+  "documentation": "The nodes of the engine, which the built-in plugin `haylen.nodes` provides: the one registry of the component types that the nodes of both dimensions hold, where the built-in types and the types of plugins register alike and where saved scenes and scripts find them by name. A type of a plugin receives the nodes of its components as objects of the registered type of the nodes of their dimension, `Node2D` with its transform in 2D and `Node3D` in 3D, whose properties `haylen.core.Types` reads and writes.",
+  "luaModules": ["haylen.nodes", "haylen.nodes2d"],
+  "enums": [
+    {
+      "name": "Phase",
+      "documentation": "The phases of the frame that the nodes plugin runs the components in.",
+      "values": [
+        {"name": "fixedUpdate", "documentation": "With every fixed step, before the scenes step."},
+        {"name": "update", "documentation": "Before the scenes update."},
+        {"name": "lateUpdate", "documentation": "After the scenes update, before the trees place their nodes in the world."}
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "ComponentTypes",
+      "kind": "registry",
+      "documentation": "The component types that plugins add to the nodes of both dimensions, which apps add to nodes, saved scenes name and scripts find by name like the built-in types, such as `{\"spinner\": {\"speed\": 2}}` in the components of a node.",
+      "lua": {"module": "haylen.nodes"},
+      "structs": [
+        {
+          "name": "Description",
+          "documentation": "What a component type holds and when it runs.",
+          "fields": [
+            {"name": "type", "type": "u32", "documentation": "The id of the registered type of the values of one component, which `haylen.core.Types` gave. Its properties marked `serialize` are the options of a component, which saving writes."},
+            {"name": "dimensions", "type": "list<u32>", "documentation": "The dimensions whose nodes take the type, each 2 or 3."},
+            {"name": "phases", "type": "list<enum<Phase>>", "documentation": "The phases of the frame that the type runs its components in."},
+            {"name": "group", "type": "string", "documentation": "The group of the type, such as `drawable2d` for what a 2D node shows, of which a node holds at most one component, or empty for a type of no group."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a component type under an owner whose end removes it, which takes its components out of the trees of every world.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound", "stale", "unsupported"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the type in `camelCase` with the dimension of a type of one dimension, such as `spinner2d`, which no other type takes."},
+            {"name": "description", "type": "struct<Description>", "documentation": "What the type holds and when it runs."},
+            {"name": "component", "type": "object<ComponentType>", "documentation": "The type, which makes, destroys and runs its components."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the type, or 0 for a type that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<ComponentType>", "documentation": "The handle of the type, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a component type, which takes its components out of the trees of every world.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "component", "type": "handle<ComponentType>", "documentation": "The handle of the type."}
+          ]
+        }
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "ComponentType",
+      "documentation": "A component type that a plugin adds, such as a spinner or a health bar, whose components each hold an object of the registered type of its values, which the type makes and destroys and whose properties the engine reads and writes through the accessors of that type. The object of the type stays usable until it destroyed the last component it made, which a tree outside a world keeps until the tree goes.",
+      "lua": {"reason": "The values of a component of this interface are objects of a type that a plugin of C or C++ registers with its accessors, while a script adds its own component types with `nodes.addComponentType` of `haylen.nodes`, whose values the engine keeps and whose script runs once for each phase with every node that it ran."},
+      "structs": [
+        {
+          "name": "Component",
+          "documentation": "What the engine tells of a component that a type makes.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the type of the component, which tells the types apart when one object of a plugin serves several."}
+          ]
+        },
+        {
+          "name": "Batch",
+          "documentation": "The components of one tree that a phase runs, those whose nodes are on in the hierarchy, in the order of the components of the type in the tree.",
+          "fields": [
+            {"name": "seconds", "type": "f32", "documentation": "The time of the phase in seconds, the fixed step or the time of the frame."},
+            {"name": "components", "type": "list<instance>", "documentation": "The values of each component."},
+            {"name": "nodes", "type": "list<instance>", "documentation": "The node of each component, an object of the registered type `Node2D` or `Node3D` of the dimension of the tree, which stays valid during the call."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<Component>", "documentation": "The component that the values belong to."}
+          ],
+          "returns": {"type": "instance", "documentation": "The values of the component, of the registered type of the values of the type."}
+        },
+        {
+          "name": "destroy",
+          "documentation": "Destroys the values of a component that left its node.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "component", "type": "instance", "documentation": "The values of the component."}
+          ]
+        },
+        {
+          "name": "run",
+          "documentation": "Runs the components of one tree in a phase that the type names, once for every tree, so a type never runs once for each node. The call changes no component of the tree, while it moves the nodes through their properties.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "phase", "type": "enum<Phase>", "documentation": "The phase."},
+            {"name": "batch", "type": "struct<Batch>", "documentation": "The components that run and their nodes."}
+          ]
+        },
+        {
+          "name": "isAnimating",
+          "documentation": "Tells whether a component whose node is on moves by itself, such as an animator that plays, so an app that redraws on change keeps drawing while it moves.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "components", "type": "list<instance>", "documentation": "The values of the components of one tree whose nodes are on."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether one of the components moves by itself."}
+        }
+      ]
+    }
+  ]
+}
