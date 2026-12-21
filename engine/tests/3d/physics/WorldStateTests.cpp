@@ -11,6 +11,11 @@
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/WorldState3D.hpp"
+#include "haylen/core/EventBus.hpp"
+#include "haylen/core/FrameQueue.hpp"
+#include "haylen/core/Snapshots.hpp"
+#include "haylen/core/StatePart.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 
 namespace haylen::physics3d {
 
@@ -77,6 +82,56 @@ TEST_F(PhysicsWorldState3DTest, StepsFromARestoredStateToTheSameHashBitForBit) {
     EXPECT_EQ(scene.world.computeStateHash(), ahead);
     EXPECT_EQ(scene.crates.back().getPosition().y, top.y);
     EXPECT_EQ(scene.character->getTransform().position.x, walker.x);
+}
+
+// A command that reaches a world of the snapshots late, such as the push of a player whose message took three steps, makes it go back to the step before the command and play the steps again, which reach every hash of a world that had the command in time.
+TEST_F(PhysicsWorldState3DTest, ReplaysALateCommandFromTheSnapshotsToTheHashesOfAWorldThatHadItInTime) {
+    core::TypeRegistry types;
+    core::FrameQueue queue;
+    core::EventBus events(types, queue);
+    core::Snapshots snapshots(events);
+    Scene late(backend);
+    core::StatePart<World> part(late.world);
+    snapshots.add("physics3d", part.getClient());
+    Scene timely(backend);
+
+    constexpr std::uint64_t kCommandStep = 20;
+    constexpr std::uint64_t kArrivalStep = 23;
+    constexpr std::uint64_t kLastStep = 60;
+    const math::Vec3 push{0.0F, 0.0F, 4.0F};
+    std::vector<std::uint64_t> expected;
+    for (std::uint64_t step = 0; step < kLastStep; ++step) {
+        if (step == kCommandStep) {
+            timely.crates.back().applyImpulse(push);
+        }
+
+        timely.run(1);
+        expected.push_back(timely.world.computeStateHash());
+    }
+
+    for (std::uint64_t step = 0; step < kArrivalStep; ++step) {
+        snapshots.save(step);
+        late.run(1);
+    }
+
+    snapshots.restore(kCommandStep);
+    snapshots.setResimulating(true);
+    for (std::uint64_t step = kCommandStep; step < kLastStep; ++step) {
+        if (step == kArrivalStep) {
+            snapshots.setResimulating(false);
+        }
+
+        if (step == kCommandStep) {
+            late.crates.back().applyImpulse(push);
+        }
+
+        snapshots.save(step);
+        late.run(1);
+        EXPECT_EQ(late.world.computeStateHash(), expected[step]) << "Step " << step << ".";
+    }
+
+    snapshots.discard(kLastStep);
+    EXPECT_FALSE(snapshots.hasStep(kCommandStep));
 }
 
 TEST_F(PhysicsWorldState3DTest, RestoresIntoAnotherWorldBuiltInTheSameOrder) {

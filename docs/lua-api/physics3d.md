@@ -401,7 +401,7 @@ world:shiftOrigin(camera.position)
 
 ### world:save([state])
 
-Saves the state of the world into a new [`WorldState3D`](#worldstate3d), or into the `WorldState3D` it is given, and returns it: every body, soft body, joint and vehicle with the contacts that its steps advance, every character with its place, turn and velocity and every articulation with the coordinates and velocities of its tree. Saving into the same state again reuses its memory. The time of a force field and what the step hooks of the app keep stay out of it, and the app keeps them next to the state.
+Saves the state of the world into a new [`WorldState3D`](#worldstate3d), or into the `WorldState3D` it is given, and returns it: every body, soft body, joint and vehicle with the contacts that its steps advance, every character with its place, turn and velocity and every articulation with the coordinates and velocities of its tree. Saving into the same state again reuses its memory. The time of a force field and what the step hooks of the app keep stay out of it, and the app keeps them next to the state. A world also joins [`haylen.snapshots`](snapshots.md) as a part with `snapshots.add(name, world)`, which saves it at every step of a simulation this way.
 
 ```lua
 local saved = world:save()

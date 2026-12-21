@@ -49,6 +49,9 @@ class QueryJobs3D;
 // A 3D physics world in meters, which the backend it was made with simulates. The world checks every value it receives, so each backend keeps the same contract, and reports once each limit that a step runs into.
 class World final {
   public:
+    // The state that `save` writes, so a `core::StatePart` of the world keeps it by step for the snapshots of a simulation.
+    using State = WorldState3D;
+
     // Hooks run before the backend advances, where forces apply, or after it, where the new positions are known.
     enum class StepPhase : std::uint8_t {
         Before,

@@ -127,6 +127,18 @@ end
 
 A state holds every body, soft body, joint and vehicle, the contacts between them, every character with its place, turn and velocity and every articulation with the coordinates and velocities of its tree. Saving into a state that the app passes again reuses its memory, so a rollback that saves every step allocates nothing once its states are made. A world takes back only a state of a world that holds the same ones, made in the same order: its own state, or that of another world that the app builds the same way. A world that added or removed a body since the save refuses the state with a sentence that says so and stays as it was. The time of a force field and what the step hooks of the app keep, such as the input of a vehicle, belong to the app, which keeps them next to the state.
 
+A network model, a replay or a tool that saves the whole simulation at every step adds the world to the [snapshots](../lua-api/snapshots.md) as a part, which saves and restores it by the number of each step and reuses the states of the steps it discarded, so the world rolls back with the timers and the state of the game:
+
+```lua
+local snapshots = require('haylen.snapshots')
+
+snapshots.add('physics3d', world, {owner = self})
+snapshots.save(step)
+world:step(1 / 60)
+```
+
+In C++ the world joins through `core::StatePart<physics3d::World>`, as the [network architecture guide](../network/architecture.md#the-pieces-of-a-network-model) shows for a timer scheduler.
+
 
 ### The portable state
 

@@ -630,6 +630,31 @@ TEST(Physics3DLuaTest, SavesAStateInMemoryAndStepsFromItToTheSameHash) {
     EXPECT_EQ(fixture.lua("return tostring((pcall(world.restore, world, 'bytes')))"), "false");
 }
 
+TEST(Physics3DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsSteps) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        snapshots = require('haylen.snapshots')
+        world = physics3d.newWorld()
+        world:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20}), position = {0, -0.5, 0}})
+        crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 4, 0}})
+        snapshots.add('physics3d', world)
+        for step = 0, 19 do snapshots.save(step) world:step(1 / 60) end
+        first = snapshots.hash(15)
+        ahead = world:stateHash()
+        snapshots.restore(10)
+        for step = 10, 19 do snapshots.save(step) world:step(1 / 60) end
+        replayed = world:stateHash()
+        snapshots.restore(10)
+        crate:applyImpulse({3, 0, 0})
+        for step = 10, 19 do world:step(1 / 60) end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return tostring(snapshots.hash(15) == first) .. ' ' .. tostring(replayed == ahead) .. ' ' .. tostring(world:stateHash() ~= ahead) .. ' ' .. tostring(crate.position.x > 0.1)"), "true true true true");
+}
+
 TEST(Physics3DLuaTest, RestoresAPortableStateFromBytesIntoAWorldBuiltInTheSameOrder) {
     test::LuaFixture fixture;
     // clang-format off
