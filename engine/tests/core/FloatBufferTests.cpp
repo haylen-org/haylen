@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "haylen/core/FloatBuffer.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::core {
 
@@ -22,6 +23,19 @@ TEST(FloatBufferTest, ChecksBoundsAndSetsInBulk) {
     EXPECT_THROW(buffer.set(5, std::span<const float>{}), std::out_of_range);
     buffer.fill(0.25F);
     EXPECT_EQ(buffer.get(0), 0.25F);
+}
+
+TEST(FloatBufferTest, ReadsTheFloatsOfADataViewInPlace) {
+    FloatBuffer made(2, 1.0F);
+    FloatBuffer shared(made.getView());
+    shared.set(1, 4.0F);
+    EXPECT_EQ(made.get(1), 4.0F);
+    EXPECT_EQ(shared.getView().size(), 2 * sizeof(float));
+    EXPECT_EQ(FloatBuffer(0).size(), 0U);
+
+    EXPECT_THROW(FloatBuffer(varn::dataview::DataView::allocate(6)), std::invalid_argument);
+    EXPECT_THROW(FloatBuffer(varn::dataview::DataView{}), std::invalid_argument);
+    EXPECT_THROW(FloatBuffer(FloatBuffer::kMaxSize + 1), std::invalid_argument);
 }
 
 } // namespace haylen::core

@@ -32,4 +32,15 @@ TEST(FloatBufferLuaTest, ReadsAndWritesFromLua) {
     EXPECT_NE(fixture.lua("return buffer.missing").find("has no member \"missing\""), std::string::npos);
 }
 
+TEST(FloatBufferLuaTest, SharesItsFloatsWithADataView) {
+    test::LuaFixture fixture;
+    fixture.runLua("collections, dataview = require('haylen.collections'), require('dataview')");
+    EXPECT_EQ(fixture.lua("local frame = dataview.new(12) local values = collections.newFloatBuffer(frame) values[2] = 1.5 return #values .. ' ' .. tostring(frame:read(4, 4) == string.pack('<f', 1.5))"), "3 true");
+    EXPECT_EQ(fixture.lua("local weights = collections.newFloatBuffer(2, 1) weights.view:write(4, string.pack('<f', 0.25)) return weights.view.size .. ' ' .. weights[2]"), "8 0.25");
+    EXPECT_EQ(fixture.lua("local frame = dataview.new(8) local values = collections.newFloatBuffer(frame) frame:release() values[1] = 2 return values[1]"), "2.0");
+
+    EXPECT_NE(fixture.lua("collections.newFloatBuffer(dataview.new(6))").find("a data view of 6 bytes holds no whole number of them"), std::string::npos);
+    EXPECT_NE(fixture.lua("local frame = dataview.new(8) frame:release() collections.newFloatBuffer(frame)").find("this one was released"), std::string::npos);
+}
+
 } // namespace haylen::lua::core

@@ -13,6 +13,7 @@
 #include "haylen/lua/Converter.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "varn/dataview/DataViewModule.h"
 
 namespace haylen::lua::core {
 
@@ -118,6 +119,12 @@ int FloatBufferBinding::fill(lua_State* L) {
 }
 
 int FloatBufferBinding::create(lua_State* L) {
+    // A released view reaches the buffer as an empty one, so its error names what happened to it.
+    if (const auto* view = static_cast<const varn::dataview::DataView*>(luaL_testudata(L, 1, varn::dataview::DataViewModule::kMetatable))) {
+        lua::Userdata::emplace<haylen::core::FloatBuffer>(L, std::make_shared<haylen::core::FloatBuffer>(*view));
+        return 1;
+    }
+
     const lua_Integer size = luaL_checkinteger(L, 1);
     luaL_argcheck(L, size >= 0, 1, "the size cannot be negative");
     if (static_cast<std::uint64_t>(size) > haylen::core::FloatBuffer::kMaxSize) {
@@ -163,8 +170,13 @@ std::span<float> FloatBufferBinding::readRange(lua_State* L, int index) {
     return values.subspan(static_cast<std::size_t>(first - 1));
 }
 
+int FloatBufferBinding::getView(lua_State* L) {
+    varn::dataview::DataViewModule::push(L, check(L).getView());
+    return 1;
+}
+
 void FloatBufferBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::core::FloatBuffer>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("fill", &lua::Binding::native<&fill>).meta("__len", &length).indexer(&at, &assign).install();
+    lua::ClassBuilder<haylen::core::FloatBuffer>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("fill", &lua::Binding::native<&fill>).property("view", &getView).meta("__len", &length).indexer(&at, &assign).install();
 }
 
 } // namespace haylen::lua::core

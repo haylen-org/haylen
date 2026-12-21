@@ -23,12 +23,12 @@ template <> struct Type<haylen::core::FloatBuffer> {
 
 namespace haylen::lua::core {
 
-// Installs the `FloatBuffer` class of `haylen.collections`, whose values count from one like a Lua array. Index access and `#buffer` take the fast path of the binding toolkit, and `set`, `get` and `fill` move many values in one call.
+// Installs the `FloatBuffer` class of `haylen.collections`, whose values count from one like a Lua array. Index access and `#buffer` take the fast path of the binding toolkit, `set`, `get` and `fill` move many values in one call, and `view` is the data view that holds its floats.
 class FloatBufferBinding final {
   public:
     static void install(lua_State* L);
 
-    // Creates a buffer with `collections.newFloatBuffer(size[, value])`.
+    // Creates a buffer with `collections.newFloatBuffer(size[, value])`, or reads the floats of a data view in place with `collections.newFloatBuffer(view)`.
     static int create(lua_State* L);
 
     // Reads the numbers of a list or a float buffer at the index into `values`, which `what` names in errors, such as `points`.
@@ -49,6 +49,7 @@ class FloatBufferBinding final {
     static int set(lua_State* L);
     static int get(lua_State* L);
     static int fill(lua_State* L);
+    static int getView(lua_State* L);
 };
 
 } // namespace haylen::lua::core

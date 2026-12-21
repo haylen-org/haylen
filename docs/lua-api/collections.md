@@ -73,7 +73,7 @@ print(trail.capacity, trail.size) -- 16 0
 
 ### Float buffers
 
-A float buffer holds a fixed number of numbers in memory that C++ reads and writes in place, with no copy. The bulk functions of the engine take it instead of a table for each item. For example, [`graphics2d.drawBatch`](graphics2d.md#graphics2ddrawbatchtexture-buffer-layout-order) and [`batch:writeFields`](graphics2d.md#batchwritefieldsbuffer-fields-first) read sprites from it, [`world:readTransforms`](physics2d.md#worldreadtransformsbodies-buffer-first-interpolated) writes the transforms of many bodies into it, and [`emitter:readPositions`](particles2d.md#emitterreadpositionsbuffer-first) writes the positions of particles into it.
+A float buffer holds a fixed number of numbers in memory that C++ reads and writes in place, with no copy. Its memory is a data view of the `dataview` module, which the native code of plugins shares too, so the frames of a camera or the samples of a sensor reach the bulk functions without a copy. The bulk functions of the engine take it instead of a table for each item. For example, [`graphics2d.drawBatch`](graphics2d.md#graphics2ddrawbatchtexture-buffer-layout-order) and [`batch:writeFields`](graphics2d.md#batchwritefieldsbuffer-fields-first) read sprites from it, [`world:readTransforms`](physics2d.md#worldreadtransformsbodies-buffer-first-interpolated) writes the transforms of many bodies into it, and [`emitter:readPositions`](particles2d.md#emitterreadpositionsbuffer-first) writes the positions of particles into it.
 
 - Positions count from `1`, like a Lua list.
 - Every access checks the positions. A position outside the buffer raises `Float buffer positions <first> to <last> fall outside its size of <size>.`. A position that is not an integer counts as position `0`.
@@ -90,6 +90,20 @@ local collections = require('haylen.collections')
 local positions = collections.newFloatBuffer(2 * 1000)
 local alphas = collections.newFloatBuffer(1000, 1)
 print(#positions, alphas[1]) -- 2000 1.0
+```
+
+#### collections.newFloatBuffer(view)
+
+Creates a [`FloatBuffer`](#floatbuffer) that reads the bytes of the data view `view` as 32-bit floats in place, without a copy, and returns it. The buffer and the view share their memory, so a write through one shows in the other, and the memory lasts while either holds it. A view whose size is no multiple of 4 raises `A float buffer reads 4 bytes for each float, and a data view of <size> bytes holds no whole number of them.`, a view whose bytes do not start where a float may raises `A float buffer reads the floats of a data view in place, and the bytes of this one do not start where a float may.`, and a released view raises `A float buffer needs a data view, and this one was released.`.
+
+```lua
+local collections = require('haylen.collections')
+local dataview = require('dataview')
+
+local frame = dataview.new(4 * 3)
+local values = collections.newFloatBuffer(frame)
+values[1] = 1.5
+print(#values, frame:read(0, 4) == string.pack('<f', 1.5)) -- 3 true
 ```
 
 ### Byte writers and readers
@@ -374,7 +388,20 @@ print(frames.size, frames.capacity, frames.full) -- 2 2 true
 
 ## FloatBuffer
 
-A `FloatBuffer`, named `haylen.FloatBuffer` in messages, is the value that [`collections.newFloatBuffer`](#collectionsnewfloatbuffersize-value) returns, or that an engine function returns with its results, such as [`noise:sampleGrid`](math.md#noisesamplegridoptions). It has no properties. Reading a member that it does not have raises `The type "haylen.FloatBuffer" has no member "<name>".`.
+A `FloatBuffer`, named `haylen.FloatBuffer` in messages, is the value that [`collections.newFloatBuffer`](#collectionsnewfloatbuffersize-value) returns, or that an engine function returns with its results, such as [`noise:sampleGrid`](math.md#noisesamplegridoptions). Its one property is `view`. Reading a member that it does not have raises `The type "haylen.FloatBuffer" has no member "<name>".`.
+
+### Properties
+
+#### buffer.view
+
+The data view that holds the floats of the buffer, 4 bytes for each, which travels through the bridge to native code and back as any data view does, without a copy. The property is read-only.
+
+```lua
+local collections = require('haylen.collections')
+
+local weights = collections.newFloatBuffer(8, 1)
+print(weights.view.size) -- 32
+```
 
 ### buffer[index]
 
@@ -520,6 +547,9 @@ end
 | `A ring buffer holds at most 16777216 values.` | The capacity of `collections.newRingBuffer` is above `16777216`. |
 | `bad argument #1 to 'newFloatBuffer' (the size cannot be negative)` | The size of `collections.newFloatBuffer` is negative. |
 | `A float buffer holds at most 67108864 floats.` | The size of `collections.newFloatBuffer` is above `67108864`. |
+| `A float buffer reads 4 bytes for each float, and a data view of <size> bytes holds no whole number of them.` | The data view of `collections.newFloatBuffer(view)` holds no whole number of floats. |
+| `A float buffer reads the floats of a data view in place, and the bytes of this one do not start where a float may.` | The bytes of the data view of `collections.newFloatBuffer(view)` start at an address that a float cannot. |
+| `A float buffer needs a data view, and this one was released.` | The data view of `collections.newFloatBuffer(view)` was released. |
 | `Float buffer positions <first> to <last> fall outside its size of <size>.` | A read or a write of a float buffer reaches outside it. |
 | `Float buffer values are numbers, and entry <n> of the list is not.` | The list of `buffer:set` holds something other than a number. |
 | `bad argument #<n> to '<function>' (<reason>)` | An argument has the wrong type or range, such as a negative count of `pool:prewarm` or `buffer:get`, a position of `ring:get` that is not an integer or a value of `buffer:set` that is not a number. |
