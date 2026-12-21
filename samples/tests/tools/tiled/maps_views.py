@@ -154,7 +154,7 @@ class MapsViews:
         # The ground is a strip seen from the side, whose grass covers the foot of the near hills, so the trees stand on it.
         builder.add(
             builder.image("sky", "../images/sky.png", 16, 384, repeatx=True, parallaxx=0, parallaxy=0),
-            builder.image("clouds", "../../camera/clouds.png", 1024, 322, repeatx=True, parallaxx=0.15, parallaxy=0.15, offsety=-20, opacity=0.9),
+            builder.image("clouds", "../../camera-2d/clouds.png", 1024, 322, repeatx=True, parallaxx=0.15, parallaxy=0.15, offsety=-20, opacity=0.9),
             builder.image("far hills", "../images/hills-far.png", 640, 200, repeatx=True, parallaxx=0.3, parallaxy=1, offsety=110, tintcolor="#ffb8c8dc"),
             builder.image("near hills", "../images/hills-near.png", 640, 160, repeatx=True, parallaxx=0.6, parallaxy=1, offsety=140),
             builder.image("ground", "../images/ground.png", 640, 112, repeatx=True, offsety=272),

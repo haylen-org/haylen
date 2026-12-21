@@ -6,7 +6,7 @@ local m = require('haylen.math')
 local ui = require('haylen.ui')
 
 local DevelopmentTest = require('categories.development.development-test')
-local Meadow = require('categories.animation.meadow')
+local Meadow = require('categories.animation-2d.meadow')
 local Walker = require('categories.development.edit.walker')
 
 local Classes = haylen.class('Classes', DevelopmentTest)

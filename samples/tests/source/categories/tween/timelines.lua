@@ -47,11 +47,11 @@ end
 
 function Timelines:enter()
     self.lines = {}
-    self.props = assets.texture('camera/props.png', {filter = 'linear'})
-    self.hills = assets.texture('camera/hills.png', {filter = 'linear'})
-    self.ground = assets.texture('camera/ground.png', {filter = 'linear'})
+    self.props = assets.texture('camera-2d/props.png', {filter = 'linear'})
+    self.hills = assets.texture('camera-2d/hills.png', {filter = 'linear'})
+    self.ground = assets.texture('camera-2d/ground.png', {filter = 'linear'})
     self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
-    self.dummy = assets.texture('animation/dummy.png', {filter = 'linear'})
+    self.dummy = assets.texture('animation-2d/dummy.png', {filter = 'linear'})
     self.day = sky({{0, '#FF5FB4EA'}, {1, '#FFCDEFFC'}})
     self.dusk = sky({{0, '#FF2A2E5E'}, {0.7, '#FF8A5A8E'}, {1, '#FFF2A066'}})
     self:frame({

@@ -1,6 +1,6 @@
 """Paints the red team of the overlap boxes test of the Algorithms tests from the fighter of the Animation tests.
 
-The red team wears red where the fighter wears blue, its headband and its top, and blue gloves where the fighter wears red ones, so the two teams read apart at a glance while they keep one drawing. Run it from the repository with `uv run samples/tests/tools/algorithms/recolor-fighter.py` whenever the fighter changes. It reads `content/animation/fighter.png` and writes `content/algorithms/fighter-red.png` with the same frames.
+The red team wears red where the fighter wears blue, its headband and its top, and blue gloves where the fighter wears red ones, so the two teams read apart at a glance while they keep one drawing. Run it from the repository with `uv run samples/tests/tools/algorithms/recolor-fighter.py` whenever the fighter changes. It reads `content/animation-2d/fighter.png` and writes `content/algorithms/fighter-red.png` with the same frames.
 """
 
 import colorsys
@@ -35,7 +35,7 @@ class FighterRecolor:
 
     @staticmethod
     def main() -> None:
-        image = Image.read(FighterRecolor.CONTENT / "animation" / "fighter.png")
+        image = Image.read(FighterRecolor.CONTENT / "animation-2d" / "fighter.png")
         pixels = image.pixels
         for index in range(0, len(pixels), 4):
             if pixels[index + 3] > 0:

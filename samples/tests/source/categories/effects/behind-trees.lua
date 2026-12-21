@@ -7,7 +7,7 @@ local m = require('haylen.math')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 
-local ParticleTest = require('categories.particles.particle-test')
+local ParticleTest = require('categories.particles-2d.particle-test')
 local Test = require('harness.test')
 
 local BehindTrees = haylen.class('BehindTrees', Test)

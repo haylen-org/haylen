@@ -22,7 +22,7 @@ world:rest(source, target, 20)  -- The pair rests 20 steps after a hit.]]
 local kFighters = 60
 local kMaxContacts = 256
 local kRest = 20
-local kTeams = {{layers = 1, mask = 2, sheet = 'animation/fighter.png'}, {layers = 2, mask = 1, sheet = 'algorithms/fighter-red.png'}}
+local kTeams = {{layers = 1, mask = 2, sheet = 'animation-2d/fighter.png'}, {layers = 2, mask = 1, sheet = 'algorithms/fighter-red.png'}}
 -- The frames of the fighter sheets: standing guard and the punch at full reach.
 local kStanding, kPunching = {491, 0, 491, 408}, {982, 0, 491, 408}
 local kBelt = {top = -340, bottom = 380, row = 40}

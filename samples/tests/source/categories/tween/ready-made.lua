@@ -21,7 +21,7 @@ local kKinds = {
     {kind = 'fade', title = 'Fade', caption = 'To a quarter', icon = 'potion'},
     {kind = 'tint', title = 'Tint', caption = 'From white to red', icon = 'star'},
     {kind = 'jump', title = 'Jump', caption = 'Three hops', icon = 'coin'},
-    {kind = 'path', title = 'Path', caption = 'Around a loop', image = 'physics/ship.png', width = 1.3, height = 1},
+    {kind = 'path', title = 'Path', caption = 'Around a loop', image = 'physics-2d/ship.png', width = 1.3, height = 1},
     {kind = 'bezier', title = 'Bezier', caption = 'Along two handles', icon = 'gem'},
     {kind = 'blink', title = 'Blink', caption = 'Five times', icon = 'shield'},
     {kind = 'shake', title = 'Shake', caption = 'In place', icon = 'heart'},

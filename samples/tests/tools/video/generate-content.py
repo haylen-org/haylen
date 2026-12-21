@@ -17,7 +17,7 @@ class VideoClip:
     WIDTH, HEIGHT, SECONDS, RATE = 640, 360, 3, 30
     SKY = "0x8FD3F5"
     # Each strip with its picture, its height in the clip, its top and how many copies of itself it moves by in the clip.
-    STRIPS = (("camera/clouds.png", 110, 20, 1), ("camera/hills.png", 250, 70, 1), ("camera/ground.png", 150, 250, 2))
+    STRIPS = (("camera-2d/clouds.png", 110, 20, 1), ("camera-2d/hills.png", 250, 70, 1), ("camera-2d/ground.png", 150, 250, 2))
     WALKER = "sprites/sheets/walker.png"
     # The run is the second row of the walker sheet, eight cells of 256 pixels played at sixteen frames a second, and the walker stands this tall with its feet on the grass.
     RUN_RATE = 16

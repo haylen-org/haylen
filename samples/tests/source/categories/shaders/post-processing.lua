@@ -25,7 +25,7 @@ function PostProcessing:init(entry)
     PostProcessing.super.init(self, entry)
     self.scenery = Scenery()
     self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
-    self.coin = assets.texture('physics/coin.png', {filter = 'linear'})
+    self.coin = assets.texture('physics-2d/coin.png', {filter = 'linear'})
     self.enabled = {vignette = true, blur = false, grading = true, crt = true}
     self.radius = 1.5
     self.blurX = ShaderTest.material('blur')

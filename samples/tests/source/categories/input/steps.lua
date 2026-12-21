@@ -5,7 +5,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local ui = require('haylen.ui')
 
-local Backdrop = require('categories.animation.backdrop')
+local Backdrop = require('categories.animation-2d.backdrop')
 local controls = require('categories.input.controls')
 local prompts = require('categories.input.prompts')
 local Test = require('harness.test')

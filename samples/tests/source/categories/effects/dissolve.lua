@@ -5,7 +5,7 @@ local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
 
-local ParticleTest = require('categories.particles.particle-test')
+local ParticleTest = require('categories.particles-2d.particle-test')
 local Scenery = require('categories.effects.scenery')
 
 local Dissolve = haylen.class('Dissolve', ParticleTest)

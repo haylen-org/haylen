@@ -357,7 +357,7 @@ A draw turns every live particle into one sprite of the texture of the emitter a
 
 ## The effect library
 
-The test project holds a library of ready effects in `samples/tests/content/particles/library/`. It has one folder for each category, such as `hits`, `magic-circles`, `buffs`, `status`, `explosions`, `fire` and `weather`, next to the `textures` folder that every effect draws from.
+The test project holds a library of ready effects in `samples/tests/content/particles-2d/library/`. It has one folder for each category, such as `hits`, `magic-circles`, `buffs`, `status`, `explosions`, `fire` and `weather`, next to the `textures` folder that every effect draws from.
 
 The file `catalog.json` lists every effect with:
 
@@ -376,7 +376,7 @@ Some categories place their effects in a particular way:
 - The effects of `character` wrap a character that stands at the emitter, such as a shield bubble, an energy outline that follows its silhouette along a `polyline` shape, a shock and an aura of flames.
 - Rings, magic circles and the strokes of whirlwinds lie on the ground with the `tilt` of their emitters and keep spinning flat.
 
-The file `samples/tests/tools/particles/effect-library.json` defines every effect as data: its category, name, style, kind and layers, each layer a builder with its arguments. The tool `write-effect-library.py` next to it checks that file, builds the layers from the pieces of the atlases and writes every effect file and the catalog. The pixel art effects use pieces of the pixel atlas drawn with the `nearest` filter, snapped to their art pixels, turned by quarter turns and held in their palette with `colorBlend = 'steps'`.
+The file `samples/tests/tools/particles-2d/effect-library.json` defines every effect as data: its category, name, style, kind and layers, each layer a builder with its arguments. The tool `write-effect-library.py` next to it checks that file, builds the layers from the pieces of the atlases and writes every effect file and the catalog. The pixel art effects use pieces of the pixel atlas drawn with the `nearest` filter, snapped to their art pixels, turned by quarter turns and held in their palette with `colorBlend = 'steps'`.
 
 ### Using a library effect
 

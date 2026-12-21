@@ -16,7 +16,7 @@
   {
    "id": 0,
    "type": "shrine",
-   "image": "../../camera/props.png",
+   "image": "../../camera-2d/props.png",
    "imagewidth": 1024,
    "imageheight": 1052,
    "x": 6,
@@ -27,7 +27,7 @@
   {
    "id": 1,
    "type": "cottage",
-   "image": "../../camera/props.png",
+   "image": "../../camera-2d/props.png",
    "imagewidth": 1024,
    "imageheight": 1052,
    "x": 251,
@@ -38,7 +38,7 @@
   {
    "id": 2,
    "type": "well",
-   "image": "../../camera/props.png",
+   "image": "../../camera-2d/props.png",
    "imagewidth": 1024,
    "imageheight": 1052,
    "x": 543,
@@ -49,7 +49,7 @@
   {
    "id": 3,
    "type": "signpost",
-   "image": "../../camera/props.png",
+   "image": "../../camera-2d/props.png",
    "imagewidth": 1024,
    "imageheight": 1052,
    "x": 771,
@@ -60,7 +60,7 @@
   {
    "id": 4,
    "type": "stump",
-   "image": "../../camera/props.png",
+   "image": "../../camera-2d/props.png",
    "imagewidth": 1024,
    "imageheight": 1052,
    "x": 6,
@@ -71,7 +71,7 @@
   {
    "id": 5,
    "type": "log",
-   "image": "../../camera/props.png",
+   "image": "../../camera-2d/props.png",
    "imagewidth": 1024,
    "imageheight": 1052,
    "x": 331,
@@ -82,7 +82,7 @@
   {
    "id": 6,
    "type": "mushrooms",
-   "image": "../../camera/props.png",
+   "image": "../../camera-2d/props.png",
    "imagewidth": 1024,
    "imageheight": 1052,
    "x": 663,
@@ -93,7 +93,7 @@
   {
    "id": 7,
    "type": "flowers",
-   "image": "../../camera/props.png",
+   "image": "../../camera-2d/props.png",
    "imagewidth": 1024,
    "imageheight": 1052,
    "x": 6,
@@ -104,7 +104,7 @@
   {
    "id": 8,
    "type": "reeds",
-   "image": "../../camera/props.png",
+   "image": "../../camera-2d/props.png",
    "imagewidth": 1024,
    "imageheight": 1052,
    "x": 285,
@@ -115,7 +115,7 @@
   {
    "id": 9,
    "type": "lilies",
-   "image": "../../camera/props.png",
+   "image": "../../camera-2d/props.png",
    "imagewidth": 1024,
    "imageheight": 1052,
    "x": 523,
@@ -126,7 +126,7 @@
   {
    "id": 10,
    "type": "barrel",
-   "image": "../../camera/props.png",
+   "image": "../../camera-2d/props.png",
    "imagewidth": 1024,
    "imageheight": 1052,
    "x": 809,
@@ -137,7 +137,7 @@
   {
    "id": 11,
    "type": "campfire",
-   "image": "../../camera/props.png",
+   "image": "../../camera-2d/props.png",
    "imagewidth": 1024,
    "imageheight": 1052,
    "x": 6,

@@ -6,7 +6,7 @@ local haylen = require('haylen')
 local particles2d = require('haylen.particles2d')
 local ui = require('haylen.ui')
 
-local ParticleTest = require('categories.particles.particle-test')
+local ParticleTest = require('categories.particles-2d.particle-test')
 local Scenery = require('categories.effects.scenery')
 
 local PostProcessing = haylen.class('PostProcessing', ParticleTest)
@@ -19,7 +19,7 @@ graphics2d.beginWorld(camera, {postProcess = {
     pixelate = 6, blur = 0.8, grain = 0.12, dither = true,
 }})]]
 
-PostProcessing.library = 'particles/library/'
+PostProcessing.library = 'particles-2d/library/'
 PostProcessing.lutSteps = 16
 PostProcessing.sliders = {
     {'bloomStrength', 'Bloom strength', 0, 2},

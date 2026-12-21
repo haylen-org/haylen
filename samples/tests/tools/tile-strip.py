@@ -65,7 +65,7 @@ class TileStrip:
     @staticmethod
     def main() -> None:
         if len(sys.argv) != 5:
-            sys.exit('Name the painting, the strip, the trim and the overlap, such as "uv run samples/tests/tools/tile-strip.py hills.png samples/tests/content/camera/hills.png 140 160".')
+            sys.exit('Name the painting, the strip, the trim and the overlap, such as "uv run samples/tests/tools/tile-strip.py hills.png samples/tests/content/camera-2d/hills.png 140 160".')
         TileStrip.tile(Image.read(Path(sys.argv[1])), int(sys.argv[3]), int(sys.argv[4])).write(Path(sys.argv[2]))
 
 

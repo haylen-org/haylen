@@ -30,9 +30,9 @@ function SdfEffects:init(entry)
     self.family = fonts.family('lilita')
     self.scenery = {
         sky = assets.texture('tiled/images/sky.png', {filter = 'linear'}),
-        mountains = assets.texture('camera/mountains.png', {filter = 'linear'}),
-        hills = assets.texture('camera/hills.png', {filter = 'linear'}),
-        grass = assets.texture('camera/grass.png', {filter = 'linear'}),
+        mountains = assets.texture('camera-2d/mountains.png', {filter = 'linear'}),
+        hills = assets.texture('camera-2d/hills.png', {filter = 'linear'}),
+        grass = assets.texture('camera-2d/grass.png', {filter = 'linear'}),
     }
     self:refresh()
 end

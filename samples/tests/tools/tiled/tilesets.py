@@ -27,8 +27,8 @@ class Tilesets:
     GRID: ClassVar[dict[str, int | str]] = {"margin": MARGIN, "spacing": SPACING, "tilerendersize": "grid"}
     FULL: ClassVar[dict[str, int]] = {"width": 32, "height": 32}
 
-    # The props of the island of the Camera tests, as their areas of `content/camera/props.png` in the order of the tiles of the scenery tileset.
-    SCENERY_IMAGE = "../../camera/props.png"
+    # The props of the island of the Camera tests, as their areas of `content/camera-2d/props.png` in the order of the tiles of the scenery tileset.
+    SCENERY_IMAGE = "../../camera-2d/props.png"
     SCENERY = (
         ("shrine", (6, 6, 233, 292)),
         ("cottage", (251, 6, 280, 279)),

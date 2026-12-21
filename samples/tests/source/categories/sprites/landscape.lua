@@ -1,4 +1,4 @@
--- A landscape seen from the side behind the sprite tests that stand things on the ground: a sky, drifting clouds, mountains, hills and a strip of grass over soil, from the painted strips of `content/camera/`.
+-- A landscape seen from the side behind the sprite tests that stand things on the ground: a sky, drifting clouds, mountains, hills and a strip of grass over soil, from the painted strips of `content/camera-2d/`.
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
@@ -20,10 +20,10 @@ function Landscape:init()
     local sky = graphics.newImage(4, 256)
     sky:fillGradient({angle = math.pi / 2, stops = Landscape.sky})
     self.skyTexture = graphics.newTexture(sky, {filter = 'linear'})
-    self.clouds = assets.texture('camera/clouds.png', Landscape.textureOptions)
-    self.mountains = assets.texture('camera/mountains.png', Landscape.textureOptions)
-    self.hills = assets.texture('camera/hills.png', Landscape.textureOptions)
-    self.ground = assets.texture('camera/ground.png', Landscape.textureOptions)
+    self.clouds = assets.texture('camera-2d/clouds.png', Landscape.textureOptions)
+    self.mountains = assets.texture('camera-2d/mountains.png', Landscape.textureOptions)
+    self.hills = assets.texture('camera-2d/hills.png', Landscape.textureOptions)
+    self.ground = assets.texture('camera-2d/ground.png', Landscape.textureOptions)
 end
 
 -- Repeats a strip across `width` units at `height` units tall, with its bottom at `bottom` and moved left by `shift` units.

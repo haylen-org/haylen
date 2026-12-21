@@ -25,8 +25,8 @@ ShaderTest.pictures = {
     walker = {path = 'sprites/sheets/walker.png', source = {0, 0, 256, 256}, feet = 248 / 256},
     dragon = {path = 'events/dragon.png', source = {0, 0, 256, 256}, feet = 248 / 256},
     bat = {path = 'events/bat.png', source = {0, 0, 256, 256}, feet = 0.5},
-    crate = {path = 'physics/crate.png', source = {0, 0, 160, 151}, feet = 0.97},
-    flag = {path = 'physics/flag.png', source = {0, 0, 136, 192}, feet = 0.98},
+    crate = {path = 'physics-2d/crate.png', source = {0, 0, 160, 151}, feet = 0.97},
+    flag = {path = 'physics-2d/flag.png', source = {0, 0, 136, 192}, feet = 0.98},
     planet = {path = 'shaders/images/planet.png', source = {0, 0, 512, 512}, feet = 0.5},
 }
 ShaderTest.skies = {day = {'#FF5FB4EC', '#FFAEDDF6', '#FFE4F5FB'}, night = {'#FF0E1426', '#FF1E2A50', '#FF3A4A80'}}
@@ -106,7 +106,7 @@ function ShaderTest:drawCard(cell, title, night)
     self.maskCard = self.maskCard or function() graphics2d.drawShape(self.cardRect, self.cardShape) end
     graphics2d.pushMask(self.maskCard, {layer = 0})
     graphics2d.drawShape(rect, {texture = ShaderTest.sky(night)})
-    self.ground = self.ground or assets.texture('camera/ground.png', ShaderTest.linear)
+    self.ground = self.ground or assets.texture('camera-2d/ground.png', ShaderTest.linear)
     -- The strip reaches past the bottom edge of the card, which the mask cuts, so no sky shows under it.
     local groundHeight = rect[4] * 0.29
     local groundWidth = groundHeight * self.ground.width / self.ground.height

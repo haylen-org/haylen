@@ -5,7 +5,7 @@ local haylen = require('haylen')
 local particles2d = require('haylen.particles2d')
 local ui = require('haylen.ui')
 
-local ParticleTest = require('categories.particles.particle-test')
+local ParticleTest = require('categories.particles-2d.particle-test')
 local Scenery = require('categories.effects.scenery')
 
 local Distortion = haylen.class('Distortion', ParticleTest)
@@ -16,7 +16,7 @@ haze:draw()  -- The particles of `fire/heat-haze` bend the image instead of draw
 ring:restart()  -- A ring of `explosions/shockwave-distortion` pushes the image outward.
 graphics2d.draw(bubble, x, y, {width = 280, height = 280, distortion = 0.8})]]
 
-Distortion.library = 'particles/library/'
+Distortion.library = 'particles-2d/library/'
 Distortion.rings = 4
 Distortion.fire = {-300, Scenery.ground}
 Distortion.shield = {460, 250}

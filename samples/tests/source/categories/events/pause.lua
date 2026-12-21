@@ -66,9 +66,9 @@ function Pause:enter()
     self.journal = Journal()
     self.ticks = {pausable = 0, always = 0}
     self.coins = {}
-    self.coin = assets.texture('physics/coin.png', {filter = 'linear'})
-    self.hills = assets.texture('camera/hills.png', {filter = 'linear'})
-    self.ground = assets.texture('camera/ground.png', {filter = 'linear'})
+    self.coin = assets.texture('physics-2d/coin.png', {filter = 'linear'})
+    self.hills = assets.texture('camera-2d/hills.png', {filter = 'linear'})
+    self.ground = assets.texture('camera-2d/ground.png', {filter = 'linear'})
     local sky = graphics.newImage(4, 256)
     sky:fillGradient({angle = math.pi / 2, stops = {{0, '#FF5FB4EC'}, {0.75, '#FFAEDDF6'}, {1, '#FFE4F5FB'}}})
     self.sky = graphics.newTexture(sky, {filter = 'linear'})

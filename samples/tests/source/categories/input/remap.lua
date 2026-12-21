@@ -6,7 +6,7 @@ local input = require('haylen.input')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
 
-local Meadow = require('categories.animation.meadow')
+local Meadow = require('categories.animation-2d.meadow')
 local controls = require('categories.input.controls')
 local prompts = require('categories.input.prompts')
 local Test = require('harness.test')

@@ -73,7 +73,7 @@ function Positional:enter()
     }
     self.flames = {}
     for index = 1, 2 do
-        local flame = particles2d.newSystem(assets.load('particles/library/fire/campfire-realistic.particles'), {seed = index})
+        local flame = particles2d.newSystem(assets.load('particles-2d/library/fire/campfire-realistic.particles'), {seed = index})
         flame.position, flame.scale = {self.emitters[index].x, self.emitters[index].y - 50}, 2.4
         self.flames[index] = flame
     end

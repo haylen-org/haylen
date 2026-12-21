@@ -5,7 +5,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
-local ParticleTest = require('categories.particles.particle-test')
+local ParticleTest = require('categories.particles-2d.particle-test')
 local Scenery = require('categories.effects.scenery')
 
 local Glass = haylen.class('Glass', ParticleTest)

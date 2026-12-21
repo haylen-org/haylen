@@ -3,7 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 
-local ParticleTest = require('categories.particles.particle-test')
+local ParticleTest = require('categories.particles-2d.particle-test')
 
 local Scenery = haylen.class('Scenery')
 
@@ -21,11 +21,11 @@ Scenery.starCount = 70
 
 function Scenery:init()
     local linear = {filter = 'linear'}
-    self.clouds = assets.texture('camera/clouds.png', linear)
-    self.mountains = assets.texture('camera/mountains.png', linear)
-    self.hills = assets.texture('camera/hills.png', linear)
-    self.grass = assets.texture('camera/grass.png', linear)
-    self.earthStrip = assets.texture('camera/ground.png', linear)
+    self.clouds = assets.texture('camera-2d/clouds.png', linear)
+    self.mountains = assets.texture('camera-2d/mountains.png', linear)
+    self.hills = assets.texture('camera-2d/hills.png', linear)
+    self.grass = assets.texture('camera-2d/grass.png', linear)
+    self.earthStrip = assets.texture('camera-2d/ground.png', linear)
     self.tree = assets.texture('sprites/images/tree.png', linear)
     self.sunImage = assets.texture('effects/sun.png', linear)
     self.moonImage = assets.texture('effects/moon.png', linear)

@@ -5,7 +5,7 @@ local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
 
-local Backdrop = require('categories.animation.backdrop')
+local Backdrop = require('categories.animation-2d.backdrop')
 local EventsTest = require('categories.events.events-test')
 local Journal = require('harness.journal')
 local Test = require('harness.test')
