@@ -143,6 +143,9 @@ class Manager final {
     core::Connection addExtensions(std::string_view type, std::vector<std::string> added, core::Lifetime owner);
 
     [[nodiscard]] bool hasType(std::string_view name) const noexcept;
+
+    // Returns the type that loads a path by its extension. The function `findTypeForPath` answers an empty text for an extension that no type handles, where `getTypeForPath` throws `LoadError`.
+    [[nodiscard]] std::string findTypeForPath(std::string_view path) const;
     [[nodiscard]] std::string getTypeForPath(std::string_view path) const;
 
     [[nodiscard]] core::Json normalizeOptions(std::string_view type, const core::Json& options) const;

@@ -15,17 +15,23 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "haylen/ui/tools/FilePreviews.hpp"
 #include "platform/NativeVideoDecoder.hpp"
 #include "support/FakeVideoDecoder.hpp"
 #include "support/TestDevice.hpp"
@@ -74,6 +80,12 @@ class MediaViewTest : public ::testing::Test, public test::UiFixture {
             return std::make_unique<test::FakeVideoDecoder>(test::FakeVideoDecoder::Settings{}, log);
         });
         // clang-format on
+    }
+
+    // The kind of the view that the file preview `preview` shows its file with.
+    [[nodiscard]] static std::string getShownKind(const Gui& gui) {
+        const Component* preview = gui.find("preview");
+        return preview == nullptr || preview->getChildren().empty() ? std::string() : std::string(preview->getChildren().front()->getKind());
     }
 
     [[nodiscard]] static double getPosition(const Gui& gui) {
@@ -256,6 +268,39 @@ TEST_F(MediaViewTest, PlaysAVideoWithItsControlsAndShowsWhyAVideoFails) {
     const test::RecordedEvent& failed = findLastEvent("fail");
     EXPECT_NE(failed.value.at("message").get<std::string>().find("no video this platform decodes"), std::string::npos);
     EXPECT_FALSE(failed.value.at("unsupported").get<bool>());
+}
+
+// A file preview shows each file with the view of its asset type, the view that a plugin adds for a type in place of the one of the engine while it lasts, and the name of a file of a type without a view.
+TEST_F(MediaViewTest, ShowsEachFileWithTheViewOfItsAssetType) {
+    useDecoder();
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "filePreview", "id": "preview", "file": "art/wide.png", "width": 320, "height": 180}]})");
+    EXPECT_EQ(getShownKind(*gui), "imageView");
+
+    gui->set("preview", {{"file", "audio/half.wav"}});
+    frames();
+    EXPECT_EQ(getShownKind(*gui), "soundView");
+
+    gui->set("preview", {{"file", "videos/clip.mp4"}});
+    frames();
+    EXPECT_EQ(getShownKind(*gui), "videoView");
+
+    core::LifetimeSource plugin;
+    core::Connection added = getUi().getComponents().getFilePreviews().add("video", {.kind = "label", .property = "text"}, plugin.getLifetime());
+    gui->set("preview", {{"file", "videos/broken.mp4"}});
+    frames();
+    EXPECT_EQ(getShownKind(*gui), "label");
+
+    added.disconnect();
+    gui->set("preview", {{"file", "notes/plan.txt"}, {"noPreviewText", "Nothing to show."}});
+    frames(2);
+    EXPECT_EQ(getShownKind(*gui), "column");
+    std::vector<std::string> texts;
+    for (const DrawListPlayer::DrawnText& text : inspect(getUi()).texts) {
+        texts.push_back(text.content);
+    }
+
+    EXPECT_NE(std::ranges::find(texts, "plan.txt"), texts.end());
+    EXPECT_NE(std::ranges::find(texts, "Nothing to show."), texts.end());
 }
 
 } // namespace haylen::ui

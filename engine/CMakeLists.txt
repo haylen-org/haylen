@@ -1154,6 +1154,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/inputs/TextEntry.cpp
   src/ui/components/inputs/TextField.cpp
   src/ui/components/inputs/TimePicker.cpp
+  src/ui/components/media/FilePreview.cpp
   src/ui/components/media/ImageView.cpp
   src/ui/components/media/MediaControls.cpp
   src/ui/components/media/SoundView.cpp
@@ -1297,6 +1298,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ThemesService.cpp
   src/ui/tools/BuiltInEditors.cpp
   src/ui/tools/EditorValue.cpp
+  src/ui/tools/FilePreviews.cpp
   src/ui/tools/FuzzyMatch.cpp
   src/ui/tools/GuiInspector.cpp
   src/ui/tools/PropertyEditors.cpp

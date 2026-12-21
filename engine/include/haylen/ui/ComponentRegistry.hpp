@@ -16,7 +16,12 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/KindDescriptor.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/tools/FilePreviews.hpp"
 #include "haylen/ui/tools/PropertyEditors.hpp"
+
+namespace haylen::assets {
+class Manager;
+}
 
 namespace haylen::ui {
 
@@ -31,7 +36,7 @@ class ComponentRegistry final {
         std::vector<std::string> states;
     };
 
-    explicit ComponentRegistry(core::TypeRegistry& typeRegistry);
+    ComponentRegistry(core::TypeRegistry& typeRegistry, const assets::Manager& assets);
 
     ComponentRegistry(const ComponentRegistry&) = delete;
     ComponentRegistry& operator=(const ComponentRegistry&) = delete;
@@ -71,6 +76,14 @@ class ComponentRegistry final {
     }
     [[nodiscard]] const PropertyEditors& getPropertyEditors() const noexcept {
         return propertyEditors;
+    }
+
+    // The views that file previews show the files of each asset type with, which plugins add to.
+    [[nodiscard]] FilePreviews& getFilePreviews() noexcept {
+        return filePreviews;
+    }
+    [[nodiscard]] const FilePreviews& getFilePreviews() const noexcept {
+        return filePreviews;
     }
 
     // Gives the revision to every kind whose nodes read a token that the change of theme changes, or whose component style changed, so their nodes resolve their styles and record their paint again.
@@ -122,6 +135,7 @@ class ComponentRegistry final {
     std::shared_ptr<KindDescriptor> common;
     std::map<std::string, Entry, std::less<>> kinds;
     PropertyEditors propertyEditors;
+    FilePreviews filePreviews;
 };
 
 } // namespace haylen::ui

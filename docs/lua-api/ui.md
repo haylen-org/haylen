@@ -31,7 +31,7 @@ scene.push({
 
 ### Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 76 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 79 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -59,6 +59,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`dialog`](#uidialogproperties) | [Overlays](#overlays) | The card of a dialog with a message and answer buttons. |
 | [`divider`](#uidividerproperties) | [Containers](#containers) | A thin line between parts of a layout. |
 | [`emptyState`](#uiemptystateproperties) | [Text](#text) | A placeholder for a view with nothing to show yet. |
+| [`filePreview`](#uifilepreviewproperties) | [Media](#media) | A file of the package shown with the view of its asset type, such as an image, a sound or a video. |
 | [`filterField`](#uifilterfieldproperties) | [Inputs](#inputs) | A search field with a clear button. |
 | [`form`](#uiformproperties) | [Containers](#containers) | A column of fields that the system fills and keeps together, which reports `submit`. |
 | [`formField`](#uiformfieldproperties) | [Containers](#containers) | A label above a control, with a help or error line. |
@@ -2383,6 +2384,51 @@ ui.mount(ui.videoView{video = 'videos/trailer.mp4', width = 640, height = 360, t
 end})
 ```
 
+#### ui.filePreview(properties)
+
+A file preview shows a file of the package with the view of its asset type, so a file browser previews whatever file the person taps: an [`imageView`](#uiimageviewproperties) for a texture or a vector image, a [`soundView`](#uisoundviewproperties) for a sound and a [`videoView`](#uivideoviewproperties) for a video, which take the file in their properties `image`, `sound` and `video`. The asset type comes from the extension of the file, as [`assets.load`](assets.md) finds it without a type. Plugins and apps add the views of other types with [`ui.addFilePreview`](#uiaddfilepreviewdefinition), such as a view of 3D models, and the newest view of a type shows its files. A file whose type has no view shows its name and `noPreviewText` in the middle of the node. The preview holds its view as its one child and takes its size, and a change of `file` builds the view of the new file. A preview with an empty `file` shows nothing.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `file` | string | `''` | The file, a path of the package `content/` folder. |
+| `noPreviewText` | text | `'This file has no preview.'` | What the preview says under the name of a file whose type has no view. |
+
+```lua
+local ui = require('haylen.ui')
+
+local gui
+gui = ui.mount(ui.row{
+    ui.list{id = 'files', width = 200, items = {
+        {id = 'art/island.png', text = 'Island'},
+        {id = 'audio/waves.ogg', text = 'Waves'},
+        {id = 'videos/intro.mp4', text = 'Intro'},
+    }, onSelect = function(event)
+        gui:set('preview', {file = event.item})
+    end},
+    ui.filePreview{id = 'preview', file = 'art/island.png', grow = 1},
+})
+```
+
+#### ui.addFilePreview(definition)
+
+Adds the view that file previews show the files of an asset type with, and returns a [`Connection`](signal.md#connection) that removes it. The view lasts until the connection disconnects or its owner ends, and the newest view of a type comes first, so a view of an app takes the place of a view of the engine. The previews that a GUI builds or that change their `file` afterwards take it.
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `type` | string | The asset type whose files the view shows, such as `'model'` or a type that a plugin adds. |
+| `kind` | string | The component kind of the view, such as a kind of a plugin or of [`ui.addComponent`](#uiaddcomponentkind-definition-options). |
+| `property` | string | The property of the kind that takes the path of the file. |
+| `owner` | table or userdata | Optional. The owner that the view ends with, the [default owner](events.md#owners) without it. |
+
+A definition without `type`, `kind` or `property` raises `A view of file previews needs the asset type of its files, the kind of its node and the property of the kind that takes the file.`.
+
+```lua
+local ui = require('haylen.ui')
+
+-- Shows the levels of the app, files of the asset type "level" of a plugin, with a kind of the app.
+ui.addFilePreview{type = 'level', kind = 'levelThumbnail', property = 'level'}
+```
+
 ### Settings
 
 Settings kinds lay out a settings screen.
@@ -4471,7 +4517,7 @@ ui.mount(card)
 
 #### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 76 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
+Returns a sorted list of the names of every component kind: the 79 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
 
 ```lua
 local ui = require('haylen.ui')
@@ -6586,6 +6632,7 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The "undo" command of an "inspector" takes no arguments.` | Raised by `ui.inspector`, as its section explains. |
 | `The "redo" command of an "inspector" takes no arguments.` | Raised by `ui.inspector`, as its section explains. |
 | `A property editor needs the node table of its cell in "cell".` | Raised by `ui.addPropertyEditor`, as its section explains. |
+| `A view of file previews needs the asset type of its files, the kind of its node and the property of the kind that takes the file.` | Raised by `ui.addFilePreview`, as its section explains. |
 | `A property editor needs the functions "show" and "read".` | Raised by `ui.addPropertyEditor`, as its section explains. |
 | `A property editor edits either the values of a type or the values of a property, so give it one of "type" and "property".` | Raised by `ui.addPropertyEditor`, as its section explains. |
 | `The template of a property editor binds the field "<field>", which belongs to the row of the tool around it.` | Raised by `ui.addPropertyEditor`, as its section explains. |

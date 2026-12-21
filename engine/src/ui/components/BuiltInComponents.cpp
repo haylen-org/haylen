@@ -59,6 +59,7 @@
 #include "ui/components/inputs/TextEditor.hpp"
 #include "ui/components/inputs/TextField.hpp"
 #include "ui/components/inputs/TimePicker.hpp"
+#include "ui/components/media/FilePreview.hpp"
 #include "ui/components/media/ImageView.hpp"
 #include "ui/components/media/SoundView.hpp"
 #include "ui/components/media/VideoView.hpp"
@@ -139,6 +140,7 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<ImageView>("imageView");
     registry.add<SoundView>("soundView");
     registry.add<VideoView>("videoView");
+    registry.add<FilePreview>("filePreview");
     registry.add<NativeView>("nativeView");
     registry.add<Avatar>("avatar");
     registry.add<List>("list");

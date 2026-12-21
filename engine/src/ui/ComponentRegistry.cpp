@@ -15,7 +15,7 @@
 
 namespace haylen::ui {
 
-ComponentRegistry::ComponentRegistry(core::TypeRegistry& typeRegistry) : types(typeRegistry), common(std::make_shared<KindDescriptor>("component", nullptr)) {
+ComponentRegistry::ComponentRegistry(core::TypeRegistry& typeRegistry, const assets::Manager& assets) : types(typeRegistry), common(std::make_shared<KindDescriptor>("component", nullptr)), filePreviews(assets) {
     KindBuilder<Component> builder(*common, types);
     Component::describe(builder);
     common->type = &types.add(builder.take());

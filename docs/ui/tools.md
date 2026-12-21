@@ -1,6 +1,6 @@
 # 🧰 Tools
 
-This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, the timeline, which lays clips and keys along tracks of time under a playhead, the chart, which plots series of numbers that the person reads, zooms and pans, the command palette, which finds a command by a few of its letters and runs it from the keyboard, the inspector, which edits the properties of an object in the editor of each type with undo and redo, and the media views, which show an image to look at closely, play a sound along its waveform or play a video with its controls. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
+This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, the timeline, which lays clips and keys along tracks of time under a playhead, the chart, which plots series of numbers that the person reads, zooms and pans, the command palette, which finds a command by a few of its letters and runs it from the keyboard, the inspector, which edits the properties of an object in the editor of each type with undo and redo, and the media views, which show an image to look at closely, play a sound along its waveform or play a video with its controls, and the file preview, which picks the view of a file by its asset type. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
 
 ## Data grids
 
@@ -306,6 +306,17 @@ A [`videoView`](../lua-api/ui.md#uivideoviewproperties) shows a video file of th
 local ui = require('haylen.ui')
 
 ui.mount(ui.videoView{video = 'videos/intro.mp4', fit = 'cover', loop = true, playing = true, muted = true, controls = false, aspectRatio = 16 / 9})
+```
+
+### File previews
+
+A [`filePreview`](../lua-api/ui.md#uifilepreviewproperties) shows any file of the package with the view of its asset type, so a file browser needs one node for every file the person taps: pictures go to the image view, sounds to the sound view and videos to the video view. A file of a type without a view shows its name and a sentence that says it has no preview. A plugin that brings an asset type of its own, such as 3D models, adds its view with [`ui.addFilePreview`](../lua-api/ui.md#uiaddfilepreviewdefinition) in Lua or through the `ui::FilePreviews` of `ComponentRegistry::getFilePreviews` in C++, and the newest view of a type wins, so an app may also take the place of a view of the engine.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.filePreview{id = 'preview', file = 'audio/rain.ogg', width = 360, height = 240})
+gui:set('preview', {file = 'videos/intro.mp4'})
 ```
 
 ## Kinds of your own

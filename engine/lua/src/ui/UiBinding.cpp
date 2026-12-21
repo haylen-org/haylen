@@ -60,6 +60,7 @@
 #include "toolkit/StackScope.hpp"
 #include "ui/CollectionBinding.hpp"
 #include "ui/ComponentKindBinding.hpp"
+#include "ui/FilePreviewBinding.hpp"
 #include "ui/InspectorBinding.hpp"
 #include "ui/LanguageProviderBinding.hpp"
 #include "ui/NavigationBinding.hpp"
@@ -1516,6 +1517,7 @@ int UiBinding::open(lua_State* L) {
         {"addTheme", &lua::Binding::native<&addTheme>},
         {"addLanguageProvider", &lua::Binding::native<&LanguageProviderBinding::add>},
         {"addPropertyEditor", &lua::Binding::native<&PropertyEditorBinding::add>},
+        {"addFilePreview", &lua::Binding::native<&FilePreviewBinding::add>},
         {"addComponent", &lua::Binding::native<&ComponentKindBinding::add>},
         {"themeColor", &lua::Binding::native<&themeColor>},
         {"themeMetric", &lua::Binding::native<&themeMetric>},

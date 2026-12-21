@@ -1506,7 +1506,7 @@ ui.mount(ui.row{gap = 24,
 
 ## Component catalog
 
-The engine ships 76 component kinds, and `ui.kinds()` lists them. This table groups them by purpose, and each group links to its section of the reference.
+The engine ships 79 component kinds, and `ui.kinds()` lists them. This table groups them by purpose, and each group links to its section of the reference.
 
 | Purpose | Kinds |
 | --- | --- |
@@ -1519,7 +1519,7 @@ The engine ships 76 component kinds, and `ui.kinds()` lists them. This table gro
 | [Native views](../lua-api/ui.md#native-views) | `nativeView` (a view of a plugin, such as a map or a web page, that the platform places where the node lies, as the [native views guide](native-views.md) explains) |
 | [Lists and grids](../lua-api/ui.md#lists-and-grids) | `list` (with draggable rows), `tree`, `table`, `slotGrid`, `collection` (any number of items of several types, as [long lists](#long-lists) explains), `dataGrid` and `treeTable` (rows of values under a header of columns, as [data grids and tree tables](#data-grids-and-tree-tables) explains) |
 | [Tools](../lua-api/ui.md#tools) | `timeline` (clips and keys along tracks of time under a playhead, as the [tools guide](tools.md#timelines) explains), `inspector` (the properties of an object in the editors of their types, with undo and redo, as the [tools guide](tools.md#inspectors) explains), `commandPalette` (a field that finds commands by a few of their letters and runs them, as the [tools guide](tools.md#command-palettes) explains) |
-| [Media](../lua-api/ui.md#media) | `imageView` (an image to look at closely, with zoom, the pixel under the pointer and its channels) `soundView` (a sound file with its waveform that plays and seeks) and `videoView` (a video file with its sound and a bar of controls), as the [tools guide](tools.md#media-views) explains |
+| [Media](../lua-api/ui.md#media) | `imageView` (an image to look at closely, with zoom, the pixel under the pointer and its channels) `soundView` (a sound file with its waveform that plays and seeks) `videoView` (a video file with its sound and a bar of controls) and `filePreview` (any file of the package with the view of its asset type), as the [tools guide](tools.md#media-views) explains |
 | [Settings](../lua-api/ui.md#settings) | `settingsForm`, `settingsRow`, `settingsActions` |
 | [Overlays](../lua-api/ui.md#overlays) | `dialog`, `window`, `contextMenu` |
 | [Touch controls](../lua-api/ui.md#touch-controls) | `touchStick`, `touchButton` |

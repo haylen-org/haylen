@@ -103,7 +103,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     engine.getTypes().add<ui::BoxStyle>();
     engine.getTypes().add<ui::TextStyle>();
     engine.getTypes().add<ui::Effects>();
-    components = std::make_unique<ui::ComponentRegistry>(engine.getTypes());
+    components = std::make_unique<ui::ComponentRegistry>(engine.getTypes(), engine.getAssets());
     ui::BuiltInComponents::registerAll(*components);
     owner = &engine;
 

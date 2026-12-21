@@ -157,8 +157,12 @@ std::string Manager::findTypeForExtension(std::string_view extension) const {
     return {};
 }
 
+std::string Manager::findTypeForPath(std::string_view path) const {
+    return findTypeForExtension(io::Path::lowercaseExtension(path));
+}
+
 std::string Manager::getTypeForPath(std::string_view path) const {
-    std::string type = findTypeForExtension(io::Path::lowercaseExtension(path));
+    std::string type = findTypeForPath(path);
     if (!type.empty()) {
         return type;
     }

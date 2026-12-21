@@ -24,8 +24,10 @@
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionSource.hpp"
+#include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "haylen/ui/tools/FilePreviews.hpp"
 #include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaComponentFixture.hpp"
@@ -490,6 +492,22 @@ TEST_F(ComponentTest, TellsLuaWhyAVideoViewDoesNotPlay) {
 
     ASSERT_TRUE(getLuaFixture().frameUntil([this] { return getLuaFixture().lua("return tostring(failed ~= nil)") == "true"; }));
     EXPECT_EQ(getLuaFixture().lua("return tostring(failed.unsupported) .. ' ' .. failed.message"), "true This platform has no decoder of video files.");
+}
+
+// A view that a script adds shows the files of its asset type in file previews until it disconnects, after which the view of the engine shows them again.
+TEST_F(ComponentTest, AddsTheViewOfAFilePreviewFromLua) {
+    const haylen::ui::FilePreviews& previews = getUi().getComponents().getFilePreviews();
+    getLuaFixture().runLua("ui = require('haylen.ui') shown = ui.addFilePreview{type = 'sound', kind = 'label', property = 'text'}");
+    ASSERT_NE(previews.find("sound"), nullptr);
+    EXPECT_EQ(previews.find("sound")->kind, "label");
+
+    getLuaFixture().runLua("gui = ui.mount(ui.column{ui.filePreview{id = 'preview', file = 'audio/tone.wav', noPreviewText = 'Nothing'}}, {placement = 'screen'})");
+    frames(2);
+    EXPECT_EQ(getLuaFixture().lua("local preview = gui:get('preview') return preview.file .. ' ' .. preview.noPreviewText"), "audio/tone.wav Nothing");
+
+    getLuaFixture().runLua("shown:disconnect()");
+    EXPECT_EQ(previews.find("sound")->kind, "soundView");
+    EXPECT_NE(getLuaFixture().lua("ui.addFilePreview{type = 'sound', kind = 'label'}").find("A view of file previews needs the asset type of its files, the kind of its node and the property of the kind that takes the file."), std::string::npos);
 }
 
 // A property editor of a script shows the value of its property in its cell, reads the changes of its cell back, refuses a change with a sentence and leaves when it disconnects.
