@@ -54,14 +54,19 @@ void Preferences::save() {
     unsaved->store(false);
 }
 
-// The writes run in order, so the flag tells whether the latest one failed.
+// The writes run in order, so the flag tells whether the latest one failed, and a write under way leaves the values saved.
 core::TaskHandle Preferences::saveAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner) {
     dirty = false;
     // clang-format off
     return userStorage.queue([&storage = userStorage, file = path, saved = values, failed = unsaved] {
-        failed->store(true);
-        storage.writeText(file, saved.dump(2));
-        storage.flush();
+        try {
+            storage.writeText(file, saved.dump(2));
+            storage.flush();
+        } catch (...) {
+            failed->store(true);
+            throw;
+        }
+
         failed->store(false);
         return std::monostate{};
     }, std::move(done), UserStorage::Durability::Atomic, std::move(owner));
