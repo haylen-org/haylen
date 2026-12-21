@@ -1097,9 +1097,10 @@ void ActionMap::updateAction(State& state, const Input& input, const VirtualInpu
     }
     }
 
-    // Blocked input and a disabled context read as idle, and an action that is down meanwhile, or whose controls changed hands, stays held, reading as up, until its bindings let go.
+    // Blocked input and a disabled context read as idle, and an action that is down meanwhile, or whose controls changed hands, stays held, reading as up, until its bindings let go. An action that settles while its bindings are up has nothing to wait for, so its next press reads.
     const bool active = state.enabled && !state.played && std::fabs(state.value) >= pressThreshold;
-    state.held = active && (blocked || state.held || std::exchange(state.settling, false));
+    const bool settling = std::exchange(state.settling, false);
+    state.held = active && (blocked || state.held || settling);
     if (blocked || state.held || !state.enabled) {
         state.value = 0.0F;
         state.vector = {};
