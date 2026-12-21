@@ -28,10 +28,10 @@ namespace haylen::graphics2d {
 TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
     assets::Manager& assets = fixture.engine().getAssets();
-    const auto data = std::static_pointer_cast<tiled::Map2D>(assets.load("tiled", "maps/island.tmj"));
-    EXPECT_EQ(data->tilesets[0].tileset->texture, assets.texture("maps/images/terrain.png"));
+    const auto data = assets.load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj");
+    EXPECT_EQ(data->tilesets[0].tileset->texture, assets.load<graphics::Texture>("texture", "maps/images/terrain.png"));
     EXPECT_TRUE(test::TiledHelper::layer(*data, "sky").texture.isValid());
-    EXPECT_NE(test::TiledHelper::layer(*data, "sky").texture, assets.texture("maps/backgrounds/sky.png")) << "Keyed images stay private.";
+    EXPECT_NE(test::TiledHelper::layer(*data, "sky").texture, assets.load<graphics::Texture>("texture", "maps/backgrounds/sky.png")) << "Keyed images stay private.";
 
     const auto map = std::make_shared<tiled::Map2D>(*data);
     TileMapRenderer2D drawing(map, fixture.engine().getDefaultFont());
@@ -74,12 +74,12 @@ TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     EXPECT_THROW(drawing.drawLayer(fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer(), "missing", {}), std::invalid_argument);
-    EXPECT_THROW((void)assets.load("tiled", "maps/island.tmj", {{"scale", 2}}), std::invalid_argument);
+    EXPECT_THROW((void)assets.load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj", {{"scale", 2}}), std::invalid_argument);
 }
 
 TEST(TileMapRenderer2DTest, DrawsTheSameMapAgainWithoutAllocating) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    TileMapRenderer2D drawing(std::static_pointer_cast<const tiled::Map2D>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
     const TileMapRenderer2D::View view{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
@@ -106,7 +106,7 @@ TEST(TileMapRenderer2DTest, BakesTheRegionsOfChangedCellsAgain) {
     std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
     files["content/maps/island.tmj"] = document.dump();
     test::EngineFixture fixture(files);
-    const auto map = std::make_shared<tiled::Map2D>(*std::static_pointer_cast<tiled::Map2D>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")));
+    const auto map = std::make_shared<tiled::Map2D>(*fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"));
     TileMapRenderer2D drawing(map);
     // clang-format off
     const auto sprites = [&](const TileMapRenderer2D::View& view, bool ysort) {
@@ -138,7 +138,7 @@ TEST(TileMapRenderer2DTest, BakesTheRegionsOfChangedCellsAgain) {
 
 TEST(TileMapRenderer2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    const auto map = std::make_shared<tiled::Map2D>(*std::static_pointer_cast<tiled::Map2D>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")));
+    const auto map = std::make_shared<tiled::Map2D>(*fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"));
     TileMapRenderer2D drawing(map, fixture.engine().getDefaultFont());
     // clang-format off
     const auto sprites = [&] {
@@ -169,7 +169,7 @@ TEST(TileMapRenderer2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
 
 TEST(TileMapRenderer2DTest, PlacesMapsAtAWorldOffset) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    TileMapRenderer2D drawing(std::static_pointer_cast<const tiled::Map2D>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
     // clang-format off
     const auto render = [&](const TileMapRenderer2D::View& view, math::Vec2 offset) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
@@ -192,7 +192,7 @@ TEST(TileMapRenderer2DTest, PlacesMapsAtAWorldOffset) {
 
 TEST(TileMapRenderer2DTest, SortsRowsAndObjectsByTheYTheyStandOn) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    TileMapRenderer2D drawing(std::static_pointer_cast<const tiled::Map2D>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
     const graphics::Texture unit = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
 
     // clang-format off
@@ -231,7 +231,7 @@ TEST(TileMapRenderer2DTest, DrawsObliqueMapsWithLayerBlendModes) {
     std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
     files["content/maps/island.tmj"] = test::TiledMaps::obliqueMap().dump();
     test::EngineFixture fixture(files);
-    TileMapRenderer2D drawing(std::static_pointer_cast<const tiled::Map2D>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
@@ -256,7 +256,7 @@ TEST(TileMapRenderer2DTest, DrawsALayerThatMixesWithWhatLiesBelowAsAGroup) {
 
     files["content/maps/island.tmj"] = oblique.dump();
     test::EngineFixture fixture(files);
-    TileMapRenderer2D drawing(std::static_pointer_cast<const tiled::Map2D>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
@@ -281,7 +281,7 @@ TEST(TileMapRenderer2DTest, DrawsALayerThatMixesWithWhatLiesBelowAsAGroup) {
 
 TEST(TileMapRenderer2DTest, RejectsDrawingWhatItCannotPlace) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    const auto data = std::static_pointer_cast<tiled::Map2D>(fixture.engine().getAssets().load("tiled", "maps/island.tmj"));
+    const auto data = fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj");
 
     TileMapRenderer2D textless(data);
     std::string error;

@@ -20,7 +20,7 @@ namespace haylen::physics2d {
 
 TEST(TileCollision2DTest, BuildsCollisionBodies) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    const auto data = std::static_pointer_cast<tiled::Map2D>(fixture.engine().getAssets().load("tiled", "maps/island.tmj"));
+    const auto data = fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj");
     World world({.gravity = {}});
     const TileCollision2D collision(world, data);
 
