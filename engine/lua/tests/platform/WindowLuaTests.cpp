@@ -210,6 +210,17 @@ TEST(WindowLuaTest, LetsExternalDisplaysConnectAsHaylenJsonAsks) {
     EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"window": {"externalDisplays": "yes"}})")), std::invalid_argument);
 }
 
+// The GPU device makes the swapchains of the range that haylen.json asks for, which a script reads, and a window of standard range gives no reason where the device could make extended range.
+TEST(WindowLuaTest, ShowsTheDynamicRangeThatHaylenJsonAsksFor) {
+    test::LuaFixture extended({{"haylen.json", R"({"window": {"dynamicRange": "extended"}})"}});
+    extended.runLua("window = require('haylen.window')");
+    EXPECT_EQ(extended.lua("local range, missing = window.dynamicRange() return range .. ' ' .. tostring(missing)"), "extended nil");
+
+    test::LuaFixture standard;
+    standard.runLua("window = require('haylen.window')");
+    EXPECT_EQ(standard.lua("local range, missing = window.dynamicRange() return range .. ' ' .. tostring(missing)"), "standard nil");
+}
+
 // The system gestures start as haylen.json asks, a script changes them later, and a restarted app starts again with the value of haylen.json.
 TEST(WindowLuaTest, AppliesTheSystemGesturesTheAppAsksFor) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"systemGestures": "autoHideIndicator"}})"}});

@@ -797,7 +797,7 @@ class Device {
         std::string missing{};
     };
 
-    // The range of the swapchains of the device: whether they hold the extended range that the window asked for when the device was made, so every swapchain pipeline draws into `Rgba16Float`, and the sentence that says why the device makes no swapchain of extended range on this system, empty where it makes one.
+    // The range of the swapchains of the device: whether they hold the extended range that `DeviceOptions::extendedRange` asked for when the device was made, so every swapchain pipeline draws into `Rgba16Float`, and the sentence that says why the device makes no swapchain of extended range on this system, empty where it makes one.
     struct DynamicRange {
         bool extended = false;
         std::string missing{};

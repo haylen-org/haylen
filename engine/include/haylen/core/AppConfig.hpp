@@ -83,6 +83,9 @@ struct AppConfig {
         // Whether the app updates and draws in every frame or only in the frames that something changed in, as `core::Engine::setRedraw` describes.
         platform::Window::Redraw redraw = platform::Window::Redraw::Always;
 
+        // The range of light that the GPU device of the window shows, which the player hands the device as it starts it.
+        platform::Window::DynamicRange dynamicRange = platform::Window::DynamicRange::Standard;
+
         // Whether the app shows outputs on the external displays of an iPhone or an iPad of iOS 27 and later, whose scene UIKit connects only for an app that registers the scene accessory of external displays, while such a display mirrors the app without it. Every other platform connects external displays on its own.
         bool externalDisplays = false;
 

@@ -201,6 +201,9 @@ class NullDevice final : public Device {
 
     [[nodiscard]] CaptureSupport getCaptureSupport() const override;
     [[nodiscard]] DynamicRange getDynamicRange() const override;
+
+    // Takes the range of `DeviceOptions::extendedRange` that the factory of the device read, which any null device makes.
+    void setExtendedRange(bool value) noexcept;
     void beginCapture(const std::filesystem::path& path) override;
     [[nodiscard]] std::filesystem::path endCapture() override;
 

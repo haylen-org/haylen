@@ -214,6 +214,14 @@ TEST_F(AppConfigTest, ReadsWhetherTheAppWantsTheGpuOfLowPower) {
     EXPECT_EQ(config.toJson().at("window").at("lowPowerGpu"), true);
 }
 
+// An app asks for a window of extended range, and its window shows standard range otherwise.
+TEST_F(AppConfigTest, ReadsTheDynamicRangeOfTheWindow) {
+    EXPECT_EQ(AppConfig::fromJson(Json::object()).window.dynamicRange, platform::Window::DynamicRange::Standard);
+    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"window": {"dynamicRange": "extended"}})"));
+    EXPECT_EQ(config.window.dynamicRange, platform::Window::DynamicRange::Extended);
+    EXPECT_EQ(config.toJson().at("window").at("dynamicRange"), "extended");
+}
+
 // The window tries the graphics APIs of the list first, each named once, and an empty list leaves the order of the platform.
 TEST_F(AppConfigTest, ReadsTheGraphicsApisTheWindowTriesFirst) {
     EXPECT_TRUE(AppConfig::fromJson(Json::object()).window.graphicsApis.empty());

@@ -59,6 +59,7 @@ class WindowBinding final {
     static int systemGestures(lua_State* L);
     static int setSystemGestures(lua_State* L);
     static int redraw(lua_State* L);
+    static int dynamicRange(lua_State* L);
     static int setRedraw(lua_State* L);
     static int requestRedraw(lua_State* L);
     static int fold(lua_State* L);

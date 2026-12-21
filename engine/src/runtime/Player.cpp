@@ -209,7 +209,8 @@ bool Player::openGpuDevice() {
 #else
     constexpr bool validation = true;
 #endif
-    const gpu::DeviceOptions options{.validation = validation, .lowPower = getOpeningConfig().window.lowPowerGpu};
+    const core::AppConfig::Window& opening = getOpeningConfig().window;
+    const gpu::DeviceOptions options{.validation = validation, .lowPower = opening.lowPowerGpu, .extendedRange = opening.dynamicRange == Window::DynamicRange::Extended};
     runtime.openedDevice = runtime.graphics->open(runtime.window, options);
     return runtime.openedDevice != nullptr;
 }

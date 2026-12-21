@@ -503,7 +503,7 @@ void AppConfig::requirePluginManifests(const io::Package& package, const AppConf
 }
 
 void AppConfig::readWindow(const JsonReader& section, AppConfig& config) {
-    section.requireObject({"title", "width", "height", "fullscreen", "maxPixelDensity", "resizable", "vsync", "frameRate", "sampleCount", "decorated", "transparent", "alwaysOnTop", "showInTaskbar", "focusable", "mousePassthrough", "keepScreenOn", "position", "statusBar", "statusBarColor", "systemGestures", "redraw", "externalDisplays", "graphicsApis", "lowPowerGpu"});
+    section.requireObject({"title", "width", "height", "fullscreen", "maxPixelDensity", "resizable", "vsync", "frameRate", "sampleCount", "decorated", "transparent", "alwaysOnTop", "showInTaskbar", "focusable", "mousePassthrough", "keepScreenOn", "position", "statusBar", "statusBarColor", "systemGestures", "redraw", "dynamicRange", "externalDisplays", "graphicsApis", "lowPowerGpu"});
     section.readInto("title", config.window.title);
     readPositive(section, "width", config.window.width);
     readPositive(section, "height", config.window.height);
@@ -522,6 +522,7 @@ void AppConfig::readWindow(const JsonReader& section, AppConfig& config) {
     section.readInto("statusBar", config.window.statusBar);
     section.readInto("systemGestures", config.window.systemGestures);
     section.readInto("redraw", config.window.redraw);
+    section.readInto("dynamicRange", config.window.dynamicRange);
     section.readInto("externalDisplays", config.window.externalDisplays);
     section.readInto("lowPowerGpu", config.window.lowPowerGpu);
 
@@ -800,6 +801,7 @@ Json AppConfig::toJson() const {
     windowJson["statusBar"] = core::EnumNames<platform::Window::StatusBar>::name(window.statusBar);
     windowJson["systemGestures"] = core::EnumNames<platform::Window::SystemGestures>::name(window.systemGestures);
     windowJson["redraw"] = core::EnumNames<platform::Window::Redraw>::name(window.redraw);
+    windowJson["dynamicRange"] = core::EnumNames<platform::Window::DynamicRange>::name(window.dynamicRange);
 
     if (window.statusBarColor) {
         windowJson["statusBarColor"] = window.statusBarColor->toHex();

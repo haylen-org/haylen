@@ -253,7 +253,7 @@ class Device : public NativeWindow {
     }
 
     void provide(RuntimePlugin& runtime);
-    [[nodiscard]] std::unique_ptr<gpu::Device> createGpuDevice(const std::optional<gpu::Surface>& surface);
+    [[nodiscard]] std::unique_ptr<gpu::Device> createGpuDevice(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions& options);
     [[nodiscard]] std::string openOutput(std::uint32_t number, std::string_view display, const Output::Options& options);
     void closeOutput(std::uint32_t number);
     void answerEveryScreen(const std::function<void(SystemAnswer answer)>& callback);

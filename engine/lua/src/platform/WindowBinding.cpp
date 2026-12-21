@@ -12,6 +12,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -378,6 +379,19 @@ int WindowBinding::redraw(lua_State* L) {
     return 1;
 }
 
+// Returns the range of light that the window shows with `dynamicRange()`, and for a window of standard range the sentence that says why the GPU device makes no extended range here, or nil where it makes one.
+int WindowBinding::dynamicRange(lua_State* L) {
+    const haylen::gpu::Device::DynamicRange range = lua::Runtime::getEngine(L).getGraphics().getGpu().getDynamicRange();
+    lua::Stack::push(L, range.extended ? haylen::platform::Window::DynamicRange::Extended : haylen::platform::Window::DynamicRange::Standard);
+    if (range.extended || range.missing.empty()) {
+        lua_pushnil(L);
+    } else {
+        lua::Stack::push(L, range.missing);
+    }
+
+    return 2;
+}
+
 int WindowBinding::setRedraw(lua_State* L) {
     lua::Runtime::getEngine(L).setRedraw(lua::Stack::read<haylen::platform::Window::Redraw>(L, 1));
     return 0;
@@ -556,7 +570,7 @@ int WindowBinding::startDrag(lua_State* L) {
 
 int WindowBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"attached", &attached}, {"framebufferSize", &framebufferSize}, {"dpiScale", &dpiScale}, {"fullscreen", &fullscreen}, {"setFullscreenAsync", &lua::Binding::native<&setFullscreen>}, {"resizable", &resizable}, {"setResizable", &lua::Binding::native<&setResizable>}, {"setTitle", &lua::Binding::native<&setTitle>}, {"setCursor", &lua::Binding::native<&setCursor>}, {"mouseMode", &mouseMode}, {"setMouseModeAsync", &lua::Binding::native<&setMouseMode>}, {"setKeyboardVisible", &lua::Binding::native<&setKeyboardVisible>}, {"orientation", &orientation}, {"lockOrientationAsync", &lua::Binding::native<&lockOrientation>}, {"statusBar", &statusBar}, {"setStatusBar", &lua::Binding::native<&setStatusBar>}, {"statusBarColor", &lua::Binding::native<&statusBarColor>}, {"setStatusBarColor", &lua::Binding::native<&setStatusBarColor>}, {"systemGestures", &systemGestures}, {"setSystemGestures", &lua::Binding::native<&setSystemGestures>}, {"redraw", &redraw}, {"setRedraw", &lua::Binding::native<&setRedraw>}, {"requestRedraw", &lua::Binding::native<&requestRedraw>}, {"fold", &lua::Binding::native<&fold>}, {"posture", &lua::Binding::native<&posture>}, {"segments", &lua::Binding::native<&segments>}, {"foldSimulation", &lua::Binding::native<&foldSimulation>}, {"setFoldSimulation", &lua::Binding::native<&setFoldSimulation>}, {"hasPointerDevice", &hasPointerDevice}, {"hasKeyRepeats", &hasKeyRepeats}, {"backLeavesApp", &backLeavesApp}, {"setBackLeavesApp", &lua::Binding::native<&setBackLeavesApp>}, {"keepScreenOn", &keepScreenOn}, {"setKeepScreenOnAsync", &lua::Binding::native<&setKeepScreenOn>}, {"frameRate", &frameRate}, {"setFrameRate", &lua::Binding::native<&setFrameRate>}, {"maxPixelDensity", &maxPixelDensity}, {"setMaxPixelDensity", &lua::Binding::native<&setMaxPixelDensity>}, {"canBeTransparent", &canBeTransparent}, {"transparent", &transparent}, {"setTransparent", &lua::Binding::native<&setTransparent>}, {"decorated", &decorated}, {"setDecorated", &lua::Binding::native<&setDecorated>}, {"alwaysOnTop", &alwaysOnTop}, {"setAlwaysOnTop", &lua::Binding::native<&setAlwaysOnTop>}, {"showInTaskbar", &showInTaskbar}, {"setShowInTaskbar", &lua::Binding::native<&setShowInTaskbar>}, {"focusable", &focusable}, {"setFocusable", &lua::Binding::native<&setFocusable>}, {"frame", &lua::Binding::native<&frame>}, {"setFrame", &lua::Binding::native<&setFrame>}, {"place", &lua::Binding::native<&place>}, {"mousePassthrough", &mousePassthrough}, {"setMousePassthrough", &lua::Binding::native<&setMousePassthrough>}, {"startDrag", &lua::Binding::native<&startDrag>}, {nullptr, nullptr},
+        {"attached", &attached}, {"framebufferSize", &framebufferSize}, {"dpiScale", &dpiScale}, {"fullscreen", &fullscreen}, {"setFullscreenAsync", &lua::Binding::native<&setFullscreen>}, {"resizable", &resizable}, {"setResizable", &lua::Binding::native<&setResizable>}, {"setTitle", &lua::Binding::native<&setTitle>}, {"setCursor", &lua::Binding::native<&setCursor>}, {"mouseMode", &mouseMode}, {"setMouseModeAsync", &lua::Binding::native<&setMouseMode>}, {"setKeyboardVisible", &lua::Binding::native<&setKeyboardVisible>}, {"orientation", &orientation}, {"lockOrientationAsync", &lua::Binding::native<&lockOrientation>}, {"statusBar", &statusBar}, {"setStatusBar", &lua::Binding::native<&setStatusBar>}, {"statusBarColor", &lua::Binding::native<&statusBarColor>}, {"setStatusBarColor", &lua::Binding::native<&setStatusBarColor>}, {"systemGestures", &systemGestures}, {"setSystemGestures", &lua::Binding::native<&setSystemGestures>}, {"redraw", &redraw}, {"dynamicRange", &lua::Binding::native<&dynamicRange>}, {"setRedraw", &lua::Binding::native<&setRedraw>}, {"requestRedraw", &lua::Binding::native<&requestRedraw>}, {"fold", &lua::Binding::native<&fold>}, {"posture", &lua::Binding::native<&posture>}, {"segments", &lua::Binding::native<&segments>}, {"foldSimulation", &lua::Binding::native<&foldSimulation>}, {"setFoldSimulation", &lua::Binding::native<&setFoldSimulation>}, {"hasPointerDevice", &hasPointerDevice}, {"hasKeyRepeats", &hasKeyRepeats}, {"backLeavesApp", &backLeavesApp}, {"setBackLeavesApp", &lua::Binding::native<&setBackLeavesApp>}, {"keepScreenOn", &keepScreenOn}, {"setKeepScreenOnAsync", &lua::Binding::native<&setKeepScreenOn>}, {"frameRate", &frameRate}, {"setFrameRate", &lua::Binding::native<&setFrameRate>}, {"maxPixelDensity", &maxPixelDensity}, {"setMaxPixelDensity", &lua::Binding::native<&setMaxPixelDensity>}, {"canBeTransparent", &canBeTransparent}, {"transparent", &transparent}, {"setTransparent", &lua::Binding::native<&setTransparent>}, {"decorated", &decorated}, {"setDecorated", &lua::Binding::native<&setDecorated>}, {"alwaysOnTop", &alwaysOnTop}, {"setAlwaysOnTop", &lua::Binding::native<&setAlwaysOnTop>}, {"showInTaskbar", &showInTaskbar}, {"setShowInTaskbar", &lua::Binding::native<&setShowInTaskbar>}, {"focusable", &focusable}, {"setFocusable", &lua::Binding::native<&setFocusable>}, {"frame", &lua::Binding::native<&frame>}, {"setFrame", &lua::Binding::native<&setFrame>}, {"place", &lua::Binding::native<&place>}, {"mousePassthrough", &mousePassthrough}, {"setMousePassthrough", &lua::Binding::native<&setMousePassthrough>}, {"startDrag", &lua::Binding::native<&startDrag>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

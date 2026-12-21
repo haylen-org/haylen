@@ -663,12 +663,11 @@ TEST_F(NullDeviceTest, BalancesDebugGroupsWithinTheirPasses) {
     EXPECT_NO_THROW(device.commit());
 }
 
-// The swapchain holds the extended range that its window asks for, which the null device shows nowhere and so always makes.
-TEST_F(NullDeviceTest, TakesTheRangeThatTheWindowAsksFor) {
+// The swapchains hold the extended range that the options of the device ask for, which the null device shows nowhere and so always makes.
+TEST_F(NullDeviceTest, TakesTheRangeThatItsOptionsAskFor) {
     NullDevice device;
     EXPECT_FALSE(device.getDynamicRange().extended);
-    device.detachSurface();
-    device.attachSurface({.size = {.width = 8, .height = 8, .windowWidth = 8, .windowHeight = 8}, .extendedRange = true});
+    device.setExtendedRange(true);
     EXPECT_TRUE(device.getDynamicRange().extended);
     EXPECT_TRUE(device.getDynamicRange().missing.empty());
 }

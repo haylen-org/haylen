@@ -307,14 +307,14 @@ A transparent window composites the alpha of its pixels as premultiplied where t
 
 ### Extended range
 
-A window that sets `extendedRange` in its `gpu::Surface` asks for a swapchain of extended range, so a display of high dynamic range shows light brighter than the white of standard content, such as the sun or a glowing sign. Its pixels are half floats of `Rgba16Float` that hold the colors of sRGB with the curve of sRGB continued past 1, and 1 is the white of standard content. So a renderer that draws standard content draws the same values as on a swapchain of standard range, and only values above 1 reach the brighter light of the display. The device settles the range when it is made from the window, since every swapchain pipeline takes the color format of the swapchain, and the surfaces that `addSurface` makes take the range of the window. The method `getDynamicRange()` returns `{extended, missing}`: whether the swapchains hold the extended range, and the sentence that says why the device makes no swapchain of extended range on this system, empty where it makes one.
+A device made with `extendedRange` in its `gpu::DeviceOptions` makes swapchains of extended range, so a display of high dynamic range shows light brighter than the white of standard content, such as the sun or a glowing sign. The player sets it for an app whose `window.dynamicRange` of `haylen.json` is `"extended"`. Its pixels are half floats of `Rgba16Float` that hold the colors of sRGB with the curve of sRGB continued past 1, and 1 is the white of standard content. So a renderer that draws standard content draws the same values as on a swapchain of standard range, and only values above 1 reach the brighter light of the display. The device settles the range when it is made, since every swapchain pipeline takes the color format of the swapchain, and every surface that it draws into, the window and the surfaces that `addSurface` makes, takes that range. The method `getDynamicRange()` returns `{extended, missing}`: whether the swapchains hold the extended range, and the sentence that says why the device makes no swapchain of extended range on this system, empty where it makes one.
 
 | Device | Extended range |
 | --- | --- |
 | Metal | Yes. The `CAMetalLayer` takes `MTLPixelFormatRGBA16Float`, the color space `kCGColorSpaceExtendedSRGB` and `wantsExtendedDynamicRangeContent`, so the system shows the light above 1 on every display that has the headroom for it. |
 | Direct3D 12, Direct3D 11, Vulkan and WebGPU | No. The device makes no swapchain of extended range, so its windows show standard range and `missing` says so. |
 | OpenGL, OpenGL ES and WebGL2 | No. These APIs offer no swapchain of extended range that every driver takes. |
-| Null | Yes. The null device takes the range that the window asks for, since it shows nothing. |
+| Null | Yes. The null device takes the range that its options ask for, since it shows nothing. |
 
 ## Lost devices
 

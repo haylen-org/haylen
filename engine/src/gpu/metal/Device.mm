@@ -643,8 +643,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surfac
         throw std::runtime_error(std::format("The GPU \"{}\" cannot draw the window with {} samples.", metal.name.UTF8String, samples));
     }
 
-    const bool extendedRange = surface && surface->extendedRange;
-    std::unique_ptr<Device> device(new Device(std::make_unique<Native>(metal, samples, extendedRange, options.validation)));
+    std::unique_ptr<Device> device(new Device(std::make_unique<Native>(metal, samples, options.extendedRange, options.validation)));
     if (surface) {
         device->attachSurface(*surface);
     }

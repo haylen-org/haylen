@@ -76,6 +76,12 @@ class Window {
         OnChange,
     };
 
+    // The range of light that the window shows: the standard range of every display, whose brightest color is the white of the display, or the extended range of a display of high dynamic range, which shows light brighter than that white where the GPU device makes a swapchain of extended range, as `gpu::Device::getDynamicRange` tells.
+    enum class DynamicRange : std::uint8_t {
+        Standard,
+        Extended,
+    };
+
     // Where and how the window goes fullscreen, as `enterFullscreen` describes. A mode with a refresh rate of 0 runs at the highest rate of its size.
     struct Fullscreen {
         std::string display;
@@ -217,6 +223,10 @@ template <> struct EnumNames<haylen::platform::Window::SystemGestures> : EnumTab
 
 template <> struct EnumNames<haylen::platform::Window::Redraw> : EnumTable<haylen::platform::Window::Redraw> {
     static constexpr std::array<Entry, 2> kNames{{{"always", Value::Always}, {"onChange", Value::OnChange}}};
+};
+
+template <> struct EnumNames<haylen::platform::Window::DynamicRange> : EnumTable<haylen::platform::Window::DynamicRange> {
+    static constexpr std::array<Entry, 2> kNames{{{"standard", Value::Standard}, {"extended", Value::Extended}}};
 };
 
 template <> struct EnumNames<haylen::platform::Window::Cursor> : EnumTable<haylen::platform::Window::Cursor> {

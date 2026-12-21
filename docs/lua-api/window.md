@@ -1,6 +1,6 @@
 # 📖 `haylen.window`
 
-The module `haylen.window` controls the window that the app runs in, or the canvas on the web. It covers the size, the pixel density, fullscreen, the title, the mouse cursor, the on-screen keyboard, the orientation and the status bar of phones, the system gestures at the edges of the screen, the back button, keeping the screen on, the frame rate, when the app redraws and the fold of foldable devices. On desktops it also covers frameless, transparent, always-on-top and click-through windows and their frame. The module [`haylen.display`](display.md) lists the displays. The `window` section of `haylen.json` sets the window when the app starts, as the [Lua guide](../core/lua.md) lists. Drawing works in design units, so layout code usually reads [`haylen.viewport`](viewport.md) instead of the window size. The [desktop guide](../platform/desktop.md) explains how the desktop options fit together.
+The module `haylen.window` controls the window that the app runs in, or the canvas on the web. It covers the size, the pixel density, fullscreen, the title, the mouse cursor, the on-screen keyboard, the orientation and the status bar of phones, the system gestures at the edges of the screen, the back button, keeping the screen on, the frame rate, when the app redraws, the range of light it shows and the fold of foldable devices. On desktops it also covers frameless, transparent, always-on-top and click-through windows and their frame. The module [`haylen.display`](display.md) lists the displays. The `window` section of `haylen.json` sets the window when the app starts, as the [Lua guide](../core/lua.md) lists. Drawing works in design units, so layout code usually reads [`haylen.viewport`](viewport.md) instead of the window size. The [desktop guide](../platform/desktop.md) explains how the desktop options fit together.
 
 ```lua
 local window = require('haylen.window')
@@ -619,6 +619,21 @@ local function tick(deltaSeconds)
 end
 
 tick(1 / 60)
+```
+
+### Dynamic range
+
+#### window.dynamicRange()
+
+Returns the range of light that the window shows, `'standard'` or `'extended'`, and `nil` or the sentence that says why the GPU device shows no extended range on this system. The key `window.dynamicRange` of `haylen.json` asks for the extended range before the app starts, since the GPU device settles it when it is made. A window of extended range shows light brighter than white on a display of high dynamic range, and everything drawn in standard range looks the same as in a window of standard range. The [RHI guide](../graphics/rhi.md#extended-range) lists the GPU devices that make it.
+
+```lua
+local window = require('haylen.window')
+
+local range, missing = window.dynamicRange()
+if range == 'standard' and missing then
+    print('Standard range:', missing)
+end
 ```
 
 ### Folds and dual screens

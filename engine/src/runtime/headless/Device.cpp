@@ -167,18 +167,19 @@ bool Device::GpuDevices::prepare(const gpu::DeviceOptions&) {
     return true;
 }
 
-std::unique_ptr<gpu::Device> Device::GpuDevices::create(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions&) {
-    return device.createGpuDevice(surface);
+std::unique_ptr<gpu::Device> Device::GpuDevices::create(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions& options) {
+    return device.createGpuDevice(surface, options);
 }
 
 // The null device takes the surface of the window, while the window of a device that a test makes is detached, so that device draws offscreen.
-std::unique_ptr<gpu::Device> Device::createGpuDevice(const std::optional<gpu::Surface>& surface) {
+std::unique_ptr<gpu::Device> Device::createGpuDevice(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions& options) {
     if (gpuDeviceMaker) {
         gpu = nullptr;
         return gpuDeviceMaker();
     }
 
     auto device = std::make_unique<gpu::NullDevice>();
+    device->setExtendedRange(options.extendedRange);
     device->detachSurface();
     if (surface) {
         device->attachSurface(*surface);
