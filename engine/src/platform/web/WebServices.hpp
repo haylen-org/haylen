@@ -29,7 +29,7 @@
 
 namespace haylen::platform {
 
-// The services of the web runtime, which reach the page through the page side of `Module.haylenRuntime`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the mirror of the UI for screen readers, the controllers of the Gamepad API, the windows of the browser that show the outputs of the app on other screens and the video decoder of the browser. The page, the editor, the bridge, the streams, the outputs and the reports of the system are classes of their own. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
+// The services of the web runtime, which reach the page through the page side of `Module.haylenRuntime`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the mirror of the UI for screen readers, the controllers of the Gamepad API, the windows of the browser that show the outputs of the app on other screens and the video decoder of the browser. The page, the editor, the bridge, the streams, the outputs and the observer of each report of the system are classes of their own. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
 class WebServices final {
   public:
     // The services of the runtime on the page, whose window SDL opens, and of the Worker mode, whose window the `OffscreenCanvas` of the worker is.
@@ -45,7 +45,6 @@ class WebServices final {
     static constexpr std::string_view kBundleFolder = "/app";
 
     static void provide(RuntimePlugin& runtime, const std::shared_ptr<WebPage>& page, port::Provision window);
-    static void launchPlatform();
     static void endProcess();
     [[nodiscard]] static math::Insets getSafeAreaInsets();
     [[nodiscard]] static Orientation getOrientation();

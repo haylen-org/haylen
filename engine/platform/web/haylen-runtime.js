@@ -1096,6 +1096,7 @@ class HaylenPageLink {
         this.video = new HaylenPageVideoLink(this);
         this.accessibility = new HaylenAccessibilityLink(this);
         this.textFields = new HaylenTextFieldsLink(this);
+        this.device = new HaylenDeviceLink(this);
     }
 
     // The buffers of the values of a call, which move to the page, while the memory of the module stays.
@@ -1436,6 +1437,21 @@ class HaylenAccessibilityLink {
 
     announce(text, interrupt) {
         this.link.callPage("accessibility.announce", [text, interrupt]);
+    }
+}
+
+// The reports of the system that the page follows for the observers of the engine in the Worker mode. The engine starts to observe them before the runtime of the worker runs, so the page follows them from then on and the reports that it posts back wait in the worker until the runtime runs.
+class HaylenDeviceLink {
+    constructor(link) {
+        this.link = link;
+    }
+
+    follow(report) {
+        this.link.callPage("device.follow", [report]);
+    }
+
+    stop(report) {
+        this.link.callPage("device.stop", [report]);
     }
 }
 

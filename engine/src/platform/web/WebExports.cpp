@@ -15,15 +15,20 @@
 #include "platform/SystemStateService.hpp"
 #include "platform/web/BrowserAudioOutput.hpp"
 #include "platform/web/BrowserWebSockets.hpp"
+#include "platform/web/WebAccessibilitySettings.hpp"
+#include "platform/web/WebBattery.hpp"
 #include "platform/web/WebBridge.hpp"
 #include "platform/web/WebEditor.hpp"
+#include "platform/web/WebLanguages.hpp"
 #include "platform/web/WebMain.hpp"
+#include "platform/web/WebNetwork.hpp"
 #include "platform/web/WebOutputs.hpp"
 #include "platform/web/WebPage.hpp"
 #include "platform/web/WebStoreFiles.hpp"
 #include "platform/web/WebStreams.hpp"
-#include "platform/web/WebSystemReports.hpp"
 #include "platform/web/WebTextInput.hpp"
+#include "platform/web/WebTheme.hpp"
+#include "platform/web/WebTimeZone.hpp"
 
 // The entry points of the module, which the engine side of `platform/web/haylen-runtime.js` calls, on the page or in the worker of the Worker mode. Each one runs through the guard of the entries, and the ones that reach state reach the instance that the process keeps for it, since a call of the page carries no data pointer.
 extern "C" {
@@ -82,27 +87,27 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_keyboard(float x, float y, float width, flo
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_network(int online) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebSystemReports::reportNetwork(online != 0); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebNetwork::report(online != 0); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_theme(int dark) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebSystemReports::reportTheme(dark != 0); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebTheme::report(dark != 0); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_languages(const char* json) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebSystemReports::reportLanguages(json); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebLanguages::report(json); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility(double textScale, int reducedMotion, int highContrast, int reducedTransparency, const char* forcedColors) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebSystemReports::reportAccessibility(textScale, reducedMotion != 0, highContrast != 0, reducedTransparency != 0, forcedColors); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebAccessibilitySettings::report(textScale, reducedMotion != 0, highContrast != 0, reducedTransparency != 0, forcedColors); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_battery(double level, int charging, int full) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebSystemReports::reportBattery(level, charging != 0, full != 0); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebBattery::report(level, charging != 0, full != 0); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_time_zone(const char* zone) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebSystemReports::reportTimeZone(zone); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebTimeZone::report(zone); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_open_link(const char* url) {

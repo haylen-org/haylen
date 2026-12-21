@@ -37,16 +37,21 @@
 #include "platform/sdl/WindowService.hpp"
 #include "platform/web/BrowserAudioOutput.hpp"
 #include "platform/web/BrowserWebSockets.hpp"
+#include "platform/web/WebAccessibilitySettings.hpp"
+#include "platform/web/WebBattery.hpp"
 #include "platform/web/WebBridge.hpp"
 #include "platform/web/WebContentStore.hpp"
 #include "platform/web/WebDisplays.hpp"
 #include "platform/web/WebEditor.hpp"
+#include "platform/web/WebLanguages.hpp"
+#include "platform/web/WebNetwork.hpp"
 #include "platform/web/WebOutputs.hpp"
 #include "platform/web/WebPage.hpp"
 #include "platform/web/WebStoreFiles.hpp"
 #include "platform/web/WebStreams.hpp"
-#include "platform/web/WebSystemReports.hpp"
 #include "platform/web/WebTextInput.hpp"
+#include "platform/web/WebTheme.hpp"
+#include "platform/web/WebTimeZone.hpp"
 #include "platform/web/WebVideoDecoder.hpp"
 #include "platform/worker/Runtime.hpp"
 #include "platform/worker/WindowService.hpp"
@@ -104,10 +109,6 @@ EM_JS(int, haylen_js_orientation, (), {
 
 EM_JS(char*, haylen_js_system_info, (), {
     return stringToNewUTF8(Module.haylenRuntime.page.systemInfo());
-});
-
-EM_JS(char*, haylen_js_languages, (), {
-    return stringToNewUTF8(Module.haylenRuntime.page.languages());
 });
 
 EM_JS(void, haylen_js_update_accessibility, (const std::byte* records, size_t size), {
@@ -204,7 +205,13 @@ void WebServices::provide(RuntimePlugin& runtime, const std::shared_ptr<WebPage>
     runtime.provide(port::Provision::of(webSockets));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)));
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce, AccessibilityService::LiveRegions::Platform)));
-    runtime.setPhases({.launch = &WebServices::launchPlatform, .end = &WebServices::endProcess});
+    runtime.addObserver(std::make_unique<WebLanguages>());
+    runtime.addObserver(std::make_unique<WebTimeZone>());
+    runtime.addObserver(std::make_unique<WebBattery>());
+    runtime.addObserver(std::make_unique<WebTheme>());
+    runtime.addObserver(std::make_unique<WebAccessibilitySettings>());
+    runtime.addObserver(std::make_unique<WebNetwork>());
+    runtime.setPhases({.launch = {}, .end = &WebServices::endProcess});
 }
 
 // The page hears every line of the log from the start of the process, the lines of the player that starts before the window included.
@@ -214,13 +221,6 @@ void WebServices::forwardLog() {
         haylen_js_log(static_cast<int>(level), std::string(message).c_str());
     });
     // clang-format on
-}
-
-// The languages are known before the first app starts, so it never starts in a language that the page then changes.
-void WebServices::launchPlatform() {
-    char* languages = haylen_js_languages();
-    WebSystemReports::reportLanguages(languages);
-    std::free(languages);
 }
 
 // The page that disposes of the runtime learns that the process ended, so it closes what the browser keeps for it.

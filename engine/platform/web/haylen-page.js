@@ -1,7 +1,7 @@
 // Page side of the Haylen web runtime: what needs the document of the page, which are the input and the size of the canvas, the hidden text fields, the overlay of plugins, the mirror of the UI for screen readers, the clipboard, fullscreen, the pointer lock, the wake lock, the elements of videos, the windows of outputs, the audio contexts and the web modules of plugins. When the module runs on the page, the build includes this script after the engine side of `haylen-runtime.js`. In the Worker mode the page loads this script alone, and it starts the module in a dedicated worker, which it hands the canvas as an `OffscreenCanvas` and reaches through messages.
 // Pages talk to the running app through `Module.haylen`, where the page side alone writes the API of the runtime: native bridge handlers, the contexts of plugin modules with their overlay over the canvas, the versioned editor contract of `Module.haylen.editor`, which edits the package of the app and runs it again without reloading the page, and development with hot reload. The page writes its options and the `onLog`, `onError`, `onLoadProgress`, `onStarted`, `onSplashEnded`, `onStopped`, `onStats`, `onReloaded` and `onTurnDevice` callbacks there. The page side itself lives in `Module.haylenPage`.
 
-// The system services of the engine: what the browser tells about the device, its color scheme, its accessibility preferences, its languages, its battery and its time zone. The details of `navigator.userAgentData` and the battery arrive asynchronously, so the page reads them before the runtime starts.
+// The system services of the engine: what the browser tells about the device, its network, its color scheme, its accessibility preferences, its languages, its battery and its time zone. The engine reads the device once, and each other report reaches it while its observer in the engine follows it through `Module.haylenRuntime.page.device`. The details of `navigator.userAgentData` and the battery arrive asynchronously, so the page reads them before the runtime starts.
 class HaylenDevice {
     // The system colors of CSS that forced colors set, in the order of the roles of the engine.
     static kSystemColors = ["Canvas", "CanvasText", "LinkText", "GrayText", "Highlight", "HighlightText", "ButtonFace", "ButtonText"];
@@ -10,6 +10,8 @@ class HaylenDevice {
         this.page = page;
         this.details = {};
         this.battery = null;
+        // The controller of each report that the page follows, which ends its listeners.
+        this.following = new Map();
         this.darkScheme = matchMedia("(prefers-color-scheme: dark)");
         this.reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
         this.highContrast = matchMedia("(prefers-contrast: more)");
@@ -49,7 +51,6 @@ class HaylenDevice {
         this.page.callEngine("haylen_web_theme", ["number"], [this.darkScheme.matches ? 1 : 0]);
     }
 
-    // Browsers announce no change of the time zone, so the page reads it again whenever the person comes back to it, which is when the system may have changed it.
     reportTimeZone() {
         this.page.callEngine("haylen_web_time_zone", ["string"], [Intl.DateTimeFormat().resolvedOptions().timeZone || ""]);
     }
@@ -90,32 +91,77 @@ class HaylenDevice {
         this.page.callEngine("haylen_web_network", ["number"], [navigator.onLine ? 1 : 0]);
     }
 
-    // The network state, the time zone, the color scheme, the languages, the accessibility preferences and the battery reach the app when it starts and whenever they change.
-    follow() {
-        window.addEventListener("focus", () => this.reportTimeZone());
-        window.addEventListener("online", () => this.reportNetwork());
-        window.addEventListener("offline", () => this.reportNetwork());
-        this.reportNetwork();
-        this.reportTimeZone();
-        this.reportTheme();
-        this.darkScheme.addEventListener("change", () => this.reportTheme());
-        window.addEventListener("languagechange", () => this.reportLanguages());
-        this.reportAccessibility();
-
-        for (const query of [this.reducedMotion, this.highContrast, this.reducedTransparency, this.forcedColors]) {
-            query.addEventListener("change", () => this.reportAccessibility());
-        }
-
-        // Browsers announce no change of their default font size or of the colors of a contrast theme that stays on, so the page reads them again whenever the person comes back to it.
-        window.addEventListener("focus", () => this.reportAccessibility());
-
-        if (this.battery) {
-            this.reportBattery();
-
-            for (const type of ["levelchange", "chargingchange", "chargingtimechange"]) {
-                this.battery.addEventListener(type, () => this.reportBattery());
+    // Follows one report of the system from the moment its observer in the engine starts to observe it, which is when the engine starts in a runtime on the page and before the worker runs its runtime in the Worker mode, and reports it at once and whenever it changes until the observer stops. The engine reads the languages itself as it starts to observe them, so the page reports only their changes.
+    follow(report) {
+        const controller = new AbortController();
+        const options = { signal: controller.signal };
+        this.following.set(report, controller);
+        switch (report) {
+        case "network":
+            window.addEventListener("online", () => this.reportNetwork(), options);
+            window.addEventListener("offline", () => this.reportNetwork(), options);
+            this.reportNetwork();
+            return;
+        case "timeZone":
+            // Browsers announce no change of the time zone, so the page reads it again whenever the person comes back to it, which is when the system may have changed it.
+            window.addEventListener("focus", () => this.reportTimeZone(), options);
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") {
+                    this.reportTimeZone();
+                }
+            }, options);
+            this.reportTimeZone();
+            return;
+        case "theme":
+            this.darkScheme.addEventListener("change", () => this.reportTheme(), options);
+            this.reportTheme();
+            return;
+        case "languages":
+            window.addEventListener("languagechange", () => this.reportLanguages(), options);
+            return;
+        case "accessibilitySettings":
+            for (const query of [this.reducedMotion, this.highContrast, this.reducedTransparency, this.forcedColors]) {
+                query.addEventListener("change", () => this.reportAccessibility(), options);
             }
+
+            // Browsers announce no change of their default font size or of the colors of a contrast theme that stays on, so the page reads them again whenever the person comes back to it.
+            window.addEventListener("focus", () => this.reportAccessibility(), options);
+            this.reportAccessibility();
+            return;
+        case "battery":
+            this.followBattery(options);
+            return;
+        default:
+            throw new Error("The engine asked the page to follow \"" + report + "\", which is no report of the system that the page knows.");
         }
+    }
+
+    // A browser without the Battery Status API reports no battery, so the battery stays unknown.
+    followBattery(options) {
+        if (this.battery === null) {
+            return;
+        }
+
+        for (const type of ["levelchange", "chargingchange", "chargingtimechange"]) {
+            this.battery.addEventListener(type, () => this.reportBattery(), options);
+        }
+
+        this.reportBattery();
+    }
+
+    // Stops following the report, once its observer in the engine stopped.
+    stop(report) {
+        this.following.get(report).abort();
+        this.following.delete(report);
+    }
+
+    // Stops following every report, once the worker whose observers followed them ended without stopping them.
+    stopEvery() {
+        for (const controller of this.following.values()) {
+            controller.abort();
+        }
+
+        this.following.clear();
     }
 }
 
@@ -3663,6 +3709,7 @@ class HaylenWorkerBridge {
         page.outputs.closeAll();
         page.wakeLock.release();
         page.pointerLock.release();
+        page.device.stopEvery();
         return page.audio.dispose();
     }
 
@@ -3926,7 +3973,7 @@ class HaylenPage {
         this.waiting.push(work);
     }
 
-    // Once the runtime runs, the page takes the work that waited for it and follows the canvas and the document. A hidden page sends the app to the background, a page that goes away makes the user data durable, and the device reaches the app when it starts and whenever it changes.
+    // Once the runtime runs, the page takes the work that waited for it and follows the canvas and the document. A hidden page sends the app to the background and a page that goes away makes the user data durable.
     started() {
         this.runtimeReady = true;
         for (const work of this.waiting.splice(0)) {
@@ -3935,10 +3982,6 @@ class HaylenPage {
 
         this.textFields.follow();
         document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible") {
-                this.device.reportTimeZone();
-            }
-
             this.reportVisibility();
             this.audio.unlock();
         });
@@ -3946,7 +3989,6 @@ class HaylenPage {
         window.addEventListener("pagehide", () => this.callEngine("haylen_web_page_hidden", [], []));
         document.addEventListener("freeze", () => this.callEngine("haylen_web_page_hidden", [], []));
         document.addEventListener("resume", () => this.reportVisibility());
-        this.device.follow();
         this.audio.follow();
     }
 
