@@ -1,6 +1,6 @@
 # 🧱 Network architecture
 
-This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the WebRTC and WebTransport sessions of the browser, the thread of each part, what each platform carries, how a plugin brings a peer of its own and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
+This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the WebRTC and WebTransport sessions of the browser, the thread of each part, what each platform carries, how a plugin brings a peer of its own and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
 
 ## The layers
 
@@ -9,7 +9,7 @@ Each layer reaches only the layer under it, so a layer changes without touching 
 | Layer | What it holds | Where it lives |
 | --- | --- | --- |
 | Transports | The HTTP client, the WebSocket client, the TCP and UDP sockets and servers of Varn, and MessagePack. | The engine, on every platform that allows each one. |
-| Peers | `net::Peer`, the connection of one player to a session of players, the local network, the WebSocket server with its clients, the WebRTC session and the WebTransport session. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
+| Peers | `net::Peer`, the connection of one player to a session of players, the local network, the WebSocket server with its clients, the UDP session, the WebRTC session and the WebTransport session. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
 | Sessions and models | Matchmaking, the server of a game and the models that keep a match in step, such as one that rolls back. | Plugins and apps. |
 
 The code of the top layer reaches the network only through `net::Peer`, so it runs on every transport. The engine holds only the general pieces that every model of a match uses, and each model is a plugin that apps choose. A client of the game server of another company is a plugin too, written in Lua on the transports of the first layer with the model of its own server, so it skips the peers.
@@ -106,6 +106,45 @@ const haylen::net::Peer client = socket->addPeer();
 The form of the connection is open, so a server or a client of another language joins the same session. The server first sends each client one text message with the IDs and the largest message of every channel, such as `{"player":2,"server":1,"maxMessageSize":262144}`. After it, each message of a channel is one binary message in the form of `net::MessageFraming`, a channel byte and the bytes, in both directions. A client that sends text or a message without a channel loses its connection, with the close code `1003` or `1002`, and a client peer closes its socket when the server breaks the form, with the reason on the `error` event of the socket.
 
 The server runs on the HTTP server of Varn on the event loop of the engine, so its connections and their events stay on the frame thread. The server answers an HTTP request that is no WebSocket with the status `426`, and with a certificate and its key it takes `wss://` addresses. A page of a browser accepts no connections, so in the browser build `addPeer` of a server fails with `unsupported`, while the page joins a server as a client. The tests `WebSocketServerTest` run the suite `PeerContractTest` on a server and its clients on the loopback address of the machine.
+
+## UDP sessions
+
+A UDP session carries a session of a server and its clients between native apps and dedicated servers, with all three channels as they promise: the reliable channels send again what the network lost, `reliableOrdered` delivers in order and `unreliable` drops what arrives late instead of holding the messages behind it. A message larger than one packet travels in pieces of at most 1100 bytes, so no router splits a packet. The server holds the player with the ID `1`, and every client that joins takes the next ID from `2` up.
+
+```lua
+local net = require('haylen.net')
+
+-- The dedicated server, or the app that hosts the match.
+local server = net.newUdpSession({role = 'server', port = 7400, maxClients = 16})
+local host = server:addPeer()
+
+-- Every player of a native app.
+local session = net.newUdpSession({host = '192.168.1.20', port = 7400})
+local client = session:addPeer()
+client:send(1, net.encodeMessagePack({input = 'left'}), {channel = 'unreliable'})
+
+for _, notice in ipairs(session:receive()) do
+    print(notice.kind, notice.text)
+end
+```
+
+```cpp
+#include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/UdpSession.hpp"
+
+haylen::net::NetPlugin& plugin = engine.getService<haylen::net::NetPlugin>();
+const std::shared_ptr<haylen::net::UdpSession> server = plugin.createUdpSession({.role = haylen::net::Peer::Role::Server, .port = 7400});
+const haylen::net::Peer host = server->addPeer();
+
+const std::shared_ptr<haylen::net::UdpSession> session = plugin.createUdpSession({.role = haylen::net::Peer::Role::Client, .host = "192.168.1.20", .port = 7400});
+const haylen::net::Peer client = session->addPeer();
+```
+
+Each connection measures its round trip and the share of packets that the network loses, which `stats` reports, and sends no more packets in flight than its congestion window, which grows while packets arrive and halves when the network loses one. A packet counts as lost once three later packets arrived or once it waited a round trip and a quarter. The largest message of the reliable channels is the `maxMessageSize` of the server, at most 563200 bytes, and the largest unreliable message is at most 4400 bytes, which the smallest congestion window always sends whole.
+
+A client keeps its connection when its address changes, such as a phone that moves from Wi-Fi to mobile data, since every packet names its connection by an ID that the server picked, and the server answers at the address of the last packet. A connection that hears nothing of the other side for `timeout` seconds ends and both sides hear its player leave. Within `resumeWindow` seconds the client joins again as the same player, such as an app that comes back from the background, and both sides hear it join again. The messages that were in flight when the connection ended are gone, so the app sends its state again when a player joins. A client hears from `receive` of its session why the session failed, such as a full server or a server that never answered, and that the server closed it.
+
+The session reads its socket at the start of every frame of an app in the foreground and writes what the app sent at the end of the frame, so a message leaves in the frame that sent it. The packets travel through a `net::UdpSocket` on the event loop of the engine, so their bytes cross the system on the threads of that loop while the session reads them on the frame thread. The form of the packets is open: a handshake of `Connect`, `Accept` or `Refuse`, then `Data` packets with a sequence, the acknowledgements of the 33 latest packets and the pieces of the messages, and `Disconnect`, all in little-endian order. A browser opens no UDP socket, so a page takes WebTransport or a WebSocket session instead. The tests `UdpSessionTest` run the suite `PeerContractTest` on a server and its clients on the loopback address of the machine, and the tests `UdpConnectionTest` check the channels, the round trip, the loss and the congestion window over a simulated network that loses, doubles, delays and reorders packets.
 
 ## WebRTC
 
@@ -228,7 +267,7 @@ The tests `WebTransportSessionTest` connect a session without a WebTransport cli
 
 Every peer and every transport of the engine works on the frame thread, and no call of a peer blocks it. A message of the local network is a copy in the memory of the network, which `advance` moves to the peer it goes to. Once the buffers of the network have grown to the size of a step, a send, a step and a receive allocate nothing.
 
-A WebSocket of the engine, and the WebSocket server, run on the sockets of the event loop of the engine on the desktops, iOS, iPadOS, tvOS, Mac Catalyst and Android. The poll of the event loop at the start of each frame reads and writes the bytes and delivers the events on the frame thread. In the browser, the WebSocket of the page carries the bytes through the service `haylen.platform.WebSockets` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and its events reach the engine at the next frame.
+A WebSocket of the engine, the WebSocket server and the UDP sessions run on the sockets of the event loop of the engine on the desktops, iOS, iPadOS, tvOS, Mac Catalyst and Android. The poll of the event loop at the start of each frame reads and writes the bytes and delivers the events on the frame thread. In the browser, the WebSocket of the page carries the bytes through the service `haylen.platform.WebSockets` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and its events reach the engine at the next frame.
 
 ## What each platform carries
 
@@ -239,6 +278,7 @@ A WebSocket of the engine, and the WebSocket server, run on the sockets of the e
 | WebTransport session | No, since the engine holds no library of QUIC and HTTP/3 | No, for the same reason | No, for the same reason | Yes, through the `WebTransport` of the browser |
 | WebSocket client | Yes | Yes | Yes | Yes, through the WebSocket of the page |
 | WebSocket session | Server and client | Server and client | Server and client | Client alone, since a page cannot accept connections |
+| UDP session | Server and client | Server and client | Server and client | No, since browsers open no UDP socket |
 | HTTP client | Yes | Yes, through `NSURLSession` | Yes, through `HttpURLConnection` | Yes, through `fetch` of the page |
 | TCP and UDP sockets | Yes | Yes | Yes | No, since browsers open no raw sockets |
 | HTTP and WebSocket servers | Yes | Yes | Yes | No, since a page cannot accept connections |

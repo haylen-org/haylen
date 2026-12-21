@@ -809,6 +809,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/PeerEvents.cpp
   src/net/Socket.cpp
   src/net/SocketLink.cpp
+  src/net/UdpConnection.cpp
+  src/net/UdpProtocol.cpp
+  src/net/UdpSession.cpp
+  src/net/UdpSessionPeer.cpp
   src/net/UdpSocket.cpp
   src/net/WebRtcPeer.cpp
   src/net/WebRtcSession.cpp

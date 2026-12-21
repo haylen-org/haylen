@@ -34,6 +34,7 @@ struct UdpSocket::Binding {
     std::shared_ptr<varn::socket::UdpSocket> socket{};
     std::size_t waiting = 0;
     int port = 0;
+    bool closing = false;
     bool finished = false;
 };
 
@@ -85,8 +86,11 @@ UdpSocket::UdpSocket(core::JobSystem& jobSystem, Options options) : host(std::mo
     varn::socket::SocketTransport::bindUdpAsync(jobSystem.getScheduler(), host, options.port, kMaxQueuedBytes, std::move(bound));
 }
 
+// A socket that the app closed before lets the datagrams it sent leave, since its binding holds the socket of the event loop until they did.
 UdpSocket::~UdpSocket() {
-    finish(*binding);
+    if (!binding->closing) {
+        finish(*binding);
+    }
 }
 
 // A failed read leaves the socket unable to receive, so it ends the socket, while a failed send ends only its datagram.
@@ -138,18 +142,25 @@ void UdpSocket::send(std::string_view toHost, int toPort, std::span<const std::u
         if (!ok && !target->finished) {
             fail(*target, error);
         }
+
+        if (target->closing && target->waiting == 0) {
+            finish(*target);
+        }
     });
     // clang-format on
 }
 
-// The closed event follows on the next pump, as it does for a socket that ends by itself.
+// The closed event follows on the pump after the datagrams sent before the call left, as it does for a socket that ends by itself.
 void UdpSocket::close() {
     if (state == State::Closed || closeRequested) {
         return;
     }
 
     closeRequested = true;
-    finish(*binding);
+    binding->closing = true;
+    if (binding->waiting == 0) {
+        finish(*binding);
+    }
 }
 
 void UdpSocket::fail(Binding& target, const std::string& reason) {

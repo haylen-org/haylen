@@ -47,7 +47,7 @@ class UdpSocket final {
     // Sends one datagram to a host and a port, by number or by name, which the socket looks up first. A send that fails reports its sentence through `failed` and leaves the socket open, since UDP promises no delivery.
     void send(std::string_view host, int port, std::span<const std::uint8_t> bytes);
 
-    // Ends the socket at once, without waiting for the datagrams that were not sent yet. A socket closed while it binds never opens.
+    // Ends the socket once the datagrams sent before the call left, such as the last packets of a protocol that tell the other side it ends, and still sends them when the app lets go of the socket right after. A socket closed while it binds never opens.
     void close();
 
     // Delivers the events that arrived since the last call, and returns whether it delivered an event or changed the state of the socket.

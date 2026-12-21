@@ -13,4 +13,4 @@ Network reaches servers and peers from every platform, with every result on the 
 
 | Name | Description | Link |
 | --- | --- | --- |
-| `haylen.net` | WebSocket connections with reconnection, pings, owners and backpressure, MessagePack, and the peers of sessions on a local network. | [`lua-api/net.md`](../lua-api/net.md) |
+| `haylen.net` | WebSocket connections with reconnection, pings, owners and backpressure, MessagePack, and the peers of sessions on a local network, over a WebSocket server and over UDP. | [`lua-api/net.md`](../lua-api/net.md) |

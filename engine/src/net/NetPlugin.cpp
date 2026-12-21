@@ -1,6 +1,7 @@
 #include "haylen/net/NetPlugin.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <string>
 #include <utility>
 
@@ -25,6 +26,7 @@ void NetPlugin::define(core::PluginDefinition& definition) {
     definition.require(platform::WebTransportsClient::kName, webTransportsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&NetPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&NetPlugin::beginFrame>(core::Stages::kPreUpdate);
+    definition.hook<&NetPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
 void NetPlugin::start(core::Engine& engine) {
@@ -90,6 +92,21 @@ std::shared_ptr<WebSocketServer> NetPlugin::createWebSocketServer(const WebSocke
     return server;
 }
 
+std::shared_ptr<UdpSession> NetPlugin::createUdpSession(UdpSession::Options options) {
+    if (network.isPresent()) {
+        options.failureHint = network.getRequirement();
+    }
+
+    std::shared_ptr<UdpSession> session = UdpSession::create(*jobs, std::move(options));
+    udpSessions.push_back(session);
+    return session;
+}
+
+double NetPlugin::getTime() noexcept {
+    const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now().time_since_epoch();
+    return elapsed.count();
+}
+
 // The socket drops these listeners when it closes, and the plugin drops them when it stops, so they never outlive the events of the engine.
 void NetPlugin::publishEvents(WebSocket& socket) {
     const std::string url = socket.getUrl();
@@ -129,15 +146,22 @@ void NetPlugin::stop(core::Engine&) {
         }
     }
 
+    for (const std::weak_ptr<UdpSession>& session : udpSessions) {
+        if (const std::shared_ptr<UdpSession> held = session.lock()) {
+            held->detach();
+        }
+    }
+
     sockets.clear();
     tcpSockets.clear();
     udpSockets.clear();
     webRtcSessions.clear();
     webTransportSessions.clear();
     webSocketServers.clear();
+    udpSessions.clear();
 }
 
-// Listeners run during the pump, so the sockets are pumped from a copy, and sockets they open wait for the next frame. The copy keeps its memory from frame to frame.
+// Listeners run during the pump, so the sockets are pumped from a copy, and sockets they open wait for the next frame. The copy keeps its memory from frame to frame. The UDP sessions run no code of the app while they update, since their events wait for the reader of their peer.
 // What a socket delivered may change what the app shows, which an app that redraws on change draws in the next frame.
 void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     pumping.assign(sockets.begin(), sockets.end());
@@ -156,6 +180,13 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
         delivered = socket->pump() || delivered;
     }
 
+    const double now = getTime();
+    for (const std::weak_ptr<UdpSession>& session : udpSessions) {
+        if (const std::shared_ptr<UdpSession> held = session.lock()) {
+            held->update(now);
+        }
+    }
+
     if (delivered || hasSessionEvents()) {
         engine.requestRedraw();
     }
@@ -168,6 +199,15 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
     std::erase_if(udpSockets, [](const std::shared_ptr<UdpSocket>& socket) { return socket->getState() == UdpSocket::State::Closed; });
 }
 
+void NetPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
+    const double now = getTime();
+    for (const std::weak_ptr<UdpSession>& session : udpSessions) {
+        if (const std::shared_ptr<UdpSession> held = session.lock()) {
+            held->flush(now);
+        }
+    }
+}
+
 void NetPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
     if (isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
@@ -178,6 +218,7 @@ bool NetPlugin::hasSessionEvents() {
     std::erase_if(webRtcSessions, [](const std::weak_ptr<WebRtcSession>& session) { return session.expired(); });
     std::erase_if(webTransportSessions, [](const std::weak_ptr<WebTransportSession>& session) { return session.expired(); });
     std::erase_if(webSocketServers, [](const std::weak_ptr<WebSocketServer>& server) { return server.expired(); });
+    std::erase_if(udpSessions, [](const std::weak_ptr<UdpSession>& session) { return session.expired(); });
     // clang-format off
     const bool webRtc = std::ranges::any_of(webRtcSessions, [](const std::weak_ptr<WebRtcSession>& session) {
         const std::shared_ptr<WebRtcSession> held = session.lock();
@@ -191,8 +232,12 @@ bool NetPlugin::hasSessionEvents() {
         const std::shared_ptr<WebSocketServer> held = server.lock();
         return held && held->hasEvents();
     });
+    const bool udp = std::ranges::any_of(udpSessions, [](const std::weak_ptr<UdpSession>& session) {
+        const std::shared_ptr<UdpSession> held = session.lock();
+        return held && held->hasEvents();
+    });
     // clang-format on
-    return webRtc || webTransport || servers;
+    return webRtc || webTransport || servers || udp;
 }
 
 bool NetPlugin::isMoving() const {

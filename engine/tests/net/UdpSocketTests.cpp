@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -164,6 +165,21 @@ TEST_F(UdpSocketTest, NeverOpensOnceClosedWhileItBinds) {
     ASSERT_TRUE(pumpUntil({&socket}, [&] { return socket.getState() == UdpSocket::State::Closed; }));
     EXPECT_FALSE(settle(socket));
     EXPECT_EQ(seen.events, (std::vector<std::string>{"closed"}));
+}
+
+// A socket that the app closes and lets go of right after still sends the datagrams it sent before.
+TEST_F(UdpSocketTest, SendsWhatItSentBeforeItClosed) {
+    UdpSocket receiver(jobs, {.host = "127.0.0.1"});
+    Seen seen;
+    record(receiver, seen);
+    auto sender = std::make_unique<UdpSocket>(jobs, UdpSocket::Options{.host = "127.0.0.1"});
+    ASSERT_TRUE(pumpUntil({sender.get(), &receiver}, [&] { return sender->getState() == UdpSocket::State::Open && receiver.getState() == UdpSocket::State::Open; }));
+
+    sender->send("127.0.0.1", receiver.getPort(), bytesOf("goodbye"));
+    sender->close();
+    sender.reset();
+    ASSERT_TRUE(pumpUntil({&receiver}, [&] { return !seen.datagrams.empty(); }));
+    EXPECT_EQ(seen.datagrams[0].data, "goodbye");
 }
 
 // A socket that its owner detached, such as when the engine stops, reports nothing of the datagrams that reach its port after.

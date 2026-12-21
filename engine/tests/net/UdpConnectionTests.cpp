@@ -1,0 +1,304 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <random>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "haylen/core/ByteWriter.hpp"
+#include "haylen/net/Peer.hpp"
+#include "net/UdpConnection.hpp"
+#include "net/UdpProtocol.hpp"
+#include "support/AllocationTracker.hpp"
+
+namespace haylen::net {
+
+// Runs two connections over a simulated network on a clock of the test, which loses, doubles, delays and reorders their packets with a fixed seed, so every run sees the same network.
+class UdpConnectionTest : public ::testing::Test {
+  protected:
+    struct Network {
+        double loss = 0.0;
+        double duplication = 0.0;
+        double delay = 0.01;
+        double jitter = 0.0;
+    };
+
+    struct Message {
+        Peer::Channel channel = Peer::Channel::ReliableOrdered;
+        std::string data;
+    };
+
+    // The packets on their way in one direction, each with the time it arrives, so a packet with a longer delay arrives after a later one.
+    struct Link {
+        struct Flight {
+            std::vector<std::byte> bytes;
+            double arrival = 0.0;
+        };
+
+        Network network;
+        std::vector<Flight> flights;
+        std::vector<Flight> due;
+    };
+
+    static constexpr double kStep = 0.01;
+    static constexpr std::uint64_t kMaxMessageSize = 65536;
+
+    [[nodiscard]] static std::vector<std::byte> bytesOf(const std::string& text) {
+        const auto* first = reinterpret_cast<const std::byte*>(text.data());
+        return {first, first + text.size()};
+    }
+
+    [[nodiscard]] static std::string textOf(std::span<const std::byte> bytes) {
+        return {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
+    }
+
+    // A message whose text tells its channel and number, padded to the size so a message of several pieces checks every byte.
+    [[nodiscard]] static std::string makeMessage(char channel, int number, std::size_t size) {
+        std::string text = std::string(1, channel) + std::to_string(number) + ":";
+        while (text.size() < size) {
+            text += static_cast<char>('a' + ((text.size() + static_cast<std::size_t>(number)) % 26));
+        }
+
+        return text;
+    }
+
+    void setNetwork(const Network& network) {
+        forward.network = network;
+        backward.network = network;
+    }
+
+    void carry(Link& link, std::span<const std::byte> bytes) {
+        if (chance(random) < link.network.loss) {
+            return;
+        }
+
+        const int copies = chance(random) < link.network.duplication ? 2 : 1;
+        for (int copy = 0; copy < copies; ++copy) {
+            const double arrival = now + link.network.delay + (chance(random) * link.network.jitter);
+            link.flights.push_back({.bytes = {bytes.begin(), bytes.end()}, .arrival = arrival});
+        }
+    }
+
+    void arrive(Link& link, UdpConnection& connection, std::vector<Message>& received) {
+        link.due.clear();
+        // clang-format off
+        std::erase_if(link.flights, [&](Link::Flight& flight) {
+            if (flight.arrival > now) {
+                return false;
+            }
+
+            link.due.push_back(std::move(flight));
+            return true;
+        });
+        // clang-format on
+        std::ranges::sort(link.due, {}, &Link::Flight::arrival);
+        for (const Link::Flight& flight : link.due) {
+            connection.read(flight.bytes, now, [&received](Peer::Channel channel, std::span<const std::byte> data) { received.push_back({.channel = channel, .data = textOf(data)}); });
+        }
+    }
+
+    // Moves the clock one step: both sides write what is due, and the packets that reached their time arrive.
+    void step() {
+        now += kStep;
+        first.write(now, [this](std::span<const std::byte> bytes) { carry(forward, bytes); });
+        second.write(now, [this](std::span<const std::byte> bytes) { carry(backward, bytes); });
+        arrive(forward, second, secondReceived);
+        arrive(backward, first, firstReceived);
+    }
+
+    [[nodiscard]] bool stepUntil(const std::function<bool()>& done, double seconds) {
+        for (double end = now + seconds; now < end;) {
+            step();
+            if (done()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Lets the network carry what is still on its way, such as the doubles of packets that already arrived.
+    void runFor(double seconds) {
+        for (double end = now + seconds; now < end;) {
+            step();
+        }
+    }
+
+    [[nodiscard]] std::vector<std::string> received(Peer::Channel channel) const {
+        std::vector<std::string> texts;
+        for (const Message& message : secondReceived) {
+            if (message.channel == channel) {
+                texts.push_back(message.data);
+            }
+        }
+
+        return texts;
+    }
+
+    double now = 0.0;
+    std::mt19937 random{7};
+    std::uniform_real_distribution<double> chance{0.0, 1.0};
+    UdpConnection first{1, kMaxMessageSize, 0.0};
+    UdpConnection second{1, kMaxMessageSize, 0.0};
+    Link forward;
+    Link backward;
+    std::vector<Message> firstReceived;
+    std::vector<Message> secondReceived;
+};
+
+// Under loss, doubled packets, delay and reordering, the ordered channel delivers every message once in its order, the unordered channel every message once, and the unreliable channel whole messages at most once, messages of several pieces included.
+TEST_F(UdpConnectionTest, DeliversWhatEachChannelPromisesOverABadNetwork) {
+    setNetwork({.loss = 0.2, .duplication = 0.1, .delay = 0.03, .jitter = 0.05});
+    std::vector<std::string> ordered;
+    std::vector<std::string> unordered;
+    std::vector<std::string> unreliable;
+    for (int number = 0; number < 300; ++number) {
+        const std::size_t size = number % 25 == 0 ? 5000 : 40;
+        ordered.push_back(makeMessage('o', number, size));
+        unordered.push_back(makeMessage('u', number, size));
+        unreliable.push_back(makeMessage('x', number, std::min<std::size_t>(size, UdpConnection::kMaxUnreliableSize)));
+        first.send(Peer::Channel::ReliableOrdered, bytesOf(ordered.back()));
+        first.send(Peer::Channel::ReliableUnordered, bytesOf(unordered.back()));
+        first.send(Peer::Channel::Unreliable, bytesOf(unreliable.back()));
+        if (number % 10 == 9) {
+            step();
+        }
+    }
+
+    ASSERT_TRUE(stepUntil([&] { return received(Peer::Channel::ReliableOrdered).size() == ordered.size() && received(Peer::Channel::ReliableUnordered).size() == unordered.size(); }, 120.0));
+    runFor(1.0);
+    EXPECT_EQ(received(Peer::Channel::ReliableOrdered), ordered);
+
+    std::vector<std::string> unorderedArrived = received(Peer::Channel::ReliableUnordered);
+    std::ranges::sort(unorderedArrived);
+    std::ranges::sort(unordered);
+    EXPECT_EQ(unorderedArrived, unordered);
+
+    std::vector<std::string> unreliableArrived = received(Peer::Channel::Unreliable);
+    std::ranges::sort(unreliableArrived);
+    EXPECT_EQ(std::ranges::adjacent_find(unreliableArrived), unreliableArrived.end());
+    EXPECT_FALSE(unreliableArrived.empty());
+    for (const std::string& text : unreliableArrived) {
+        EXPECT_NE(std::ranges::find(unreliable, text), unreliable.end()) << text.substr(0, 16);
+    }
+}
+
+// The round trip that the connection measures follows the delay of the network both ways, and the loss it measures follows the share of packets that the network drops.
+TEST_F(UdpConnectionTest, MeasuresTheRoundTripAndTheLoss) {
+    setNetwork({.loss = 0.1, .delay = 0.05});
+    for (int frame = 0; frame < 2000; ++frame) {
+        first.send(Peer::Channel::Unreliable, bytesOf("State of the frame."));
+        second.send(Peer::Channel::Unreliable, bytesOf("State of the frame."));
+        step();
+    }
+
+    const Peer::Stats stats = first.getStats();
+    EXPECT_GE(stats.roundTrip, 0.09);
+    EXPECT_LE(stats.roundTrip, 0.13);
+    EXPECT_GE(stats.loss, 0.05F);
+    EXPECT_LE(stats.loss, 0.2F);
+    EXPECT_GT(stats.sentBytes, 0U);
+    EXPECT_GT(second.getStats().receivedBytes, 0U);
+}
+
+// The congestion window grows while every packet arrives and shrinks once the network starts to lose them.
+TEST_F(UdpConnectionTest, ShrinksItsCongestionWindowWhenTheNetworkLosesPackets) {
+    const std::string payload = makeMessage('o', 0, UdpConnection::kPieceSize);
+    for (int frame = 0; frame < 300; ++frame) {
+        for (int message = 0; message < 8; ++message) {
+            first.send(Peer::Channel::ReliableOrdered, bytesOf(payload));
+        }
+
+        step();
+    }
+
+    const double grown = first.getCongestionWindow();
+    EXPECT_GT(grown, 16.0);
+
+    setNetwork({.loss = 0.5, .delay = 0.01});
+    for (int frame = 0; frame < 100; ++frame) {
+        first.send(Peer::Channel::ReliableOrdered, bytesOf(payload));
+        step();
+    }
+
+    EXPECT_LT(first.getCongestionWindow(), grown / 2.0);
+}
+
+// Two idle sides keep each other from timing out with their acknowledgements, and a side whose packets stop arriving falls silent.
+TEST_F(UdpConnectionTest, KeepsAnIdleConnectionAliveAndFallsSilentWhenTheNetworkDrops) {
+    ASSERT_FALSE(stepUntil([&] { return first.getSilence(now) > 2.0 * UdpConnection::kKeepAlive; }, 10.0));
+
+    setNetwork({.loss = 1.0});
+    ASSERT_TRUE(stepUntil([&] { return first.getSilence(now) > 5.0; }, 10.0));
+    EXPECT_GT(second.getSilence(now), 5.0);
+}
+
+// A packet whose pieces break the form throws after the pieces before the break, and a packet that arrives twice delivers nothing the second time.
+TEST_F(UdpConnectionTest, RefusesAPacketThatBreaksTheForm) {
+    core::ByteWriter packet;
+    packet.writeInteger(static_cast<std::uint8_t>(UdpProtocol::Kind::Data));
+    packet.writeInteger(std::uint64_t{1});
+    packet.writeInteger(std::uint16_t{0});
+    packet.writeInteger(std::uint16_t{0xFFFF});
+    packet.writeInteger(std::uint32_t{0});
+    packet.writeInteger(std::uint8_t{2});
+    packet.writeVarint(5);
+    packet.writeBytes(bytesOf("Hello"));
+    packet.writeInteger(std::uint8_t{3});
+
+    std::vector<std::string> delivered;
+    const auto deliver = [&delivered](Peer::Channel, std::span<const std::byte> data) { delivered.push_back(textOf(data)); };
+    EXPECT_THROW(second.read(packet.getBytes(), 0.0, deliver), std::invalid_argument);
+    EXPECT_EQ(delivered, (std::vector<std::string>{"Hello"}));
+
+    EXPECT_NO_THROW(second.read(packet.getBytes(), 0.0, deliver));
+    EXPECT_EQ(delivered.size(), 1U);
+
+    const std::span<const std::byte> cut = packet.getBytes().first(UdpProtocol::kDataHeaderSize - 1);
+    EXPECT_THROW(second.read(cut, 0.0, deliver), std::invalid_argument);
+}
+
+// Once its buffers have grown, a frame that sends, writes and reads small messages on every channel allocates nothing.
+TEST_F(UdpConnectionTest, SendsAndReadsWithoutAllocatingOnceWarm) {
+    const std::vector<std::byte> state = bytesOf("Position and velocity.");
+    std::vector<std::byte> carried;
+    std::size_t deliveries = 0;
+    const auto deliver = [&deliveries](Peer::Channel, std::span<const std::byte>) { ++deliveries; };
+    // clang-format off
+    const auto frame = [&] {
+        now += kStep;
+        first.send(Peer::Channel::ReliableOrdered, state);
+        first.send(Peer::Channel::ReliableUnordered, state);
+        first.send(Peer::Channel::Unreliable, state);
+        first.write(now, [&](std::span<const std::byte> bytes) {
+            carried.assign(bytes.begin(), bytes.end());
+            second.read(carried, now, deliver);
+        });
+        second.write(now, [&](std::span<const std::byte> bytes) {
+            carried.assign(bytes.begin(), bytes.end());
+            first.read(carried, now, deliver);
+        });
+    };
+    // clang-format on
+
+    for (int warm = 0; warm < 100; ++warm) {
+        frame();
+    }
+
+    const std::size_t before = deliveries;
+    const test::AllocationTracker tracker;
+    for (int measured = 0; measured < 100; ++measured) {
+        frame();
+    }
+
+    EXPECT_EQ(tracker.getAllocations(), 0U);
+    EXPECT_EQ(deliveries - before, 300U);
+}
+
+} // namespace haylen::net

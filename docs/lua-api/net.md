@@ -1,6 +1,6 @@
 # 📖 `haylen.net`
 
-The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server or over the WebRTC and WebTransport connections of a browser. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
+The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server, over UDP between native apps and dedicated servers or over the WebRTC and WebTransport connections of a browser. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
 
 ```lua
 local net = require('haylen.net')
@@ -219,6 +219,30 @@ Makes the session of a connection from the player of this app to the server of a
 local net = require('haylen.net')
 
 local session = net.newWebTransportSession({url = 'https://play.example.com/match', fallbackUrl = 'wss://play.example.com/socket'})
+```
+
+### net.newUdpSession(options)
+
+Makes a session of players over UDP for native apps and dedicated servers, and returns a [`UdpSession`](#udpsession). The reliable channels send again what the network lost, the channel `'unreliable'` drops what arrives late, and a client keeps its connection when its address changes. Browsers open no UDP socket, so in the browser build the session reports `failed` with a sentence that says so. The [network architecture guide](../network/architecture.md#udp-sessions) explains it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `role` | string | `'client'` | `'server'` or `'client'`. |
+| `host` | string | none | The address of the server for a client, which a client needs. A server binds it, every network of the machine when it is missing, and `'127.0.0.1'` takes only this machine. |
+| `port` | integer | `0` | The port of the server for a client, from `1` to `65535`. A server binds it, from `0` to `65535`, where `0` lets the system pick a free port that [`session.port`](#sessionport) reads. |
+| `maxMessageSize` | integer | `262144` | The largest message in bytes of the reliable channels, from `1` to `563200`, which the server tells its clients. The largest unreliable message is this size or `4400` bytes, whichever is smaller. |
+| `maxClients` | integer | `64` | The clients that a server takes at most. |
+| `timeout` | number | `10` | The seconds without a packet of the other side after which a connection ends, above `0`. |
+| `resumeWindow` | number | `60` | The seconds after a connection ended in which its client joins again as the same player, `0` or more, where `0` lets no player resume. |
+
+```lua
+local net = require('haylen.net')
+
+local server = net.newUdpSession({role = 'server', port = 7400, maxClients = 16})
+local host = server:addPeer()
+
+local session = net.newUdpSession({host = '192.168.1.20', port = 7400})
+local client = session:addPeer()
 ```
 
 ### Reconnection
@@ -760,6 +784,52 @@ for _, item in ipairs(session:receive()) do
 end
 ```
 
+## UdpSession
+
+A `UdpSession`, named `haylen.UdpSession` in messages, is the session that [`net.newUdpSession`](#netnewudpsessionoptions) makes. The peer of a server is the player `1`, and every client that joins takes the next ID from `2` up. The engine reads the packets at the start of every frame of an app in the foreground and sends what the app sent at the end of the frame, so a connection of an app in the background falls silent, and the client joins again as the same player once the app comes back within `resumeWindow`. Its peer keeps it alive, and the engine ends its connections when the app stops.
+
+### session:addPeer()
+
+Binds the socket and returns the peer of the session. The peer of a server serves at once, and the peer of a client joins once its server accepts it, when it hears the server join and `peer.localPlayer` reads its ID. Closing the peer tells every other side that it left. A session holds one peer at a time, and a later call after the peer closed starts a new session.
+
+```lua
+local session = net.newUdpSession({host = '192.168.1.20', port = 7400})
+local peer = session:addPeer()
+
+function scene:update(dt)
+    for _, event in ipairs(peer:receive()) do
+        if event.kind == 'joined' then
+            print('Playing as player ' .. peer.localPlayer .. '.')
+        end
+    end
+end
+```
+
+### session:receive()
+
+Returns the list of what the session tells the app since the last call, in order. Each item is a table with `kind` and `text`.
+
+| Kind | Meaning |
+| --- | --- |
+| `'failed'` | The socket or the handshake failed with the sentence `text`, such as a full server, a server that never answered or a port that another program holds. |
+| `'closed'` | The server ended the session of this client, with the sentence `text`. |
+
+```lua
+for _, item in ipairs(session:receive()) do
+    print(item.kind .. ': ' .. item.text)
+end
+```
+
+### Properties
+
+#### session.port
+
+Read-only integer with the port that the socket bound once it opened, which the system picks for a client and for a server whose option `port` is `0`, and `0` before.
+
+```lua
+print(server.port) -- 7400
+```
+
 ## Events
 
 The method [`socket:on`](#socketonevent-listener-options) listens to these events. The engine delivers them at the start of each frame, in the order they arrived, before the app updates.
@@ -853,6 +923,15 @@ These messages are raised by the functions and methods.
 | `A WebSocket server holds one peer at a time, which it already has.` | The method `server:addPeer` ran while the server holds a peer. |
 | `This platform accepts no connections, as the page of a browser does not, so it opens no WebSocket server.` | The method `server:addPeer` ran in the browser build. |
 | `The address <host>:<port> is already in use.` | Another program listens on the address of `server:addPeer`. |
+| `A UDP session takes the role "server" or "client".` | The option `role` of `net.newUdpSession` is `'member'`. |
+| `A client of a UDP session needs the address of its server in "host".` | The option `host` of a client is missing. |
+| `A client of a UDP session connects to a port from 1 to 65535, and <port> is not one.` | The option `port` of a client is out of its range. |
+| `A server of a UDP session binds a port from 0 to 65535, where 0 lets the system pick one, and <port> is not one.` | The option `port` of a server is out of its range. |
+| `A UDP session needs a largest message between 1 and 563200 bytes.` | The option `maxMessageSize` of `net.newUdpSession` is out of its range. |
+| `A server of a UDP session takes at least one client in "maxClients".` | The option `maxClients` is `0`. |
+| `A UDP session needs a timeout of more than 0 seconds.` | The option `timeout` is not above `0` or not finite. |
+| `A UDP session needs a window to resume of 0 seconds or more, where 0 lets no player resume.` | The option `resumeWindow` is negative or not finite. |
+| `A UDP session holds one peer at a time, which it already has.` | The method `session:addPeer` ran while the session holds a peer. |
 | `A WebSocket that reconnects carries no peer, since every connection of a session is a new player.` | The method `socket:addPeer` ran on a socket with the option `reconnect`. |
 | `The WebSocket to "<url>" closes, so it carries no peer.` | The method `socket:addPeer` ran on a socket that closes. |
 | `The WebSocket to "<url>" carries one peer, which it already has.` | The method `socket:addPeer` ran a second time. |

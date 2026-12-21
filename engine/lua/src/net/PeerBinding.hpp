@@ -11,6 +11,7 @@
 #include "haylen/lua/Type.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/Peer.hpp"
+#include "haylen/net/UdpSession.hpp"
 #include "haylen/net/WebRtcSession.hpp"
 #include "haylen/net/WebSocketServer.hpp"
 #include "haylen/net/WebTransportSession.hpp"
@@ -37,6 +38,11 @@ template <> struct Type<haylen::net::WebSocketServer> {
     using Storage = std::shared_ptr<haylen::net::WebSocketServer>;
 };
 
+template <> struct Type<haylen::net::UdpSession> {
+    static constexpr const char* kName = "haylen.UdpSession";
+    using Storage = std::shared_ptr<haylen::net::UdpSession>;
+};
+
 template <> struct Type<haylen::net::Peer> {
     static constexpr const char* kName = "haylen.Peer";
     using Storage = haylen::net::Peer;
@@ -46,12 +52,12 @@ template <> struct Type<haylen::net::Peer> {
 
 namespace haylen::lua::net {
 
-// Installs the `Peer` class, which a script uses to talk with the other players of a session, the `LocalNetwork` class of the local network that simulates one in the process, the `WebRtcSession` class of the connections of WebRTC, the `WebTransportSession` class of the connection to a server over WebTransport and the `WebSocketServer` class of a server of clients over WebSockets.
+// Installs the `Peer` class, which a script uses to talk with the other players of a session, the `LocalNetwork` class of the local network that simulates one in the process, the `WebRtcSession` class of the connections of WebRTC, the `WebTransportSession` class of the connection to a server over WebTransport, the `WebSocketServer` class of a server of clients over WebSockets and the `UdpSession` class of a session over UDP.
 class PeerBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newLocalNetwork`, `newWebRtcSession`, `newWebTransportSession` and `newWebSocketServer` on the module table at the top of the stack.
+    // Sets `newLocalNetwork`, `newWebRtcSession`, `newWebTransportSession`, `newWebSocketServer` and `newUdpSession` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
   private:
@@ -70,9 +76,9 @@ class PeerBinding final {
         std::string text;
     };
 
-    // A copy of an event of a WebTransport session, which the binding turns into a table once the session handed every event over.
-    struct TransportNotice {
-        haylen::net::WebTransportSession::EventKind kind = haylen::net::WebTransportSession::EventKind::Failed;
+    // A copy of an event of a WebTransport or UDP session, which the binding turns into a table once the session handed every event over.
+    template <typename Kind> struct SessionNotice {
+        Kind kind{};
         std::string text;
     };
 
@@ -82,6 +88,7 @@ class PeerBinding final {
     static constexpr std::array<std::string_view, 3> kIceServerFields{"urls", "username", "credential"};
     static constexpr std::array<std::string_view, 4> kTransportOptions{"url", "serverPlayer", "serverCertificateHashes", "fallbackUrl"};
     static constexpr std::array<std::string_view, 5> kServerOptions{"host", "port", "maxMessageSize", "certificateFile", "keyFile"};
+    static constexpr std::array<std::string_view, 7> kUdpOptions{"role", "host", "port", "maxMessageSize", "maxClients", "timeout", "resumeWindow"};
 
     [[nodiscard]] static haylen::net::Peer& checkOpen(lua_State* L);
     static void pushEvent(lua_State* L, const Received& event);
@@ -95,10 +102,13 @@ class PeerBinding final {
     static int receiveSession(lua_State* L);
     static int newWebTransportSession(lua_State* L);
     static int addTransportPeer(lua_State* L);
-    static int receiveTransport(lua_State* L);
+    template <typename Session> static int receiveNotices(lua_State* L);
     static int newWebSocketServer(lua_State* L);
     static int addServerPeer(lua_State* L);
     static int getPort(lua_State* L);
+    static int newUdpSession(lua_State* L);
+    static int addUdpPeer(lua_State* L);
+    static int getUdpPort(lua_State* L);
     static int addPeer(lua_State* L);
     static int advance(lua_State* L);
     static int getTime(lua_State* L);

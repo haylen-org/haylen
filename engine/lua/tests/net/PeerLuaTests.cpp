@@ -97,6 +97,43 @@ TEST_F(PeerLuaTest, PlaysASessionOverAWebSocketServerFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+TEST_F(PeerLuaTest, PlaysASessionOverUdpFromLua) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        server = net.newUdpSession({role = 'server', host = '127.0.0.1', maxMessageSize = 2048})
+        host = server:addPeer()
+        heard = {host = {}, client = {}}
+        function listen()
+            for _, event in ipairs(host:receive()) do heard.host[#heard.host + 1] = event end
+            if client then
+                for _, event in ipairs(client:receive()) do heard.client[#heard.client + 1] = event end
+            end
+        end
+    )");
+    // clang-format on
+
+    ASSERT_TRUE(playUntil(fixture, "server.port > 0"));
+    fixture.runLua("session = net.newUdpSession({host = '127.0.0.1', port = server.port, timeout = 5}) client = session:addPeer()");
+    ASSERT_TRUE(playUntil(fixture, "listen() or (#heard.host == 1 and #heard.client == 1)"));
+    EXPECT_EQ(fixture.lua("return heard.host[1].kind .. ' ' .. heard.host[1].player .. ' ' .. heard.client[1].kind .. ' ' .. heard.client[1].player"), "joined 2 joined 1");
+    EXPECT_EQ(fixture.lua("return host.role .. ' ' .. client.role .. ' ' .. client.localPlayer .. ' ' .. client:maxMessageSize('reliableOrdered') .. ' ' .. client:maxMessageSize('unreliable')"), "server client 2 2048 2048");
+
+    fixture.runLua("client:send(1, 'Move left.') host:send(2, 'State.', {channel = 'unreliable'})");
+    ASSERT_TRUE(playUntil(fixture, "listen() or (#heard.host == 2 and #heard.client == 2)"));
+    EXPECT_EQ(fixture.lua("return heard.host[2].data .. ' ' .. heard.client[2].data .. ' ' .. heard.client[2].channel"), "Move left. State. unreliable");
+
+    fixture.runLua("host:disconnect(2)");
+    ASSERT_TRUE(playUntil(fixture, "listen() or #heard.client == 3"));
+    EXPECT_EQ(fixture.lua("return heard.client[3].kind .. ' ' .. session:receive()[1].kind"), "left closed");
+    EXPECT_NE(fixture.lua("server:addPeer()").find("A UDP session holds one peer at a time, which it already has."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newUdpSession({port = 7777})").find("A client of a UDP session needs the address of its server in \"host\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newUdpSession({role = 'member'})").find("A UDP session takes the role \"server\" or \"client\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newUdpSession({role = 'server', address = '::'})").find("Unknown option \"address\""), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(PeerLuaTest, RefusesAWebRtcSessionWhereThePlatformHasNoConnections) {
     test::LuaFixture fixture;
 
