@@ -363,10 +363,10 @@ TEST_F(AssetsManagerTest, EqualOptionsShareOneCachedAsset) {
     test::LuaFixture fixture(getAssetFiles());
     haylen::assets::Manager& assets = fixture.engine().getAssets();
 
-    const haylen::graphics::Texture preloaded(assets.load<std::shared_ptr<haylen::graphics::TextureResource>>("texture", "images/red.png"));
+    const haylen::graphics::Texture preloaded = assets.load<haylen::graphics::Texture>("texture", "images/red.png");
     EXPECT_EQ(assets.load<haylen::graphics::Texture>("texture", "images/red.png"), preloaded);
     EXPECT_EQ(assets.load<haylen::graphics::Texture>("texture", "images/red.png", haylen::graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Nearest})), preloaded);
-    EXPECT_EQ(haylen::graphics::Texture(assets.load<std::shared_ptr<haylen::graphics::TextureResource>>("texture", "./images/red.png", {{"wrap", "clamp"}})), preloaded);
+    EXPECT_EQ(assets.load<haylen::graphics::Texture>("texture", "./images/red.png", {{"wrap", "clamp"}}), preloaded);
     const std::shared_ptr<haylen::text::Font> font = assets.load<std::shared_ptr<haylen::text::Font>>("font", "fonts/ui.ttf");
     EXPECT_EQ(assets.load<std::shared_ptr<haylen::text::Font>>("font", "fonts/ui.ttf", haylen::core::Json::object()), font);
     EXPECT_EQ(assets.getCachedCount(), 2U);
