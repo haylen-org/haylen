@@ -44,7 +44,6 @@
 #include "haylen/ui/UiPlugin.hpp"
 #include "platform/EmbeddingService.hpp"
 #include "platform/LaunchStack.hpp"
-#include "platform/LinkRelay.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/Process.hpp"
 #include "platform/ServiceWindow.hpp"
@@ -533,11 +532,11 @@ TEST_F(EngineTest, ReportsLowMemoryToTheApp) {
 
 TEST_F(EngineTest, PublishesTheLinksThatOpenTheApp) {
     // The link that launched the process waits until the main script of the app listens.
-    haylen::platform::SystemStateService::reportLink("island://open?map=harbor");
+    haylen::platform::Process::getCurrent().getSystemState().reportLink("island://open?map=harbor");
     test::LuaFixture fixture({{"source/main.lua", "links = {} require('haylen.events').on('linkOpened', function(link) links[#links + 1] = link.url end)"}});
     fixture.frames(1);
-    haylen::platform::SystemStateService::reportLink("island://open?map=cave");
-    haylen::platform::SystemStateService::reportLink("island://open?map=peak");
+    haylen::platform::Process::getCurrent().getSystemState().reportLink("island://open?map=cave");
+    haylen::platform::Process::getCurrent().getSystemState().reportLink("island://open?map=peak");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(links, ', ')"), "island://open?map=harbor, island://open?map=cave, island://open?map=peak");
 }
@@ -550,12 +549,12 @@ TEST_F(EngineTest, EndsALaunchedAppForTheLinksOfTheAppThatLaunchedIt) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return #links"), "0");
 
-    haylen::platform::SystemStateService::reportLink("island://open?map=cave");
+    haylen::platform::Process::getCurrent().getSystemState().reportLink("island://open?map=cave");
     fixture.frames(1);
     EXPECT_FALSE(fixture.engine().isLaunched());
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return #links") == "1"; }));
     EXPECT_EQ(fixture.lua("return links[1]"), "island://open?map=cave");
-    EXPECT_TRUE(haylen::platform::LinkRelay::take().empty());
+    EXPECT_TRUE(haylen::platform::Process::getCurrent().getSystemState().getLinks().take().empty());
 }
 
 // No frame is complete before the engine rendered one, so a splash screen never ends over a window that holds nothing yet.
@@ -875,7 +874,7 @@ TEST_F(EngineTest, ConstructorRejectsMissingParts) {
     haylen::core::Kernel& kernel = process.getKernel();
     const haylen::platform::LaunchStack launches;
     haylen::platform::ServiceWindow window(kernel, launches);
-    const haylen::core::Engine::Setup setup{.kernel = kernel, .window = window, .launches = launches, .nativeViews = process.getNativeViews()};
+    const haylen::core::Engine::Setup setup{.kernel = kernel, .window = window, .launches = launches, .nativeViews = process.getNativeViews(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies()};
     EXPECT_THROW(haylen::core::Engine(setup, std::make_unique<haylen::gpu::NullDevice>(), nullptr, haylen::core::AppConfig{}, std::make_unique<lua::Application>(), haylen::core::PluginSet(kernel)), std::invalid_argument);
     EXPECT_THROW(haylen::core::Engine(setup, std::make_unique<haylen::gpu::NullDevice>(), std::make_shared<haylen::io::MemoryPackage>("empty"), haylen::core::AppConfig{}, nullptr, haylen::core::PluginSet(kernel)), std::invalid_argument);
 }

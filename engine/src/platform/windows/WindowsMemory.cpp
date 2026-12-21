@@ -4,6 +4,7 @@
 
 #include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
 
 namespace haylen::platform {
@@ -44,7 +45,7 @@ void CALLBACK WindowsMemory::lowReached(void* context, BOOLEAN) {
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
         auto& memory = *static_cast<WindowsMemory*>(context);
-        SystemStateService::reportMemoryWarning(Event::MemoryLevel::Warning);
+        Process::getCurrent().getSystemState().reportMemoryWarning(Event::MemoryLevel::Warning);
         memory.waitFor(memory.high, &recovered);
     });
     // clang-format on

@@ -9,6 +9,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/native/HaylenNative.h"
 #include "platform/BridgeRelay.hpp"
+#include "platform/Process.hpp"
 #include "platform/ScreenRelay.hpp"
 
 // clang-format off
@@ -80,12 +81,12 @@ std::vector<std::vector<std::byte>> WebBridge::readBuffers(const std::uint32_t* 
 }
 
 void WebBridge::resolve(double call, bool ok, const char* json, const std::uint32_t* buffers, int count) {
-    BridgeRelay::resolve(static_cast<std::uint64_t>(call), ok, json, readBuffers(buffers, count));
+    Process::getCurrent().getNativeReplies().getBridgeRelay().resolve(static_cast<std::uint64_t>(call), ok, json, readBuffers(buffers, count));
 }
 
 void WebBridge::emit(const char* event, const char* json, const std::uint32_t* buffers, int count, int flags) {
     const Bridge::EmitOptions options{.retain = (flags & HAYLEN_NATIVE_EMIT_RETAIN) != 0, .batched = (flags & HAYLEN_NATIVE_EMIT_BATCHED) != 0};
-    BridgeRelay::emitOrKeep({.name = event, .json = json, .buffers = readBuffers(buffers, count), .options = options});
+    Process::getCurrent().getNativeReplies().getBridgeRelay().emitOrKeep({.name = event, .json = json, .buffers = readBuffers(buffers, count), .options = options});
 }
 
 void WebBridge::finishScreen(double id, bool ok, const char* json, const std::uint32_t* buffers, int count) {

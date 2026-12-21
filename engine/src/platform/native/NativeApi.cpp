@@ -8,6 +8,7 @@
 #include "haylen/platform/PluginStreams.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/BridgeRelay.hpp"
+#include "platform/Process.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "varn/varn.h"
 
@@ -167,13 +168,13 @@ void NativeApi::emit(const char* event, const char* payloadJson, const HaylenNat
         }
 
         const Bridge::EmitOptions options{.retain = (flags & HAYLEN_NATIVE_EMIT_RETAIN) != 0, .batched = (flags & HAYLEN_NATIVE_EMIT_BATCHED) != 0};
-        BridgeRelay::emitOrKeep({.name = event, .json = payloadJson != nullptr ? payloadJson : "null", .buffers = copyBuffers(buffers, bufferCount), .options = options});
+        Process::getCurrent().getNativeReplies().getBridgeRelay().emitOrKeep({.name = event, .json = payloadJson != nullptr ? payloadJson : "null", .buffers = copyBuffers(buffers, bufferCount), .options = options});
     });
     // clang-format on
 }
 
 void NativeApi::resolve(std::uint64_t call, int ok, const char* resultJson, const HaylenNativeBuffer* buffers, std::size_t bufferCount) {
-    BoundaryGuard::run(__func__, [&] { BridgeRelay::resolve(call, ok != 0, resultJson != nullptr ? resultJson : "null", copyBuffers(buffers, bufferCount)); });
+    BoundaryGuard::run(__func__, [&] { Process::getCurrent().getNativeReplies().getBridgeRelay().resolve(call, ok != 0, resultJson != nullptr ? resultJson : "null", copyBuffers(buffers, bufferCount)); });
 }
 
 // A stream is owned by the registry for the life of the process, so its address is the handle that the library keeps.

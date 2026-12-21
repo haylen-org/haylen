@@ -4,9 +4,6 @@
 
 namespace haylen::platform {
 
-std::mutex& LinkRelay::mutex = *new std::mutex();
-std::vector<std::string>& LinkRelay::links = *new std::vector<std::string>();
-
 void LinkRelay::receive(std::string url) {
     const std::scoped_lock lock(mutex);
     links.push_back(std::move(url));

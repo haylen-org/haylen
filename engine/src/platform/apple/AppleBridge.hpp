@@ -28,7 +28,7 @@ class AppleBridge final {
     // Runs the cancel block that the handler of a pending call returned, and drops the answer that may still come.
     static void cancel(std::uint64_t call);
 
-    // Sends a native event to the engine through `BridgeRelay::emitOrKeep`, where NSData values anywhere inside the payload cross as byte buffers, and drops a payload that JSON cannot hold. Events sent while no app runs, such as while the app launches or restarts, wait for the next app.
+    // Sends a native event to the engine through `BridgeRelay::emitOrKeep` of the process, where NSData values anywhere inside the payload cross as byte buffers, and drops a payload that JSON cannot hold. Events sent while no app runs, such as while the app launches or restarts, wait for the next app.
     static void emit(NSString* event, id payload, const Bridge::EmitOptions& options);
 
     [[nodiscard]] static id fromJson(std::string_view text);

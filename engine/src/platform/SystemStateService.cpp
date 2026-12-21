@@ -10,9 +10,6 @@
 #include "haylen/localization/LanguageTag.hpp"
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/TextCurve.hpp"
-#include "platform/AccessibilityRelay.hpp"
-#include "platform/LinkRelay.hpp"
-#include "platform/MemoryWarning.hpp"
 
 namespace haylen::platform {
 
@@ -68,15 +65,15 @@ void SystemStateService::reportAccessibilitySettings(const AccessibilitySettings
 }
 
 void SystemStateService::reportMemoryWarning(Event::MemoryLevel level) noexcept {
-    MemoryWarning::raise(level);
+    memoryWarning.raise(level);
 }
 
 void SystemStateService::reportLink(std::string url) {
-    LinkRelay::receive(std::move(url));
+    links.receive(std::move(url));
 }
 
 void SystemStateService::reportAccessibilityAction(const Accessibility::Request& request) {
-    AccessibilityRelay::perform(request);
+    accessibilityRelay.perform(request);
 }
 
 void SystemStateService::setTheme(SystemStateClient::Theme value) noexcept {

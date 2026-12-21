@@ -2,8 +2,6 @@
 
 namespace haylen::platform {
 
-std::atomic<std::uint8_t> MemoryWarning::raised = kNone;
-
 // A warning never lowers a critical level that waits for the frame.
 void MemoryWarning::raise(Event::MemoryLevel level) noexcept {
     const auto value = static_cast<std::uint8_t>(static_cast<std::uint8_t>(level) + 1);

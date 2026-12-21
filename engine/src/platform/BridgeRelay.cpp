@@ -7,10 +7,6 @@
 
 namespace haylen::platform {
 
-std::mutex& BridgeRelay::mutex = *new std::mutex();
-Bridge* BridgeRelay::bridge = nullptr;
-KeptEvents& BridgeRelay::kept = *new KeptEvents();
-
 void BridgeRelay::attach(Bridge& value) {
     const std::scoped_lock lock(mutex);
     bridge = &value;

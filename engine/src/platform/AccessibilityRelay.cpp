@@ -2,9 +2,6 @@
 
 namespace haylen::platform {
 
-std::mutex& AccessibilityRelay::mutex = *new std::mutex();
-Accessibility* AccessibilityRelay::accessibility = nullptr;
-
 void AccessibilityRelay::attach(Accessibility& value) noexcept {
     const std::scoped_lock lock(mutex);
     accessibility = &value;

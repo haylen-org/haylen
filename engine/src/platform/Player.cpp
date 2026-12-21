@@ -42,7 +42,6 @@
 #include "platform/GraphicsApiOrder.hpp"
 #include "platform/LaunchOptions.hpp"
 #include "platform/LaunchStack.hpp"
-#include "platform/MemoryWarning.hpp"
 #include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SdkShaders.hpp"
@@ -125,7 +124,7 @@ void Player::prepare(int argc, char* argv[], const Options& options) {
             return;
         }
 
-        SystemStateService::reportLink(std::move(launchOptions.link));
+        Process::getCurrent().getSystemState().reportLink(std::move(launchOptions.link));
     }
 
     if (links.isPresent()) {
@@ -332,7 +331,8 @@ core::Kernel& Player::getKernel() noexcept {
 
 core::Engine::Setup Player::getEngineSetup() noexcept {
     Player& runtime = getCurrent();
-    return {.kernel = getKernel(), .window = runtime.appWindow, .launches = runtime.launches, .nativeViews = Process::getCurrent().getNativeViews(), .launchReason = runtime.launchReason, .audioDevice = runtime.allowed.audioDevice};
+    Process& process = Process::getCurrent();
+    return {.kernel = getKernel(), .window = runtime.appWindow, .launches = runtime.launches, .nativeViews = process.getNativeViews(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .launchReason = runtime.launchReason, .audioDevice = runtime.allowed.audioDevice};
 }
 
 // The plugins of the process are those of the executable, which the first phase configures. A plugin that ends the process leaves its status for the exit of the process, and a plugin that cannot start ends it with the status 1, with its failure in the log and on the page, since no app runs without the plugins of its process.
@@ -512,11 +512,11 @@ void Player::frame(double seconds) {
 void Player::play(double seconds) {
     desktop.updateWindow();
 
-    if (const std::optional<Event::MemoryLevel> level = MemoryWarning::take()) {
+    Process& process = Process::getCurrent();
+    if (const std::optional<Event::MemoryLevel> level = process.getSystemState().getMemoryWarning().take()) {
         engine->handleEvent({.type = Event::Type::LowMemory, .memoryLevel = *level});
     }
 
-    Process& process = Process::getCurrent();
     for (const Event& event : process.takePostedEvents()) {
         deliver(event);
     }

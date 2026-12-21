@@ -6,6 +6,7 @@
 
 #include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
 
 namespace haylen::platform {
@@ -25,7 +26,7 @@ void AppleMemory::stop() {
 
 void AppleMemory::warn() const {
     const bool critical = (dispatch_source_get_data(pressure) & DISPATCH_MEMORYPRESSURE_CRITICAL) != 0;
-    SystemStateService::reportMemoryWarning(critical ? Event::MemoryLevel::Critical : Event::MemoryLevel::Warning);
+    Process::getCurrent().getSystemState().reportMemoryWarning(critical ? Event::MemoryLevel::Critical : Event::MemoryLevel::Warning);
 }
 #else
 void AppleMemory::observe() {
@@ -37,7 +38,7 @@ void AppleMemory::stop() {
 }
 
 void AppleMemory::warn() {
-    SystemStateService::reportMemoryWarning(Event::MemoryLevel::Warning);
+    Process::getCurrent().getSystemState().reportMemoryWarning(Event::MemoryLevel::Warning);
 }
 #endif
 

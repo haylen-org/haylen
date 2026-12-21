@@ -26,14 +26,13 @@
 #include "haylen/platform/SystemStateClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
-#include "platform/BridgeRelay.hpp"
 #include "platform/ContractBuffers.hpp"
 #include "platform/ContractScreen.hpp"
-#include "platform/LinkRelay.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/ScreenRelay.hpp"
+#include "platform/SystemStateService.hpp"
 
 namespace haylen::platform {
 
@@ -434,14 +433,14 @@ void EnginePlatform::publishLinks() {
     }
 
     if (engine.isLaunched()) {
-        if (LinkRelay::hasLinks()) {
+        if (state.systemState.getLinks().hasLinks()) {
             engine.quit();
         }
 
         return;
     }
 
-    for (const std::string& url : LinkRelay::take()) {
+    for (const std::string& url : state.systemState.getLinks().take()) {
         state.events.emit(core::Engine::LinkOpened{.url = url});
     }
 }
@@ -500,7 +499,7 @@ void EnginePlatform::dispatchNative(std::uint64_t id, std::string_view method, s
     }
 
     if (!nativeCalls.isPresent()) {
-        BridgeRelay::resolve(id, false, core::Json{{"message", std::format("No native handler is registered for \"{}\".", method)}, {"code", "noHandler"}}.dump());
+        bridge->resolve(id, false, core::Json{{"message", std::format("No native handler is registered for \"{}\".", method)}, {"code", "noHandler"}}.dump());
         return;
     }
 

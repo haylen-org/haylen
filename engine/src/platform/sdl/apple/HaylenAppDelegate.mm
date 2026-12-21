@@ -132,7 +132,7 @@ using haylen::platform::sdl::Runtime;
 // Every link reaches the app as `linkOpened` and the plugins in their delegate.
 - (void)application:(NSApplication*)application openURLs:(NSArray<NSURL*>*)urls {
     for (NSURL* url in urls) {
-        BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportLink(url.absoluteString.UTF8String); });
+        BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportLink(url.absoluteString.UTF8String); });
     }
 
     for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {

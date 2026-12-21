@@ -11,6 +11,7 @@
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/AccessibilityText.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
 #import "platform/apple/AppleStrings.hpp"
 #import "platform/apple/HaylenAccessibilityView.h"
@@ -72,11 +73,11 @@ using haylen::platform::BoundaryGuard;
 }
 
 - (void)perform:(AccessibilityElement::Action)action {
-    BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportAccessibilityAction({.element = _identifier, .action = action}); });
+    BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = _identifier, .action = action}); });
 }
 
 - (void)performText:(AccessibilityElement::Action)action start:(std::uint32_t)start end:(std::uint32_t)end text:(NSString*)given {
-    BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportAccessibilityAction({.element = _identifier, .action = action, .selectionStart = start, .selectionEnd = end, .text = std::string(given.UTF8String)}); });
+    BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = _identifier, .action = action, .selectionStart = start, .selectionEnd = end, .text = std::string(given.UTF8String)}); });
 }
 
 #if TARGET_OS_OSX

@@ -4,6 +4,7 @@
 
 #include "haylen/core/Log.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 
@@ -104,7 +105,7 @@ void LinuxLinks::open(void* parameters) const {
     void* links = gio.getChild(parameters, 0);
     for (std::size_t index = 0, count = gio.countChildren(links); index < count; ++index) {
         void* link = gio.getChild(links, index);
-        SystemStateService::reportLink(gio.getString(link, nullptr));
+        Process::getCurrent().getSystemState().reportLink(gio.getString(link, nullptr));
         gio.unref(link);
     }
 

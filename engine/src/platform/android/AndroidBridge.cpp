@@ -6,6 +6,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "platform/BridgeRelay.hpp"
+#include "platform/Process.hpp"
 
 namespace haylen::platform {
 
@@ -35,7 +36,7 @@ void AndroidBridge::dispatch(std::uint64_t id, std::string_view method, std::str
 
     if (!taken) {
         const std::string message = "The call \"" + std::string(method) + "\" failed, because its Android code threw an exception, whose stack logcat shows under the tag \"System.err\".";
-        BridgeRelay::resolve(id, false, core::Json{{"message", message}, {"code", "exception"}}.dump());
+        Process::getCurrent().getNativeReplies().getBridgeRelay().resolve(id, false, core::Json{{"message", message}, {"code", "exception"}}.dump());
     }
 }
 

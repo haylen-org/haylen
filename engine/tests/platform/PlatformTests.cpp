@@ -17,7 +17,6 @@
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/platform/Bridge.hpp"
-#include "haylen/platform/native/NativeApi.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/GamepadSlots.hpp"
 #include "platform/GamepadVendors.hpp"
@@ -70,22 +69,23 @@ TEST(KeyboardTranslatorTest, TypesWhatThePlainKeyboardCommits) {
 TEST(BridgeRelayTest, ForwardsNativeRepliesToTheAttachedBridge) {
     std::vector<std::string> calls;
     Bridge bridge([&calls](std::uint64_t, std::string_view method, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) { calls.emplace_back(method); }, [](std::uint64_t, std::string_view) {});
+    BridgeRelay relay;
     std::vector<Bridge::Result> results;
     std::vector<core::Json> events;
     const std::uint64_t call = bridge.call("native.method", {.json = core::Json::object()}, [&](Bridge::Result result) { results.push_back(std::move(result)); });
     core::Connection connection = bridge.on("native.event", [&](const Bridge::Payload& payload) { events.push_back(payload.json); });
 
-    BridgeRelay::resolve(call, true, "1");
-    BridgeRelay::emit("native.event", "2", {}, {});
-    BridgeRelay::emit("native.late", "5", {}, {.retain = true});
+    relay.resolve(call, true, "1");
+    relay.emit("native.event", "2", {}, {});
+    relay.emit("native.late", "5", {}, {.retain = true});
     bridge.pump();
     EXPECT_TRUE(results.empty()) << "Nothing reaches a bridge that is not attached.";
 
-    BridgeRelay::attach(bridge);
-    BridgeRelay::resolve(call, true, R"({"value": 3, "raw": {"$bytes": 0}})", {{std::byte{9}, std::byte{0}}});
-    BridgeRelay::emit("native.event", "4", {}, {});
-    BridgeRelay::emit("native.late", "6", {}, {.retain = true});
-    BridgeRelay::detach(bridge);
+    relay.attach(bridge);
+    relay.resolve(call, true, R"({"value": 3, "raw": {"$bytes": 0}})", {{std::byte{9}, std::byte{0}}});
+    relay.emit("native.event", "4", {}, {});
+    relay.emit("native.late", "6", {}, {.retain = true});
+    relay.detach(bridge);
     bridge.pump();
     ASSERT_EQ(results.size(), 1U);
     EXPECT_EQ(results.front().value.json.at("value"), 3);
@@ -105,13 +105,13 @@ TEST(BridgeRelayTest, KeepsTheNewestEventsOfNativeLibrariesForTheNextApp) {
     Bridge bridge([](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
     std::vector<core::Json> samples;
     core::Connection connection = bridge.on("native.sample", [&](const Bridge::Payload& payload) { samples.push_back(payload.json); });
-    const HaylenNativeApi& api = NativeApi::get();
+    BridgeRelay relay;
     for (std::size_t index = 0; index < KeptEvents::kLimitPerName + 8; ++index) {
-        api.emit("native.sample", std::to_string(index).c_str(), nullptr, 0, 0);
+        relay.emitOrKeep({.name = "native.sample", .json = std::to_string(index)});
     }
 
-    BridgeRelay::attach(bridge);
-    BridgeRelay::detach(bridge);
+    relay.attach(bridge);
+    relay.detach(bridge);
     bridge.pump();
     ASSERT_EQ(samples.size(), KeptEvents::kLimitPerName);
     EXPECT_EQ(samples.front(), 8);
@@ -119,17 +119,18 @@ TEST(BridgeRelayTest, KeepsTheNewestEventsOfNativeLibrariesForTheNextApp) {
 }
 
 TEST(MemoryWarningTest, HandsEachWarningOverOnceWithTheHighestLevel) {
-    EXPECT_FALSE(MemoryWarning::take());
-    MemoryWarning::raise(Event::MemoryLevel::Warning);
-    MemoryWarning::raise(Event::MemoryLevel::Warning);
-    EXPECT_EQ(MemoryWarning::take(), Event::MemoryLevel::Warning);
-    EXPECT_FALSE(MemoryWarning::take());
+    MemoryWarning warning;
+    EXPECT_FALSE(warning.take());
+    warning.raise(Event::MemoryLevel::Warning);
+    warning.raise(Event::MemoryLevel::Warning);
+    EXPECT_EQ(warning.take(), Event::MemoryLevel::Warning);
+    EXPECT_FALSE(warning.take());
 
     // A warning that comes after a critical level before the frame keeps the frame critical.
-    MemoryWarning::raise(Event::MemoryLevel::Critical);
-    MemoryWarning::raise(Event::MemoryLevel::Warning);
-    EXPECT_EQ(MemoryWarning::take(), Event::MemoryLevel::Critical);
-    EXPECT_FALSE(MemoryWarning::take());
+    warning.raise(Event::MemoryLevel::Critical);
+    warning.raise(Event::MemoryLevel::Warning);
+    EXPECT_EQ(warning.take(), Event::MemoryLevel::Critical);
+    EXPECT_FALSE(warning.take());
 }
 
 TEST(ReportedStateTest, GivesANewAppTheStateThePlatformReportedLast) {

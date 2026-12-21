@@ -9,6 +9,7 @@
 #include "haylen/core/Version.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 #include "platform/linux/X11Desktop.hpp"
@@ -721,12 +722,12 @@ void LinuxAccessibility::answerEditableText(const Object& object, const char* me
 
 void LinuxAccessibility::perform(const Object& object, AccessibilityElement::Action action) {
     if (object.kind == Object::Kind::Element) {
-        SystemStateService::reportAccessibilityAction({.element = object.id, .action = action});
+        Process::getCurrent().getSystemState().reportAccessibilityAction({.element = object.id, .action = action});
     }
 }
 
 void LinuxAccessibility::performText(const Object& object, AccessibilityElement::Action action, std::uint32_t first, std::uint32_t last, std::string replacement) {
-    SystemStateService::reportAccessibilityAction({.element = object.id, .action = action, .selectionStart = first, .selectionEnd = last, .text = std::move(replacement)});
+    Process::getCurrent().getSystemState().reportAccessibilityAction({.element = object.id, .action = action, .selectionStart = first, .selectionEnd = last, .text = std::move(replacement)});
 }
 
 void* LinuxAccessibility::newRectangle(const math::Rect2D& area) const {

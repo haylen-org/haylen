@@ -8,6 +8,7 @@
 #include "haylen/core/Log.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/BridgeRelay.hpp"
+#include "platform/Process.hpp"
 #import "platform/apple/AppleStrings.hpp"
 
 namespace haylen::platform {
@@ -92,7 +93,7 @@ void AppleBridge::emit(NSString* event, id payload, const Bridge::EmitOptions& o
         return;
     }
 
-    BridgeRelay::emitOrKeep({.name = event.UTF8String, .json = std::move(encoded->json), .buffers = std::move(encoded->buffers), .views = std::move(encoded->views), .options = options});
+    Process::getCurrent().getNativeReplies().getBridgeRelay().emitOrKeep({.name = event.UTF8String, .json = std::move(encoded->json), .buffers = std::move(encoded->buffers), .views = std::move(encoded->views), .options = options});
 }
 
 std::optional<AppleBridge::Encoded> AppleBridge::encode(id value) {
@@ -213,7 +214,7 @@ id AppleBridge::decode(std::string_view json, std::span<const std::vector<std::b
 // A failure whose code or data JSON cannot hold fails with its message alone.
 void AppleBridge::fail(std::uint64_t call, NSDictionary* failure) {
     const std::optional<Encoded> encoded = encode(failure);
-    BridgeRelay::resolve(call, false, encoded ? encoded->json : encode(@{@"message" : failure[@"message"]})->json);
+    Process::getCurrent().getNativeReplies().getBridgeRelay().resolve(call, false, encoded ? encoded->json : encode(@{@"message" : failure[@"message"]})->json);
 }
 
 // A call answers once, and not after it was cancelled. Failures reach the bridge as an object with a message and the code and data of the handler, and a success value that JSON cannot hold fails the call instead of answering with garbage.
@@ -247,7 +248,7 @@ void AppleBridge::answer(std::uint64_t call, NSString* method, BOOL ok, id resul
         return;
     }
 
-    BridgeRelay::resolve(call, true, encoded->json, std::move(encoded->buffers));
+    Process::getCurrent().getNativeReplies().getBridgeRelay().resolve(call, true, encoded->json, std::move(encoded->buffers));
 }
 
 } // namespace haylen::platform

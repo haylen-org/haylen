@@ -15,10 +15,13 @@
 #include "haylen/platform/SystemStateProvider.hpp"
 #include "haylen/platform/Theme.hpp"
 #include "haylen/platform/ThermalState.hpp"
+#include "platform/AccessibilityRelay.hpp"
+#include "platform/LinkRelay.hpp"
+#include "platform/MemoryWarning.hpp"
 
 namespace haylen::platform {
 
-// Provides `haylen.platform.SystemState`, which keeps the last report of the theme, the battery, the power saving mode, the thermal state, the time zone, the languages and the accessibility settings and hands the memory warnings, the links and the actions of the screen reader to the engine. The runtimes of the engine report through the methods that take the types of the engine, from any thread, and a port reports through the contract.
+// Provides `haylen.platform.SystemState`, which keeps the last report of the theme, the battery, the power saving mode, the thermal state, the time zone, the languages and the accessibility settings and hands the memory warnings, the links and the actions of the screen reader to the engine. The runtimes of the engine report through the methods that take the types of the engine, from any thread, and a port reports through the contract. The process keeps the one instance, and every engine that it runs takes the memory warnings, the links and the actions from it.
 class SystemStateService final : public SystemStateProvider {
   public:
     void reportTheme(Theme value);
@@ -30,9 +33,21 @@ class SystemStateService final : public SystemStateProvider {
     // Takes the languages the person prefers, most preferred first, as the platform writes them, and keeps the canonical form of each once. A text that is no language tag is left out with a warning.
     void reportLanguages(std::span<const std::string> value);
     void reportAccessibilitySettings(const AccessibilitySettings& value);
-    static void reportMemoryWarning(Event::MemoryLevel level) noexcept;
-    static void reportLink(std::string url);
-    static void reportAccessibilityAction(const Accessibility::Request& request);
+    void reportMemoryWarning(Event::MemoryLevel level) noexcept;
+    void reportLink(std::string url);
+    void reportAccessibilityAction(const Accessibility::Request& request);
+
+    [[nodiscard]] MemoryWarning& getMemoryWarning() noexcept {
+        return memoryWarning;
+    }
+
+    [[nodiscard]] LinkRelay& getLinks() noexcept {
+        return links;
+    }
+
+    [[nodiscard]] AccessibilityRelay& getAccessibilityRelay() noexcept {
+        return accessibilityRelay;
+    }
 
     void setTheme(SystemStateClient::Theme theme) noexcept override;
     void setBattery(const SystemStateClient::Battery& battery) override;
@@ -74,6 +89,9 @@ class SystemStateService final : public SystemStateProvider {
     std::string timeZone;
     std::vector<std::string> languages;
     AccessibilitySettings accessibility;
+    MemoryWarning memoryWarning;
+    LinkRelay links;
+    AccessibilityRelay accessibilityRelay;
 
     // What the last read on the frame thread handed out, which stays valid until the next read.
     std::string readZone;

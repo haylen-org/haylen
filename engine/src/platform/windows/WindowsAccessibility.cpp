@@ -4,6 +4,7 @@
 #include <uiautomation.h>
 
 #include "platform/NativeWindow.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
 #include "platform/windows/WindowsAccessibilityRoot.hpp"
 #include "platform/windows/WindowsAccessibilityTree.hpp"
@@ -46,7 +47,7 @@ void WindowsAccessibility::release() noexcept {
 // The window keeps one tree for every app that runs in it, which each app fills with its own elements.
 WindowsAccessibilityTree& WindowsAccessibility::getTree(HWND window) {
     if (tree == nullptr) {
-        tree = std::make_shared<WindowsAccessibilityTree>(window, [](const Accessibility::Request& request) { SystemStateService::reportAccessibilityAction(request); });
+        tree = std::make_shared<WindowsAccessibilityTree>(window, [](const Accessibility::Request& request) { Process::getCurrent().getSystemState().reportAccessibilityAction(request); });
     }
 
     return *tree;

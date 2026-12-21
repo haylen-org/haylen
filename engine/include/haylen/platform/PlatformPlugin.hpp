@@ -14,12 +14,17 @@
 
 namespace haylen::platform {
 
+class AccessibilityRelay;
+class BridgeRelay;
 class Window;
 
 // Connects the replies and events of native code and the actions of screen readers to the app while it runs, and hands the external textures of the engine the video streams that the app draws. The fullscreen of the window is the section `window` of the settings of the storage, under `window.fullscreen`.
 class PlatformPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.platform.Platform";
+
+    // Connects the app to the relays of the process, which outlive every engine.
+    PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge) noexcept;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -38,6 +43,8 @@ class PlatformPlugin final : public core::Plugin {
         core::ScopedConnection entry;
     };
 
+    AccessibilityRelay& accessibilityRelay;
+    BridgeRelay& bridgeRelay;
     std::vector<Watched> watched;
     HaylenObject sectionsObject{};
     std::optional<storage::JsonSettingsSection> settings;

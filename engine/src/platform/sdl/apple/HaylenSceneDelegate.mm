@@ -238,7 +238,7 @@ using haylen::platform::sdl::AppleApplication;
 // SDL turns the links that open the app into dropped files, which the engine does not read, so the scene delegate reports each link as `linkOpened`, and the plugins receive them in their delegate.
 - (void)scene:(UIScene*)scene openURLContexts:(NSSet<UIOpenURLContext*>*)URLContexts {
     for (UIOpenURLContext* context in URLContexts) {
-        BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportLink(context.URL.absoluteString.UTF8String); });
+        BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportLink(context.URL.absoluteString.UTF8String); });
     }
 
     for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
@@ -249,7 +249,7 @@ using haylen::platform::sdl::AppleApplication;
 // A universal link arrives as an activity that browses its web page.
 - (void)scene:(UIScene*)scene continueUserActivity:(NSUserActivity*)userActivity {
     if ([userActivity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb] && userActivity.webpageURL != nil) {
-        BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportLink(userActivity.webpageURL.absoluteString.UTF8String); });
+        BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportLink(userActivity.webpageURL.absoluteString.UTF8String); });
     }
 
     for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {

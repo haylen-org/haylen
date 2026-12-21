@@ -2,6 +2,7 @@
 
 #include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 
@@ -22,7 +23,7 @@ void LinuxMemory::stop() {
 
 // GIO warns at a low, a medium and a critical level, and only the last one says that the system is about to end processes.
 void LinuxMemory::warned(void*, std::uint32_t level, void*) {
-    BoundaryGuard::run(__func__, [&] { SystemStateService::reportMemoryWarning(level >= kCriticalMemory ? Event::MemoryLevel::Critical : Event::MemoryLevel::Warning); });
+    BoundaryGuard::run(__func__, [&] { Process::getCurrent().getSystemState().reportMemoryWarning(level >= kCriticalMemory ? Event::MemoryLevel::Critical : Event::MemoryLevel::Warning); });
 }
 
 } // namespace haylen::platform

@@ -13,6 +13,8 @@
 
 namespace haylen::platform {
 
+PlatformPlugin::PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge) noexcept : accessibilityRelay(accessibility), bridgeRelay(bridge) {}
+
 void PlatformPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.platform");
     definition.setName("Platform");
@@ -21,8 +23,8 @@ void PlatformPlugin::define(core::PluginDefinition& definition) {
 }
 
 void PlatformPlugin::start(core::Engine& engine) {
-    platform::BridgeRelay::attach(engine.getPlatform());
-    platform::AccessibilityRelay::attach(engine.getAccessibility());
+    bridgeRelay.attach(engine.getPlatform());
+    accessibilityRelay.attach(engine.getAccessibility());
 
     const storage::SettingsSectionsClient sections(sectionsObject);
     if (sections.isPresent()) {
@@ -55,8 +57,8 @@ void PlatformPlugin::applyWindow(platform::Window& window, const core::Json& sto
 
 // The streams outlive the engine, so their textures let go of the GPU objects and the listeners of this engine, and keep the newest frame for the next one.
 void PlatformPlugin::stop(core::Engine& engine) {
-    platform::AccessibilityRelay::detach(engine.getAccessibility());
-    platform::BridgeRelay::detach(engine.getPlatform());
+    accessibilityRelay.detach(engine.getAccessibility());
+    bridgeRelay.detach(engine.getPlatform());
     if (settings) {
         settings->remove();
         settings.reset();

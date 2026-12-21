@@ -5,6 +5,7 @@
 
 #include "core/WideText.hpp"
 #include "haylen/core/Log.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
 
 namespace haylen::platform {
@@ -53,7 +54,7 @@ void WindowsLinks::serve(const std::wstring& name) {
         DWORD read = 0;
         if (connected && ReadFile(pipe, url.data(), kMaxLinkBytes, &read, nullptr) && read > 0) {
             url.resize(read);
-            SystemStateService::reportLink(std::move(url));
+            Process::getCurrent().getSystemState().reportLink(std::move(url));
         }
 
         HANDLE next = CreateNamedPipeW(name.c_str(), PIPE_ACCESS_INBOUND, kMode, PIPE_UNLIMITED_INSTANCES, 0, kMaxLinkBytes, 0, nullptr);

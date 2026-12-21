@@ -10,7 +10,7 @@
 
 namespace haylen::platform {
 
-// Hands the links that Windows opens to the instance of the app that runs. Windows starts a new process for every link of a URL scheme that the registry names, with the link after `--link`, so the new process writes the link into the named pipe of the app in the session of the person, and the instance that runs reads it there on a thread of its own and reports it to `LinkRelay`.
+// Hands the links that Windows opens to the instance of the app that runs. Windows starts a new process for every link of a URL scheme that the registry names, with the link after `--link`, so the new process writes the link into the named pipe of the app in the session of the person, and the instance that runs reads it there on a thread of its own and reports it to the system state of the process.
 class WindowsLinks final : public LinksProvider {
   public:
     [[nodiscard]] bool forward(std::string_view identifier, std::string_view url) noexcept override;

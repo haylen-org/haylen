@@ -31,8 +31,10 @@
 #include "haylen/ui/UiPlugin.hpp"
 #include "input/InputPlugin.hpp"
 #include "platform/LaunchStack.hpp"
+#include "platform/NativeRepliesService.hpp"
 #include "platform/ReturnHoldPlugin.hpp"
 #include "platform/RuntimeServices.hpp"
+#include "platform/SystemStateService.hpp"
 #include "scenes/ScenesPlugin.hpp"
 #include "timers/TimersPlugin.hpp"
 #include "tweens/TweensPlugin.hpp"
@@ -70,7 +72,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<ui::UiPlugin>());
     set.addBuiltIn(std::make_unique<platform::ReturnHoldPlugin>(setup.launches));
     set.addBuiltIn(std::make_unique<net::NetPlugin>());
-    set.addBuiltIn(std::make_unique<platform::PlatformPlugin>());
+    set.addBuiltIn(std::make_unique<platform::PlatformPlugin>(setup.systemState.getAccessibilityRelay(), setup.nativeReplies.getBridgeRelay()));
     set.addBuiltIn(std::make_unique<scenes::ScenesPlugin>());
 }
 

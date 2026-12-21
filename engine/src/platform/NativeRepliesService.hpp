@@ -1,16 +1,24 @@
 #pragma once
 
 #include "haylen/platform/NativeRepliesProvider.hpp"
+#include "platform/BridgeRelay.hpp"
 
 namespace haylen::platform {
 
-// Provides `haylen.platform.NativeReplies`, which carries what the native parts of plugins in any language answer to the bridge and the screens of the engine, such as those of a port, while the native parts of the platforms of the engine hand their answers to the relays directly.
+// Provides `haylen.platform.NativeReplies`, which carries what the native parts of plugins in any language answer to the bridge and the screens of the engine, such as those of a port, while the native parts of the platforms of the engine hand their answers to the relays directly. The process keeps the one instance with the relay of the bridge.
 class NativeRepliesService final : public NativeRepliesProvider {
   public:
     void resolve(const NativeRepliesClient::Reply& reply) override;
     void emit(const NativeRepliesClient::Event& event) override;
     void finishScreen(const NativeRepliesClient::Reply& reply) override;
     void restoreScreen(const NativeRepliesClient::Restored& restored) override;
+
+    [[nodiscard]] BridgeRelay& getBridgeRelay() noexcept {
+        return bridgeRelay;
+    }
+
+  private:
+    BridgeRelay bridgeRelay;
 };
 
 } // namespace haylen::platform

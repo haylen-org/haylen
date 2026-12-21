@@ -43,7 +43,7 @@ Every step carries the JSON text of the payload together with its byte buffers, 
 2. A handler registered inside the engine answers first. That is a C++ handler of `Bridge::registerHandler`, which runs during the call itself.
 3. Otherwise the bridge serializes the parameters and hands `(id, method, paramsJson, buffers)` to the dispatcher of the engine. A handler that a native library registered through `HaylenNativeApi`, in `engine/src/platform/native/NativeApi.cpp`, answers next.
 4. Otherwise the engine hands the call to the service `haylen.platform.NativeCalls` of the [plugin contract](../reference/contract.md), which the platform provides where it runs native parts of plugins: `HaylenBridge` on Android and Apple platforms and `Module.haylen` on the web. Windows and Linux provide none, so the call fails there, as [desktop](#desktop) explains.
-5. Native code answers once, from any thread. The answer goes through `platform::BridgeRelay::resolve` in `engine/src/platform/BridgeRelay.cpp` to the bridge of the running engine, which the platform plugin attaches when the app starts. Native parts of any language, such as those of a port, answer through the service `haylen.platform.NativeReplies`, which reaches the same relay. The bridge parses the answer and queues it.
+5. Native code answers once, from any thread. The answer goes through `resolve` of the `platform::BridgeRelay` that the native replies of the process keep, in `engine/src/platform/BridgeRelay.cpp`, to the bridge of the running engine, which the platform plugin attaches when the app starts. Native parts of any language, such as those of a port, answer through the service `haylen.platform.NativeReplies`, which reaches the same relay. The bridge parses the answer and queues it.
 6. At the start of every frame, `Engine::frame` calls `Bridge::pump`. The pump runs the queued callbacks, the events and the work that native callbacks posted, on the frame thread. Then it polls the event loop of Varn, before the fixed update and the update.
 
 A method that no handler answers fails with the code `noHandler`. The headless platform of the engine tests and of `haylen-headless` has no native side. It records each call that no engine handler answers and leaves it pending, so a test answers it or the call waits, as [testing bridge code](#testing-bridge-code) shows.
@@ -83,7 +83,7 @@ An awaited call costs one frame of the platform. The emulator draws without a wi
 
 ## Events
 
-Native code sends events with `emit` and the app listens with `bridge.on`. Events take the same road as answers: `BridgeRelay::emit(event, payloadJson, buffers, options)` queues the event, and `pump` delivers it to every listener of its name. An event with invalid JSON, or whose JSON refers to a buffer it lacks, is logged and dropped. An event that arrives while no app runs is dropped, and so is an event that nothing listens to, unless it is retained.
+Native code sends events with `emit` and the app listens with `bridge.on`. Events take the same road as answers: `emit(event, payloadJson, buffers, options)` of the relay queues the event, and `pump` delivers it to every listener of its name. An event with invalid JSON, or whose JSON refers to a buffer it lacks, is logged and dropped. An event that arrives while no app runs is dropped, and so is an event that nothing listens to, unless it is retained.
 
 ### Retained events
 
@@ -106,7 +106,7 @@ Every way to send an event takes both flags:
 
 | Who sends | Retained | Batched |
 | --- | --- | --- |
-| C++ | The `retain` field of `Bridge::EmitOptions` for `Bridge::emit` and `BridgeRelay::emit`. | The `batched` field of `Bridge::EmitOptions`. |
+| C++ | The `retain` field of `Bridge::EmitOptions` for `Bridge::emit` and `emit` of `BridgeRelay`. | The `batched` field of `Bridge::EmitOptions`. |
 | A native library, C | `HAYLEN_NATIVE_EMIT_RETAIN` in the flags of `emit` of `HaylenNativeApi`. | `HAYLEN_NATIVE_EMIT_BATCHED` in the same flags. |
 | Android | `HaylenBridge.emit(event, payload, retain)`, and `emitRetained` of a plugin context. | `HaylenBridge.emit(event, payload, retain, batched)`, and `emit(event, payload, retain, batched)` of a plugin context. |
 | Apple, Objective-C | `+emit:payload:retain:` of `HaylenBridge`, and `emitRetained:payload:` of a plugin context. | `+emit:payload:retain:batched:` of `HaylenBridge` and of a plugin context. |

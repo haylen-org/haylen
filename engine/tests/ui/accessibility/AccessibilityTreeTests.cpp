@@ -18,6 +18,7 @@
 #include "haylen/ui/accessibility/AccessibilityProvider.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layers/Layer.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
 #include "support/UiFixture.hpp"
 
@@ -145,7 +146,7 @@ TEST_F(AccessibilityTreeTest, GraftsTheElementsOfAProviderUnderItsLayer) {
     EXPECT_EQ(harbor.parent, isle.id);
     EXPECT_NE(harbor.id, 2U);
 
-    platform::SystemStateService::reportAccessibilityAction({.element = harbor.id, .action = Element::Activate});
+    platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = harbor.id, .action = Element::Activate});
     frames(2);
     ASSERT_EQ(provider->performed.size(), 1U);
     EXPECT_EQ(provider->performed.front().first, 2U);

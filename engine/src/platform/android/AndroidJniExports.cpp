@@ -37,7 +37,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenBridge_nativeResolve(JNIEnv* env, jclass, jlong call, jboolean ok, jbyteArray result, jobjectArray buffers) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::BridgeRelay::resolve(static_cast<std::uint64_t>(call), ok == JNI_TRUE, haylen::platform::AndroidJni::toString(*env, result), haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::AndroidJni>().toBuffers(*env, buffers)); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeReplies().getBridgeRelay().resolve(static_cast<std::uint64_t>(call), ok == JNI_TRUE, haylen::platform::AndroidJni::toString(*env, result), haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::AndroidJni>().toBuffers(*env, buffers)); });
 }
 
 JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenPayload_nativeShare(JNIEnv*, jclass, jlong handle) {
@@ -45,7 +45,7 @@ JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenPayload_nativeShare(JNIEnv*, jclas
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenBridge_nativeEmit(JNIEnv* env, jclass, jbyteArray event, jbyteArray payload, jobjectArray buffers, jboolean retain, jboolean batched) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::BridgeRelay::emitOrKeep({.name = haylen::platform::AndroidJni::toString(*env, event), .json = haylen::platform::AndroidJni::toString(*env, payload), .buffers = haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::AndroidJni>().toBuffers(*env, buffers), .options = {.retain = retain == JNI_TRUE, .batched = batched == JNI_TRUE}}); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeReplies().getBridgeRelay().emitOrKeep({.name = haylen::platform::AndroidJni::toString(*env, event), .json = haylen::platform::AndroidJni::toString(*env, payload), .buffers = haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::AndroidJni>().toBuffers(*env, buffers), .options = {.retain = retain == JNI_TRUE, .batched = batched == JNI_TRUE}}); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenBackgroundHolds_nativeExpired(JNIEnv*, jclass) {
@@ -81,7 +81,7 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeTelevision(JNIEnv*, 
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeLink(JNIEnv* env, jclass, jbyteArray url) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportLink(haylen::platform::AndroidJni::toString(*env, url)); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportLink(haylen::platform::AndroidJni::toString(*env, url)); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeTouchpadScroll(JNIEnv*, jclass, jint phase, jfloat x, jfloat y, jfloat deltaX, jfloat deltaY) {
@@ -89,7 +89,7 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeTouchpadScroll(JNIEn
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeLowMemory(JNIEnv*, jclass, jboolean critical) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportMemoryWarning(critical == JNI_TRUE ? haylen::platform::Event::MemoryLevel::Critical : haylen::platform::Event::MemoryLevel::Warning); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportMemoryWarning(critical == JNI_TRUE ? haylen::platform::Event::MemoryLevel::Critical : haylen::platform::Event::MemoryLevel::Warning); });
 }
 
 JNIEXPORT jfloat JNICALL Java_dev_haylen_HaylenSplash_nativeFadeOut(JNIEnv*, jclass) {
@@ -185,7 +185,7 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibilityTree_nativeWanted(JNIE
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibilityTree_nativePerform(JNIEnv* env, jclass, jlong element, jint action, jint selectionStart, jint selectionEnd, jbyteArray text) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportAccessibilityAction({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action), .selectionStart = static_cast<std::uint32_t>(selectionStart), .selectionEnd = static_cast<std::uint32_t>(selectionEnd), .text = text == nullptr ? std::string() : haylen::platform::AndroidJni::toString(*env, text)}); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action), .selectionStart = static_cast<std::uint32_t>(selectionStart), .selectionEnd = static_cast<std::uint32_t>(selectionEnd), .text = text == nullptr ? std::string() : haylen::platform::AndroidJni::toString(*env, text)}); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenDisplays_nativeDisplays(JNIEnv* env, jclass, jbyteArray json, jint windowDisplay) {
