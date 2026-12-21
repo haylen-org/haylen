@@ -167,10 +167,11 @@ void UiPlugin::start(core::Engine& engine) {
     // clang-format off
     images = std::make_unique<ui::ImageLibrary>(engine.getAssets(), engine.getGraphics(), engine.getJobs());
     sounds = std::make_unique<ui::SoundLibrary>(engine.getAssets(), engine.getAudio());
+    text::FontLibrary& library = engine.getService<text::FontLibrary>();
     ui::Context::Sources sources{
         .images = [this](std::string_view path, float scale) { return images->getTexture(path, getTheme().getImageFilter(), scale); },
         .imageSizes = [this](std::string_view path) { return images->getSize(path, getTheme().getImageFilter()); },
-        .fonts = [this](std::string_view name) { return getFontFamily(*owner, name); },
+        .fonts = [&library](std::string_view name) { return library.findFamily(name); },
         .themes = [this](std::string_view name) { return findTheme(name); },
         .textures = [this](std::string_view path, graphics::Texture::Options options) { return images->getTexture(path, options.filter, 1.0F); },
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },
@@ -182,6 +183,10 @@ void UiPlugin::start(core::Engine& engine) {
     for (const auto& [name, theme] : themes) {
         sounds->load(theme);
     }
+
+    // ImGui starts with the faces of the fonts that the engine embeds, which are the fonts of the two families that the library always holds.
+    shownFamilies.emplace(ui::Backend::kDefaultFontName, ShownFamily{.family = library.getDefaultFamily(), .revision = library.getDefaultFamily()->getRevision()});
+    shownFamilies.emplace(ui::Backend::kMonospaceFontName, ShownFamily{.family = library.getMonospaceFamily(), .revision = library.getMonospaceFamily()->getRevision()});
 
     setTheme(themeName);
     navigation = std::make_unique<ui::Navigation>(engine, *this);
@@ -214,9 +219,10 @@ void UiPlugin::stop(core::Engine& engine) {
     // Pending image and sound loads finish into libraries that no longer exist, so they drop their result.
     images.reset();
     sounds.reset();
-    fontPaths.clear();
     themeFiles.clear();
-    fontFamilies.clear();
+    shownFamilies.clear();
+    libraryRevision.reset();
+    changedFonts.clear();
 
     // No GUI is left to report events, and listeners holding functions of scripts let go before their runtime closes.
     if (navigation) {
@@ -334,6 +340,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
         return;
     }
 
+    syncFonts(engine);
     replaceChangedFonts();
 
     // The UI keeps real time, so menus still animate while the time scale pauses the world.
@@ -1365,9 +1372,9 @@ void UiPlugin::setTheme(std::string_view name, const ThemeTransition& transition
 }
 
 void UiPlugin::noticeLayoutSources() {
-    std::uint64_t sources = images->getRevision() + images->getArrivals();
-    for (const auto& [name, family] : fontFamilies) {
-        sources += family->getRevision();
+    std::uint64_t sources = images->getRevision() + images->getArrivals() + libraryRevision.value_or(0);
+    for (const auto& [name, shown] : shownFamilies) {
+        sources += shown.revision;
     }
 
     if (images->isWaiting() || sources != layoutSources) {
@@ -1493,16 +1500,20 @@ std::string UiPlugin::addTheme(core::Engine& engine, const core::Json& definitio
         return engine.getAssets().load<graphics::Texture>("texture", texture, graphics::TextureAssetOptions::write(options));
     });
     // clang-format on
+    text::FontLibrary& library = engine.getService<text::FontLibrary>();
     for (const auto& [name, file] : theme.getFontFiles()) {
-        if (!getBackend().hasFont(name)) {
-            addFont(engine, name, file);
+        if (!library.findFamily(name)) {
+            const text::FontFamily::Faces faces{.regular = engine.getAssets().load<std::shared_ptr<text::Font>>("font", file), .systemFonts = library.getSystemFonts()};
+            (void)library.addFamily(name, std::make_shared<text::FontFamily>(faces), getLifetime());
         }
     }
 
+    // ImGui draws a role with the TrueType faces of its family, so a role names a family whose regular face is a TrueType font.
+    syncFonts(engine);
     for (std::size_t index = 0; index < ui::Theme::kFontCount; ++index) {
         const std::string& font = theme.getFont(static_cast<ui::Theme::Font>(index)).font;
-        if (!getBackend().hasFont(font)) {
-            throw std::invalid_argument("The theme \"" + theme.getName() + "\" uses the font \"" + font + "\", which is neither registered nor listed in \"fontFiles\".");
+        if (!library.findFamily(font) || !getBackend().hasFont(font)) {
+            throw std::invalid_argument("The theme \"" + theme.getName() + "\" uses the font \"" + font + "\", which is neither a TrueType family of \"graphics.addFontFamily\" nor listed in \"fontFiles\".");
         }
     }
 
@@ -1541,12 +1552,6 @@ void UiPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::str
         const std::string_view asset = std::string_view(path).substr(io::Path::kContentDirectory.size() + 1);
         sounds->reload(asset);
 
-        for (const auto& [name, file] : fontPaths) {
-            if (file == asset && engine.getPackage().exists(path)) {
-                changedFonts.emplace_back(name, ui::Backend::FontFiles{.regular = engine.getAssets().bytes(asset)});
-            }
-        }
-
         const auto theme = themeFiles.find(asset);
         if (theme == themeFiles.end() || !engine.getPackage().exists(path)) {
             continue;
@@ -1559,21 +1564,6 @@ void UiPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::str
             core::Log::warning("The theme \"{}\" could not be reloaded yet: {}", theme->first, error.what());
         }
     }
-
-    // A family whose fonts hot reload read again hands ImGui their new files.
-    for (auto& [name, revision] : familyRevisions) {
-        const text::FontFamily& family = *fontFamilies.at(name);
-        if (family.getRevision() != revision) {
-            revision = family.getRevision();
-            changedFonts.emplace_back(name, readFamilyFiles(family));
-        }
-    }
-}
-
-void UiPlugin::addFont(core::Engine& engine, const std::string& name, std::string_view path) {
-    getBackend().addFont(name, {.regular = engine.getAssets().bytes(path)});
-    context->changeLayoutEnvironment();
-    fontPaths.insert_or_assign(name, std::string(path));
 }
 
 std::vector<std::uint8_t> UiPlugin::getTrueTypeData(const std::shared_ptr<text::Font>& face) {
@@ -1581,23 +1571,43 @@ std::vector<std::uint8_t> UiPlugin::getTrueTypeData(const std::shared_ptr<text::
     return font != nullptr ? std::vector<std::uint8_t>(font->getData().begin(), font->getData().end()) : std::vector<std::uint8_t>();
 }
 
-void UiPlugin::addFontFamily(const std::string& name, std::shared_ptr<text::FontFamily> family) {
-    if (!family) {
-        throw std::invalid_argument("The UI font \"" + name + "\" needs a family.");
+// The library lists its names only when one starts or stops answering, so a frame that changes no family reads only the revisions of the families it shows. A family that hot reload read again or a name that another family took hands ImGui its new files.
+void UiPlugin::syncFonts(core::Engine& engine) {
+    text::FontLibrary& library = engine.getService<text::FontLibrary>();
+    if (library.getRevision() != libraryRevision) {
+        libraryRevision = library.getRevision();
+        for (const std::string& name : library.getFamilyNames()) {
+            const std::shared_ptr<text::FontFamily> family = library.findFamily(name);
+            const auto [shown, added] = shownFamilies.try_emplace(name);
+            if (!added && shown->second.family.lock() == family) {
+                continue;
+            }
+
+            shown->second = ShownFamily{.family = family, .revision = family->getRevision()};
+            ui::Backend::FontFiles files = readFamilyFiles(*family);
+            if (files.regular.empty()) {
+                continue;
+            }
+
+            if (getBackend().hasFont(name)) {
+                changedFonts.emplace_back(name, std::move(files));
+            } else {
+                getBackend().addFont(name, std::move(files));
+            }
+        }
     }
 
-    if (fontFamilies.contains(name)) {
-        throw std::invalid_argument("The UI already has a font named \"" + name + "\".");
-    }
+    for (auto& [name, shown] : shownFamilies) {
+        const std::shared_ptr<text::FontFamily> family = shown.family.lock();
+        if (!family || family->getRevision() == shown.revision) {
+            continue;
+        }
 
-    // ImGui draws the TrueType faces of the family, each with the TrueType fallbacks, while rich text draws every face and fallback it has.
-    ui::Backend::FontFiles files = readFamilyFiles(*family);
-    if (!files.regular.empty()) {
-        getBackend().addFont(name, std::move(files));
-        familyRevisions.insert_or_assign(name, family->getRevision());
+        shown.revision = family->getRevision();
+        if (ui::Backend::FontFiles files = readFamilyFiles(*family); !files.regular.empty()) {
+            changedFonts.emplace_back(name, std::move(files));
+        }
     }
-
-    fontFamilies.emplace(name, std::move(family));
 }
 
 ui::Backend::FontFiles UiPlugin::readFamilyFiles(const text::FontFamily& family) {
@@ -1633,28 +1643,6 @@ void UiPlugin::replaceChangedFonts() {
     }
 
     showTheme({});
-}
-
-// A font registered from a file becomes a family with that font as its regular face the first time text asks for it, and the built-in monospace font is the mono face of the default family of the engine. Each draws what it lacks with the fonts of the system.
-std::shared_ptr<text::FontFamily> UiPlugin::getFontFamily(core::Engine& engine, std::string_view name) {
-    if (const auto found = fontFamilies.find(name); found != fontFamilies.end()) {
-        return found->second;
-    }
-
-    text::FontLibrary& library = engine.getService<text::FontLibrary>();
-    std::shared_ptr<text::FontFamily> family;
-    if (const auto path = fontPaths.find(name); path != fontPaths.end()) {
-        family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getAssets().load<std::shared_ptr<text::Font>>("font", path->second), .systemFonts = library.getSystemFonts()});
-    } else if (name == ui::Backend::kDefaultFontName) {
-        family = library.getDefaultFamily();
-    } else if (name == ui::Backend::kMonospaceFontName) {
-        family = library.getMonospaceFamily();
-    } else {
-        return nullptr;
-    }
-
-    fontFamilies.emplace(std::string(name), family);
-    return family;
 }
 
 // Back closes the overlay on top or a dialog, which the UI does itself, and goes back in the navigation of the app while it can.

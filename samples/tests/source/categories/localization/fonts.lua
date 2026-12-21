@@ -10,7 +10,7 @@ local Fonts = haylen.class('Fonts', LanguageTest)
 
 Fonts.code = [[
 local family = graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {japanese, arabic, devanagari}})
-ui.addFont('text', family)
+graphics.addFontFamily('text', family)
 ui.setTheme(ui.addTheme({name = 'localized', fonts = {body = {font = 'text'}, title = {font = 'text'}}}, 'dark'))
 ui.richText{text = '[b]日本語[/b] こんにちは', font = 'heading'}
 family:resolve(utf8.codepoint('語'))]]

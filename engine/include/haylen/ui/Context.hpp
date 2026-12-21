@@ -152,7 +152,7 @@ class Context final {
     // Returns the natural size of a UI image path, the pixels of an image file or the size an SVG document gives itself, or zero while it is still loading.
     using ImageSizeSource = std::function<math::Vec2(std::string_view path)>;
 
-    // Returns the family of a UI font name, which `ui.addFont` registers and themes name, or null for a name the UI does not know.
+    // Returns the family of a font name of the font library, which `graphics.addFontFamily` adds and themes name, or null for a name that no family answers.
     using FontSource = std::function<std::shared_ptr<text::FontFamily>(std::string_view name)>;
 
     // Returns a registered theme by name, or null for a name the UI does not know.

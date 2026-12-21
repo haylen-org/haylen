@@ -402,7 +402,7 @@ TEST_F(UiLuaTest, SwitchesThemesAndReadsInputCapture) {
     EXPECT_EQ(fixture.lua("return tostring(ui.usingPointer()) .. tostring(ui.usingKeyboard())"), "falsefalse");
     EXPECT_EQ(fixture.lua("local kinds = ui.kinds() return #kinds .. ' ' .. kinds[1]"), "70 accordion");
     EXPECT_NE(fixture.lua("ui.loadTheme('themes/none.json')").find("error: "), std::string::npos);
-    EXPECT_NE(fixture.lua("ui.addFont('pixel', 'fonts/none.ttf')").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.addTheme({name = 'pixel', fontFiles = {pixel = 'fonts/none.ttf'}}, 'dark')").find("error: "), std::string::npos);
 }
 
 // The functions of Lua answer from the router of input, so a layer that a plugin puts above the GUIs uses the pointer and the keyboard as a GUI does.

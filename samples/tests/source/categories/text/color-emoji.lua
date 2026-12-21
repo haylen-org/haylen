@@ -12,7 +12,7 @@ local ColorEmoji = haylen.class('ColorEmoji', Test)
 
 ColorEmoji.code = [[
 local emoji = assets.font('fonts/noto-color-emoji-regular.ttf')
-ui.addFont('chat', graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {symbols, emoji}}))
+graphics.addFontFamily('chat', graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {symbols, emoji}}))
 ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}, button = {font = 'chat'}}}, 'dark'))
 ui.label{text = 'Party time 🎉'}
 ui.textField{value = 'Ship it 🚀 👩‍💻'}
@@ -20,7 +20,7 @@ ui.richText{text = '[b]Hot[/b] 🔥 [font=layers]COLOR[/font] ❤️'}]]
 
 ColorEmoji.hint = 'Type in the field to place the caret between emoji, which count as one character each. The sun and the heart show as symbols in the color of the text until U+FE0F asks for their emoji, and the thumb and the star show as emoji until U+FE0E asks for their symbols.'
 
--- The families of the text and of the code card and the color display font, registered with the UI once and kept, since the UI keeps every font it registers.
+-- The families of the text and of the code card and the color display font, added to the font library once with the default owner and kept, so the themes of the test find them whenever it opens.
 ColorEmoji.registered = false
 
 function ColorEmoji.register()
@@ -28,9 +28,9 @@ function ColorEmoji.register()
         return
     end
     local fallbacks = {fonts.load('symbols'), assets.font('fonts/noto-color-emoji-regular.ttf')}
-    ui.addFont('chat', graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = fallbacks}))
-    ui.addFont('chat-code', graphics.newFontFamily({regular = fonts.load('mono'), fallbacks = fallbacks}))
-    ui.addFont('layers', assets.font('fonts/bungee-color-regular.ttf'))
+    graphics.addFontFamily('chat', graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = fallbacks}))
+    graphics.addFontFamily('chat-code', graphics.newFontFamily({regular = fonts.load('mono'), fallbacks = fallbacks}))
+    graphics.addFontFamily('layers', assets.font('fonts/bungee-color-regular.ttf'))
     ColorEmoji.registered = true
 end
 

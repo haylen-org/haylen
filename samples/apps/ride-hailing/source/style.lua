@@ -61,7 +61,7 @@ function Style.text(role, size)
 end
 
 function Style.register()
-    ui.addFont('barlow', graphics.newFontFamily({regular = assets.font('fonts/barlow-regular.ttf'), bold = assets.font('fonts/barlow-semibold.ttf')}))
+    graphics.addFontFamily('barlow', graphics.newFontFamily({regular = assets.font('fonts/barlow-regular.ttf'), bold = assets.font('fonts/barlow-semibold.ttf')}))
     local color, type, space, radius = Style.color, Style.type, Style.space, Style.radius
     ui.addTheme({
         name = 'rides',

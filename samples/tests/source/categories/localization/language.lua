@@ -19,8 +19,8 @@ function language.setup()
         local devanagari = assets.font('fonts/noto-sans-devanagari-regular.ttf')
         language.family = graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {japanese, arabic, devanagari}})
         language.codeFamily = graphics.newFontFamily({regular = assets.font('fonts/space-mono-regular.ttf'), fallbacks = {japanese, arabic, devanagari}})
-        ui.addFont('text', language.family)
-        ui.addFont('code', language.codeFamily)
+        graphics.addFontFamily('text', language.family)
+        graphics.addFontFamily('code', language.codeFamily)
     end
     local role = {font = 'text'}
     ui.setTheme(ui.addTheme({name = 'localized', fonts = {body = role, caption = role, button = role, heading = role, title = role, monospace = {font = 'code'}}}, 'dark'))

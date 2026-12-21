@@ -71,12 +71,12 @@ class HotReloadPluginTest : public PackageEditTest {
     };
 };
 
-// A changed font file and a changed sound file change in place: the font asset takes the new file and lays its text out again, the UI font read from the file reaches ImGui before its next frame, and the sound plays the new samples from its next voice on.
+// A changed font file and a changed sound file change in place: the font asset takes the new file and lays its text out again, the UI draws the family of the font library that holds it with the new file from its next frame of ImGui, and the sound plays the new samples from its next voice on.
 TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     test::LuaFixture fixture({{"source/main.lua", ""}}, nullptr, {.development = true});
     fixture.package().setFile("content/fonts/title.ttf", test::FontCollection::read("lilita-one-regular.ttf"));
     fixture.package().setFile("content/sounds/beep.wav", test::TestFiles::wav(22050, 1, std::vector<float>(2205, 0.5F)));
-    fixture.runLua("require('haylen.ui').addFont('title', 'fonts/title.ttf') beep = require('haylen.assets').load('sounds/beep.wav')");
+    fixture.runLua("require('haylen.graphics').addFontFamily('title', require('haylen.assets').font('fonts/title.ttf')) beep = require('haylen.assets').load('sounds/beep.wav')");
     fixture.frames(1);
     haylen::core::Engine& engine = fixture.engine();
     const std::shared_ptr<haylen::text::Font> font = engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", "fonts/title.ttf");

@@ -550,9 +550,9 @@ ui.mount(ui.column{
 
 ### ui.richText(properties)
 
-Rich text shows text written in the BBCode markup of the [text guide](../graphics/text.md#markup). The markup gives bold, italic, colors, outlines, shadows, glows, lists, rules, tables, inline images and icons, links, hints, animated effects and a typewriter reveal. The 2D renderer draws the text inside the clip of the UI, from the font family of its theme font role. So a font registered as a family with [`ui.addFont`](#uiaddfontname-source) gives it real bold and italic faces and fallback fonts.
+Rich text shows text written in the BBCode markup of the [text guide](../graphics/text.md#markup). The markup gives bold, italic, colors, outlines, shadows, glows, lists, rules, tables, inline images and icons, links, hints, animated effects and a typewriter reveal. The 2D renderer draws the text inside the clip of the UI, from the font family of its theme font role. So a family of the font library that the role names, which [`graphics.addFontFamily`](#fonts) adds, gives it real bold and italic faces and fallback fonts.
 
-The tags `[font=name]` name fonts registered with `ui.addFont`. The tags `[img=path]` load images through the UI, like `ui.image`. The tags `[icon=name]` show icons registered with `graphics2d.registerTextIcon`. Links are items that the pointer, the keyboard and gamepads focus and activate, and hints show as tooltips. The [transforms](#uitransform) of the node and of the nodes around it scale, fade and tint its text like the rest of the UI.
+The tags `[font=name]` name the families of the font library, which `graphics.addFontFamily` adds. The tags `[img=path]` load images through the UI, like `ui.image`. The tags `[icon=name]` show icons registered with `graphics2d.registerTextIcon`. Links are items that the pointer, the keyboard and gamepads focus and activate, and hints show as tooltips. The [transforms](#uitransform) of the node and of the nodes around it scale, fade and tint its text like the rest of the UI.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -3016,11 +3016,11 @@ The size of a role is the size of its em square in UI units. The em square is th
 | `title` | `48` | Page header titles. |
 | `monospace` | `18` | The text of color fields, code and columns of numbers. |
 
-A font role with an empty font name or a size of zero raises `A theme font needs a font name and a positive size.`. A font name that is neither registered nor listed in `fontFiles` makes `ui.loadTheme` fail.
+A font role with an empty font name or a size of zero raises `A theme font needs a font name and a positive size.`. A font name that no TrueType family of the font library answers and that `fontFiles` does not list makes `ui.addTheme` and `ui.loadTheme` fail.
 
-### ui.addFont(name, source)
+### Fonts
 
-Registers a font under `name`. The `source` is a TrueType or OpenType file of the package assets, or a `FontFamily` or a `Font` of [`haylen.graphics`](graphics.md). Theme font roles, `imgui.pushFont` and the `[font=name]` tags of `ui.richText` refer to fonts by this name. The built-in fonts are `default`, the default font of the engine, and `monospace`.
+The UI draws with the families of the font library of [`haylen.graphics`](graphics.md#graphicsaddfontfamilyname-family-options). Theme font roles, `imgui.pushFont` and the `[font=name]` tags of `ui.richText` name a family of the library, and `graphics.addFontFamily(name, familyOrFont, {owner})` adds one for as long as its owner lives. The families `default`, the default font of the engine, and `monospace` are always there. A name that a later family covers draws with that family from the next frame, and with the family before it again once its owner ends.
 
 A family gives every text component of the roles that name it its faces and fallback fonts:
 
@@ -3030,16 +3030,15 @@ A family gives every text component of the roles that name it its faces and fall
 - A theme role can name a family whose regular face is a TrueType or OpenType font, and the components take the TrueType faces and fallbacks of the family.
 - A bitmap font, or a family with a bitmap regular face, serves only `ui.richText` and `[font=name]` tags.
 
-A name that is already registered raises `The UI already has a font named "<name>".`. A file that is not a font raises `The font "<name>" is not a TrueType or OpenType font.`.
+The `fontFiles` of a theme add a family for each file whose name no family of the library answers, which lasts as long as the UI runs. A theme role whose name no TrueType family answers raises `The theme "<theme>" uses the font "<font>", which is neither a TrueType family of "graphics.addFontFamily" nor listed in "fontFiles".`.
 
 ```lua
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local ui = require('haylen.ui')
 
-ui.addFont('serif', 'fonts/serif.ttf')
-ui.addFont('story', graphics.newFontFamily({regular = assets.font('fonts/serif.ttf'), bold = assets.font('fonts/serif-bold.ttf'), fallbacks = {assets.font('fonts/cjk.ttf')}}))
-ui.addFont('pixel', assets.font('fonts/pixel.fnt', {filter = 'nearest'}))
+graphics.addFontFamily('story', graphics.newFontFamily({regular = assets.font('fonts/serif.ttf'), bold = assets.font('fonts/serif-bold.ttf'), fallbacks = {assets.font('fonts/cjk.ttf')}}), {owner = self})
+graphics.addFontFamily('pixel', assets.font('fonts/pixel.fnt', {filter = 'nearest'}), {owner = self})
 
 -- Labels draw Japanese from the fallback, and headings draw with the bold face.
 ui.setTheme(ui.addTheme({name = 'story', fonts = {body = {font = 'story'}, heading = {font = 'story', bold = true}}}))

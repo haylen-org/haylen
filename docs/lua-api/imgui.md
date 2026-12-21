@@ -1126,7 +1126,7 @@ scene.push({
 
 ### imgui.pushFont(name, size)
 
-Uses the font registered under `name` at `size`, the size of its em square in UI units like every font size of the UI, for the widgets that follow until `imgui.popFont`. Fonts are registered with `ui.addFont` or listed in the `fontFiles` of a theme, and the built-in fonts are `default` and `monospace`. An unknown name raises `The UI has no font named "<name>".`.
+Uses the family of the font library named `name` at `size`, the size of its em square in UI units like every font size of the UI, for the widgets that follow until `imgui.popFont`. The function `graphics.addFontFamily` adds a family and the `fontFiles` of a theme add theirs, the TrueType faces of a family serve ImGui, and the families `default` and `monospace` are always there. An unknown name raises `The UI has no font named "<name>".`.
 
 ```lua
 local imgui = require('haylen.imgui')
@@ -1148,11 +1148,12 @@ scene.push({
 Goes back to the font in use before the last `pushFont`.
 
 ```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
 local imgui = require('haylen.imgui')
-local ui = require('haylen.ui')
 local scene = require('haylen.scene')
 
-ui.addFont('pixel', 'fonts/pixel.ttf')
+graphics.addFontFamily('pixel', assets.font('fonts/pixel.ttf'))
 
 scene.push({
     ui = function(self)

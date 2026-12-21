@@ -47,8 +47,8 @@ function Style.text(role, size)
 end
 
 function Style.register()
-    ui.addFont('hind', graphics.newFontFamily({regular = assets.font('fonts/hind-regular.ttf'), bold = assets.font('fonts/hind-bold.ttf')}))
-    ui.addFont('crimson', graphics.newFontFamily({regular = assets.font('fonts/crimson-text-regular.ttf'), bold = assets.font('fonts/crimson-text-bold.ttf'), italic = assets.font('fonts/crimson-text-italic.ttf')}))
+    graphics.addFontFamily('hind', graphics.newFontFamily({regular = assets.font('fonts/hind-regular.ttf'), bold = assets.font('fonts/hind-bold.ttf')}))
+    graphics.addFontFamily('crimson', graphics.newFontFamily({regular = assets.font('fonts/crimson-text-regular.ttf'), bold = assets.font('fonts/crimson-text-bold.ttf'), italic = assets.font('fonts/crimson-text-italic.ttf')}))
     local color, type, space, radius = Style.color, Style.type, Style.space, Style.radius
     ui.addTheme({
         name = 'store',

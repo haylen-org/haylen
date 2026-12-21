@@ -193,16 +193,9 @@ class UiPlugin final : public core::Plugin {
     [[nodiscard]] const ui::Theme* findTheme(std::string_view name) const;
     [[nodiscard]] std::vector<std::string> getThemes() const;
 
-    // Registers a theme from its JSON definition on top of the theme named `base`, registers the fonts it lists and returns the theme name. Throws for a sound file that the package does not hold.
+    // Registers a theme from its JSON definition on top of the theme named `base`, adds the fonts of its `fontFiles` that no family of the font library answers to the library for as long as the UI runs, and returns the theme name. Throws for a sound file that the package does not hold.
     std::string addTheme(core::Engine& engine, const core::Json& definition, std::string_view base = "dark");
     std::string loadTheme(core::Engine& engine, std::string_view path, std::string_view base = "dark");
-    void addFont(core::Engine& engine, const std::string& name, std::string_view path);
-
-    // Registers a font family under a name that themes and rich text use. Widgets drawn by ImGui use its TrueType faces, the regular one for roles without a style and the bold and italic ones for roles that ask for them, and draw the characters a face lacks from its TrueType fallbacks. A theme role can only name a family whose regular face is a TrueType font.
-    void addFontFamily(const std::string& name, std::shared_ptr<text::FontFamily> family);
-
-    // Returns the family of a UI font name: a registered family, the font file of a name, or the default font, and null for a name the UI does not know.
-    [[nodiscard]] std::shared_ptr<text::FontFamily> getFontFamily(core::Engine& engine, std::string_view name);
 
     // The direction of the whole UI, which mirrors its layouts and sets the direction its text reads in when right to left. The direction `Auto` follows the direction the localization catalog declares for the current language, and nodes with a direction of their own keep it.
     void setDirection(text::Direction value) noexcept {
@@ -250,7 +243,12 @@ class UiPlugin final : public core::Plugin {
     [[nodiscard]] bool isUsingKeyboard() const;
 
   private:
-    // Builds a theme that `loadTheme` read from a changed file again on its base, and applies it when it is the current theme, loads the sounds of the UI read from changed files again, and reads a changed font file of a UI font again, which reaches ImGui before its next frame.
+    struct ShownFamily final {
+        std::weak_ptr<text::FontFamily> family;
+        std::uint64_t revision = 0;
+    };
+
+    // Builds a theme that `loadTheme` read from a changed file again on its base, and applies it when it is the current theme, and loads the sounds of the UI read from changed files again.
     void reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths);
 
     // Whether the UI takes the next press of the back button, while a popup is open or the navigation can go back.
@@ -362,6 +360,9 @@ class UiPlugin final : public core::Plugin {
     // The TrueType files of the faces and fallbacks of a family that ImGui draws, without fallbacks for a family whose regular face is no TrueType font.
     [[nodiscard]] static ui::Backend::FontFiles readFamilyFiles(const text::FontFamily& family);
 
+    // Follows the families of the font library: ImGui takes the TrueType faces of a name that starts answering at once, and of a name whose family or fonts changed between its frames. A name that stops answering keeps its faces in ImGui, while the text of the UI no longer finds it.
+    void syncFonts(core::Engine& engine);
+
     // Hands ImGui the fonts that changed, between its frames, and applies the theme again for the faces that took their place.
     void replaceChangedFonts();
 
@@ -413,14 +414,13 @@ class UiPlugin final : public core::Plugin {
     std::uint64_t nextOrder = 0;
     std::unique_ptr<ui::ImageLibrary> images;
     std::unique_ptr<ui::SoundLibrary> sounds;
-    std::map<std::string, std::string, std::less<>> fontPaths;
 
     // The base of every theme file that `loadTheme` read, by its asset path.
     std::map<std::string, std::string, std::less<>> themeFiles;
-    std::map<std::string, std::shared_ptr<text::FontFamily>, std::less<>> fontFamilies;
 
-    // The revisions of the families that `addFontFamily` gave ImGui, and the fonts whose files changed since the last frame of ImGui.
-    std::map<std::string, std::uint64_t, std::less<>> familyRevisions;
+    // The family of each name of the font library as the UI last saw it with the revision of its fonts, the revision of the library then, and the fonts that changed since the last frame of ImGui.
+    std::map<std::string, ShownFamily, std::less<>> shownFamilies;
+    std::optional<std::uint64_t> libraryRevision;
     std::vector<std::pair<std::string, ui::Backend::FontFiles>> changedFonts;
     std::uint64_t layoutSources = 0;
     double elapsed = 0.0;

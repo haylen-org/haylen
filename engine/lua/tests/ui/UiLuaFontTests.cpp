@@ -33,7 +33,7 @@ TEST_F(UiLuaFontTest, DrawsTextComponentsWithTheFacesAndFallbacksOfAFamily) {
         graphics = require('haylen.graphics')
         graphics2d = require('haylen.graphics2d')
         ui = require('haylen.ui')
-        ui.addFont('story', graphics.newFontFamily({regular = graphics2d.defaultFont(), bold = assets.font('fonts/bold.ttf'), fallbacks = {assets.font('fonts/cjk.ttf')}}))
+        graphics.addFontFamily('story', graphics.newFontFamily({regular = graphics2d.defaultFont(), bold = assets.font('fonts/bold.ttf'), fallbacks = {assets.font('fonts/cjk.ttf')}}))
         ui.setTheme(ui.addTheme({name = 'story', fonts = {body = {font = 'story'}, heading = {font = 'story', bold = true}}}))
         screen = ui.mount(ui.column{
             ui.label{id = 'plain', text = 'Harbor lights', align = 'start'},
@@ -57,10 +57,15 @@ TEST_F(UiLuaFontTest, DrawsTextComponentsWithTheFacesAndFallbacksOfAFamily) {
     EXPECT_NE(fixture.lua("return screen:bounds('heading').width"), bold);
     EXPECT_NE(fixture.lua("ui.addTheme({name = 'odd', fonts = {body = {bold = 'yes'}}})").find("The theme font \"body\" must set \"bold\" to \"true\" or \"false\"."), std::string::npos);
 
-    // A font that is neither registered nor the default has no family.
-    haylen::plugins::UiPlugin& plugin = fixture.engine().getService<haylen::plugins::UiPlugin>();
-    EXPECT_NE(plugin.getFontFamily(fixture.engine(), "story"), nullptr);
-    EXPECT_EQ(plugin.getFontFamily(fixture.engine(), "missing"), nullptr);
+    // ImGui draws with the TrueType faces of the family that answers a name, the family that covers it while its owner lives and the one before it once that owner ends.
+    const haylen::ui::Backend& backend = fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend();
+    const int story = backend.getFont("story")->Sources[0]->FontDataSize;
+    fixture.runLua("cover = {} graphics.addFontFamily('story', assets.font('fonts/bold.ttf'), {owner = cover})");
+    fixture.frames(2);
+    EXPECT_NE(backend.getFont("story")->Sources[0]->FontDataSize, story);
+    fixture.runLua("cover = nil collectgarbage() collectgarbage()");
+    fixture.frames(2);
+    EXPECT_EQ(backend.getFont("story")->Sources[0]->FontDataSize, story);
 }
 
 // Labels, fields and rich text take color emoji from the fallback of their family, which draw as rasters that frames reuse, so a GUI with emoji allocates nothing more once it has drawn.
@@ -72,7 +77,7 @@ TEST_F(UiLuaFontTest, DrawsColorEmojiInComponentsWithoutAllocating) {
         graphics = require('haylen.graphics')
         graphics2d = require('haylen.graphics2d')
         ui = require('haylen.ui')
-        ui.addFont('chat', graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {assets.font('fonts/emoji.ttf')}}))
+        graphics.addFontFamily('chat', graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {assets.font('fonts/emoji.ttf')}}))
         ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}}}))
     )");
     // clang-format on
@@ -113,8 +118,8 @@ TEST_F(UiLuaFontTest, SizesFontRolesByTheirEmSquare) {
         graphics2d = require('haylen.graphics2d')
         ui = require('haylen.ui')
         local cjk = assets.font('fonts/cjk.ttf')
-        ui.addFont('sans', graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {cjk}}))
-        ui.addFont('serif', graphics.newFontFamily({regular = assets.font('fonts/serif.ttf'), fallbacks = {cjk}}))
+        graphics.addFontFamily('sans', graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {cjk}}))
+        graphics.addFontFamily('serif', graphics.newFontFamily({regular = assets.font('fonts/serif.ttf'), fallbacks = {cjk}}))
         ui.setTheme(ui.addTheme({name = 'pair', fonts = {body = {font = 'sans', size = 24}, caption = {font = 'serif', size = 24}}}))
         screen = ui.mount(ui.column{
             ui.label{id = 'sansJapanese', text = '日本語', align = 'start'},

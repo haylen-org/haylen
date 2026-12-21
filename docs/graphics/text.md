@@ -48,7 +48,7 @@ The class `text::BitmapFont` draws BMFont files and grids of equal cells from th
 
 A font file is data that anyone can make, and an app may download and launch another app with fonts of its own. So the engine reads every TrueType and OpenType file through HarfBuzz alone, which checks every table, offset and count of a file before it uses them. The private class `text::FontFile` opens a file with HarfBuzz for both places that draw fonts: the distance fields of `text::TrueTypeFont`, and the Dear ImGui windows of `haylen.imgui` and the debug overlay, whose font loader `ui::ImGuiFontLoader` measures glyphs and rasterizes them with HarfBuzz. The reader that Dear ImGui ships trusts the bytes of a font, so it stays out of the build.
 
-- A file must hold glyphs, a character map, outlines in a `glyf`, `CFF` or `CFF2` table, and an ascender above its descender. Any other file raises `Font data is not a valid TrueType or OpenType font.` from `assets.font`, and `The font "<name>" is not a TrueType or OpenType font.` from `ui.addFont`.
+- A file must hold glyphs, a character map, outlines in a `glyf`, `CFF` or `CFF2` table, and an ascender above its descender. Any other file raises `Font data is not a valid TrueType or OpenType font.` from `assets.font`.
 - A table that a file damages reads as missing. A glyph whose outline lies outside its table, or whose parts are made of the glyph itself, draws nothing, and a character map that counts more entries than it holds maps no character. A glyph that the character map or a substitution names past the glyphs of the file is the glyph of missing characters.
 - A glyph whose box reaches more than 65536 font units from its origin, farther than any coordinate of a font file can reach, has no box and draws nothing. The box of a color glyph, which its layers and their transforms paint, is held to the same reach.
 
@@ -206,7 +206,7 @@ graphics2d.drawRichText('[font=story]Once upon a time[/font] the [font=monospace
 
 A person types what an app never planned for, such as a name in Chinese in a game that ships only a Latin font. So a family draws what none of its fonts holds with the fonts of the system. Layout asks the system for the font of each character that no font of the family holds, by the first code point of the character, once for each code point. The engine looks the font up on the I/O pool, through the API of each platform, and reads the face it names there once, so a run of Chinese reads its font once. Until the face arrives, the character draws the missing glyph box of the face, and the text lays itself out again when it arrives, plain text at its next draw and rich text at its next update. A character that no font of the system draws keeps the box and is never asked for again. The function `graphics.systemFonts()` lists the faces that arrived.
 
-Every family that the engine and the app make uses the fonts of the system: the default family, the families of the UI and of `ui.addFont`, the families of `graphics.newFontFamily` and the family that a font becomes when rich text takes it. A family made with `systemFonts = false` draws the box instead, which keeps the look of the text the same on every device. A `Font` drawn on its own, such as `graphics2d.drawText(font, ...)`, uses only itself.
+Every family that the engine and the app make uses the fonts of the system: the default family, the families of the `fontFiles` of the themes of the UI, the families of `graphics.newFontFamily` and the family that a font becomes when rich text takes it. A family made with `systemFonts = false` draws the box instead, which keeps the look of the text the same on every device. A `Font` drawn on its own, such as `graphics2d.drawText(font, ...)`, uses only itself.
 
 | Platform | How the engine finds the font | What it reads |
 | --- | --- | --- |
@@ -269,7 +269,7 @@ local ui = require('haylen.ui')
 
 local emoji = assets.font('fonts/noto-color-emoji-regular.ttf')
 local chat = graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {emoji}})
-ui.addFont('chat', chat)
+graphics.addFontFamily('chat', chat)
 ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}}}, 'dark'))
 ui.mount(ui.column{ui.label{text = 'Party time \u{1F389}'}, ui.textField{value = 'Ship it \u{1F680}'}}, {placement = 'screen'})
 
@@ -509,7 +509,7 @@ Rich text is text with tags in square brackets:
 | `[b]`, `[i]`, `[u]`, `[s]` | Bold, italic, underline and strike. |
 | `[code]` | The mono face of the family, which in the default family of the engine is Space Mono, a monospace font. Code never takes ligatures, so every letter keeps its own glyph and column, and it breaks lines only between its tokens, as [code](#code) explains. |
 | `[color=c]`, `[bgcolor=c]` | Text color and a background behind the text. |
-| `[font=name]` | A font family that the host names: the `fonts` option in 2D and the fonts of `ui.addFont` in the UI. |
+| `[font=name]` | A font family that the host names: the `fonts` option in 2D and the font library of `graphics.addFontFamily` everywhere. |
 | `[size=24]`, `[size=150%]` | An absolute size, or a size relative to the text around it. |
 | `[outline=3 color=c]` | An outline 3 pixels wide, black by default. |
 | `[shadow=2,3 color=c blur=2]` | A shadow at an offset, 2,2 and half transparent black by default, softened by the blur. |
@@ -683,7 +683,7 @@ A plain text that the app draws every frame can be shaped once. The function `te
 
 ## Rich text in the UI
 
-A `ui.richText` node draws markup in the family of its theme font role. The function `ui.addFont(name, family)` registers a family under a name. When a theme role names it, the node gets real bold, italic and mono faces and fallbacks. The labels and other components of the role draw with the same faces and fallbacks. The node starts in the style of its role, bold or italic when the role asks for it. It draws at the size of the role, the size of its em square, like the labels of the role.
+A `ui.richText` node draws markup in the family of its theme font role. The function `graphics.addFontFamily(name, family)` adds a family to the font library under a name. When a theme role names it, the node gets real bold, italic and mono faces and fallbacks. The labels and other components of the role draw with the same faces and fallbacks. The node starts in the style of its role, bold or italic when the role asks for it. It draws at the size of the role, the size of its em square, like the labels of the role.
 
 - Its links are items that take the focus. The pointer, the keyboard and gamepads move to them and activate them, each link is one stop even when it wraps, and the node reports `link` and `linkHover`.
 - Its hints show as tooltips, and its images load through the UI like `ui.image`.
@@ -696,7 +696,7 @@ local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local ui = require('haylen.ui')
 
-ui.addFont('story', graphics.newFontFamily({regular = assets.font('fonts/serif.ttf'), bold = assets.font('fonts/serif-bold.ttf')}))
+graphics.addFontFamily('story', graphics.newFontFamily({regular = assets.font('fonts/serif.ttf'), bold = assets.font('fonts/serif-bold.ttf')}))
 ui.mount(ui.card{padding = 24,
     ui.richText{id = 'quest', text = '[b]New quest:[/b] find the [url=map]lost map[/url].', revealSpeed = 40, onLink = function(event)
         print('open', event.link)

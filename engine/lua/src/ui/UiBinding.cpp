@@ -53,7 +53,6 @@
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 #include "runtime/Owners.hpp"
-#include "text/FontBinding.hpp"
 #include "toolkit/StackScope.hpp"
 #include "ui/CollectionBinding.hpp"
 #include "ui/InspectorBinding.hpp"
@@ -1227,17 +1226,6 @@ void UiBinding::callListener(lua_State* L, const lua::Owners::Function& listener
     // clang-format on
 }
 
-// Registers a font with `addFont(name, path)` from a TrueType file, or with `addFont(name, family)` from a `FontFamily` or a `Font`.
-int UiBinding::addFont(lua_State* L) {
-    if (lua_type(L, 2) == LUA_TSTRING) {
-        getPlugin(L).addFont(lua::Runtime::getEngine(L), lua::Stack::read<std::string>(L, 1), lua::Stack::read<std::string_view>(L, 2));
-        return 0;
-    }
-
-    getPlugin(L).addFontFamily(lua::Stack::read<std::string>(L, 1), lua::text::FontBinding::readFamily(L, 2));
-    return 0;
-}
-
 // Answers for the mouse of the app without an argument, and for the finger whose id it takes.
 int UiBinding::usingPointer(lua_State* L) {
     const haylen::plugins::UiPlugin& plugin = getPlugin(L);
@@ -1506,7 +1494,6 @@ int UiBinding::open(lua_State* L) {
         {"themeImageFilter", &lua::Binding::native<&themeImageFilter>},
         {"setImage", &lua::Binding::native<&setImage>},
         {"removeImage", &lua::Binding::native<&removeImage>},
-        {"addFont", &lua::Binding::native<&addFont>},
         {"usingPointer", &lua::Binding::native<&usingPointer>},
         {"gestureDecisions", &lua::Binding::native<&gestureDecisions>},
         {"usingKeyboard", &lua::Binding::native<&usingKeyboard>},

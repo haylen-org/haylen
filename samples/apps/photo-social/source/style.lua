@@ -51,7 +51,7 @@ function Style.text(role, size)
 end
 
 function Style.register()
-    ui.addFont('poppins', graphics.newFontFamily({regular = assets.font('fonts/poppins-regular.ttf'), bold = assets.font('fonts/poppins-semibold.ttf')}))
+    graphics.addFontFamily('poppins', graphics.newFontFamily({regular = assets.font('fonts/poppins-regular.ttf'), bold = assets.font('fonts/poppins-semibold.ttf')}))
     local color, type, space, radius = Style.color, Style.type, Style.space, Style.radius
     ui.addTheme({
         name = 'photos',

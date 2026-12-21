@@ -49,7 +49,7 @@ function Style.text(role, size)
 end
 
 function Style.register()
-    ui.addFont('kanit', graphics.newFontFamily({regular = assets.font('fonts/kanit-regular.ttf'), bold = assets.font('fonts/kanit-semibold.ttf')}))
+    graphics.addFontFamily('kanit', graphics.newFontFamily({regular = assets.font('fonts/kanit-regular.ttf'), bold = assets.font('fonts/kanit-semibold.ttf')}))
     local color, type, space, radius = Style.color, Style.type, Style.space, Style.radius
     ui.addTheme({
         name = 'music',
