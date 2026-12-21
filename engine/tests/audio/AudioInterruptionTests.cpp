@@ -39,7 +39,7 @@ TEST_F(AudioInterruptionTest, InterruptionsStopTheOutputUntilTheyEnd) {
     EXPECT_EQ(peak(256), 0.0F);
     std::vector<Mixer::BusStats> buses;
     mixer.readBusStats(buses);
-    EXPECT_EQ(buses[3].paused, 2U);
+    EXPECT_EQ(buses[Mixer::kSfx.index].paused, 2U);
 
     // The output stays stopped while the app is in the background, even after the interruption ends.
     mixer.suspendOutput();
