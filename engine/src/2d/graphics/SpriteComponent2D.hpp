@@ -95,7 +95,7 @@ class SpriteComponent2D final : public nodes::ComponentType {
         std::vector<Entry> entries;
 
         // The run of neighbouring sprites of one texture and order that draws as one batch.
-        std::vector<SpriteInstance> run;
+        std::vector<SpriteInstance> runSprites;
         graphics::Texture runTexture;
         DrawOrder runOrder;
     };

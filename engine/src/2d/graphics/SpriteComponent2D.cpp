@@ -152,21 +152,21 @@ void SpriteComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, cons
         return;
     }
 
-    if (!run.empty() && (!(runTexture == sprite.texture) || !(runOrder == order))) {
+    if (!runSprites.empty() && (!(runTexture == sprite.texture) || !(runOrder == order))) {
         flush(renderer);
     }
 
     const math::Rect2D source = sprite.source.isEmpty() ? math::Rect2D{0.0F, 0.0F, sprite.texture.getSize().x, sprite.texture.getSize().y} : sprite.source;
     runTexture = sprite.texture;
     runOrder = order;
-    run.push_back({.position = placement.position, .size = (sprite.size.isZero() ? source.getSize() : sprite.size) * placement.scale, .source = source, .pivot = sprite.pivot, .rotation = placement.rotation, .color = sprite.color * world.color, .flash = sprite.flash, .flip = sprite.flip});
+    runSprites.push_back({.position = placement.position, .size = (sprite.size.isZero() ? source.getSize() : sprite.size) * placement.scale, .source = source, .pivot = sprite.pivot, .rotation = placement.rotation, .color = sprite.color * world.color, .flash = sprite.flash, .flip = sprite.flip});
 }
 
 // The run lets go of its texture and order as it draws, so a texture that the app drops is not held until the next draw.
 void SpriteComponent2D::Pool::flush(Renderer2D& renderer) {
-    if (!run.empty()) {
-        renderer.drawBatch(runTexture, run, runOrder);
-        run.clear();
+    if (!runSprites.empty()) {
+        renderer.drawBatch(runTexture, runSprites, runOrder);
+        runSprites.clear();
     }
 
     runTexture = {};
