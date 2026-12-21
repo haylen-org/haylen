@@ -1,7 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <atomic>
-#include <chrono>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -599,37 +597,6 @@ TEST(UserStorageTest, ReadsAndWritesOfTheSameFileOnTwoThreadsNeverMix) {
     writer.join();
     EXPECT_EQ(failure, "");
     EXPECT_EQ(storage.list(""), (std::vector<std::string>{"shared.bin"}));
-}
-
-// Windows refuses to replace a file that another program holds open, as a virus scanner does for a moment after a file changes, so a write waits for the program to let go.
-TEST(UserStorageTest, ReplacesAFileThatAnotherProgramHoldsForAMoment) {
-    const test::TemporaryDirectory directory;
-    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
-    UserStorage storage(jobs, directory.getPath());
-    storage.writeText("save.json", "{}");
-    std::atomic<bool> holding = false;
-    std::atomic<bool> held = false;
-    // clang-format off
-    std::thread scanner([&] {
-        const std::ifstream file(directory.getPath() / "save.json", std::ios::binary);
-        held = file.is_open();
-        holding = true;
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    });
-    // clang-format on
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    while (!holding && std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::yield();
-    }
-
-    if (!held) {
-        scanner.join();
-        FAIL() << "The other program could not open the file in time.";
-    }
-
-    storage.writeText("save.json", R"({"level": 2})");
-    scanner.join();
-    EXPECT_EQ(storage.readText("save.json"), R"({"level": 2})");
 }
 
 } // namespace haylen::storage

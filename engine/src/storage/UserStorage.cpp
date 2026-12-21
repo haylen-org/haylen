@@ -6,7 +6,6 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
-#include <thread>
 
 #include "content/StoreFile.hpp"
 #include "haylen/content/Error.hpp"
@@ -147,22 +146,21 @@ bool UserStorage::replace(const std::filesystem::path& file, const std::filesyst
         }
     }
 
-    // Windows refuses to replace or remove a file that another thread is replacing or reading, so those steps wait for each other. Another program, such as a virus scanner or a search indexer, may also hold the file for a moment after it changes, so the replace tries again for a short while before it fails.
-    for (int attempt = 1;; ++attempt) {
-        {
-            const std::scoped_lock lock(mutex);
-            std::filesystem::rename(temporary, file, error);
-        }
-        if (!error && durability == Durability::Durable) {
-            content::StoreFile::syncFolder(file.parent_path());
-        }
-
-        if (!error || attempt == kReplaceAttempts) {
-            return !error;
-        }
-
-        std::this_thread::sleep_for(kReplaceDelay);
+    // Windows refuses to replace or remove a file that another thread is replacing or reading, so those steps wait for each other. A file that another program holds fails the write.
+    {
+        const std::scoped_lock lock(mutex);
+        std::filesystem::rename(temporary, file, error);
     }
+
+    if (error) {
+        return false;
+    }
+
+    if (durability == Durability::Durable) {
+        content::StoreFile::syncFolder(file.parent_path());
+    }
+
+    return true;
 }
 
 void UserStorage::writeText(std::string_view path, std::string_view text, Durability durability) {

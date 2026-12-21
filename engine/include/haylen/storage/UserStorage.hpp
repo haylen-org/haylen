@@ -1,7 +1,6 @@
 #pragma once
 
 #include <atomic>
-#include <chrono>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -94,9 +93,6 @@ class UserStorage final {
     [[nodiscard]] std::exception_ptr drain();
 
   private:
-    static constexpr int kReplaceAttempts = 20;
-    static constexpr std::chrono::milliseconds kReplaceDelay{25};
-
     [[nodiscard]] std::filesystem::path resolve(std::string_view path) const;
 
     // Throws `std::runtime_error` with the sentence of the platform while it keeps the user data from the app.

@@ -102,7 +102,7 @@ end
 
 Writes `text` to a file. It replaces any previous content and creates the missing folders. The text goes to a temporary sibling file first, which then replaces the file. So a crash of the app never leaves a half-written file.
 
-Another program may hold the file for a moment, such as a virus scanner after a file changes, and Windows then refuses to replace it. The write tries again for a short while in that case. A write that still fails raises `The storage file "<path>" could not be written.`, such as a write over a folder or below a path that names a file. It leaves the previous content and no temporary file behind.
+A write fails when Windows refuses to replace a file that another program holds open, such as a virus scanner after the file changed. A write that fails raises `The storage file "<path>" could not be written.`, such as a write over a folder or below a path that names a file. It leaves the previous content and no temporary file behind.
 
 ```lua
 local storage = require('haylen.storage')
