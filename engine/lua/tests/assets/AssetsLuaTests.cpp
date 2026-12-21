@@ -162,6 +162,8 @@ TEST_F(AssetsLuaTest, PreloadsGroupsWithProgress) {
     EXPECT_EQ(lua("return summary"), "0 0 1");
     EXPECT_EQ(lua("return #progress .. ' ' .. progress[#progress]"), "2 1.0");
     EXPECT_EQ(lua("return table.concat(assets.groups(), ',')"), "broken,level,world");
+    EXPECT_EQ(lua("return table.concat(assets.groupPaths('level'), ',')"), "data/level.json,fonts/ui.ttf");
+    EXPECT_NE(lua("assets.groupPaths('unknown')").find("The asset group \"unknown\" is not defined."), std::string::npos);
     EXPECT_EQ(lua("return assets.groupLoaded('world') and assets.groupProgress('world') == 1"), "true");
 
     lua("assets.unloadGroup('world')");

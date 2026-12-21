@@ -587,6 +587,18 @@ for _, name in ipairs(assets.groups()) do
 end
 ```
 
+### assets.groupPaths(name)
+
+Returns the paths of the assets of a group in the order of its definition, with every folder of the group expanded to the files under it. An unknown group raises `The asset group "<name>" is not defined.`.
+
+```lua
+local assets = require('haylen.assets')
+
+for _, path in ipairs(assets.groupPaths('level')) do
+    print(path, assets.exists(path))
+end
+```
+
 ## Memory
 
 ### assets.releaseUnused()
