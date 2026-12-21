@@ -27,7 +27,7 @@ class WebTransportServerTest : public ::testing::Test {
     // A WebTransport server on this machine with clients whose sessions reach it over QUIC through the WebTransport client of the engine, all on the event loop of one job system, which each step polls before it pumps and flushes the server and the client, as the plugins do in a frame. The clients trust the certificate for development of the server through its hash.
     class Harness final : public PeerHarness {
       public:
-        Harness() {
+        explicit Harness(std::uint32_t maxConnections = WebTransportServer::Options{}.maxConnections) : server(WebTransportServer::create(jobs, makeOptions(maxConnections))) {
             transports.attach(jobs, {});
         }
 
@@ -86,9 +86,6 @@ class WebTransportServerTest : public ::testing::Test {
             return *server;
         }
 
-      private:
-        static constexpr std::chrono::milliseconds kPollBudget{5};
-
         // The server reaches a player once its session opened, so its statistics answer.
         [[nodiscard]] static bool isJoined(const Peer& server, std::uint32_t player) {
             try {
@@ -99,9 +96,16 @@ class WebTransportServerTest : public ::testing::Test {
             }
         }
 
+        [[nodiscard]] static WebTransportServer::Options makeOptions(std::uint32_t maxConnections) {
+            return {.host = "127.0.0.1", .port = 0, .maxConnections = maxConnections, .certificate = WebTransportServer::Certificate::Development};
+        }
+
+      private:
+        static constexpr std::chrono::milliseconds kPollBudget{5};
+
         core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
         QuicWebTransports transports;
-        std::shared_ptr<WebTransportServer> server = WebTransportServer::create(jobs, {.host = "127.0.0.1", .port = 0});
+        std::shared_ptr<WebTransportServer> server;
     };
 
     [[nodiscard]] static std::unique_ptr<PeerHarness> makeHarness() {
@@ -115,6 +119,9 @@ class WebTransportServerTest : public ::testing::Test {
         session.receive([&events](const WebTransportSession::Event& event) { events.emplace_back(event.kind, std::string(event.text)); });
         return events;
     }
+
+    // The steps that a client beyond the connections of a server gets to join, which a client within them takes far fewer of.
+    static constexpr int kLateSteps = 300;
 
     Harness harness;
 };
@@ -149,6 +156,36 @@ TEST_F(WebTransportServerTest, TellsEachClientThatTheServerClosed) {
     ASSERT_EQ(left.size(), 1U);
     EXPECT_EQ(left[0].kind, Peer::EventKind::Left);
     EXPECT_EQ(left[0].player, WebTransportServer::kServerPlayer);
+}
+
+TEST_F(WebTransportServerTest, LetsAClientBeyondItsConnectionsGo) {
+    Harness limited(1);
+    const std::vector<Peer> peers = limited.startServer(1);
+    ASSERT_EQ(peers.size(), 2U);
+
+    const std::shared_ptr<WebTransportSession> session = limited.connect();
+    const Peer late = session->addPeer(3);
+    for (int index = 0; index < kLateSteps; ++index) {
+        limited.step();
+    }
+
+    EXPECT_TRUE(Harness::isJoined(peers.front(), 2));
+    EXPECT_FALSE(Harness::isJoined(peers.front(), 3));
+}
+
+TEST_F(WebTransportServerTest, RefusesACertificateThatTheOptionsDoNotName) {
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    WebTransportServer::Options options = Harness::makeOptions(1);
+    options.certificate = WebTransportServer::Certificate::Files;
+    EXPECT_THROW(std::ignore = WebTransportServer::create(jobs, options), std::invalid_argument);
+
+    options.certificate = WebTransportServer::Certificate::Development;
+    options.certificateFile = "server.pem";
+    options.keyFile = "server-key.pem";
+    EXPECT_THROW(std::ignore = WebTransportServer::create(jobs, options), std::invalid_argument);
+
+    options = Harness::makeOptions(0);
+    EXPECT_THROW(std::ignore = WebTransportServer::create(jobs, options), std::invalid_argument);
 }
 
 TEST_F(WebTransportServerTest, ShowsACertificateForDevelopmentWhileItHoldsItsPeer) {

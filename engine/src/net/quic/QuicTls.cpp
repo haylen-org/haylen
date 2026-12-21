@@ -76,6 +76,32 @@ std::unique_ptr<QuicTls> QuicTls::makeClient(std::span<const std::string> certif
 }
 
 std::unique_ptr<QuicTls> QuicTls::makeServer(const std::string& certificateFile, const std::string& keyFile) {
+    std::unique_ptr<QuicTls> tls = makeServerContext();
+    SSL_CTX* raw = tls->context.get();
+    if (SSL_CTX_use_certificate_chain_file(raw, certificateFile.c_str()) != 1) {
+        throw std::runtime_error(describeFailure(std::format("read the certificate chain of the PEM file \"{}\"", certificateFile)));
+    }
+
+    if (SSL_CTX_use_PrivateKey_file(raw, keyFile.c_str(), SSL_FILETYPE_PEM) != 1) {
+        throw std::runtime_error(describeFailure(std::format("read the private key of the PEM file \"{}\"", keyFile)));
+    }
+
+    if (SSL_CTX_check_private_key(raw) != 1) {
+        throw std::runtime_error(std::format("The key of \"{}\" does not belong to the certificate of \"{}\".", keyFile, certificateFile));
+    }
+
+    tls->readCertificateHash();
+    return tls;
+}
+
+std::unique_ptr<QuicTls> QuicTls::makeDevelopmentServer() {
+    std::unique_ptr<QuicTls> tls = makeServerContext();
+    makeDevelopmentCertificate(tls->context.get());
+    tls->readCertificateHash();
+    return tls;
+}
+
+std::unique_ptr<QuicTls> QuicTls::makeServerContext() {
     initialize();
     SSL_CTX* raw = SSL_CTX_new(TLS_server_method());
     if (raw == nullptr) {
@@ -86,25 +112,11 @@ std::unique_ptr<QuicTls> QuicTls::makeServer(const std::string& certificateFile,
     SSL_CTX_set_min_proto_version(raw, TLS1_3_VERSION);
     SSL_CTX_set_max_proto_version(raw, TLS1_3_VERSION);
     SSL_CTX_set_alpn_select_cb(raw, &QuicTls::selectProtocol, nullptr);
-
-    if (certificateFile.empty()) {
-        makeDevelopmentCertificate(raw);
-    } else {
-        if (SSL_CTX_use_certificate_chain_file(raw, certificateFile.c_str()) != 1) {
-            throw std::runtime_error(describeFailure(std::format("read the certificate chain of the PEM file \"{}\"", certificateFile)));
-        }
-
-        if (SSL_CTX_use_PrivateKey_file(raw, keyFile.c_str(), SSL_FILETYPE_PEM) != 1) {
-            throw std::runtime_error(describeFailure(std::format("read the private key of the PEM file \"{}\"", keyFile)));
-        }
-
-        if (SSL_CTX_check_private_key(raw) != 1) {
-            throw std::runtime_error(std::format("The key of \"{}\" does not belong to the certificate of \"{}\".", keyFile, certificateFile));
-        }
-    }
-
-    tls->certificateHash = toHex(hashCertificate(SSL_CTX_get0_certificate(raw)));
     return tls;
+}
+
+void QuicTls::readCertificateHash() {
+    certificateHash = toHex(hashCertificate(SSL_CTX_get0_certificate(context.get())));
 }
 
 // A certificate that only a hash vouches for is short-lived and names this machine, as browsers ask of a server that they reach through its hash.

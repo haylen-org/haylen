@@ -102,7 +102,7 @@ TEST_F(PeerLuaTest, PlaysASessionOverWebTransportFromLua) {
     // clang-format off
     fixture.runLua(R"(
         net = require('haylen.net')
-        server = net.newWebTransportServer({host = '127.0.0.1', maxMessageSize = 1024})
+        server = net.newWebTransportServer({host = '127.0.0.1', maxMessageSize = 1024, maxConnections = 4, certificate = 'development'})
         before = server.port .. ' ' .. #server.certificateHash
         heard = {host = {}, client = {}}
         function listen()
@@ -135,6 +135,8 @@ TEST_F(PeerLuaTest, PlaysASessionOverWebTransportFromLua) {
     EXPECT_NE(fixture.lua("server:addPeer()").find("A WebTransport server holds one peer at a time, which it already has."), std::string::npos);
     EXPECT_NE(fixture.lua("net.newWebTransportServer({port = 70000})").find("A WebTransport server listens on a port from 0 to 65535"), std::string::npos);
     EXPECT_NE(fixture.lua("net.newWebTransportServer({address = '::'})").find("Unknown option \"address\""), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newWebTransportServer({})").find("A WebTransport server needs a certificate."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newWebTransportServer({certificate = 'self'})").find("unknown value 'self'"), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

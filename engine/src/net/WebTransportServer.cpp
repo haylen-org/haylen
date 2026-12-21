@@ -25,8 +25,17 @@ std::shared_ptr<WebTransportServer> WebTransportServer::create(core::JobSystem& 
         throw std::invalid_argument("A WebTransport server needs a largest message between 1 and 262144 bytes.");
     }
 
-    if (settings.certificateFile.empty() != settings.keyFile.empty()) {
-        throw std::invalid_argument("A WebTransport server with its own certificate needs both \"certificateFile\" and \"keyFile\".");
+    if (settings.maxConnections == 0) {
+        throw std::invalid_argument("A WebTransport server needs room for at least one client in \"maxConnections\".");
+    }
+
+    const bool namesFiles = !settings.certificateFile.empty() || !settings.keyFile.empty();
+    if (settings.certificate == Certificate::Development && namesFiles) {
+        throw std::invalid_argument("A WebTransport server shows either the certificate of \"certificateFile\" and \"keyFile\" or the certificate for development of \"certificate\", not both.");
+    }
+
+    if (settings.certificate == Certificate::Files && (settings.certificateFile.empty() || settings.keyFile.empty())) {
+        throw std::invalid_argument("A WebTransport server needs a certificate. Name its PEM files in \"certificateFile\" and \"keyFile\", or set \"certificate\" to \"development\" for a certificate of this machine that clients trust through its hash.");
     }
 
     return std::shared_ptr<WebTransportServer>(new WebTransportServer(jobSystem, settings));

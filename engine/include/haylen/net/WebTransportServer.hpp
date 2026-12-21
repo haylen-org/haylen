@@ -25,14 +25,24 @@ class PeerEvents;
 class WebTransportListener;
 class WebTransportServerPeer;
 
-// A WebTransport server for a session of players, which a dedicated server or an app on a desktop or a device opens for the `WebTransportSession` of clients of every platform, the page of a browser included. It listens on a UDP port while it holds its peer, the server of the session with the ID 1, and every client whose session opens joins the peer as the next ID from 2 up. Each client reaches it over HTTP/3 in the newest draft of WebTransport that both speak, with the messages of the reliable channels on the two streams of its session and those of the unreliable channel in datagrams, in the form of `MessageFraming`. Without a certificate the server makes one for development that lasts ten days, whose hash a client trusts through `serverCertificateHashes`. Its plugin pumps it at the start of every frame and flushes it at its end, and the peer keeps the server alive.
+// A WebTransport server for a session of players, which a dedicated server or an app on a desktop or a device opens for the `WebTransportSession` of clients of every platform, the page of a browser included. It listens on a UDP port while it holds its peer, the server of the session with the ID 1, and every client whose session opens joins the peer as the next ID from 2 up. Each client reaches it over HTTP/3 in the newest draft of WebTransport that both speak, with the messages of the reliable channels on the two streams of its session and those of the unreliable channel in datagrams, in the form of `MessageFraming`. It shows the certificate of its PEM files, or, only when the options ask for it, a certificate for development that it makes itself and that lasts ten days, whose hash a client trusts through `serverCertificateHashes`. Its plugin pumps it at the start of every frame and flushes it at its end, and the peer keeps the server alive.
 class WebTransportServer final : public std::enable_shared_from_this<WebTransportServer> {
   public:
-    // The address and the port to listen on, where the port 0 lets the system pick one, the largest message of the reliable channels, the certificate chain and its key in PEM files, and the sentence that ends the failure of the socket, such as what the project of the app lacks for network access.
+    // Where the certificate that the server shows comes from.
+    enum class Certificate : std::uint8_t {
+        // The certificate chain and its key in the PEM files of the options.
+        Files,
+        // A certificate for development of `localhost` and the loopback addresses, which the server makes when it starts and which no browser trusts but through its hash.
+        Development,
+    };
+
+    // The address and the port to listen on, where the port 0 lets the system pick one, the largest message of the reliable channels, the most clients connected at once, beyond which the server ignores new ones, where the certificate comes from, the certificate chain and its key in PEM files, and the sentence that ends the failure of the socket, such as what the project of the app lacks for network access.
     struct Options {
         std::string host = "0.0.0.0";
         int port = 0;
         std::uint64_t maxMessageSize = 262144;
+        std::uint32_t maxConnections = 1024;
+        Certificate certificate = Certificate::Files;
         std::string certificateFile{};
         std::string keyFile{};
         std::string failureHint{};
@@ -54,7 +64,7 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
     // The largest message of the reliable channels that a server takes, which is the largest message of a `WebTransportSession`.
     static constexpr std::uint64_t kMaxMessageSize = 262144;
 
-    // Throws `std::invalid_argument` for options out of their ranges.
+    // Throws `std::invalid_argument` for options out of their ranges and for a certificate that the options do not name.
     [[nodiscard]] static std::shared_ptr<WebTransportServer> create(core::JobSystem& jobSystem, const Options& settings);
 
     WebTransportServer(const WebTransportServer&) = delete;
@@ -135,6 +145,10 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
 } // namespace haylen::net
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::net::WebTransportServer::Certificate> : EnumTable<haylen::net::WebTransportServer::Certificate> {
+    static constexpr std::array<Entry, 2> kNames{{{"files", Value::Files}, {"development", Value::Development}}};
+};
 
 template <> struct EnumNames<haylen::net::WebTransportServer::EventKind> : EnumTable<haylen::net::WebTransportServer::EventKind> {
     static constexpr std::array<Entry, 1> kNames{{{"failed", Value::Failed}}};

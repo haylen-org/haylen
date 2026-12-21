@@ -203,13 +203,15 @@ int PeerBinding::newWebSocketServer(lua_State* L) {
     return 1;
 }
 
-// Makes a WebTransport server with `newWebTransportServer({host = address, port = number, maxMessageSize = bytes, certificateFile = path, keyFile = path})`, which listens once its peer is added and makes a certificate for development without the files.
+// Makes a WebTransport server with `newWebTransportServer({host = address, port = number, maxMessageSize = bytes, maxConnections = count, certificate = "files" or "development", certificateFile = path, keyFile = path})`, which listens once its peer is added.
 int PeerBinding::newWebTransportServer(lua_State* L) {
     haylen::net::WebTransportServer::Options options;
-    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kServerOptions})) {
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTransportServerOptions})) {
         fields->read("host", options.host);
         fields->read("port", options.port);
         fields->read("maxMessageSize", options.maxMessageSize);
+        fields->read("maxConnections", options.maxConnections);
+        fields->read("certificate", options.certificate);
         fields->read("certificateFile", options.certificateFile);
         fields->read("keyFile", options.keyFile);
     }

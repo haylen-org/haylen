@@ -303,12 +303,12 @@ The session connects through the service `haylen.platform.WebTransports` of the 
 
 A `WebTransportServer` is the server of a session for the WebTransport sessions of every platform, the pages of browsers included, which a dedicated server or an app on a desktop or a device opens. It listens on a UDP port while it holds its peer, the server of the session with the ID `1`, and every client whose session opens joins the peer as the next ID from `2` up, in the order the sessions opened. The client gives its own player an ID of its own, so a session whose IDs come from a lobby hands the same IDs to the server through its messages. The server reads the messages of each client in the form of `MessageFraming`, the first stream of its session for `reliableOrdered`, the second for `reliableUnordered` and its datagrams for `unreliable`, and its peer answers on the same streams. The largest message of the reliable channels is the `maxMessageSize` of its options, up to 256 KiB, and the largest unreliable message is the room of the smallest datagram of its clients, less the channel byte.
 
-Without `certificateFile` and `keyFile`, the server makes a certificate for development of `localhost`, `127.0.0.1` and `::1` with a key of P-256, which lasts ten days, so browsers take it through its hash, and `certificateHash` gives that hash for the `serverCertificateHashes` of its clients. A server that the internet reaches names the PEM files of a certificate that an authority signed instead. The server reads its socket, runs the timers of its connections and sends what waits at the start of every frame, and sends what the frame wrote at its end. It holds at most 1024 connections at once and lets the first packets of new clients go beyond them. Its `receive` gives the failures of its socket, such as a port that another program holds.
+A server that the internet reaches names the PEM files of a certificate that an authority signed in `certificateFile` and `keyFile`. Only with `certificate = 'development'` does the server make a certificate for development of `localhost`, `127.0.0.1` and `::1` with a key of P-256, which lasts ten days, so browsers take it through its hash, and `certificateHash` gives that hash for the `serverCertificateHashes` of its clients. Without either the server raises an error, so no server ships with a certificate for development by mistake. The server reads its socket, runs the timers of its connections and sends what waits at the start of every frame, and sends what the frame wrote at its end. It holds at most the `maxConnections` of its options at once, 1024 by default, and lets the first packets of new clients go beyond them. Its `receive` gives the failures of its socket, such as a port that another program holds.
 
 ```lua
 local net = require('haylen.net')
 
-local server = net.newWebTransportServer({host = '0.0.0.0', port = 4433})
+local server = net.newWebTransportServer({host = '0.0.0.0', port = 4433, certificate = 'development'})
 local peer = server:addPeer()
 print('Trust ' .. server.certificateHash .. ' on port ' .. server.port .. '.')
 
@@ -334,11 +334,11 @@ return scene
 #include "haylen/net/WebTransportServer.hpp"
 
 haylen::net::NetPlugin& plugin = engine.getService<haylen::net::NetPlugin>();
-const std::shared_ptr<haylen::net::WebTransportServer> server = plugin.createWebTransportServer({.host = "0.0.0.0", .port = 4433});
+const std::shared_ptr<haylen::net::WebTransportServer> server = plugin.createWebTransportServer({.host = "0.0.0.0", .port = 4433, .certificate = haylen::net::WebTransportServer::Certificate::Development});
 haylen::net::Peer peer = server->addPeer();
 ```
 
-A build without QUIC, such as the page of a browser, opens no WebTransport server, and `addPeer` raises the error of a platform without QUIC. The tests `WebTransportServerTest` run the suite `PeerContractTest` on a server and its clients on the loopback address of the machine, over the WebTransport client of the engine, and check a client that trusts another certificate and the close of the server.
+A build without QUIC, such as the page of a browser, opens no WebTransport server, and `addPeer` raises the error of a platform without QUIC. The tests `WebTransportServerTest` run the suite `PeerContractTest` on a server and its clients on the loopback address of the machine, over the WebTransport client of the engine, and check a client that trusts another certificate, a client beyond `maxConnections`, the options that name no certificate and the close of the server.
 
 ### The fallback over WebSocket
 

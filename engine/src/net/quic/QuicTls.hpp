@@ -14,7 +14,7 @@
 
 namespace haylen::net {
 
-// The TLS of the QUIC connections of the engine, on the OpenSSL that Varn builds, whose connections speak TLS 1.3 and HTTP/3 through the protocol `h3`. A client trusts the certificate authorities of the system, or only the certificates whose SHA-256 hashes it was given, such as the one of a server for development. A server shows its certificate and key, or a certificate for development that it makes itself, which a client trusts through its hash.
+// The TLS of the QUIC connections of the engine, on the OpenSSL that Varn builds, whose connections speak TLS 1.3 and HTTP/3 through the protocol `h3`. A client trusts the certificate authorities of the system, or only the certificates whose SHA-256 hashes it was given, such as the one of a server for development. A server shows its certificate and key, or a certificate for development that it makes itself when the app asks for one, which a client trusts through its hash.
 class QuicTls final {
   public:
     // The TLS of one connection, which ngtcp2 drives and which the connection ends with itself.
@@ -26,8 +26,11 @@ class QuicTls final {
     // Throws `std::invalid_argument` for a hash that is not 64 hexadecimal digits and `std::runtime_error` when OpenSSL fails.
     [[nodiscard]] static std::unique_ptr<QuicTls> makeClient(std::span<const std::string> certificateHashes);
 
-    // Reads the certificate chain and the key of PEM files, or makes a certificate for development of `localhost` and the loopback addresses when both are empty. Throws `std::runtime_error` with the reason when a file does not load.
+    // Reads the certificate chain and the key of PEM files. Throws `std::runtime_error` with the reason when a file does not load.
     [[nodiscard]] static std::unique_ptr<QuicTls> makeServer(const std::string& certificateFile, const std::string& keyFile);
+
+    // Makes a certificate for development of `localhost` and the loopback addresses, which a client trusts through its hash. Throws `std::runtime_error` when OpenSSL fails.
+    [[nodiscard]] static std::unique_ptr<QuicTls> makeDevelopmentServer();
 
     QuicTls(const QuicTls&) = delete;
     QuicTls& operator=(const QuicTls&) = delete;
@@ -56,7 +59,9 @@ class QuicTls final {
     [[nodiscard]] static std::string describeFailure(std::string_view step);
     [[nodiscard]] static Hash hashCertificate(X509* certificate);
     [[nodiscard]] static std::string toHex(const Hash& hash);
+    [[nodiscard]] static std::unique_ptr<QuicTls> makeServerContext();
     static void makeDevelopmentCertificate(SSL_CTX* context);
+    void readCertificateHash();
 
     // The callbacks that OpenSSL calls, which check the certificate of a server against the hashes and pick `h3` among the protocols of a client.
     static int verifyHashes(X509_STORE_CTX* store, void* user);

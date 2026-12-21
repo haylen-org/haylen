@@ -223,20 +223,22 @@ local session = net.newWebTransportSession({url = 'https://play.example.com/matc
 
 ### net.newWebTransportServer(options)
 
-Makes a WebTransport server for a session of players and returns a [`WebTransportServer`](#webtransportserver), which a dedicated server or an app on a desktop or a device opens for the WebTransport sessions of every platform, the page of a browser included. It listens on a UDP port once its peer is added with [`server:addPeer`](#serveraddpeer-1), and each client joins through [`session:addPeer`](#sessionaddpeerplayer). Without `certificateFile` and `keyFile` it makes a certificate for development that lasts ten days, whose hash [`server.certificateHash`](#servercertificatehash) gives for the option `serverCertificateHashes` of its clients. A build without QUIC, such as the browser build, opens no WebTransport server, so there `server:addPeer` raises `This platform has no QUIC, as the page of a browser has not, so it opens no WebTransport server.`. The [network architecture guide](../network/architecture.md#the-webtransport-server) explains it.
+Makes a WebTransport server for a session of players and returns a [`WebTransportServer`](#webtransportserver), which a dedicated server or an app on a desktop or a device opens for the WebTransport sessions of every platform, the page of a browser included. It listens on a UDP port once its peer is added with [`server:addPeer`](#serveraddpeer-1), and each client joins through [`session:addPeer`](#sessionaddpeerplayer). It shows the certificate of `certificateFile` and `keyFile`, or, only with `certificate = 'development'`, a certificate for development that it makes itself and that lasts ten days, whose hash [`server.certificateHash`](#servercertificatehash) gives for the option `serverCertificateHashes` of its clients. Without either it raises an error, so no server ships with a certificate for development by mistake. A build without QUIC, such as the browser build, opens no WebTransport server, so there `server:addPeer` raises `This platform has no QUIC, as the page of a browser has not, so it opens no WebTransport server.`. The [network architecture guide](../network/architecture.md#the-webtransport-server) explains it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `host` | string | `'0.0.0.0'` | The address to listen on. `'0.0.0.0'` takes every network of the machine, and `'127.0.0.1'` takes only this machine. |
 | `port` | integer | `0` | The UDP port to listen on, from `0` to `65535`. With `0` the system picks a free port, which [`server.port`](#serverport-1) reads. |
 | `maxMessageSize` | integer | `262144` | The largest message in bytes of the reliable channels, from `1` to `262144`, the largest message of a WebTransport session. |
+| `maxConnections` | integer | `1024` | The most clients connected at once, at least `1`. The server lets the first packets of new clients go beyond them, so a flood of them takes a bounded memory. |
+| `certificate` | string | `'files'` | Where the certificate comes from: `'files'` reads `certificateFile` and `keyFile`, and `'development'` makes a certificate for development of `localhost`, `127.0.0.1` and `::1` that clients trust through its hash. |
 | `certificateFile` | string | none | The path of the certificate chain in a PEM file. It goes with `keyFile`. |
 | `keyFile` | string | none | The path of the private key of the certificate in a PEM file. |
 
 ```lua
 local net = require('haylen.net')
 
-local server = net.newWebTransportServer({port = 4433})
+local server = net.newWebTransportServer({port = 4433, certificate = 'development'})
 local host = server:addPeer()
 print('Clients trust ' .. server.certificateHash .. '.')
 ```
@@ -969,12 +971,12 @@ A `WebTransportServer`, named `haylen.WebTransportServer` in messages, is the se
 
 ### server:addPeer()
 
-Starts listening and returns the peer of the server. Closing the peer closes every session, so every client hears the server leave, and stops listening, so a later call starts a new session with a new certificate for development. A server holds one peer at a time.
+Starts listening and returns the peer of the server. Closing the peer closes every session, so every client hears the server leave, and stops listening, so a later call starts a new session, with a new certificate for development when `certificate` is `'development'`. A server holds one peer at a time.
 
 ```lua
 local net = require('haylen.net')
 
-local server = net.newWebTransportServer({port = 4433})
+local server = net.newWebTransportServer({port = 4433, certificate = 'development'})
 local host = server:addPeer()
 
 function scene:update(dt)
@@ -1310,7 +1312,9 @@ These messages are raised by the functions and methods.
 | `A WebTransport server needs the address to listen on in "host", such as "0.0.0.0" for every network of the machine.` | The option `host` of `net.newWebTransportServer` is empty. |
 | `A WebTransport server listens on a port from 0 to 65535, where 0 lets the system pick one.` | The option `port` of `net.newWebTransportServer` is out of its range. |
 | `A WebTransport server needs a largest message between 1 and 262144 bytes.` | The option `maxMessageSize` of `net.newWebTransportServer` is out of its range. |
-| `A WebTransport server with its own certificate needs both "certificateFile" and "keyFile".` | Only one of the two options was given. |
+| `A WebTransport server needs room for at least one client in "maxConnections".` | The option `maxConnections` of `net.newWebTransportServer` is `0`. |
+| `A WebTransport server needs a certificate. Name its PEM files in "certificateFile" and "keyFile", or set "certificate" to "development" for a certificate of this machine that clients trust through its hash.` | The options of `net.newWebTransportServer` name neither both PEM files nor the certificate for development. |
+| `A WebTransport server shows either the certificate of "certificateFile" and "keyFile" or the certificate for development of "certificate", not both.` | The options of `net.newWebTransportServer` name PEM files with `certificate = 'development'`. |
 | `A WebTransport server holds one peer at a time, which it already has.` | The method `server:addPeer` ran while the server holds a peer. |
 | `This platform has no QUIC, as the page of a browser has not, so it opens no WebTransport server.` | The method `server:addPeer` of a WebTransport server ran in the browser build. |
 | `A message of <size> bytes is larger than the <largest> bytes that one datagram of the session of the player <id> carries. Send it on a reliable channel.` | The method `peer:send` of a WebTransport server got an unreliable message larger than a datagram of the client. |

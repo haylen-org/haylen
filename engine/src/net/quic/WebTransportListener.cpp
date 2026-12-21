@@ -32,10 +32,7 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
         std::uint32_t player = 0;
     };
 
-    // The connections that a server holds at once, beyond which it lets the first datagrams of new clients go, so a flood of them takes a bounded memory.
-    static constexpr std::size_t kMaxConnections = 1024;
-
-    Connections(WebTransportServer& value, std::unique_ptr<QuicTls> serverTls) noexcept : server(value), tls(std::move(serverTls)) {}
+    Connections(WebTransportServer& value, std::unique_ptr<QuicTls> serverTls, std::size_t limit) noexcept : server(value), tls(std::move(serverTls)), maxConnections(limit) {}
 
     // The connections end before the routes that they remove.
     ~Connections() override {
@@ -56,6 +53,7 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
 
     WebTransportServer& server;
     std::unique_ptr<QuicTls> tls;
+    std::size_t maxConnections = 0;
     std::unique_ptr<UdpSocket> socket;
     std::map<std::string, QuicConnection*, std::less<>> routes;
     std::map<std::uint32_t, Session*> players;
@@ -63,7 +61,9 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
 };
 
 WebTransportListener::WebTransportListener(core::JobSystem& jobs, const WebTransportServer::Options& options, WebTransportServer& owner) {
-    connections = std::make_unique<Connections>(owner, QuicTls::makeServer(options.certificateFile, options.keyFile));
+    const bool development = options.certificate == WebTransportServer::Certificate::Development;
+    std::unique_ptr<QuicTls> tls = development ? QuicTls::makeDevelopmentServer() : QuicTls::makeServer(options.certificateFile, options.keyFile);
+    connections = std::make_unique<Connections>(owner, std::move(tls), options.maxConnections);
     UdpSocket::Options settings;
     settings.host = options.host;
     settings.port = options.port;
@@ -185,7 +185,8 @@ void WebTransportListener::Connections::receive(std::span<const std::uint8_t> da
         return;
     }
 
-    if (sessions.size() >= kMaxConnections) {
+    // Beyond the connections of the options the server lets the first datagrams of new clients go, so a flood of them takes a bounded memory.
+    if (sessions.size() >= maxConnections) {
         return;
     }
 
