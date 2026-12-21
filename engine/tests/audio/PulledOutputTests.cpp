@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
-#include "haylen/io/MemoryReader.hpp"
 #include "haylen/platform/AudioMixClient.hpp"
 #include "haylen/platform/AudioOutputProvider.hpp"
 #include "haylen/platform/AudioPlaybackProvider.hpp"
@@ -96,7 +95,7 @@ TEST_F(PulledOutputTest, MovesTheCursorOfStreamedVoicesWhileTheDeviceReadsThem) 
     ASSERT_TRUE(pulled.isOutputAvailable());
 
     for (const std::string name : {"tone.ogg", "tone.mp3"}) {
-        const Sound sound = Sound::stream(std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(test::AudioFiles::read(name))));
+        const Sound sound = stream(makeReader(test::AudioFiles::read(name)));
         EXPECT_NEAR(sound.getDuration(), 2.0F, 0.1F) << name;
         const Mixer::VoiceId voice = pulled.play(sound, {.loop = true});
         for (int step = 0; step < 40; ++step) {

@@ -46,7 +46,7 @@ TEST_F(ReleaseStreamingTest, DecryptsOnlyTheChunksAroundTheCursorOfAVoice) {
 
     // The sound reads the header of its file, which decrypts the first chunk alone.
     counting->reset();
-    const haylen::audio::Sound sound = haylen::audio::Sound::stream(package->openAssetReader("music/long.wav"));
+    const haylen::audio::Sound sound = stream(package->openAssetReader("music/long.wav"));
     EXPECT_EQ(sound.getFrameCount(), kFrames);
     EXPECT_LT(counting->getReadBytes(), haylen::content::Chunker::kMaximumSize);
 

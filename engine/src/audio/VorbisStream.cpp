@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
-#include "audio/MiniaudioStream.hpp"
 #include "haylen/io/PackageReader.hpp"
 
 // The declarations of the Vorbis decoder that miniaudio compiles in `MiniaudioImpl.c`.
@@ -17,7 +17,7 @@ bool VorbisStream::isVorbis(io::PackageReader& reader) {
     return OggPageIndex::startsWith(reader, kIdentification);
 }
 
-VorbisStream::VorbisStream(io::PackageReader& value) : reader(value), index(value), buffer(MiniaudioStream::kWindowSize) {
+VorbisStream::VorbisStream(std::shared_ptr<io::PackageReader> value) : file(std::move(value)), index(*file), buffer(kWindowSize) {
     open();
     const stb_vorbis_info info = stb_vorbis_get_info(vorbis.get());
     channels = static_cast<std::uint32_t>(info.channels);
@@ -97,7 +97,7 @@ void VorbisStream::open() {
         }
     }
 
-    throw std::runtime_error("Audio data is not a supported WAV, FLAC, MP3 or Ogg Vorbis file.");
+    throw std::runtime_error("The audio data does not decode as an Ogg Vorbis file.");
 }
 
 // Starts decoding after a page, and tells whether the decoder placed the first frame it decoded from there.
@@ -179,7 +179,7 @@ bool VorbisStream::fill() {
         buffer.resize(buffer.size() * 2);
     }
 
-    const std::size_t count = reader.read(bufferOffset + bufferEnd, std::span(buffer).subspan(bufferEnd));
+    const std::size_t count = file->read(bufferOffset + bufferEnd, std::span(buffer).subspan(bufferEnd));
     if (count == 0) {
         return false;
     }

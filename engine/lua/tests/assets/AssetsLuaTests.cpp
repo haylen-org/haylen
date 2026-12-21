@@ -111,6 +111,18 @@ TEST_F(AssetsLuaTest, InspectsTypesFilesAndTheCache) {
     EXPECT_EQ(lua("return assets.cachedCount() - base"), "0");
 }
 
+// Extensions that a script adds load as their type until the connection or the owner ends.
+TEST_F(AssetsLuaTest, LoadsTheExtensionsThatAScriptAddsAsTheirType) {
+    lua("owner = {} notes = assets.addExtensions('json', {'.TXT'}, {owner = owner})");
+    EXPECT_EQ(lua("return assets.typeForPath('data/notes.txt')"), "json");
+    lua("notes:disconnect()");
+    EXPECT_NE(lua("return assets.typeForPath('data/notes.txt')").find("No asset type handles the file \"data/notes.txt\"."), std::string::npos);
+
+    EXPECT_NE(lua("assets.addExtensions('melody', {'.txt'})").find("No asset type is named \"melody\", so no extension can load as it."), std::string::npos);
+    EXPECT_NE(lua("assets.addExtensions('json', {'txt'})").find("The extension \"txt\" of the asset type \"json\" is not the end of a file name. Name it with its one dot, such as \".opus\"."), std::string::npos);
+    EXPECT_NE(lua("assets.addExtensions('json', {'.txt'}, {name = 'notes'})").find("Unknown option \"name\"."), std::string::npos);
+}
+
 TEST_F(AssetsLuaTest, LoadsAssetsWithPromises) {
     // clang-format off
     lua(R"(

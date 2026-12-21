@@ -18,7 +18,7 @@ class SoundTest : public MixerFixture {};
 TEST_F(SoundTest, DecodesAndStreamsAudioFiles) {
     const std::vector<std::uint8_t> file = test::TestFiles::wav(22050, 2, makeSignal(2205, 2, 0.25F));
 
-    const Sound decoded = Sound::decode(file);
+    const Sound decoded = decode(file);
     EXPECT_TRUE(decoded.isValid());
     EXPECT_FALSE(decoded.isStreamed());
     EXPECT_EQ(decoded.getChannels(), 2U);
@@ -26,7 +26,7 @@ TEST_F(SoundTest, DecodesAndStreamsAudioFiles) {
     EXPECT_EQ(decoded.getFrameCount(), 2205U);
     EXPECT_NEAR(decoded.getDuration(), 0.1F, 0.0001F);
 
-    const Sound streamed = Sound::stream(makeReader(file));
+    const Sound streamed = stream(makeReader(file));
     EXPECT_TRUE(streamed.isStreamed());
     EXPECT_EQ(streamed.getFrameCount(), 2205U);
     EXPECT_NE(streamed, decoded);
@@ -35,10 +35,10 @@ TEST_F(SoundTest, DecodesAndStreamsAudioFiles) {
     EXPECT_FALSE(empty.isValid());
     EXPECT_EQ(empty.getDuration(), 0.0F);
     EXPECT_EQ(empty.getChannels(), 0U);
-    EXPECT_THROW((void)Sound::decode(test::TestFiles::bytes("not audio")), std::runtime_error);
-    EXPECT_THROW((void)Sound::stream(makeReader({})), std::runtime_error);
-    EXPECT_THROW((void)Sound::stream(nullptr), std::invalid_argument);
-    EXPECT_THROW((void)Sound::decode(test::TestFiles::wav(kRate, 1, {})), std::runtime_error);
+    EXPECT_THROW((void)decode(test::TestFiles::bytes("not audio")), std::runtime_error);
+    EXPECT_THROW((void)stream(makeReader({})), std::runtime_error);
+    EXPECT_THROW((void)stream(nullptr), std::invalid_argument);
+    EXPECT_THROW((void)decode(test::TestFiles::wav(kRate, 1, {})), std::runtime_error);
 }
 
 TEST_F(SoundTest, MakesSoundsFromRawSamples) {

@@ -25,11 +25,14 @@ class AssetsBinding final {
 
   private:
     static constexpr std::array<std::string_view, 2> kSourceFields{"isLocal", "acquire"};
-    static constexpr std::array<std::string_view, 1> kSourceOptions{"owner"};
+    static constexpr std::array<std::string_view, 1> kOwnerOptions{"owner"};
 
     [[nodiscard]] static haylen::assets::Manager& getAssets(lua_State* L);
     [[nodiscard]] static const lua::modules::AssetsModule& getForms(lua_State* L);
     [[nodiscard]] static haylen::core::Json readOptions(lua_State* L, int index);
+
+    // Pushes the owner of the options table at the index, or the default owner, and returns its index, or 0 without one.
+    [[nodiscard]] static int pushOwner(lua_State* L, int index);
 
     // Reads the options of the type from the trailing table of a load in the background, without the options of the load itself.
     [[nodiscard]] static haylen::core::Json readTypeOptions(lua_State* L, int index);
@@ -61,6 +64,7 @@ class AssetsBinding final {
     static int cachedCount(lua_State* L);
     static int pendingCount(lua_State* L);
     static int addSource(lua_State* L);
+    static int addExtensions(lua_State* L);
     static int releaseUnused(lua_State* L);
     static int setUploadBudget(lua_State* L);
     static int uploadBudget(lua_State* L);

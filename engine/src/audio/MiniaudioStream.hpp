@@ -9,37 +9,28 @@
 #include <span>
 #include <vector>
 
+#include "haylen/audio/Decoder.hpp"
+
 namespace haylen::io {
 class PackageReader;
 }
 
 namespace haylen::audio {
 
-class VorbisStream;
-
-// Owns a decoder that reads an encoded file through a package reader, one window of bytes at a time, and outputs 32-bit floats in the file's own channel count and sample rate. Ogg Vorbis decodes through `VorbisStream`, which seeks through an index of the pages of the file, and the other formats through miniaudio. A read of the package that fails ends the decoding, and the call that needed the bytes throws its failure. Only one thread at a time uses a decoder.
-class MiniaudioStream final {
+// A WAV, FLAC or MP3 file that miniaudio decodes, which it reads through a package reader one window of bytes at a time. A read of the package that fails ends the decoding, and the call that needed the bytes throws its failure.
+class MiniaudioStream final : public Decoder::Stream {
   public:
     static constexpr std::size_t kWindowSize = std::size_t{64} * 1024;
 
-    // Reads the header of the file, and throws `std::runtime_error` when it is not a supported WAV, FLAC, MP3 or Ogg Vorbis file.
+    // Reads the header of the file, and throws `std::runtime_error` when it does not decode as a WAV, FLAC or MP3 file.
     explicit MiniaudioStream(std::shared_ptr<io::PackageReader> value);
-    ~MiniaudioStream();
+    ~MiniaudioStream() override;
 
-    MiniaudioStream(const MiniaudioStream&) = delete;
-    MiniaudioStream& operator=(const MiniaudioStream&) = delete;
-
-    [[nodiscard]] std::uint32_t getChannels() const noexcept;
-    [[nodiscard]] std::uint32_t getSampleRate() const noexcept;
-
-    // Returns the frames of the file, or 0 when the file does not tell them.
-    [[nodiscard]] std::uint64_t getLength();
-
-    // Decodes frames into the target, interleaved by channel, and returns how many, which is fewer than the target holds only where the file ends or its data stops decoding.
-    [[nodiscard]] std::uint64_t read(std::span<float> target);
-
-    // Moves to a frame and tells whether the file has it.
-    bool seek(std::uint64_t frame);
+    [[nodiscard]] std::uint32_t getChannels() const noexcept override;
+    [[nodiscard]] std::uint32_t getSampleRate() const noexcept override;
+    [[nodiscard]] std::uint64_t getLength() override;
+    [[nodiscard]] std::uint64_t read(std::span<float> target) override;
+    bool seek(std::uint64_t frame) override;
 
   private:
     static ma_result onRead(ma_decoder* source, void* buffer, std::size_t bytesToRead, std::size_t* bytesRead);
@@ -50,7 +41,6 @@ class MiniaudioStream final {
     void rethrowFailure();
 
     std::shared_ptr<io::PackageReader> reader;
-    std::unique_ptr<VorbisStream> vorbis;
     std::vector<std::uint8_t> window;
     std::uint64_t windowOffset = 0;
     std::size_t windowSize = 0;

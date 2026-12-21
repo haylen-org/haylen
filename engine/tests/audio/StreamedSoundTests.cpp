@@ -19,9 +19,11 @@
 #include "audio/MixerFixture.hpp"
 #include "audio/ReaderSource.hpp"
 #include "audio/SoundData.hpp"
+#include "audio/VorbisStream.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadState.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/audio/Decoder.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/io/MemoryPackage.hpp"
@@ -141,7 +143,7 @@ TEST_F(StreamedSoundTest, PlaysSeeksAndLoopsAFileOfSeveralMegabytesInBoundedMemo
     const std::vector<std::uint8_t> file = makePositions(kLongFrames);
     const std::shared_ptr<test::CountingPackage> package = makePackage(file);
     const test::AllocationTracker tracker;
-    const Sound sound = Sound::stream(package->openAssetReader("music/long.wav"));
+    const Sound sound = stream(package->openAssetReader("music/long.wav"));
     EXPECT_TRUE(sound.isStreamed());
     EXPECT_EQ(sound.getFrameCount(), kLongFrames);
     EXPECT_EQ(sound.getChannels(), 2U);
@@ -183,7 +185,7 @@ TEST_F(StreamedSoundTest, PlaysSeeksAndLoopsAFileOfSeveralMegabytesInBoundedMemo
 TEST_F(StreamedSoundTest, LoopsBetweenLoopPointsWithoutAGap) {
     const std::vector<std::uint8_t> file = makePositions(kRate);
     for (const bool streamed : {false, true}) {
-        const Sound sound = streamed ? Sound::stream(makeReader(file)) : Sound::decode(file);
+        const Sound sound = streamed ? stream(makeReader(file)) : decode(file);
         const Mixer::VoiceId voice = mixer.play(sound, {.loop = true, .loopStart = 0.25F, .loopEnd = 0.5F});
         const std::vector<std::uint64_t> played = listen(voice, kRate);
         ASSERT_EQ(played.size(), kRate) << streamed;
@@ -214,8 +216,8 @@ TEST_F(StreamedSoundTest, LoopsBetweenLoopPointsWithoutAGap) {
 
 TEST_F(StreamedSoundTest, PlaysTheFramesOfItsDecodedSoundAndEndsWithThem) {
     const std::vector<std::uint8_t> file = makePositions(kRate / 4);
-    const Sound decoded = Sound::decode(file);
-    const Sound streamed = Sound::stream(makeReader(file));
+    const Sound decoded = decode(file);
+    const Sound streamed = stream(makeReader(file));
 
     const std::vector<std::uint64_t> expected = listen(mixer.play(decoded), kRate);
     const Mixer::VoiceId voice = mixer.play(streamed);
@@ -235,7 +237,7 @@ TEST_F(StreamedSoundTest, PlaysTheFramesOfItsDecodedSoundAndEndsWithThem) {
 }
 
 TEST_F(StreamedSoundTest, RefusesAPlayWithinTheCooldownOfItsLimit) {
-    const Sound sound = Sound::stream(makeReader(makePositions(kRate / 4)));
+    const Sound sound = stream(makeReader(makePositions(kRate / 4)));
     mixer.setLimit(sound, {.cooldown = 1.0F});
     const Mixer::VoiceId first = mixer.play(sound);
     const Mixer::VoiceId refused = mixer.play(sound);
@@ -245,7 +247,7 @@ TEST_F(StreamedSoundTest, RefusesAPlayWithinTheCooldownOfItsLimit) {
 }
 
 TEST_F(StreamedSoundTest, EndsAVoiceWhoseReadsFail) {
-    const Sound sound = Sound::stream(std::make_shared<FailingReader>(makePositions(4 * kRate), 256 * 1024));
+    const Sound sound = stream(std::make_shared<FailingReader>(makePositions(4 * kRate), 256 * 1024));
     const Mixer::VoiceId voice = mixer.play(sound);
     const std::vector<std::uint64_t> played = listen(voice, 4 * kRate);
     EXPECT_FALSE(mixer.isActive(voice));
@@ -335,16 +337,16 @@ TEST_F(StreamedSoundTest, StreamsEveryCompressedFormatLikeItsDecodedSound) {
         SCOPED_TRACE(name);
         const std::vector<std::uint8_t> file = test::AudioFiles::read(name);
         ASSERT_FALSE(file.empty());
-        const Sound decoded = Sound::decode(file);
-        const Sound streamed = Sound::stream(makeReader(file));
+        const Sound decoded = decode(file);
+        const Sound streamed = stream(makeReader(file));
         EXPECT_EQ(streamed.getFrameCount(), decoded.getFrameCount());
         EXPECT_EQ(streamed.getChannels(), decoded.getChannels());
         EXPECT_EQ(streamed.getSampleRate(), decoded.getSampleRate());
 
-        MiniaudioStream decoder(makeReader(file));
+        const std::unique_ptr<Decoder::Stream> decoder = getDecoders().open(makeReader(file));
         std::vector<float> samples(decoded.getData()->getContent()->samples.size() + 1024);
-        const std::uint64_t frames = decoder.read(samples);
-        samples.resize(frames * decoder.getChannels());
+        const std::uint64_t frames = decoder->read(samples);
+        samples.resize(frames * decoder->getChannels());
         EXPECT_EQ(samples, decoded.getData()->getContent()->samples);
     }
 }
@@ -353,12 +355,12 @@ TEST_F(StreamedSoundTest, SeeksAnOggVorbisFileToTheExactFrame) {
     for (const std::string name : {"notes.ogg", "tone.ogg"}) {
         SCOPED_TRACE(name);
         const std::vector<std::uint8_t> file = test::AudioFiles::read(name);
-        const Sound decoded = Sound::decode(file);
+        const Sound decoded = decode(file);
         const std::vector<float>& expected = decoded.getData()->getContent()->samples;
         const std::uint64_t length = decoded.getFrameCount();
         const std::uint32_t channels = decoded.getChannels();
         const auto reader = std::make_shared<LowestReadReader>(file);
-        MiniaudioStream decoder(reader);
+        VorbisStream decoder(reader);
 
         // Seeks go back and forth, near the start, where the first packets only prime the decoder, near the end, and to scattered frames of the whole file.
         std::vector<std::uint64_t> frames{length / 2, length / 3, 0, 1, 1023, 1024, 2047, 2048, 4097, length - 1, length - 9, length - 2048, length / 2 + 1, 600, length / 2 - 1};
@@ -393,14 +395,14 @@ TEST_F(StreamedSoundTest, SeeksAnOggVorbisFileToTheExactFrame) {
 
 TEST_F(StreamedSoundTest, LoopsAnOggVorbisFileBetweenLoopPointsExactly) {
     const std::vector<std::uint8_t> file = test::AudioFiles::read("notes.ogg");
-    const Sound decoded = Sound::decode(file);
+    const Sound decoded = decode(file);
     const std::vector<float>& expected = decoded.getData()->getContent()->samples;
     const std::uint32_t channels = decoded.getChannels();
     const std::uint64_t loopStart = decoded.getFrameCount() / 5 + 17;
     const std::uint64_t loopEnd = decoded.getFrameCount() * 3 / 4 + 5;
 
     // The decoder plays to the end of the loop and goes on from its start, as the fill of a looping voice does, three times over.
-    MiniaudioStream decoder(makeReader(file));
+    VorbisStream decoder(makeReader(file));
     std::vector<float> block(std::size_t{4096} * channels);
     std::uint64_t position = 0;
     for (int pass = 0; pass < 3; ++pass) {
@@ -421,19 +423,19 @@ TEST_F(StreamedSoundTest, SeeksAnOggVorbisFileByReadingOnlyThePagesAroundTheFram
     std::map<std::string, std::vector<std::uint8_t>> files;
     files.emplace("content/music/notes.ogg", file);
     const auto package = std::make_shared<test::CountingPackage>(std::make_shared<io::MemoryPackage>("music", std::move(files)));
-    const Sound decoded = Sound::decode(file);
+    const Sound decoded = decode(file);
     const std::uint64_t length = decoded.getFrameCount();
     std::vector<float> block(std::size_t{256} * decoded.getChannels());
 
     // A decoder that never read the end of the file finds the page before the frame by bisecting the file.
-    MiniaudioStream fresh(package->openAssetReader("music/notes.ogg"));
+    VorbisStream fresh(package->openAssetReader("music/notes.ogg"));
     package->reset();
     ASSERT_TRUE(fresh.seek(length - 5000));
     ASSERT_EQ(fresh.read(block), 256U);
     EXPECT_LT(package->getReadBytes(), file.size() / 2);
 
     // A decoder that played the file seeks back near its end through the pages it recorded.
-    MiniaudioStream played(package->openAssetReader("music/notes.ogg"));
+    VorbisStream played(package->openAssetReader("music/notes.ogg"));
     std::uint64_t reads = 0;
     while (played.read(block) > 0) {
         ++reads;
@@ -444,32 +446,32 @@ TEST_F(StreamedSoundTest, SeeksAnOggVorbisFileByReadingOnlyThePagesAroundTheFram
     ASSERT_TRUE(played.seek(length - 5000));
     ASSERT_EQ(played.read(block), 256U);
     EXPECT_LT(package->getReadBytes(), file.size() / 8);
-    EXPECT_LE(package->getLargestRead(), MiniaudioStream::kWindowSize);
+    EXPECT_LE(package->getLargestRead(), VorbisStream::kWindowSize);
 }
 
 TEST_F(StreamedSoundTest, ReadsTheLengthOfAnOggFileFromItsLastWholePage) {
     const std::vector<std::uint8_t> file = test::AudioFiles::read("tone.ogg");
-    const std::uint64_t whole = Sound::stream(makeReader(file)).getFrameCount();
+    const std::uint64_t whole = stream(makeReader(file)).getFrameCount();
     EXPECT_GT(whole, 0U);
 
     // A file cut short reports the frames up to the last page it still holds whole, or none, and never fails.
     for (const std::size_t cut : {std::size_t{1}, std::size_t{20}, std::size_t{400}}) {
         const std::vector<std::uint8_t> shorter(file.begin(), file.end() - static_cast<std::ptrdiff_t>(cut));
-        EXPECT_LE(Sound::stream(makeReader(shorter)).getFrameCount(), whole) << cut;
+        EXPECT_LE(stream(makeReader(shorter)).getFrameCount(), whole) << cut;
     }
 
     std::vector<std::uint8_t> garbage = file;
     std::fill(garbage.end() - 64, garbage.end(), std::uint8_t{'S'});
-    EXPECT_LE(Sound::stream(makeReader(garbage)).getFrameCount(), whole);
+    EXPECT_LE(stream(makeReader(garbage)).getFrameCount(), whole);
 }
 
 TEST_F(StreamedSoundTest, RefusesAFileWhoseHeaderDeclaresMoreFramesASecondThanItCanPlay) {
     const std::vector<std::uint8_t> file = test::AudioFiles::read("tone.ogg");
-    EXPECT_EQ(Sound::stream(makeReader(withSampleRate(file, 384000))).getSampleRate(), 384000U);
+    EXPECT_EQ(stream(makeReader(withSampleRate(file, 384000))).getSampleRate(), 384000U);
 
     // The ring of every voice holds a second of frames, so the header alone would make the voice allocate gigabytes.
     try {
-        (void)Sound::stream(makeReader(withSampleRate(file, 2000000000U)));
+        (void)stream(makeReader(withSampleRate(file, 2000000000U)));
         FAIL() << "A file of two billion frames a second streams.";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The audio file declares a sample rate above 384000 or more than 254 channels, which a streamed sound cannot play.");

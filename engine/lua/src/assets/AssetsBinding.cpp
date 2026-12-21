@@ -15,6 +15,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -296,20 +297,7 @@ int AssetsBinding::pendingCount(lua_State* L) {
 int AssetsBinding::addSource(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua::Table::checkFields(L, 1, {kSourceFields});
-    int owner = 0;
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kSourceOptions});
-        if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
-    }
-
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
-
+    const int owner = pushOwner(L, 2);
     haylen::core::Connection connection = getAssets(L).addSource(std::make_shared<ScriptedSource>(L, 1, owner));
     if (owner != 0) {
         lua::Owners::add(L, owner, connection);
@@ -317,6 +305,34 @@ int AssetsBinding::addSource(lua_State* L) {
 
     lua::Userdata::emplace<haylen::core::Connection>(L, connection);
     return 1;
+}
+
+// Makes the files of more extensions load as a type with `addExtensions(type, extensions, {owner})`, until the owner ends or the connection is disconnected.
+int AssetsBinding::addExtensions(lua_State* L) {
+    const auto type = lua::Stack::read<std::string>(L, 1);
+    auto extensions = lua::Stack::read<std::vector<std::string>>(L, 2);
+    const int owner = pushOwner(L, 3);
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
+    haylen::core::Connection connection = getAssets(L).addExtensions(type, std::move(extensions), lifetime);
+    if (owner != 0) {
+        lua::Owners::add(L, owner, connection);
+    }
+
+    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    return 1;
+}
+
+int AssetsBinding::pushOwner(lua_State* L, int index) {
+    if (!lua_isnoneornil(L, index)) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        lua::Table::checkFields(L, index, {kOwnerOptions});
+        if (lua_getfield(L, index, "owner") != LUA_TNIL) {
+            lua::Owners::checkOwner(L, -1);
+            return lua_gettop(L);
+        }
+    }
+
+    return lua::Owners::pushDefault(L);
 }
 
 int AssetsBinding::releaseUnused(lua_State* L) {
@@ -341,7 +357,7 @@ int AssetsBinding::uploadCount(lua_State* L) {
 
 int AssetsBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"texture", &lua::Binding::native<&texture>}, {"font", &lua::Binding::native<&font>}, {"shader", &lua::Binding::native<&shader>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"json", &lua::Binding::native<&json>}, {"text", &lua::Binding::native<&text>}, {"bytes", &lua::Binding::native<&bytes>}, {"bytesAsync", &lua::Binding::native<&bytesAsync>}, {"fileSize", &lua::Binding::native<&fileSize>}, {"exists", &lua::Binding::native<&exists>}, {"list", &lua::Binding::native<&list>}, {"typeForPath", &lua::Binding::native<&typeForPath>}, {"hasType", &hasType}, {"load", &lua::Binding::native<&load>}, {"loadAsync", &lua::Binding::native<&loadAsync>}, {"defineGroups", &lua::Binding::native<&defineGroups>}, {"defineGroup", &lua::Binding::native<&defineGroup>}, {"preloadAsync", &lua::Binding::native<&preload>}, {"unloadGroup", &lua::Binding::native<&unloadGroup>}, {"groupProgress", &lua::Binding::native<&groupProgress>}, {"groupLoaded", &lua::Binding::native<&groupLoaded>}, {"groups", &lua::Binding::native<&groups>}, {"cachedCount", &cachedCount}, {"pendingCount", &pendingCount}, {"addSource", &lua::Binding::native<&addSource>}, {"releaseUnused", &releaseUnused}, {"setUploadBudget", &lua::Binding::native<&setUploadBudget>}, {"uploadBudget", &uploadBudget}, {"uploadCount", &uploadCount}, {nullptr, nullptr},
+        {"texture", &lua::Binding::native<&texture>}, {"font", &lua::Binding::native<&font>}, {"shader", &lua::Binding::native<&shader>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"json", &lua::Binding::native<&json>}, {"text", &lua::Binding::native<&text>}, {"bytes", &lua::Binding::native<&bytes>}, {"bytesAsync", &lua::Binding::native<&bytesAsync>}, {"fileSize", &lua::Binding::native<&fileSize>}, {"exists", &lua::Binding::native<&exists>}, {"list", &lua::Binding::native<&list>}, {"typeForPath", &lua::Binding::native<&typeForPath>}, {"hasType", &hasType}, {"load", &lua::Binding::native<&load>}, {"loadAsync", &lua::Binding::native<&loadAsync>}, {"defineGroups", &lua::Binding::native<&defineGroups>}, {"defineGroup", &lua::Binding::native<&defineGroup>}, {"preloadAsync", &lua::Binding::native<&preload>}, {"unloadGroup", &lua::Binding::native<&unloadGroup>}, {"groupProgress", &lua::Binding::native<&groupProgress>}, {"groupLoaded", &lua::Binding::native<&groupLoaded>}, {"groups", &lua::Binding::native<&groups>}, {"cachedCount", &cachedCount}, {"pendingCount", &pendingCount}, {"addSource", &lua::Binding::native<&addSource>}, {"addExtensions", &lua::Binding::native<&addExtensions>}, {"releaseUnused", &releaseUnused}, {"setUploadBudget", &lua::Binding::native<&setUploadBudget>}, {"uploadBudget", &uploadBudget}, {"uploadCount", &uploadCount}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

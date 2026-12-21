@@ -6,33 +6,43 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "audio/MemoryDecoder.hpp"
-#include "audio/MiniaudioStream.hpp"
 #include "audio/SoundData.hpp"
+#include "haylen/audio/Decoder.hpp"
+#include "haylen/audio/Decoders.hpp"
+#include "haylen/io/PackageReader.hpp"
 
 namespace haylen::audio {
 
-Sound Sound::decode(std::span<const std::uint8_t> encoded) {
-    MemoryDecoder decoder(encoded);
-    SoundData::Content decoded{.channels = decoder.get().outputChannels, .sampleRate = decoder.get().outputSampleRate};
+Sound Sound::decode(const Decoders& decoders, std::shared_ptr<io::PackageReader> reader) {
+    if (!reader) {
+        throw std::invalid_argument("A decoded sound needs a reader of its file.");
+    }
 
-    // Some formats only know their length after a full scan, so frames are read in chunks until the decoder runs dry.
+    const std::unique_ptr<Decoder::Stream> stream = decoders.open(std::move(reader));
+    SoundData::Content decoded{.channels = stream->getChannels(), .sampleRate = stream->getSampleRate()};
+    if (decoded.channels == 0) {
+        throw std::runtime_error("Audio data contains no samples.");
+    }
+
+    // Some formats only know their length after a full scan, so frames are read in chunks until the stream runs dry.
     std::array<float, 4096> chunk{};
-    const ma_uint64 framesPerChunk = chunk.size() / decoded.channels;
+    const std::size_t framesPerChunk = chunk.size() / decoded.channels;
+    const std::span<float> whole = std::span(chunk).first(framesPerChunk * decoded.channels);
     for (;;) {
-        ma_uint64 read = 0;
-        const ma_result result = ma_decoder_read_pcm_frames(&decoder.get(), chunk.data(), framesPerChunk, &read);
+        const std::uint64_t read = stream->read(whole);
         if (decoded.samples.size() + read * decoded.channels > kMaxSamples) {
             throw std::runtime_error("The audio decodes to more than " + std::to_string(kMaxSamples) + " samples, so it plays only as a stream.");
         }
-        decoded.samples.insert(decoded.samples.end(), chunk.begin(), chunk.begin() + static_cast<std::ptrdiff_t>(read * decoded.channels));
 
-        if (result != MA_SUCCESS || read < framesPerChunk) {
+        decoded.samples.insert(decoded.samples.end(), chunk.begin(), chunk.begin() + static_cast<std::ptrdiff_t>(read * decoded.channels));
+        if (read < framesPerChunk) {
             break;
         }
     }
@@ -68,16 +78,16 @@ Sound Sound::fromSamples(std::span<const std::int16_t> samples, std::uint32_t ch
     return fromSamples(converted, channels, sampleRate);
 }
 
-Sound Sound::stream(std::shared_ptr<io::PackageReader> reader) {
+Sound Sound::stream(const Decoders& decoders, std::shared_ptr<io::PackageReader> reader) {
     if (!reader) {
         throw std::invalid_argument("A streamed sound needs a reader of its file.");
     }
 
-    SoundData::Content streamed;
+    SoundData::Content streamed{.decoder = decoders.find(*reader)};
     {
-        MiniaudioStream decoder(reader);
-        streamed.channels = decoder.getChannels();
-        streamed.sampleRate = decoder.getSampleRate();
+        const std::unique_ptr<Decoder::Stream> stream = streamed.decoder->open(reader);
+        streamed.channels = stream->getChannels();
+        streamed.sampleRate = stream->getSampleRate();
 
         // Every voice of the sound keeps a second of its frames ahead, so the header of the file bounds what a voice allocates.
         const auto maxSampleRate = static_cast<std::uint32_t>(ma_standard_sample_rate_max);
@@ -86,7 +96,7 @@ Sound Sound::stream(std::shared_ptr<io::PackageReader> reader) {
             throw std::runtime_error("The audio file declares a sample rate above " + std::to_string(maxSampleRate) + " or more than " + std::to_string(maxChannels) + " channels, which a streamed sound cannot play.");
         }
 
-        streamed.frames = decoder.getLength();
+        streamed.frames = stream->getLength();
     }
     streamed.reader = std::move(reader);
     return Sound(std::make_shared<SoundData>(std::move(streamed)));

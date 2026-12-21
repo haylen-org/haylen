@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/audio/Decoders.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -42,13 +43,27 @@ class MixerFixture : public ::testing::Test {
         return std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(std::move(file)));
     }
 
+    // The decoders of the engine, without the decoders of plugins.
+    [[nodiscard]] static const Decoders& getDecoders() {
+        static const Decoders decoders;
+        return decoders;
+    }
+
+    [[nodiscard]] static Sound decode(std::vector<std::uint8_t> file) {
+        return Sound::decode(getDecoders(), makeReader(std::move(file)));
+    }
+
+    [[nodiscard]] static Sound stream(std::shared_ptr<io::PackageReader> reader) {
+        return Sound::stream(getDecoders(), std::move(reader));
+    }
+
     // Returns interleaved frames that hold the same value on every channel.
     [[nodiscard]] static std::vector<float> makeSignal(std::size_t frames, std::uint16_t channels, float value) {
         return std::vector<float>(frames * channels, value);
     }
 
     [[nodiscard]] static Sound makeTone(std::size_t frames, float value = 0.5F) {
-        return Sound::decode(test::TestFiles::wav(kRate, 1, makeSignal(frames, 1, value)));
+        return decode(test::TestFiles::wav(kRate, 1, makeSignal(frames, 1, value)));
     }
 
     // A whole number of periods, so the sine loops without a seam.
@@ -59,14 +74,14 @@ class MixerFixture : public ::testing::Test {
             samples[index] = amplitude * static_cast<float>(std::sin(2.0 * std::numbers::pi * static_cast<double>(index) / static_cast<double>(period)));
         }
 
-        return Sound::decode(test::TestFiles::wav(kRate, 1, samples));
+        return decode(test::TestFiles::wav(kRate, 1, samples));
     }
 
     // One sample at the value followed by silence.
     [[nodiscard]] static Sound makeImpulse(std::size_t frames, float value = 1.0F) {
         std::vector<float> samples(frames, 0.0F);
         samples.front() = value;
-        return Sound::decode(test::TestFiles::wav(kRate, 1, samples));
+        return decode(test::TestFiles::wav(kRate, 1, samples));
     }
 
     [[nodiscard]] static std::size_t toFrames(float seconds) {

@@ -28,7 +28,7 @@ audio.addBusEffect('sfx', audio.newEffect('reverb', {roomSize = 0.4, wet = 0.2})
 
 ## Sounds
 
-Sounds are assets of the type `sound` of [`haylen.assets`](../lua-api/assets.md). They load from WAV, Ogg Vorbis, MP3 and FLAC files. An app holds a sound in one of two ways.
+Sounds are assets of the type `sound` of [`haylen.assets`](../lua-api/assets.md). They load from WAV, Ogg Vorbis, MP3 and FLAC files, and from the files of every format that a [decoder of a plugin](#sound-formats-of-plugins) reads. An app holds a sound in one of two ways.
 
 | Way | How to load | Memory | Use it for |
 | --- | --- | --- | --- |
@@ -120,6 +120,31 @@ A plugin can feed an audio stream that the app plays as a voice. The native part
 - The app can also read the newest samples into a float buffer, such as for a level meter.
 
 The [`haylen.bridge` reference](../lua-api/bridge.md#audiostream) describes the Lua side, and the [plugin guide](../platform/plugins.md#streams) shows how native code pushes samples.
+
+### Sound formats of plugins
+
+The engine reads every sound file through the decoders of the service `haylen.audio.Decoders`, the class `haylen::audio::Decoders` of `haylen/audio/Decoders.hpp`. It starts with the decoders of the engine, one of Ogg Vorbis and one of WAV, FLAC and MP3. A decoder picks the files it reads by their first bytes, never by their names, so a file with the wrong extension still plays.
+
+A C++ plugin adds a format, such as Opus, or reads a format of the engine in its own way, with a `haylen::audio::Decoder` of `haylen/audio/Decoder.hpp`:
+
+- The method `getExtensions` names the extensions of the files of the format, such as `.opus`.
+- The method `recognizes` reads the first bytes of a file through its `io::PackageReader` and tells whether the file belongs to the format.
+- The method `open` opens a file and returns a `Decoder::Stream`, which tells the channels, the sample rate and the length of the file, decodes frames as 32-bit floats and seeks to a frame. It reads the file in ranges, so the same stream serves decoded sounds and streamed ones. Worker threads call it, so a decoder keeps no state of a file outside its streams.
+
+The method `Decoders::add` adds the decoder with an owner, and the decoder answers before the decoders of the engine until its owner ends. The method `assets::Manager::addExtensions` makes the files of its extensions load as the type `sound` when a load names no type, which [`assets.addExtensions`](../lua-api/assets.md#assetsaddextensionstype-extensions-options) does from Lua.
+
+```cpp
+#include <memory>
+
+#include "haylen/assets/Manager.hpp"
+#include "haylen/audio/Decoders.hpp"
+#include "haylen/core/Engine.hpp"
+
+void OpusPlugin::start(haylen::core::Engine& engine) {
+    engine.getService<haylen::audio::Decoders>().add(std::make_shared<OpusDecoder>(), getLifetime());
+    engine.getAssets().addExtensions("sound", {".opus"}, getLifetime());
+}
+```
 
 ## Voices
 
@@ -747,7 +772,7 @@ The rest of the game completes the picture:
 C++ code reaches the same audio through these classes:
 
 - The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which `engine.getAudio()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions` and `Mixer::MusicOptions`. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream.
-- The class `haylen::audio::Sound` of `haylen/audio/Sound.hpp` holds decoded or streamed sound data. The method `Sound::decode` makes it from encoded bytes, and `Sound::fromSamples` from spans of float or 16-bit samples. The method `Sound::stream` makes it from a `std::shared_ptr<io::PackageReader>` of an encoded file, such as the one `Package::openAssetReader` returns.
+- The class `haylen::audio::Sound` of `haylen/audio/Sound.hpp` holds decoded or streamed sound data. The methods `Sound::decode` and `Sound::stream` make it from the `audio::Decoders` of the engine and a `std::shared_ptr<io::PackageReader>` of an encoded file, such as the one `Package::openAssetReader` returns or an `io::MemoryReader` of bytes in memory, and `Sound::fromSamples` makes it from spans of float or 16-bit samples.
 - The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb` and `audio::Limiter`, made with `std::make_shared` and their settings structures.
 - The class `audio::Session` is the audio session of `haylen.json`.
 - The structure `haylen::audio::Emitter` of `haylen/audio/Emitter.hpp` is the place of a positional voice, with its `Emitter::Space`, its position, its velocity, its direction and its `Emitter::Cone`, which `PlayOptions::emitter` and `Mixer::setEmitter` take and `Emitter::onPlane` makes for a 2D scene. The structure `haylen::audio::Spatialization` of `haylen/audio/Spatialization.hpp` holds the settings of one space, which `Mixer::setSpatialization` changes and `Spatialization::getDefault` gives.

@@ -1,8 +1,10 @@
 #include "plugins/AudioPlugin.hpp"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "audio/SoundData.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -12,6 +14,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/io/MemoryReader.hpp"
 #include "haylen/storage/SettingsStore.hpp"
 
 namespace haylen::plugins {
@@ -20,6 +23,7 @@ void AudioPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.audio");
     definition.setName("Audio");
     definition.provide(*this);
+    definition.provide(decoders);
     definition.hook<&AudioPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&AudioPlugin::update>(core::Stages::kUpdate);
 }
@@ -34,17 +38,17 @@ void AudioPlugin::start(core::Engine& engine) {
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<audio::SoundData>, std::shared_ptr<audio::SoundData>, audio::SoundData>({
         .name = "sound",
-        .extensions = {".wav", ".ogg", ".mp3", ".flac"},
+        .extensions = decoders.getExtensions(),
         .options = {"stream"},
         .normalize = [](const core::Json& options) { return core::Json{{"stream", options.value("stream", false)}}; },
-        .decode = [](assets::Manager::Request& request) {
-            const audio::Sound sound = request.reader ? audio::Sound::stream(std::move(request.reader)) : audio::Sound::decode(request.bytes);
+        .decode = [this](assets::Manager::Request& request) {
+            const audio::Sound sound = readSound(request);
             return std::const_pointer_cast<audio::SoundData>(sound.getData());
         },
         .finalize = [](std::shared_ptr<audio::SoundData> data, const assets::Manager::Request&) { return data; },
         .streams = [](const core::Json& options) { return options.at("stream").get<bool>(); },
-        .reload = [](const std::shared_ptr<audio::SoundData>& data, assets::Manager::Request& request) {
-            const audio::Sound fresh = request.reader ? audio::Sound::stream(std::move(request.reader)) : audio::Sound::decode(request.bytes);
+        .reload = [this](const std::shared_ptr<audio::SoundData>& data, assets::Manager::Request& request) {
+            const audio::Sound fresh = readSound(request);
             data->replace(*fresh.getData());
         },
     }, getLifetime());
@@ -69,6 +73,16 @@ void AudioPlugin::start(core::Engine& engine) {
         storage::SettingsStore::Section section{.capture = [&output](core::Json stored) { return captureBuses(output, std::move(stored)); }, .apply = [&output](const core::Json& stored) { applyBuses(output, stored); }};
         listeners.add(settings->add("audio", std::move(section), getLifetime()));
     }
+}
+
+// A streamed sound keeps the reader of its file, and a decoded one reads the bytes of the file that the manager read whole.
+audio::Sound AudioPlugin::readSound(assets::Manager::Request& request) const {
+    if (request.reader) {
+        return audio::Sound::stream(decoders, std::move(request.reader));
+    }
+
+    auto bytes = std::make_shared<const std::vector<std::uint8_t>>(std::move(request.bytes));
+    return audio::Sound::decode(decoders, std::make_shared<io::MemoryReader>(std::move(bytes)));
 }
 
 core::Json AudioPlugin::captureBuses(const audio::Mixer& source, core::Json stored) {

@@ -442,6 +442,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/assets/LoadError.cpp
   src/assets/Manager.cpp
   src/audio/BufferSource.cpp
+  src/audio/Decoders.cpp
   src/audio/Delay.cpp
   src/audio/Device.cpp
   src/audio/Effect.cpp
@@ -452,7 +453,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Freeverb.cpp
   src/audio/HostedOutput.cpp
   src/audio/Limiter.cpp
-  src/audio/MemoryDecoder.cpp
+  src/audio/MiniaudioDecoder.cpp
   src/audio/MiniaudioStream.cpp
   src/audio/OutputSettings.cpp
   src/audio/Mixer.cpp
@@ -469,6 +470,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/StreamSource.cpp
   src/audio/Tap.cpp
   src/audio/TapSet.cpp
+  src/audio/VorbisDecoder.cpp
   src/audio/VorbisStream.cpp
   src/content/Bootstrap.cpp
   src/content/Compatibility.cpp

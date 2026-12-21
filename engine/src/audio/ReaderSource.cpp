@@ -6,15 +6,15 @@
 #include <stdexcept>
 #include <vector>
 
-#include "audio/MiniaudioStream.hpp"
 #include "audio/SoundData.hpp"
+#include "haylen/audio/Decoder.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 
-// What a voice shares with its fills, which may outlive it. A fill writes frames at `written` and the audio thread takes them at `taken`, so each side moves only its own count. A seek of the audio thread raises `generation`, and from then on the audio thread takes nothing until a fill dropped the frames it never took, moved the decoder and set `ready` to the generation it served.
+// What a voice shares with its fills, which may outlive it. A fill writes frames at `written` and the audio thread takes them at `taken`, so each side moves only its own count. A seek of the audio thread raises `generation`, and from then on the audio thread takes nothing until a fill dropped the frames it never took, moved the stream and set `ready` to the generation it served.
 struct ReaderSource::Feed {
-    explicit Feed(const SoundData::Content& sound) : reader(sound.reader), channels(sound.channels), sampleRate(sound.sampleRate), length(sound.frames), capacity(std::max<std::size_t>(1, static_cast<std::size_t>(sound.sampleRate * kBufferSeconds))), ring(capacity * channels), loopEnd(sound.frames > 0 ? sound.frames : std::numeric_limits<std::uint64_t>::max()) {}
+    explicit Feed(const SoundData::Content& sound) : reader(sound.reader), decoder(sound.decoder), channels(sound.channels), sampleRate(sound.sampleRate), length(sound.frames), capacity(std::max<std::size_t>(1, static_cast<std::size_t>(sound.sampleRate * kBufferSeconds))), ring(capacity * channels), loopEnd(sound.frames > 0 ? sound.frames : std::numeric_limits<std::uint64_t>::max()) {}
 
     // Runs on the I/O pool, one fill at a time.
     void fill() {
@@ -31,14 +31,14 @@ struct ReaderSource::Feed {
     }
 
     void decode(std::uint64_t served) {
-        if (!decoder) {
-            decoder = std::make_unique<MiniaudioStream>(reader);
+        if (!stream) {
+            stream = decoder->open(reader);
         }
 
         if (ready.load(std::memory_order_relaxed) != served) {
             taken.store(written.load(std::memory_order_relaxed), std::memory_order_relaxed);
             position = target.load(std::memory_order_relaxed);
-            finished.store(!decoder->seek(position), std::memory_order_relaxed);
+            finished.store(!stream->seek(position), std::memory_order_relaxed);
             ready.store(served, std::memory_order_release);
         }
 
@@ -64,7 +64,7 @@ struct ReaderSource::Feed {
 
             const std::size_t offset = ringOffset(head);
             const std::size_t count = loops ? static_cast<std::size_t>(std::min<std::uint64_t>(std::min(room, capacity - offset), end - position)) : std::min(room, capacity - offset);
-            const std::uint64_t decoded = decoder->read(std::span(ring).subspan(offset * channels, count * channels));
+            const std::uint64_t decoded = stream->read(std::span(ring).subspan(offset * channels, count * channels));
             written.store(head + decoded, std::memory_order_release);
             position += decoded;
 
@@ -88,7 +88,7 @@ struct ReaderSource::Feed {
 
     bool restartLoop() {
         position = loopBegin.load(std::memory_order_relaxed);
-        if (!decoder->seek(position)) {
+        if (!stream->seek(position)) {
             finished.store(true, std::memory_order_release);
             return false;
         }
@@ -117,7 +117,8 @@ struct ReaderSource::Feed {
     }
 
     std::shared_ptr<io::PackageReader> reader;
-    std::unique_ptr<MiniaudioStream> decoder;
+    std::shared_ptr<const Decoder> decoder;
+    std::unique_ptr<Decoder::Stream> stream;
     std::uint32_t channels;
     std::uint32_t sampleRate;
     std::uint64_t length;

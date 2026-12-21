@@ -138,6 +138,9 @@ class Manager final {
         return addLoader(erase(std::move(type)), typeid(T), std::move(owner), true);
     }
 
+    // Makes the files of more extensions load as a type when a load names no type, until the owner ends or the connection is disconnected, such as the files of a format that the decoder of a plugin reads as `sound`. The extensions added last answer first, before the extensions of the types. Throws `std::invalid_argument` for a type that does not exist and for an extension that is not one dot followed by a name.
+    core::Connection addExtensions(std::string_view type, std::vector<std::string> added, core::Lifetime owner);
+
     [[nodiscard]] bool hasType(std::string_view name) const noexcept;
     [[nodiscard]] std::string getTypeForPath(std::string_view path) const;
 
@@ -423,6 +426,31 @@ class Manager final {
     // Loads the resource of an asset, or finds it in the cache, on the frame thread.
     [[nodiscard]] std::shared_ptr<void> loadResource(std::string_view type, std::string_view path, const core::Json& options);
 
+    // Extensions that load as a type besides those of the type itself.
+    struct ExtensionEntry final : core::Connection::Link {
+        std::string type;
+        std::vector<std::string> extensions;
+        core::Lifetime owner;
+        bool connected = true;
+        bool blocked = false;
+
+        void disconnect() override {
+            connected = false;
+        }
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return connected && !owner.isEnded();
+        }
+        void setBlocked(bool value) override {
+            blocked = value;
+        }
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return blocked;
+        }
+    };
+
+    // Returns the type that loads the files of an extension, or an empty name.
+    [[nodiscard]] std::string findTypeForExtension(std::string_view extension) const;
+
     // The type of a name that loads now, the last one added whose owner lives, or nothing for a name that no type has.
     [[nodiscard]] std::shared_ptr<const TypeEntry> findType(std::string_view name) const;
     [[nodiscard]] std::shared_ptr<const TypeEntry> getType(std::string_view name) const;
@@ -475,6 +503,7 @@ class Manager final {
     io::Package& package;
     core::JobSystem& jobs;
     std::unordered_map<std::string, std::vector<std::shared_ptr<TypeEntry>>> types;
+    std::vector<std::shared_ptr<ExtensionEntry>> extensions;
     std::unordered_map<std::string, Cached> cache;
     std::unordered_map<std::string, Pending> pending;
     std::unordered_map<std::string, Group> groups;

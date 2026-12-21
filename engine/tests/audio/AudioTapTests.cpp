@@ -268,7 +268,7 @@ TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
         }
 
         ASSERT_TRUE(pulled.isOutputAvailable());
-        pulled.play(Sound::decode(makePositions(kRate * 4)), {.bus = "music"});
+        pulled.play(decode(makePositions(kRate * 4)), {.bus = "music"});
         const std::shared_ptr<Tap> tap = pulled.tapMaster(kRate);
         while (tap->getAvailableFrames() < kRate / 10 && std::chrono::steady_clock::now() < deadline) {
             pulled.update(0.0F);

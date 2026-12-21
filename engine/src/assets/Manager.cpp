@@ -117,13 +117,50 @@ bool Manager::hasType(std::string_view name) const noexcept {
     return findType(name) != nullptr;
 }
 
-std::string Manager::getTypeForPath(std::string_view path) const {
-    const std::string extension = io::Path::lowercaseExtension(path);
+core::Connection Manager::addExtensions(std::string_view type, std::vector<std::string> added, core::Lifetime owner) {
+    if (!hasType(type)) {
+        throw std::invalid_argument("No asset type is named \"" + std::string(type) + "\", so no extension can load as it.");
+    }
+
+    for (std::string& extension : added) {
+        if (extension.size() < 2 || io::Path::extension(extension) != extension) {
+            throw std::invalid_argument("The extension \"" + extension + "\" of the asset type \"" + std::string(type) + "\" is not the end of a file name. Name it with its one dot, such as \".opus\".");
+        }
+
+        extension = io::Path::lowercaseExtension(extension);
+    }
+
+    auto entry = std::make_shared<ExtensionEntry>();
+    entry->type = std::string(type);
+    entry->extensions = std::move(added);
+    entry->owner = std::move(owner);
+    std::erase_if(extensions, [](const std::shared_ptr<ExtensionEntry>& kept) { return !kept->isConnected(); });
+    extensions.push_back(entry);
+    return core::Connection(entry);
+}
+
+std::string Manager::findTypeForExtension(std::string_view extension) const {
+    for (auto entry = extensions.rbegin(); entry != extensions.rend(); ++entry) {
+        const ExtensionEntry& added = **entry;
+        if (added.isConnected() && !added.isBlocked() && hasType(added.type) && std::ranges::find(added.extensions, extension) != added.extensions.end()) {
+            return added.type;
+        }
+    }
+
     for (const auto& [name, stack] : types) {
         const std::shared_ptr<const TypeEntry> entry = findType(name);
         if (entry && std::ranges::find(entry->type.extensions, extension) != entry->type.extensions.end()) {
             return name;
         }
+    }
+
+    return {};
+}
+
+std::string Manager::getTypeForPath(std::string_view path) const {
+    std::string type = findTypeForExtension(io::Path::lowercaseExtension(path));
+    if (!type.empty()) {
+        return type;
     }
 
     throw LoadError(LoadError::Problem::UnknownType, "No asset type handles the file \"" + std::string(path) + "\". Pass its type or use an extension that an asset type handles.");
@@ -587,13 +624,7 @@ std::vector<GroupManifest::Entry> Manager::expand(const std::vector<GroupManifes
 
         // Folder entries include every file that a registered asset type understands.
         for (const std::string& file : package.listAssets(entry.path)) {
-            const std::string extension = io::Path::lowercaseExtension(file);
-            // clang-format off
-            const bool known = std::ranges::any_of(types, [this, &extension](const auto& item) {
-                const std::shared_ptr<const TypeEntry> source = findType(item.first);
-                return source && std::ranges::find(source->type.extensions, extension) != source->type.extensions.end();
-            });
-            // clang-format on
+            const bool known = !findTypeForExtension(io::Path::lowercaseExtension(file)).empty();
             if (known) {
                 expanded.push_back({.path = file, .type = entry.type.empty() ? getTypeForPath(file) : entry.type, .options = entry.options});
             }

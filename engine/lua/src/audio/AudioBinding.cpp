@@ -10,10 +10,12 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "audio/EffectBinding.hpp"
 #include "audio/TapBinding.hpp"
+#include "haylen/audio/Decoders.hpp"
 #include "haylen/audio/Spatializer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/io/MemoryReader.hpp"
@@ -234,13 +236,16 @@ int AudioBinding::newSound(lua_State* L) {
         lua::Table::readField(L, 2, "channels", channels);
     }
 
-    const std::span<const std::uint8_t> encoded(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
     if (format.empty()) {
         if (sampleRate != 0 || channels != 0) {
             throw std::invalid_argument("Only raw samples take a sample rate and channels, together with their format.");
         }
 
-        lua::Stack::push(L, stream ? haylen::audio::Sound::stream(std::make_shared<haylen::io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(encoded.begin(), encoded.end()))) : haylen::audio::Sound::decode(encoded));
+        const auto* first = reinterpret_cast<const std::uint8_t*>(bytes.data());
+        auto file = std::make_shared<const std::vector<std::uint8_t>>(first, first + bytes.size());
+        auto reader = std::make_shared<haylen::io::MemoryReader>(std::move(file));
+        const auto& decoders = lua::Runtime::getEngine(L).getService<haylen::audio::Decoders>();
+        lua::Stack::push(L, stream ? haylen::audio::Sound::stream(decoders, std::move(reader)) : haylen::audio::Sound::decode(decoders, std::move(reader)));
         return 1;
     }
 

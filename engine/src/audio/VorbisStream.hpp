@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "audio/OggPageIndex.hpp"
+#include "haylen/audio/Decoder.hpp"
 
 struct stb_vorbis;
 
@@ -17,34 +18,31 @@ class PackageReader;
 
 namespace haylen::audio {
 
-// Decodes an Ogg Vorbis file that it reads through a package reader into 32-bit floats in the file's own channel count and sample rate. It reads the file in windows and records its pages in an index, so a seek starts decoding at a page just before the frame and decodes forward only from there, exact to the frame. Only one thread at a time uses a decoder.
-class VorbisStream final {
+// An Ogg Vorbis file that it reads through a package reader. It reads the file in windows and records its pages in an index, so a seek starts decoding at a page just before the frame and decodes forward only from there, exact to the frame.
+class VorbisStream final : public Decoder::Stream {
   public:
+    // The bytes of the window that the stream reads the file into, which doubles only while a packet spans more.
+    static constexpr std::size_t kWindowSize = std::size_t{64} * 1024;
+
     // Tells whether the first page of a file holds the identification header of Vorbis.
     [[nodiscard]] static bool isVorbis(io::PackageReader& reader);
 
     // Reads the headers of the file, and throws `std::runtime_error` when they are not valid Vorbis headers.
-    explicit VorbisStream(io::PackageReader& value);
-    ~VorbisStream();
+    explicit VorbisStream(std::shared_ptr<io::PackageReader> value);
+    ~VorbisStream() override;
 
-    VorbisStream(const VorbisStream&) = delete;
-    VorbisStream& operator=(const VorbisStream&) = delete;
-
-    [[nodiscard]] std::uint32_t getChannels() const noexcept {
+    [[nodiscard]] std::uint32_t getChannels() const noexcept override {
         return channels;
     }
-    [[nodiscard]] std::uint32_t getSampleRate() const noexcept {
+    [[nodiscard]] std::uint32_t getSampleRate() const noexcept override {
         return sampleRate;
     }
 
     // Returns the frames of the file, or 0 when the end of the file holds no page that tells them.
-    [[nodiscard]] std::uint64_t getLength();
+    [[nodiscard]] std::uint64_t getLength() override;
 
-    // Decodes frames into the target, interleaved by channel, and returns how many, which is fewer than the target holds only where the file ends or its data stops decoding.
-    [[nodiscard]] std::uint64_t read(std::span<float> target);
-
-    // Moves to a frame and tells whether the file has it.
-    bool seek(std::uint64_t frame);
+    [[nodiscard]] std::uint64_t read(std::span<float> target) override;
+    bool seek(std::uint64_t frame) override;
 
   private:
     struct Closer {
@@ -63,7 +61,7 @@ class VorbisStream final {
     [[nodiscard]] bool skip(std::uint64_t frames);
     [[nodiscard]] bool fill();
 
-    io::PackageReader& reader;
+    std::shared_ptr<io::PackageReader> file;
     OggPageIndex index;
     std::unique_ptr<stb_vorbis, Closer> vorbis;
     std::vector<std::uint8_t> buffer;

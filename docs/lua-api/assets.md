@@ -32,7 +32,7 @@ The file extension picks the asset type, and the type decides what Lua receives.
 | `video` | `.mp4`, `.m4v`, `.mov`, `.webm` | A [`VideoFile`](video.md#videofile) that [`video.load`](video.md#videoloadfile-options) plays. The file streams as a video plays it, so its load reads nothing of it. | None. |
 | `json` | `.json` | A plain Lua table, with objects as tables with string keys and arrays as sequences. | None. |
 | `catalog` | None, so load a language file with the type `'catalog'` | A table with the `language` that the file is named after, in its canonical form, and its `texts`, the table that [`localization.add`](localization.md#localizationaddlanguage-table) takes. The language files of a folder that [`haylen.localization`](localization.md) loads are these assets. | None. |
-| `sound` | `.wav`, `.ogg`, `.mp3`, `.flac` | Sound from [`haylen.audio`](audio.md). | The option `stream` reads the file in ranges while it plays instead of decoding it whole (default `false`). |
+| `sound` | `.wav`, `.ogg`, `.mp3`, `.flac`, and the extensions of the [formats of plugins](../audio/audio.md#sound-formats-of-plugins) | Sound from [`haylen.audio`](audio.md). | The option `stream` reads the file in ranges while it plays instead of decoding it whole (default `false`). |
 | `image` | None, so load it with the type `'image'` | An `Image` of pixels on the CPU from [`haylen.graphics`](graphics.md#image). | None. |
 | `spriteAtlas2d` | None, so load it with the type `'spriteAtlas2d'` | A `SpriteAtlas` from [`haylen.animation2d`](animation2d.md). | The `filter`, `wrap` and `mipmaps` of its texture. |
 | `skeleton2d` | `.skeleton` | `SkeletonData` from [`haylen.animation2d`](animation2d.md#skeleton-files), with the atlas that the file names. | The `filter`, `wrap` and `mipmaps` of its atlas texture. |
@@ -349,6 +349,18 @@ local assets = require('haylen.assets')
 if assets.hasType('tiled') then
     print('Tiled maps can be loaded.')
 end
+```
+
+### assets.addExtensions(type, extensions, options)
+
+Makes the files of more extensions load as an asset type when a load names no type, and returns a [`Connection`](signal.md#connection) that removes them. The list `extensions` holds each extension with its dot, such as `'.opus'`, and matches without regard to case. The extensions added last answer first, before the extensions of the types, until the connection is disconnected or the owner ends. The table `options` takes `owner`, and any other key raises `Unknown option "<key>".`. A type that does not exist raises `No asset type is named "<type>", so no extension can load as it.`, and an extension without its dot raises `The extension "<extension>" of the asset type "<type>" is not the end of a file name. Name it with its one dot, such as ".opus".`.
+
+```lua
+local assets = require('haylen.assets')
+
+-- The levels of the app are JSON files named after the level.
+assets.addExtensions('json', {'.level'}, {owner = self})
+local forest = assets.load('levels/forest.level')
 ```
 
 ## Sources
@@ -797,6 +809,8 @@ end
 | `The asset "<path>" is not on the device yet, since it downloads when the app asks for it. Load it with "loadAsync" or a preload group, which bring it first.` | A synchronous load names an asset that downloads later and has not arrived. |
 | `No asset type handles the file "<path>". Pass its type or use an extension that an asset type handles.` | The extension belongs to no asset type, and no type was given. |
 | `The asset type "<type>" does not exist.` | The type argument names no asset type. |
+| `No asset type is named "<type>", so no extension can load as it.` | The function `assets.addExtensions` names no asset type. |
+| `The extension "<extension>" of the asset type "<type>" is not the end of a file name. Name it with its one dot, such as ".opus".` | An extension of `assets.addExtensions` has no dot at its start or more than one dot. |
 | `Unknown option "<key>".` | An options table has a key that the asset type does not accept. |
 | `The texture filter must be "nearest" or "linear", not <filter>.` | The `filter` option is not `nearest` or `linear`. The message shows it as JSON, such as `"blurry"` or `3`. |
 | `The texture option "<option>" must be "clamp", "repeat", "mirror" or "border", not <wrap>.` | The `wrap`, `wrapU`, `wrapV` or `wrapW` option is not `clamp`, `repeat`, `mirror` or `border`. The message shows it as JSON. |
