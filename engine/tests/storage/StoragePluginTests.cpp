@@ -92,7 +92,7 @@ class StoragePluginTest : public ::testing::Test {
         return fixture.engine().getService<StoragePlugin>();
     }
 
-    // Returns the warnings about the time in the background that the log printed so far.
+    // Returns the messages of the warnings about the time in the background that the log printed so far, without the time and the level that start every printed line.
     [[nodiscard]] std::vector<std::string> getWarnings() {
         const std::scoped_lock lock(mutex);
         return warnings;
@@ -102,14 +102,22 @@ class StoragePluginTest : public ::testing::Test {
         fixture.engine().handleEvent({.type = platform::Event::Type::Suspended});
     }
 
+    static constexpr std::string_view kLevel = "] [warning] ";
+
     Holds holds;
     std::mutex mutex;
     std::vector<std::string> warnings;
     // clang-format off
     test::LogListener listener{[this](core::Log::Level level, std::string_view line) {
-        if (level == core::Log::Level::Warning && line.starts_with("The system")) {
+        const std::size_t start = line.find(kLevel);
+        if (level != core::Log::Level::Warning || start == std::string_view::npos) {
+            return;
+        }
+
+        const std::string_view message = line.substr(start + kLevel.size());
+        if (message.starts_with("The system")) {
             const std::scoped_lock lock(mutex);
-            warnings.emplace_back(line);
+            warnings.emplace_back(message);
         }
     }};
     test::EngineFixture fixture{{{"haylen.json", R"({"name": "Holds", "identifier": "com.haylen.app.holds"})"}}, std::make_unique<test::TestApplication>(nullptr, [this](core::PluginSet& set) {

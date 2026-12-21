@@ -91,9 +91,10 @@ TEST(StorageLuaTest, SavesSlotsPreferencesAndEngineState) {
     EXPECT_EQ(fixture.lua("preferences.set('game.difficulty', 'hard') return preferences.get('game.difficulty') .. ' ' .. preferences.get('game.speed', 2) .. ' ' .. tostring(preferences.dirty())"), "hard 2 true");
     EXPECT_EQ(fixture.lua("preferences.save() return tostring(preferences.dirty()) .. ' ' .. tostring(preferences.has('game')) .. ' ' .. preferences.values().game.difficulty"), "false true hard");
 
-    // Suspending writes pending changes, so they survive a load from disk.
+    // Suspending writes pending changes on the I/O pool, so they survive a load from disk.
     fixture.runLua("preferences.set('game.difficulty', 'easy')");
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
+    ASSERT_EQ(fixture.engine().getStorage().drain(), nullptr);
     EXPECT_EQ(fixture.lua("preferences.set('game.difficulty', 'lost') preferences.load() return preferences.get('game.difficulty')"), "easy");
     EXPECT_EQ(fixture.lua("return tostring(preferences.remove('game.difficulty')) .. tostring(preferences.has('game.difficulty'))"), "truefalse");
     EXPECT_EQ(fixture.lua("preferences.set('game.speed', 3) preferences.set('game.speed', nil) return tostring(preferences.has('game.speed')) .. ' ' .. preferences.get('game.speed', 5)"), "false 5");
@@ -153,6 +154,7 @@ TEST(StorageLuaTest, SavesWhatTheListenersOfTheBackgroundChange) {
     test::LuaFixture fixture;
     fixture.runLua("local preferences = require('haylen.preferences') require('haylen.events').on('appBackground', function() preferences.set('session.screen', 'map') end)");
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
+    ASSERT_EQ(fixture.engine().getStorage().drain(), nullptr);
     ASSERT_TRUE(fixture.engine().getStorage().exists("preferences.json"));
     EXPECT_NE(fixture.engine().getStorage().readText("preferences.json").find("\"screen\": \"map\""), std::string::npos);
 }
@@ -162,10 +164,12 @@ TEST(StorageLuaTest, KeepsTheResumeStateForALaunchAfterTheBackground) {
     fixture.runLua("storage = require('haylen.storage') storage.setResumeState({screen = 'shop', items = {3, 5}})");
     EXPECT_EQ(fixture.lua("return select('#', storage.resumeState())"), "0");
 
-    // The state reaches the disk in the background and leaves it when the app comes back.
+    // The state reaches the disk on the I/O pool in the background and leaves it when the app comes back.
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
+    ASSERT_EQ(fixture.engine().getStorage().drain(), nullptr);
     EXPECT_NE(fixture.engine().getStorage().readText("resume-state.json").find("\"shop\""), std::string::npos);
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Resumed});
+    ASSERT_EQ(fixture.engine().getStorage().drain(), nullptr);
     EXPECT_FALSE(fixture.engine().getStorage().exists("resume-state.json"));
 
     // A file the system left when it ended the app reaches the next launch, which consumes it.

@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
-#include <chrono>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -19,6 +18,7 @@
 #include "haylen/storage/ResumeState.hpp"
 #include "haylen/storage/SaveSlots.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "support/SchedulerPump.hpp"
 #include "support/TemporaryDirectory.hpp"
 
 namespace haylen::storage {
@@ -26,13 +26,9 @@ namespace haylen::storage {
 // The asynchronous operations of the storage run on the I/O pool one at a time and answer on the frame thread, so a C++ app saves and loads without waiting for the disk.
 class AsyncStorageTest : public ::testing::Test {
   protected:
-    // Polls the event loop of the job system, as the frames do, until the flag turns on, and fails the test after a bounded number of polls.
+    // Polls the event loop of the job system, as the frames do, until the flag turns on, and fails the test once the bound of the pump passed, since a poll returns at once when nothing is ready and a durable write takes as long as the disk.
     void pollUntil(const bool& flag) {
-        for (int poll = 0; poll < 10000 && !flag; ++poll) {
-            static_cast<void>(jobs.poll(std::chrono::milliseconds(1)));
-        }
-
-        ASSERT_TRUE(flag);
+        ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&flag] { return flag; }));
     }
 
     test::TemporaryDirectory directory;

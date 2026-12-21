@@ -466,12 +466,13 @@ TEST_F(EngineTest, HaltsUpdatesByTheLifecycleOptions) {
     EXPECT_FALSE(engine.isHalted());
 }
 
-// The storage and the preferences become durable for an app that the platform may end in the background, also when a listener of the event failed.
+// The storage and the preferences become durable for an app that the platform may end in the background, also when a listener of the event failed. The storage commits what the app wrote at once, and the preferences once the I/O pool reached their write.
 TEST_F(EngineTest, MakesSavedDataDurableInTheBackgroundEvenWhenAListenerFails) {
     test::LuaFixture fixture;
     fixture.runLua("require('haylen.events').on('appBackground', function() require('haylen.preferences').set('progress', 3) error('the save broke') end)");
     const int persisted = fixture.device().getPersistCount();
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
+    ASSERT_EQ(fixture.engine().getStorage().drain(), nullptr);
     EXPECT_EQ(fixture.device().getPersistCount(), persisted + 2);
     EXPECT_NE(fixture.engine().getStorage().readText("preferences.json").find("\"progress\": 3"), std::string::npos);
     ASSERT_NE(fixture.engine().getError(), nullptr);
