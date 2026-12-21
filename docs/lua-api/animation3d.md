@@ -483,7 +483,7 @@ scene.push({
 })
 ```
 
-A [state graph](animation.md#stategraph) plays its states on an animator with `graph:newPlayer(animator)`, whose clips change at once.
+A [state graph](animation.md#stategraph) plays its states on an animator with `graph:newPlayer(animator)`. Its clips crossfade by the `fade` of each transition: the clip of the state before plays on without its events and gives way to the new clip over the fade, under the layers of the animator.
 
 ## Skeleton3D
 

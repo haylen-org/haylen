@@ -17,6 +17,8 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/animation/StateGraph.hpp"
+#include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/StatePart.hpp"
 #include "haylen/math/Quat.hpp"
@@ -429,6 +431,50 @@ TEST_F(Animator3DTest, RefusesScriptNodesAndWeightsItCannotUse) {
     ASSERT_NE(error, nullptr);
     EXPECT_NE(std::string(error->what()).find("\"door\""), std::string::npos);
     EXPECT_TRUE(connection.isConnected());
+}
+
+// A transition of a state graph crossfades: the clip of the state before plays on without its events and gives way to the new clip over the fade.
+TEST_F(Animator3DTest, CrossfadesTheTransitionsOfAStateGraph) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D door = tree->add({.name = "Door"});
+    const nodes3d::Node3D hinge = door.add({.name = "Hinge"});
+    Animator3D animator = addAnimator(door);
+    std::vector<Track3D> tracks;
+    tracks.push_back(Track3D({.target = "Hinge", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F}}));
+    animator.addClip(rise());
+    animator.addClip(std::make_shared<const Clip3D>(Clip3D({.name = "shut", .tracks = std::move(tracks)})));
+    std::vector<std::string> heard;
+    (void)animator.onEvent([&heard](const animation::Event& event) { heard.push_back(event.name); });
+
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::Json::parse(R"({"parameters": {"closing": false}, "initial": "open", "states": {"open": {"clip": "open"}, "shut": {"clip": "shut"}}, "transitions": [{"from": "open", "to": "shut", "when": "closing", "fade": 0.5}]})")));
+    animation::StateGraphPlayer player(graph, std::make_shared<Animator3D::StateGraphTarget>(animator));
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(hinge.getPosition().y, 0.25F, 1e-3F);
+
+    // Two thirds of the way through the fade the opening, which reached 0.58, keeps a third of the hinge, and its event passes unheard.
+    player.setBoolean("closing", true);
+    player.update(0.0F);
+    EXPECT_EQ(animator.getClip(), "shut");
+    app.frames(20, 1.0 / 60.0);
+    EXPECT_NEAR(hinge.getPosition().y, (0.25F + 20.0F / 60.0F) / 3.0F, 1e-3F);
+    EXPECT_TRUE(heard.empty());
+
+    // A part of the snapshots takes the crossfade back to a step after it ended, and the frames after the step move the hinge as the first time.
+    core::StatePart<Animator3D> part(animator);
+    (void)part.save(0);
+    app.frames(5, 1.0 / 60.0);
+    const float fading = hinge.getPosition().y;
+    const std::uint64_t ahead = animator.computeStateHash();
+    app.frames(15, 1.0 / 60.0);
+    part.restore(0);
+    app.frames(5, 1.0 / 60.0);
+    EXPECT_EQ(hinge.getPosition().y, fading);
+    EXPECT_EQ(animator.computeStateHash(), ahead);
+
+    // Once the fade ends, the shut clip alone holds the hinge.
+    app.frames(20, 1.0 / 60.0);
+    EXPECT_NEAR(hinge.getPosition().y, 0.0F, 1e-5F);
+    EXPECT_EQ(animator.getLoop(), animation::Loop::Loop);
 }
 
 TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {

@@ -74,12 +74,17 @@ const std::string& Animator3D::getClip() const {
 }
 
 void Animator3D::setClip(std::string_view name) {
-    AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
-    if (!name.empty() && !animator.findClip(name)) {
-        throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds no clip named \"" + std::string(name) + "\". Add the clip to the animator first.");
+    if (!name.empty()) {
+        requireClip(name);
     }
 
-    animator.setClip(std::string(name));
+    AnimatorComponent3D::find(component).animator.setClip(std::string(name));
+}
+
+void Animator3D::requireClip(std::string_view name) const {
+    if (!AnimatorComponent3D::find(component).animator.findClip(name)) {
+        throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds no clip named \"" + std::string(name) + "\". Add the clip to the animator first.");
+    }
 }
 
 bool Animator3D::isPlaying() const {
@@ -199,6 +204,15 @@ void Animator3D::save(State& state) const {
     state.clip = animator.clip;
     state.options = animator.options;
     state.player = animator.player ? std::optional(animator.player->save()) : std::nullopt;
+    if (animator.fading) {
+        state.fading = animator.fading->getClip().getName();
+        state.fadingPlayer = animator.fading->save();
+    } else {
+        state.fading.clear();
+        state.fadingPlayer.reset();
+    }
+    state.fade = animator.fade;
+    state.fadeDuration = animator.fadeDuration;
     state.layers.resize(animator.layers.size());
     for (std::size_t index = 0; index < animator.layers.size(); ++index) {
         const AnimatorComponent3D::Layer& layer = animator.layers[index];
@@ -228,6 +242,9 @@ void Animator3D::restore(const State& state) {
             throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds no clip named \"" + clip + "\", which plays in the state it restores. Add the clip to the animator first.");
         }
     }
+    if (state.fadingPlayer && !animator.findClip(state.fading)) {
+        throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds no clip named \"" + state.fading + "\", which plays in the state it restores. Add the clip to the animator first.");
+    }
 
     animator.options = state.options;
     const bool playsAnother = !animator.player || animator.player->getClip().getName() != state.clip;
@@ -238,6 +255,7 @@ void Animator3D::restore(const State& state) {
     if (state.player) {
         animator.player->restore(*state.player);
     }
+    animator.restoreFade(state);
 
     for (std::size_t index = 0; index < animator.layers.size(); ++index) {
         AnimatorComponent3D::Layer& layer = animator.layers[index];
@@ -269,6 +287,16 @@ std::uint64_t Animator3D::computeStateHash() const {
     if (animator.player) {
         animator.player->save().mix(hash);
     }
+
+    hash.mix(animator.fading ? 1U : 0U);
+    if (animator.fading) {
+        const std::string& fading = animator.fading->getClip().getName();
+        hash.mix(static_cast<std::uint64_t>(fading.size()));
+        hash.mix(fading);
+        animator.fading->save().mix(hash);
+    }
+    hash.mix(std::bit_cast<std::uint32_t>(animator.fade));
+    hash.mix(std::bit_cast<std::uint32_t>(animator.fadeDuration));
 
     for (const AnimatorComponent3D::Layer& layer : animator.layers) {
         hash.mix(std::bit_cast<std::uint32_t>(layer.settings.weight));
@@ -308,9 +336,12 @@ float Animator3D::StateGraphTarget::getCycleDuration() const {
     return playing ? playing->getDuration() : 0.0F;
 }
 
-void Animator3D::StateGraphTarget::play(const std::string& clip, float share, float) {
+// The clip of the state before plays on and fades out over the fade of the transition, while the clip of the new state takes the loop mode of a state.
+void Animator3D::StateGraphTarget::play(const std::string& clip, float share, float fade) {
+    animator.requireClip(clip);
+    AnimatorComponent3D::Animator& state = AnimatorComponent3D::find(animator.getComponent()).animator;
+    state.crossFade(clip, fade);
     animator.setLoop(animation::Loop::Loop);
-    animator.setClip(clip);
     animator.setTime(share * getCycleDuration());
 }
 

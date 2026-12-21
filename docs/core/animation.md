@@ -80,7 +80,7 @@ A state graph plays on the animation objects of both dimensions, which each give
 | A sprite animator of 2D | Its sprite animations. | None, since frames change at once. |
 | One sprite of an animated batch of 2D | The animations of that sprite. | None. |
 | One layer of an animator of 2D | The clips of that layer. | The `fade` of each transition crossfades. |
-| An animator of 3D | Its clips. | None, the clip changes at once. |
+| An animator of 3D | Its clips. | The `fade` of each transition crossfades, on the bones of its pose and on the nodes of its subtree. |
 
 ```lua
 local animation = require('haylen.animation')

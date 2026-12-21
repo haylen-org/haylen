@@ -50,7 +50,7 @@ class Animator3D final {
         float speed = 1.0F;
     };
 
-    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, the place of the player of its clip, and the weight, the fade and the place of the player of each layer, in their order.
+    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, the place of the player of its clip, the clip that it crossfades from by name with the place of its player and the fade, and the weight, the fade and the place of the player of each layer, in their order.
     struct State {
         struct Layer {
             std::string name{};
@@ -63,6 +63,10 @@ class Animator3D final {
         std::string clip{};
         ClipPlayer3D::Options options{};
         std::optional<ClipPlayer3D::State> player{};
+        std::string fading{};
+        std::optional<ClipPlayer3D::State> fadingPlayer{};
+        float fade = 0.0F;
+        float fadeDuration = 0.0F;
         std::vector<Layer> layers{};
     };
 
@@ -153,10 +157,13 @@ class Animator3D final {
     }
 
   private:
+    // Throws `std::invalid_argument` for a name that no clip of the animator has.
+    void requireClip(std::string_view name) const;
+
     nodes::Component component;
 };
 
-// The target of a state graph player that plays the clips of the states on an animator, each in a loop, which switches clips at once and leaves the fades of transitions to its layers.
+// The target of a state graph player that plays the clips of the states on an animator, each in a loop, which crossfades from the clip of the state before over the fade of each transition: that clip plays on without reporting its events and gives way to the new clip, on the bones of the pose and on the nodes of the subtree, as an override layer under the layers of the animator does.
 class Animator3D::StateGraphTarget final : public animation::StateGraphPlayer::Target {
   public:
     explicit StateGraphTarget(Animator3D target) : animator(std::move(target)) {}

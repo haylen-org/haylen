@@ -99,6 +99,13 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<Layer> layers{};
         std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
 
+        // The clip that the playing clip took over from in a crossfade, which plays on without reporting its events and gives way to the playing clip over the seconds of the fade, with its tracks bound to bones and to nodes.
+        std::unique_ptr<ClipPlayer3D> fading{};
+        std::vector<BoneTrack> fadingBoneTracks{};
+        std::vector<NodeTrack> fadingNodeTracks{};
+        float fade = 0.0F;
+        float fadeDuration = 0.0F;
+
         static void describe(core::TypeBuilder<Animator>& type);
 
         // The name of the clip that plays, which plays from its start once the animator holds a clip of that name, or stops the animator while it holds none.
@@ -120,14 +127,18 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // The clip of the name among the clips of the animator, or null.
         [[nodiscard]] std::shared_ptr<const Clip3D> findClip(std::string_view name) const noexcept;
 
-        // Starts the clip that the animator names when it holds a clip of that name, binds its tracks and connects its events, or stops playing without one.
+        // Starts the clip that the animator names when it holds a clip of that name, binds its tracks and connects its events, or stops playing without one. It ends a crossfade.
         void start();
+
+        // Plays the clip of the name from its start, as `setClip` does, while the clip that played fades out over the seconds, or at once for zero seconds or no clip that played.
+        void crossFade(std::string name, float seconds);
 
         // Gives the animator a skeleton, with a pose at its rest, or takes it away for null, and binds the tracks again.
         void setSkeleton(std::shared_ptr<const Skeleton3D> value);
 
-        // Binds the tracks of the playing clip to the bones of the skeleton by their names, and the others to the nodes of the subtree of the animator by their names.
+        // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, and the others to the nodes of the subtree of the animator by their names.
         void bind();
+        void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes) const;
 
         // Adds a layer and starts its clip, with the errors of `Animator3D::addLayer`.
         void addLayer(std::string_view name, const Animator3D::Layer& settings);
@@ -147,7 +158,13 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Moves the clips of the layers and their fades by the time.
         void advanceLayers(float deltaSeconds);
 
-        // Writes the values of the playing clip and of the layers into the pose, and those of the playing clip into the nodes of the tracks.
+        // Moves the clip that fades out and its fade by the time, and lets it go once the fade ends.
+        void advanceFade(float deltaSeconds);
+
+        // Takes back the crossfade of a state whose clips the caller checked, after the player of the clip of the state took back its place.
+        void restoreFade(const Animator3D::State& state);
+
+        // Writes the values of the playing clip, of the clip that fades out and of the layers into the pose, and those of the playing clip and of the clip that fades out into the nodes of the tracks.
         void writeBones();
         void writeNodes() const;
 
@@ -156,6 +173,8 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         void connect(ClipPlayer3D& played) const;
         void bindLayer(Layer& layer) const;
         void writeLayers();
+        void writeFading();
+        [[nodiscard]] float getFadingShare() const noexcept;
 
         [[nodiscard]] static std::optional<Part> partOf(const Track3D& track) noexcept;
         [[nodiscard]] static nodes3d::Node3D findNode(const nodes3d::Node3D& root, std::string_view name);

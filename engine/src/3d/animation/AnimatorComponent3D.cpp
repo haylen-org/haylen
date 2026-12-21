@@ -120,6 +120,7 @@ void AnimatorComponent3D::Pool::run(Phase, const Batch& batch) {
             animator.player->update(batch.deltaSeconds);
         }
 
+        animator.advanceFade(batch.deltaSeconds);
         animator.advanceLayers(batch.deltaSeconds);
         if (animator.pose) {
             animator.writeBones();
@@ -142,6 +143,9 @@ bool AnimatorComponent3D::Pool::isAnimating(std::span<const std::uint8_t> active
         }
         if (animator.isHeld()) {
             continue;
+        }
+        if (animator.fading) {
+            return true;
         }
 
         for (const Layer& layer : animator.layers) {
@@ -254,6 +258,9 @@ void AnimatorComponent3D::Animator::start() {
     player.reset();
     boneTracks.clear();
     nodeTracks.clear();
+    fading.reset();
+    fadingBoneTracks.clear();
+    fadingNodeTracks.clear();
     std::shared_ptr<const Clip3D> playing = findClip(clip);
     if (!playing) {
         return;
@@ -264,6 +271,24 @@ void AnimatorComponent3D::Animator::start() {
 
     connect(*player);
     bind();
+}
+
+// The clip that played goes on from its time in a player of its own, which no listener hears, and the way it played carries over to the new clip as `start` carries it.
+void AnimatorComponent3D::Animator::crossFade(std::string name, float seconds) {
+    std::unique_ptr<ClipPlayer3D> leaving;
+    if (seconds > 0.0F && player) {
+        leaving = std::make_unique<ClipPlayer3D>(player->getClipPointer(), ClipPlayer3D::Options{.loop = player->getLoop(), .speed = player->getSpeed(), .paused = player->isPaused(), .time = player->getTime()});
+    }
+
+    setClip(std::move(name));
+    if (!leaving || !player) {
+        return;
+    }
+
+    fading = std::move(leaving);
+    fade = 0.0F;
+    fadeDuration = seconds;
+    bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks);
 }
 
 void AnimatorComponent3D::Animator::connect(ClipPlayer3D& played) const {
@@ -392,11 +417,50 @@ void AnimatorComponent3D::Animator::advanceLayers(float deltaSeconds) {
     }
 }
 
+void AnimatorComponent3D::Animator::advanceFade(float deltaSeconds) {
+    if (!fading) {
+        return;
+    }
+
+    const float step = isHeld() ? 0.0F : deltaSeconds;
+    fading->update(step);
+    fade += step;
+    if (fade >= fadeDuration) {
+        fading.reset();
+        fadingBoneTracks.clear();
+        fadingNodeTracks.clear();
+    }
+}
+
+// A crossfade of the state plays its clip that fades out again by name, and a player of that clip goes on playing, so a restore of the same crossfade allocates nothing.
+void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) {
+    fade = state.fade;
+    fadeDuration = state.fadeDuration;
+    if (!state.player || !state.fadingPlayer) {
+        fading.reset();
+        fadingBoneTracks.clear();
+        fadingNodeTracks.clear();
+        return;
+    }
+
+    if (!fading || fading->getClip().getName() != state.fading) {
+        fading = std::make_unique<ClipPlayer3D>(findClip(state.fading), ClipPlayer3D::Options{});
+        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks);
+    }
+    fading->restore(*state.fadingPlayer);
+}
+
 void AnimatorComponent3D::Animator::bind() {
-    boneTracks.clear();
-    nodeTracks.clear();
-    const Clip3D& playing = player->getClip();
-    const std::span<const Track3D> tracks = playing.getTracks();
+    bindTracks(player->getClip(), boneTracks, nodeTracks);
+    if (fading) {
+        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks);
+    }
+}
+
+void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes) const {
+    bones.clear();
+    nodes.clear();
+    const std::span<const Track3D> tracks = played.getTracks();
     for (std::size_t index = 0; index < tracks.size(); ++index) {
         const Track3D& track = tracks[index];
         const std::optional<Part> part = partOf(track);
@@ -404,17 +468,17 @@ void AnimatorComponent3D::Animator::bind() {
             continue;
         }
 
-        const std::size_t offset = playing.getValueOffset(index);
+        const std::size_t offset = played.getValueOffset(index);
         if (skeleton) {
             if (const std::optional<std::size_t> bone = skeleton->findBone(track.getTarget())) {
-                boneTracks.push_back({.offset = offset, .bone = *bone, .part = *part});
+                bones.push_back({.offset = offset, .bone = *bone, .part = *part});
                 continue;
             }
         }
 
         nodes3d::Node3D target = findNode(node, track.getTarget());
         if (target.isValid()) {
-            nodeTracks.push_back({.offset = offset, .node = std::move(target), .part = *part});
+            nodes.push_back({.offset = offset, .node = std::move(target), .part = *part});
         }
     }
 }
@@ -455,8 +519,39 @@ void AnimatorComponent3D::Animator::writeBones() {
         }
     }
 
+    writeFading();
     writeLayers();
     pose->computeModelMatrices();
+}
+
+float AnimatorComponent3D::Animator::getFadingShare() const noexcept {
+    return fadeDuration > 0.0F ? 1.0F - std::min(1.0F, fade / fadeDuration) : 0.0F;
+}
+
+// The clip that fades out moves each bone it holds from the value of the playing clip toward its own by the share of the fade that is left, as an override layer does.
+void AnimatorComponent3D::Animator::writeFading() {
+    if (!fading) {
+        return;
+    }
+
+    const float share = getFadingShare();
+    const std::span<const float> values = fading->getValues();
+    const std::span<math::Transform3D> local = pose->getLocalTransforms();
+    for (const BoneTrack& track : fadingBoneTracks) {
+        const float* value = values.data() + track.offset;
+        math::Transform3D& bone = local[track.bone];
+        switch (track.part) {
+        case Part::Position:
+            bone.position = PoseBlend3D::overrideVector(bone.position, {value[0], value[1], value[2]}, share);
+            break;
+        case Part::Rotation:
+            bone.rotation = PoseBlend3D::overrideRotation(bone.rotation, {.x = value[0], .y = value[1], .z = value[2], .w = value[3]}, share);
+            break;
+        case Part::Scale:
+            bone.scale = PoseBlend3D::overrideVector(bone.scale, {value[0], value[1], value[2]}, share);
+            break;
+        }
+    }
 }
 
 void AnimatorComponent3D::Animator::writeLayers() {
@@ -511,6 +606,32 @@ void AnimatorComponent3D::Animator::writeNodes() const {
             break;
         case Part::Scale:
             moved.setScale({value[0], value[1], value[2]});
+            break;
+        }
+    }
+
+    if (!fading) {
+        return;
+    }
+
+    const float share = getFadingShare();
+    const std::span<const float> fadingValues = fading->getValues();
+    for (const NodeTrack& track : fadingNodeTracks) {
+        if (!track.node.isValid()) {
+            continue;
+        }
+
+        nodes3d::Node3D moved = track.node;
+        const float* value = fadingValues.data() + track.offset;
+        switch (track.part) {
+        case Part::Position:
+            moved.setPosition(PoseBlend3D::overrideVector(moved.getPosition(), {value[0], value[1], value[2]}, share));
+            break;
+        case Part::Rotation:
+            moved.setRotation(PoseBlend3D::overrideRotation(moved.getRotation(), {.x = value[0], .y = value[1], .z = value[2], .w = value[3]}, share));
+            break;
+        case Part::Scale:
+            moved.setScale(PoseBlend3D::overrideVector(moved.getScale(), {value[0], value[1], value[2]}, share));
             break;
         }
     }

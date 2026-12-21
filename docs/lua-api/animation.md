@@ -144,7 +144,7 @@ Returns a [`StateGraphPlayer`](#stategraphplayer) that runs the graph on a targe
 | A [`SpriteAnimator2D`](animation2d.md#spriteanimator2d) | None. | Its sprite animations, which change at once. |
 | An [`AnimatedBatch`](animation2d.md#animatedbatch) | `sprite`, the number of one of its sprites. | The animations of that sprite, which change at once. |
 | An [`Animator2D`](animation2d.md#animator2d) | `layer`, counted from 1, `1` by default. | The clips of that layer, which crossfade by the `fade` of each transition. |
-| An [`Animator3D`](animation3d.md#animator3d) | None. | Its clips, which change at once. |
+| An [`Animator3D`](animation3d.md#animator3d) | None. | Its clips, which crossfade by the `fade` of each transition. |
 
 Another target raises `A state graph plays on a sprite animator, an animated batch, a 2D animator or a 3D animator.`, and a target without a clip that a state plays raises `The state graph plays the clip "<name>", which its target lacks.`
 
