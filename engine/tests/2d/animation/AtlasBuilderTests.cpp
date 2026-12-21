@@ -100,7 +100,7 @@ TEST_F(AtlasBuilderTest, CarriesTheFramesAndAnimationsOfAtlases) {
     const AtlasBuilder::Packed packed = builder.pack({});
     ASSERT_EQ(packed.animations.size(), 1U);
     EXPECT_EQ(packed.animations[0].first, "hero/run");
-    const Animation& run = packed.animations[0].second;
+    const SpriteAnimation2D& run = packed.animations[0].second;
     std::map<std::string, SpriteFrame> frames(packed.frames.begin(), packed.frames.end());
     EXPECT_EQ(run.frames[0].source, frames.at("hero/run 0").source);
     EXPECT_EQ(run.frames[1].source, frames.at("hero/run 1").source);
