@@ -160,7 +160,6 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
     // Ends the current attempt or connection with the code and reason it closed with, and reconnects or closes the socket. Returns whether the socket closed for good.
     bool finishConnection(int code, std::string_view reason);
     void checkConnectTimeout();
-    [[nodiscard]] std::string describeFailure(const std::string& message) const;
 
     // Ends the peer and closes the socket, or tells the app why the server broke the form of the messages of its peer and closes it.
     void removePeer();

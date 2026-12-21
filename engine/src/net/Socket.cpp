@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "haylen/core/JobSystem.hpp"
+#include "net/FailureHint.hpp"
 #include "varn/runtime/Scheduler.h"
 #include "varn/socket/SocketTransport.h"
 
@@ -228,7 +229,7 @@ bool Socket::pump() {
             ended.emit();
             break;
         case Connection::Event::Kind::Failed:
-            failed.emit(describeFailure(event.data));
+            failed.emit(FailureHint::append(event.data, failureHint));
             break;
         case Connection::Event::Kind::Closed:
             state = State::Closed;
@@ -247,15 +248,6 @@ bool Socket::pump() {
     const bool delivered = !events.empty() || state != before;
     events.clear();
     return delivered;
-}
-
-// The messages of the connection may end without a period, and the hint follows as a sentence of its own.
-std::string Socket::describeFailure(const std::string& message) const {
-    if (failureHint.empty()) {
-        return message;
-    }
-
-    return message + (message.ends_with('.') ? " " : ". ") + failureHint;
 }
 
 void Socket::detach() noexcept {

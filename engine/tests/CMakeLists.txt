@@ -298,6 +298,7 @@ set(HAYLEN_TEST_SOURCES
   net/PeerMembersContractTests.cpp
   net/SocketTests.cpp
   net/SocketsServiceTests.cpp
+  net/UdpSocketTests.cpp
   net/WebRtcSessionTests.cpp
   net/WebTransportSessionTests.cpp
   net/WebSocketProtocolTests.cpp

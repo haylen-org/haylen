@@ -796,6 +796,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Voronoi2D.cpp
   src/math/WeightedChoice.cpp
   src/net/ContractWebSocket.cpp
+  src/net/FailureHint.cpp
   src/net/HttpClient.cpp
   src/net/LocalNetwork.cpp
   src/net/LocalPeer.cpp
@@ -806,6 +807,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/PeerEvents.cpp
   src/net/Socket.cpp
   src/net/SocketLink.cpp
+  src/net/UdpSocket.cpp
   src/net/WebRtcPeer.cpp
   src/net/WebRtcSession.cpp
   src/net/WebTransportPeer.cpp

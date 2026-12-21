@@ -453,6 +453,41 @@ async.spawn(function()
 end)
 ```
 
+### UDP from C++
+
+A C++ app sends and receives datagrams through `haylen::net::UdpSocket`, which runs on the event loop of the engine as a TCP socket does. Open it with `openUdpSocket(options)` of the network plugin, which keeps the socket alive until it closes, delivers its events at the start of each frame and ends it when the app stops. The option `host` is the address to bind, `"0.0.0.0"` by default for every network of the machine, and `port` is the port, `0` by default so the system picks a free one, which `getPort()` reads once the socket opens. The option `broadcast` lets the socket send to the broadcast address of a network.
+
+The signals of the socket fire on the frame thread: `opened`, then `received` with the bytes of each datagram and the address and the port of its sender, `failed` with a sentence that names the address of the socket, and `closed` once at the end, after which the socket drops its listeners. The function `send(host, port, bytes)` sends one datagram of at most `UdpSocket::kMaxDatagramSize` bytes to a host by address or by name, and `getBufferedAmount()` counts its bytes until the socket sent them. A send that fails reports `failed` and leaves the socket open, since UDP promises no delivery, while a socket that cannot bind or receive reports `failed` and closes. In the browser build, which has no UDP, every socket fails with a sentence that says so.
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/UdpSocket.hpp"
+
+class LanBeacon final {
+  public:
+    explicit LanBeacon(haylen::core::Engine& engine) {
+        haylen::net::NetPlugin& net = engine.getService<haylen::net::NetPlugin>();
+        socket = net.openUdpSocket({.port = kPort, .broadcast = true});
+
+        socket->opened.connect([this] { socket->send("255.255.255.255", kPort, kHello); });
+        // clang-format off
+        socket->received.connect([](std::span<const std::uint8_t> bytes, std::string_view host, int port) {
+            haylen::core::Log::info("{} bytes from {}:{}.", bytes.size(), host, port);
+        });
+        // clang-format on
+        socket->failed.connect([](std::string_view message) { haylen::core::Log::warning("{}", message); });
+    }
+
+  private:
+    static constexpr int kPort = 47800;
+    static constexpr std::array<std::uint8_t, 2> kHello{0x01, 0x00};
+
+    std::shared_ptr<haylen::net::UdpSocket> socket;
+};
+```
+
 ### Ports and host names
 
 A listener, a server or a UDP socket binds its port alone. A second one on a busy port fails with a message such as `The address 127.0.0.1:41000 is already in use.` instead of sharing the port. Port `0` asks the system for a free port, which the listener reports in `listener.port`, the server in `server.port` and a UDP socket in `udp.port`. So an app that serves something for itself, such as the servers of the test project, never collides with another program.

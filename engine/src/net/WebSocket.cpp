@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
+#include "net/FailureHint.hpp"
 #include "net/WebSocketPeer.hpp"
 #include "net/WebSocketProtocol.hpp"
 #include "net/WebSocketTransport.hpp"
@@ -237,7 +238,7 @@ bool WebSocket::pump() {
             ponged.emit(event.text);
             break;
         case WebSocketTransport::Event::Kind::Failed:
-            failed.emit(describeFailure(event.text));
+            failed.emit(FailureHint::append(event.text, failureHint));
             break;
         case WebSocketTransport::Event::Kind::Closed:
             finished = finishConnection(event.code, event.text);
@@ -291,17 +292,8 @@ void WebSocket::checkConnectTimeout() {
     // The abandoned transport may still deliver into the inbox it was given, which a fresh inbox leaves behind.
     inbox = std::make_shared<Inbox>();
     transport.reset();
-    failed.emit(describeFailure(std::format("The WebSocket connection to \"{}\" did not open within {:g} seconds.", url, connectTimeout)));
+    failed.emit(FailureHint::append(std::format("The WebSocket connection to \"{}\" did not open within {:g} seconds.", url, connectTimeout), failureHint));
     (void)finishConnection(kAbnormalClosure, {});
-}
-
-// The messages of the transport may end without a period, and the hint follows as a sentence of its own.
-std::string WebSocket::describeFailure(const std::string& message) const {
-    if (failureHint.empty()) {
-        return message;
-    }
-
-    return message + (message.ends_with('.') ? " " : ". ") + failureHint;
 }
 
 // A closing state keeps the socket from connecting again, and the events that the transport delivered go with it.

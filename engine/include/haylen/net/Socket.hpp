@@ -97,8 +97,6 @@ class Socket final {
     static void fail(Connection& target, const std::string& reason);
     static void finish(Connection& target);
 
-    [[nodiscard]] std::string describeFailure(const std::string& message) const;
-
     std::string host;
     int port = 0;
     std::string failureHint;

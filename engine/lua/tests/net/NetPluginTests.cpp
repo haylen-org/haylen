@@ -10,6 +10,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/Socket.hpp"
+#include "haylen/net/UdpSocket.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "net/WebSocketFixture.hpp"
 #include "support/AllocationTracker.hpp"
@@ -128,6 +129,37 @@ TEST_F(NetPluginTest, DeliversTcpSocketsInTheFramesAndLetsGoOfThemWhenTheAppStop
     int calls = 0;
     held->received.connect([&calls](std::span<const std::uint8_t>) { ++calls; });
     held->closed.connect([&calls] { ++calls; });
+    EXPECT_FALSE(held->pump());
+    EXPECT_EQ(calls, 0);
+}
+
+// The plugin delivers the datagrams of a UDP socket in the frames of the engine, and when the app stops it lets go of a socket that the app still holds, which reports nothing after.
+TEST_F(NetPluginTest, DeliversUdpSocketsInTheFramesAndLetsGoOfThemWhenTheAppStops) {
+    std::shared_ptr<haylen::net::UdpSocket> held;
+    {
+        test::LuaFixture fixture;
+        haylen::net::NetPlugin& plugin = fixture.engine().getService<haylen::net::NetPlugin>();
+        const std::shared_ptr<haylen::net::UdpSocket> sender = plugin.openUdpSocket({.host = "127.0.0.1"});
+        held = plugin.openUdpSocket({.host = "127.0.0.1"});
+
+        std::string received;
+        // clang-format off
+        held->received.connect([&received](std::span<const std::uint8_t> bytes, std::string_view, int) {
+            received.append(bytes.begin(), bytes.end());
+        });
+        // clang-format on
+        ASSERT_TRUE(fixture.frameUntil([&] { return sender->getState() == haylen::net::UdpSocket::State::Open && held->getState() == haylen::net::UdpSocket::State::Open; }));
+        sender->send("127.0.0.1", held->getPort(), bytesOf("score 42"));
+        ASSERT_TRUE(fixture.frameUntil([&] { return received == "score 42"; }));
+
+        sender->close();
+        ASSERT_TRUE(fixture.frameUntil([&] { return sender->getState() == haylen::net::UdpSocket::State::Closed; }));
+    }
+
+    int calls = 0;
+    held->received.connect([&calls](std::span<const std::uint8_t>, std::string_view, int) { ++calls; });
+    held->closed.connect([&calls] { ++calls; });
+    EXPECT_EQ(held->getState(), haylen::net::UdpSocket::State::Closed);
     EXPECT_FALSE(held->pump());
     EXPECT_EQ(calls, 0);
 }

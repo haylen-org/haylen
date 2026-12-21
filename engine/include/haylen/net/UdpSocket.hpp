@@ -1,0 +1,120 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Signal.hpp"
+
+namespace haylen::core {
+class JobSystem;
+}
+
+namespace haylen::net {
+
+// A UDP socket bound to an address and a port of this machine, which sends datagrams to any host and receives the datagrams that reach its port with the address of their sender. It throws `std::invalid_argument` for options it cannot use, binds in the background on the event loop of the job system it was given, and its signals fire on the thread that pumps it, which is the thread that polls that loop. After the closed event it drops its listeners.
+// Browsers open no UDP socket, so in the browser build every socket fails with a sentence that says so and closes.
+class UdpSocket final {
+  public:
+    enum class State : std::uint8_t {
+        Binding,
+        Open,
+        Closed,
+    };
+
+    // The socket binds the address of `host`, such as "0.0.0.0" for every network of the machine or "127.0.0.1" for this machine alone, and the port of `port`, where 0 lets the system pick a free one. With `broadcast` it may send to the broadcast address of a network. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access.
+    struct Options {
+        std::string host = "0.0.0.0";
+        int port = 0;
+        bool broadcast = false;
+        std::string failureHint{};
+    };
+
+    // The largest datagram that UDP over IPv4 carries, which a send refuses to pass.
+    static constexpr std::size_t kMaxDatagramSize = 65507;
+
+    explicit UdpSocket(core::JobSystem& jobSystem, Options options = kDefaultOptions);
+    ~UdpSocket();
+
+    UdpSocket(const UdpSocket&) = delete;
+    UdpSocket& operator=(const UdpSocket&) = delete;
+
+    // Sends one datagram to a host and a port, by number or by name, which the socket looks up first. A send that fails reports its sentence through `failed` and leaves the socket open, since UDP promises no delivery.
+    void send(std::string_view host, int port, std::span<const std::uint8_t> bytes);
+
+    // Ends the socket at once, without waiting for the datagrams that were not sent yet. A socket closed while it binds never opens.
+    void close();
+
+    // Delivers the events that arrived since the last call, and returns whether it delivered an event or changed the state of the socket.
+    bool pump();
+    void dropListeners() noexcept;
+
+    // Lets go of the socket at once, which the owner of the job system does before the job system ends, such as an engine that stops. The socket reports nothing after.
+    void detach() noexcept;
+
+    [[nodiscard]] State getState() const noexcept {
+        return state;
+    }
+    [[nodiscard]] const std::string& getHost() const noexcept {
+        return host;
+    }
+
+    // The port that the socket bound, which the system picked when the options asked for 0, and 0 until the socket opens.
+    [[nodiscard]] int getPort() const noexcept {
+        return port;
+    }
+
+    // The bytes sent that still waited to be sent at the last pump, plus the bytes sent since. It falls only when the socket pumps, so it holds still while the code of a frame reads it.
+    [[nodiscard]] std::size_t getBufferedAmount() const noexcept {
+        return bufferedAmount;
+    }
+
+    core::Signal<> opened;
+
+    // Fires for every datagram that reached the port, with the address and the port of its sender.
+    core::Signal<std::span<const std::uint8_t>, std::string_view, int> received;
+    core::Signal<std::string_view> failed;
+
+    // Fires once when the socket is done: the app closed it, or it could not bind or receive.
+    core::Signal<> closed;
+
+  private:
+    struct Binding;
+
+    static const Options& kDefaultOptions;
+    static constexpr int kMaxPort = 65535;
+
+    // The datagrams that one read of the event loop takes at most, and the room of each one, which passes the largest datagram, so no datagram that reaches the port is too large to read.
+    static constexpr int kReadBatch = 64;
+    static constexpr int kReadSize = 65536;
+
+    // The bound of the bytes that wait to be sent, which only an app that sends far faster than its network carries reaches.
+    static constexpr std::size_t kMaxQueuedBytes = 64U * 1024U * 1024U;
+
+    static void receive(const std::shared_ptr<Binding>& target);
+    static void fail(Binding& target, const std::string& reason);
+    static void finish(Binding& target);
+
+    std::string host;
+    int port = 0;
+    std::string failureHint;
+    State state = State::Binding;
+    std::shared_ptr<Binding> binding;
+    std::size_t bufferedAmount = 0;
+    bool closeRequested = false;
+};
+
+} // namespace haylen::net
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::net::UdpSocket::State> : EnumTable<haylen::net::UdpSocket::State> {
+    static constexpr std::array<Entry, 3> kNames{{{"binding", Value::Binding}, {"open", Value::Open}, {"closed", Value::Closed}}};
+};
+
+} // namespace haylen::core
