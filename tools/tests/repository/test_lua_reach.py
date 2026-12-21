@@ -47,6 +47,7 @@ class LuaReachTest:
             "haylen/core/EngineHolds.hpp": "The runtime of a platform keeps the engine of the process running with it, before and after the app that runs Lua.",
             "haylen/core/Kernel.hpp": "The kernel of the process lives before and after every Lua state.",
             "haylen/core/ObjectPool.hpp": "Lua pools its own values with `collections.newPool`.",
+            "haylen/core/SlotMap.hpp": "The providers of the registries of the plugin contract answer their handles with it, and Lua holds what a registry adds by its owner.",
             "haylen/core/StartHolds.hpp": "The holds of the start of an app end before its Lua runs.",
             "haylen/debug/TraceSpan.hpp": "Threads of C++ record their spans with it, and Lua records its scopes with `debug.beginScope` and `debug.endScope`.",
             "haylen/gpu/ContractError.hpp": "Only a bug of the engine or of a port breaks the contract of a GPU device, which Lua never calls.",
