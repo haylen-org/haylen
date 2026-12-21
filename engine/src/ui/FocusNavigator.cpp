@@ -57,6 +57,19 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
     cancelPressed = activeAtEnd == 0 && active == 0 && keys.isPressed(NavigationInput::Action::Cancel);
     const bool accept = keys.isPressed(NavigationInput::Action::Accept);
 
+    // A tab that a native view hands back moves on from its node, or as the Tab key does when its node was no target.
+    if (const std::optional<std::pair<TargetId, bool>> handed = std::exchange(pendingTab, std::nullopt)) {
+        const Target* named = find(drawn, handed->first);
+        const Target* source = named != nullptr ? named : current;
+        if (source != nullptr) {
+            tab(*source, handed->second);
+        } else {
+            enter(handed->second);
+        }
+
+        return;
+    }
+
     // Tab walks the controls and the play areas in the order they draw, also out of a text field being edited.
     const input::KeyModifiers& modifiers = keys.getModifiers();
     const bool tabbing = !modifiers.control && !modifiers.alt && keys.isPressed(input::Key::Tab, true);
@@ -447,6 +460,7 @@ void FocusNavigator::focus(TargetId item, const math::Rect2D& bounds) {
     }
 
     focusId = item;
+    tabbedBackward = 0;
     focusedGui = currentGui;
     focusedPane = panes.getCurrent();
     focusedBounds = bounds;
@@ -459,6 +473,7 @@ void FocusNavigator::focusPressed(TargetId item, const math::Rect2D& bounds) {
     }
 
     focusId = item;
+    tabbedBackward = 0;
     focusedGui = currentGui;
     focusedPane = panes.getCurrent();
     focusedBounds = bounds;
@@ -819,6 +834,7 @@ void FocusNavigator::tab(const Target& source, bool backward) {
     ringVisible = true;
     navigated = true;
     apply(next);
+    tabbedBackward = backward ? next.id : 0;
 
     if (next.inputable) {
         activate(next);
@@ -843,6 +859,7 @@ void FocusNavigator::enter(bool backward) {
     ringVisible = true;
     navigated = true;
     apply(*chosen);
+    tabbedBackward = backward ? chosen->id : 0;
 
     if (chosen->inputable) {
         activate(*chosen);
@@ -850,6 +867,7 @@ void FocusNavigator::enter(bool backward) {
 }
 
 void FocusNavigator::apply(const Target& target) {
+    tabbedBackward = 0;
     reveal = target.id;
     revealMoved = {};
     remember(drawn, target);
@@ -858,6 +876,10 @@ void FocusNavigator::apply(const Target& target) {
     focusedGui = drawn.nodes[target.node].gui;
     focusedPane = target.pane;
     focusedBounds = target.bounds;
+}
+
+void FocusNavigator::tabFrom(TargetId item, bool backward) {
+    pendingTab = {item, backward};
 }
 
 bool FocusNavigator::focusTarget(TargetId item) {

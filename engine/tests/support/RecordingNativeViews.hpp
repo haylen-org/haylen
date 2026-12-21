@@ -20,7 +20,7 @@
 
 namespace haylen::test {
 
-// The native views of the headless platform of the tests, which a test provides through `EngineFixture::Options::nativeViews`. A view of a name that the test added reports that it is ready inside the call that makes it, a view of the `texture` or the `stream` mode with the video stream of its plugin named after the view, and every other view fails there, as a plugin that added no such view does. Each view keeps the last frame it took, its count of frames, its parameters, the input that it took and whether it was focused and released, in storage that the next frame reuses. The views stack with overlays unless the test picks another stacking, and each overlay keeps its last frame and a transparent surface of the size of its rectangle.
+// The native views of the headless platform of the tests, which a test provides through `EngineFixture::Options::nativeViews`. A view of a name that the test added reports that it is ready inside the call that makes it, a view of the `texture` or the `stream` mode with the video stream of its plugin named after the view, and every other view fails there, as a plugin that added no such view does. Each view keeps the last frame it took, its count of frames, its parameters, the input that it took, the moves of the focus that it heard and whether it was released, in storage that the next frame reuses. The views stack with overlays unless the test picks another stacking, and each overlay keeps its last frame and a transparent surface of the size of its rectangle.
 class RecordingNativeViews final : public platform::NativeViewsProvider {
   public:
     // One view that the engine made, which stays for the test to read after the engine released it.
@@ -33,7 +33,8 @@ class RecordingNativeViews final : public platform::NativeViewsProvider {
         void pointer(const platform::NativeViewClient::Pointer& value) override;
         void key(const platform::NativeViewClient::Key& value) override;
         void text(std::string_view value) noexcept override;
-        void focus() noexcept override;
+        void focus(platform::NativeViewClient::FocusEntry entry) noexcept override;
+        void blur() noexcept override;
         void release() noexcept override;
 
         // Reports what the platform would, such as the size that the content prefers or an event of the plugin.
@@ -69,8 +70,10 @@ class RecordingNativeViews final : public platform::NativeViewsProvider {
         [[nodiscard]] std::size_t getFrameCount() const noexcept {
             return frames;
         }
-        [[nodiscard]] int getFocusCount() const noexcept {
-            return focuses;
+
+        // The moves of the focus that the view heard in their order: the entry of each focus, `first` or `last`, and `blur`.
+        [[nodiscard]] const std::vector<std::string>& getFocusMoves() const noexcept {
+            return focusMoves;
         }
         [[nodiscard]] bool isReleased() const noexcept {
             return released;
@@ -87,8 +90,8 @@ class RecordingNativeViews final : public platform::NativeViewsProvider {
         std::vector<platform::NativeViewClient::Pointer> pointers;
         std::vector<std::string> keys;
         std::string typed;
+        std::vector<std::string> focusMoves;
         std::size_t frames = 0;
-        int focuses = 0;
         bool released = false;
     };
 

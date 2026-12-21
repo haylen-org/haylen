@@ -66,6 +66,18 @@ void PlatformView::sendKey(const platform::NativeViewClient::Key& key) {
     guard([&] { client.key(key); });
 }
 
+void PlatformView::followFocus(std::optional<platform::NativeViewClient::FocusEntry> entry) noexcept {
+    if (entry && !guiFocused && !keyboard) {
+        keyboard = true;
+        client.focus(*entry);
+    } else if (!entry && guiFocused && keyboard) {
+        keyboard = false;
+        client.blur();
+    }
+
+    guiFocused = entry.has_value();
+}
+
 void PlatformView::fail(std::string_view sentence) {
     apply({.kind = platform::NativeViewsClient::EventKind::Failed, .text = sentence});
 }
@@ -93,7 +105,13 @@ void PlatformView::apply(const platform::NativeViewsClient::Event& event) {
         sizeChanged = true;
         break;
     case Kind::Focused:
+        keyboard = true;
+        notices.push_back({.kind = event.kind});
+        break;
     case Kind::Blurred:
+    case Kind::FocusNext:
+    case Kind::FocusPrevious:
+        keyboard = false;
         notices.push_back({.kind = event.kind});
         break;
     case Kind::Plugin:

@@ -34,8 +34,12 @@ void RecordingNativeViews::View::text(std::string_view value) noexcept {
     typed += value;
 }
 
-void RecordingNativeViews::View::focus() noexcept {
-    ++focuses;
+void RecordingNativeViews::View::focus(platform::NativeViewClient::FocusEntry entry) noexcept {
+    focusMoves.emplace_back(core::EnumNames<platform::NativeViewClient::FocusEntry>::name(entry));
+}
+
+void RecordingNativeViews::View::blur() noexcept {
+    focusMoves.emplace_back("blur");
 }
 
 void RecordingNativeViews::View::release() noexcept {

@@ -1,6 +1,6 @@
 # 🗺️ Native views
 
-This guide explains how a GUI shows a view of a plugin, such as a map or a web page, inside its layout: the `nativeView` node, the placeholder, how the view follows its node, which parts of the view the GUI keeps for the pointer, how long a view lives and what a platform provides.
+This guide explains how a GUI shows a view of a plugin, such as a map or a web page, inside its layout: the `nativeView` node, the placeholder, how the view follows its node, which parts of the view the GUI keeps for the pointer, how the focus moves through it, how long a view lives and what a platform provides.
 
 ## The node
 
@@ -83,6 +83,25 @@ The property `interaction` says who takes the pointer over the view:
 
 Content of the GUI that draws after the node and takes the pointer, such as a menu or a button over a map, covers a part of the view. The engine sends those parts with every frame as the touch regions of the view, and the platform hands a pointer that lands there to the GUI. A view with `exclusive = true` keeps every pointer, so nothing covers it. In development, the log names the first node that draws over an exclusive view, since that node takes no pointer there.
 
+## The focus
+
+A node with `focusable = true` whose view shows is a control of the focus of its GUI, in the place of the node among the other controls. When Tab, a direction, a gamepad, a remote or a script moves the focus onto the node, the view takes the focus of the keyboard at its first control, and when Shift and Tab move it there, at its last control. Tab inside the view moves among the controls of the view, and the Tab that leaves the last control of the view goes on to the control after the node, while the Shift and Tab that leave its first control go back to the control before it. When the focus of the GUI moves off the node, such as with a gamepad, the view gives the keyboard back to the GUI. A view that takes the focus by itself, such as with a click on one of its fields, gives the focus of its GUI to its node.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{
+    gap = 12,
+    ui.textField{id = 'name', hint = 'Name', autofocus = true},
+    ui.nativeView{id = 'terms', plugin = 'browser', view = 'page', params = {address = 'terms.html'}, focusable = true, width = 360, height = 240,
+        ui.label{text = 'Loading the terms'},
+    },
+    ui.button{id = 'accept', text = 'Accept'},
+})
+```
+
+Tab moves from the field into the page of the terms, through its links, and on to the button. A node that is not `focusable` stays out of the order of the focus, and the Tab that leaves a view that took the focus by itself moves on as the Tab key does in its GUI.
+
 ## How long a view lives
 
 A view lives as long as its node. A node that its GUI builds again in the same place, with the same id or the same kind and place, keeps the view of the node it replaces, so a GUI that builds a part of its tree again never makes its views again. The view ends when its node leaves the GUI, when its GUI unmounts, when the owner of the GUI ends and when the properties of the node name another view.
@@ -119,7 +138,7 @@ Since the platform shows such a view only as a picture, the node hands the view 
 
 ## What a platform provides
 
-The platform shows native views through the service `haylen.platform.NativeViews` of the plugin contract. Its `create` makes the view that a plugin added under its name, every frame reaches the view through `update`, and the input of a picture reaches it through `pointer`, `key` and `text`. Its `getStacking` tells how it stacks its views, and with the `overlays` stacking its `openOverlay` opens an overlay of the interface `haylen.platform.NativeOverlay`, which `update` places over the view of its layer and whose `getSurface` names the surface that the GPU device of the app draws it into, as [`docs/platform/ports.md`](../platform/ports.md) lists. A platform without the service shows the placeholder of every node, and every node reports `failed` with the sentence that the service is absent.
+The platform shows native views through the service `haylen.platform.NativeViews` of the plugin contract. Its `create` makes the view that a plugin added under its name, every frame reaches the view through `update`, and the input of a picture reaches it through `pointer`, `key` and `text`. Its `focus` gives a view the focus of the keyboard at its first or its last control, its `blur` takes it back, and a view tells that the focus left its controls forward or backward with the events `focusNext` and `focusPrevious`. Its `getStacking` tells how it stacks its views, and with the `overlays` stacking its `openOverlay` opens an overlay of the interface `haylen.platform.NativeOverlay`, which `update` places over the view of its layer and whose `getSurface` names the surface that the GPU device of the app draws it into, as [`docs/platform/ports.md`](../platform/ports.md) lists. A platform without the service shows the placeholder of every node, and every node reports `failed` with the sentence that the service is absent.
 
 | Platform | Native views |
 | --- | --- |
@@ -138,7 +157,7 @@ On the web a view is an HTML element that the web module of its plugin makes, as
 | WebGPU | `overlays` | A WebGPU device draws into any canvas of the page, so the overlay of each view is a canvas of its own right over the view. |
 | WebGL2 | `cutouts` | A WebGL2 context draws only into the canvas of the window. Overlay canvases would need a copy of the drawing buffer into a canvas of every overlay in every frame, which reads the pixels back on the browsers that draw 2D canvases without the GPU, while a cutout costs one draw for each view. |
 
-With WebGL2 the canvas lies over the views, so it lets the pointer through while a view shows, and an element under the views hands the pointer that lands outside every view to the canvas. In the Worker mode the WebGPU device draws each overlay into a canvas of the worker, and the page shows the picture of each frame in the canvas over the view, which arrives with the places of the views of that frame.
+With WebGL2 the canvas lies over the views, so it lets the pointer through while a view shows, and an element under the views hands the pointer that lands outside every view to the canvas. An element that Tab reaches and that shows nothing lies before and after each view, so the Tab that leaves the controls of a view lands on one of them, which gives the focus back to the canvas and tells the engine which way it left, and the Tab that comes into the page from the browser enters the view. In the Worker mode the WebGPU device draws each overlay into a canvas of the worker, and the page shows the picture of each frame in the canvas over the view, which arrives with the places of the views of that frame.
 
 A view of the `texture` mode fails, since a page cannot read the pixels of its elements, so a picture of a view on the web is a view of the `stream` mode, whose frames the plugin draws. A page has these limits too:
 
@@ -146,6 +165,7 @@ A view of the `texture` mode fails, since a page cannot read the pixels of its e
 | --- | --- |
 | A frame keeps every drag that starts on it, even with `cooperative`. | The browser hands the pointer inside a frame to the document of the frame alone, so the page never sees the drag pass the slop. |
 | With WebGL2, the content that the GUI draws under a view never shows through the transparent pixels of the view. | The node of the view erases what the GUI drew under it, so the view shows through the canvas. |
-| A view takes the keys while one of its elements holds the focus, and the tab key moves the focus as the page orders its elements. | The keys go to the element with the focus of the page. |
+| A view takes the keys while one of its elements holds the focus. | The keys go to the element with the focus of the page. |
+| A frame of another origin that Shift and Tab enter takes the focus at its document, so the next Tab reaches its first control. | The page cannot reach the controls inside the document of a frame of another origin. |
 
 The reference of the node lives in [`lua-api/ui.md`](../lua-api/ui.md#native-views).

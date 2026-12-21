@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cb59b52510bd2db0c6a7f3c2cabd6d461dfdbc454d8caa1c34f5692b8d099825`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8df52771d1264074c2aa9f7f0323468c48323521936e1076aae20cc7e6a74613`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -95,6 +95,9 @@ enum HaylenPlatformNativeViewPointerDevice { HAYLEN_PLATFORM_NATIVE_VIEW_POINTER
 
 // The button of the mouse that a press or a release names.
 enum HaylenPlatformNativeViewPointerButton { HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_BUTTON_LEFT = 0, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_BUTTON_RIGHT = 1, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_BUTTON_MIDDLE = 2 };
+
+// Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.
+enum HaylenPlatformNativeViewFocusEntry { HAYLEN_PLATFORM_NATIVE_VIEW_FOCUS_ENTRY_FIRST = 0, HAYLEN_PLATFORM_NATIVE_VIEW_FOCUS_ENTRY_LAST = 1 };
 
 // The modifier keys held down.
 typedef struct HaylenPlatformNativeViewModifiers {
@@ -352,7 +355,7 @@ enum HaylenPlatformNativeViewsInteraction { HAYLEN_PLATFORM_NATIVE_VIEWS_INTERAC
 enum HaylenPlatformNativeViewsStacking { HAYLEN_PLATFORM_NATIVE_VIEWS_STACKING_OVERLAYS = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_STACKING_ABOVE = 1, HAYLEN_PLATFORM_NATIVE_VIEWS_STACKING_CUTOUTS = 2 };
 
 // What a view tells the engine.
-enum HaylenPlatformNativeViewsEventKind { HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_READY = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FAILED = 1, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_PREFERRED_SIZE = 2, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUSED = 3, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_BLURRED = 4, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_PLUGIN = 5 };
+enum HaylenPlatformNativeViewsEventKind { HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_READY = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FAILED = 1, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_PREFERRED_SIZE = 2, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUSED = 3, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_BLURRED = 4, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUS_NEXT = 5, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUS_PREVIOUS = 6, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_PLUGIN = 7 };
 
 // What a node asks the platform to show.
 typedef struct HaylenPlatformNativeViewsOptions {
@@ -1071,8 +1074,10 @@ typedef struct HaylenPlatformNativeViewTable {
     HaylenResult (*key)(void* self, const HaylenPlatformNativeViewKey* key, HaylenError* error);
     // Hands a view of the `texture` or the `stream` mode the text that a key typed while its node holds the focus.
     void (*text)(void* self, HaylenString text);
-    // Gives the view the focus of the keyboard, such as when the focus of the GUI moves onto its node.
-    void (*focus)(void* self);
+    // Gives the view the focus of the keyboard as the focus of the GUI moves onto its node.
+    void (*focus)(void* self, uint32_t entry);
+    // Takes the focus of the keyboard from the view as the focus of the GUI moves off its node, so the keys reach the GUI again.
+    void (*blur)(void* self);
     // Removes the view without reporting anything more and lets the object go.
     void (*release)(void* self);
 } HaylenPlatformNativeViewTable;

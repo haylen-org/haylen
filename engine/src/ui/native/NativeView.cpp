@@ -11,6 +11,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DisplayList.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
@@ -18,6 +19,7 @@
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/native/NativeViewCompositor.hpp"
 #include "ui/native/PlatformView.hpp"
 
@@ -150,12 +152,7 @@ void NativeView::render(Context& context, const math::Rect2D&) {
         paramsChanged = false;
     }
 
-    const bool nowFocused = getInteraction().has(InteractionState::State::Focused);
-    if (platformView != nullptr && focusable && nowFocused && !focused) {
-        platformView->focus();
-    }
-
-    focused = nowFocused;
+    followFocus(context);
     if (platformView != nullptr) {
         place(context);
     }
@@ -188,6 +185,7 @@ void NativeView::paint(PaintContext& paintContext, Painter& painter) {
 
 void NativeView::drawingStopped(Context&) {
     if (platformView != nullptr) {
+        platformView->followFocus(std::nullopt);
         platformView->hide();
     }
 }
@@ -269,6 +267,10 @@ void NativeView::deliverNotices(Context& context) {
                 command(context, "focus", core::Json());
             }
             break;
+        case Kind::FocusNext:
+        case Kind::FocusPrevious:
+            context.getFocus().tabFrom(context.getId("##view"), notice.kind == Kind::FocusPrevious);
+            break;
         case Kind::Blurred:
         case Kind::PreferredSize:
             break;
@@ -321,6 +323,32 @@ void NativeView::place(Context& context) {
     }
 
     views->place(platformView, *this, *list, placement);
+}
+
+// A view that shows and takes the focus is a control of the focus of its GUI, whose ring shows around the picture of a view that the GUI draws, while a view that lies in the window shows the focus of its own controls.
+void NativeView::followFocus(Context& context) {
+    if (platformView == nullptr) {
+        return;
+    }
+
+    FocusNavigator& focus = context.getFocus();
+    const TargetId target = context.getId("##view");
+    const math::Rect2D& bounds = getBounds();
+    const bool takesFocus = focusable && isShowingView();
+    if (takesFocus) {
+        focus.addTarget(target, bounds);
+        if (takeFocusRequest()) {
+            Widgets::focusItem(context, target, bounds);
+        }
+
+        if (showsPicture()) {
+            Widgets::showFocusRing(context, bounds, target, getCornerRadii(bounds, context.isRightToLeft())[0]);
+        }
+    }
+
+    const bool held = takesFocus && focus.getFocusedTarget() == target;
+    const auto entry = focus.isTabbedBackward(target) ? platform::NativeViewClient::FocusEntry::Last : platform::NativeViewClient::FocusEntry::First;
+    platformView->followFocus(held ? std::optional(entry) : std::nullopt);
 }
 
 bool NativeView::asksFor(const Request& request) const noexcept {

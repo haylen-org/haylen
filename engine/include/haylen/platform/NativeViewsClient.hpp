@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `72f414d17adc19238c230b2dfee94a291b7d1a5a62ed88e630973be2742bde33`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `352cc9896cc820ebd2017f6385266156e67a0ef4a8a906e95d1bad88edff017c`.
 #pragma once
 
 #include <array>
@@ -49,6 +49,8 @@ class NativeViewsClient final {
         PreferredSize,
         Focused,
         Blurred,
+        FocusNext,
+        FocusPrevious,
         Plugin,
     };
 
@@ -187,7 +189,7 @@ template <> struct EnumNames<haylen::platform::NativeViewsClient::Stacking> : En
 };
 
 template <> struct EnumNames<haylen::platform::NativeViewsClient::EventKind> : EnumTable<haylen::platform::NativeViewsClient::EventKind> {
-    static constexpr std::array<Entry, 6> kNames{{{"ready", Value::Ready}, {"failed", Value::Failed}, {"preferredSize", Value::PreferredSize}, {"focused", Value::Focused}, {"blurred", Value::Blurred}, {"plugin", Value::Plugin}}};
+    static constexpr std::array<Entry, 8> kNames{{{"ready", Value::Ready}, {"failed", Value::Failed}, {"preferredSize", Value::PreferredSize}, {"focused", Value::Focused}, {"blurred", Value::Blurred}, {"focusNext", Value::FocusNext}, {"focusPrevious", Value::FocusPrevious}, {"plugin", Value::Plugin}}};
 };
 
 } // namespace haylen::core

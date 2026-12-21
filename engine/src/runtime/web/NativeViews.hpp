@@ -49,7 +49,8 @@ class NativeViews final : public NativeViewsProvider {
         void pointer(const NativeViewClient::Pointer& pointer) override;
         void key(const NativeViewClient::Key& key) override;
         void text(std::string_view text) noexcept override;
-        void focus() noexcept override;
+        void focus(NativeViewClient::FocusEntry entry) noexcept override;
+        void blur() noexcept override;
         void release() noexcept override;
 
         void report(const NativeViewsClient::Event& event) const;

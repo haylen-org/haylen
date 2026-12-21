@@ -45,9 +45,9 @@ class PlatformView final {
     void setParams(std::string_view params) const noexcept {
         client.setParams(params);
     }
-    void focus() const noexcept {
-        client.focus();
-    }
+
+    // Follows the focus of the GUI on the node of the view, at the entry that moved it onto the node or nothing while the node does not hold it: the focus that comes gives the view the keyboard, unless the view took it by itself, such as by a click, and the focus that leaves takes the keyboard back from the view.
+    void followFocus(std::optional<platform::NativeViewClient::FocusEntry> entry) noexcept;
 
     // Hands a view that the platform shows as a picture the input that its node took. A pointer lands in framebuffer pixels from the top left of the view by the last frame that the view took, and a call that the platform refuses fails the view.
     void sendPointer(platform::NativeViewClient::Pointer pointer, math::Vec2 windowPosition);
@@ -135,6 +135,10 @@ class PlatformView final {
     bool failed = false;
     bool sizeChanged = false;
     bool shown = false;
+
+    // Whether the view holds the focus of the keyboard of the platform, and whether the focus of the GUI was on its node in the last frame it drew.
+    bool keyboard = false;
+    bool guiFocused = false;
 };
 
 } // namespace haylen::ui

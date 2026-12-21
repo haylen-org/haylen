@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 104 of the contract.
+The engine follows version 105 of the contract.
 
 ## The context content
 
@@ -1757,7 +1757,8 @@ An interface. One view of `haylen.platform.NativeViews`, which the engine drives
 | `pointer(pointer: struct<Pointer>)` | Nothing | `frame` | `unsupported` | Hands a view of the `texture` or the `stream` mode a pointer that its node took, since the platform shows such a view only as a picture. |
 | `key(key: struct<Key>)` | Nothing | `frame` | `unsupported` | Hands a view of the `texture` or the `stream` mode a key while its node holds the focus. |
 | `text(text: string)` | Nothing | `frame` | None | Hands a view of the `texture` or the `stream` mode the text that a key typed while its node holds the focus. |
-| `focus()` | Nothing | `frame` | None | Gives the view the focus of the keyboard, such as when the focus of the GUI moves onto its node. |
+| `focus(entry: enum<FocusEntry>)` | Nothing | `frame` | None | Gives the view the focus of the keyboard as the focus of the GUI moves onto its node. |
+| `blur()` | Nothing | `frame` | None | Takes the focus of the keyboard from the view as the focus of the GUI moves off its node, so the keys reach the GUI again. |
 | `release()` | Nothing | `frame` | None | Removes the view without reporting anything more and lets the object go. |
 
 #### The enum `NativeView.PointerKind` of platform
@@ -1793,6 +1794,15 @@ The button of the mouse that a press or a release names.
 | `left` | The left button, which a finger and a pen also press. |
 | `right` | The right button. |
 | `middle` | The middle button. |
+
+#### The enum `NativeView.FocusEntry` of platform
+
+Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.
+
+| Value | Description |
+| --- | --- |
+| `first` | At its first control, as Tab and every other move of the focus of the GUI give it. |
+| `last` | At its last control, as Shift and Tab give it. |
 
 #### The struct `NativeView.Modifiers` of platform
 
@@ -2283,6 +2293,8 @@ What a view tells the engine.
 | `preferredSize` | The view measured the size its content prefers, which a node that fits its content takes. |
 | `focused` | The view took the focus of the keyboard. |
 | `blurred` | The view lost the focus of the keyboard. |
+| `focusNext` | The focus of the keyboard left the view forward past its last control, such as with Tab, so the focus of the GUI moves on to the control after its node. |
+| `focusPrevious` | The focus of the keyboard left the view backward past its first control, such as with Shift and Tab, so the focus of the GUI moves back to the control before its node. |
 | `plugin` | The plugin sent an event of its own, with its name and its JSON. |
 
 #### The struct `NativeViews.Options` of platform

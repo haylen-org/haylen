@@ -1812,7 +1812,7 @@ The view is an object with these members, where only `element` is required, and 
 | --- | --- |
 | `element` | The HTML element of the view, which the page sizes to the node. |
 | `setParams(params)` | Takes the parameters that the node holds now. |
-| `focus()` | Takes the focus of the keyboard. Without it, the page focuses `element`. |
+| `focus(entry)` | Takes the focus of the keyboard at the first control of the view for `'first'` or at its last control for `'last'`. Without it, the page focuses the first or the last element inside `element` that Tab reaches, or `element` itself. |
 | `setVisible(visible)` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
 | `pointer(event)`, `key(event)`, `text(text)` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |
 | `dispose()` | Lets the view go, once its node leaves the GUI. |

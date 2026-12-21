@@ -26,7 +26,7 @@ namespace haylen::ui {
 class PlatformView;
 class PropertyReader;
 
-// A node that shows a view of a plugin, such as a map or a web page, which the platform places where the node lies and moves with it, under the content of the GUI that draws after it. A view of the `texture` or the `stream` mode is a picture that the node draws with every style and effect of the node, and the node hands the view the pointers, keys and text that it takes. Its one child is the placeholder, which shows while the view is not ready, where the view failed and on a platform without native views. The calls of the app reach the view through the bridge as methods of its plugin with the number of the view in `view`.
+// A node that shows a view of a plugin, such as a map or a web page, which the platform places where the node lies and moves with it, under the content of the GUI that draws after it. A view of the `texture` or the `stream` mode is a picture that the node draws with every style and effect of the node, and the node hands the view the pointers, keys and text that it takes. A view that takes the focus is a control of the focus of its GUI: the focus that Tab or any other move brings to the node goes into the view, and the Tab that leaves the controls of the view goes on to the control after the node or before it. Its one child is the placeholder, which shows while the view is not ready, where the view failed and on a platform without native views. The calls of the app reach the view through the bridge as methods of its plugin with the number of the view in `view`.
 class NativeView final : public Component {
   public:
     // Where the size of the node comes from: its own sizes, or the size that the content of the view prefers once the view measured it.
@@ -126,6 +126,7 @@ class NativeView final : public Component {
     void deliverNotices(Context& context);
     [[nodiscard]] std::optional<std::string> showPicture(Context& context);
     void place(Context& context);
+    void followFocus(Context& context);
 
     // Whether the properties of the node ask for the view of the request, which compares them without making a request.
     [[nodiscard]] bool asksFor(const Request& request) const noexcept;
@@ -157,7 +158,6 @@ class NativeView final : public Component {
     std::string typed;
     std::optional<Request> failedRequest;
     bool paramsChanged = false;
-    bool focused = false;
 };
 
 } // namespace haylen::ui

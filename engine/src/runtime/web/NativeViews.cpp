@@ -35,8 +35,12 @@ EM_JS(void, haylen_js_native_view_text, (double id, const char* text), {
     Module.haylenRuntime.page.nativeViews.text(id, UTF8ToString(text));
 });
 
-EM_JS(void, haylen_js_native_view_focus, (double id), {
-    Module.haylenRuntime.page.nativeViews.focus(id);
+EM_JS(void, haylen_js_native_view_focus, (double id, int last), {
+    Module.haylenRuntime.page.nativeViews.focus(id, last !== 0);
+});
+
+EM_JS(void, haylen_js_native_view_blur, (double id), {
+    Module.haylenRuntime.page.nativeViews.blur(id);
 });
 
 EM_JS(void, haylen_js_native_view_release, (double id), {
@@ -141,8 +145,12 @@ void NativeViews::PageView::text(std::string_view text) noexcept {
     haylen_js_native_view_text(static_cast<double>(id), std::string(text).c_str());
 }
 
-void NativeViews::PageView::focus() noexcept {
-    haylen_js_native_view_focus(static_cast<double>(id));
+void NativeViews::PageView::focus(NativeViewClient::FocusEntry entry) noexcept {
+    haylen_js_native_view_focus(static_cast<double>(id), entry == NativeViewClient::FocusEntry::Last ? 1 : 0);
+}
+
+void NativeViews::PageView::blur() noexcept {
+    haylen_js_native_view_blur(static_cast<double>(id));
 }
 
 void NativeViews::PageView::release() noexcept {

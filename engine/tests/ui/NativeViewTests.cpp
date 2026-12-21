@@ -23,6 +23,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
@@ -319,6 +320,45 @@ TEST_F(NativeViewTest, KeepsItsViewThroughARebuildAndHidesAndReleasesIt) {
     getUi().unmount(*gui);
     frames();
     EXPECT_TRUE(view.isReleased());
+}
+
+// A view that takes the focus is a control of the focus of its GUI: Tab enters it at its first control and Shift and Tab at its last one, the Tab that leaves its controls goes on from its node, and the focus that the GUI moves off the node takes the keyboard back from a view that holds it.
+TEST_F(NativeViewTest, TabsThroughAFocusableViewInTheOrderOfItsGui) {
+    using Kind = platform::NativeViewsClient::EventKind;
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "button", "id": "before", "text": "Before", "autofocus": true},
+        {"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "focusable": true, "width": 200, "height": 100, "children": [{"kind": "label", "text": "Loading"}]},
+        {"kind": "button", "id": "after", "text": "After"}
+    ]})");
+    // clang-format on
+    frames(2);
+    ASSERT_TRUE(isFocused(*gui, "before"));
+    test::RecordingNativeViews::View& view = getViews().getLast();
+
+    key(input::Key::Tab);
+    EXPECT_TRUE(isFocused(*gui, "map"));
+    view.report({.kind = Kind::Focused});
+    frames();
+    view.report({.kind = Kind::FocusNext});
+    frames(2);
+    EXPECT_TRUE(isFocused(*gui, "after"));
+    EXPECT_EQ(view.getFocusMoves(), (std::vector<std::string>{"first"}));
+
+    for (const platform::Event::Type type : {platform::Event::Type::KeyDown, platform::Event::Type::KeyUp}) {
+        getEngine().handleEvent({.type = type, .key = input::Key::Tab, .modifiers = {.shift = true}});
+        frames();
+    }
+
+    EXPECT_TRUE(isFocused(*gui, "map"));
+    view.report({.kind = Kind::FocusPrevious});
+    frames(2);
+    EXPECT_TRUE(isFocused(*gui, "before"));
+
+    key(input::Key::Tab);
+    key(input::Key::Tab);
+    EXPECT_TRUE(isFocused(*gui, "after"));
+    EXPECT_EQ(view.getFocusMoves(), (std::vector<std::string>{"first", "last", "first", "blur"}));
 }
 
 TEST_F(NativeViewTest, FitsTheSizeThatTheContentOfTheViewPrefers) {

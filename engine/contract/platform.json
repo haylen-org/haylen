@@ -277,6 +277,14 @@
             {"name": "right", "documentation": "The right button."},
             {"name": "middle", "documentation": "The middle button."}
           ]
+        },
+        {
+          "name": "FocusEntry",
+          "documentation": "Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.",
+          "values": [
+            {"name": "first", "documentation": "At its first control, as Tab and every other move of the focus of the GUI give it."},
+            {"name": "last", "documentation": "At its last control, as Shift and Tab give it."}
+          ]
         }
       ],
       "structs": [
@@ -380,7 +388,16 @@
         },
         {
           "name": "focus",
-          "documentation": "Gives the view the focus of the keyboard, such as when the focus of the GUI moves onto its node.",
+          "documentation": "Gives the view the focus of the keyboard as the focus of the GUI moves onto its node.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "entry", "type": "enum<FocusEntry>", "documentation": "Where the view takes the focus."}
+          ]
+        },
+        {
+          "name": "blur",
+          "documentation": "Takes the focus of the keyboard from the view as the focus of the GUI moves off its node, so the keys reach the GUI again.",
           "thread": "frame",
           "errors": [],
           "parameters": []
@@ -1029,6 +1046,8 @@
             {"name": "preferredSize", "documentation": "The view measured the size its content prefers, which a node that fits its content takes."},
             {"name": "focused", "documentation": "The view took the focus of the keyboard."},
             {"name": "blurred", "documentation": "The view lost the focus of the keyboard."},
+            {"name": "focusNext", "documentation": "The focus of the keyboard left the view forward past its last control, such as with Tab, so the focus of the GUI moves on to the control after its node."},
+            {"name": "focusPrevious", "documentation": "The focus of the keyboard left the view backward past its first control, such as with Shift and Tab, so the focus of the GUI moves back to the control before its node."},
             {"name": "plugin", "documentation": "The plugin sent an event of its own, with its name and its JSON."}
           ]
         }

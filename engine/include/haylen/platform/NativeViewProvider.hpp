@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `97821c2176a7e524036ec0889fc97e50f879c1ac44314c337d6803f70dd830c2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `be82bd29536d433bd6441bffe80b6fa316657e8ddcae84e22216c5bacd55a471`.
 #pragma once
 
 #include <cstdint>
@@ -41,7 +41,8 @@ class NativeViewProvider {
     virtual void pointer(const NativeViewClient::Pointer& pointer) = 0;
     virtual void key(const NativeViewClient::Key& key) = 0;
     virtual void text(std::string_view text) noexcept = 0;
-    virtual void focus() noexcept = 0;
+    virtual void focus(NativeViewClient::FocusEntry entry) noexcept = 0;
+    virtual void blur() noexcept = 0;
     virtual void release() noexcept = 0;
 
   protected:
@@ -83,8 +84,12 @@ class NativeViewProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NativeViewClient::kName, "text", {}}, [&]() noexcept { static_cast<NativeViewProvider*>(self)->text(haylen::core::ContractValues::fromC(text)); });
     }
 
-    static void focusEntry(void* self) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NativeViewClient::kName, "focus", {}}, [&]() noexcept { static_cast<NativeViewProvider*>(self)->focus(); });
+    static void focusEntry(void* self, uint32_t entry) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NativeViewClient::kName, "focus", {}}, [&]() noexcept { static_cast<NativeViewProvider*>(self)->focus(static_cast<NativeViewClient::FocusEntry>(entry)); });
+    }
+
+    static void blurEntry(void* self) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NativeViewClient::kName, "blur", {}}, [&]() noexcept { static_cast<NativeViewProvider*>(self)->blur(); });
     }
 
     static void releaseEntry(void* self) noexcept {
@@ -92,7 +97,7 @@ class NativeViewProvider {
     }
 
     [[nodiscard]] static const HaylenPlatformNativeViewTable& getTable() noexcept {
-        static constexpr HaylenPlatformNativeViewTable table{.update = &NativeViewProvider::updateEntry, .setParams = &NativeViewProvider::setParamsEntry, .pointer = &NativeViewProvider::pointerEntry, .key = &NativeViewProvider::keyEntry, .text = &NativeViewProvider::textEntry, .focus = &NativeViewProvider::focusEntry, .release = &NativeViewProvider::releaseEntry};
+        static constexpr HaylenPlatformNativeViewTable table{.update = &NativeViewProvider::updateEntry, .setParams = &NativeViewProvider::setParamsEntry, .pointer = &NativeViewProvider::pointerEntry, .key = &NativeViewProvider::keyEntry, .text = &NativeViewProvider::textEntry, .focus = &NativeViewProvider::focusEntry, .blur = &NativeViewProvider::blurEntry, .release = &NativeViewProvider::releaseEntry};
         return table;
     }
 };

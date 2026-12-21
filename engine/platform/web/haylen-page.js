@@ -3807,7 +3807,7 @@ class HaylenPeerConnections {
 class HaylenNativeViews {
     static kModes = ["layered", "texture", "stream"];
     static kInteractions = ["cooperative", "nativeFirst", "none"];
-    static kEvents = { ready: 0, failed: 1, preferredSize: 2, focused: 3, blurred: 4, plugin: 5 };
+    static kEvents = { ready: 0, failed: 1, preferredSize: 2, focused: 3, blurred: 4, focusNext: 5, focusPrevious: 6, plugin: 7 };
     static kPointerKinds = ["down", "move", "up", "cancel", "wheel", "enter", "leave"];
     static kPointerDevices = ["mouse", "touch", "pen"];
     static kPointerButtons = ["left", "right", "middle"];
@@ -3815,6 +3815,8 @@ class HaylenNativeViews {
     static kEventTypes = ["number", "number", "number", "number", "string", "string", "string"];
     // The distance in page pixels that a drag travels on a `cooperative` view before an area of the GUI around it takes it, the slop of the scroll areas of the UI.
     static kSlop = 12;
+    // The elements that Tab reaches in the order of the page, among which the focus enters the element of a view at its first or its last one.
+    static kTabbable = "a[href], area[href], button, input, select, textarea, iframe, object, embed, summary, audio[controls], video[controls], [contenteditable], [tabindex]";
 
     constructor(page) {
         this.page = page;
@@ -3830,7 +3832,7 @@ class HaylenNativeViews {
         this.handoff = null;
     }
 
-    // Adds the factory of the views of one name of a plugin, which receives the request of each view and returns, or settles as, its view: `{element, setParams, focus, setVisible, pointer, key, text, dispose}`, where only `element` is required, and only for a view of the `layered` mode.
+    // Adds the factory of the views of one name of a plugin, which receives the request of each view and returns, or settles as, its view: `{element, setParams, focus, setVisible, pointer, key, text, dispose}`, where only `element` is required, and only for a view of the `layered` mode. The function `focus` takes `"first"` or `"last"`, the control of the view that the focus enters at.
     add(plugin, name, factory) {
         if (typeof factory !== "function") {
             throw new Error("The plugin \"" + plugin + "\" adds the native view \"" + name + "\" with a function that makes it.");
@@ -3895,7 +3897,7 @@ class HaylenNativeViews {
 
     create(id, plugin, name, params, mode, interaction, focusable, cutouts) {
         this.cutouts = cutouts;
-        const entry = { id, plugin, name, params: JSON.parse(params), mode, interaction, focusable, stream: null, view: null, box: null, wrapper: null, interceptors: [], values: null, regions: null, pending: null, drag: null };
+        const entry = { id, plugin, name, params: JSON.parse(params), mode, interaction, focusable, stream: null, view: null, box: null, wrapper: null, before: null, after: null, leaving: null, interceptors: [], values: null, regions: null, pending: null, drag: null };
         if (HaylenNativeViews.kModes[mode] === "stream") {
             entry.stream = this.takeStream(plugin);
         }
@@ -3935,7 +3937,7 @@ class HaylenNativeViews {
         this.report(entry.id, HaylenNativeViews.kEvents.ready, { name: entry.stream === null ? "" : entry.stream.name });
     }
 
-    // The box clips the view to the part of the window that it shows, and the wrapper inside it takes the transform, the rounded corners and the opacity of the node.
+    // The box clips the view to the part of the window that it shows, and the wrapper inside it takes the transform, the rounded corners and the opacity of the node. A sentinel that Tab reaches lies on each side of the wrapper, so the Tab that leaves the controls of the view hands the focus back to the GUI, which moves it on from the node, and the Tab that comes from outside the page enters the view.
     mount(entry) {
         const box = document.createElement("div");
         box.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none;visibility:hidden;";
@@ -3947,7 +3949,9 @@ class HaylenNativeViews {
         element.style.height = "100%";
         element.style.boxSizing = "border-box";
         wrapper.appendChild(element);
-        box.appendChild(wrapper);
+        entry.before = this.createSentinel(entry, false);
+        entry.after = this.createSentinel(entry, true);
+        box.append(entry.before, wrapper, entry.after);
         this.ensureLayers().appendChild(box);
         entry.box = box;
         entry.wrapper = wrapper;
@@ -3959,7 +3963,9 @@ class HaylenNativeViews {
 
         wrapper.addEventListener("focusin", () => this.report(entry.id, HaylenNativeViews.kEvents.focused));
         wrapper.addEventListener("focusout", (event) => {
-            if (!wrapper.contains(event.relatedTarget)) {
+            if (event.relatedTarget === entry.before || event.relatedTarget === entry.after) {
+                entry.leaving = event.relatedTarget;
+            } else if (!wrapper.contains(event.relatedTarget)) {
                 this.report(entry.id, HaylenNativeViews.kEvents.blurred);
             }
         });
@@ -3971,6 +3977,46 @@ class HaylenNativeViews {
         }
 
         this.layout();
+    }
+
+    // A sentinel takes no room and shows nothing.
+    createSentinel(entry, after) {
+        const sentinel = document.createElement("div");
+        sentinel.tabIndex = 0;
+        sentinel.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;";
+        sentinel.addEventListener("focus", (event) => this.reachSentinel(entry, sentinel, after, event.relatedTarget));
+        return sentinel;
+    }
+
+    // The focus that leaves the controls of the view for a sentinel goes back to the canvas, and the GUI moves it on from the node of the view, while the focus that comes to a sentinel from outside the page enters the view, through the sentinel before it at its first control and through the one after it at its last one. The page or the frame that the focus leaves tells the move through the related target of one of the two events.
+    reachSentinel(entry, sentinel, after, from) {
+        const leaving = entry.leaving === sentinel || (from instanceof Node && entry.wrapper.contains(from));
+        entry.leaving = null;
+        if (!leaving) {
+            this.enter(entry, after);
+            return;
+        }
+
+        Module.canvas.focus({ preventScroll: true });
+        this.report(entry.id, after ? HaylenNativeViews.kEvents.focusNext : HaylenNativeViews.kEvents.focusPrevious);
+    }
+
+    // The focus enters the view at its first or its last control, through the view when it takes the focus itself, or at the first or the last element of the view that Tab reaches, or the element itself.
+    enter(entry, last) {
+        const view = entry.view;
+        if (view?.focus !== undefined) {
+            view.focus(last ? "last" : "first");
+            return;
+        }
+
+        const element = view?.element;
+        if (!(element instanceof HTMLElement)) {
+            return;
+        }
+
+        const reached = [element, ...element.querySelectorAll(HaylenNativeViews.kTabbable)].filter((node) => node.tabIndex >= 0 && !node.disabled && node.getClientRects().length > 0);
+        const chosen = last ? reached.at(-1) : reached[0];
+        (chosen ?? element).focus({ preventScroll: true });
     }
 
     // The layer of the views covers the box of the canvas. With WebGL2 it lies under the canvas, whose pointer the catcher under the views hands to the canvas, while the interceptors of the parts that the GUI covers lie in a layer over the canvas.
@@ -4103,13 +4149,18 @@ class HaylenNativeViews {
         return { shift: (bits & 1) !== 0, control: (bits & 2) !== 0, alt: (bits & 4) !== 0, super: (bits & 8) !== 0 };
     }
 
-    // The focus goes to the view when its view takes it, or to its element.
-    focus(id) {
-        const view = this.views.get(id)?.view;
-        if (view?.focus !== undefined) {
-            view.focus();
-        } else if (view?.element instanceof HTMLElement) {
-            view.element.focus({ preventScroll: true });
+    focus(id, last) {
+        const entry = this.views.get(id);
+        if (entry !== undefined) {
+            this.enter(entry, last);
+        }
+    }
+
+    // The focus that the GUI moved off the node of a view goes back to the canvas, so the keys reach the app again.
+    blur(id) {
+        const wrapper = this.views.get(id)?.wrapper;
+        if (wrapper !== null && wrapper !== undefined && wrapper.contains(document.activeElement)) {
+            Module.canvas.focus({ preventScroll: true });
         }
     }
 

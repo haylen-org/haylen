@@ -1691,8 +1691,12 @@ class HaylenNativeViewsLink {
         this.link.callPage("nativeViews.text", [id, text]);
     }
 
-    focus(id) {
-        this.link.callPage("nativeViews.focus", [id]);
+    focus(id, last) {
+        this.link.callPage("nativeViews.focus", [id, last]);
+    }
+
+    blur(id) {
+        this.link.callPage("nativeViews.blur", [id]);
     }
 
     release(id) {

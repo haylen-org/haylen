@@ -129,6 +129,14 @@ class FocusNavigator final {
     bool pressTarget(TargetId item);
     bool stepTarget(TargetId item, FocusDirection direction);
 
+    // Moves the focus in the next frame as Tab does from a target of the last frame, forward or backward as Shift and Tab do, or as the Tab key does when the target is not there, such as for a native view whose own controls the focus of the keyboard left past their last or their first one.
+    void tabFrom(TargetId item, bool backward);
+
+    // Whether Shift and Tab moved the focus onto the target, which still holds it, so a native view takes the focus at its last control.
+    [[nodiscard]] bool isTabbedBackward(TargetId item) const noexcept {
+        return item != 0 && focusId == item && tabbedBackward == item;
+    }
+
     // Returns the offset that brings the target to show into view in an area that scrolls along an axis and drew the targets from `first` on, out of `maximum` from the offset `current`, as little as it moves, or nothing when the area drew no such target. The area moves the target by the change at once, so the areas around it, which draw after it, scroll it into view where it will show, from the innermost out in one frame.
     [[nodiscard]] std::optional<double> revealIn(std::size_t first, const math::Rect2D& view, bool horizontal, double current, double maximum);
 
@@ -385,6 +393,10 @@ class FocusNavigator final {
     std::vector<std::pair<TargetId, Notice>> notices;
     std::optional<std::pair<TargetId, FocusDirection>> pendingDirection;
     std::optional<std::pair<TargetId, Paging>> pendingPaging;
+
+    // The target that `tabFrom` moves on from in the next frame and whether it moves backward, and the target that Shift and Tab moved the focus onto.
+    std::optional<std::pair<TargetId, bool>> pendingTab;
+    TargetId tabbedBackward = 0;
     TargetId reveal = 0;
 
     // The target that the focus moved to once the GUIs drew, which the next frame brings into view.
