@@ -39,12 +39,13 @@ class Painter final {
         math::Color color = math::Color::black();
     };
 
-    // How a line through points draws: its width and color, how its segments join and how its ends cap.
+    // How a line through points draws: its width and color, how its segments join, how its ends cap and whether it joins its last point back to its first, as the outline of a shape does.
     struct Line {
         float width = 1.0F;
         math::Color color = math::Color::white();
         graphics2d::Stroke::Join join = graphics2d::Stroke::Join::Round;
         graphics2d::Stroke::Cap cap = graphics2d::Stroke::Cap::Round;
+        bool closed = false;
     };
 
     // How a clip meets the clips around it: inside them, or in their place, such as a shadow or a focus ring that reaches past the area of the window it draws in.

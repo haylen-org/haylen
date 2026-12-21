@@ -247,7 +247,7 @@ inspector.set("watched.player.speed", "300");
 
 ### Picking on the screen
 
-The inspector also picks what the app draws. With its switch `Pick on the screen` on, a tap or a click selects the sprite or the node on top under it instead of reaching the app, and the inspector shows its properties under the root `selected`. The transform gizmo of the engine appears on the selection, with arrows that move it, a ring that turns it and handles that scale it, and a bar at the top of the screen or the keys W, E and R switch between them. Each drag sets the property through its setter, like any edit of the inspector, so a level is laid out by hand while it runs. The pick works only in development, as [picking on the screen](../lua-api/debug.md#picking-on-the-screen) describes with the draws it reaches.
+The inspector also picks what the app draws. With its switch `Pick on the screen` on, a tap or a click selects the sprite or the node on top under it instead of reaching the app, and the inspector shows its properties under the root `selected`. The transform gizmo of the engine appears on the selection, with arrows that move it, a ring that turns it and handles that scale it, and a bar at the top of the screen or the keys W, E and R switch between them, while its last button or the key T switches between the axes of the selection and those of its parent. Each drag sets the property through its setter, like any edit of the inspector, so a level is laid out by hand while it runs. The pick works only in development, as [picking on the screen](../lua-api/debug.md#picking-on-the-screen) describes with the draws it reaches.
 
 ```lua
 local debug = require('haylen.debug')

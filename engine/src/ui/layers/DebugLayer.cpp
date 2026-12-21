@@ -1,6 +1,7 @@
 #include "ui/layers/DebugLayer.hpp"
 
 #include <algorithm>
+#include <string_view>
 #include <utility>
 
 #include <imgui_internal.h>
@@ -8,11 +9,10 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
-#include "ui/layers/ImGuiLayer.hpp"
 
 namespace haylen::ui {
 
-DebugLayer::DebugLayer(GuiLayer& guis, ImGuiLayer& imgui) noexcept : guiLayer(guis), imguiLayer(imgui), backend(imgui.getBackend()) {}
+DebugLayer::DebugLayer(GuiLayer& guis, Backend& drawing) noexcept : guiLayer(guis), backend(drawing) {}
 
 void DebugLayer::add(std::shared_ptr<Gui> gui) {
     if (std::ranges::find(added, gui) == added.end()) {
@@ -20,10 +20,18 @@ void DebugLayer::add(std::shared_ptr<Gui> gui) {
     }
 }
 
+void DebugLayer::addSurface(std::shared_ptr<Gui> gui) {
+    if (std::ranges::find(addedSurfaces, gui) == addedSurfaces.end()) {
+        addedSurfaces.push_back(std::move(gui));
+    }
+}
+
 bool DebugLayer::beginWindows() {
     std::swap(added, drawn);
+    std::swap(addedSurfaces, drawnSurfaces);
     added.clear();
-    if (drawn.empty()) {
+    addedSurfaces.clear();
+    if (drawn.empty() && drawnSurfaces.empty()) {
         windows.clear();
         return false;
     }
@@ -33,36 +41,23 @@ bool DebugLayer::beginWindows() {
     return true;
 }
 
-// The windows that began since `beginWindows` are those of the debug tools, with their popups, which come to the front of every window of ImGui, so the pointer finds them over the GUIs of the app and the surface of the pick.
+// The root windows that began since `beginWindows` are those of the debug tools: the window of the surfaces with their nodes and the windows with their popups. They come to the front of every window of ImGui in the order they show, the window of the surfaces first, so the pointer finds them over the GUIs of the app and the windows over the surfaces.
 void DebugLayer::endWindows() {
     backend.endDeferring();
-    collectWindows(firstWindow, windows);
+    windows.clear();
+    for (const ImGuiWindow* window : backend.getImGuiContext()->Windows) {
+        const bool began = window->Active && !window->Hidden && window->BeginOrderWithinContext >= firstWindow;
+        if (began && window->RootWindow == window && (window->Flags & ImGuiWindowFlags_NoMouseInputs) == 0) {
+            windows.push_back({.id = window->ID, .surfaces = std::string_view(window->Name) == kSurfacesWindow, .area = math::Rect::fromMinMax({window->Pos.x, window->Pos.y}, {window->Pos.x + window->Size.x, window->Pos.y + window->Size.y})});
+        }
+    }
+
+    std::ranges::stable_partition(windows, &Window::surfaces);
     for (const Window& window : windows) {
         ImGui::BringWindowToDisplayFront(ImGui::FindWindowByID(window.id));
     }
 
     windowsFrame = backend.getImGuiContext()->FrameCount;
-}
-
-void DebugLayer::beginSurface() {
-    backend.beginDeferring(this);
-    firstSurface = backend.getImGuiContext()->WindowsActiveCount;
-}
-
-void DebugLayer::endSurface() {
-    backend.endDeferring();
-    collectWindows(firstSurface, surface);
-    surfaceFrame = backend.getImGuiContext()->FrameCount;
-}
-
-void DebugLayer::collectWindows(int first, std::vector<Window>& found) const {
-    found.clear();
-    for (const ImGuiWindow* window : backend.getImGuiContext()->Windows) {
-        const bool began = window->Active && !window->Hidden && window->BeginOrderWithinContext >= first;
-        if (began && window->RootWindow == window && (window->Flags & ImGuiWindowFlags_NoMouseInputs) == 0) {
-            found.push_back({.id = window->ID, .area = math::Rect::fromMinMax({window->Pos.x, window->Pos.y}, {window->Pos.x + window->Size.x, window->Pos.y + window->Size.y})});
-        }
-    }
 }
 
 // The input of a frame lands on what the frame before it showed, so windows that the last frame of ImGui left out take nothing.
@@ -71,38 +66,32 @@ bool DebugLayer::hasWindows() const {
 }
 
 bool DebugLayer::hitTest(math::Vec2 point) const {
-    const auto covers = [point](const Window& window) { return window.area.contains(point); };
-    return (hasWindows() && std::ranges::any_of(windows, covers)) || isOnSurface(point);
+    return isOnWindow(point);
 }
 
-bool DebugLayer::isOnSurface(math::Vec2 point) const {
-    return surfaceFrame == backend.getImGuiContext()->FrameCount && std::ranges::any_of(surface, [point](const Window& window) { return window.area.contains(point); });
+bool DebugLayer::isOnWindow(math::Vec2 point) const {
+    return hasWindows() && std::ranges::any_of(windows, [point](const Window& window) { return window.area.contains(point); });
 }
 
 bool DebugLayer::isFocused() const {
     const GuiLayer::Focused focused = guiLayer.findFocused();
-    return hasWindows() && focused.gui && std::ranges::find(drawn, focused.gui) != drawn.end();
+    return hasWindows() && focused.gui && (std::ranges::find(drawn, focused.gui) != drawn.end() || std::ranges::find(drawnSurfaces, focused.gui) != drawnSurfaces.end());
 }
 
-// A press or a scroll that lands on a window of the debug tools belongs to this layer until it ends, and the layer of the GUIs, which finds the windows of the debug tools on top, hears it at once, while a press on the surface of the pick and on no window reaches ImGui. A pointer that hovers goes on down, so the layers between them still see where it hovers and the layer of the GUIs finds the windows under it, and it moves the pointer of ImGui over the surface.
+// A press or a scroll that lands on a window or a surface of the debug tools belongs to this layer until it ends, and the layer of the GUIs, which finds them on top, hears it at once. A pointer that hovers goes on down, so the layers between them still see where it hovers and the layer of the GUIs finds the windows and the surfaces under it.
 bool DebugLayer::handlePointer(const PointerEvent& event) {
     using Kind = PointerEvent::Kind;
     const auto matches = [&event](const Pointer& pointer) { return pointer.device == event.device && pointer.id == event.id; };
     const auto pressed = std::ranges::find_if(pointers, matches);
-    const auto onWindow = [this, &event] { return hasWindows() && std::ranges::any_of(windows, [&event](const Window& window) { return window.area.contains(event.position); }); };
-
     if (event.kind == Kind::Down) {
         std::erase_if(pointers, matches);
-        const bool window = onWindow();
-        const bool onSurface = !window && isOnSurface(event.position);
-        pointers.push_back({.device = event.device, .id = event.id, .taken = window || onSurface, .surface = onSurface});
-        if (window) {
+        const bool taken = isOnWindow(event.position);
+        pointers.push_back({.device = event.device, .id = event.id, .taken = taken});
+        if (taken) {
             (void)guiLayer.handlePointer(event);
-        } else if (onSurface) {
-            imguiLayer.feed(event);
         }
 
-        return window || onSurface;
+        return taken;
     }
 
     if (pressed != pointers.end()) {
@@ -111,28 +100,22 @@ bool DebugLayer::handlePointer(const PointerEvent& event) {
             pointers.erase(pressed);
         }
 
-        if (pointer.surface) {
-            imguiLayer.feed(event);
-        } else if (pointer.taken) {
+        if (pointer.taken) {
             (void)guiLayer.handlePointer(event);
         }
 
         return pointer.taken;
     }
 
-    if (event.kind == Kind::Wheel && onWindow()) {
+    if (event.kind == Kind::Wheel && isOnWindow(event.position)) {
         (void)guiLayer.handlePointer(event);
         return true;
-    }
-
-    if (event.kind == Kind::Move && !onWindow() && isOnSurface(event.position)) {
-        imguiLayer.feed(event);
     }
 
     return false;
 }
 
-// The keys and the text belong to this layer while a node of a window of the debug tools has the focus, such as a field of the inspector.
+// The keys and the text belong to this layer while a node of a GUI of the debug tools has the focus, such as a field of the inspector.
 bool DebugLayer::handleKey(const KeyEvent& event) {
     const auto held = std::ranges::find(keys, event.key);
     if (event.down && !event.repeat) {

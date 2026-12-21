@@ -51,13 +51,14 @@ class DrawList final {
         math::Color color;
     };
 
-    // A line through the points, whose segments meet at the joins of one stroke and whose edges fade over one pixel, with its points kept in storage that the next recording of the command reuses.
+    // A line through the points, whose segments meet at the joins of one stroke and whose edges fade over one pixel, joined back to its first point when it is closed, with its points kept in storage that the next recording of the command reuses.
     struct Polyline {
         std::vector<math::Vec2> points;
         float width = 1.0F;
         math::Color color;
         graphics2d::Stroke::Join join = graphics2d::Stroke::Join::Round;
         graphics2d::Stroke::Cap cap = graphics2d::Stroke::Cap::Round;
+        bool closed = false;
     };
 
     // A text laid out once, drawn with the top left of its block at the position, with the characters it shows kept for tools that read what the UI drew.

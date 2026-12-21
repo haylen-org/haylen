@@ -124,7 +124,7 @@ void DrawListPlayer::playCommand(Replay& replay, const DrawList::Command& comman
         } else if constexpr (std::is_same_v<Kind, DrawList::Polygon>) {
             renderer.drawPolygon(drawn.points, drawn.color);
         } else if constexpr (std::is_same_v<Kind, DrawList::Polyline>) {
-            renderer.drawStroke(drawn.points, {.width = drawn.width, .color = drawn.color, .join = drawn.join, .cap = drawn.cap});
+            renderer.drawStroke(drawn.points, {.width = drawn.width, .color = drawn.color, .join = drawn.join, .cap = drawn.cap, .closed = drawn.closed});
         } else if constexpr (std::is_same_v<Kind, DrawList::Text>) {
             renderer.drawText(*drawn.layout, drawn.position, drawn.style);
         } else if constexpr (std::is_same_v<Kind, DrawList::RichText>) {

@@ -1,19 +1,23 @@
 #pragma once
 
-#include <imgui.h>
-
 #include <array>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 
+#include "debug/SelectionSurface.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/debug/Picking.hpp"
 #include "haylen/graphics/Gizmo.hpp"
+#include "haylen/graphics/GizmoMode.hpp"
 #include "haylen/graphics/GizmoPiece.hpp"
 #include "haylen/graphics/GizmoView.hpp"
-#include "haylen/math/Rect.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::input {
 class Input;
@@ -21,48 +25,51 @@ class Input;
 
 namespace haylen::ui {
 class Backend;
-}
+class Gui;
+class UiPlugin;
+} // namespace haylen::ui
 
 namespace haylen::debug {
 
 class InspectorWindow;
 
-// Draws the surface of the safe area that takes the presses that pick what the app draws, under the windows of the debug tools, in the debug layer of the UI, and the transform gizmo of the selection over it: the `graphics::Gizmo` of the engine seen through the frame of the selection, whose arrows, square and dot move it in its plane, whose ring turns it and whose handles and cube scale it along its own axes, with W, E and R or the bar of modes at the top of the safe area to switch between them and T for the axes of the selection or of its parent. A drag of a handle sets the position, the rotation and the scale of the root `selected` of the inspector through `InspectorWindow::apply`, the path of every edit of the inspector. Mouse and fingers drive it alike, since the UI hands both to ImGui, with the wider reach of the gizmo for a finger.
+// The pick on the screen: a GUI of the debug tools in the theme `debug` that covers the safe area under their windows, whose `SelectionSurface` takes the presses that pick what the app draws, and the transform gizmo of the selection on it: the `graphics::Gizmo` of the engine seen through the frame of the selection, whose arrows, square and dot move it in its plane, whose ring turns it and whose handles and cube scale it along its own axes, with W, E and R or the bar of modes at the top of the safe area to switch between them and T or the button of the bar for the axes of the selection or of its parent. A drag of a handle sets the position, the rotation and the scale of the root `selected` of the inspector through `InspectorWindow::apply`, the path of every edit of the inspector. Mouse and fingers drive it alike through the gesture arena of the UI, with the wider reach of the gizmo for a finger.
 class SelectionOverlay final {
   public:
-    static constexpr std::string_view kWindowName = "##selection";
-
     // The size of the gizmo and the reach of its handles for the mouse and a finger, in points of the UI, and the width of the outline of the selection.
     static constexpr float kGizmoSize = 72.0F;
     static constexpr float kHitRadius = 8.0F;
     static constexpr float kTouchHitRadius = 22.0F;
     static constexpr float kLineWidth = 2.0F;
 
-    // The height of the buttons of the bar of modes and its gap from the top of the safe area, in points of the UI.
-    static constexpr float kBarHeight = 34.0F;
+    // The gap of the bar of modes from the top of the safe area, in points of the UI.
     static constexpr float kBarGap = 12.0F;
 
     // The points along a ring that its outline joins.
     static constexpr int kRingSegments = 48;
 
-    // The colors of the outline of the selection and of the bar of modes, which match the debug theme.
-    static constexpr ImVec4 kAccentColor{0.48F, 0.74F, 1.0F, 1.0F};
-    static constexpr ImVec4 kTextColor{0.91F, 0.94F, 1.0F, 1.0F};
-    static constexpr ImVec4 kBackgroundColor{0.043F, 0.059F, 0.094F, 0.9F};
+    // The color of the outline of the selection, which matches the accent of the debug theme.
+    static constexpr math::Color kAccentColor{.r = 0.48F, .g = 0.74F, .b = 1.0F, .a = 1.0F};
+
+    // The ids of the nodes of the GUI of the pick.
+    static constexpr std::string_view kSurfaceId = "surface";
+    static constexpr std::string_view kBarId = "bar";
+    static constexpr std::string_view kModesId = "modes";
+    static constexpr std::string_view kSpaceId = "space";
 
     SelectionOverlay();
 
-    // Draws the surface and the gizmo of the selection where it drew in this frame, follows the keys of the modes, and turns a press on the surface outside the gizmo into a pick of the next frame.
-    void draw(Picking& picking, InspectorWindow& inspector, ui::Backend& backend, const input::Input& devices);
-
-    // The gizmo of the selection, whose mode and space the bar and the keys change.
-    [[nodiscard]] graphics::Gizmo& getGizmo() noexcept {
-        return gizmo;
-    }
-
-    [[nodiscard]] static const char* getModeLabel(graphics::GizmoMode mode) noexcept;
+    // Follows what the surface heard of the pointers since it last drew, the bar of modes and the keys of the modes, turns a press on the surface outside the gizmo into a pick of the next frame, and shows the GUI of the pick with the outline and the gizmo of the selection in the debug layer of the UI, under the windows of the debug tools. The debug plugin calls it before the UI draws its GUIs.
+    void show(Picking& picking, InspectorWindow& inspector, ui::UiPlugin& ui, const input::Input& devices);
 
   private:
+    // Creates the GUI of the pick, with the kind of its surface, the first time it shows.
+    void create(ui::UiPlugin& ui);
+    [[nodiscard]] core::Json buildTree() const;
+
+    // Takes the modes and the space that the bar picked, which a drag that runs leaves as they are.
+    void hearBar();
+
     // The view of the plane of the selection, whose units are the design units of the screen, through its frame over the visible area.
     [[nodiscard]] static std::optional<graphics::GizmoView> getView(const Picking::Placement& placement, ui::Backend& backend);
 
@@ -76,12 +83,26 @@ class SelectionOverlay final {
     void apply(InspectorWindow& inspector);
     void set(InspectorWindow& inspector, std::string_view key, float value);
 
-    void drawModes(const math::Rect& safe);
-    static void drawPiece(ImDrawList& list, const graphics::GizmoView& view, const graphics::GizmoPiece& piece, ui::Backend& backend);
-    [[nodiscard]] static std::optional<ImVec2> toScreen(const graphics::GizmoView& view, ui::Backend& backend, const math::Mat4& transform, math::Vec3 point);
+    // Hands the surface the outline of the selection and the pieces of the gizmo, and the bar the mode and the space that show.
+    void mark(const Picking::Placement& placement, const graphics::GizmoView& view, ui::Backend& backend);
+    void markPiece(const graphics::GizmoView& view, const graphics::GizmoPiece& piece, ui::Backend& backend);
+    void showBar(bool visible);
+
+    [[nodiscard]] static std::optional<math::Vec2> toScreen(const graphics::GizmoView& view, ui::Backend& backend, const math::Mat4& transform, math::Vec3 point);
+    [[nodiscard]] static std::string_view getModeLabel(graphics::GizmoMode mode) noexcept;
+    [[nodiscard]] static std::string_view getSpaceLabel(graphics::Gizmo::Space space) noexcept;
 
     graphics::Gizmo gizmo;
     bool dragging = false;
+
+    std::shared_ptr<ui::Gui> gui;
+    SelectionSurface* surface = nullptr;
+    SelectionSurface::Marks marks;
+
+    // What the bar shows, which it changes only when the gizmo or the selection changes.
+    graphics::GizmoMode shownMode = graphics::GizmoMode::Move;
+    graphics::Gizmo::Space shownSpace = graphics::Gizmo::Space::World;
+    bool barShown = false;
 
     // The path of an edit and the text of its value, which keep their storage from edit to edit.
     std::array<std::string, 2> path{"selected", ""};

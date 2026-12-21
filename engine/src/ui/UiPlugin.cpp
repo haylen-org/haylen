@@ -136,7 +136,7 @@ void UiPlugin::start(core::Engine& engine) {
     imguiLayer->setActionAnswer([this](ui::NavigationInput::Action action) { return answers(action); });
     backend = &imguiLayer->getBackend();
     guiLayer = std::make_shared<ui::GuiLayer>(*imguiLayer, focus);
-    debugLayer = std::make_shared<ui::DebugLayer>(*guiLayer, *imguiLayer);
+    debugLayer = std::make_shared<ui::DebugLayer>(*guiLayer, *backend);
     layers.add(imguiLayer);
     layers.add(guiLayer);
     layers.add(debugLayer);
@@ -655,11 +655,11 @@ void UiPlugin::prepareGuis() {
     preparing.clear();
 }
 
-void UiPlugin::beginWindow(const char* name, ImGuiWindowFlags flags) {
+void UiPlugin::beginWindow(const char* name, ImGuiWindowFlags flags, const std::optional<math::Rect>& area) {
     ui::Backend& drawing = getBackend();
-    const math::Rect display = drawing.getDisplayRect();
-    ImGui::SetNextWindowPos({0.0F, 0.0F});
-    ImGui::SetNextWindowSize(ui::ImGuiConverter::toImVec2(display.getSize()));
+    const math::Rect covered = area.value_or(drawing.getDisplayRect());
+    ImGui::SetNextWindowPos(ui::ImGuiConverter::toImVec2(covered.getMin()));
+    ImGui::SetNextWindowSize(ui::ImGuiConverter::toImVec2(covered.getSize()));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
     // The UI places the windows of the GUIs, so a press on them never moves one, which would also focus it and close the popups above it.
@@ -908,24 +908,33 @@ void UiPlugin::drawAbove(core::Engine& engine, const core::SceneView& view) {
     drawing.endDeferring();
 }
 
-// The windows of the debug tools draw over the GUIs of the app, in a window of their own whose lists the debug layer draws over the layers of plugins, and the layer of the GUIs finds them on top of every GUI.
+// The GUIs of the debug tools draw over the GUIs of the app, the surfaces in a window over the safe area that takes the pointer and the windows in a window of their own above them, whose lists the debug layer draws over the layers of plugins, and the layer of the GUIs finds them on top of every GUI.
 void UiPlugin::drawDebugWindows() {
     if (!debugLayer->beginWindows()) {
         return;
     }
 
-    beginWindow("##haylen-debug", ImGuiWindowFlags_NoInputs);
     const math::Rect safe = backend->getSafeRect();
-    for (const std::shared_ptr<ui::Gui>& gui : debugLayer->getGuis()) {
+    if (!debugLayer->getSurfaces().empty()) {
+        beginWindow(ui::DebugLayer::kSurfacesWindow.data(), ImGuiWindowFlags_None, safe);
+        drawDebugGuis(debugLayer->getSurfaces(), safe);
+        ImGui::End();
+    }
+
+    beginWindow("##haylen-debug", ImGuiWindowFlags_NoInputs);
+    drawDebugGuis(debugLayer->getGuis(), safe);
+    ImGui::End();
+    debugLayer->endWindows();
+}
+
+void UiPlugin::drawDebugGuis(const std::vector<std::shared_ptr<ui::Gui>>& tools, const math::Rect& safe) {
+    for (const std::shared_ptr<ui::Gui>& gui : tools) {
         gui->prepare(*context);
         ImGui::PushID(gui.get());
         gui->draw(*context, safe);
         ImGui::PopID();
         guiLayer->show(gui, std::nullopt, false);
     }
-
-    ImGui::End();
-    debugLayer->endWindows();
 }
 
 // The messages keep inside the area of the app while its node draws and no modal presentation covers it, and lie in the safe area otherwise.

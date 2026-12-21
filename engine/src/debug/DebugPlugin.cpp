@@ -40,10 +40,8 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "haylen/text/FontLibrary.hpp"
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/UiPlugin.hpp"
 #include "platform/ConsoleRelay.hpp"
-#include "ui/layers/DebugLayer.hpp"
 
 namespace haylen::debug {
 
@@ -450,7 +448,7 @@ void DebugPlugin::cycleStatsMode() noexcept {
     }
 }
 
-// The pick of the last frame found its hit among the draws of the scenes of this one, which come before the interface. The surface of the pick draws in the debug layer of the UI, under the windows of the debug tools, which the UI draws after the GUIs of the app.
+// The pick of the last frame found its hit among the draws of the scenes of this one, which come before the interface. The GUI of the pick shows in the debug layer of the UI, under the windows of the debug tools, which the UI draws after the GUIs of the app.
 void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& context) {
     const core::SceneView& view = *context.view;
     if (!view.current) {
@@ -465,12 +463,7 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContex
 
     ui::UiPlugin& uiPlugin = engine.getService<ui::UiPlugin>();
     if (surface) {
-        ui::Backend& backend = uiPlugin.getBackend();
-        ui::DebugLayer& layer = uiPlugin.getDebugLayer();
-        backend.makeCurrent();
-        layer.beginSurface();
-        selectionOverlay->draw(picker, *inspectorWindow, backend, engine.getService<input::Input>());
-        layer.endSurface();
+        selectionOverlay->show(picker, *inspectorWindow, uiPlugin, engine.getService<input::Input>());
     }
 
     // The windows follow the real time of the frames, which the time scale and the pause leave alone.

@@ -619,6 +619,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/Picking.cpp
   src/debug/Profiler.cpp
   src/debug/SelectionOverlay.cpp
+  src/debug/SelectionSurface.cpp
   src/debug/Stats.cpp
   src/debug/StatsDisplay.cpp
   src/debug/StatsWindow.cpp

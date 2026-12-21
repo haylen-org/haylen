@@ -48,6 +48,7 @@ void Painter::drawPolyline(std::span<const math::Vec2> points, const Line& line)
     recorded.color = applyOpacity(line.color);
     recorded.join = line.join;
     recorded.cap = line.cap;
+    recorded.closed = line.closed;
 }
 
 void Painter::drawGlass(const graphics2d::Shape& shape, const graphics2d::Glass& glass) {

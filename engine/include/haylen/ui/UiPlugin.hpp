@@ -342,7 +342,8 @@ class UiPlugin final : public core::Plugin {
     void deliver(ui::Gui& gui, const ui::NodeEvent& event);
     void deliverAtOnce(ui::Gui& gui, const ui::NodeEvent& event);
     void prepareGuis();
-    void beginWindow(const char* name, ImGuiWindowFlags flags);
+    // Begins a root window of ImGui that GUIs draw in over the area, or over the whole display without one.
+    void beginWindow(const char* name, ImGuiWindowFlags flags, const std::optional<math::Rect>& area = std::nullopt);
     void drawGuis(std::size_t first, std::size_t last, bool inert);
     [[nodiscard]] std::size_t countUnderPresentation() const;
     void drawUnder(core::Engine& engine, std::size_t count);
@@ -350,6 +351,7 @@ class UiPlugin final : public core::Plugin {
     void drawAbove(core::Engine& engine, const core::SceneView& view);
     void drawCurrent(core::Engine& engine, const core::SceneView& view);
     void drawDebugWindows();
+    void drawDebugGuis(const std::vector<std::shared_ptr<ui::Gui>>& tools, const math::Rect& safe);
     // The size of the text of the insets that the safe area overlay shows.
     static constexpr float kSafeAreaLabelSize = 24.0F;
 
