@@ -117,6 +117,23 @@ class WebChecks:
         "the stick keeps its finger past its circle while a second finger turns the camera",
         "a drag that starts on a button scrolls the list and presses no button",
     ]
+    # The native views check: the element of a focusable native view of the layered mode lies in the mirror of the UI for screen readers in the place of its node and on the box of its node, a click on the view reaches the view, the menu that opens over the view takes its clicks, Tab and Shift and Tab pass through the controls of the view in the order of the GUI, and the view follows its node as the list around it scrolls, on the page and in the Worker mode.
+    NATIVE_VIEWS_STEPS: ClassVar[list[str]] = [
+        "ready",
+        "the mirror holds the view in the place of its node",
+        "the view lies on its node",
+        "a click on the view reaches the view",
+        "the menu opens",
+        "the menu over the view takes its clicks",
+        "the button before the view takes the focus",
+        "Tab enters the view at its first control",
+        "Tab moves among the controls of the view",
+        "Tab leaves the view for the control after its node",
+        "Shift and Tab enter the view at its last control",
+        "Shift and Tab move among the controls of the view",
+        "Shift and Tab leave the view for the control before its node",
+        "the view follows its node through a scroll",
+    ]
     # The clipboard check: a browser that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, on the page and in the Worker mode.
     CLIPBOARD_STEPS: ClassVar[dict[str, list[str]]] = {
         "touch": ["ready", "refused without an input of the person", "found the button", "copied by a tap"],
@@ -273,6 +290,7 @@ class WebChecks:
             "gamepads": self.gamepads,
             "loading": self.loading,
             "contextLoss": self.context_loss,
+            "nativeViews": self.native_views,
         }
         reports = {}
         for place, (name, check) in enumerate(checks.items()):
@@ -497,6 +515,21 @@ class WebChecks:
                     WebChecks.check_steps(report, WebChecks.GESTURES_STEPS, f'The page of the gestures check on "{each}"{place}')
         self.context.terminal.success(
             "The fingers of a touch screen reached the gesture arena: a tap pressed a button, a drag that started on a tile or a button scrolled its shelf or its list and pressed nothing, a slider in the list kept its finger, and the finger of the touch stick stayed with the stick past its circle while a second finger turned the camera of the app, on the page and in the Worker mode."
+        )
+
+    def native_views(self, api: str | None) -> None:
+        """Runs on WebGPU, whose views stack with an overlay of their own, and on WebGL2, whose views stack under cutouts of the canvas, or on the API that `api` names, each on the page and in the Worker mode."""
+        site = self.site(WebChecks.DATA / "web-native-views")
+        with ServedSite(site) as served:
+            for each in [api] if api else GraphicsApi.WEB:
+                for hosting in ("page", "worker"):
+                    query = WebChecks.query(each, *([WebChecks.WORKER_HOSTING] if hosting == "worker" else []))
+                    place = " in the Worker mode" if hosting == "worker" else ""
+                    self.context.terminal.step(f'Running the native views check of the web on "{each}"{place} in a headless browser')
+                    report = self.drive("native-views-check.mjs", HeadlessBrowser.software_gpu(), "the native views check of the web", served.page(query))
+                    WebChecks.check_steps(report, WebChecks.NATIVE_VIEWS_STEPS, f'The page of the native views check on "{each}"{place}')
+        self.context.terminal.success(
+            "The element of a native view lay in the mirror for screen readers in the place of its node and on its node, a click reached the view, the menu over the view took its clicks, Tab and Shift and Tab passed through the controls of the view in the order of the GUI, and the view followed its node through a scroll, on the page and in the Worker mode."
         )
 
     def clipboard(self, api: str | None) -> None:

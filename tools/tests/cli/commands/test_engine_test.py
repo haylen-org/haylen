@@ -135,6 +135,7 @@ class EngineTestCommandTest:
             "gamepads",
             "loading",
             "context_loss",
+            "native_views",
         ):
             monkeypatch.setattr(WebChecks, name, lambda self, api, name=name: ran.append(name) or {})
         for index in (1, 2):
@@ -155,4 +156,5 @@ class EngineTestCommandTest:
             "text_input",
             "clipboard",
             "loading",
+            "native_views",
         ]

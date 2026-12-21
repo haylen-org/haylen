@@ -1,0 +1,9 @@
+{
+    "name": "Haylen Web Native Views",
+    "identifier": "com.haylen.app.webnativeviews",
+    "version": "1.0.0",
+    "category": "developer",
+    "plugins": {
+        "view-kit": {}
+    }
+}

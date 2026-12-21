@@ -1,0 +1,11 @@
+{
+    "contract": 107,
+    "id": "view-kit",
+    "name": "View Kit",
+    "version": "1.0.0",
+    "description": "Adds the native view of the native views check of the web, a panel with two buttons that tells the app which of them a click pressed and which of them took the focus of the keyboard.",
+    "platforms": ["web"],
+    "parts": {
+        "web": {"module": "web/view-kit.js"}
+    }
+}
