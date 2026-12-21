@@ -72,6 +72,10 @@ std::filesystem::path TestPaths::getGpuTestOutput() {
     return get("gpuTestOutput");
 }
 
+std::filesystem::path TestPaths::getDocs() {
+    return get("docs");
+}
+
 std::filesystem::path TestPaths::get(std::string_view key) {
     const auto found = paths.find(key);
     if (found == paths.end()) {

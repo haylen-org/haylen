@@ -628,10 +628,10 @@ if(TARGET haylen AND TARGET haylen-headless)
   list(APPEND haylen_test_paths playerFolder "$<TARGET_FILE_DIR:haylen>" headlessPlayerFolder "$<TARGET_FILE_DIR:haylen-headless>")
 endif()
 
-# The programs of the tests of the core and of Lua find these files and folders in the paths file that the build writes next to them.
+# The programs of the tests of the core and of Lua find these files and folders in the paths file that the build writes next to them, and the tests of Lua also find the reference of the Lua API there.
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/test-paths.cmake")
 haylen_write_test_paths(haylen-tests ${haylen_test_paths})
-haylen_write_test_paths(haylen-lua-tests ${haylen_test_paths})
+haylen_write_test_paths(haylen-lua-tests ${haylen_test_paths} docs "${haylen_checkout_dir}/docs")
 
 # The starter C++ app that the project names builds as a program of the headless player in the scope of the engine, with its compile settings and its pool of links, so a change of the public API that breaks the app fails the build of the tests.
 if(HAYLEN_CPP_TEMPLATE)

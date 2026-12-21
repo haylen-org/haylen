@@ -39,6 +39,9 @@ class TestPaths final {
     // The folder where the GPU tests keep the images of the scenes that differ from their references.
     [[nodiscard]] static std::filesystem::path getGpuTestOutput();
 
+    // The folder `docs` of the checkout, whose reference of the Lua API the tests of Lua compare with the modules.
+    [[nodiscard]] static std::filesystem::path getDocs();
+
   private:
     [[nodiscard]] static std::filesystem::path get(std::string_view key);
 
