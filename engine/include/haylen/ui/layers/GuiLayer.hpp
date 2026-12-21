@@ -116,7 +116,6 @@ class GuiLayer final : public Layer {
     [[nodiscard]] bool isUsingPointer(bool held) const override;
     [[nodiscard]] bool isUsingPress(const PointerEvent& down) const override;
     [[nodiscard]] bool isUsingKeyboard(bool held) const override;
-    void draw(const DrawContext& context) override;
     [[nodiscard]] bool isAnimating() const override;
 
   private:

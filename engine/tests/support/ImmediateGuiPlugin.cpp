@@ -3,8 +3,6 @@
 #include <cstdint>
 #include <memory>
 
-#include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -21,6 +19,7 @@
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 
 namespace haylen::test {
 
@@ -138,9 +137,9 @@ bool ImmediateGuiPlugin::Gui::handleText(const ui::TextEvent& event) {
 void ImmediateGuiPlugin::Gui::draw(const DrawContext& context) {
     const math::Color button = state.glow > 0 ? math::Color{1.0F, 0.8F, 0.3F, 1.0F} : math::Color{0.3F, 0.4F, 0.9F, 1.0F};
     const math::Color field = state.editing ? math::Color{1.0F, 1.0F, 1.0F, 1.0F} : math::Color{0.8F, 0.8F, 0.8F, 1.0F};
-    context.renderer.beginWorld(context.camera);
-    context.renderer.draw({.texture = fill, .position = kButton.getMin(), .size = kButton.getSize(), .pivot = {0.0F, 0.0F}, .color = button});
-    context.renderer.draw({.texture = fill, .position = kField.getMin(), .size = kField.getSize(), .pivot = {0.0F, 0.0F}, .color = field});
+    ui::Painter painter(context.list);
+    painter.drawImage(fill, kButton, button);
+    painter.drawImage(fill, kField, field);
 
     ++state.drawnFrames;
     if (state.glow > 0) {

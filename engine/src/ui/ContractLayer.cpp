@@ -2,10 +2,8 @@
 
 #include <cstdint>
 
-#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/input/Key.hpp"
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/ContractPainter.hpp"
@@ -43,17 +41,11 @@ bool ContractLayer::handleAction(const ActionEvent& event) {
     return client.handleAction({.action = static_cast<LayerClient::NavigationAction>(event.action), .down = event.down, .cancelled = event.cancelled});
 }
 
-// The plugin paints into the list of the layer, which replays in units of the UI over the whole display.
+// The plugin paints into the list of the turn of the layer, in units of the UI over the whole display.
 void ContractLayer::draw(const DrawContext& drawing) {
-    list.clear();
-    Painter painter(list);
-    {
-        ContractPainter target(painter, context);
-        client.draw(target.getClient());
-    }
-
-    drawing.renderer.beginWorld(drawing.camera);
-    player.play(drawing.renderer, {.list = &list}, context.getBackend().getDisplayRect());
+    Painter painter(drawing.list);
+    ContractPainter target(painter, context);
+    client.draw(target.getClient());
 }
 
 bool ContractLayer::isAnimating() const {

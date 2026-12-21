@@ -2,21 +2,17 @@
 
 #include <limits>
 
-#include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/input/ActionEvent.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
 
-namespace haylen::graphics2d {
-class Renderer2D;
-}
-
 namespace haylen::ui {
 
 class AccessibilityTree;
 class Context;
+class DrawList;
 
 // A layer of the UI that draws in the order of the layer stack and hears the input that the layers above it leave, such as the GUIs of the app, the debug tools or an immediate-mode GUI that a plugin brings. The input router hands every event to the layers from the top, and the first layer that takes an event ends its way down. A layer that takes a press keeps every later event of that pointer, key or action until it is released, and the layers above it that heard the press and let it pass hear a cancel.
 class Layer {
@@ -25,10 +21,9 @@ class Layer {
     static constexpr int kGuiOrder = 0;
     static constexpr int kDebugOrder = std::numeric_limits<int>::max();
 
-    // The renderer a layer draws with in its turn, and a camera that maps UI units onto the visible area at the scale of the UI, which a layer begins its canvas with to draw in UI units.
+    // The list that a layer paints into in its turn, in UI units over the display, which the stack replays in a pane of the layer, so what a layer paints stacks with the GUIs and lies over native views the way the GUIs do.
     struct DrawContext {
-        graphics2d::Renderer2D& renderer;
-        graphics2d::Camera camera;
+        DrawList& list;
     };
 
     Layer() = default;
@@ -56,7 +51,7 @@ class Layer {
     // Whether a finger whose press the layer just took lands on the UI, which then keeps the finger until it lifts, while a finger that lands on the game, such as on a play area that hears presses only to take the focus, stays the app's. The router asks once, right after the layer took the press, and the default answer takes every press the layer took.
     [[nodiscard]] virtual bool isUsingPress(const PointerEvent& down) const;
 
-    // Draws the layer in its turn, after the layers under it.
+    // Paints the layer in its turn, over the layers under it.
     virtual void draw(const DrawContext& context);
 
     // Whether what the layer shows still moves, so an app that redraws on change keeps drawing frames.

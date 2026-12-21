@@ -53,7 +53,6 @@ class DebugLayer final : public Layer {
     bool handleKey(const KeyEvent& event) override;
     bool handleText(const TextEvent& event) override;
     bool handleAction(const ActionEvent& event) override;
-    void draw(const DrawContext& context) override;
 
   private:
     struct Pointer {

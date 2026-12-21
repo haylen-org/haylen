@@ -14,8 +14,10 @@
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
@@ -26,7 +28,10 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "haylen/ui/layers/Layer.hpp"
 #include "haylen/ui/native/NativeView.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/RecordingNativeViews.hpp"
@@ -184,6 +189,51 @@ TEST_F(NativeViewTest, DrawsTheContentOverAViewIntoAnOverlayRightOverItWhileCont
     getUi().unmount(*gui);
     frames();
     EXPECT_FALSE(overlay.getFrame().visible);
+}
+
+// A layer of a plugin over the GUIs that paints a badge.
+class NativeViewLayerTest : public NativeViewTest {
+  protected:
+    class Badge final : public Layer {
+      public:
+        explicit Badge(const math::Rect2D& badgeArea) noexcept : area(badgeArea) {}
+
+        [[nodiscard]] int getOrder() const noexcept override {
+            return 1;
+        }
+
+        void draw(const DrawContext& context) override {
+            Painter painter(context.list);
+            painter.drawShape({.bounds = area, .color = math::Color::white()});
+        }
+
+      private:
+        math::Rect2D area;
+    };
+
+    core::LifetimeSource owner;
+};
+
+TEST_F(NativeViewLayerTest, DrawsALayerOfAPluginOverAViewIntoTheOverlayOfTheView) {
+    auto gui = mount(std::string(R"({"kind": "column", "children": [)") + kMap + "]}");
+    frames(2);
+    const test::RecordingNativeViews::View& view = getViews().getLast();
+    EXPECT_TRUE(getViews().getOverlays().empty());
+
+    const math::Rect2D map = getBounds(*gui, "map");
+    const math::Rect2D badge{map.x + 10.0F, map.y + 10.0F, 40.0F, 20.0F};
+    getUi().addLayer(std::make_shared<Badge>(badge), owner.getLifetime());
+    frames(2);
+    ASSERT_EQ(getViews().getOverlays().size(), 1U);
+    EXPECT_TRUE(getViews().getOverlays().front()->getFrame().visible);
+    ASSERT_EQ(view.getTouchRegions().size(), 1U);
+    const HaylenRect& region = view.getTouchRegions().front();
+    EXPECT_EQ(math::Rect2D(region.x, region.y, region.width, region.height), toPixels(badge));
+
+    owner.end();
+    frames(2);
+    EXPECT_FALSE(getViews().getOverlays().front()->getFrame().visible);
+    EXPECT_TRUE(view.getTouchRegions().empty());
 }
 
 class NativeViewAboveTest : public NativeViewTest {

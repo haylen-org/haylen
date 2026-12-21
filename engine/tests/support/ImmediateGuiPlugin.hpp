@@ -16,7 +16,7 @@
 
 namespace haylen::test {
 
-// A plugin that brings an immediate GUI of its own through the public headers of the engine alone: a layer over the GUIs of the app with a button and a text field, which it hit tests, draws with the 2D renderer, edits through the text field of the platform and describes to screen readers in every frame.
+// A plugin that brings an immediate GUI of its own through the public headers of the engine alone: a layer over the GUIs of the app with a button and a text field, which it hit tests, paints into the list of its turn, edits through the text field of the platform and describes to screen readers in every frame.
 class ImmediateGuiPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "test.immediate-gui.ImmediateGui";

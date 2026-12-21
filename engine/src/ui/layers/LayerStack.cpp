@@ -4,6 +4,12 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Context.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Panes.hpp"
+#include "ui/native/NativeViewCompositor.hpp"
+
 namespace haylen::ui {
 
 void LayerStack::add(std::shared_ptr<Layer> layer, core::Lifetime lifetime) {
@@ -45,15 +51,36 @@ void LayerStack::snapshot() {
     walking.clear();
     for (const Entry& entry : entries) {
         if (!entry.lifetime.isEnded()) {
-            walking.push_back(entry.layer);
+            walking.push_back(entry);
         }
     }
 }
 
-void LayerStack::draw(const Layer::DrawContext& context) {
+// A layer over the GUIs covers the native views of the GUIs where it paints, so the views leave that part to it and the content shows over them.
+void LayerStack::draw(Context& context, graphics2d::Renderer2D& renderer, const Layer& guis) {
     snapshot();
-    for (const std::shared_ptr<Layer>& layer : walking) {
-        layer->draw(context);
+    Backend& backend = context.getBackend();
+    bool overGuis = false;
+    for (const Entry& entry : walking) {
+        DrawList& list = context.getFrameDrawList();
+        entry.layer->draw({.list = list});
+        if (!list.empty()) {
+            context.beginPane({.id = Panes::makeId("layer", entry.serial), .area = backend.getDisplayRect(), .input = false, .group = entry.layer.get()});
+            context.play(list);
+            context.endPane();
+        }
+
+        NativeViewCompositor* views = context.getNativeViews();
+        if (overGuis && views != nullptr && !list.empty()) {
+            views->noteLayer(list.getBounds());
+        }
+
+        if (entry.layer.get() == &guis) {
+            backend.render(renderer);
+            overGuis = true;
+        } else {
+            backend.renderPanes(renderer, entry.layer.get());
+        }
     }
 
     walking.clear();
@@ -65,8 +92,8 @@ bool LayerStack::isAnimating() const {
 
 void LayerStack::describeAccessibility(AccessibilityTree& tree, const Context& context) {
     snapshot();
-    for (const std::shared_ptr<Layer>& layer : walking) {
-        layer->describeAccessibility(tree, context);
+    for (const Entry& entry : walking) {
+        entry.layer->describeAccessibility(tree, context);
     }
 
     walking.clear();

@@ -83,6 +83,9 @@ class NativeViewCompositor final {
     // A GUI starts drawing into its display list, whose nodes lie over the views of the GUIs that drew before it.
     void noteList(const DisplayList& list, const NodeTable* table);
 
+    // A layer over the GUIs painted an area in UI units in this frame, which covers every view under it.
+    void noteLayer(const math::Rect2D& painted);
+
     // A node drew its view into the display list of the GUI that draws it.
     void place(const std::shared_ptr<PlatformView>& view, const Component& node, const DisplayList& list, const Placement& placement);
 
@@ -121,6 +124,7 @@ class NativeViewCompositor final {
     // Gathers the parts of the view that the nodes drawn after it cover, from the entry of the view on, into the touch regions of the frame, and returns whether any node draws over it.
     [[nodiscard]] bool collectCovers(const Placed& entry);
     [[nodiscard]] bool addCover(const Placed& entry, const Noted& noted, std::size_t index, const math::Rect2D& shown);
+    [[nodiscard]] bool addLayerCover(const Placed& entry, const math::Rect2D& covered);
 
     // Draws the content of the GUIs over the view of a layer into an overlay, the overlays of the frame taken in order and opened by the platform the first time, and hides the overlays that no view used in the frame.
     void drawOverlay(std::size_t index, std::uint32_t layer, const math::Rect2D& pixels, const Backend::Cut& cut, graphics2d::Renderer2D& renderer, Backend& backend);
@@ -140,6 +144,7 @@ class NativeViewCompositor final {
     std::uint64_t nextId = 1;
     Mapping mapping;
     std::vector<Noted> lists;
+    std::vector<math::Rect2D> layerCovers;
     std::vector<Placed> placed;
     std::vector<HaylenRect> touchRegions;
     std::vector<std::uint64_t> loggedCovers;

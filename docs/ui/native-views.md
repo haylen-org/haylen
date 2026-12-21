@@ -65,10 +65,10 @@ A layered view is a view of the system, which the GPU of the app cannot draw ove
 
 | Stacking | What shows over a view |
 | --- | --- |
-| `overlays` | The platform lays a transparent overlay right over each view that content covers. The engine draws into it everything that the GUIs draw after the node of the view, clipped to the part of the view that shows, so a menu, a badge or a sheet over a map looks the same as over any other node. |
+| `overlays` | The platform lays a transparent overlay right over each view that content covers. The engine draws into it everything that the GUIs and the layers of the UI draw after the node of the view, clipped to the part of the view that shows, so a menu, a badge or a sheet over a map looks the same as over any other node. |
 | `above` | Nothing. The views lie over every GUI and keep every pointer over them, and in development the log names the first node that draws over a view. |
 
-The overlays stack in the order of the views, so a view lies over everything under it, its overlay over the view, and the next view over that overlay. The engine opens an overlay only for a view that content covers in a frame, keeps it while the views use it and hides it in the frames that nothing covers the view, so a screen whose views nothing covers draws no overlay at all. A view of the `texture` or the `stream` mode needs no overlay, since the GUI draws it as a picture among its other content.
+The overlays stack in the order of the views, so a view lies over everything under it, its overlay over the view, and the next view over that overlay. The engine opens an overlay only for a view that content covers in a frame, keeps it while the views use it and hides it in the frames that nothing covers the view, so a screen whose views nothing covers draws no overlay at all. A layer of a plugin over the GUIs counts as content over every view where it paints, so its paint shows in the overlays and takes the pointer there. A view of the `texture` or the `stream` mode needs no overlay, since the GUI draws it as a picture among its other content.
 
 ## The pointer over a view
 

@@ -166,8 +166,4 @@ bool DebugLayer::handleAction(const ActionEvent& event) {
     return true;
 }
 
-void DebugLayer::draw(const DrawContext& context) {
-    backend.renderPanes(context.renderer, this);
-}
-
 } // namespace haylen::ui

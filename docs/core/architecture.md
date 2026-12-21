@@ -238,7 +238,7 @@ The `ui` plugin draws and hears the interface as a stack of layers, `ui::LayerSt
 - `handlePointer`, `handleKey`, `handleText` and `handleAction` hear a `ui::PointerEvent`, a `ui::KeyEvent`, a `ui::TextEvent` and a `ui::ActionEvent` of `haylen/ui/input/` and return whether the layer took them. A pointer event carries the device, the position in UI units and in pixels of the framebuffer, the button, the wheel, and the pressure, tilt, rotation and hover of a pen.
 - `isUsingPointer(held)` and `isUsingKeyboard(held)` answer whether the layer uses the mouse or the keyboard, where `held` tells whether the layer holds the press of the mouse or covers it, or holds a key. By default the layer uses what `held` says.
 - `isUsingPress(down)` answers once, right after the layer took the press of a finger, whether the finger landed on the UI. The finger keeps that answer until it lifts and in the frame in which it lifts. By default every finger that the layer takes is the UI's, and the GUIs leave a finger on a play area to the app.
-- `draw` draws the layer through the 2D renderer and the camera of UI space in `Layer::DrawContext`, from the bottom of the stack to the top, after the GUIs laid out. `isAnimating` keeps the frames coming while the layer moves by itself, and `describeAccessibility` adds its elements to the tree of screen readers.
+- `draw` paints the layer into the `ui::DrawList` of `Layer::DrawContext` with a `ui::Painter`, in UI units over the display, from the bottom of the stack to the top, after the GUIs laid out. The stack replays the list in a pane of the layer, so what a layer paints stacks with the GUIs and reaches every place the GUIs reach, such as the overlays over [native views](../ui/native-views.md#content-over-a-view). `isAnimating` keeps the frames coming while the layer moves by itself, and `describeAccessibility` adds its elements to the tree of screen readers.
 
 The internal `ui::GuiHost` of the UI plugin holds the mounted GUIs and draws them in every view of a frame: the GUIs of the scenes of the view and of no scene in layer order, the screens of the navigation where their transitions place them, the presentations over their backdrops and surfaces, the anchored GUIs, the messages and the GUIs of the debug tools on top. Then it draws every layer of the stack from the bottom.
 
@@ -247,10 +247,11 @@ The internal `ui::GuiHost` of the UI plugin holds the mounted GUIs and draws the
 ```cpp
 #include <vector>
 
-#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/layers/Layer.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 
 // A canvas under the GUIs of the app that the person paints on where no control lies, with dots as large as the pressure of a pen.
 class PaintLayer final : public haylen::ui::Layer {
@@ -277,9 +278,10 @@ class PaintLayer final : public haylen::ui::Layer {
         return true;
     }
     void draw(const DrawContext& context) override {
-        context.renderer.beginWorld(context.camera);
+        haylen::ui::Painter painter(context.list);
         for (const Dot& dot : dots) {
-            context.renderer.drawCircle(dot.center, dot.radius, haylen::math::Color::black());
+            const haylen::math::Rect2D bounds = haylen::math::Rect2D::fromCenter(dot.center, {dot.radius * 2.0F, dot.radius * 2.0F});
+            painter.drawShape({.kind = haylen::graphics2d::Shape::Kind::Ellipse, .bounds = bounds, .color = haylen::math::Color::black()});
         }
     }
 

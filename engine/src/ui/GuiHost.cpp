@@ -408,12 +408,12 @@ void GuiHost::drawDebugWindows() {
 
     const math::Rect2D safe = backend.getSafeRect();
     if (!debugLayer.getSurfaces().empty()) {
-        context.beginPane({.id = DebugLayer::kSurfacesPane, .area = safe, .group = &debugLayer});
+        context.beginPane({.id = DebugLayer::kSurfacesPane, .area = safe, .group = static_cast<const Layer*>(&debugLayer)});
         drawDebugGuis(debugLayer.getSurfaces(), safe);
         context.endPane();
     }
 
-    context.beginPane({.id = kDebugPane, .area = backend.getDisplayRect(), .input = false, .group = &debugLayer});
+    context.beginPane({.id = kDebugPane, .area = backend.getDisplayRect(), .input = false, .group = static_cast<const Layer*>(&debugLayer)});
     drawDebugGuis(debugLayer.getGuis(), safe);
     context.endPane();
     debugLayer.endWindows();
@@ -506,11 +506,8 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, boo
     }
 
     // Every layer draws from the bottom, the layers of plugins under the GUIs first, the layer of the GUIs, the layers of plugins over them and the debug tools last.
-    graphics2d::Camera camera;
-    camera.anchor = graphics2d::Camera::Anchor::TopLeft;
-    camera.setZoom({backend.getScale(), backend.getScale()});
     layers.removeEnded();
-    layers.draw({.renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), .camera = camera});
+    layers.draw(context, engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), guiLayer);
 }
 
 // The bands outside the safe area and its outline draw over every GUI and every debug window, in a pane of the debug layer that takes no input.
@@ -519,7 +516,7 @@ void GuiHost::drawSafeArea() {
     const math::Rect2D safe = backend.getSafeRect();
     const math::Color shade = context.getColor(Theme::Color::Danger).withAlpha(0.28F);
     const math::Color line = context.getColor(Theme::Color::Warning);
-    context.beginPane({.id = kSafeAreaPane, .area = display, .input = false, .group = &debugLayer});
+    context.beginPane({.id = kSafeAreaPane, .area = display, .input = false, .group = static_cast<const Layer*>(&debugLayer)});
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
     painter.drawShape({.bounds = math::Rect2D::fromMinMax(display.getMin(), {display.getRight(), safe.y}), .color = shade});

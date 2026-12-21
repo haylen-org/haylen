@@ -161,10 +161,6 @@ bool GuiLayer::isUsingKeyboard(bool held) const {
     return held || backend.isEditingText();
 }
 
-void GuiLayer::draw(const DrawContext& context) {
-    backend.render(context.renderer);
-}
-
 bool GuiLayer::isAnimating() const {
     return arena.isWaiting() || backend.isSettling();
 }

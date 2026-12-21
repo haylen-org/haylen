@@ -118,7 +118,7 @@ TEST_F(ImmediateGuiTest, EditsItsFieldInTheNativeFieldOfThePlatform) {
     EXPECT_FALSE(input.isEditing());
 }
 
-// The GUI draws its button and its field with the 2D renderer in every frame that its glow moves, so an app that redraws on change keeps drawing while it animates and rests once it stops.
+// The GUI paints its button and its field in every frame that its glow moves, so an app that redraws on change keeps drawing while it animates and rests once it stops.
 TEST_F(ImmediateGuiTest, KeepsDrawingWhileItAnimates) {
     frames(10);
     const int rested = getState().drawnFrames;

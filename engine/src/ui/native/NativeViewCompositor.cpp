@@ -68,6 +68,13 @@ std::optional<graphics::Texture> NativeViewCompositor::findPicture(std::string_v
 void NativeViewCompositor::beginFrame() noexcept {
     lists.clear();
     placed.clear();
+    layerCovers.clear();
+}
+
+void NativeViewCompositor::noteLayer(const math::Rect2D& painted) {
+    if (!painted.isEmpty()) {
+        layerCovers.push_back(painted);
+    }
 }
 
 void NativeViewCompositor::noteList(const DisplayList& list, const NodeTable* table) {
@@ -110,6 +117,7 @@ void NativeViewCompositor::publish(const Mapping& value, graphics2d::Renderer2D&
     hideOverlays(used);
     lists.clear();
     placed.clear();
+    layerCovers.clear();
 }
 
 math::Vec2 NativeViewCompositor::toUnits(math::Vec2 pixels) const noexcept {
@@ -161,6 +169,10 @@ bool NativeViewCompositor::collectCovers(const Placed& entry) {
         }
     }
 
+    for (const math::Rect2D& painted : layerCovers) {
+        covered = addLayerCover(entry, painted.intersection(shown)) || covered;
+    }
+
     return covered;
 }
 
@@ -182,6 +194,19 @@ bool NativeViewCompositor::addCover(const Placed& entry, const Noted& noted, std
     }
 
     touchRegions.push_back(core::ContractValues::toC(toPixels(covered)));
+    return true;
+}
+
+// A layer over the GUIs takes the pointer where it paints over the view, unless the view keeps every pointer.
+bool NativeViewCompositor::addLayerCover(const Placed& entry, const math::Rect2D& covered) {
+    if (covered.isEmpty()) {
+        return false;
+    }
+
+    if (!entry.placement.exclusive && stacking != platform::NativeViewsClient::Stacking::Above) {
+        touchRegions.push_back(core::ContractValues::toC(toPixels(covered)));
+    }
+
     return true;
 }
 

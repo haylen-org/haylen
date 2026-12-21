@@ -3,14 +3,12 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/LayerClient.hpp"
 #include "haylen/ui/layers/Layer.hpp"
-#include "haylen/ui/paint/DrawList.hpp"
-#include "haylen/ui/paint/DrawListPlayer.hpp"
 
 namespace haylen::ui {
 
 class Context;
 
-// A layer that a plugin adds through `haylen.ui.Layers`, which hands the input it hears to the plugin and replays what the plugin painted in its turn.
+// A layer that a plugin adds through `haylen.ui.Layers`, which hands the input it hears to the plugin and has the plugin paint into the list of its turn.
 class ContractLayer final : public Layer {
   public:
     ContractLayer(LayerClient layerClient, int layerOrder, Context& owner) noexcept : client(layerClient), order(layerOrder), context(owner) {}
@@ -32,10 +30,6 @@ class ContractLayer final : public Layer {
     LayerClient client;
     int order;
     Context& context;
-
-    // What the plugin painted in the last frame, whose storage the next frame reuses.
-    DrawList list;
-    DrawListPlayer player;
 };
 
 } // namespace haylen::ui

@@ -8,7 +8,13 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 
+namespace haylen::graphics2d {
+class Renderer2D;
+}
+
 namespace haylen::ui {
+
+class Context;
 
 // Orders what draws and what takes input in the UI: the layers that plugins add under the GUIs of the app, the GUIs of the app, the layers that plugins add over them and the debug tools on top. The stack draws from the bottom and the input router hands input from the top.
 class LayerStack final {
@@ -40,8 +46,8 @@ class LayerStack final {
     [[nodiscard]] Layer* find(std::uint64_t serial) const noexcept;
     [[nodiscard]] bool contains(const Layer& layer) const noexcept;
 
-    // Draws every layer whose owner lives, from the bottom.
-    void draw(const Layer::DrawContext& context);
+    // Draws every layer whose owner lives, from the bottom, each in a pane of its own that its group of panes draws with, such as the windows of the debug layer, while the GUIs of the app draw in the turn of their layer.
+    void draw(Context& context, graphics2d::Renderer2D& renderer, const Layer& guis);
     [[nodiscard]] bool isAnimating() const;
     void describeAccessibility(AccessibilityTree& tree, const Context& context);
 
@@ -50,7 +56,7 @@ class LayerStack final {
     void snapshot();
 
     std::vector<Entry> entries;
-    std::vector<std::shared_ptr<Layer>> walking;
+    std::vector<Entry> walking;
     std::uint64_t nextSerial = 1;
 };
 

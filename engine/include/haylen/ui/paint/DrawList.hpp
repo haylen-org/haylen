@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <variant>
@@ -140,6 +141,9 @@ class DrawList final {
     // Returns whether the list places a layer itself.
     [[nodiscard]] bool hasLayer(PaintLayer layer) const noexcept;
 
+    // Returns the area that the commands paint in the coordinates of the list, the outer shadows and the outline of boxes and the width of lines included, which the clips of the list may cut, and an empty rectangle for a list that paints nothing.
+    [[nodiscard]] math::Rect2D getBounds() const;
+
     // Returns how many commands of a kind the list holds, such as the texts a node recorded.
     template <typename Kind> [[nodiscard]] std::size_t count() const noexcept {
         std::size_t found = 0;
@@ -162,6 +166,10 @@ class DrawList final {
     }
 
   private:
+    [[nodiscard]] static std::optional<math::Rect2D> getPainted(const Command& command);
+    [[nodiscard]] static math::Rect2D getPainted(const Box& box);
+    [[nodiscard]] static std::optional<math::Rect2D> getPainted(std::span<const math::Vec2> points, float reach);
+
     std::vector<Command> commands;
     std::size_t used = 0;
 };
