@@ -147,6 +147,16 @@ TEST_F(ContentToolTest, ExplainsWhatACommandLacks) {
     EXPECT_FALSE(std::filesystem::exists(getPath("tree")));
 }
 
+TEST_F(ContentToolTest, EndsWithTheSentenceOfAPreviousReleaseThatOtherKeysSigned) {
+    ASSERT_EQ(run({"keys", "create", getPath("old-keys"), "--identifier", "com.haylen.app.tests"}), 0) << errors.str();
+    ASSERT_EQ(run({"keys", "create", getPath("keys"), "--identifier", "com.haylen.app.tests"}), 0) << errors.str();
+    ASSERT_EQ(run({"build", app.getPath().generic_string(), "--keys", getPath("old-keys"), "--profile", "desktop", "--build", "7", "--output", getPath("first")}), 0) << errors.str();
+
+    EXPECT_EQ(run({"build", app.getPath().generic_string(), "--keys", getPath("keys"), "--profile", "desktop", "--build", "7", "--output", getPath("second"), "--previous", getPath("first")}), 1);
+    EXPECT_NE(errors.str().find("Error: The manifest is signed by the key \""), std::string::npos) << errors.str();
+    EXPECT_NE(errors.str().find("which this app does not trust."), std::string::npos) << errors.str();
+}
+
 TEST_F(ContentToolTest, BuildsShardsOfTheSizeThatItsTargetNames) {
     constexpr std::size_t kFileSize = 256 * 1024;
     for (std::uint64_t index = 0; index < 4; ++index) {

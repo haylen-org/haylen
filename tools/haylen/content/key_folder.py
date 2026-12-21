@@ -62,6 +62,11 @@ class KeyFolder:
         )
         return self.folder
 
+    def signer(self) -> dict[str, str]:
+        """The identifier of the app and the ID of its signing key, which together name the keys that sign its releases and hold no secret."""
+        index = json.loads((self.folder / KeyFolder.INDEX).read_text(encoding="utf-8"))
+        return {"identifier": index["identifier"], "signingKey": index["signingKey"]}
+
     def secrets(self) -> dict[str, bytes]:
         """Reads the content keys and the seed of the signing key by the words that name them, for the check that no release holds them in any form, or nothing when the app has no keys yet."""
         if not self.has_keys:

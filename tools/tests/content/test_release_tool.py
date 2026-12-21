@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,23 @@ class ReleaseToolTest:
         assert first.folder == ProductFolders.app_folder(source.app.folder) / "release" / "fake"
         assert first.shipped == first.folder
         assert not (first.folder.parent / "fake.new").exists()
+
+    def test_a_release_follows_only_the_release_of_the_build_folder_that_the_same_identifier_and_keys_signed(self, tmp_path, monkeypatch):
+        fixture = ContentFixture(tmp_path, monkeypatch)
+        source = fixture.source()
+        first = fixture.releases.build(source, "fake")
+        index = fixture.releases.key_folder(source.app).folder / "keys.json"
+        keys = json.loads(index.read_text(encoding="utf-8"))
+        keys["signingKey"] = "1" * 64
+        index.write_text(json.dumps(keys), encoding="utf-8")
+
+        fixture.releases.build(source, "fake")
+        fixture.releases.build(source, "fake")
+
+        builds = fixture.commands("build")
+        assert "--previous" not in builds[1]
+        assert builds[2][builds[2].index("--previous") + 1] == str(first.folder)
+        assert "was not signed by the keys of" in fixture.output
 
     def test_a_release_builds_from_the_staged_package_with_the_build_and_the_shard_target_of_its_profile(self, tmp_path, monkeypatch):
         fixture = ContentFixture(tmp_path, monkeypatch)
