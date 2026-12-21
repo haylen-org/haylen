@@ -12,6 +12,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -30,6 +31,7 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowPlacement.hpp"
 #include "platform/SystemAnswerBinding.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::platform {
 
@@ -226,9 +228,85 @@ int WindowBinding::setTitle(lua_State* L) {
     return 0;
 }
 
+int WindowBinding::cursor(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getWindow().getCursor());
+    return 1;
+}
+
 int WindowBinding::setCursor(lua_State* L) {
     lua::Runtime::getEngine(L).getWindow().setCursor(lua::Stack::read<haylen::platform::Window::Cursor>(L, 1));
     return 0;
+}
+
+std::function<void(haylen::platform::SystemAnswer)> WindowBinding::logAnswer(std::string_view function) {
+    // clang-format off
+    return [name = std::string(function)](const haylen::platform::SystemAnswer& answer) {
+        if (answer.state != haylen::platform::SystemAnswer::State::Granted) {
+            haylen::core::Log::warning("The request of \"{}\" did not reach the window. {}", name, answer.message);
+        }
+    };
+    // clang-format on
+}
+
+// Takes `addCursor(cursor, {owner})` and returns the connection that ends the request.
+int WindowBinding::addCursor(lua_State* L) {
+    const auto value = lua::Stack::read<haylen::platform::Window::Cursor>(L, 1);
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, 2);
+    lua::Owners::pushConnection(L, listener, lua::Runtime::getEngine(L).getWindow().addCursor(value, listener.lifetime));
+    return 1;
+}
+
+// Takes `addFullscreen(enabled, {owner})` and returns the connection that ends the request.
+int WindowBinding::addFullscreen(lua_State* L) {
+    const bool enabled = lua::Stack::read<bool>(L, 1);
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, 2);
+    lua::Owners::pushConnection(L, listener, lua::Runtime::getEngine(L).getWindow().addFullscreen(enabled, listener.lifetime, logAnswer("window.addFullscreen")));
+    return 1;
+}
+
+// Takes `addMouseMode(mode, {raw, owner})` and returns the connection that ends the request.
+int WindowBinding::addMouseMode(lua_State* L) {
+    const auto mode = lua::Stack::read<haylen::platform::Window::MouseMode>(L, 1);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kMouseRequestOptions});
+    haylen::platform::Window::MouseModeOptions options;
+    if (fields) {
+        fields->read("raw", options.raw);
+    }
+
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, fields);
+    lua::Owners::pushConnection(L, listener, lua::Runtime::getEngine(L).getWindow().addMouseMode(mode, options, listener.lifetime, logAnswer("window.addMouseMode")));
+    return 1;
+}
+
+// Takes `addOrientationLock(orientation, {owner})` and returns the connection that ends the request.
+int WindowBinding::addOrientationLock(lua_State* L) {
+    const auto orientation = lua::Stack::read<haylen::platform::Orientation>(L, 1);
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, 2);
+    lua::Owners::pushConnection(L, listener, lua::Runtime::getEngine(L).getWindow().addOrientationLock(orientation, listener.lifetime, logAnswer("window.addOrientationLock")));
+    return 1;
+}
+
+// Takes `addStatusBar(statusBar, {owner})` and returns the connection that ends the request.
+int WindowBinding::addStatusBar(lua_State* L) {
+    const auto value = lua::Stack::read<haylen::platform::Window::StatusBar>(L, 1);
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, 2);
+    lua::Owners::pushConnection(L, listener, lua::Runtime::getEngine(L).getWindow().addStatusBar(value, listener.lifetime));
+    return 1;
+}
+
+// Takes `addKeepScreenOn({owner})` and returns the connection that ends the request.
+int WindowBinding::addKeepScreenOn(lua_State* L) {
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, 1);
+    lua::Owners::pushConnection(L, listener, lua::Runtime::getEngine(L).getWindow().addKeepScreenOn(listener.lifetime, logAnswer("window.addKeepScreenOn")));
+    return 1;
+}
+
+// Takes `addFrameRate(framesPerSecond, {owner})` and returns the connection that ends the request.
+int WindowBinding::addFrameRate(lua_State* L) {
+    const int value = lua::Stack::read<int>(L, 1);
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, 2);
+    lua::Owners::pushConnection(L, listener, lua::Runtime::getEngine(L).getWindow().addFrameRate(value, listener.lifetime));
+    return 1;
 }
 
 int WindowBinding::mouseMode(lua_State* L) {
@@ -593,7 +671,7 @@ int WindowBinding::startDrag(lua_State* L) {
 
 int WindowBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"attached", &attached}, {"framebufferSize", &framebufferSize}, {"dpiScale", &dpiScale}, {"fullscreen", &fullscreen}, {"setFullscreenAsync", &lua::Binding::native<&setFullscreen>}, {"resizable", &resizable}, {"setResizable", &lua::Binding::native<&setResizable>}, {"setTitle", &lua::Binding::native<&setTitle>}, {"setCursor", &lua::Binding::native<&setCursor>}, {"mouseMode", &mouseMode}, {"mouseRaw", &mouseRaw}, {"setMouseModeAsync", &lua::Binding::native<&setMouseMode>}, {"setKeyboardVisible", &lua::Binding::native<&setKeyboardVisible>}, {"orientation", &orientation}, {"lockOrientationAsync", &lua::Binding::native<&lockOrientation>}, {"statusBar", &statusBar}, {"setStatusBar", &lua::Binding::native<&setStatusBar>}, {"statusBarColor", &lua::Binding::native<&statusBarColor>}, {"setStatusBarColor", &lua::Binding::native<&setStatusBarColor>}, {"systemGestures", &systemGestures}, {"setSystemGestures", &lua::Binding::native<&setSystemGestures>}, {"redraw", &redraw}, {"dynamicRange", &lua::Binding::native<&dynamicRange>}, {"colorSpace", &lua::Binding::native<&colorSpace>}, {"setRedraw", &lua::Binding::native<&setRedraw>}, {"requestRedraw", &lua::Binding::native<&requestRedraw>}, {"fold", &lua::Binding::native<&fold>}, {"posture", &lua::Binding::native<&posture>}, {"segments", &lua::Binding::native<&segments>}, {"foldSimulation", &lua::Binding::native<&foldSimulation>}, {"setFoldSimulation", &lua::Binding::native<&setFoldSimulation>}, {"hasPointerDevice", &hasPointerDevice}, {"hasKeyRepeats", &hasKeyRepeats}, {"backLeavesApp", &backLeavesApp}, {"setBackLeavesApp", &lua::Binding::native<&setBackLeavesApp>}, {"keepScreenOn", &keepScreenOn}, {"setKeepScreenOnAsync", &lua::Binding::native<&setKeepScreenOn>}, {"frameRate", &frameRate}, {"setFrameRate", &lua::Binding::native<&setFrameRate>}, {"maxPixelDensity", &maxPixelDensity}, {"setMaxPixelDensity", &lua::Binding::native<&setMaxPixelDensity>}, {"canBeTransparent", &canBeTransparent}, {"transparent", &transparent}, {"setTransparent", &lua::Binding::native<&setTransparent>}, {"decorated", &decorated}, {"setDecorated", &lua::Binding::native<&setDecorated>}, {"alwaysOnTop", &alwaysOnTop}, {"setAlwaysOnTop", &lua::Binding::native<&setAlwaysOnTop>}, {"showInTaskbar", &showInTaskbar}, {"setShowInTaskbar", &lua::Binding::native<&setShowInTaskbar>}, {"focusable", &focusable}, {"setFocusable", &lua::Binding::native<&setFocusable>}, {"frame", &lua::Binding::native<&frame>}, {"setFrame", &lua::Binding::native<&setFrame>}, {"place", &lua::Binding::native<&place>}, {"mousePassthrough", &mousePassthrough}, {"setMousePassthrough", &lua::Binding::native<&setMousePassthrough>}, {"startDrag", &lua::Binding::native<&startDrag>}, {nullptr, nullptr},
+        {"attached", &attached}, {"framebufferSize", &framebufferSize}, {"dpiScale", &dpiScale}, {"fullscreen", &fullscreen}, {"setFullscreenAsync", &lua::Binding::native<&setFullscreen>}, {"resizable", &resizable}, {"setResizable", &lua::Binding::native<&setResizable>}, {"setTitle", &lua::Binding::native<&setTitle>}, {"cursor", &cursor}, {"setCursor", &lua::Binding::native<&setCursor>}, {"addCursor", &lua::Binding::native<&addCursor>}, {"addFullscreen", &lua::Binding::native<&addFullscreen>}, {"addMouseMode", &lua::Binding::native<&addMouseMode>}, {"addOrientationLock", &lua::Binding::native<&addOrientationLock>}, {"addStatusBar", &lua::Binding::native<&addStatusBar>}, {"addKeepScreenOn", &lua::Binding::native<&addKeepScreenOn>}, {"addFrameRate", &lua::Binding::native<&addFrameRate>}, {"mouseMode", &mouseMode}, {"mouseRaw", &mouseRaw}, {"setMouseModeAsync", &lua::Binding::native<&setMouseMode>}, {"setKeyboardVisible", &lua::Binding::native<&setKeyboardVisible>}, {"orientation", &orientation}, {"lockOrientationAsync", &lua::Binding::native<&lockOrientation>}, {"statusBar", &statusBar}, {"setStatusBar", &lua::Binding::native<&setStatusBar>}, {"statusBarColor", &lua::Binding::native<&statusBarColor>}, {"setStatusBarColor", &lua::Binding::native<&setStatusBarColor>}, {"systemGestures", &systemGestures}, {"setSystemGestures", &lua::Binding::native<&setSystemGestures>}, {"redraw", &redraw}, {"dynamicRange", &lua::Binding::native<&dynamicRange>}, {"colorSpace", &lua::Binding::native<&colorSpace>}, {"setRedraw", &lua::Binding::native<&setRedraw>}, {"requestRedraw", &lua::Binding::native<&requestRedraw>}, {"fold", &lua::Binding::native<&fold>}, {"posture", &lua::Binding::native<&posture>}, {"segments", &lua::Binding::native<&segments>}, {"foldSimulation", &lua::Binding::native<&foldSimulation>}, {"setFoldSimulation", &lua::Binding::native<&setFoldSimulation>}, {"hasPointerDevice", &hasPointerDevice}, {"hasKeyRepeats", &hasKeyRepeats}, {"backLeavesApp", &backLeavesApp}, {"setBackLeavesApp", &lua::Binding::native<&setBackLeavesApp>}, {"keepScreenOn", &keepScreenOn}, {"setKeepScreenOnAsync", &lua::Binding::native<&setKeepScreenOn>}, {"frameRate", &frameRate}, {"setFrameRate", &lua::Binding::native<&setFrameRate>}, {"maxPixelDensity", &maxPixelDensity}, {"setMaxPixelDensity", &lua::Binding::native<&setMaxPixelDensity>}, {"canBeTransparent", &canBeTransparent}, {"transparent", &transparent}, {"setTransparent", &lua::Binding::native<&setTransparent>}, {"decorated", &decorated}, {"setDecorated", &lua::Binding::native<&setDecorated>}, {"alwaysOnTop", &alwaysOnTop}, {"setAlwaysOnTop", &lua::Binding::native<&setAlwaysOnTop>}, {"showInTaskbar", &showInTaskbar}, {"setShowInTaskbar", &lua::Binding::native<&setShowInTaskbar>}, {"focusable", &focusable}, {"setFocusable", &lua::Binding::native<&setFocusable>}, {"frame", &lua::Binding::native<&frame>}, {"setFrame", &lua::Binding::native<&setFrame>}, {"place", &lua::Binding::native<&place>}, {"mousePassthrough", &mousePassthrough}, {"setMousePassthrough", &lua::Binding::native<&setMousePassthrough>}, {"startDrag", &lua::Binding::native<&startDrag>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

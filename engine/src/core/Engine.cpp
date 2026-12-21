@@ -705,6 +705,7 @@ bool Engine::clearError() noexcept {
 
     current.errorScreen.reset();
     current.recovering = false;
+    current.platform->leaveError();
     return true;
 }
 

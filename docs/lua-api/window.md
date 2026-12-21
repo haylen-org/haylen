@@ -192,6 +192,16 @@ end
 hoverButton(true)
 ```
 
+#### window.cursor()
+
+Returns the name of the cursor that shows over the window, the one of the newest request of [`window.addCursor`](#windowaddcursorname-options) that lasts, or the one that the app set with `window.setCursor`.
+
+```lua
+local window = require('haylen.window')
+
+print('Cursor:', window.cursor())
+```
+
 #### window.mouseMode()
 
 Returns the mode of the mouse over the window, one of the names of [`window.setMouseModeAsync`](#windowsetmousemodeasyncmode-options). It is `'normal'` until the platform grants another mode.
@@ -575,6 +585,70 @@ end
 
 openMenu()
 startRace()
+```
+
+### Requests of other owners
+
+The screen, the orientation, the status bar, fullscreen, the mouse, the cursor and the frame rate belong to the whole device, and the app shares them with its plugins and the parts of the app that need one for a while, such as a video player that keeps the screen on or a map view that holds the landscape orientation while it shows. The functions that set them, such as `window.lockOrientationAsync` and `window.setKeepScreenOnAsync`, set the values of the app. The functions of this section add a request of an owner instead, which lasts until the owner ends or its [`Connection`](signal.md#connection) disconnects. The window combines the values of the app and the requests by one rule for each resource:
+
+| Resource | Rule |
+| --- | --- |
+| Screen kept on | The screen stays on while the app or any request keeps it on. |
+| Frame rate | The fastest rate that the app or a request asks for wins, and `0`, a frame at every refresh, is the fastest. |
+| Orientation lock, status bar, fullscreen, mouse mode and cursor | The newest request that lasts decides, and the value of the app comes back once no request lasts. |
+
+While a request decides a resource, a call of the app that asks for another value keeps that value for later, and the calls that return a promise reject it with the code `'denied'` and the sentence that a request decides the resource. A request that the platform does not grant, such as an orientation lock on a system that keeps the orientation of the window itself, writes the reason to the log.
+
+Every function takes an optional table of options, and an unknown option raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Ends the request when the owner ends. |
+
+#### window.addKeepScreenOn(options)
+
+Keeps the screen on while the request lasts, as [`window.setKeepScreenOnAsync`](#windowsetkeepscreenonasyncenabled-options) does, and returns its `Connection`.
+
+#### window.addFrameRate(framesPerSecond, options)
+
+Asks for a frame rate while the request lasts, from `0` for every refresh to 1000, as [`window.setFrameRate`](#windowsetframerateframespersecond) takes it, and returns its `Connection`. A rate outside that range raises the error of `window.setFrameRate`.
+
+#### window.addOrientationLock(orientation, options)
+
+Locks the screen in `'landscape'` or `'portrait'`, or lets it turn with `'any'`, while the request lasts, as [`window.lockOrientationAsync`](#windowlockorientationasyncorientation-options) does, and returns its `Connection`.
+
+#### window.addStatusBar(value, options)
+
+Shows the status bar as `'auto'`, `'light'` or `'dark'`, or hides it with `'hidden'`, while the request lasts, as [`window.setStatusBar`](#windowsetstatusbarvalue) does, and returns its `Connection`.
+
+#### window.addFullscreen(enabled, options)
+
+Covers the display at the mode that the desktop runs in, or leaves fullscreen with `false`, while the request lasts, as [`window.setFullscreenAsync`](#windowsetfullscreenasyncenabled-options) does, and returns its `Connection`.
+
+#### window.addMouseMode(mode, options)
+
+Puts the mouse in one of the modes of [`window.setMouseModeAsync`](#windowsetmousemodeasyncmode-options) while the request lasts, and returns its `Connection`. The table `options` also takes `raw`, a boolean that asks the mode `'locked'` for the raw movement of the mouse, as `window.setMouseModeAsync` does.
+
+#### window.addCursor(name, options)
+
+Shows one of the cursors of [`window.setCursor`](#windowsetcursorname) while the request lasts, and returns its `Connection`.
+
+```lua
+local window = require('haylen.window')
+
+-- A cutscene holds the landscape orientation, hides the status bar, keeps the screen on and plays at 60 frames per second, and every request ends with the cutscene.
+local Cutscene = {}
+
+function Cutscene.play()
+    local cutscene = {}
+    window.addOrientationLock('landscape', {owner = cutscene})
+    window.addStatusBar('hidden', {owner = cutscene})
+    window.addKeepScreenOn({owner = cutscene})
+    window.addFrameRate(60, {owner = cutscene})
+    return cutscene
+end
+
+Cutscene.play()
 ```
 
 ### Redraw

@@ -38,7 +38,6 @@ class ServiceWindow final : public Window {
     [[nodiscard]] float getDpiScale() const noexcept override;
     [[nodiscard]] bool isFullscreen() const noexcept override;
     void setTitle(std::string_view value) override;
-    void setCursor(Cursor value) override;
     [[nodiscard]] bool canBeTransparent() const noexcept override;
 
     [[nodiscard]] bool isResizable() const noexcept override;
@@ -52,15 +51,11 @@ class ServiceWindow final : public Window {
     [[nodiscard]] Orientation getOrientation() const override;
     [[nodiscard]] std::optional<Fold> getFold() const override;
     void getCutouts(std::vector<math::Rect2D>& cutouts) const override;
-    [[nodiscard]] StatusBar getStatusBar() const noexcept override;
-    void setStatusBar(StatusBar value) override;
     [[nodiscard]] SystemGestures getSystemGestures() const noexcept override;
     void setSystemGestures(SystemGestures value) override;
     [[nodiscard]] bool hasPointerDevice() const noexcept override;
     [[nodiscard]] bool hasKeyRepeats() const noexcept override;
     [[nodiscard]] bool isScreenKeptOn() const noexcept override;
-    [[nodiscard]] int getFrameRate() const noexcept override;
-    void setFrameRate(int value) override;
     [[nodiscard]] float getMaxPixelDensity() const noexcept override;
     void setMaxPixelDensity(float value) override;
     [[nodiscard]] bool isTransparent() const noexcept override;
@@ -102,6 +97,9 @@ class ServiceWindow final : public Window {
     void applyMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback) override;
     void applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) override;
     void applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) override;
+    void applyStatusBar(StatusBar value) override;
+    void applyCursor(Cursor value) override;
+    void applyFrameRate(int value) override;
 
   private:
     // The desktop keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen.
@@ -120,11 +118,9 @@ class ServiceWindow final : public Window {
     KeyboardTranslator keyboard;
     WindowStyle style;
     Passthrough passthrough = Passthrough::Off;
-    StatusBar statusBar = StatusBar::Hidden;
     SystemGestures systemGestures = SystemGestures::System;
     bool focusable = true;
     bool screenKeptOn = false;
-    int frameRate = 0;
     float maxPixelDensity = 0.0F;
 };
 

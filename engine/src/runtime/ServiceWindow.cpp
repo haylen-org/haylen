@@ -60,7 +60,7 @@ void ServiceWindow::setTitle(std::string_view value) {
     window.setTitle(value);
 }
 
-void ServiceWindow::setCursor(Cursor value) {
+void ServiceWindow::applyCursor(Cursor value) {
     window.setCursor(ContractWindow::write(value));
 }
 
@@ -114,12 +114,7 @@ void ServiceWindow::getCutouts(std::vector<math::Rect2D>& cutouts) const {
     ContractScreen::read(deviceScreen.getCutouts(), cutouts);
 }
 
-Window::StatusBar ServiceWindow::getStatusBar() const noexcept {
-    return statusBar;
-}
-
-void ServiceWindow::setStatusBar(StatusBar value) {
-    statusBar = value;
+void ServiceWindow::applyStatusBar(StatusBar value) {
     deviceScreen.setStatusBar(ContractScreen::write(value));
 }
 
@@ -156,13 +151,7 @@ void ServiceWindow::applyKeepScreenOn(bool value, std::function<void(SystemAnswe
     window.resumeScreenSaver(ContractAnswers::make(std::move(callback)));
 }
 
-int ServiceWindow::getFrameRate() const noexcept {
-    return frameRate;
-}
-
-void ServiceWindow::setFrameRate(int value) {
-    requireFrameRate(value);
-    frameRate = value;
+void ServiceWindow::applyFrameRate(int value) {
     window.setFrameRate(value);
 }
 

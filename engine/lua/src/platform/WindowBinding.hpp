@@ -30,6 +30,7 @@ class WindowBinding final {
   private:
     static constexpr std::array<std::string_view, 2> kFullscreenOptions{"display", "mode"};
     static constexpr std::array<std::string_view, 1> kMouseModeOptions{"raw"};
+    static constexpr std::array<std::string_view, 2> kMouseRequestOptions{"raw", "owner"};
     static constexpr std::array<std::string_view, 4> kModeFields{"width", "height", "refreshRate", "scale"};
 
     [[nodiscard]] static bool isRect(lua_State* L, int index);
@@ -43,6 +44,9 @@ class WindowBinding final {
     static void pushCutoutsChanged(lua_State* L, const haylen::core::Engine::WindowCutoutsChanged& event);
     [[nodiscard]] static std::function<void(haylen::platform::SystemAnswer)> awaitAnswer(lua_State* L, int options, std::string_view function);
 
+    // The answer of a request of a script, which only the log hears since the request returns its connection.
+    [[nodiscard]] static std::function<void(haylen::platform::SystemAnswer)> logAnswer(std::string_view function);
+
     static int attached(lua_State* L);
     static int framebufferSize(lua_State* L);
     static int dpiScale(lua_State* L);
@@ -51,7 +55,15 @@ class WindowBinding final {
     static int resizable(lua_State* L);
     static int setResizable(lua_State* L);
     static int setTitle(lua_State* L);
+    static int cursor(lua_State* L);
     static int setCursor(lua_State* L);
+    static int addCursor(lua_State* L);
+    static int addFullscreen(lua_State* L);
+    static int addMouseMode(lua_State* L);
+    static int addOrientationLock(lua_State* L);
+    static int addStatusBar(lua_State* L);
+    static int addKeepScreenOn(lua_State* L);
+    static int addFrameRate(lua_State* L);
     static int mouseMode(lua_State* L);
     static int mouseRaw(lua_State* L);
     static int setMouseMode(lua_State* L);

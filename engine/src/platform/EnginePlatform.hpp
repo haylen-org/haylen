@@ -11,6 +11,7 @@
 
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/BackgroundTasks.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Kernel.hpp"
@@ -83,8 +84,11 @@ class EnginePlatform final {
     void presentOutputs(graphics::FrameComposer& composer);
     void markFrameDrawn() noexcept;
 
-    // Frees the mouse for the buttons of the error screen and reports the error to the native parts of plugins of the platform.
+    // Frees the mouse for the buttons of the error screen above every request of a mouse mode, and reports the error to the native parts of plugins of the platform.
     void reportError(const core::Json& record);
+
+    // Gives the mouse back to the app and the requests once the app resumes from the error screen.
+    void leaveError() noexcept;
 
     // Tells the native parts of plugins of the platform about a failure that stopped the app, with the JSON report of `core::AppError::toJson`, where the platform runs such parts.
     static void reportToNativeParts(const NativeCallsClient& calls, const core::Json& report);
@@ -204,6 +208,8 @@ class EnginePlatform final {
 
     bool backLeavesApp = true;
     std::optional<math::Color> statusBarColor;
+    // The request that frees the mouse while the error screen shows.
+    core::Connection errorMouse;
 
     // An app in the foreground is active only while its window has the focus, no interruption of the system, such as a phone call, holds it and no native UI of a plugin covers it.
     bool focused = true;

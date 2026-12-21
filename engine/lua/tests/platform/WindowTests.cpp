@@ -144,6 +144,49 @@ TEST(WindowTest, LocksTheOrientationOrSaysWhyNot) {
     EXPECT_EQ(fixture.engine().getError(), nullptr) << "A refusal that the app does not await never stops it.";
 }
 
+// The newest request of another owner decides the orientation, the status bar and the cursor above the values of the app, keeps the screen on and speeds the frames, a value of the app that it holds answers why, and the values of the app come back once its owner ends.
+TEST(WindowLuaTest, CombinesTheRequestsOfOwnersWithTheValuesOfTheApp) {
+    test::LuaFixture fixture;
+    haylen::test::TestDevice& host = fixture.device();
+    // clang-format off
+    fixture.runLua(R"(
+        window = require('haylen.window')
+        async = require('async')
+        window.lockOrientationAsync('portrait')
+        window.setFrameRate(30)
+        owner = {}
+        window.addOrientationLock('landscape', {owner = owner})
+        window.addStatusBar('dark', {owner = owner})
+        window.addCursor('crosshair', {owner = owner})
+        window.addKeepScreenOn({owner = owner})
+        window.addFrameRate(60, {owner = owner})
+        async.spawn(function()
+            local _, message, failure = window.lockOrientationAsync('any'):await()
+            answer = failure.code .. ': ' .. message
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return answer ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return answer"), "denied: A request of a plugin decides the orientation lock, so the window takes the lock of the app once that request ends.");
+    EXPECT_EQ(host.getOrientationLock(), haylen::platform::Orientation::Landscape);
+    EXPECT_EQ(host.getStatusBar(), haylen::platform::Window::StatusBar::Dark);
+    EXPECT_EQ(host.getCursor(), haylen::platform::Window::Cursor::Crosshair);
+    EXPECT_TRUE(host.isScreenKeptOn());
+    EXPECT_EQ(host.getFrameRate(), 60);
+
+    fixture.runLua("window.setCursor('iBeam') window.setFrameRate(0)");
+    EXPECT_EQ(host.getCursor(), haylen::platform::Window::Cursor::Crosshair);
+    EXPECT_EQ(host.getFrameRate(), 0) << "A rate of 0 plays every refresh, the fastest of all.";
+
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    fixture.frames(1);
+    EXPECT_EQ(host.getOrientationLock(), haylen::platform::Orientation::Any);
+    EXPECT_EQ(host.getStatusBar(), haylen::platform::Window::StatusBar::Hidden);
+    EXPECT_EQ(host.getCursor(), haylen::platform::Window::Cursor::IBeam);
+    EXPECT_FALSE(host.isScreenKeptOn());
+    EXPECT_EQ(host.getFrameRate(), 0);
+}
+
 // A mode of the mouse that the platform refuses, such as one that keeps the pointer inside a page, rejects with its code and sentence and leaves the mode as it was.
 TEST(WindowTest, PutsTheMouseInEachModeOrSaysWhyNot) {
     test::LuaFixture fixture;

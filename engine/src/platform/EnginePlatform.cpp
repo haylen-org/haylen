@@ -60,7 +60,9 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), state.screenOpeners, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
 }
 
-EnginePlatform::~EnginePlatform() = default;
+EnginePlatform::~EnginePlatform() {
+    errorMouse.disconnect();
+}
 
 void EnginePlatform::readWindow() {
     const Window& window = state.window;
@@ -504,10 +506,15 @@ void EnginePlatform::markFrameDrawn() noexcept {
     coveredFrameDrawn = covered;
 }
 
-// The player reaches the buttons of the error screen with the mouse, also when the app hid, locked or confined it.
+// The player reaches the buttons of the error screen with the mouse, also when the app or a plugin hid, locked or confined it, through the newest request of the mouse, which lasts until the app resumes or the engine ends.
 void EnginePlatform::reportError(const core::Json& record) {
-    state.window.setMouseMode(Window::MouseMode::Normal, {}, {});
+    errorMouse.disconnect();
+    errorMouse = state.window.addMouseMode(Window::MouseMode::Normal, {}, core::Lifetime(), {});
     reportToNativeParts(nativeCalls, record);
+}
+
+void EnginePlatform::leaveError() noexcept {
+    errorMouse.disconnect();
 }
 
 // Script errors may quote bytes that are not UTF-8, which reach the native parts replaced instead of failing the report.

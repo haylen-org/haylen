@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -10,7 +11,9 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -22,7 +25,7 @@
 
 namespace haylen::platform {
 
-// The native window or canvas the app runs in.
+// The native window or canvas the app runs in. The screen, the orientation, the status bar, fullscreen, the mouse, the cursor and the frame rate are resources of the system that the app and the plugins share: the setters of the window set the values of the app, and the `add` functions add requests of other owners, such as a video player that keeps the screen on or a plugin that holds the landscape orientation while it shows. The window combines them by one rule for each resource and applies the result: the screen stays on while the app or any request keeps it on, the frame rate is the fastest that the app or a request asks for, and the newest request that lasts decides the orientation lock, the status bar, fullscreen, the mouse mode and the cursor, which follow the values of the app again once no request lasts. A request lasts until its owner ends or its connection disconnects, on the frame thread, and the window then applies what the values that remain combine to.
 class Window {
   public:
     enum class Cursor : std::uint8_t {
@@ -102,7 +105,10 @@ class Window {
     // The highest frame rate an app may aim for, in frames per second.
     static constexpr int kMaxFrameRate = 1000;
 
-    virtual ~Window() = default;
+    Window() = default;
+    Window(const Window&) = delete;
+    Window& operator=(const Window&) = delete;
+    virtual ~Window();
 
     // Throws `std::invalid_argument` for a frame rate below 0 or above `kMaxFrameRate`.
     static void requireFrameRate(int value);
@@ -120,15 +126,22 @@ class Window {
     [[nodiscard]] virtual float getDpiScale() const noexcept = 0;
     [[nodiscard]] virtual bool isFullscreen() const noexcept = 0;
 
-    // Leaves fullscreen, or covers the display of the window at the mode that the desktop runs in. The callback runs exactly once on the frame thread, during the call or at a later frame, with `Granted` once the window is fullscreen or left it, or `Denied` or `Unsupported` with the sentence that says why, such as a browser that goes fullscreen only shortly after an input of the person. A newer change replaces one that the window has not finished, which answers `Denied`, as does a change that the window closes before. An empty callback means that the caller does not want the answer, which then reaches nobody.
+    // Sets the fullscreen of the app: leaves fullscreen, or covers the display of the window at the mode that the desktop runs in. The callback runs exactly once on the frame thread, during the call or at a later frame, with `Granted` once the window is fullscreen or left it, or `Denied` or `Unsupported` with the sentence that says why, such as a browser that goes fullscreen only shortly after an input of the person. A newer change replaces one that the window has not finished, which answers `Denied`, as does a change that the window closes before. An empty callback means that the caller does not want the answer, which then reaches nobody. While a request of another owner decides fullscreen, the window keeps the value of the request and answers `Denied`, and takes the value of the app once no request lasts.
     void setFullscreen(bool value, std::function<void(SystemAnswer answer)> callback);
 
     // Covers the display with the id, or the display of the window while the id is empty, at the mode that the desktop runs in, or exclusively in a mode of the display, which the display runs in while the window holds it. Desktops move the window to the display first, browsers go fullscreen on the screen where the person let the page see every screen, and the other platforms keep the window on its display in the mode that the system picks. Throws `std::invalid_argument` for a display that is not connected or a mode that the display does not list. It answers like `setFullscreen`, with `Unsupported` where the platform cannot go fullscreen there.
     void enterFullscreen(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback);
+
+    // Adds a request of fullscreen on or off, at the mode that the desktop runs in, which answers like `setFullscreen` once the window applied what the requests combine to.
+    core::Connection addFullscreen(bool value, const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback);
     [[nodiscard]] virtual bool isResizable() const noexcept = 0;
     virtual void setResizable(bool value) = 0;
     virtual void setTitle(std::string_view value) = 0;
-    virtual void setCursor(Cursor value) = 0;
+
+    // The cursor over the window, and the cursor that the app sets, which shows while no request of a cursor lasts.
+    [[nodiscard]] Cursor getCursor() const noexcept;
+    void setCursor(Cursor value);
+    core::Connection addCursor(Cursor value, const core::Lifetime& owner);
 
     // The mode of the mouse over the window, which changes once the platform granted a request of `setMouseMode`.
     [[nodiscard]] MouseMode getMouseMode() const noexcept;
@@ -136,8 +149,11 @@ class Window {
     // Whether the locked mouse reports its raw movement, which the granted request of `setMouseMode` with the option `raw` gives.
     [[nodiscard]] bool isMouseRaw() const noexcept;
 
-    // Puts the mouse in the mode and answers like `setFullscreen`, while a request that the platform grants after a newer one leaves the mode to the newer one. Every platform grants `Normal`. Desktops grant every mode, and a mode that holds the pointer lets it go while the window has no focus and holds it again once the window gets it back. Browsers hide the pointer over the canvas, lock it only during a click or a key of the person and keep no pointer inside the page, iPads and Mac Catalyst windows hide the pointer and lock it where the system lets the app, such as an app that fills the screen, and phones, TVs and headsets have no pointer that an app controls, so the modes that they cannot keep answer `Unsupported`. The option `raw` asks a locked mouse for the counts of the device without the acceleration of the system, which desktops, Android, iPads and the browsers with the option `unadjustedMovement` of the Pointer Lock API give, and the platforms without it answer `Unsupported`. Throws `std::invalid_argument` as `requireMouseModeOptions` does.
+    // Puts the mouse in the mode and answers like `setFullscreen`, while a request that the platform grants after a newer one leaves the mode to the newer one. Every platform grants `Normal`. Desktops grant every mode, and a mode that holds the pointer lets it go while the window has no focus and holds it again once the window gets it back. Browsers hide the pointer over the canvas, lock it only during a click or a key of the person and keep no pointer inside the page, iPads and Mac Catalyst windows hide the pointer and lock it where the system lets the app, such as an app that fills the screen, and phones, TVs and headsets have no pointer that an app controls, so the modes that they cannot keep answer `Unsupported`. The option `raw` asks a locked mouse for the counts of the device without the acceleration of the system, which desktops, Android, iPads and the browsers with the option `unadjustedMovement` of the Pointer Lock API give, and the platforms without it answer `Unsupported`. Throws `std::invalid_argument` as `requireMouseModeOptions` does. While a request of another owner decides the mode, the window answers `Denied` and takes the mode of the app once no request lasts.
     void setMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback);
+
+    // Adds a request of a mouse mode, which answers like `setMouseMode` once the window applied what the requests combine to.
+    core::Connection addMouseMode(MouseMode value, MouseModeOptions options, const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback);
     virtual void setKeyboardVisible(bool value) = 0;
     virtual void requestQuit() = 0;
 
@@ -147,8 +163,11 @@ class Window {
     // Returns `Landscape` or `Portrait`. Desktop windows always count as landscape.
     [[nodiscard]] virtual Orientation getOrientation() const = 0;
 
-    // Keeps the screen in the given orientations, or lets it turn freely again with `Any`, and answers like `setFullscreen`: with `Granted` once the window turned to an orientation of the lock, which iPhones and Android do, and at once for `Any`, and with `Unsupported` and the sentence that says why where the system keeps the orientation of the window itself, as iPadOS does for the windows that it turns and resizes, where the window does not turn, as on desktops, Mac Catalyst, TVs and headsets, and where a browser refuses the lock, which it does outside a fullscreen page.
+    // Keeps the screen in the given orientations, or lets it turn freely again with `Any`, and answers like `setFullscreen`: with `Granted` once the window turned to an orientation of the lock, which iPhones and Android do, and at once for `Any`, and with `Unsupported` and the sentence that says why where the system keeps the orientation of the window itself, as iPadOS does for the windows that it turns and resizes, where the window does not turn, as on desktops, Mac Catalyst, TVs and headsets, and where a browser refuses the lock, which it does outside a fullscreen page. While a request of another owner decides the lock, the window answers `Denied` and takes the lock of the app once no request lasts.
     void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
+
+    // Adds a request of an orientation lock, which answers like `lockOrientation` once the window applied what the requests combine to.
+    core::Connection addOrientationLock(Orientation value, const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback);
 
     // The fold of a foldable or dual-screen device across the window where the platform reports one, which Android does through Jetpack WindowManager and browsers through the Viewport Segments and Device Posture APIs, and none elsewhere.
     [[nodiscard]] virtual std::optional<Fold> getFold() const = 0;
@@ -157,8 +176,9 @@ class Window {
     virtual void getCutouts(std::vector<math::Rect2D>& cutouts) const = 0;
 
     // Shows or hides the status bar where the platform has one, which iPhones, iPads and Android do, and keeps reporting the value that was set elsewhere.
-    [[nodiscard]] virtual StatusBar getStatusBar() const noexcept = 0;
-    virtual void setStatusBar(StatusBar value) = 0;
+    [[nodiscard]] StatusBar getStatusBar() const noexcept;
+    void setStatusBar(StatusBar value);
+    core::Connection addStatusBar(StatusBar value, const core::Lifetime& owner);
 
     // Lets the system gestures at the edges of the screen act at once or defers them to a second swipe, and hides the home indicator until a touch, where the platform has such gestures, which iPhones, iPads and Android do, and keeps reporting the value that was set elsewhere.
     [[nodiscard]] virtual SystemGestures getSystemGestures() const noexcept = 0;
@@ -168,9 +188,13 @@ class Window {
     [[nodiscard]] virtual bool isScreenKeptOn() const noexcept = 0;
     void setKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback);
 
-    // The frames per second the app aims for, or 0 for a frame at every refresh of the display, at the highest rate the display shows. Displays that change their refresh, such as those of iPhones, iPads and Android devices, slow down to the rate, and every platform plays a frame every few refreshes when the display refreshes faster, so the frames average the rate. A rate above the refresh of the display plays every refresh while vsync is on, and caps the frames of a window without vsync, which keeps a simple app from spending a whole core. Throws `std::invalid_argument` as `requireFrameRate` does.
-    [[nodiscard]] virtual int getFrameRate() const noexcept = 0;
-    virtual void setFrameRate(int value) = 0;
+    // Adds a request that keeps the screen on, which answers like `setKeepScreenOn` once the window applied it.
+    core::Connection addKeepScreenOn(const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback);
+
+    // The frames per second the app aims for, or 0 for a frame at every refresh of the display, at the highest rate the display shows. Displays that change their refresh, such as those of iPhones, iPads and Android devices, slow down to the rate, and every platform plays a frame every few refreshes when the display refreshes faster, so the frames average the rate. A rate above the refresh of the display plays every refresh while vsync is on, and caps the frames of a window without vsync, which keeps a simple app from spending a whole core. Throws `std::invalid_argument` as `requireFrameRate` does. The rate that the window runs at is the fastest that the app or a request of `addFrameRate` asks for, where 0 is the fastest.
+    [[nodiscard]] int getFrameRate() const noexcept;
+    void setFrameRate(int value);
+    core::Connection addFrameRate(int value, const core::Lifetime& owner);
 
     // The most framebuffer pixels that the app draws in each point of the window, or 0 for every pixel of the display. On a denser display the framebuffer shrinks to the cap and the system or the GPU device stretches it over the window, which trades sharpness for fill rate, while the window keeps its size and every size in points and design units stays the same. Throws `std::invalid_argument` as `requireMaxPixelDensity` does.
     [[nodiscard]] virtual float getMaxPixelDensity() const noexcept = 0;
@@ -211,16 +235,81 @@ class Window {
     virtual void startDrag() = 0;
 
   protected:
-    // What `setFullscreen`, `enterFullscreen`, `setMouseMode`, `setKeepScreenOn` and `lockOrientation` do on the platform, which always receive a callback.
+    // What the window applies on the platform once it combined the values of the app and the requests, where the functions that answer always receive a callback.
     virtual void applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) = 0;
+    virtual void applyStatusBar(StatusBar value) = 0;
+    virtual void applyCursor(Cursor value) = 0;
+    virtual void applyFrameRate(int value) = 0;
 
   private:
+    enum class Resource : std::uint8_t {
+        Fullscreen,
+        MouseMode,
+        Cursor,
+        OrientationLock,
+        StatusBar,
+        KeepScreenOn,
+        FrameRate,
+    };
+
+    // The value that the app or a request asks of one resource, in the field of that resource.
+    struct Wanted {
+        bool fullscreen = false;
+        MouseMode mouseMode = MouseMode::Normal;
+        MouseModeOptions mouseOptions;
+        Cursor cursor = Cursor::Default;
+        Orientation orientation = Orientation::Any;
+        StatusBar statusBar = StatusBar::Hidden;
+        bool keepScreenOn = false;
+        int frameRate = 0;
+    };
+
+    // One request of an owner, which ends once with its owner or its connection.
+    class Request final : public core::Connection::Link {
+      public:
+        Request(Window& target, Resource kind, const Wanted& value) noexcept : window(target), resource(kind), wanted(value) {}
+
+        void disconnect() override;
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return !ended;
+        }
+        void setBlocked(bool) override {}
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return false;
+        }
+
+        Window& window;
+        Resource resource;
+        Wanted wanted;
+        core::Connection ending;
+        bool ended = false;
+    };
+
     [[nodiscard]] static std::function<void(SystemAnswer answer)> answerTo(std::function<void(SystemAnswer answer)> callback);
 
+    // The answer of a value of the app or a request that a newer request of another owner decides.
+    [[nodiscard]] static SystemAnswer heldBy(Resource resource);
+
+    // Returns the newest request of the resource that lasts, or null.
+    [[nodiscard]] const Request* findNewest(Resource resource) const noexcept;
+
+    // Adds a request and applies what the resource combines to, which answers the callback.
+    core::Connection add(Resource resource, const Wanted& value, const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback);
+
+    // Ends a request once and applies what the requests that remain and the app combine to.
+    void end(Request& request) noexcept;
+
+    // Applies what the app and the requests of the resource combine to, and answers the callback once the platform applied it.
+    void apply(Resource resource, std::function<void(SystemAnswer answer)> callback);
+    void applyMouse(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback);
+
+    Wanted app;
+    std::optional<Fullscreen> appFullscreenTarget;
+    std::vector<std::shared_ptr<Request>> requests;
     MouseMode mouseMode = MouseMode::Normal;
     bool mouseRaw = false;
     std::uint64_t mouseModeRequest = 0;

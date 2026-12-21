@@ -57,6 +57,31 @@ end)
 
 The lock `'any'` lets the window turn freely again, and resolves at once on iPhones, iPads and Android. A rejection logs its reason once and never stops the app.
 
+## Requests of other owners
+
+The orientation lock, like the status bar, fullscreen, the mouse, the cursor, the frame rate and keeping the screen on, is a resource of the device that the app shares with its plugins. The lock of `window.lockOrientationAsync` is the lock of the app, and a plugin or a part of the app that needs another lock for a while adds a request with an owner, which lasts until the owner ends. The newest request that lasts decides the lock, and the lock of the app comes back once no request lasts, while a lock of the app that a request holds rejects with the code `'denied'`. The [reference](../lua-api/window.md#requests-of-other-owners) lists the rule of every resource.
+
+```lua
+local window = require('haylen.window')
+
+-- The map holds the landscape orientation while it shows, and the app takes its own lock back once the map closes.
+local MapScreen = {}
+
+function MapScreen.open()
+    local screen = {}
+    window.addOrientationLock('landscape', {owner = screen})
+    return screen
+end
+
+MapScreen.open()
+```
+
+In C++, a plugin adds the request with the lifetime that it owns, and the connection ends it earlier.
+
+```cpp
+haylen::core::Connection lock = engine.getWindow().addOrientationLock(haylen::platform::Orientation::Landscape, getLifetime(), {});
+```
+
 ## Ports
 
 A platform whose system turns and resizes the window of an app whatever orientations the app takes provides `haylen.platform.TurnScreen` of the plugin contract through the plugin of its runtime, which tells whether the system leaves the shape of the window free and whether the window fills its screen, and shows and hides its turn screen. The engine treats a platform without it as one whose windows take the orientations of the app, as the [ports guide](ports.md) describes.
