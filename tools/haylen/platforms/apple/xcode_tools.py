@@ -3,8 +3,8 @@ from pathlib import Path
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.process import Process
 from haylen.model.tool_status import ToolStatus
-from haylen.platforms.apple.xcodegen import XcodeGen
 from haylen.toolchains.build_tools import BuildTools
+from haylen.toolchains.xcodegen import XcodeGen
 
 
 class XcodeTools:

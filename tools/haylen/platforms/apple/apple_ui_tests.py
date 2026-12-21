@@ -25,9 +25,9 @@ from haylen.platforms.apple.simulator_content_size import SimulatorContentSize
 from haylen.platforms.apple.simulator_menu import SimulatorMenu
 from haylen.platforms.apple.ui_test_results import UiTestResults
 from haylen.platforms.apple.unified_log import UnifiedLog
-from haylen.platforms.apple.xcodegen import XcodeGen
 from haylen.toolchains.apple_devices import AppleDevices
 from haylen.toolchains.apple_simulators import AppleSimulators
+from haylen.toolchains.xcodegen import XcodeGen
 
 
 class AppleUiTests:

@@ -34,7 +34,7 @@ from haylen.platforms.apple.privacy_manifest import PrivacyManifest
 from haylen.platforms.apple.property_lists import PropertyLists
 from haylen.platforms.apple.splash_catalog import SplashCatalog
 from haylen.platforms.apple.xcode_target import XcodeTarget
-from haylen.platforms.apple.xcodegen import XcodeGen
+from haylen.toolchains.xcodegen import XcodeGen
 
 
 class AppleProject:

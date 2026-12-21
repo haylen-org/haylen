@@ -199,7 +199,7 @@ runs:
         bash "$caches" restore "tools/sccache-$system-${{ inputs.sccache-version }}" "$(downloads "${{ contains(inputs.save-tools, 'sccache') }}")" ".tools/sccache-*"
         bash "$caches" restore "tools/shader-compiler-$system-${{ hashFiles('engine/cmake/haylen-shader-compiler.json', 'engine/cmake/haylen-shader-compiler.cmake') }}" "$(downloads "${{ contains(inputs.save-tools, 'shader-compiler') }}")" ".tools/haylen-shaderc-*"
         if [ "${{ inputs.xcodegen }}" = "true" ]; then
-          bash "$caches" restore "tools/xcodegen-$system-${{ hashFiles('tools/haylen/platforms/apple/xcodegen.py') }}" "$(downloads "${{ contains(inputs.save-tools, 'xcodegen') }}")" ".tools/xcodegen-*"
+          bash "$caches" restore "tools/xcodegen-$system-${{ hashFiles('tools/haylen/toolchains/xcodegen.py') }}" "$(downloads "${{ contains(inputs.save-tools, 'xcodegen') }}")" ".tools/xcodegen-*"
         fi
         if [ "${{ inputs.emscripten }}" = "true" ]; then
           bash "$caches" restore "tools/emscripten-$system-${{ steps.machine.outputs.emscripten }}" "$(builds "${{ contains(inputs.save-tools, 'emscripten') }}")" .tools/emsdk .cache/emscripten/ports

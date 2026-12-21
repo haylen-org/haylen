@@ -21,12 +21,12 @@ from haylen.platforms.apple.apple_platform import ApplePlatform
 from haylen.platforms.apple.apple_port import ApplePort
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
-from haylen.platforms.apple.xcodegen import XcodeGen
 from haylen.resolution.plugin_lock import PluginLock
 from haylen.resolution.plugin_resolver import PluginResolver
 from haylen.resolution.plugin_source import PluginSource
 from haylen.resolution.project_resolver import ProjectResolver
 from haylen.sdk.sdk_selector import SdkSelector
+from haylen.toolchains.xcodegen import XcodeGen
 from tests.support.recorded_commands import RecordedCommands
 from tests.support.tooling_fixture import ToolingFixture
 

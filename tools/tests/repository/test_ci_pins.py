@@ -4,10 +4,10 @@ from collections import Counter
 from pathlib import Path
 
 from haylen.core.repository import Repository
-from haylen.platforms.apple.xcodegen import XcodeGen
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.emscripten import Emscripten
 from haylen.toolchains.gradle import Gradle
+from haylen.toolchains.xcodegen import XcodeGen
 
 
 class CiPinsTest:
