@@ -13,6 +13,7 @@
 #include "2d/graphics/GpuInstance.hpp"
 #include "debug/DebugWindow.hpp"
 #include "gpu/NullDevice.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/graphics/StaticSpriteBatch.hpp"
@@ -36,7 +37,6 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/UiPlugin.hpp"
 #include "support/AllocationTracker.hpp"
@@ -234,7 +234,7 @@ TEST(StatsTest, ReportsTheGpuMemoryOfBatches) {
     const std::int64_t before = plugin.captureStats(fixture.engine()).memory.batches;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4));
     std::vector<haylen::graphics2d::SpriteInstance> sprites(1000);
-    haylen::graphics2d::StaticSpriteBatch batch = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().createStaticBatch(texture, sprites);
+    haylen::graphics2d::StaticSpriteBatch batch = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().createStaticBatch(texture, sprites);
     fixture.runLua("local g = require('haylen.graphics2d') require('haylen.scene').push({render = function() g.beginScreen() g.drawRect({0, 0, 10, 10}, '#FFFFFFFF') end})");
     fixture.frames(2);
 
@@ -404,7 +404,7 @@ TEST(StatsTest, ReturnsTheCountersOfTheComposerAndOfEveryRendererByName) {
     fixture.frames(2);
 
     const haylen::graphics::FrameComposer::Stats& composed = fixture.engine().getFrameComposer().getStats();
-    const haylen::graphics2d::Renderer2D::Stats& drawn = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
+    const haylen::graphics2d::Renderer2D::Stats& drawn = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats();
     ASSERT_GT(drawn.drawCalls, 0U);
     EXPECT_EQ(fixture.lua("return debugging.stats().rendering.drawCalls"), std::to_string(composed.drawCalls + drawn.drawCalls));
     EXPECT_EQ(fixture.lua("return debugging.stats().rendering.passes"), std::to_string(composed.passes + drawn.passes));
@@ -495,21 +495,21 @@ TEST(StatsTest, DrawsALineForEveryItemItShows) {
     haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     haylen::debug::StatsDisplay& display = plugin.getStatsDisplay();
     fixture.frames(2);
-    const std::size_t quiet = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances;
+    const std::size_t quiet = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances;
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Compact);
     fixture.frames(2);
-    const std::size_t standard = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances;
+    const std::size_t standard = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances;
 
     for (const auto& [name, item] : haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::kNames) {
         display.setShowing(item, true);
     }
 
     fixture.frames(2);
-    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, standard);
+    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances, standard);
 
     display.setItems({});
     fixture.frames(2);
-    EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, quiet);
+    EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances, quiet);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     fixture.runLua("debugging = require('haylen.debug')");
@@ -522,11 +522,11 @@ TEST(StatsTest, DrawsTheCompactDisplayAndTheOverlay) {
     test::LuaFixture fixture;
     haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     fixture.frames(2);
-    const std::size_t quiet = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances;
+    const std::size_t quiet = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances;
 
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Compact);
     fixture.frames(2);
-    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, quiet);
+    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances, quiet);
 
     // clang-format off
     fixture.runLua(R"(
@@ -542,16 +542,16 @@ TEST(StatsTest, DrawsTheCompactDisplayAndTheOverlay) {
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(3);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
 
     // The compact display draws above the error screen too.
     fixture.engine().reportError("broken on purpose");
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Off);
     fixture.frames(2);
-    const std::size_t failed = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances;
+    const std::size_t failed = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances;
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Compact);
     fixture.frames(2);
-    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, failed);
+    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances, failed);
 }
 
 // The compact display keeps its lines while the numbers stay, and the monitors and drawings walk copies they keep, so those frames allocate no more than frames without them.

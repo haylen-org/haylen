@@ -13,6 +13,7 @@
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/Fluid.hpp"
 #include "haylen/2d/physics/Ragdoll.hpp"
@@ -29,6 +30,7 @@
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
@@ -37,8 +39,6 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
-#include "haylen/graphics/FrameComposer.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -500,7 +500,7 @@ class PhysicsBenchmark final {
         physics2d::World world;
         addPit(world, 2400.0F, 3000.0F);
         (void)addBoxes(world, 2000, 2300.0F, 24.0F);
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         const graphics2d::Camera camera;
         constexpr int kRuns = 60;
         double total = 0.0;

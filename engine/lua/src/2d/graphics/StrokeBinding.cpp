@@ -6,6 +6,7 @@
 #include <string>
 
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
@@ -14,7 +15,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "math/Spline2DBinding.hpp"
 
 namespace haylen::lua::graphics2d {
@@ -84,7 +84,7 @@ int StrokeBinding::drawStroke(lua_State* L) {
     stroke.widths = widths;
     stroke.colors = colors;
     stroke.dashes = dashes;
-    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     if (spline != nullptr) {
         if (count) {
             return luaL_error(L, "A stroke along a spline draws the whole curve, without \"count\".");

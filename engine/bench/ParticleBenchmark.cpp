@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -18,14 +19,13 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
+#include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
-#include "haylen/lua/ScriptPlugin.hpp"
-#include "haylen/graphics/FrameComposer.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -181,7 +181,7 @@ class ParticleBenchmark final {
             }
         }
 
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         const graphics2d::Camera camera;
         double total = 0.0;
         gpu.resetFrames();
@@ -206,7 +206,7 @@ class ParticleBenchmark final {
 
     // Times the draw calls of the emitters alone, which build the instances of every particle, inside real frames.
     static void measureDraw(core::Engine& engine, BenchmarkGpu& gpu, const graphics::Texture& texture) {
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         const graphics2d::Camera camera;
         for (const auto& [count, size] : {std::pair<std::size_t, std::size_t>{1, 100000}, std::pair<std::size_t, std::size_t>{1000, 100}}) {
             std::vector<particles2d::Emitter> emitters;

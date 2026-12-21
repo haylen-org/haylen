@@ -20,6 +20,7 @@
 #include "2d/graphics/RendererState.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Parallax.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -37,7 +38,6 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Spline2D.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Gradient.hpp"
@@ -58,7 +58,7 @@ TEST(Renderer2DTest, BatchesSpritesByTextureAndLayer) {
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
 
         for (int index = 0; index < 10; ++index) {
@@ -84,11 +84,11 @@ TEST(Renderer2DTest, SortsByDepthInsideLayers) {
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Camera camera;
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera, {.sort = Renderer2D::SortMode::Depth});
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().draw({.texture = texture, .order = {.depth = 30.0F}});
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().draw({.texture = other, .order = {.depth = 20.0F}});
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().draw({.texture = texture, .order = {.depth = 10.0F}});
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().draw({.texture = other, .order = {.depth = -5.0F}});
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera, {.sort = Renderer2D::SortMode::Depth});
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().draw({.texture = texture, .order = {.depth = 30.0F}});
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().draw({.texture = other, .order = {.depth = 20.0F}});
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().draw({.texture = texture, .order = {.depth = 10.0F}});
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().draw({.texture = other, .order = {.depth = -5.0F}});
     });
     // clang-format on
 
@@ -107,7 +107,7 @@ TEST(Renderer2DTest, DrawsPrimitivesMeshesTextAndNineSlices) {
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& current) {
-        Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawRect({0.0F, 0.0F, 10.0F, 10.0F}, math::Color::white());
         renderer.drawRectOutline({0.0F, 0.0F, 10.0F, 10.0F}, 1.0F, math::Color::white());
@@ -148,7 +148,7 @@ TEST(Renderer2DTest, DrawsTheScreenCanvasOfTheEngine) {
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& current) {
         graphics::ScreenCanvas& canvas = current.getScreenCanvas();
         canvas.begin({.order = 7});
-        order = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getCanvasOptions().order;
+        order = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getCanvasOptions().order;
         canvas.drawPanel({.bounds = {0.0F, 0.0F, 40.0F, 20.0F}, .radius = 4.0F, .color = math::Color::white(), .borderWidth = 1.0F, .borderColor = math::Color::black()});
         canvas.pushClip(canvas.getBounds());
         canvas.drawImage(texture, {10.0F, 10.0F, 8.0F, 8.0F}, graphics::BlendMode::Type::Premultiplied, math::Color::white());
@@ -169,7 +169,7 @@ TEST(Renderer2DTest, BlendsEveryColorOfALitPassAlike) {
     using Mode = graphics::BlendMode::Type;
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(Camera{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
         int layer = 0;
         for (const Mode mode : {Mode::Alpha, Mode::Additive, Mode::Multiply, Mode::Screen, Mode::Premultiplied, Mode::Opaque}) {
@@ -193,7 +193,7 @@ TEST(Renderer2DTest, DrawsTheSceneAloneWhileEveryDrawTakesTheLightsAlike) {
     // clang-format off
     const auto render = [&](const DrawOrder& order, const lighting2d::Light& light) {
         (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-            Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(Camera{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
             renderer.draw({.texture = texture, .order = order});
             renderer.drawLight(light);
@@ -232,14 +232,14 @@ TEST(Renderer2DTest, RendersLitWorldsTargetsAndStaticBatches) {
         sprites[index] = {.position = {static_cast<float>(index % 100), static_cast<float>(index / 100)}, .size = {4.0F, 4.0F}};
     }
 
-    const StaticSpriteBatch batch = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().createStaticBatch(texture, std::span(sprites).first(100));
+    const StaticSpriteBatch batch = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().createStaticBatch(texture, std::span(sprites).first(100));
     EXPECT_EQ(batch.size(), 100U);
     EXPECT_GT(batch.getBounds().width, 0.0F);
     EXPECT_EQ(batch.getTexture(), texture);
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& current) {
-        Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         Camera camera;
         renderer.beginTarget(target, camera, {.clear = math::Color::transparent()});
         renderer.drawBatch(texture, sprites);
@@ -267,7 +267,7 @@ TEST(Renderer2DTest, RendersLitWorldsTargetsAndStaticBatches) {
 
 TEST(Renderer2DTest, RejectsInvalidUse) {
     test::EngineFixture fixture;
-    Renderer2D& renderer = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(2, 2, math::Color::white()));
 
     EXPECT_THROW(renderer.draw({.texture = texture}), std::logic_error);
@@ -306,7 +306,7 @@ TEST(Renderer2DTest, MergesDrawsThatShadeAndClipAlike) {
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(Camera{}, {.ambientLight = math::Color::white()});
 
         for (int index = 0; index < 8; ++index) {
@@ -335,7 +335,7 @@ TEST(Renderer2DTest, SkipsTheDrawsOfClipsThatCoverNoPixel) {
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.pushClip({-1000.0F, -1000.0F, 10.0F, 10.0F});
         renderer.draw({.texture = texture});
@@ -361,7 +361,7 @@ TEST(Renderer2DTest, DrawsCanvasesIntoTheFirstColorOfAnyRenderTarget) {
     const gpu::NullDevice& gpu = fixture.device().getGpu();
     // clang-format off
     (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginTarget(target, Camera{}, {.clear = math::Color::black()});
         renderer.draw({.texture = texture});
         renderer.drawGlass({.bounds = {4.0F, 4.0F, 24.0F, 24.0F}}, {.blur = 4.0F});
@@ -389,7 +389,7 @@ TEST(Renderer2DTest, RefusesWhatARenderTargetCannotHoldForACanvas) {
     capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).blend = false;
     test::EngineFixture fixture({}, nullptr, {.gpuDevice = [capabilities] { return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities, gpu::Device::Api::Metal); }});
     graphics::Device& device = fixture.engine().getGraphics();
-    Renderer2D& renderer = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     const graphics::RenderTarget memoryless = device.createRenderTarget(16, 16, {}, {.samples = 4, .memoryless = true});
     const graphics::RenderTarget depth = device.createRenderTarget(16, 16, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .depthTexture = true});
     const graphics::RenderTarget unblended = device.createRenderTarget(16, 16, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
@@ -414,7 +414,7 @@ TEST(Renderer2DTest, RefusesWhatARenderTargetCannotHoldForACanvas) {
 // A canvas that draws straight into an image cannot sample it, and a lit canvas can, since it draws into images of its own first.
 TEST(Renderer2DTest, RejectsDrawsThatSampleTheirOwnTarget) {
     test::EngineFixture fixture;
-    Renderer2D& renderer = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
     const graphics::Texture& image = target.getTexture();
     const graphics::Texture white = fixture.engine().getGraphics().getWhiteTexture();
@@ -444,8 +444,8 @@ TEST(Renderer2DTest, EndsTheFrameWhenAMaterialFailsInsideAPass) {
 
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().draw({.texture = white, .size = {4.0F, 4.0F}, .order = {.material = material}});
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginScreen();
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().draw({.texture = white, .size = {4.0F, 4.0F}, .order = {.material = material}});
     });
     // clang-format on
     ASSERT_NE(fixture.engine().getError(), nullptr);
@@ -465,7 +465,7 @@ TEST(Renderer2DTest, SortsByTheYDrawsStandOn) {
     // clang-format off
     const auto sorted = [&](Renderer2D::SortMode mode) {
         return test::FrameRenderer::renderOnce(fixture, [&, mode](core::Engine& engine) {
-            Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(Camera{}, {.sort = mode});
             renderer.draw({.texture = first, .position = {0.0F, 10.0F}});
             renderer.draw({.texture = second, .position = {0.0F, 50.0F}});
@@ -482,7 +482,7 @@ TEST(Renderer2DTest, SortsByTheYDrawsStandOn) {
 
     // clang-format off
     const Renderer2D::Stats shapes = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(Camera{}, {.sort = Renderer2D::SortMode::Y});
         renderer.drawRect({0.0F, 0.0F, 10.0F, 50.0F}, math::Color::white());
         renderer.draw({.texture = second, .position = {0.0F, 20.0F}});
@@ -504,7 +504,7 @@ TEST(Renderer2DTest, OrdersDrawsThatSortTheSameByTheirSortIds) {
     // clang-format off
     const auto drawCalls = [&](bool reversed, bool ids) {
         return test::FrameRenderer::renderOnce(fixture, [&, reversed, ids](core::Engine& engine) {
-            Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(Camera{}, {.sort = Renderer2D::SortMode::Y});
 
             for (int step = 0; step < 4; ++step) {
@@ -529,7 +529,7 @@ TEST(Renderer2DTest, OffsetsLayersInScopesAndMasksVisibility) {
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen({.visibilityMask = 0b011U});
         renderer.draw({.texture = first});
         renderer.pushLayerOffset(5);
@@ -549,7 +549,7 @@ TEST(Renderer2DTest, OffsetsLayersInScopesAndMasksVisibility) {
     EXPECT_EQ(stats.sprites, 4U);
     EXPECT_EQ(stats.drawCalls, 2U);
 
-    Renderer2D& renderer = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     EXPECT_THROW(renderer.pushLayerOffset(1), std::logic_error);
     renderer.beginScreen();
     EXPECT_THROW(renderer.popLayerOffset(), std::logic_error);
@@ -570,7 +570,7 @@ TEST(Renderer2DTest, CapturesCanvasesIntoTargets) {
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& current) {
-        Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         current.getFrameComposer().beginCapture(first, math::Color::black());
         EXPECT_TRUE(current.getFrameComposer().isCapturing());
         renderer.beginWorld(Camera{}, {.ambientLight = math::Color::black()});
@@ -605,7 +605,7 @@ TEST(Renderer2DTest, CapturesCanvasesIntoTargets) {
     EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 5U);
     EXPECT_EQ(stats.drawCalls, 9U);
 
-    Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     engine.getService<core::SceneManager>().clear();
     EXPECT_THROW(engine.getFrameComposer().beginCapture({}), std::invalid_argument);
     EXPECT_THROW(engine.getFrameComposer().endCapture(), std::logic_error);
@@ -635,7 +635,7 @@ TEST(Renderer2DTest, DrawsCameraViewports) {
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(left, {.ambientLight = math::Color::black()});
         EXPECT_EQ(renderer.getCanvasBounds(), (math::Rect{-480.0F, -540.0F, 960.0F, 1080.0F}));
         renderer.draw({.texture = texture});
@@ -653,9 +653,9 @@ TEST(Renderer2DTest, DrawsCameraViewports) {
     EXPECT_EQ(stats.passes, 4U);
     Camera empty;
     empty.viewport = math::Rect{0.0F, 0.0F, 0.0F, 10.0F};
-    fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
-    EXPECT_THROW(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(empty), std::invalid_argument);
-    EXPECT_THROW(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginTarget(target, empty), std::invalid_argument);
+    fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginScreen();
+    EXPECT_THROW(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(empty), std::invalid_argument);
+    EXPECT_THROW(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginTarget(target, empty), std::invalid_argument);
     fixture.frames(1);
 }
 
@@ -673,12 +673,12 @@ TEST(SpriteBatchTest, AddsUpdatesRemovesDrawsAndBakes) {
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
-        batch.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginScreen();
+        batch.draw(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
     });
     // clang-format on
     EXPECT_EQ(stats.sprites, 2U);
-    EXPECT_EQ(batch.bake(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer()).size(), 2U);
+    EXPECT_EQ(batch.bake(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer()).size(), 2U);
 
     batch.remove(0);
     EXPECT_EQ(batch.size(), 1U);
@@ -700,7 +700,7 @@ TEST(Renderer2DTest, SendsTheShadowAtlasWithTheTexturesThatChanged) {
     // clang-format off
     (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         device.updateTexture(glyphs, std::vector<std::uint8_t>(16, 7));
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(Camera{}, {.ambientLight = math::Color{0.1F, 0.1F, 0.1F, 1.0F}});
         renderer.draw({.texture = glyphs});
         renderer.drawLight({.position = {0.0F, 0.0F}, .radius = 80.0F, .shadows = true});
@@ -723,7 +723,7 @@ TEST(Renderer2DTest, LightsShadowsAndShadesLitCanvases) {
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(Camera{}, {.sort = Renderer2D::SortMode::Y, .ambientLight = math::Color{0.1F, 0.1F, 0.1F, 1.0F}});
         renderer.draw({.texture = texture, .order = {.normalMap = normals, .specular = 0.5F, .shininess = 64.0F}});
         renderer.draw({.texture = texture, .order = {.layer = 300, .emission = 2.0F, .lightMask = 2}});
@@ -755,7 +755,7 @@ TEST(Renderer2DTest, LightsShadowsAndShadesLitCanvases) {
     EXPECT_EQ(stats.shadows, 3U);
     EXPECT_EQ(stats.canvases, 3U);
     EXPECT_EQ(stats.passes, 2U + 3U + 2U);
-    EXPECT_TRUE(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().isHdrLighting());
+    EXPECT_TRUE(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().isHdrLighting());
 }
 
 // Neighbouring lights of one blend mode and shape draw as the instances of one call, so a canvas of hundreds of lights costs a few calls, and lights of other kinds keep their order.
@@ -766,7 +766,7 @@ TEST(Renderer2DTest, DrawsNeighbouringLightsAlikeInOneCall) {
     // clang-format off
     const auto drawCalls = [&](const std::vector<Light>& lights) {
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-            Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(Camera{}, {.ambientLight = math::Color::black()});
             renderer.draw({.texture = texture});
 
@@ -792,7 +792,7 @@ TEST(Renderer2DTest, DrawsNeighbouringLightsAlikeInOneCall) {
 
 TEST(Renderer2DTest, RejectsLightingMisuse) {
     test::EngineFixture fixture;
-    Renderer2D& renderer = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(2, 2, math::Color::white()));
     const lighting2d::Occluder wall{.points = {{0.0F, 0.0F}, {5.0F, 0.0F}}, .closed = false};
 
@@ -817,7 +817,7 @@ TEST(Renderer2DTest, DrawsMetaballsFromManyPoints) {
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(Camera{});
         renderer.drawMetaballs(points, 6.0F, {.color = math::Color{0.2F, 0.5F, 1.0F, 1.0F}, .outlineColor = math::Color::white(), .outlineWidth = 0.1F});
         renderer.drawMetaballs(std::span<const math::Vec2>{}, 6.0F);
@@ -834,7 +834,7 @@ TEST(Renderer2DTest, DrawsMetaballsFromManyPoints) {
     EXPECT_EQ(stats.passes, 2U + 2U);
     EXPECT_EQ(stats.drawCalls, 2U + 2U + 1U);
 
-    Renderer2D& renderer = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     renderer.beginScreen();
     EXPECT_THROW(renderer.drawMetaballs(points, 0.0F), std::invalid_argument);
     EXPECT_THROW(renderer.drawMetaballs(points, 4.0F, {.threshold = 1.0F}), std::invalid_argument);
@@ -858,7 +858,7 @@ TEST(RendererTest, GrowsTheBuffersOfAFrameOnceForADrawThatKeepsGrowing) {
     std::size_t quads = 20;
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&vertices, &indices, &quads](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawMesh({}, std::span(vertices).first(quads * 4), std::span(indices).first(quads * 6), {}, false);
     }));
@@ -885,11 +885,11 @@ TEST(RendererTest, GrowsTheBuffersOfAFrameOnceForADrawThatKeepsGrowing) {
 // An overlay whose function holds more than a function keeps in place runs in every canvas without copying the function, so it allocates nothing once the frames repeat.
 TEST(Renderer2DTest, RunsCanvasOverlaysWithoutAllocating) {
     test::EngineFixture fixture;
-    Renderer2D& renderer = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     // clang-format off
     const auto measure = [&fixture] {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([](core::Engine& engine) {
-            engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+            engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginScreen();
         }));
         fixture.frames(5);
         const test::AllocationTracker tracker;
@@ -925,7 +925,7 @@ TEST(Renderer2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
         batch.add({.position = {static_cast<float>(index), 10.0F}, .size = {4.0F, 4.0F}});
     }
 
-    const StaticSpriteBatch baked = batch.bake(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+    const StaticSpriteBatch baked = batch.bake(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
     const std::vector<math::Vec2> line{{0.0F, 0.0F}, {40.0F, 10.0F}, {80.0F, 0.0F}};
     const math::Color dotColor = math::Color::white();
     const math::Spline2D curve({{0.0F, 0.0F}, {40.0F, 60.0F}, {80.0F, -20.0F}, {120.0F, 30.0F}}, math::Spline2D::Kind::Bezier);
@@ -952,7 +952,7 @@ TEST(Renderer2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
     };
     const std::size_t empty = measure([](core::Engine&) {});
     const std::size_t drawn = measure([&](core::Engine& current) {
-        Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         current.getFrameComposer().beginCapture(capture);
         renderer.beginScreen();
         renderer.drawRect({0.0F, 0.0F, 10.0F, 10.0F}, math::Color::white());
@@ -1016,7 +1016,7 @@ TEST(Renderer2DTest, ClipsToThePixelsWhoseCentersLieInside) {
 // Every program of the renderer keeps a pipeline of its own for each blend, so the programs past the sixteenth never take the pipeline of an earlier program with another blend.
 TEST(Renderer2DTest, KeepsAPipelineForEveryProgramAndBlend) {
     test::EngineFixture fixture;
-    RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+    RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
     state.loadPrograms();
     const auto alpha = static_cast<std::uint8_t>(graphics::BlendMode::Type::Alpha);
     const auto additive = static_cast<std::uint8_t>(graphics::BlendMode::Type::Additive);
@@ -1030,7 +1030,7 @@ TEST(Renderer2DTest, KeepsAPipelineForEveryProgramAndBlend) {
 // A fade starts each edge at its strength below full coverage and reaches full coverage at its length inside the rectangle, and a draw takes only the edges that reach into its clip, so a draw away from every edge fades nothing.
 TEST(Renderer2DTest, FadesDrawsAlongTheEdgesThatReachIntoTheirClip) {
     test::EngineFixture fixture;
-    RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+    RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
     state.pushFade({0.0F, 0.0F, 100.0F, 200.0F}, {.length = 20.0F, .top = 1.0F, .bottom = 0.5F});
     ASSERT_EQ(state.getFade(0), 1U);
     ASSERT_EQ(state.fades[0].second, 2U);
@@ -1059,7 +1059,7 @@ TEST(Renderer2DTest, FadesDrawsAlongTheEdgesThatReachIntoTheirClip) {
 // Nested fades multiply, so a draw inside a horizontal list on a vertical page takes the edges of both, and goes back to the edges of the page once the list ends. A draw takes at most the edges the GPU holds.
 TEST(Renderer2DTest, CombinesTheEdgesOfNestedFades) {
     test::EngineFixture fixture;
-    RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+    RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
     const Renderer2D::Fade page{.length = 20.0F, .top = 1.0F, .bottom = 1.0F};
     state.pushFade({0.0F, 0.0F, 100.0F, 400.0F}, page);
     const std::uint32_t outer = state.getFade(0);
@@ -1088,7 +1088,7 @@ TEST(Renderer2DTest, CombinesTheEdgesOfNestedFades) {
 // Canvases that split a destination of an odd size, such as two halves of a split screen, cover whole pixels and share their edge, with no column left to the clear color.
 TEST(Renderer2DTest, SplitsADestinationIntoWholePixels) {
     test::EngineFixture fixture;
-    RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+    RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
     state.pixelRect = {0.0F, 0.0F, 1365.0F, 767.0F};
     const math::Rect left = state.getPassRect({.kind = Canvas::Kind::World, .frame = {0.0F, 0.0F, 0.5F, 0.5F}});
     const math::Rect right = state.getPassRect({.kind = Canvas::Kind::World, .frame = {0.5F, 0.5F, 0.5F, 0.5F}});
@@ -1103,7 +1103,7 @@ TEST(Renderer2DTest, DrawsTextThatChangesEveryFrameWithoutAllocating) {
     int frame = 0;
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&label, &frame](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
         renderer.beginScreen();
         for (int index = 0; index < 20; ++index) {

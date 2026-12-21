@@ -6,23 +6,24 @@
 #include <cstdint>
 #include <format>
 #include <memory>
-#include <span>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Application.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Variant.hpp"
@@ -31,7 +32,6 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureResource.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::bench {
 
@@ -118,7 +118,7 @@ class SpriteBenchmark final : public core::Application {
         }
 
         void render(core::Engine& engine) override {
-            graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(camera);
 
             if (kPhases[phaseIndex].baked) {
@@ -169,7 +169,7 @@ class SpriteBenchmark final : public core::Application {
                 sprites[index] = {.position = origins[index], .size = {3.0F, 3.0F}, .color = {0.4F + hue * 0.6F, 0.8F - hue * 0.5F, 1.0F - hue * 0.3F, 1.0F}};
             }
 
-            baked = current.baked ? engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().createStaticBatch(texture, sprites) : graphics2d::StaticSpriteBatch{};
+            baked = current.baked ? engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().createStaticBatch(texture, sprites) : graphics2d::StaticSpriteBatch{};
         }
 
         void loadTextures(core::Engine& engine, int count) {

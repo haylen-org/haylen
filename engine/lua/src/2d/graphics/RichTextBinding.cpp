@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
@@ -26,7 +27,6 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/TextPlugin.hpp"
 #include "text/FontBinding.hpp"
@@ -148,7 +148,7 @@ haylen::text::RichText& RichTextBinding::getDrawnText(lua_State* L, int options)
 // Draws markup with `drawRichText(markup, x, y, options)`, where the options also take the tint and the draw order, and effects follow the time the app has run.
 int RichTextBinding::drawRichText(lua_State* L) {
     haylen::text::RichText& richText = getDrawnText(L, 4);
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawRichText(richText, {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::TypeConverter2D::readDrawOrder(L, 4, {kOptionFields, kTintFields}), {1.0F, 1.0F}, readTint(L, 4));
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().drawRichText(richText, {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::TypeConverter2D::readDrawOrder(L, 4, {kOptionFields, kTintFields}), {1.0F, 1.0F}, readTint(L, 4));
     return 0;
 }
 
@@ -360,7 +360,7 @@ int RichTextBinding::draw(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawRichText(lua::Userdata::check<haylen::text::RichText>(L, 1), {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, order, scale, tint);
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().drawRichText(lua::Userdata::check<haylen::text::RichText>(L, 1), {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, order, scale, tint);
     return 0;
 }
 

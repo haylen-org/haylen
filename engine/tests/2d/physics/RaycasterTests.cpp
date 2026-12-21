@@ -8,13 +8,13 @@
 #include <vector>
 
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/RayBatch.hpp"
 #include "haylen/2d/physics/RayDebugDraw.hpp"
 #include "haylen/2d/physics/Raycaster.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/core/SceneManager.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/Physics2DHelper.hpp"
@@ -201,7 +201,7 @@ TEST_F(RaycasterTest, DrawsRaysHitsAndNormalsForDebugging) {
     std::optional<RayDebugDraw::Hit> mark;
     // clang-format off
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&rays, &mark](haylen::core::Engine& engine) {
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(haylen::graphics2d::Camera{});
         graphics2d::DebugDraw2D drawing(renderer, {.layer = 10});
         rays.draw(drawing.getClient());
@@ -211,14 +211,14 @@ TEST_F(RaycasterTest, DrawsRaysHitsAndNormalsForDebugging) {
 
     // The collected rays draw once, and a hit adds its dot and normal to a plain ray.
     fixture.frames(1);
-    const auto withCollected = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances;
+    const auto withCollected = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances;
     EXPECT_EQ(rays.size(), 0U);
     fixture.frames(1);
-    const auto missOnly = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances;
+    const auto missOnly = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances;
     mark = RayDebugDraw::Hit{.point = {60.0F, 20.0F}, .normal = {-1.0F, 0.0F}};
     fixture.frames(1);
     EXPECT_GT(withCollected, missOnly);
-    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, missOnly);
+    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances, missOnly);
 }
 
 } // namespace haylen::physics2d

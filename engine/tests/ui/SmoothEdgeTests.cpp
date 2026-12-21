@@ -9,11 +9,11 @@
 
 #include <imgui.h>
 
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/Key.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -161,7 +161,7 @@ TEST_F(SmoothEdgeTest, DrawsTheCurvesOfControlsAsShapes) {
     ]})");
     // clang-format on
     frames(2);
-    EXPECT_EQ(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
+    EXPECT_EQ(getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
     EXPECT_GE(inspect(getUi()).shapes.size(), 25U);
 }
 

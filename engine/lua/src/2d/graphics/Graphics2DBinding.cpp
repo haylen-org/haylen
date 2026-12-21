@@ -32,6 +32,7 @@
 #include "2d/lighting/LightBinding.hpp"
 #include "2d/lighting/OccluderBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/ImageBlend.hpp"
 #include "haylen/2d/graphics/Parallax.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
@@ -46,7 +47,6 @@
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -57,7 +57,7 @@
 namespace haylen::lua::graphics2d {
 
 haylen::graphics2d::Renderer2D& Graphics2DBinding::getRenderer(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    return lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
 }
 
 haylen::text::Font& Graphics2DBinding::fontArgument(lua_State* L, int index) {

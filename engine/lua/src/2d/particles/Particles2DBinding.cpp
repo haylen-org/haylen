@@ -10,6 +10,7 @@
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ShapeBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
@@ -26,7 +27,6 @@
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Particles2DPlugin.hpp"
 
 namespace haylen::lua {
@@ -783,7 +783,7 @@ int Particles2DBinding::emitterCycleTime(lua_State* L) {
 }
 
 int Particles2DBinding::emitterDraw(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+    lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
     return 0;
 }
 
@@ -914,7 +914,7 @@ int Particles2DBinding::systemUpdate(lua_State* L) {
 }
 
 int Particles2DBinding::systemDraw(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::System>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+    lua::Userdata::check<haylen::particles2d::System>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
     return 0;
 }
 
@@ -976,7 +976,7 @@ int Particles2DBinding::trailUpdate(lua_State* L) {
 }
 
 int Particles2DBinding::trailDraw(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::Trail>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+    lua::Userdata::check<haylen::particles2d::Trail>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
     return 0;
 }
 

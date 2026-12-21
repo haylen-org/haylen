@@ -27,6 +27,7 @@
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/PostProcess.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -51,7 +52,6 @@
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Transform2D.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Layout.hpp"
@@ -122,7 +122,7 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Device::Api> {
     void readScene(std::string_view name, Draw draw, std::optional<graphics::Image>& image) {
         // clang-format off
         fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, draw = std::move(draw)](core::Engine& engine) {
-            draw(engine, engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), target);
+            draw(engine, engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), target);
         }));
         // clang-format on
         fixture->frames(2);
@@ -577,7 +577,7 @@ TEST_P(GpuRenderer2DTest, DrawsGlassOverWhatLiesBehindIt) {
 TEST_P(GpuRenderer2DTest, DrawsGlassFramesWithoutAllocating) {
     // clang-format off
     fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginTarget(target, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
         renderer.drawCircle({40.0F, 40.0F}, 18.0F, math::Color::fromHex(0x2A9D8FFFU));
         renderer.drawCircle({96.0F, 92.0F}, 22.0F, math::Color::fromHex(0xE9C46AFFU));

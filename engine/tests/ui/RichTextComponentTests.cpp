@@ -6,13 +6,13 @@
 #include <string>
 #include <vector>
 
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "support/TestFiles.hpp"
 #include "support/UiFixture.hpp"
@@ -29,7 +29,7 @@ class RichTextComponentTest : public ::testing::Test, public test::UiFixture {
     }
 
     [[nodiscard]] std::size_t drawnSprites() {
-        return getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
+        return getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites;
     }
 };
 

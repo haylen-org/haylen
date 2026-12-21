@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -18,7 +19,6 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -81,7 +81,7 @@ TEST_F(ComponentTest, DrawsEveryKind) {
     // clang-format on
     frames(3);
     EXPECT_EQ(getEngine().getError(), nullptr) << getEngine().getError()->what();
-    EXPECT_GT(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, 0U);
+    EXPECT_GT(getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances, 0U);
 }
 
 TEST_F(ComponentTest, WrapsTextTheSameWayAtItsMeasuredWidth) {

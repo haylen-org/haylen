@@ -7,12 +7,12 @@
 #include <string>
 
 #include "debug/SelectionOverlay.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "support/LuaUiFixture.hpp"
 
@@ -162,7 +162,7 @@ TEST_F(PickingTest, LeavesThePressToTheAppWhileThePickIsOff) {
     getFixture().runLua("debug.setPicking(false)");
     tap(screenOf({40.0F, 20.0F}));
     EXPECT_EQ(getFixture().lua("return tostring(debug.picking()) .. ' ' .. tostring(debug.selected())"), "false nil");
-    EXPECT_FALSE(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().isPicking());
+    EXPECT_FALSE(getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().isPicking());
 }
 
 // Outside development nothing of the pick runs, and turning it on fails.
@@ -170,7 +170,7 @@ TEST(PickingOutsideDevelopmentTest, RefusesThePick) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Picking", "identifier": "com.haylen.app.picking", "debug": {"console": true}})"}});
     EXPECT_NE(fixture.lua("require('haylen.debug').setPicking(true)").find("The pick on the screen works only in development runs, such as the runs of \"haylen app run\"."), std::string::npos);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen.debug').picking())"), "false");
-    EXPECT_FALSE(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().isPicking());
+    EXPECT_FALSE(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().isPicking());
 }
 
 } // namespace haylen::lua::debug

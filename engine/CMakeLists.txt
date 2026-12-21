@@ -103,6 +103,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/FrameSubmitter.cpp
   src/2d/graphics/GpuInstance.cpp
   src/2d/graphics/GradientRamps.cpp
+  src/2d/graphics/Graphics2DPlugin.cpp
   src/2d/graphics/LightInstance.cpp
   src/2d/graphics/Material.cpp
   src/2d/graphics/MaterialResource.cpp
@@ -856,7 +857,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Animation3DPlugin.cpp
   src/plugins/BuiltInPlugins.cpp
   src/plugins/GltfPlugin.cpp
-  src/plugins/Graphics2DPlugin.cpp
   src/plugins/Graphics3DPlugin.cpp
   src/plugins/Navigation3DPlugin.cpp
   src/plugins/Nodes2DPlugin.cpp

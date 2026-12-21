@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -13,7 +14,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -88,7 +88,7 @@ int TileLayerBinding::draw(lua_State* L) {
     haylen::graphics2d::TileLayer& layer = check(L);
     const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 2);
     const haylen::math::Vec2 offset{lua::Converter<float>::readOr(L, 3, 0.0), lua::Converter<float>::readOr(L, 4, 0.0)};
-    layer.draw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), order, offset);
+    layer.draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), order, offset);
     return 0;
 }
 

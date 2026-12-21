@@ -14,18 +14,18 @@
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
 #include "haylen/2d/graphics/AnimatedBatch2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
-#include "haylen/math/Color.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
-#include "haylen/graphics/FrameComposer.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/math/Color.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -109,7 +109,7 @@ class AnimationBenchmark final {
     static void measureDraw(core::Engine& engine, BenchmarkGpu& gpu, const graphics::Texture& texture) {
         graphics2d::AnimatedBatch2D batch(texture);
         addWalkers(batch, texture);
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         graphics2d::Camera camera;
         camera.anchor = graphics2d::Camera::Anchor::TopLeft;
         const math::Vec2 visible = engine.getViewport().getVisibleRect().getSize();

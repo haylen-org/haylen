@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/nodes/Node.hpp"
 #include "haylen/2d/nodes/NodeSerializer.hpp"
@@ -18,7 +19,6 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/math/Transform2D.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "support/EngineFixture.hpp"
@@ -203,13 +203,13 @@ TEST_F(NodeTreeTest, DrawsVisibleNodesAndCullsTheOthers) {
     std::size_t inside = 0;
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-        const haylen::math::Rect view = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getCanvasBounds();
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+        const haylen::math::Rect view = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getCanvasBounds();
         for (int index = 0; index < 10; ++index) {
             inside += view.intersects(haylen::math::Rect::fromCenter({static_cast<float>(index) * 400.0F, 0.0F}, {16.0F, 16.0F})) ? 1U : 0U;
         }
 
-        tree->draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+        tree->draw(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
     });
     // clang-format on
 

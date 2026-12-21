@@ -18,6 +18,7 @@
 #include "debug/OverlayWindow.hpp"
 #include "debug/SelectionOverlay.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -34,7 +35,6 @@
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/System.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/ui/UiPlugin.hpp"
@@ -96,11 +96,11 @@ void DebugPlugin::start(core::Engine& engine) {
     statsDisplay.setItems(engine.getConfig().debug.statsItems);
     setObjectEvents(engine.getConfig().debug.objectEvents);
     drawings.insert(engine.getConfig().debug.drawings.begin(), engine.getConfig().debug.drawings.end());
-    overlay = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); });
+    overlay = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); });
 
     // Only development gives the renderer something to offer its draws to, so outside it no draw ever offers itself.
     if (development) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().setPicking(&picker);
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().setPicking(&picker);
     }
 }
 
@@ -124,10 +124,10 @@ void DebugPlugin::stop(core::Engine& engine) {
     inspectorVisible = false;
     picking = false;
     picker.clear();
-    engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().setPicking(nullptr);
+    engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().setPicking(nullptr);
     detachTrace();
     trace.reset();
-    engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().removeCanvasOverlay(overlay);
+    engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().removeCanvasOverlay(overlay);
     setObjectEvents(false);
     core::Log::removeListener(listener);
     removeMonitors([](const MonitorEntry&) { return true; });

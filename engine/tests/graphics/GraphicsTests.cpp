@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -28,7 +29,6 @@
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestFiles.hpp"

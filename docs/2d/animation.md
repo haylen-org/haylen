@@ -409,7 +409,7 @@ The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animatio
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/Variant.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 
 class Runner final : public haylen::core::Scene {
   public:
@@ -426,8 +426,8 @@ class Runner final : public haylen::core::Scene {
     }
 
     void render(haylen::core::Engine& engine) override {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().draw(hero);
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().draw(hero);
     }
 
   private:

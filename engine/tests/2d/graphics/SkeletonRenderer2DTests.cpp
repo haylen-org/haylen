@@ -5,12 +5,12 @@
 #include "haylen/2d/animation/Skeleton.hpp"
 #include "haylen/2d/animation/SkeletonData.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SkeletonRenderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 #include "support/SkeletonFiles.hpp"
@@ -48,7 +48,7 @@ TEST_F(SkeletonRenderer2DTest, DrawsNeighbouringSlotsOfOneBlendModeAsOneMesh) {
     // The body, the cape and the fist draw as one mesh of 4, 4 and 4 vertices.
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&skeleton, &renderer](core::Engine& engine) {
-        Renderer2D& renderer2d = engine.getService<plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer2d = engine.getService<graphics2d::Graphics2DPlugin>().getRenderer();
         renderer2d.beginScreen();
         skeleton.pose();
         renderer.draw(renderer2d, skeleton);

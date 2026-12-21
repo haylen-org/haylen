@@ -12,6 +12,7 @@
 
 #include <imgui_internal.h>
 
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
@@ -19,7 +20,6 @@
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Message.hpp"
@@ -82,7 +82,7 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
     // Runs a frame and returns the blocks of text the renderer drew, the texts of the messages in these tests, from the bottom up.
     [[nodiscard]] std::vector<haylen::math::Rect> drawTexts() {
         std::vector<haylen::math::Rect> blocks;
-        haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         // clang-format off
         const std::uint64_t overlay = renderer.addCanvasOverlay([&blocks](haylen::graphics2d::Renderer2D& drawing) {
             drawing.visitDrawn([&blocks](const haylen::graphics2d::Renderer2D::Drawn& drawn) {

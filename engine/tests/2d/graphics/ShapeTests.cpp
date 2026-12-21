@@ -12,12 +12,12 @@
 #include "2d/graphics/GpuInstance.hpp"
 #include "2d/graphics/PolygonMesh.hpp"
 #include "2d/graphics/RendererState.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Transform2D.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 
@@ -112,7 +112,7 @@ TEST_F(ShapeRecordTest, PacksItsKind) {
 // The fade of an edge spans one pixel of the destination, so the quad of a shape reaches one pixel past its edge, plus half its softness, whatever the zoom of the canvas and the density of the screen.
 TEST_F(ShapeCanvasTest, ReachesOnePixelPastTheEdgeAtEveryScale) {
     test::EngineFixture fixture;
-    RendererState state{fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer()};
+    RendererState state{fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer()};
     state.white = fixture.engine().getGraphics().getWhiteTexture();
     struct Case {
         haylen::math::Vec2 pixels;
@@ -204,7 +204,7 @@ TEST(ShapeDrawTest, DrawsEveryCurveAsOneQuadOfOneCall) {
     test::EngineFixture fixture;
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [](haylen::core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawCircle({50.0F, 50.0F}, 400.0F, haylen::math::Color::white());
         renderer.drawCircle({50.0F, 50.0F}, 2.0F, haylen::math::Color::white());
@@ -228,7 +228,7 @@ TEST(ShapeDrawTest, DrawsEveryCurveAsOneQuadOfOneCall) {
     const std::vector<haylen::math::Color> tones{haylen::math::Color::white(), haylen::math::Color::black(), haylen::math::Color::white()};
     // clang-format off
     const Renderer2D::Stats dotted = test::FrameRenderer::renderOnce(fixture, [&stars, &tones](haylen::core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawCircle({50.0F, 50.0F}, 20.0F, haylen::math::Color::white());
         renderer.drawPoints(stars, 2.0F, tones);
@@ -243,7 +243,7 @@ TEST(ShapeDrawTest, DrawsEveryCurveAsOneQuadOfOneCall) {
     const haylen::graphics::Texture portrait = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
     // clang-format off
     const Renderer2D::Stats textured = test::FrameRenderer::renderOnce(fixture, [&portrait](haylen::core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawCircle({50.0F, 50.0F}, 20.0F, haylen::math::Color::white());
         renderer.drawShape({.kind = Shape::Kind::Ellipse, .bounds = {0.0F, 0.0F, 40.0F, 40.0F}, .texture = portrait}, {.layer = 1});
@@ -252,7 +252,7 @@ TEST(ShapeDrawTest, DrawsEveryCurveAsOneQuadOfOneCall) {
     EXPECT_EQ(textured.instances, 2U);
     EXPECT_EQ(textured.drawCalls, 2U);
 
-    Renderer2D& renderer = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     renderer.beginScreen();
     EXPECT_THROW(renderer.drawShape({.bounds = {0.0F, 0.0F, 10.0F, 10.0F}, .radii = {-1.0F, 0.0F, 0.0F, 0.0F}}), std::invalid_argument);
     EXPECT_THROW(renderer.drawShape({.bounds = {0.0F, 0.0F, 10.0F, 10.0F}, .borderWidth = -1.0F}), std::invalid_argument);

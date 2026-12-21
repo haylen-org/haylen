@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/TileMapRenderer2D.hpp"
 #include "haylen/2d/spatial/CellGrid.hpp"
@@ -17,7 +18,6 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Image.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -40,11 +40,11 @@ TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
     // clang-format off
     const auto render = [&](const TileMapRenderer2D::View& view) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-            engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
-            drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), view);
+            engine.getService<graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+            drawing.draw(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer(), view);
         }));
         fixture.frames(1);
-        return fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats();
+        return fixture.engine().getService<graphics2d::Graphics2DPlugin>().getRenderer().getStats();
     };
     // clang-format on
 
@@ -67,15 +67,15 @@ TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
-        drawing.drawLayer(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), "inner", {});
-        drawing.drawLayer(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), "things", {});
+        engine.getService<graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+        drawing.drawLayer(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer(), "inner", {});
+        drawing.drawLayer(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer(), "things", {});
     }));
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
-    EXPECT_THROW(drawing.drawLayer(fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer(), "missing", {}), std::invalid_argument);
+    EXPECT_THROW(drawing.drawLayer(fixture.engine().getService<graphics2d::Graphics2DPlugin>().getRenderer(), "missing", {}), std::invalid_argument);
     EXPECT_THROW((void)assets.load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj", {{"scale", 2}}), haylen::assets::LoadError);
 }
 
@@ -85,8 +85,8 @@ TEST(TileMapRenderer2DTest, DrawsTheSameMapAgainWithoutAllocating) {
     const TileMapRenderer2D::View view{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
-        drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), view);
+        engine.getService<graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+        drawing.draw(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer(), view);
     }));
     // clang-format on
     fixture.frames(3);
@@ -113,12 +113,12 @@ TEST(TileMapRenderer2DTest, BakesTheRegionsOfChangedCellsAgain) {
     // clang-format off
     const auto sprites = [&](const TileMapRenderer2D::View& view, bool ysort) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-            engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
-            drawing.drawLayer(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), "ground", view, {.ysort = ysort});
+            engine.getService<graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+            drawing.drawLayer(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer(), "ground", view, {.ysort = ysort});
         }));
         fixture.frames(1);
         EXPECT_EQ(fixture.engine().getError(), nullptr);
-        return fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
+        return fixture.engine().getService<graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites;
     };
     // clang-format on
 
@@ -145,12 +145,12 @@ TEST(TileMapRenderer2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     // clang-format off
     const auto sprites = [&] {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-            engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
-            drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), {.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}});
+            engine.getService<graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+            drawing.draw(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer(), {.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}});
         }));
         fixture.frames(1);
         EXPECT_EQ(fixture.engine().getError(), nullptr);
-        return fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
+        return fixture.engine().getService<graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites;
     };
     // clang-format on
 
@@ -175,11 +175,11 @@ TEST(TileMapRenderer2DTest, PlacesMapsAtAWorldOffset) {
     // clang-format off
     const auto render = [&](const TileMapRenderer2D::View& view, math::Vec2 offset) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-            engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
-            drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), view, {.offset = offset});
+            engine.getService<graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+            drawing.draw(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer(), view, {.offset = offset});
         }));
         fixture.frames(1);
-        return fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
+        return fixture.engine().getService<graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites;
     };
     // clang-format on
 
@@ -200,13 +200,13 @@ TEST(TileMapRenderer2DTest, SortsRowsAndObjectsByTheYTheyStandOn) {
     // clang-format off
     const auto switches = [&](Renderer2D::SortMode mode, bool ysort, float standing) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&, mode, ysort, standing](core::Engine& engine) {
-            Renderer2D& renderer = engine.getService<plugins::Graphics2DPlugin>().getRenderer();
+            Renderer2D& renderer = engine.getService<graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(Camera{}, {.sort = mode});
             drawing.drawLayer(renderer, "ground", {}, {.ysort = ysort});
             renderer.draw({.texture = unit, .position = {8.0F, standing}, .order = {.depth = standing}});
         }));
         fixture.frames(1);
-        return fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().textureSwitches;
+        return fixture.engine().getService<graphics2d::Graphics2DPlugin>().getRenderer().getStats().textureSwitches;
     };
     // clang-format on
 
@@ -220,13 +220,13 @@ TEST(TileMapRenderer2DTest, SortsRowsAndObjectsByTheYTheyStandOn) {
     // Tile objects and text stand on their bottom edge.
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{}, {.sort = Renderer2D::SortMode::Y});
-        drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), {.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}}, {.ysort = true});
+        engine.getService<graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(Camera{}, {.sort = Renderer2D::SortMode::Y});
+        drawing.draw(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer(), {.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}}, {.ysort = true});
     }));
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 29U);
+    EXPECT_EQ(fixture.engine().getService<graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites, 29U);
 }
 
 TEST(TileMapRenderer2DTest, DrawsObliqueMapsWithLayerBlendModes) {
@@ -237,14 +237,14 @@ TEST(TileMapRenderer2DTest, DrawsObliqueMapsWithLayerBlendModes) {
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
-        drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), {});
+        engine.getService<graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+        drawing.draw(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer(), {});
     }));
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     // Eleven ground tiles, two decor tiles, one nested tile, three tile objects and two glyphs with their two lines, with the sky hidden.
-    EXPECT_EQ(fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 21U);
+    EXPECT_EQ(fixture.engine().getService<graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites, 21U);
 }
 
 TEST(TileMapRenderer2DTest, DrawsALayerThatMixesWithWhatLiesBelowAsAGroup) {
@@ -262,13 +262,13 @@ TEST(TileMapRenderer2DTest, DrawsALayerThatMixesWithWhatLiesBelowAsAGroup) {
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
-        drawing.draw(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), {});
+        engine.getService<graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+        drawing.draw(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer(), {});
     }));
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    const Renderer2D::Stats stats = fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats();
+    const Renderer2D::Stats stats = fixture.engine().getService<graphics2d::Graphics2DPlugin>().getRenderer().getStats();
     EXPECT_EQ(stats.sprites, 21U);
 
     // The decor renders into a group, the map draws offscreen up to it, copies what it drew below and goes on, before it reaches the pass of the screen that the composer opens.
@@ -289,16 +289,16 @@ TEST(TileMapRenderer2DTest, RejectsDrawingWhatItCannotPlace) {
     std::string error;
     // clang-format off
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        engine.getService<plugins::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
+        engine.getService<graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(Camera{});
 
         try {
-            textless.drawLayer(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), "things", {});
+            textless.drawLayer(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer(), "things", {});
         } catch (const std::logic_error& failure) {
             error = failure.what();
         }
 
         try {
-            textless.drawLayer(engine.getService<plugins::Graphics2DPlugin>().getRenderer(), "sky", {});
+            textless.drawLayer(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer(), "sky", {});
         } catch (const std::invalid_argument& failure) {
             error += failure.what();
         }

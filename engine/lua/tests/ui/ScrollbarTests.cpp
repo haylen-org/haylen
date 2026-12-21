@@ -14,6 +14,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -21,7 +22,6 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Rect.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Collection.hpp"
@@ -98,7 +98,7 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
     // Writes the top of the last text that each frame draws, the lines of a text area in these tests, until the overlay it returns is removed.
     std::uint64_t followTextTop(float& top) {
         // clang-format off
-        return getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().addCanvasOverlay([&top](haylen::graphics2d::Renderer2D& drawing) {
+        return getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().addCanvasOverlay([&top](haylen::graphics2d::Renderer2D& drawing) {
             drawing.visitDrawn([&top](const haylen::graphics2d::Renderer2D::Drawn& drawn) {
                 if (drawn.text) {
                     top = haylen::math::Geometry2D::bounds(drawn.corners).y;
@@ -290,7 +290,7 @@ TEST_F(ScrollbarTest, ScrollsTheTextOfATextAreaWithAFinger) {
     const float before = top;
 
     swipe(field.getCenter() + haylen::math::Vec2{0.0F, 40.0F}, field.getCenter() - haylen::math::Vec2{0.0F, 60.0F});
-    getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().removeCanvasOverlay(overlay);
+    getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().removeCanvasOverlay(overlay);
     EXPECT_LT(top, before - 60.0F);
     EXPECT_FALSE(getUi().getBackend().isEditingText());
 }
@@ -443,7 +443,7 @@ TEST_F(ScrollbarTest, ScrollsTheTextOfATextAreaWithItsBar) {
     const haylen::math::Rect thumb = findBar(field);
 
     // The thumb of a field that is not edited drags its text, which the field draws higher the further the thumb goes.
-    haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     float top = 0.0F;
     const std::uint64_t overlay = followTextTop(top);
     frames();
@@ -478,7 +478,7 @@ TEST_F(ScrollbarTest, ScrollsATextAreaWithTheMomentumOfATrackpad) {
     auto gui = mount(marked(R"({"kind": "textArea", "id": "notes", "width": 400, "rows": 4, "value": ")" + std::string(kNotes) + R"("})"));
     frames(2);
     const haylen::math::Vec2 inside = getBounds(*gui, "notes").getCenter();
-    haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     float top = 0.0F;
     const std::uint64_t overlay = followTextTop(top);
     // clang-format off
@@ -521,7 +521,7 @@ TEST_F(ScrollbarTest, GlidesTheTextOfATextAreaByTheStepsOfAWheel) {
     const float started = before - top;
     frames(60);
     const float settled = before - top;
-    getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().removeCanvasOverlay(overlay);
+    getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().removeCanvasOverlay(overlay);
     EXPECT_GT(started, 0.0F);
     EXPECT_LT(started, settled * 0.5F);
     EXPECT_NEAR(settled, getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ScrollLine), 0.5F);
@@ -751,7 +751,7 @@ TEST_F(ScrollbarTest, DrawsTheTextOfAnImmediateWindowBesideItsBar) {
     ASSERT_FALSE(getUi().getBackend().getPaint(*window->DrawList).empty());
     const auto written = static_cast<std::size_t>(window->DrawList->IdxBuffer.Size);
     ASSERT_GT(written, 0U);
-    EXPECT_GE(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().indices, written);
+    EXPECT_GE(getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().indices, written);
 }
 
 TEST_F(ScrollbarTest, KeepsTheGapForBarsDrawnWithThemeImages) {
@@ -764,7 +764,7 @@ TEST_F(ScrollbarTest, KeepsTheGapForBarsDrawnWithThemeImages) {
     std::vector<haylen::math::Rect> thumbs;
     std::vector<haylen::math::Rect> grooves;
     std::vector<haylen::math::Rect>* image = nullptr;
-    haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     // clang-format off
     const std::uint64_t overlay = renderer.addCanvasOverlay([&](haylen::graphics2d::Renderer2D& drawing) {
         drawing.visitDrawn([&](const haylen::graphics2d::Renderer2D::Drawn& drawn) {

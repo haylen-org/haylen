@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -33,7 +34,6 @@
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"

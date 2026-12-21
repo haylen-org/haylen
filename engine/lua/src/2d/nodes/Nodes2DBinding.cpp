@@ -9,6 +9,7 @@
 #include "2d/physics/Physics2DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "debug/PickRegistry.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/nodes/NodeTree.hpp"
 #include "haylen/2d/nodes/Prefab.hpp"
@@ -28,7 +29,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Nodes2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -355,7 +355,7 @@ int Nodes2DBinding::treeUpdate(lua_State* L) {
 // While a pick looks for its hit, the tree tells the inspector which Lua value its tags name.
 int Nodes2DBinding::treeDraw(lua_State* L) {
     haylen::nodes2d::NodeTree& tree = checkTree(L, 1);
-    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     if (renderer.isPickSearching()) {
         lua::debug::PickRegistry::remember(L, 1, lua::debug::PickRegistry::ownerOf(&tree), &lua::Binding::native<&pickNode>);
     }

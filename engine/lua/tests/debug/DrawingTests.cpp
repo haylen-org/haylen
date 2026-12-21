@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppConfig.hpp"
@@ -24,7 +25,6 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -56,14 +56,14 @@ class DebugDrawingTest : public ::testing::Test {
         // clang-format off
         fixture.engine().getService<haylen::core::SceneManager>().replace(std::make_shared<test::DrawingScene>([texture](haylen::core::Engine& engine) {
             haylen::graphics2d::Camera camera;
-            engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-            engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().draw({.texture = texture, .position = {10.0F, 10.0F}});
-            engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
-            engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().draw({.texture = texture, .position = {40.0F, 40.0F}});
+            engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+            engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().draw({.texture = texture, .position = {10.0F, 10.0F}});
+            engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginScreen();
+            engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().draw({.texture = texture, .position = {40.0F, 40.0F}});
         }));
         // clang-format on
         fixture.frames(1);
-        return fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
+        return fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites;
     }
 
     [[nodiscard]] static std::map<std::string, std::string> files() {
@@ -159,15 +159,15 @@ TEST_F(DebugDrawingTest, DrawsThePhysicsWorldsOfLuaInWorldCanvases) {
     )");
     // clang-format on
     fixture.frames(1);
-    const std::size_t screenOnly = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices;
+    const std::size_t screenOnly = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices;
     getPlugin().setDrawing("physics2d", true);
     fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, screenOnly);
+    EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices, screenOnly);
 
     // The outline of the crate is one closed stroke of five cross sections, at four vertices a section.
     fixture.runLua("scene.clear() camera = graphics2d.newCamera() scene.push({render = function() graphics2d.beginWorld(camera) graphics2d.drawRect({0, 0, 10, 10}, '#FFFFFFFF') end})");
     fixture.frames(2);
-    EXPECT_GE(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, screenOnly + 20U);
+    EXPECT_GE(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices, screenOnly + 20U);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
@@ -189,11 +189,11 @@ TEST_F(DebugDrawingTest, DrawsOnlyTheWorldsOfLiveOwners) {
     fixture.frames(1);
     getPlugin().setDrawing("physics2d", true);
     fixture.frames(1);
-    const std::size_t drawn = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices;
+    const std::size_t drawn = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices;
 
     fixture.runLua("scene.pop()");
     fixture.frames(2);
-    EXPECT_LT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, drawn);
+    EXPECT_LT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices, drawn);
     EXPECT_EQ(fixture.lua("return world.bodyCount"), "1");
     EXPECT_NE(fixture.lua("physics2d.newWorld({owner = 3})").find("An owner must be a table or a userdata, not number."), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -215,11 +215,11 @@ TEST_F(DebugDrawingTest, StopsDrawingAWorldOnceItIsDestroyed) {
     fixture.frames(1);
     getPlugin().setDrawing("physics2d", true);
     fixture.frames(1);
-    const std::size_t drawn = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices;
+    const std::size_t drawn = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices;
 
     fixture.runLua("world:destroy()");
     fixture.frames(1);
-    EXPECT_LT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, drawn);
+    EXPECT_LT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices, drawn);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
@@ -14,7 +15,6 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray2D.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -111,7 +111,7 @@ int CameraBinding::screenRay(lua_State* L) {
 }
 
 int CameraBinding::drawDebug(lua_State* L) {
-    lua::Userdata::check<haylen::graphics2d::Camera>(L, 1).drawDebug(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), getScreen(L), lua::TypeConverter2D::readDrawOrder(L, 2));
+    lua::Userdata::check<haylen::graphics2d::Camera>(L, 1).drawDebug(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), getScreen(L), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 

@@ -21,6 +21,7 @@
 
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/AudioPlugin.hpp"
@@ -52,7 +53,6 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/platform/Theme.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -532,7 +532,7 @@ void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& 
     const core::SceneView& view = *stage.view;
     ui::Backend& drawing = getBackend();
     if (view.effect && !view.current) {
-        drawing.renderDeferred(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), this);
+        drawing.renderDeferred(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), this);
         return;
     }
     if (!drawing.isFrameActive()) {
@@ -881,7 +881,7 @@ void UiPlugin::drawLeaving(core::Engine& engine, const core::SceneView& view) {
     focus.suspendTargets(false);
     const ImGuiWindow& window = *ImGui::GetCurrentWindow();
     ImGui::End();
-    getBackend().renderWindow(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), window);
+    getBackend().renderWindow(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), window);
 }
 
 // The GUIs of no scene take no input and no focus during an effect that shows both scenes. They draw first, so the GUIs of their regions lay out in the areas of this frame, but they reach the screen only once the effect drew.
@@ -934,7 +934,7 @@ void UiPlugin::drawUnder(core::Engine& engine, std::size_t count) {
 
     const ImGuiWindow& window = *ImGui::GetCurrentWindow();
     ImGui::End();
-    getBackend().renderWindow(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), window);
+    getBackend().renderWindow(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), window);
 }
 
 void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
@@ -980,7 +980,7 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
     camera.anchor = graphics2d::Camera::Anchor::TopLeft;
     camera.setZoom({drawing.getScale(), drawing.getScale()});
     layers.removeEnded();
-    layers.draw({.renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), .camera = camera});
+    layers.draw({.renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), .camera = camera});
     engine.getService<input::AppTextField>().setTakenOver(drawing.getTextSession().isActive());
     context->applyControls(engine.getService<input::VirtualInput>());
 

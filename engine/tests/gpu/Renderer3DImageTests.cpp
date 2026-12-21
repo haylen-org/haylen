@@ -26,6 +26,7 @@
 #include "gpu/support/ImageComparison.hpp"
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
@@ -77,7 +78,6 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Obb.hpp"
 #include "haylen/math/Quat.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -332,7 +332,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
             engine.getFrameComposer().beginCapture(target);
             engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
             if (overlay) {
-                overlay(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+                overlay(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
             }
 
             engine.getFrameComposer().endCapture();
@@ -3963,7 +3963,7 @@ TEST_P(GpuRenderer3DTest, WritesTheDepthOfItsViewIntoARenderTargetThatKeepsIt) {
             engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
             engine.getFrameComposer().endCapture();
             engine.getFrameComposer().beginCapture(target);
-            graphics2d::Renderer2D& flat = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& flat = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             flat.beginScreen();
             flat.draw({.texture = scene.getTexture(), .position = visible.getCenter(), .size = {visible.width, visible.height}, .order = {.material = depthView}});
             engine.getFrameComposer().endCapture();

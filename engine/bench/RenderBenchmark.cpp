@@ -23,6 +23,7 @@
 #include "haylen/2d/animation/AtlasBuilder.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Path.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
@@ -59,7 +60,6 @@
 #include "haylen/math/Obb.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -736,7 +736,7 @@ class RenderBenchmark final {
         for (const bool alternate : {false, true}) {
             // clang-format off
             measure(engine, gpu, alternate ? "Sprites, 10000 alternating 4 textures" : "Sprites, 10000 in runs of 4 textures", [&textures, &camera, alternate](core::Engine& current) {
-                graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+                graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
                 renderer.beginWorld(camera);
 
                 for (int index = 0; index < 10000; ++index) {
@@ -758,7 +758,7 @@ class RenderBenchmark final {
         const animation2d::SpriteAtlas atlas = animation2d::AtlasBuilder::finish(std::move(packed), image);
         // clang-format off
         measure(engine, gpu, "Sprites, 10000 alternating 4 atlas frames", [&atlas, &camera](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(camera);
 
             for (int index = 0; index < 10000; ++index) {
@@ -798,7 +798,7 @@ class RenderBenchmark final {
     static void measureShapes(core::Engine& engine, BenchmarkGpu& gpu) {
         // clang-format off
         measure(engine, gpu, "Shapes, 3000 circles, panels and lines", [](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
 
             for (int index = 0; index < 1000; ++index) {
@@ -816,7 +816,7 @@ class RenderBenchmark final {
         for (const bool glass : {false, true}) {
             // clang-format off
             measure(engine, gpu, glass ? "Glass, a bar, a card and a sheet over shapes" : "Glass, the same shapes without the glass", [glass](core::Engine& current) {
-                graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+                graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
                 renderer.beginScreen();
                 for (int index = 0; index < 400; ++index) {
                     const math::Vec2 place{static_cast<float>(index % 20) * 96.0F + 48.0F, static_cast<float>(index / 20) * 54.0F + 27.0F};
@@ -853,7 +853,7 @@ class RenderBenchmark final {
 
         // clang-format off
         measure(engine, gpu, "Paths, 200 kept, filled and stroked", [&paths](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
 
             for (std::size_t index = 0; index < paths.size(); ++index) {
@@ -880,7 +880,7 @@ class RenderBenchmark final {
             wave.lineTo({1860.0F, 1000.0F});
             wave.lineTo({100.0F, 1000.0F});
             wave.close();
-            graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
             renderer.fillPath(wave, {.color = math::Color{0.2F, 0.7F, 0.5F, 1.0F}});
             renderer.strokePath(wave, {.width = 4.0F, .color = math::Color::white(), .join = graphics2d::Stroke::Join::Round});
@@ -897,7 +897,7 @@ class RenderBenchmark final {
 
         // clang-format off
         measure(engine, gpu, "Text, 200 labels that stay", [&labels](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
 
             for (std::size_t index = 0; index < labels.size(); ++index) {
@@ -906,7 +906,7 @@ class RenderBenchmark final {
         });
         std::string changing;
         measure(engine, gpu, "Text, 200 labels that change every frame", [&changing](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
 
             for (int index = 0; index < 200; ++index) {
@@ -928,7 +928,7 @@ class RenderBenchmark final {
 
             character.clear();
             core::Utf8::append(character, next++);
-            graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
             renderer.drawText(font, character, {20.0F, 20.0F}, {.size = 32.0F});
         });
@@ -955,7 +955,7 @@ class RenderBenchmark final {
 
         // clang-format off
         measure(engine, gpu, name, [&blocks](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
 
             for (std::size_t index = 0; index < blocks.size(); ++index) {

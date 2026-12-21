@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/core/Engine.hpp"
@@ -20,7 +21,6 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -238,12 +238,12 @@ int SpriteBatchBinding::size(lua_State* L) {
 }
 
 int SpriteBatchBinding::draw(lua_State* L) {
-    lua::Userdata::check<haylen::graphics2d::SpriteBatch>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    lua::Userdata::check<haylen::graphics2d::SpriteBatch>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 
 int SpriteBatchBinding::bake(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::graphics2d::SpriteBatch>(L, 1).bake(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer()));
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics2d::SpriteBatch>(L, 1).bake(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer()));
     return 1;
 }
 

@@ -7,6 +7,7 @@
 #include <tuple>
 #include <vector>
 
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -15,7 +16,6 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/BitmapFont.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -212,14 +212,14 @@ TEST_F(BitmapFontTest, LoadsAsAssetsAndDrawsLikeAnyFont) {
     fixture.frames(1);
     // clang-format off
     engine.getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&](core::Engine& current) {
-        graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawText(*font, "AB", {10.0F, 10.0F}, {.size = 32.0F, .shadowOffset = {1.0F, 1.0F}, .shadowColor = math::Color::black()});
         renderer.drawText(*grid, "42", {10.0F, 40.0F});
     }));
     // clang-format on
     fixture.frames(1);
-    EXPECT_EQ(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 6U);
+    EXPECT_EQ(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites, 6U);
     EXPECT_THROW(BitmapFont(BitmapFont::parse(bytesOf(kTextFont)), {}), std::invalid_argument);
 }
 

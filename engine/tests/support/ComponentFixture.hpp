@@ -9,13 +9,13 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/UiPlugin.hpp"
 #include "support/EngineFixture.hpp"
@@ -136,7 +136,7 @@ class ComponentFixture {
     // Runs a frame and counts what the GUIs draw through the renderer, where every glyph and shape adds one.
     [[nodiscard]] int countDrawn() {
         frames();
-        return static_cast<int>(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances);
+        return static_cast<int>(getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances);
     }
 
     std::unique_ptr<test::EngineFixture> fixture;

@@ -14,6 +14,7 @@
 #include "2d/graphics/MaterialResource.hpp"
 #include "graphics/ShaderPackage.hpp"
 #include "graphics/ShaderResource.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteData.hpp"
@@ -26,7 +27,6 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -146,7 +146,7 @@ TEST_F(MaterialTest, DrawsEveryKindOfDrawAndPostProcessesCanvases) {
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         const graphics2d::DrawOrder order{.material = material};
         for (const bool lit : {false, true}) {
             renderer.beginWorld(graphics2d::Camera{}, {.ambientLight = lit ? std::optional(math::Color::white()) : std::nullopt, .postProcess = graphics2d::PostProcess{.materials = {post, post}}});
@@ -167,14 +167,14 @@ TEST_F(MaterialTest, DrawsEveryKindOfDrawAndPostProcessesCanvases) {
     fixture.frames(2);
 
     // Each canvas copies the material once per change of its values, so both draws of a canvas keep their own strength.
-    const graphics2d::Renderer2D::Stats& stats = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
+    const graphics2d::Renderer2D::Stats& stats = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats();
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(stats.canvases, 3U);
     EXPECT_GE(stats.drawCalls, 19U);
     EXPECT_EQ(material.get("strength"), std::vector<float>{0.5F});
 
     // Materials replace the sprite, batch, text, mesh and shape programs only.
-    graphics2d::Renderer2D& renderer = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    graphics2d::Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
     renderer.beginScreen();
     EXPECT_THROW(renderer.drawImageBlend({.from = texture, .to = texture}, {.material = material}), std::invalid_argument);
     EXPECT_THROW(renderer.drawMetaballs(std::vector<math::Vec2>{{}}, 4.0F, {}, {.material = material}), std::invalid_argument);
@@ -192,7 +192,7 @@ TEST_F(MaterialTest, DrawsWithAShaderThatNeverSamplesItsTexture) {
     // Every program that a material replaces binds the sampler of the sprite texture, which the shader declares and never pairs.
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         const graphics2d::DrawOrder order{.material = material};
         for (const bool lit : {false, true}) {
             renderer.beginWorld(graphics2d::Camera{}, {.ambientLight = lit ? std::optional(math::Color::white()) : std::nullopt});
@@ -246,7 +246,7 @@ TEST_F(MaterialTest, SamplesTexturesOfTheKindThatItsShaderDeclares) {
             material.setTexture("sky_texture", cube);
         }
 
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawRect({0.0F, 0.0F, 4.0F, 4.0F}, math::Color::white(), {.material = material});
     }));
@@ -257,7 +257,7 @@ TEST_F(MaterialTest, SamplesTexturesOfTheKindThatItsShaderDeclares) {
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.draw({.texture = cube});
     }));

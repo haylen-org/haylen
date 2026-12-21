@@ -8,7 +8,7 @@ The renderer is `graphics2d::Renderer2D` (`engine/include/haylen/2d/graphics/Ren
 
 A frame goes through these steps:
 
-1. After the app updates, `Engine::frame` begins the frame of the [frame composer](../graphics/rendering.md#frame-composition) with the viewport and the `clearColor` of `haylen.json`, which begins the frame of the renderer, a source of the composer that `plugins::Graphics2DPlugin` owns.
+1. After the app updates, `Engine::frame` begins the frame of the [frame composer](../graphics/rendering.md#frame-composition) with the viewport and the `clearColor` of `haylen.json`, which begins the frame of the renderer, a source of the composer that `graphics2d::Graphics2DPlugin` owns.
 2. Scenes and plugins record their draws in `render` and then in `ui`. The functions `beginWorld`, `beginScreen` and `beginTarget` open a canvas, and each one closes the canvas before it. Every draw turns its data into GPU instances or vertices at once and stores a draw item with its sort key. During a scene transition this step runs twice: once for the scenes before the change and once for the scenes after it. Each run draws inside a capture of its own image, as [scene transitions](#scene-transitions) explains.
 3. The composer submits the frame, which the profiler shows as `submit`. It asks the renderer to prepare: the renderer creates the render targets that lighting, post-processing and metaballs need, casts the shadow maps of the frame on the task pool, sorts each canvas and merges its items into commands. Once the composer uploaded the textures of the frame, the renderer uploads the instance, vertex and index data of the whole frame. Each canvas then renders its offscreen passes in the order the frame recorded them, the captures render, and the world and screen canvases draw into the passes of their destinations by their order before the composer commits.
 4. The method `Device::collectGarbage` destroys the GPU objects whose last handle went away during the frame.
@@ -565,7 +565,7 @@ In C++, `Renderer2D::drawBox` draws a `Box2D` with a draw order. This scene keep
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/Variant.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 
 class CardScene final : public haylen::core::Scene {
   public:
@@ -581,7 +581,7 @@ class CardScene final : public haylen::core::Scene {
     }
 
     void ui(haylen::core::Engine& engine) override {
-        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawBox({200.0F, 200.0F, 320.0F, 180.0F}, card);
     }
@@ -658,7 +658,7 @@ In C++, `Renderer2D::fillPath` and `Renderer2D::strokePath` draw a path with a `
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Transform2D.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 
 class RingScene final : public haylen::core::Scene {
   public:
@@ -670,7 +670,7 @@ class RingScene final : public haylen::core::Scene {
     }
 
     void ui(haylen::core::Engine& engine) override {
-        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         const haylen::math::Transform2D place = haylen::math::Transform2D::compose({400.0F, 300.0F}, 0.0F, {1.5F, 1.5F});
         renderer.beginScreen();
         renderer.fillPath(ring, {.color = haylen::math::Color::fromHex(0x3A7BD5FFU), .rule = haylen::graphics2d::Path::FillRule::EvenOdd}, {}, place);
@@ -1073,7 +1073,7 @@ An effect that covers the screen works in three phases:
 
 An effect that shows both scenes starts once the next scene has loaded. The scenes that leave the stack keep rendering into the outgoing image until its exit point. There they exit before that frame renders, so nothing draws them after they exit, and the image keeps their last frame.
 
-An effect is a `core::TransitionEffect`, which knows no dimension: it receives the engine and the two images as render targets, and draws through any renderer it reaches. The built-in effects of `graphics2d::SceneTransition` draw the images through the 2D renderer of `plugins::Graphics2DPlugin` with sprites, perspective meshes and clipped polygons, and `SceneTransition::fade` makes the classic transition through a color. The 2D graphics plugin offers every kind of `SceneTransition` to the scene manager under its name in `SceneTransition::kKindNames`, such as `fade` or `pageTurn`, through `SceneManager::addEffect`. A change of Lua names an effect, and `SceneManager::makeEffect` makes it with the `core::TransitionEffect::Options` of the change, its direction and its color, so the scene module of Lua knows no dimension and a renderer of a plugin offers effects of its own the same way. The effects `dissolve`, `pixelate`, the radial wipes, `iris` and `pageTurn` use the patterns of `Renderer2D::drawImageBlend`, one full-rectangle draw of the `blend.glsl` program that reads both images.
+An effect is a `core::TransitionEffect`, which knows no dimension: it receives the engine and the two images as render targets, and draws through any renderer it reaches. The built-in effects of `graphics2d::SceneTransition` draw the images through the 2D renderer of `graphics2d::Graphics2DPlugin` with sprites, perspective meshes and clipped polygons, and `SceneTransition::fade` makes the classic transition through a color. The 2D graphics plugin offers every kind of `SceneTransition` to the scene manager under its name in `SceneTransition::kKindNames`, such as `fade` or `pageTurn`, through `SceneManager::addEffect`. A change of Lua names an effect, and `SceneManager::makeEffect` makes it with the `core::TransitionEffect::Options` of the change, its direction and its color, so the scene module of Lua knows no dimension and a renderer of a plugin offers effects of its own the same way. The effects `dissolve`, `pixelate`, the radial wipes, `iris` and `pageTurn` use the patterns of `Renderer2D::drawImageBlend`, one full-rectangle draw of the `blend.glsl` program that reads both images.
 
 The images hold colors premultiplied by their alpha, since the scenes render over the clear color, which a [transparent window](../platform/desktop.md#transparency) keeps transparent. So the built-in effects draw them with the `premultiplied` blend mode, which looks the same as `alpha` over an opaque clear color. Custom effects that should compose with the desktop do the same. The [scene reference](../lua-api/scene.md#changes) lists the effects and the Lua API, and custom effects in Lua or C++ receive both images too. In C++, a transition takes a `graphics2d::SceneTransition` or any `core::TransitionEffect`:
 
@@ -1085,7 +1085,7 @@ The images hold colors premultiplied by their alpha, since the scenes render ove
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TransitionEffect.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 
 // Shows the incoming scene through a growing band in the middle of the outgoing one.
 class BandTransition final : public haylen::core::TransitionEffect {
@@ -1097,7 +1097,7 @@ class BandTransition final : public haylen::core::TransitionEffect {
         return 1.0F;
     }
     void render(haylen::core::Engine& engine, const Frames& frames, float progress) override {
-        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         const haylen::math::Rect area = renderer.getCanvasBounds();
         renderer.draw({.texture = frames.outgoing.getTexture(), .position = area.getMin(), .size = area.getSize(), .pivot = {}});
@@ -1458,7 +1458,7 @@ Labels that stay find their layouts in the cache of their font, so they cost wha
 
 ## Using the renderer from C++
 
-C++ apps and plugins reach the same renderer through `engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer()`. This scene bakes a row of ground tiles once, draws it in a lit world canvas with a light, and draws a label in a screen canvas:
+C++ apps and plugins reach the same renderer through `engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer()`. This scene bakes a row of ground tiles once, draws it in a lit world canvas with a light, and draws a label in a screen canvas:
 
 ```cpp
 #include "haylen/2d/graphics/Camera.hpp"
@@ -1470,7 +1470,7 @@ C++ apps and plugins reach the same renderer through `engine.getService<haylen::
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 
 class NightScene final : public haylen::core::Scene {
@@ -1480,19 +1480,19 @@ class NightScene final : public haylen::core::Scene {
         for (int column = 0; column < 64; ++column) {
             row.add({.position = {static_cast<float>(column) * 32.0F, 0.0F}, .size = {30.0F, 30.0F}, .pivot = {0.0F, 0.0F}, .color = haylen::math::Color::fromHex(0x3A7D44FFU)});
         }
-        ground = row.bake(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+        ground = row.bake(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
     }
 
     void render(haylen::core::Engine& engine) override {
-        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera, {.sort = haylen::graphics2d::Renderer2D::SortMode::Depth, .ambientLight = haylen::math::Color::fromHex(0x303050FFU)});
         renderer.drawStatic(ground);
         renderer.drawLight({.position = {400.0F, 16.0F}, .radius = 240.0F, .color = haylen::math::Color::fromHex(0xFFB060FFU)});
     }
 
     void ui(haylen::core::Engine& engine) override {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawText(*engine.getService<haylen::text::FontLibrary>().getDefaultFont(), "Night 3", {48.0F, 48.0F}, {.size = 48.0F});
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginScreen();
+        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().drawText(*engine.getService<haylen::text::FontLibrary>().getDefaultFont(), "Night 3", {48.0F, 48.0F}, {.size = 48.0F});
     }
 
   private:

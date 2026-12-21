@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/ErrorScreen.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
@@ -25,7 +26,6 @@
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
@@ -464,7 +464,7 @@ TEST_F(ErrorScreenTest, DrawsAndScrollsInTheHeadlessEngine) {
     test::LuaFixture fixture = startFailingApp();
     fixture.frames(2);
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
 
     // A small window makes the content taller than the screen, and every way of scrolling it keeps drawing.
     fixture.device().resize({480.0F, 320.0F});
@@ -502,7 +502,7 @@ TEST_F(ErrorScreenTest, DrawsAndScrollsInTheHeadlessEngine) {
     fixture.engine().handleEvent(touch);
     fixture.frames(2);
 
-    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
     EXPECT_FALSE(fixture.engine().isRestartRequested());
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_STREQ(fixture.engine().getError()->what(), "source/scenes/battle.lua:2: attempt to index a nil value (local 'enemy')");

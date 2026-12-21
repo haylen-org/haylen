@@ -7,13 +7,13 @@
 #include <string>
 #include <vector>
 
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -28,7 +28,7 @@ class LabelTest : public ::testing::Test, public test::UiFixture {
     // Runs a frame and returns the bounds of the blocks of text the renderer drew on the screen, in UI coordinates.
     [[nodiscard]] std::vector<math::Rect> drawText() {
         std::vector<math::Rect> blocks;
-        graphics2d::Renderer2D& renderer = getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         // clang-format off
         const std::uint64_t overlay = renderer.addCanvasOverlay([&blocks](graphics2d::Renderer2D& drawing) {
             drawing.visitDrawn([&blocks](const graphics2d::Renderer2D::Drawn& drawn) {

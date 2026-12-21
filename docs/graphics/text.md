@@ -844,7 +844,7 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 ```cpp
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/KeyframeEffect.hpp"
@@ -862,12 +862,12 @@ registry->registerEffect("hop", [hop](const haylen::text::Effect::Run& run, cons
 haylen::text::FontLibrary& fonts = engine.getService<haylen::text::FontLibrary>();
 haylen::text::RichText banner("[b]Night 3[/b] [blink]begins[/blink]", {.family = fonts.getDefaultFamily(), .size = 48.0F}, registry);
 banner.update(deltaSeconds);
-engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawRichText(banner, {48.0F, 48.0F});
+engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().drawRichText(banner, {48.0F, 48.0F});
 
 haylen::text::FontFamily world({.regular = fonts.getDefaultFont(), .fallbacks = {arabicFont, devanagariFont}});
 const haylen::text::Style arabic{.size = 32.0F, .maxWidth = 600.0F, .direction = haylen::text::Direction::RightToLeft, .language = "ar"};
 const std::shared_ptr<const haylen::text::Layout> laid = world.layout("مرحبا 42 (Harbor)", arabic);
-engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawText(world, "مرحبا 42 (Harbor)", {48.0F, 160.0F}, arabic);
+engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().drawText(world, "مرحبا 42 (Harbor)", {48.0F, 160.0F}, arabic);
 ```
 
 ## Limits

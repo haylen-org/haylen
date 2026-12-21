@@ -8,6 +8,7 @@
 
 #include "2d/graphics/CameraBinding.hpp"
 #include "2d/graphics/StrokeBinding.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -17,7 +18,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -182,7 +182,7 @@ int CameraRig2DBinding::align(lua_State* L) {
 }
 
 int CameraRig2DBinding::drawDebug(lua_State* L) {
-    check(L).drawDebug(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), CameraBinding::getScreen(L), lua::TypeConverter2D::readDrawOrder(L, 2));
+    check(L).drawDebug(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), CameraBinding::getScreen(L), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 
