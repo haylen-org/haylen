@@ -42,6 +42,7 @@
 #include "ui/components/indicators/Progress.hpp"
 #include "ui/components/indicators/StatusIndicator.hpp"
 #include "ui/components/inputs/ColorField.hpp"
+#include "ui/components/inputs/DatePicker.hpp"
 #include "ui/components/inputs/FilterField.hpp"
 #include "ui/components/inputs/Form.hpp"
 #include "ui/components/inputs/KeyCapture.hpp"
@@ -53,6 +54,7 @@
 #include "ui/components/inputs/Stepper.hpp"
 #include "ui/components/inputs/TextArea.hpp"
 #include "ui/components/inputs/TextField.hpp"
+#include "ui/components/inputs/TimePicker.hpp"
 #include "ui/components/overlays/ContextMenu.hpp"
 #include "ui/components/overlays/Dialog.hpp"
 #include "ui/components/overlays/Window.hpp"
@@ -114,6 +116,8 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<Stepper>("stepper");
     registry.add<KeyCapture>("keyCapture");
     registry.add<ColorField>("colorField");
+    registry.add<DatePicker>("datePicker");
+    registry.add<TimePicker>("timePicker");
     registry.add<Badge>("badge");
     registry.add<StatusIndicator>("statusIndicator");
     registry.add<BusyIndicator>("busyIndicator");

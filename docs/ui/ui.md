@@ -1368,7 +1368,7 @@ ui.mount(ui.row{gap = 24,
 
 ## Component catalog
 
-The engine ships 68 component kinds, and `ui.kinds()` lists them. This table groups them by purpose, and each group links to its section of the reference.
+The engine ships 70 component kinds, and `ui.kinds()` lists them. This table groups them by purpose, and each group links to its section of the reference.
 
 | Purpose | Kinds |
 | --- | --- |
@@ -1376,7 +1376,7 @@ The engine ships 68 component kinds, and `ui.kinds()` lists them. This table gro
 | [Text](../lua-api/ui.md#text) | `label`, `richText` (markup with links, effects and a typewriter reveal), `pageHeader`, `sectionTitle`, `emptyState`, `alert` |
 | [Buttons](../lua-api/ui.md#buttons) | `button` (variants `default`, `primary`, `destructive`, `toolbar`, `icon` and `link`), `imageButton`, `chip`, `menuButton` |
 | [Choices](../lua-api/ui.md#choices) | `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl` |
-| [Inputs](../lua-api/ui.md#inputs) | `textField`, `secretField`, `textArea`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `colorField`, `keyCapture` |
+| [Inputs](../lua-api/ui.md#inputs) | `textField`, `secretField`, `textArea`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `colorField`, `datePicker` and `timePicker` (a date or a time in the patterns, the calendar and the clock of the language), `keyCapture` |
 | [Indicators](../lua-api/ui.md#indicators) | `badge`, `statusIndicator`, `busyIndicator`, `progress`, `circularProgress`, `chart` (lines, areas, bars, points and histograms of series of numbers), `icon`, `image`, `avatar` |
 | [Lists and grids](../lua-api/ui.md#lists-and-grids) | `list` (with draggable rows), `tree`, `table`, `slotGrid`, `collection` (any number of items of several types, as [long lists](#long-lists) explains), `dataGrid` and `treeTable` (rows of values under a header of columns, as [data grids and tree tables](#data-grids-and-tree-tables) explains) |
 | [Tools](../lua-api/ui.md#tools) | `timeline` (clips and keys along tracks of time under a playhead, as the [tools guide](tools.md#timelines) explains), `commandPalette` (a field that finds commands by a few of their letters and runs them, as the [tools guide](tools.md#command-palettes) explains) |

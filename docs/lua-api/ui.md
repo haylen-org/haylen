@@ -29,7 +29,7 @@ scene.push({
 
 ## Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 68 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 70 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -51,6 +51,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`combo`](#uicomboproperties) | [Choices](#choices) | A field that opens a list of choices. |
 | [`contextMenu`](#uicontextmenuproperties) | [Overlays](#overlays) | A menu that opens over its child on a right click or a long press. |
 | [`dataGrid`](#uidatagridproperties) | [Lists and grids](#lists-and-grids) | Rows of the list of the app under a header of columns that the person filters, sorts, resizes, moves, pins and edits, with recycled cells. |
+| [`datePicker`](#uidatepickerproperties) | [Inputs](#inputs) | A field with a date that opens a calendar in the patterns of the language. |
 | [`dialog`](#uidialogproperties) | [Overlays](#overlays) | The card of a dialog with a message and answer buttons. |
 | [`divider`](#uidividerproperties) | [Containers](#containers) | A thin line between parts of a layout. |
 | [`emptyState`](#uiemptystateproperties) | [Text](#text) | A placeholder for a view with nothing to show yet. |
@@ -93,6 +94,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`tabs`](#uitabsproperties) | [Containers](#containers) | A strip of tabs over the child of the selected tab. |
 | [`textArea`](#uitextareaproperties) | [Inputs](#inputs) | A text entry of several lines. |
 | [`textField`](#uitextfieldproperties) | [Inputs](#inputs) | A text entry of one line. |
+| [`timePicker`](#uitimepickerproperties) | [Inputs](#inputs) | A field with a time that opens the hours and minutes of the clock of the language. |
 | [`timeline`](#uitimelineproperties) | [Tools](#tools) | Clips and keys along tracks of time under a playhead. |
 | [`toggle`](#uitoggleproperties) | [Choices](#choices) | A switch with a label. |
 | [`touchButton`](#uitouchbuttonproperties) | [Touch controls](#touch-controls) | An on-screen button that drives a virtual button of the action map. |
@@ -796,7 +798,7 @@ ui.mount(ui.radioGroup{
 
 ### ui.combo(properties)
 
-A combo is a field that shows the selected item and opens a list of the others. Picking another item reports `change`, with the item id as `value`. The list opens below the field. It opens above instead when the room below is too short for it and the room above is larger. It stays inside the screen, and a list taller than its room scrolls with the wheel, the trackpad, a finger and the focus, without a scroll bar, and fades out along the edges where more items continue. The menus of `menuButton` and `contextMenu` and the popup of `colorField` open and scroll the same way.
+A combo is a field that shows the selected item and opens a list of the others. Picking another item reports `change`, with the item id as `value`. The list opens below the field. It opens above instead when the room below is too short for it and the room above is larger. It stays inside the screen, and a list taller than its room scrolls with the wheel, the trackpad, a finger and the focus, without a scroll bar, and fades out along the edges where more items continue. The menus of `menuButton` and `contextMenu` and the popups of `colorField`, `datePicker` and `timePicker` open and scroll the same way.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1052,6 +1054,52 @@ local ui = require('haylen.ui')
 
 ui.mount(ui.colorField{value = '#FF2E7D32', alpha = false, onChange = function(event)
     print('Flag color ' .. event.value .. '.')
+end})
+```
+
+### ui.datePicker(properties)
+
+A date picker is a field that shows a date and opens a calendar of one month. The field writes the date in the pattern of the current language, such as `Dec 21, 2026` in English and `21. Dez. 2026` in German, and writes it again when the language changes. The calendar names the month and the days in that language, and its weeks start on the first day of the language, such as Sunday in English and Monday in German. Its buttons step to the month before and after, and its days are a grid of six weeks. The date fills its day with the accent, and today wears a ring of the accent. The days before `minimum` and after `maximum` show as disabled and take no press, and the buttons do not step to a month without a day in the range. The calendar opens on the month of the date, or of today without one, held inside the range, with the focus on the date, today or the first day of the month, so the keyboard, a gamepad and a remote move through the days at once. A press on a day picks it, closes the calendar and reports `change`, with the date in `value`.
+
+Dates are written as `'YYYY-MM-DD'`, from `'0001-01-01'` to `'9999-12-31'`, which sort as text in the order of time. The [calendar of `haylen.localization`](localization.md#calendars) gives the names, the first day and the patterns. Screen readers read the field as a box of choices whose value is the date as the field shows it. In the calendar, they read each day as a button with its full date, such as `Monday, December 21, 2026`, the date as selected and the days outside the range as disabled.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `value` | string | `''` | The date as `'YYYY-MM-DD'`, or empty for none. |
+| `minimum` | string | `''` | The first day that the person can pick, or empty for no first day. |
+| `maximum` | string | `''` | The last day that the person can pick, or empty for no last day. |
+| `placeholder` | text | `''` | What the field shows without a date. |
+| `dateStyle` | string | `'medium'` | How the field writes the date, `'short'`, `'medium'`, `'long'` or `'full'`, as [`localization.formatDate`](localization.md#localizationformatdateseconds-options) writes it. |
+
+A date that is no day of the calendar raises `The property "value" of a "datePicker" must be a date from "0001-01-01" to "9999-12-31" written as "YYYY-MM-DD", such as "2026-12-21", or empty.`, and the same sentence names `minimum` or `maximum` for them. A range whose end comes before its start raises `The property "maximum" of a "datePicker" must leave "maximum" on or after "minimum".`.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.datePicker{value = '2026-12-21', minimum = '2026-12-01', placeholder = 'Check-in', onChange = function(event)
+    print('Check-in on ' .. event.value .. '.')
+end})
+```
+
+### ui.timePicker(properties)
+
+A time picker is a field that shows a time of the day and opens the hours and the minutes of a clock. The field writes the time in the pattern of the current language, such as `2:30 PM` in English and `14:30` in German. The hours follow the clock of the language: a clock of twelve hours shows the hours from 12 to 11 with a row of the two periods of the day, such as `AM` and `PM`, and a clock of the 24 hours shows the hours from 00 to 23. The minutes run in steps of `minuteStep`. An hour or a period changes that part of the time and keeps the clock open, and a minute finishes the time and closes it. Every press that changes the time reports `change`, with the time in `value`.
+
+Times are written as `'HH:MM'` on a clock of the 24 hours, from `'00:00'` to `'23:59'`. Screen readers read the field as a box of choices whose value is the time as the field shows it, and each cell as a button with the time it picks, such as `9:30 PM`, or the name of its period.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `value` | string | `''` | The time as `'HH:MM'`, or empty for none. |
+| `placeholder` | text | `''` | What the field shows without a time. |
+| `minuteStep` | integer | `5` | The minutes between the cells of the minutes, from 1 to 30, which divides 60. |
+
+A time that is no time of the day raises `The property "value" of a "timePicker" must be a time from "00:00" to "23:59" written as "HH:MM", such as "09:30", or empty.`, and a step that does not divide an hour raises `The property "minuteStep" of a "timePicker" must divide 60, such as 5, 10 or 15.`.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.timePicker{value = '07:15', minuteStep = 15, onChange = function(event)
+    print('Alarm at ' .. event.value .. '.')
 end})
 ```
 
@@ -2264,7 +2312,7 @@ ui.mount(ui.stack{width = 1200, height = 700,
 
 ### Scroll bars
 
-Areas that scroll show no scroll bar by default. A finger, the wheel, the trackpad and the focus scroll them, and their fades show where the content continues. A `scroll`, a `collection` and a `textArea` show a bar with `scrollbar = true`, which an app asks for only where the position in the content matters, as the [design guidelines](../ui/ui.md#design-guidelines) explain. The popups of `combo`, `menuButton`, `contextMenu` and `colorField` and the body of `dialog` never show one. The windows of [`haylen.imgui`](imgui.md) with the debug overlay keep their bars, as tools with long lists.
+Areas that scroll show no scroll bar by default. A finger, the wheel, the trackpad and the focus scroll them, and their fades show where the content continues. A `scroll`, a `collection` and a `textArea` show a bar with `scrollbar = true`, which an app asks for only where the position in the content matters, as the [design guidelines](../ui/ui.md#design-guidelines) explain. The popups of `combo`, `menuButton`, `contextMenu`, `colorField`, `datePicker` and `timePicker` and the body of `dialog` never show one. The windows of [`haylen.imgui`](imgui.md) with the debug overlay keep their bars, as tools with long lists.
 
 A bar runs in a lane of its own along the end edge of its area. The bar never covers the content and never touches it. For content that scrolls up and down, the end edge is the right edge, or the left one in a right-to-left interface. For content that scrolls sideways, it is the bottom edge.
 
@@ -4148,7 +4196,7 @@ ui.mount(card)
 
 ### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 68 kinds of this page, and the kinds that C++ plugins register.
+Returns a sorted list of the names of every component kind: the 70 kinds of this page, and the kinds that C++ plugins register.
 
 ```lua
 local ui = require('haylen.ui')
