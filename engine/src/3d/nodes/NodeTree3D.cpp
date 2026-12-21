@@ -1,11 +1,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <stdexcept>
-#include <utility>
-
-#include "haylen/core/JobSystem.hpp"
 
 namespace haylen::nodes3d {
 
@@ -76,115 +72,6 @@ Node3D NodeTree3D::findByKey(std::uint64_t key) const {
     return Node3D{NodeTree::findByKey(key)};
 }
 
-void NodeTree3D::update(core::JobSystem* jobs) {
-    refresh(jobs);
-}
-
-void NodeTree3D::refresh(core::JobSystem* jobs) {
-    updateOrder();
-
-    if (dirty.empty()) {
-        return;
-    }
-
-    collectRanges();
-    updated = 0;
-    for (const Range& range : ranges) {
-        updated += range.end - range.begin;
-    }
-
-    if (trackingMoves) {
-        for (const Range& range : ranges) {
-            moved.insert(moved.end(), order.begin() + static_cast<std::ptrdiff_t>(range.begin), order.begin() + static_cast<std::ptrdiff_t>(range.end));
-        }
-    }
-
-    if (jobs == nullptr || updated < kParallelNodes) {
-        for (const Range& range : ranges) {
-            updateRange(range.begin, range.end);
-        }
-
-        return;
-    }
-
-    splitRanges();
-    // clang-format off
-    jobs->parallelFor(0, chunks.size(), 1, [this](std::size_t begin, std::size_t end) {
-        for (std::size_t chunk = begin; chunk < end; ++chunk) {
-            for (std::size_t piece = chunks[chunk].begin; piece < chunks[chunk].end; ++piece) {
-                updateRange(pieces[piece].begin, pieces[piece].end);
-            }
-        }
-    });
-    // clang-format on
-}
-
-// A few changes among many nodes sort their places, and many changes scan the order, which finds the same subtrees.
-void NodeTree3D::collectRanges() {
-    ranges.clear();
-    if (dirty.size() * kScanShare >= order.size()) {
-        std::size_t place = 0;
-        while (place < order.size()) {
-            if (!slots[order[place]].changed) {
-                ++place;
-                continue;
-            }
-
-            ranges.push_back({.begin = place, .end = subtreeEnds[place]});
-            place = subtreeEnds[place];
-        }
-    } else {
-        dirtyPlaces.clear();
-        for (const std::uint32_t index : dirty) {
-            if (isAlive(index) && slots[index].changed) {
-                dirtyPlaces.push_back(places[index]);
-            }
-        }
-
-        std::ranges::sort(dirtyPlaces);
-        std::size_t covered = 0;
-        for (const std::uint32_t place : dirtyPlaces) {
-            if (place < covered) {
-                continue;
-            }
-
-            covered = subtreeEnds[place];
-            ranges.push_back({.begin = place, .end = covered});
-        }
-    }
-
-    dirty.clear();
-}
-
-// A range larger than the grain updates its root here and goes on as the subtrees of its children, which need nothing but that root, so even one deep subtree spreads over the workers.
-void NodeTree3D::splitRanges() {
-    pieces.clear();
-    chunks.clear();
-    for (std::size_t next = 0; next < ranges.size(); ++next) {
-        const Range range = ranges[next];
-        if (range.end - range.begin <= kParallelGrain) {
-            pieces.push_back(range);
-            continue;
-        }
-
-        updateNode(order[range.begin]);
-        for (std::size_t child = range.begin + 1; child < range.end; child = subtreeEnds[child]) {
-            ranges.push_back({.begin = child, .end = subtreeEnds[child]});
-        }
-    }
-
-    std::size_t first = 0;
-    std::size_t nodes = 0;
-    for (std::size_t piece = 0; piece < pieces.size(); ++piece) {
-        nodes += pieces[piece].end - pieces[piece].begin;
-        if (nodes >= kParallelGrain || piece + 1 == pieces.size()) {
-            chunks.push_back({.begin = first, .end = piece + 1});
-            first = piece + 1;
-            nodes = 0;
-        }
-    }
-}
-
 void NodeTree3D::updateRange(std::size_t begin, std::size_t end) noexcept {
     for (std::size_t place = begin; place < end; ++place) {
         updateNode(order[place]);
@@ -196,7 +83,6 @@ void NodeTree3D::updateNode(std::uint32_t index) noexcept {
     Slot& slot = slots[index];
     const bool on = enabled[index] != 0;
     const std::int32_t above = parents[index];
-    slot.changed = false;
     if (above == kNone) {
         slot.world = math::Mat4::compose(slot.position, slot.rotation, slot.scale);
         slot.worldRotation = slot.rotation;
@@ -218,18 +104,6 @@ void NodeTree3D::updateNode(std::uint32_t index) noexcept {
 
     const math::Vec3 position = slot.inheritance.position ? parent.world.apply(slot.position) : slot.position;
     slot.world = math::Mat4::compose(position, slot.worldRotation, slot.worldScale);
-}
-
-void NodeTree3D::setTrackingMoves(bool value) {
-    trackingMoves = value;
-    if (!value) {
-        moved.clear();
-    }
-}
-
-void NodeTree3D::takeMoved(std::vector<std::uint32_t>& value) {
-    value.insert(value.end(), moved.begin(), moved.end());
-    moved.clear();
 }
 
 void NodeTree3D::writeTransforms(std::span<const Node3D> nodes, std::span<const float> values) {
@@ -318,16 +192,6 @@ void NodeTree3D::moveSlot(std::uint32_t index, std::int32_t parent, bool keepWor
         setWorldRotation(index, worldRotation);
         setWorldScale(index, worldScale);
     }
-}
-
-void NodeTree3D::markChanged(std::uint32_t index) {
-    Slot& slot = slots[index];
-    if (slot.changed) {
-        return;
-    }
-
-    slot.changed = true;
-    dirty.push_back(index);
 }
 
 Node3D NodeTree3D::nodeAt(std::int32_t index) const {

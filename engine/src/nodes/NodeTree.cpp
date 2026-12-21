@@ -4,6 +4,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/JobSystem.hpp"
+
 namespace haylen::nodes {
 
 std::uint32_t NodeTree::insert(std::int32_t parent, const CommonProperties& properties) {
@@ -173,10 +175,12 @@ std::int32_t NodeTree::allocate() {
         details.emplace_back();
         parents.push_back(kNone);
         enabled.push_back(1);
+        changed.push_back(0);
     }
 
     const auto slot = static_cast<std::uint32_t>(index);
     links[slot].alive = true;
+    changed[slot] = 0;
     resetSlot(slot);
     return index;
 }
@@ -512,6 +516,142 @@ void NodeTree::updateOrder() {
     }
 
     orderChanged = false;
+}
+
+void NodeTree::update(core::JobSystem* jobs) {
+    refresh(jobs);
+}
+
+void NodeTree::refresh(core::JobSystem* jobs) {
+    updateOrder();
+
+    if (dirty.empty()) {
+        return;
+    }
+
+    collectRanges();
+    updated = 0;
+    for (const Range& range : ranges) {
+        updated += range.end - range.begin;
+    }
+
+    if (trackingMoves) {
+        for (const Range& range : ranges) {
+            moved.insert(moved.end(), order.begin() + static_cast<std::ptrdiff_t>(range.begin), order.begin() + static_cast<std::ptrdiff_t>(range.end));
+        }
+    }
+
+    if (jobs == nullptr || updated < kParallelNodes) {
+        for (const Range& range : ranges) {
+            updateRange(range.begin, range.end);
+        }
+
+        return;
+    }
+
+    splitRanges();
+    // clang-format off
+    jobs->parallelFor(0, chunks.size(), 1, [this](std::size_t begin, std::size_t end) {
+        for (std::size_t chunk = begin; chunk < end; ++chunk) {
+            for (std::size_t piece = chunks[chunk].begin; piece < chunks[chunk].end; ++piece) {
+                updateRange(pieces[piece].begin, pieces[piece].end);
+            }
+        }
+    });
+    // clang-format on
+}
+
+// A few changes among many nodes sort their places, and many changes scan the order, which finds the same subtrees.
+void NodeTree::collectRanges() {
+    ranges.clear();
+    if (dirty.size() * kScanShare >= order.size()) {
+        std::size_t place = 0;
+        while (place < order.size()) {
+            if (changed[order[place]] == 0) {
+                ++place;
+                continue;
+            }
+
+            ranges.push_back({.begin = place, .end = subtreeEnds[place]});
+            place = subtreeEnds[place];
+        }
+    } else {
+        dirtyPlaces.clear();
+        for (const std::uint32_t index : dirty) {
+            if (isAlive(index) && changed[index] != 0) {
+                dirtyPlaces.push_back(places[index]);
+            }
+        }
+
+        std::ranges::sort(dirtyPlaces);
+        std::size_t covered = 0;
+        for (const std::uint32_t place : dirtyPlaces) {
+            if (place < covered) {
+                continue;
+            }
+
+            covered = subtreeEnds[place];
+            ranges.push_back({.begin = place, .end = covered});
+        }
+    }
+
+    for (const Range& range : ranges) {
+        for (std::size_t place = range.begin; place < range.end; ++place) {
+            changed[order[place]] = 0;
+        }
+    }
+
+    dirty.clear();
+}
+
+// A range larger than the grain updates its root here and goes on as the subtrees of its children, which need nothing but that root, so even one deep subtree spreads over the workers.
+void NodeTree::splitRanges() {
+    pieces.clear();
+    chunks.clear();
+    for (std::size_t next = 0; next < ranges.size(); ++next) {
+        const Range range = ranges[next];
+        if (range.end - range.begin <= kParallelGrain) {
+            pieces.push_back(range);
+            continue;
+        }
+
+        updateRange(range.begin, range.begin + 1);
+        for (std::size_t child = range.begin + 1; child < range.end; child = subtreeEnds[child]) {
+            ranges.push_back({.begin = child, .end = subtreeEnds[child]});
+        }
+    }
+
+    std::size_t first = 0;
+    std::size_t nodes = 0;
+    for (std::size_t piece = 0; piece < pieces.size(); ++piece) {
+        nodes += pieces[piece].end - pieces[piece].begin;
+        if (nodes >= kParallelGrain || piece + 1 == pieces.size()) {
+            chunks.push_back({.begin = first, .end = piece + 1});
+            first = piece + 1;
+            nodes = 0;
+        }
+    }
+}
+
+void NodeTree::markChanged(std::uint32_t index) {
+    if (changed[index] != 0) {
+        return;
+    }
+
+    changed[index] = 1;
+    dirty.push_back(index);
+}
+
+void NodeTree::setTrackingMoves(bool value) {
+    trackingMoves = value;
+    if (!value) {
+        moved.clear();
+    }
+}
+
+void NodeTree::takeMoved(std::vector<std::uint32_t>& value) {
+    value.insert(value.end(), moved.begin(), moved.end());
+    moved.clear();
 }
 
 } // namespace haylen::nodes

@@ -21,12 +21,19 @@
 #include "haylen/nodes/Node.hpp"
 #include "haylen/nodes/NodeEvent.hpp"
 
+namespace haylen::core {
+class JobSystem;
+}
+
 namespace haylen::nodes {
 
-// A retained tree of nodes with what every dimension shares: the hierarchy, names and paths, tags, data, whether each node is on, the events of nodes, clones and the components of the nodes. Nodes live in contiguous arrays and keep their places in the order of a walk from the roots. `nodes2d::NodeTree2D` and `nodes3d::NodeTree3D` derive from it and keep the transforms of their dimension in arrays of their own, by the same places. A tree lives in a shared pointer, which its node handles watch.
+// A retained tree of nodes with what every dimension shares: the hierarchy, names and paths, tags, data, whether each node is on, the events of nodes, clones, the components of the nodes and the update of their world state. Nodes live in contiguous arrays and keep their places in the order of a walk from the roots. `nodes2d::NodeTree2D` and `nodes3d::NodeTree3D` derive from it and keep the transforms of their dimension in arrays of their own, by the same places. Only the subtrees under a node that changed compute their world state again, at the first read of world state or at `update`, which spreads large changes over the job system. A tree lives in a shared pointer, which its node handles watch.
 class NodeTree : public std::enable_shared_from_this<NodeTree> {
   public:
     static constexpr std::size_t kMaxNodes = std::size_t{1} << 24U;
+
+    // Updates of at least this many nodes run on the worker pool when `update` has a job system.
+    static constexpr std::size_t kParallelNodes = 4096;
 
     virtual ~NodeTree() = default;
 
@@ -53,6 +60,20 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     // Destroys every node.
     void clear();
+
+    // Brings the world state of every node whose local state changed, and of its descendants, up to date. With a job system, an update of at least `kParallelNodes` nodes splits the subtrees that changed over the worker pool.
+    void update(core::JobSystem* jobs = nullptr);
+
+    // How many nodes the last update that had changes to apply computed again.
+    [[nodiscard]] std::size_t getUpdatedCount() const noexcept {
+        return updated;
+    }
+
+    // Starts or stops keeping the slots of the nodes whose world state an update computed again, which `takeMoved` hands out, for the one part that follows the nodes that move, such as the meshes of the nodes. A tree keeps none unless one part asks, so an update allocates nothing for them.
+    void setTrackingMoves(bool value);
+
+    // Moves the slots of the nodes whose world state changed since the last call into the list after what it holds, as `Node::getIndex` names them. A slot may repeat and may name a node that went since.
+    void takeMoved(std::vector<std::uint32_t>& value);
 
     // The components of the nodes of the tree.
     [[nodiscard]] ComponentStore& getComponents() noexcept {
@@ -110,8 +131,14 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Moves the node under the parent through `relink`, keeping its place in the world when `keepWorld` asks for it, or throws before it moves anything when the parent cannot hold that place.
     virtual void moveSlot(std::uint32_t index, std::int32_t parent, bool keepWorld) = 0;
 
-    // Tells the dimension that the local state of the node changed, so its subtree computes its world state again.
-    virtual void markChanged(std::uint32_t index) = 0;
+    // Computes the world state of the dimension for the nodes of the order from `begin` to `end`, a whole subtree or the root of one, whose parents are up to date.
+    virtual void updateRange(std::size_t begin, std::size_t end) noexcept = 0;
+
+    // Marks that the local state of the node changed, so its subtree computes its world state again.
+    void markChanged(std::uint32_t index);
+
+    // Brings the world state of the changed subtrees up to date, on the job system when there is one and the subtrees are large.
+    void refresh(core::JobSystem* jobs);
 
     // Adds a node under the parent, or at the root for `kNone`, after the children the parent has, and returns its index, whose state of the dimension the caller then sets. Throws `std::length_error` past `kMaxNodes` nodes.
     std::uint32_t insert(std::int32_t parent, const CommonProperties& properties);
@@ -170,6 +197,18 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     };
 
     static constexpr std::size_t kEvents = 5;
+
+    // Pieces of at least this many nodes each update as one job.
+    static constexpr std::size_t kParallelGrain = 1024;
+
+    // Below one changed node in this many, the update sorts the changed nodes instead of scanning the whole order for them.
+    static constexpr std::size_t kScanShare = 32;
+
+    // A run of the order that updates as one piece: a whole subtree, whose root takes its parent from outside the run.
+    struct Range {
+        std::size_t begin = 0;
+        std::size_t end = 0;
+    };
 
     // A node that a clone copies, with the place of the copy of its parent among the copies, or none for the root of the copy.
     struct Copy {
@@ -237,6 +276,12 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Tells the nodes of the subtree that the hierarchy turned on or off whose state that changed, which are the nodes that are on themselves under nodes that are.
     void announceEnabled(std::uint32_t index);
 
+    // Finds the subtrees that hold changes, each from the highest node that changed, and clears the marks of their nodes.
+    void collectRanges();
+
+    // Splits the ranges into pieces of at most the grain, updating the root of each range it splits, and gathers the pieces into chunks of about the grain.
+    void splitRanges();
+
     std::vector<Link> links;
     std::vector<Detail> details;
     std::vector<std::int32_t> freeSlots;
@@ -250,6 +295,17 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     std::vector<Releasing> releasing;
     std::vector<Node> announcing;
+
+    // Whether the local state of each slot changed since the last update, the slots that changed, which may repeat and may name slots that went since, and the places and ranges an update works through.
+    std::vector<std::uint8_t> changed;
+    std::vector<std::uint32_t> dirty;
+    std::vector<std::uint32_t> dirtyPlaces;
+    std::vector<Range> ranges;
+    std::vector<Range> pieces;
+    std::vector<Range> chunks;
+    std::size_t updated = 0;
+    std::vector<std::uint32_t> moved;
+    bool trackingMoves = false;
     std::int32_t firstRoot = kNone;
     std::int32_t lastRoot = kNone;
     std::size_t count = 0;
