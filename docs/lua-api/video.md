@@ -219,7 +219,7 @@ The method [`clip:on`](#cliponevent-fn-options) listens to these events, which r
 | --- | --- | --- |
 | `ready` | The video opened, so its size and duration are known, and its first frame shows once it decoded. | None. |
 | `ended` | The video played to its end without `loop`. | None. |
-| `error` | The video cannot play. | A table `{message, code}`. The `code` is `'unsupported'` on a platform without a decoder of video files, and `'failed'` for a file the platform cannot decode or that breaks while it plays. |
+| `error` | The video cannot play. | A table `{message, code}`. The `code` is `'unsupported'` on a platform without a decoder of video files, and `'failed'` for a file the platform cannot decode or that breaks while it plays, and for a video that opens or grows larger than a texture of the GPU holds, whose message is `The video is <width> by <height> pixels, larger than the <size> pixels that a texture of this GPU holds on each side.`. |
 
 ```lua
 local video = require('haylen.video')

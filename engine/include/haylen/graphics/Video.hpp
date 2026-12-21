@@ -180,6 +180,9 @@ class Video final {
     void open(Opener opener);
     void checkOpen() const;
     void finishOpening(std::string failure);
+
+    // The sentence of a size that a texture of the device cannot hold, or nothing for a size that fits.
+    [[nodiscard]] std::string describeOversize(int width, int height) const;
     void fail();
     void present(ExternalTexture::Frame& frame);
     void updateClocked();

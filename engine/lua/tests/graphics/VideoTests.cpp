@@ -246,17 +246,17 @@ TEST_F(VideoTest, ReportsFilesThatFailAndPlatformsWithoutADecoder) {
     EXPECT_EQ(fixture.lua("return table.concat(events, ' ') .. ' ' .. none.error"), "unsupported This platform has no decoder of video files.");
 }
 
-// A size that the device cannot hold fails the video with the message of the image, whether the decoder tells it when it opens or a frame brings it later.
+// A size that the device cannot hold fails the video with the sentence of its size, whether the decoder tells it when it opens or a frame brings it later.
 TEST_F(VideoTest, FailsAVideoLargerThanTheDeviceHolds) {
     useDecoder({.info = {.duration = 1.0, .width = 20000, .height = 2}});
     fixture.runLua("events = {} wide = video.load('videos/intro.mp4') wide:on('error', function(error) events[#events + 1] = error.message end)");
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return wide.state") == "failed"; }));
-    EXPECT_EQ(fixture.lua("return table.concat(events, ' ')"), "The image of 20000 by 2 pixels is too large. An image has at most 16384 pixels on a side.");
+    EXPECT_EQ(fixture.lua("return table.concat(events, ' ')"), "The video is 20000 by 2 pixels, larger than the 16384 pixels that a texture of this GPU holds on each side.");
 
     useDecoder({.frameWidth = 20000});
     fixture.runLua("events = {} grown = video.load('videos/intro.mp4', {autoplay = true}) grown:on('error', function(error) events[#events + 1] = error.message end)");
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return grown.state") == "failed"; }));
-    EXPECT_EQ(fixture.lua("return table.concat(events, ' ') .. ' ' .. grown.texture.width"), "The image of 20000 by 2 pixels is too large. An image has at most 16384 pixels on a side. 4");
+    EXPECT_EQ(fixture.lua("return table.concat(events, ' ') .. ' ' .. grown.texture.width"), "The video is 20000 by 2 pixels, larger than the 16384 pixels that a texture of this GPU holds on each side. 4");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
