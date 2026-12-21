@@ -19,6 +19,7 @@
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "platform/web/WebPage.hpp"
+#include "platform/worker/Layer.hpp"
 
 // clang-format off
 EM_JS(int, haylen_js_has_animation_frames, (), {
@@ -70,12 +71,18 @@ int Runtime::run(int argc, char* argv[]) {
     return runtime->initialize(argc, argv);
 }
 
+Runtime* Runtime::find() noexcept {
+    const Layer* layer = platform::Process::getCurrent().getCapabilities().find<Layer>();
+    return layer != nullptr ? layer->running : nullptr;
+}
+
 void Runtime::setFrameRate(int framesPerSecond) {
     frameRate.setTarget(framesPerSecond);
     updateTiming();
 }
 
 void Runtime::receiveKey(std::string_view code, bool down, bool repeat, int modifiers) {
+    Runtime* running = find();
     if (running == nullptr) {
         return;
     }
@@ -86,6 +93,7 @@ void Runtime::receiveKey(std::string_view code, bool down, bool repeat, int modi
 }
 
 void Runtime::receiveMouse(Events::Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers) {
+    Runtime* running = find();
     if (running == nullptr) {
         return;
     }
@@ -96,6 +104,7 @@ void Runtime::receiveMouse(Events::Mouse change, int button, math::Vec2 position
 }
 
 void Runtime::receiveTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 position, int modifiers, const std::optional<Pen>& pen) {
+    Runtime* running = find();
     if (running == nullptr) {
         return;
     }
@@ -106,12 +115,14 @@ void Runtime::receiveTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 po
 }
 
 void Runtime::receiveHover(Events::Hover change, math::Vec2 position, int modifiers, const Pen& pen) {
+    Runtime* running = find();
     if (running != nullptr) {
         running->deliver(Events::translateHover(change, position, modifiers, running->window.getPixelDensity(), pen));
     }
 }
 
 void Runtime::receiveScroll(math::Vec2 value, bool precise, int modifiers) {
+    Runtime* running = find();
     if (running != nullptr) {
         running->deliver(Events::translateScroll(value, precise, modifiers));
     }
@@ -119,6 +130,7 @@ void Runtime::receiveScroll(math::Vec2 value, bool precise, int modifiers) {
 
 // The canvas box changed size or density, which the window reads again before the player resizes the swapchain to its drawable and the app hears it.
 void Runtime::receiveChange(Change change) {
+    Runtime* running = find();
     if (running == nullptr) {
         return;
     }
@@ -144,6 +156,7 @@ void Runtime::receiveChange(Change change) {
 }
 
 void Runtime::setPageVisible(bool visible) {
+    Runtime* running = find();
     if (running == nullptr) {
         return;
     }
@@ -178,13 +191,14 @@ Player::Options Runtime::getPlayerOptions() {
 
 // Without a player there is no window and no error screen, so a failure to create one goes to the log and the page, which would otherwise wait for an app that never starts.
 int Runtime::initialize(int argc, char* argv[]) {
-    running = this;
+    Layer& layer = platform::Process::getCurrent().getCapabilities().get<Layer>();
+    layer.running = this;
     try {
         Player::create(argc, argv, getPlayerOptions());
     } catch (const std::exception& error) {
         core::Log::error("The player could not start: {}", error.what());
         Player::reportFailure(core::AppError(error.what()).toJson());
-        running = nullptr;
+        layer.running = nullptr;
         delete this;
         return 1;
     }
@@ -287,7 +301,7 @@ void Runtime::quit() noexcept {
     Player::shutdownProcess();
     platform::Process::getCurrent().setWindow(nullptr);
     window.close();
-    running = nullptr;
+    platform::Process::getCurrent().getCapabilities().get<Layer>().running = nullptr;
 }
 
 } // namespace haylen::platform::worker

@@ -17,6 +17,7 @@
 #include "platform/web/PageModifiers.hpp"
 #include "platform/web/WebPage.hpp"
 #include "platform/web/WebServices.hpp"
+#include "platform/worker/Layer.hpp"
 #include "platform/worker/Runtime.hpp"
 
 // clang-format off
@@ -30,15 +31,18 @@ namespace haylen::platform {
 int WebMain::run(int argc, char* argv[]) {
     WebServices::forwardLog();
     const bool hostedInWorker = haylen_js_hosted_in_worker() != 0;
-    std::function<void(RuntimePlugin & runtime)> provide = &WebServices::provideInWorker;
+    // clang-format off
+    std::function<void(RuntimePlugin&)> provide = [](RuntimePlugin& runtime) {
+        runtime.addCapability(std::make_shared<worker::Layer>());
+        WebServices::provideInWorker(runtime);
+    };
     if (!hostedInWorker) {
-        // clang-format off
         provide = [](RuntimePlugin& runtime) {
             runtime.addCapability(std::make_shared<sdl::Layer>(sdl::Layer{.parts = getPageParts()}));
             WebServices::provideOnPage(runtime);
         };
-        // clang-format on
     }
+    // clang-format on
 
     if (const std::optional<std::string_view> missing = Process::start({.name = hostedInWorker ? "worker" : "sdl", .provide = provide, .openBundledPackage = &WebServices::openBundledPackage})) {
         core::Log::error("{}", *missing);

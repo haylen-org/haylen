@@ -35,9 +35,7 @@ class Runtime final {
     static int run(int argc, char* argv[]);
 
     // The runtime of the worker while its window lives.
-    [[nodiscard]] static Runtime* find() noexcept {
-        return running;
-    }
+    [[nodiscard]] static Runtime* find() noexcept;
 
     [[nodiscard]] Window& getWindow() noexcept {
         return window;
@@ -72,8 +70,6 @@ class Runtime final {
     // The values that the page posts for each controller: its index, its buttons and its axes.
     static constexpr std::size_t kRecordSize = 1 + Gamepads::kButtonCount + Gamepads::kAxisCount;
     static constexpr std::size_t kMaxControllers = 8;
-
-    static inline Runtime* running = nullptr;
 
     static void onFrame(void* state);
     [[nodiscard]] static bool hasAnimationFrames() noexcept;
