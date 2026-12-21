@@ -10,17 +10,22 @@
 #include <utility>
 #include <vector>
 
+#include "assets/ScriptedAsset.hpp"
 #include "assets/ScriptedSource.hpp"
+#include "assets/ScriptedType.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
+#include "haylen/io/Path.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -39,7 +44,7 @@ haylen::assets::Manager& AssetsBinding::getAssets(lua_State* L) {
     return lua::Runtime::getEngine(L).getAssets();
 }
 
-const lua::modules::AssetsModule& AssetsBinding::getForms(lua_State* L) {
+lua::modules::AssetsModule& AssetsBinding::getForms(lua_State* L) {
     return lua::Runtime::getEngine(L).getService<lua::ScriptPlugin>().getModule<lua::modules::AssetsModule>();
 }
 
@@ -329,6 +334,96 @@ int AssetsBinding::addExtensions(lua_State* L) {
     return 1;
 }
 
+// Adds an asset type of the scripts with `addType(type, {owner})`, until the owner ends or the connection is disconnected.
+int AssetsBinding::addType(lua_State* L) {
+    return addScriptedType(L, false);
+}
+
+// Puts an asset type of the scripts in the place of the type of its name with `replaceType(type, {owner})`, until the owner ends or the connection is disconnected, when the type it replaced loads again.
+int AssetsBinding::replaceType(lua_State* L) {
+    return addScriptedType(L, true);
+}
+
+int AssetsBinding::addScriptedType(lua_State* L, bool replacing) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    lua::Table::checkFields(L, 1, {ScriptedType::kFields});
+    const int owner = pushOwner(L, 2);
+    lua::modules::AssetsModule& forms = getForms(L);
+    const auto type = std::make_shared<ScriptedType>(L, 1, owner, forms.getLifetime());
+    forms.addScriptedForm(type->getName());
+
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
+    haylen::assets::Manager& manager = getAssets(L);
+    haylen::core::Connection connection = replacing ? manager.replaceType(type->describe(), lifetime) : manager.addType(type->describe(), lifetime);
+    if (owner != 0) {
+        lua::Owners::add(L, owner, connection);
+    }
+
+    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    return 1;
+}
+
+int AssetsBinding::assetValue(lua_State* L) {
+    lua::Userdata::check<ScriptedAsset>(L, 1).pushValue(L);
+    return 1;
+}
+
+int AssetsBinding::assetType(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<ScriptedAsset>(L, 1).getType());
+    return 1;
+}
+
+int AssetsBinding::assetPath(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<ScriptedAsset>(L, 1).getPath());
+    return 1;
+}
+
+int AssetsBinding::normalizeOptions(lua_State* L) {
+    const auto type = lua::Stack::read<std::string>(L, 1);
+    lua::JsonConverter::push(L, getAssets(L).normalizeOptions(type, readOptions(L, 2)));
+    return 1;
+}
+
+// Reloads the live assets of a changed file with `reload(path)` and returns how many changed in place and how many of types that cannot went stale.
+int AssetsBinding::reload(lua_State* L) {
+    const haylen::assets::Manager::Reload reloaded = getAssets(L).reload(lua::Stack::read<std::string_view>(L, 1));
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, reloaded.inPlace);
+    lua_setfield(L, -2, "inPlace");
+    lua::Stack::push(L, reloaded.stale);
+    lua_setfield(L, -2, "stale");
+    return 1;
+}
+
+// Brings the files of the list that are not on the device with `acquireAsync(paths, {owner, cancel})`, and returns a promise that resolves once every file is on the device and rejects with the code `download` and the reason of a file that did not come down.
+int AssetsBinding::acquireAsync(lua_State* L) {
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    auto paths = lua::Stack::read<std::vector<std::string>>(L, 1);
+    lua::Promise::checkOptions(L, 2);
+
+    const lua::Promise promise(engine);
+    // clang-format off
+    auto settle = [promise](std::string error) {
+        if (error.empty()) {
+            promise.resolve(haylen::core::Json());
+            return;
+        }
+
+        promise.reject(lua::Promise::Failure{.code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(haylen::assets::LoadError::Problem::Download)), .message = std::move(error)});
+    };
+    // clang-format on
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    engine.getAssets().acquireAsync(std::move(paths), std::move(settle), cancellation->getLifetime());
+    promise.tie(L, 2, "assets.acquireAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
+    return 1;
+}
+
+int AssetsBinding::requireLocal(lua_State* L) {
+    getAssets(L).requireLocal(haylen::io::Path::normalizeAsset(lua::Stack::read<std::string_view>(L, 1)));
+    return 0;
+}
+
 int AssetsBinding::pushOwner(lua_State* L, int index) {
     if (!lua_isnoneornil(L, index)) {
         luaL_checktype(L, index, LUA_TTABLE);
@@ -364,13 +459,14 @@ int AssetsBinding::uploadCount(lua_State* L) {
 
 int AssetsBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"texture", &lua::Binding::native<&texture>}, {"font", &lua::Binding::native<&font>}, {"shader", &lua::Binding::native<&shader>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"json", &lua::Binding::native<&json>}, {"text", &lua::Binding::native<&text>}, {"bytes", &lua::Binding::native<&bytes>}, {"bytesAsync", &lua::Binding::native<&bytesAsync>}, {"fileSize", &lua::Binding::native<&fileSize>}, {"exists", &lua::Binding::native<&exists>}, {"list", &lua::Binding::native<&list>}, {"typeForPath", &lua::Binding::native<&typeForPath>}, {"hasType", &hasType}, {"load", &lua::Binding::native<&load>}, {"loadAsync", &lua::Binding::native<&loadAsync>}, {"defineGroups", &lua::Binding::native<&defineGroups>}, {"defineGroup", &lua::Binding::native<&defineGroup>}, {"preloadAsync", &lua::Binding::native<&preload>}, {"unloadGroup", &lua::Binding::native<&unloadGroup>}, {"groupProgress", &lua::Binding::native<&groupProgress>}, {"groupLoaded", &lua::Binding::native<&groupLoaded>}, {"groups", &lua::Binding::native<&groups>}, {"groupPaths", &lua::Binding::native<&groupPaths>}, {"cachedCount", &cachedCount}, {"pendingCount", &pendingCount}, {"addSource", &lua::Binding::native<&addSource>}, {"addExtensions", &lua::Binding::native<&addExtensions>}, {"releaseUnused", &releaseUnused}, {"setUploadBudget", &lua::Binding::native<&setUploadBudget>}, {"uploadBudget", &uploadBudget}, {"uploadCount", &uploadCount}, {nullptr, nullptr},
+        {"texture", &lua::Binding::native<&texture>}, {"font", &lua::Binding::native<&font>}, {"shader", &lua::Binding::native<&shader>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"json", &lua::Binding::native<&json>}, {"text", &lua::Binding::native<&text>}, {"bytes", &lua::Binding::native<&bytes>}, {"bytesAsync", &lua::Binding::native<&bytesAsync>}, {"fileSize", &lua::Binding::native<&fileSize>}, {"exists", &lua::Binding::native<&exists>}, {"list", &lua::Binding::native<&list>}, {"typeForPath", &lua::Binding::native<&typeForPath>}, {"hasType", &hasType}, {"load", &lua::Binding::native<&load>}, {"loadAsync", &lua::Binding::native<&loadAsync>}, {"defineGroups", &lua::Binding::native<&defineGroups>}, {"defineGroup", &lua::Binding::native<&defineGroup>}, {"preloadAsync", &lua::Binding::native<&preload>}, {"unloadGroup", &lua::Binding::native<&unloadGroup>}, {"groupProgress", &lua::Binding::native<&groupProgress>}, {"groupLoaded", &lua::Binding::native<&groupLoaded>}, {"groups", &lua::Binding::native<&groups>}, {"groupPaths", &lua::Binding::native<&groupPaths>}, {"cachedCount", &cachedCount}, {"pendingCount", &pendingCount}, {"addSource", &lua::Binding::native<&addSource>}, {"addExtensions", &lua::Binding::native<&addExtensions>}, {"addType", &lua::Binding::native<&addType>}, {"replaceType", &lua::Binding::native<&replaceType>}, {"normalizeOptions", &lua::Binding::native<&normalizeOptions>}, {"reload", &lua::Binding::native<&reload>}, {"acquireAsync", &lua::Binding::native<&acquireAsync>}, {"requireLocal", &lua::Binding::native<&requireLocal>}, {"releaseUnused", &releaseUnused}, {"setUploadBudget", &lua::Binding::native<&setUploadBudget>}, {"uploadBudget", &uploadBudget}, {"uploadCount", &uploadCount}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
 }
 
 void AssetsBinding::install(lua_State* L) {
+    lua::ClassBuilder<ScriptedAsset>(L).property("value", &assetValue).property("type", &assetType).property("path", &assetPath).meta("__eq", &lua::Userdata::equal<ScriptedAsset>).install();
     lua::Binding::preload(L, "haylen.assets", &open);
 }
 

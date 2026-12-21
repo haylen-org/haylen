@@ -20,7 +20,7 @@ class AssetsLuaTest : public ::testing::Test {
         const std::vector<std::uint8_t> image = test::TestFiles::pngImage(8, 4, 0xFFFFFFFFU);
         const std::span<const std::uint8_t> font = haylen::core::EmbeddedFiles::getDefaultFont();
         return {
-            {"content/images/hero.png", std::string(image.begin(), image.end())}, {"content/images/tree.png", std::string(image.begin(), image.end())}, {"content/fonts/ui.ttf", std::string(font.begin(), font.end())}, {"content/data/level.json", R"({"trees": [1, 2, 3]})"}, {"content/data/notes.txt", "notes"}, {"content/preload.json", R"({"groups": {"world": ["images/"], "broken": ["images/missing.png"]}})"},
+            {"content/images/hero.png", std::string(image.begin(), image.end())}, {"content/images/tree.png", std::string(image.begin(), image.end())}, {"content/fonts/ui.ttf", std::string(font.begin(), font.end())}, {"content/data/level.json", R"({"trees": [1, 2, 3]})"}, {"content/data/notes.txt", "notes"}, {"content/preload.json", R"({"groups": {"world": ["images/"], "broken": ["images/missing.png"]}})"}, {"content/levels/one.level", "3 trees"},
         };
     }
 
@@ -47,7 +47,7 @@ TEST_F(AssetsLuaTest, LoadsAssetsSynchronously) {
     EXPECT_EQ(lua("return assets.text('data/notes.txt')"), "notes");
     EXPECT_EQ(lua("return assets.exists('data/notes.txt') and not assets.exists('data/missing.txt')"), "true");
     EXPECT_EQ(lua("return table.concat(assets.list('images'), ',')"), "images/hero.png,images/tree.png");
-    EXPECT_EQ(lua("return #assets.list()"), "6");
+    EXPECT_EQ(lua("return #assets.list()"), "7");
     EXPECT_EQ(lua("return assets.load('images/hero.png').height .. ' ' .. #assets.load('data/level.json', 'json').trees"), "4 3");
     EXPECT_NE(lua("return assets.load('data/notes.txt')").find("No asset type handles the file \"data/notes.txt\"."), std::string::npos);
     EXPECT_NE(lua("return assets.texture('images/missing.png')").find("The package file \"test/content/images/missing.png\" was not found."), std::string::npos);
@@ -71,6 +71,7 @@ TEST_F(AssetsLuaTest, BringsAssetsThroughASourceOfLua) {
     )");
     // clang-format on
     EXPECT_NE(lua("assets.load('images/tree.png')").find("The asset \"images/tree.png\" is not on the device yet"), std::string::npos);
+    EXPECT_NE(lua("assets.requireLocal('./images/tree.png')").find("The asset \"images/tree.png\" is not on the device yet"), std::string::npos);
 
     lua("async.spawn(function() local tree = assets.loadAsync('images/tree.png'):await() width = tree.width end)");
     ASSERT_TRUE(waitFor("#requests == 1"));
@@ -86,11 +87,80 @@ TEST_F(AssetsLuaTest, BringsAssetsThroughASourceOfLua) {
     ASSERT_TRUE(waitFor("refused ~= nil"));
     EXPECT_NE(lua("return tostring(refused)").find("The server is down."), std::string::npos);
 
+    lua("async.spawn(function() local _, message, failure = assets.acquireAsync({'images/tree.png', 'images/hero.png'}):await() acquired = failure.code .. ' ' .. message end)");
+    ASSERT_TRUE(waitFor("#requests == 3"));
+    EXPECT_EQ(lua("return asked[3]"), "images/tree.png");
+    lua("requests[3]('The network is off.')");
+    ASSERT_TRUE(waitFor("acquired ~= nil"));
+    EXPECT_NE(lua("return acquired").find("download The network is off."), std::string::npos);
+    lua("async.spawn(function() local value, message = assets.acquireAsync({'images/tree.png'}):await() acquired = tostring(value) .. ' ' .. tostring(message) end)");
+    ASSERT_TRUE(waitFor("#requests == 4"));
+    lua("requests[4]()");
+    ASSERT_TRUE(waitFor("acquired == 'nil nil'"));
+    EXPECT_EQ(lua("assets.requireLocal('images/tree.png') return 'local'"), "local");
+
     EXPECT_NE(lua("assets.addSource({isLocal = function() return true end})").find("An asset source needs the function \"acquire\""), std::string::npos);
     EXPECT_NE(lua("assets.addSource({isLocal = function() end, acquire = function() end, extra = 1})").find("Unknown option \"extra\"."), std::string::npos);
 
     lua("source:disconnect()");
     EXPECT_EQ(lua("return assets.texture('images/tree.png').width"), "8");
+}
+
+// An asset type of the scripts makes its assets through its function, changes them in place when their file changes and leaves the cache once nothing holds them, and it ends with its owner.
+TEST_F(AssetsLuaTest, LoadsReloadsAndUnloadsAnAssetTypeOfLua) {
+    // clang-format off
+    lua(R"(
+        heard = {}
+        require('haylen.events').on('assetUnloaded', function(event) heard[#heard + 1] = event.type .. ' ' .. event.path end)
+        owner, loads = {}, 0
+        levels = assets.addType({
+            name = 'level',
+            extensions = {'.level'},
+            options = {'scale'},
+            load = function(bytes, path, options)
+                loads = loads + 1
+                return {text = bytes, scale = options.scale or 1}
+            end,
+            reload = function(level, bytes)
+                level.text = bytes
+                return level
+            end,
+        }, {owner = owner})
+        base = assets.cachedCount()
+        level = assets.load('levels/one.level', nil, {scale = 2})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return level.value.text .. ' ' .. level.value.scale .. ' ' .. level.type .. ' ' .. level.path"), "3 trees 2 level levels/one.level");
+    EXPECT_EQ(lua("return tostring(assets.load('levels/one.level', 'level', {scale = 2}) == level) .. ' ' .. loads"), "true 1");
+    EXPECT_EQ(lua("return assets.normalizeOptions('level', {scale = 2}).scale"), "2");
+
+    fixture.package().setFile("content/levels/one.level", test::TestFiles::bytes("5 trees"));
+    EXPECT_EQ(lua("local reloaded = assets.reload('levels/one.level') return reloaded.inPlace .. ' ' .. reloaded.stale .. ' ' .. level.value.text"), "1 0 5 trees");
+
+    lua("level = nil collectgarbage() collectgarbage() assets.releaseUnused()");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return assets.cachedCount() - base .. ' ' .. table.concat(heard, ',')"), "0 level levels/one.level");
+
+    lua("doubled = assets.replaceType({name = 'level', load = function(bytes) return {text = bytes .. ' twice'} end}, {owner = owner})");
+    EXPECT_EQ(lua("return assets.load('levels/one.level').value.text"), "5 trees twice");
+    lua("doubled:disconnect() collectgarbage() collectgarbage() assets.releaseUnused()");
+    EXPECT_EQ(lua("return assets.load('levels/one.level').value.text"), "5 trees");
+
+    lua("owner = nil collectgarbage() collectgarbage()");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return assets.hasType('level')"), "false");
+}
+
+TEST_F(AssetsLuaTest, ExplainsAssetTypesOfLuaThatCannotLoad) {
+    EXPECT_NE(lua("assets.addType({name = 'texture', load = function() end})").find("The asset type \"texture\" belongs to the engine or to a plugin, so an asset type of Lua takes another name."), std::string::npos);
+    EXPECT_NE(lua("assets.addType({name = 'note'})").find("The asset type \"note\" needs the function \"load\""), std::string::npos);
+    EXPECT_NE(lua("assets.addType({load = function() end})").find("An asset type of Lua needs its \"name\""), std::string::npos);
+    EXPECT_NE(lua("assets.addType({name = 'note', load = function() end, reload = 1})").find("The \"reload\" of the asset type \"note\" must be a function"), std::string::npos);
+    EXPECT_EQ(lua("return select(2, pcall(assets.addType, {name = 'note', load = function() end, decode = 1}))"), "Unknown option \"decode\".");
+
+    lua("notes = assets.addType({name = 'note', extensions = {'.txt'}, load = function() end})");
+    EXPECT_NE(lua("return assets.load('data/notes.txt')").find("The function \"load\" of the asset type \"note\" returned nothing for \"data/notes.txt\". Return the value of the asset."), std::string::npos);
+    EXPECT_NE(lua("return assets.normalizeOptions('note', {scale = 2})").find("Unknown option \"scale\"."), std::string::npos);
 }
 
 TEST_F(AssetsLuaTest, InspectsTypesFilesAndTheCache) {

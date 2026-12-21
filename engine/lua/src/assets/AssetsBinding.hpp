@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -18,7 +19,7 @@ class AssetsModule;
 }
 
 namespace haylen::lua::assets {
-// Installs `haylen.assets`, which loads assets synchronously or through promises, manages preload groups and sets the upload budget of a frame.
+// Installs `haylen.assets`, which loads assets synchronously or through promises, adds the asset types of scripts, manages preload groups and sets the upload budget of a frame.
 class AssetsBinding final {
   public:
     static void install(lua_State* L);
@@ -28,7 +29,7 @@ class AssetsBinding final {
     static constexpr std::array<std::string_view, 1> kOwnerOptions{"owner"};
 
     [[nodiscard]] static haylen::assets::Manager& getAssets(lua_State* L);
-    [[nodiscard]] static const lua::modules::AssetsModule& getForms(lua_State* L);
+    [[nodiscard]] static lua::modules::AssetsModule& getForms(lua_State* L);
     [[nodiscard]] static haylen::core::Json readOptions(lua_State* L, int index);
 
     // Pushes the owner of the options table at the index, or the default owner, and returns its index, or 0 without one.
@@ -66,6 +67,18 @@ class AssetsBinding final {
     static int pendingCount(lua_State* L);
     static int addSource(lua_State* L);
     static int addExtensions(lua_State* L);
+    static int addType(lua_State* L);
+    static int replaceType(lua_State* L);
+
+    // Adds the asset type of Lua that the table at index 1 describes, with the owner of the options at index 2, or puts it in the place of the type of its name.
+    static int addScriptedType(lua_State* L, bool replacing);
+    static int assetValue(lua_State* L);
+    static int assetType(lua_State* L);
+    static int assetPath(lua_State* L);
+    static int normalizeOptions(lua_State* L);
+    static int reload(lua_State* L);
+    static int acquireAsync(lua_State* L);
+    static int requireLocal(lua_State* L);
     static int releaseUnused(lua_State* L);
     static int setUploadBudget(lua_State* L);
     static int uploadBudget(lua_State* L);

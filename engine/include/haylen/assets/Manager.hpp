@@ -35,6 +35,7 @@ class PackageReader;
 } // namespace haylen::io
 
 namespace haylen::core {
+class Engine;
 class EventBus;
 } // namespace haylen::core
 
@@ -239,9 +240,6 @@ class Manager final {
     // Reloads every live asset read from a changed file, a path relative to the content folder. Assets nobody holds anymore just leave the cache.
     Reload reload(std::string_view path);
 
-    // Drops every pending callback and group listener without running them, before the systems they point into shut down.
-    void cancelAll() noexcept;
-
     // Brings the files of the content folder that are not on the device, such as the files that a model names beside it, and calls back on the frame thread with an error message, empty once every file is on the device. Files that are all on the device call back at once.
     void acquireAsync(std::vector<std::string> paths, std::function<void(std::string)> callback, core::Lifetime owner = {});
 
@@ -262,6 +260,9 @@ class Manager final {
     }
 
   private:
+    // The engine drops the callbacks of the loads when it shuts down, which no app does.
+    friend class core::Engine;
+
     static constexpr double kDefaultUploadBudget = 0.004;
 
     template <typename T> using View = std::function<T(const std::shared_ptr<void>&)>;
@@ -495,6 +496,9 @@ class Manager final {
     [[nodiscard]] static float getProgress(const Group& group) noexcept;
     void reportGroupProgress(Group& group) const;
     void finish(const std::string& key, const std::shared_ptr<void>& asset, const std::optional<LoadError>& error);
+
+    // Drops every pending callback and group listener without running them, before the systems they point into shut down.
+    void cancelAll() noexcept;
 
     // Wraps a new asset so the manager learns when its last holder lets go, and announces it.
     [[nodiscard]] std::shared_ptr<void> track(std::shared_ptr<void> asset, const Request& request) const;

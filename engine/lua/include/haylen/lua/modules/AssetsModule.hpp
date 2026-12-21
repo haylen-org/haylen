@@ -34,6 +34,9 @@ class AssetsModule final : public Module {
     }
     void install(haylen::core::Engine& engine, lua_State* L) override;
 
+    // Gives up the loads that Lua waits for and ends the lifetime of the module, so the asset types of Lua let go of their functions and of the values of their assets.
+    void stop(haylen::core::Engine& engine) override;
+
     // Adds how the assets of a type, which its typed loads hand out as `T`, reach Lua. Throws `std::invalid_argument` for a type that has a form in Lua already.
     template <typename T> void addPusher(std::string type, Pusher<T> pusher) {
         const auto push = std::make_shared<const Pusher<T>>(std::move(pusher));
@@ -61,6 +64,14 @@ class AssetsModule final : public Module {
         // clang-format on
     }
 
+    // Gives the assets of an asset type of Lua their form in Lua, the `Asset` that holds the value that the function `load` of the type made. Throws `std::invalid_argument` for a type whose assets reach Lua another way.
+    void addScriptedForm(const std::string& type);
+
+    // The lifetime of the Lua values that the module and the asset types of Lua keep, which ends when the app stops, before the Lua state closes.
+    [[nodiscard]] haylen::core::Lifetime getLifetime() const noexcept {
+        return lifetime.getLifetime();
+    }
+
     // Load an asset and push it, or push a promise that resolves with it. Throw `std::logic_error` when no module added how the assets of the type reach Lua.
     void load(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options) const;
     // Pushes the promise of a load in the background, which the `owner` and the `cancel` of the options table at index give up with the code `cancelled`, as `Promise::tie` describes.
@@ -74,6 +85,7 @@ class AssetsModule final : public Module {
     struct Form {
         std::function<void(lua_State*, haylen::assets::Manager&, std::string_view, std::string_view, const haylen::core::Json&)> load;
         std::function<void(haylen::assets::Manager&, std::string_view, std::string_view, const haylen::core::Json&, haylen::core::Lifetime, Promise)> loadAsync;
+        bool scripted = false;
     };
 
     void addForm(std::string type, Form form);

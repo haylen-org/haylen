@@ -719,18 +719,6 @@ TEST_F(AssetsManagerTest, UnloadingDuringALoadDropsItsResults) {
     fixture.frames(1);
     EXPECT_EQ(emptyFailures, (std::vector<std::string>{"The asset group \"empty\" was unloaded before it finished loading."}));
     EXPECT_FALSE(assets.isGroupLoaded("empty"));
-
-    bool completed = false;
-    assets.preload("menu", {}, [&](std::vector<std::string>) { completed = true; });
-    assets.cancelAll();
-    EXPECT_EQ(assets.getPendingCount(), 0U);
-
-    bool reloaded = false;
-    const haylen::assets::Handle<haylen::graphics::Texture> reloadedLoad = assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png");
-    reloadedLoad.onDone([&](const haylen::assets::Handle<haylen::graphics::Texture>& done) { reloaded = done.get().isValid(); }, {});
-    ASSERT_TRUE(fixture.frameUntil([&] { return reloaded; }));
-    EXPECT_FALSE(completed);
-    EXPECT_FALSE(assets.isGroupLoaded("menu"));
 }
 
 TEST_F(AssetsManagerTest, ReloadsFilesWhosePathsHoldAnyCharacter) {

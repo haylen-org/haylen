@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "assets/AssetsBinding.hpp"
+#include "assets/ScriptedAsset.hpp"
 #include "graphics/ImageBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -43,6 +44,25 @@ AssetsModule::AssetsModule() {
 
 void AssetsModule::install(haylen::core::Engine&, lua_State* L) {
     lua::assets::AssetsBinding::install(L);
+}
+
+void AssetsModule::stop(haylen::core::Engine&) {
+    loading.clear();
+    lifetime.end();
+}
+
+// Every asset type of Lua hands out the same kind of value, so a name keeps its form once a type of Lua has it.
+void AssetsModule::addScriptedForm(const std::string& type) {
+    if (const auto found = forms.find(type); found != forms.end()) {
+        if (!found->second.scripted) {
+            throw std::invalid_argument("The asset type \"" + type + "\" belongs to the engine or to a plugin, so an asset type of Lua takes another name.");
+        }
+
+        return;
+    }
+
+    addPusher<std::shared_ptr<lua::assets::ScriptedAsset>>(type, [](lua_State* L, const std::shared_ptr<lua::assets::ScriptedAsset>& asset) { Userdata::emplace<lua::assets::ScriptedAsset>(L, asset); });
+    forms.at(type).scripted = true;
 }
 
 void AssetsModule::reject(const Promise& promise, const haylen::assets::LoadError& error, const std::string& path) {

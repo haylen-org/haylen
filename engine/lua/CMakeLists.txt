@@ -145,7 +145,9 @@ set(HAYLEN_LUA_SOURCES
   src/ai/PerceptionBinding.cpp
   src/ai/UtilityBinding.cpp
   src/assets/AssetsBinding.cpp
+  src/assets/ScriptedAsset.cpp
   src/assets/ScriptedSource.cpp
+  src/assets/ScriptedType.cpp
   src/audio/AudioBinding.cpp
   src/audio/EffectBinding.cpp
   src/audio/TapBinding.cpp

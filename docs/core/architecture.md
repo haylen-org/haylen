@@ -196,7 +196,7 @@ Every Lua module of the engine has exactly one module class, named after it in `
 
 | Module | Lua module | Other duties |
 | --- | --- | --- |
-| `AssetsModule` | `haylen.assets` | Keeps how the assets of every type reach Lua, which the other modules add with `AssetsModule::addPusher<T>` for the value that the typed loads of the type hand out, and pushes textures, images, fonts, shaders, vector images and JSON itself. |
+| `AssetsModule` | `haylen.assets` | Keeps how the assets of every type reach Lua, which the other modules add with `AssetsModule::addPusher<T>` for the value that the typed loads of the type hand out, pushes textures, images, fonts, shaders, vector images and JSON itself, and hands out the assets of the asset types that scripts add as an `Asset`, whose Lua values it lets go of when the app stops. |
 | `Animation2DModule`, `Particles2DModule`, `AudioModule`, `TiledModule`, `Nodes2DModule`, `ConversationModule`, `Navigation3DModule` | `haylen.animation2d`, `haylen.particles2d`, `haylen.audio`, `haylen.tiled`, `haylen.nodes2d`, `haylen.conversation`, `haylen.navigation3d` | Add how the assets of their plugins reach Lua. |
 | `HotReloadModule` | `haylen.hotReload` | Gives the hot reload plugin the Lua state, whose `require` its module graph replaces in development. |
 | `UiModule` | `haylen.ui` | Hands the events of the GUIs to the handlers of their nodes after every listener of the GUI, and lets go of what Lua keeps of a GUI once it unmounted. |

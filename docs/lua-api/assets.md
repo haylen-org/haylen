@@ -366,6 +366,108 @@ assets.addExtensions('json', {'.level'}, {owner = self})
 local forest = assets.load('levels/forest.level')
 ```
 
+## Asset types of scripts
+
+A script adds an asset type of its own for the files of a format that the app reads itself, such as the levels of a game in a text format. The asset manager reads the file on the I/O pool, the functions of the type run on the frame thread, and the assets of the type share the cache, the preload groups and the delivery of every other asset.
+
+### assets.addType(type, options)
+
+Adds an asset type that the table `type` describes and returns a [`Connection`](signal.md#connection) that removes it. The type loads until the connection is disconnected or the owner ends, and its loads hand out an [`Asset`](#asset). The table `options` takes `owner`, which is the [default owner](events.md#owners) when it is left out, and any other key raises `Unknown option "<key>".`. The table `type` takes these keys, and any other key raises `Unknown option "<key>".`:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | The name that loads give the type, such as `'level'`. |
+| `extensions` | list of strings | The extensions with their dot, such as `'.level'`, whose files load as the type when a load names no type. |
+| `options` | list of strings | The names of the options that the loads of the type take. Equal options share one asset, and `owner` and `cancel` belong to the loads themselves, so no type takes them. |
+| `load` | `load(bytes, path, options)` | Returns the value of an asset from the bytes of its file as a Lua string, its path and the table of its options. It must return a value other than `nil`. |
+| `reload` | `reload(value, bytes, path, options)` | Optional. Returns the value of an asset whose file changed, which may be its value changed in place. Without it, an asset whose file changed leaves the cache, so the next load reads the file again, and its live assets announce `assetChanged`. |
+
+A type without a name raises `An asset type of Lua needs its "name", the name that its loads give it.`, a type without `load` raises `The asset type "<name>" needs the function "load", which returns the value of an asset made from the bytes of its file.`, and a name that another type has raises `The asset type "<name>" exists already. A plugin that changes how it loads replaces it by its name.`, which `assets.replaceType` does. The name of a type of the engine or of a plugin raises `The asset type "<name>" belongs to the engine or to a plugin, so an asset type of Lua takes another name.`, even while its plugin is left out. A load fails with the code `creation` when `load` raises an error or returns `nil`, as `The function "load" of the asset type "<name>" returned nothing for "<path>". Return the value of the asset.`.
+
+```lua
+local assets = require('haylen.assets')
+
+-- A level file holds one row of tiles on each line.
+assets.addType({
+    name = 'level',
+    extensions = {'.level'},
+    load = function(bytes, path, options)
+        local rows = {}
+        for line in bytes:gmatch('[^\n]+') do
+            rows[#rows + 1] = line
+        end
+        return {rows = rows}
+    end,
+    reload = function(level, bytes)
+        level.rows = {}
+        for line in bytes:gmatch('[^\n]+') do
+            level.rows[#level.rows + 1] = line
+        end
+        return level
+    end,
+}, {owner = self})
+
+local forest = assets.load('levels/forest.level')
+print(#forest.value.rows)
+```
+
+### assets.replaceType(type, options)
+
+Puts an asset type of the scripts in the place of the type of the same name, with the keys and the options of [`assets.addType`](#assetsaddtypetype-options), and returns a [`Connection`](signal.md#connection). The type it replaced loads again once the connection is disconnected or the owner ends. Only a type of the scripts can be replaced this way, so a name that no type has raises `No asset type is named "<name>", so there is none to replace.`, and the name of a type of the engine or of a plugin raises the error of `assets.addType`. Assets already in the cache stay as their type made them.
+
+```lua
+local assets = require('haylen.assets')
+
+-- A mode of the editor reads levels with markers for the hidden tiles.
+local editing = assets.replaceType({
+    name = 'level',
+    load = function(bytes)
+        return {rows = {bytes}, editing = true}
+    end,
+}, {owner = self})
+
+editing:disconnect()
+```
+
+### Asset
+
+The value that the loads of an asset type of the scripts hand out. Two loads of the same file with equal options hand out the same asset, and `==` compares them. The cache keeps the asset while a Lua value or a preload group holds it, and once nothing does it leaves memory and `assetUnloaded` is published.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `value` | any | The value that `load` returned, or the value that `reload` returned last. Read-only. |
+| `type` | string | The name of the asset type. Read-only. |
+| `path` | string | The path of the file, relative to the content folder. Read-only. |
+
+```lua
+local assets = require('haylen.assets')
+
+local level = assets.load('levels/forest.level')
+print(level.type, level.path, #level.value.rows)
+```
+
+### assets.reload(path)
+
+Reloads every live asset read from a file that changed, a path relative to the content folder, and returns the table `{inPlace = count, stale = count}`. The assets of types that reload change in place, so every holder sees the new content and `assetReloaded` is published. The assets of the other types leave the cache and count as stale, and `assetChanged` is published for them. Assets that nothing holds just leave the cache. Development reloads every changed file this way by itself, so an app calls it for files that it changes on its own, such as a mounted folder of a mod. A file that no longer reads raises the error of its type.
+
+```lua
+local assets = require('haylen.assets')
+
+local reloaded = assets.reload('levels/forest.level')
+print(reloaded.inPlace, reloaded.stale)
+```
+
+### assets.normalizeOptions(type, options)
+
+Returns the options of a load of the type in the form that the cache compares, with the defaults of the type filled in where the type has them, so two tables that load the same asset return equal options. A type that does not exist raises `The asset type "<type>" does not exist. Load the asset with a type that the engine or a plugin of the app adds.`, and an option that the type does not take raises `Unknown option "<key>".`.
+
+```lua
+local assets = require('haylen.assets')
+
+local options = assets.normalizeOptions('texture', {filter = 'linear'})
+print(options.filter, options.wrapU)
+```
+
 ## Sources
 
 A source tells the assets which files are on the device and brings the others, such as the files of a catalog that a script downloads from a server of the app. The content plugin is the source of every app, as [delivery](../content/loading.md#delivery) describes, and a source added later answers in its place while it lives.
@@ -413,6 +515,40 @@ function plugin:start()
 end
 
 return plugin
+```
+
+### assets.acquireAsync(paths, options)
+
+Brings the files of the list `paths` that are not on the device through the source, without loading them, such as the files that a loader of a plugin reads beside an asset. It returns a promise that resolves once every file is on the device, at once when they all are, and rejects with the code `download` and the reason of the source when a file did not come down. The table `options` takes the keys of the call, and any other key raises `Unknown option "<key>".`:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+```lua
+local async = require('async')
+local assets = require('haylen.assets')
+
+async.spawn(function()
+    local _, message = assets.acquireAsync({'music/theme.ogg', 'music/boss.ogg'}):await()
+    if message then
+        print(message)
+    end
+end)
+```
+
+### assets.requireLocal(path)
+
+Raises `The asset "<path>" is not on the device yet, since it downloads when the app asks for it. Load it with "loadAsync" or a preload group, which bring it first.` when the file of the path is not on the device, the error that a synchronous load raises for it, and does nothing otherwise. Use it before reading a file of the content folder with code of its own.
+
+```lua
+local assets = require('haylen.assets')
+
+local ok, message = pcall(assets.requireLocal, 'levels/forest.level')
+if not ok then
+    print(message)
+end
 ```
 
 ## Preload groups
