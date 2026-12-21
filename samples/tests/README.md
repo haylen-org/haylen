@@ -65,7 +65,7 @@ Every test of 3D whose subject is an object or an effect seen on a ground shows 
 | `source/harness/` | What every test shares: the catalog of the manifests, the menu, the test list, the base class `Test` with its frame and play area, the unsupported page, the automatic run with its shards, rows of checks, a log of lines, a pointer for every device and the way between the screens. |
 | `source/categories/<category>/` | One folder per category with `manifest.lua`, one file per test and the modules its tests share. |
 | `content/<category>/` | The assets of each category, and `content/fonts/` the open-license fonts that several categories share, each next to its license. |
-| `plugins/` | `native-demo`, the plugin that exercises every capability of native plugins, `native-base`, the plugin that `native-demo` depends on, `native-sample` and `platform-sample` with the platform handlers of the Native and Platform tests, and `native-test`, which answers the test library in the browser and holds the CMake project of that library in `native/`. |
+| `plugins/` | `native-demo`, the plugin that exercises every capability of native plugins, `native-base`, the plugin that `native-demo` depends on, `native-sample` with the platform handlers of the Native tests, and `native-test`, which answers the test library in the browser and holds the CMake project of that library in `native/`. |
 | `ui-tests/apple/`, `ui-tests/android/` | The UI tests of the menu, of typing with the software keyboard of the iPhone and the iPad, with the keyboard of Android and with the keyboard of the Apple TV, of the sizes of the windows of iPadOS, of the 3D view of P3D-004 that comes back from the background after the device turned, of the Android activity that relaunches while the app starts, of the text sizes of GUI-040 against the font scale of Android and the content sizes of iOS, and of the tests of the plugins on the simulators, the emulator and the devices, which `haylen app test` runs. |
 | `tools/` | The scripts that make the art and the data of the categories, each a class that runs with `uv run` from the repository and cuts and keys the paintings with the package `haylen_art` of `tools/haylen_art`: the packers of the fighter with its training dummy and of the cutout puppet with its skeleton of the Animation category, the packer of the tank and its prefab of the Nodes category, the builder of the walker sheet of the Sprites category, the packers of the icons and creatures of the Events category and of the devices and the platform of the Input category, the builder of the frames of the Nine-slice category, the packer of the props and the painter of the pixel art of the Camera category, the packer of the fantasy theme of the Interface category, the packer of the particle atlases and the writer of the effect library, the generator of the bitmap fonts of the Text category, the generators of the sounds of the Audio category and of the theme sounds of the Interface category, of the maps and tilesets of the Tiled category and of the clip of the Video category, which runs the walker over the scenery strips of the Camera category, and the joiner of the ends of a painted strip of scenery. |
 
@@ -115,7 +115,6 @@ The pictures of the categories are painted for the project with the `codex` comm
 | Nine-slice | `content/nine-slice/`: one atlas of near white pieces, the button, its pressed state, the panel, the knob, the ribbon, the groove and the fill, painted at twice the size they draw at, and the frames that `tools/nine-slice/build-art.py` builds from one painted sheet of a wooden frame and a near white frame: the wooden frame of 256 pixels around a middle of diagonal stripes whose period divides it, so the middle tiles without a seam while stretching widens the stripes, the same frame around plain parchment, at 384 pixels around the same stripes and cut into nine pieces apart, at 96 pixels on a trimmed atlas frame next to a checkered frame, and the near white frame, which takes any tint. The straight sides of each frame blend with themselves shifted by half their length, so they repeat without a seam. |
 | Interface | `content/interface/`: five item icons of 128 pixels next to the eight of the fantasy theme, and SVG icons drawn in the same style, a magnifier, wind, a floppy disk and a white flag that takes any tint, two avatars of 128, one landscape that tints into dusk and night, a map of an island of 1024 by 640 seen from above with a boat of 256 seen from above, which the minimap, the fold, the color vision and the device simulation tests show, the wooden sign with its hover and pressed states, and in `states/` the SVG marks of the states of checks, which the cards of the checks tint. |
 | Safe area | `content/safe-area/`: a sea at sunset of 1920 by 1080 without an outline, like the other backdrops, and a sailboat of 512 seen from the side, standing on the bottom of its hull. The phones, tablets and TVs of the safe area and orientation tests are drawn with shapes by `categories/safe-area/device.lua`. |
-| Procedural | `content/procedural/`: a seamless texture of cave stone of 1024 pixels that the caves of the spider and the centipede repeat over their walls and rocks, while the creatures, the people, the bugs and the monsters are drawn with shapes in the outline and the shading of the guide. |
 | Village | `content/lighting/scenery.png`: the cottage of 664 by 488 and the stone house of 475 by 618, whose windows are open so the lit glass that the lighting tests draw behind them shows through, the sun and the moon of about 290 pixels, the neon sign of 324 by 381 with its tubes painted again on their own so they glow apart from the sign, and the wall torch of 109 by 312, each on a transparent background, with the houses standing on their bottom edge. |
 | Courtyard | `content/lighting/courtyard.png`: a seamless floor of rounded flagstones of 1024 pixels seen from above, in warm grays and beiges with moss in a few joints and without an outline, like the other ground, which the courtyard of the lighting tests repeats under its crates and bushes. |
 | Particle props | `content/particles/props.png`: the confetti cannon, the fountain, the spaceship, the grinder and the campfire of stones and logs that the particle tests emit from, of about 260 to 450 pixels, each on a transparent background. |
@@ -369,7 +368,7 @@ Frames cut into nine regions that stretch or tile, from borders or pieces, scale
 
 #### Particles (PRT)
 
-Particle emitters from Lua tables, effect files and composite effects: bursts, delays, spawn and image shapes, direction modes, forces, turbulence, attractors, size, speed and spin curves, color stops and tints, rotation and frame modes, collisions with floors, walls and physics worlds, bounds, draw order, moving emitters, sub-emitters, trails and ribbons, lights and shading, pixel art, blending and tens of thousands of particles. The tests are in `source/categories/particles/`, and the composite effects they load in `content/particles/composites/`. The codes `PRT-001` to `PRT-010` are retired and never used again, since the tests from `PRT-011` show every feature that their weather, fire and bursts were made of.
+Particle emitters from Lua tables, effect files and composite effects: bursts, delays, spawn and image shapes, direction modes, forces, turbulence, attractors, size, speed and spin curves, color stops and tints, rotation and frame modes, collisions with floors, walls and physics worlds, bounds, draw order, moving emitters, sub-emitters, trails and ribbons, lights and shading, pixel art, blending and tens of thousands of particles. The tests are in `source/categories/particles/`, and the composite effects they load in `content/particles/composites/`. The codes `PRT-001` to `PRT-010` are retired and never used again, since the tests from `PRT-011` show every feature that their weather, fire and bursts were made of. The codes `PRT-034` and `PRT-035` are retired and never used again too, since the other tests load the effects of the library.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -396,8 +395,6 @@ Particle emitters from Lua tables, effect files and composite effects: bursts, d
 | `PRT-031` | Lights and shading | A night clearing lit by a flickering fire "light", embers and fireflies with "particleLights", flames with "emission" and "unshaded" runes, next to the same scene unlit. |  |
 | `PRT-032` | Trails and ribbons | Neon sparks that each draw a "trail", and a blade ribbon of "newTrail" that follows the cursor with its width and lifetime on sliders. |  |
 | `PRT-033` | Pixel art effects | Pixel leaves, explosions, coins, smoke and flames with "pixelSnap", "rotationStep" and "steps", next to the same effects without them. |  |
-| `PRT-034` | Effect library | Every effect of "content/particles/library" by category from its "catalog.json", one-shot effects fired again on a press and by themselves, looping effects at the cursor, and the scale, rate, speed, lifetime, spread, gravity and damping of every emitter on sliders, with a night canvas for the lights, a coin counter that the coins of the effects fly into and the code of the effect that shows. |  |
-| `PRT-035` | Effect library check | Every effect file of the library loaded on the worker threads, its emitters created and run, and the files of any effect that fails, grouped by their error, which fails the test. |  |
 
 #### Screen and sprite effects (EFX)
 
@@ -418,7 +415,7 @@ Camera shake and flashes, distortion, dissolving sprites, outlines and glows, th
 
 #### Scenes and transitions (SCN)
 
-The scene stack with every transition effect, custom effects, loading with progress and errors, every hook, transparent overlays and loading screens. The tests are in `source/categories/scenes/`. The code `SCN-006` is retired and never used again, since the Events and Tween tests show the game pause with its process modes.
+The scene stack with every transition effect, custom effects, loading with progress and errors, every hook, transparent overlays and loading screens. The tests are in `source/categories/scenes/`. The codes `SCN-006` and `SCN-007` are retired and never used again, since the Events and Tween tests show the game pause with its process modes and the loading test shows a loading screen.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -427,11 +424,10 @@ The scene stack with every transition effect, custom effects, loading with progr
 | `SCN-003` | Loading and errors | A fade as the loading screen, a custom loading view with progress, preloading and a failing load routed by "onError". |  |
 | `SCN-004` | Stack and hooks | Push, pop, replace and "popTo" with the stack and every scene hook, from "load" to "unload", shown on screen. |  |
 | `SCN-005` | Transparent overlays | Overlay scenes that let the scenes below keep rendering while only the top one updates. |  |
-| `SCN-007` | Loading screen that fades out | A full-screen loading screen over a map that raises its terrain while it loads, fading out over the finished map, with the events of the change as they come. |  |
 
 #### Shaders (SHD)
 
-Custom fragment shaders compiled into ".shader" files: materials on sprites and text, uniforms from tweens and textures, post-processing chains, hot reload and a library of game shaders. The tests are in `source/categories/shaders/`.
+Custom fragment shaders compiled into ".shader" files: materials on sprites and text, uniforms from tweens and textures, post-processing chains and hot reload. The tests are in `source/categories/shaders/`. The code `SHD-008` is retired and never used again, since the other tests draw the shaders of the library.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -442,7 +438,6 @@ Custom fragment shaders compiled into ".shader" files: materials on sprites and 
 | `SHD-005` | Shaders on text | Rainbow, dissolve and flash materials on text drawn from its distance field. |  |
 | `SHD-006` | Hot reload | How a development run recompiles and reloads a shader while the app keeps running. |  |
 | `SHD-007` | Shader load time | Every shader of the category loaded in the background and drawn at once, with the time of the files and of the first frame on the graphics API of the platform. |  |
-| `SHD-008` | Shader library | Forty-five material shaders of games by category, from neon trails, lasers and shields to fire, frost, gold, glitches and shockwaves, with their numbers on sliders, each of which draws once on its target when the test opens. |  |
 
 #### Video (VID)
 
@@ -569,7 +564,7 @@ glTF files of the project read with `haylen.gltf` and shown in 3D, with their me
 
 #### Algorithms (ALG)
 
-Path finding, spatial queries, procedural generation, geometry and game AI, each on a world you paint, drag or aim at. The tests are in `source/categories/algorithms/`.
+Path finding, spatial queries, procedural generation, geometry and game AI, each on a world you paint, drag or aim at. The tests are in `source/categories/algorithms/`. The code `ALG-013` is retired and never used again, since the scatter test spreads points with Poisson spacing.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -585,7 +580,6 @@ Path finding, spatial queries, procedural generation, geometry and game AI, each
 | `ALG-010` | Field of view | Symmetric shadowcasting on a grid, Bresenham lines and circles, and a visibility polygon. |  |
 | `ALG-011` | Flood fill and regions | The paint bucket and the connected regions of a map, with union-find joining islands. |  |
 | `ALG-012` | Scatter | Objects spread by area and density inside polygons, with exclusions, biomes and weights. |  |
-| `ALG-013` | Poisson disk | Evenly spread points whose spacing follows a density map. |  |
 | `ALG-014` | Cellular caves | Caves grown by a cellular automaton, or dug by drunkard walkers, on a worker thread. |  |
 | `ALG-015` | Wave Function Collapse | Tile maps that follow adjacency rules, with tiles you pin in place. |  |
 | `ALG-016` | Dungeons | Rooms and corridors from binary space partitioning or from random placement. |  |
@@ -607,7 +601,7 @@ Path finding, spatial queries, procedural generation, geometry and game AI, each
 
 #### Audio (AUD)
 
-Music, effects, buses, filters, positional sound, interruptions and many voices with sounds synthesized for these tests. The tests are in `source/categories/audio/`. The codes `AUD-010` and `AUD-012` are retired and never used again, since the controls of the system that show what plays and the playback in the background are capabilities of plugins.
+Music, effects, buses, filters, positional sound, interruptions and many voices with sounds synthesized for these tests. The tests are in `source/categories/audio/`. The codes `AUD-007`, `AUD-010` and `AUD-012` are retired and never used again, since the voice limits test fills every voice, and the controls of the system that show what plays and the playback in the background are capabilities of plugins.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -617,7 +611,6 @@ Music, effects, buses, filters, positional sound, interruptions and many voices 
 | `AUD-004` | Effects | Every filter, the delay and the reverb on a bus or on a voice, with tweened parameters. |  |
 | `AUD-005` | Positional audio | Sounds in the world around a listener that follows the camera, with fade models, panning and Doppler. |  |
 | `AUD-006` | Interruptions and lifecycle | Audio interruptions, route changes and app states as they happen, and what the background does to the sound. |  |
-| `AUD-007` | Many voices | Bursts and rain of voices up to the limit of 128, with the statistics of every bus. |  |
 | `AUD-008` | Voice limits | A hundred coins with and without the limit of their sound, a line whose priority outlasts bursts that fill every voice, and a tone that stops and resumes quickly without clicks. |  |
 | `AUD-009` | Loudness and output | Thirty explosions with the limiter of the master bus on and off, its threshold and the gain it takes away, and the state and latency of the output with the unlock of a browser. |  |
 | `AUD-011` | Seeking a long track | A streamed Ogg Vorbis track of two and a half minutes that jumps to its end, back to its start, ten seconds either way and anywhere at once, with the time each jump took until the sound played on. |  |
@@ -709,14 +702,12 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 
 #### Procedural generation (GEN)
 
-Worlds, people, critters and climbing creatures made from a seed and drawn with shapes, whose legs, arms, bodies, antennae and tentacles bend on the chains of `haylen.animation2d`. The tests are in `source/categories/procedural/`, with the cave of distance fields in `cave.lua`, the surface walker in `crawler.lua`, the stepping leg and its gait in `leg.lua` and the names made of syllables in `names.lua`. The codes `GEN-004` and `GEN-005` are retired and never used again, since the creatures of the other tests bend on the same chains.
+Worlds and critters made from a seed and drawn with shapes, whose legs, bodies and antennae bend on the chains of `haylen.animation2d`. The tests are in `source/categories/procedural/`, with the stepping leg and its gait in `leg.lua` and the names made of syllables in `names.lua`. The codes `GEN-002` and `GEN-004` to `GEN-006` are retired and never used again, since the critters bend on the same chains.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
 | `GEN-001` | World map | Islands from layered noise with biomes, rivers that run downhill to the sea, towns with generated names and roads that avoid water and mountains. |  |
-| `GEN-002` | Characters | A crowd of people built from a seed, with their build, skin, hair, face, clothes and accessories, whose arms bend on chains to wave at the pointer. |  |
 | `GEN-003` | Critters | Bugs built from a seed with their bodies, colors, legs, antennae and wings, which scurry on legs that step in turns and flee the pointer. |  |
-| `GEN-006` | Centipede | A centipede whose body follows its head on a chain around a generated cave, turning over its own body, on legs that step in a wave. |  |
 
 #### Tiled (TLD)
 
@@ -1037,12 +1028,10 @@ HTTP requests with Varn "http" and WebSockets with "haylen.net" against public e
 
 #### Platform (PLT)
 
-The bridge to the native code of the plugin "platform-sample", what the window and the device report, "haylen.system", every event of the platform, the displays and the outputs on other displays. The tests are in `source/categories/platform/`. The code `PLT-010` is retired and never used again, since the engine owns no permissions.
+What the window and the device report, "haylen.system", every event of the platform, the displays and the outputs on other displays. The tests are in `source/categories/platform/`. The codes `PLT-001` and `PLT-002` are retired and never used again, since the tests of native libraries and plugins show the bridge, and the code `PLT-010` is retired and never used again too, since the engine owns no permissions.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
-| `PLT-001` | Native events | The ticks of a native ticker and an event sent from Lua through the plugin "platform-sample", next to the events of the platform. |  |
-| `PLT-002` | Custom handler | The method "platform-sample.echo", answered by Java, Objective-C or JavaScript, and its failure without a text. |  |
 | `PLT-003` | Window and device | Platform, graphics API, safe area, orientation, pointer, fullscreen, keeping the screen on, the on-screen keyboard and the network. |  |
 | `PLT-004` | System | What "haylen.system" tells about the device, its theme, battery, power saving, thermal state and time zone with their changes, and a copy to the clipboard and a read of it. |  |
 | `PLT-006` | Event checklist | Every event that comes from the platform, marked live as it fires, and the events this platform never sends with the reason. |  |

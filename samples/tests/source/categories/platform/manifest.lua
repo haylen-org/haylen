@@ -2,10 +2,8 @@
 return {
     prefix = 'PLT',
     title = 'Platform',
-    description = 'The bridge to the native code of the plugin "platform-sample", what the window and the device report, "haylen.system", every event of the platform, the displays, the outputs on other displays, the frame rate, the redraw on change and the pixel density.',
+    description = 'What the window and the device report, "haylen.system", every event of the platform, the displays, the outputs on other displays, the frame rate, the redraw on change and the pixel density.',
     tests = {
-        {code = 'PLT-001', dimension = '2d', title = 'Native events', description = 'The ticks of a native ticker and an event sent from Lua through the plugin "platform-sample", next to the events of the platform.', module = 'native-events'},
-        {code = 'PLT-002', dimension = '2d', title = 'Custom handler', description = 'The method "platform-sample.echo", answered by Java, Objective-C or JavaScript, and its failure without a text.', module = 'custom-handler'},
         {code = 'PLT-003', dimension = '2d', title = 'Window and device', description = 'Platform, graphics API, safe area, orientation, pointer, fullscreen, keeping the screen on, the on-screen keyboard and the network.', module = 'window'},
         {code = 'PLT-004', dimension = '2d', title = 'System', description = 'What "haylen.system" tells about the device, its theme, battery, power saving, thermal state and time zone with their changes, and a copy to the clipboard and a read of it.', module = 'system'},
         {code = 'PLT-006', dimension = '2d', title = 'Event checklist', description = 'Every event that comes from the platform, marked live as it fires, and the events this platform never sends with the reason.', module = 'event-checklist'},
