@@ -1,5 +1,7 @@
 #include "3d/gltf/GltfBinding.hpp"
 
+#include <algorithm>
+#include <exception>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -23,6 +25,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Promise.hpp"
+#include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -61,6 +64,7 @@ int GltfBinding::read(lua_State* L) {
 
     reader.loadResources();
     push(L, std::make_shared<Document>(reader.finish()));
+    applyReaders(L, -1, *extensions);
     return 1;
 }
 
@@ -70,18 +74,19 @@ int GltfBinding::readAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 2);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    lua_State* main = lua::Runtime::getMainThread(L);
     const lua::Promise promise(engine);
     const auto steps = std::make_shared<haylen::core::LifetimeSource>();
     const haylen::core::Lifetime lifetime = steps->getLifetime();
     std::shared_ptr<const std::vector<std::string>> extensions = getExtensions(engine).getNames();
     // clang-format off
-    engine.getAssets().acquireAsync({path}, [&engine, promise, lifetime, path, extensions = std::move(extensions)](const std::string& error) {
+    engine.getAssets().acquireAsync({path}, [&engine, main, promise, lifetime, path, extensions = std::move(extensions)](const std::string& error) {
         if (!error.empty()) {
             promise.reject(error);
             return;
         }
 
-        openAsync(engine, promise, lifetime, path, extensions);
+        openAsync(engine, main, promise, lifetime, path, extensions);
     }, lifetime);
     // clang-format on
     promise.tie(L, 2, "gltf.readAsync", [steps] { steps->end(); });
@@ -89,24 +94,24 @@ int GltfBinding::readAsync(lua_State* L) {
     return 1;
 }
 
-void GltfBinding::openAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path, const std::shared_ptr<const std::vector<std::string>>& extensions) {
+void GltfBinding::openAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path, const std::shared_ptr<const std::vector<std::string>>& extensions) {
     // clang-format off
     engine.getJobs().run([&package = engine.getPackage(), path, extensions] {
         return std::make_shared<haylen::gltf::Reader>(haylen::gltf::Reader::open(package, path, {}, *extensions));
-    }, [&engine, promise, lifetime](haylen::core::JobSystem::Result<SharedReader> result) {
+    }, [&engine, main, promise, lifetime](haylen::core::JobSystem::Result<SharedReader> result) {
         if (!result.isOk()) {
             promise.reject(std::move(result.error));
             return;
         }
 
-        loadAsync(engine, promise, lifetime, *result.value);
+        loadAsync(engine, main, promise, lifetime, *result.value);
     }, {.owner = lifetime, .pool = haylen::core::JobSystem::Pool::Io});
     // clang-format on
 }
 
-void GltfBinding::loadAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader) {
+void GltfBinding::loadAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader) {
     // clang-format off
-    const auto load = [&engine, promise, lifetime, reader](const std::string& error) {
+    const auto load = [&engine, main, promise, lifetime, reader](const std::string& error) {
         if (!error.empty()) {
             promise.reject(error);
             return;
@@ -115,34 +120,61 @@ void GltfBinding::loadAsync(haylen::core::Engine& engine, const lua::Promise& pr
         engine.getJobs().run([reader] {
             reader->loadResources();
             return reader;
-        }, [&engine, promise, lifetime](haylen::core::JobSystem::Result<SharedReader> result) {
+        }, [&engine, main, promise, lifetime](haylen::core::JobSystem::Result<SharedReader> result) {
             if (!result.isOk()) {
                 promise.reject(std::move(result.error));
                 return;
             }
 
-            finishAsync(engine, promise, lifetime, *result.value);
+            finishAsync(engine, main, promise, lifetime, *result.value);
         }, {.owner = lifetime, .pool = haylen::core::JobSystem::Pool::Io});
     };
     // clang-format on
     engine.getAssets().acquireAsync(reader->getExternalFiles(), load, lifetime);
 }
 
-void GltfBinding::finishAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader) {
+void GltfBinding::finishAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader) {
     // clang-format off
     engine.getJobs().run([reader] {
         return std::make_shared<Document>(reader->finish());
-    }, [promise](haylen::core::JobSystem::Result<std::shared_ptr<Document>> result) {
-        promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<Document>& document) { push(state, document); });
+    }, [&engine, main, promise](haylen::core::JobSystem::Result<std::shared_ptr<Document>> result) {
+        if (!result.isOk()) {
+            promise.reject(std::move(result.error));
+            return;
+        }
+
+        resolveDocument(engine, main, promise, std::move(*result.value));
     }, {.owner = lifetime});
     // clang-format on
+}
+
+// The readers run once on the frame thread before the promise resolves, so every coroutine that awaits it receives the one document they read, and a reader that fails rejects the promise with its error.
+void GltfBinding::resolveDocument(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, std::shared_ptr<Document> document) {
+    const std::shared_ptr<const std::vector<std::string>> names = getExtensions(engine).getNames();
+    auto held = std::make_shared<lua::Reference>();
+    try {
+        // clang-format off
+        lua::Runtime::protectedRun(main, [&document, &names, &held](lua_State* L) {
+            push(L, std::move(document));
+            applyReaders(L, -1, *names);
+            *held = lua::Reference(L, -1);
+            lua_pop(L, 1);
+        });
+        // clang-format on
+    } catch (const std::exception& exception) {
+        promise.reject(exception.what());
+        return;
+    }
+
+    promise.resolveWith([held](lua_State* L) { held->push(L); });
 }
 
 int GltfBinding::addExtension(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     const int owner = pushOwner(L, 2);
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
-    haylen::core::Connection connection = getExtensions(lua::Runtime::getEngine(L)).add(std::move(name), lifetime);
+    haylen::core::Connection connection = getExtensions(lua::Runtime::getEngine(L)).add(name, lifetime);
+    setReader(L, name, 2, owner);
     if (owner != 0) {
         lua::Owners::add(L, owner, connection);
     }
@@ -155,6 +187,12 @@ int GltfBinding::pushOwner(lua_State* L, int index) {
     if (!lua_isnoneornil(L, index)) {
         luaL_checktype(L, index, LUA_TTABLE);
         lua::Table::checkFields(L, index, {kExtensionFields});
+        const int read = lua_getfield(L, index, "read");
+        lua_pop(L, 1);
+        if (read != LUA_TNIL && read != LUA_TFUNCTION) {
+            luaL_error(L, "The option \"read\" of \"gltf.addExtension\" takes a function.");
+        }
+
         if (lua_getfield(L, index, "owner") != LUA_TNIL) {
             lua::Owners::checkOwner(L, -1);
             return lua_gettop(L);
@@ -164,6 +202,132 @@ int GltfBinding::pushOwner(lua_State* L, int index) {
     }
 
     return lua::Owners::pushDefault(L);
+}
+
+// A reader stays with the name while the extension is blocked, the readers run only for the names that are added and not blocked, and an extension added again without a reader drops the reader that it had before.
+void GltfBinding::setReader(lua_State* L, const std::string& name, int options, int owner) {
+    luaL_getsubtable(L, LUA_REGISTRYINDEX, kReaders);
+    const int readers = lua_gettop(L);
+    if (!lua_istable(L, options) || lua_getfield(L, options, "read") == LUA_TNIL) {
+        lua_pushnil(L);
+        lua_setfield(L, readers, name.c_str());
+        lua_settop(L, readers - 1);
+        return;
+    }
+
+    lua::Userdata::emplace<ExtensionReader>(L, ExtensionReader{.function = std::make_shared<lua::Owners::Function>(L, lua_gettop(L), owner)});
+    lua_setfield(L, readers, name.c_str());
+    lua_settop(L, readers - 1);
+}
+
+void GltfBinding::applyReaders(lua_State* L, int index, const std::vector<std::string>& names) {
+    const int document = lua_absindex(L, index);
+    luaL_getsubtable(L, LUA_REGISTRYINDEX, kReaders);
+    const int table = lua_gettop(L);
+
+    // The readers follow the order of the extensions that the document uses, as pairs of a name and a function.
+    lua_newtable(L);
+    const int readers = lua_gettop(L);
+    int count = 0;
+    for (const std::string& name : lua::Userdata::check<Document>(L, document).extensionsUsed) {
+        if (std::ranges::find(names, name) == names.end() || lua_getfield(L, table, name.c_str()) != LUA_TUSERDATA) {
+            lua_settop(L, readers);
+            continue;
+        }
+
+        const bool live = lua::Userdata::check<ExtensionReader>(L, -1).function->push(L);
+        if (live) {
+            lua::Stack::push(L, name);
+            lua_rawseti(L, readers, 2 * count + 1);
+            lua_rawseti(L, readers, 2 * count + 2);
+            ++count;
+        }
+
+        lua_settop(L, readers);
+    }
+
+    if (count == 0) {
+        lua_settop(L, document);
+        return;
+    }
+
+    pushGraph(L, document);
+    const int graph = lua_gettop(L);
+    readHolders(L, document, graph, document, readers, count);
+    for (const char* list : kLists) {
+        lua_getfield(L, graph, list);
+        const lua_Integer size = static_cast<lua_Integer>(lua_rawlen(L, -1));
+        for (lua_Integer position = 1; position <= size; ++position) {
+            lua_rawgeti(L, -1, position);
+            readObject(L, document, lua_gettop(L), readers, count);
+            lua_pop(L, 1);
+        }
+
+        lua_pop(L, 1);
+    }
+
+    lua_settop(L, document);
+}
+
+void GltfBinding::readObject(lua_State* L, int document, int object, int readers, int count) {
+    readHolders(L, document, object, object, readers, count);
+    for (const char* field : kNestedObjects) {
+        if (lua_getfield(L, object, field) == LUA_TTABLE) {
+            const int nested = lua_gettop(L);
+            readHolders(L, document, nested, nested, readers, count);
+        }
+
+        lua_pop(L, 1);
+    }
+
+    for (const char* field : kNestedLists) {
+        if (lua_getfield(L, object, field) == LUA_TTABLE) {
+            const lua_Integer size = static_cast<lua_Integer>(lua_rawlen(L, -1));
+            for (lua_Integer position = 1; position <= size; ++position) {
+                lua_rawgeti(L, -1, position);
+                const int nested = lua_gettop(L);
+                readHolders(L, document, nested, nested, readers, count);
+                lua_pop(L, 1);
+            }
+        }
+
+        lua_pop(L, 1);
+    }
+}
+
+// Calls `read(data, object, document)` for each extension of the object that has a reader, and the value it returns takes the place of the data unless it is nil.
+void GltfBinding::readHolders(lua_State* L, int document, int table, int object, int readers, int count) {
+    for (const char* key : kExtensionHolders) {
+        if (lua_getfield(L, table, key) != LUA_TTABLE) {
+            lua_pop(L, 1);
+            continue;
+        }
+
+        const int holder = lua_gettop(L);
+        for (int reader = 0; reader < count; ++reader) {
+            lua_rawgeti(L, readers, 2 * reader + 1);
+            const int name = lua_gettop(L);
+            if (lua_getfield(L, holder, lua_tostring(L, name)) == LUA_TNIL) {
+                lua_settop(L, holder);
+                continue;
+            }
+
+            lua_rawgeti(L, readers, 2 * reader + 2);
+            lua_insert(L, -2);
+            lua_pushvalue(L, object);
+            lua_pushvalue(L, document);
+            lua_call(L, 3, 1);
+            if (lua_isnil(L, -1)) {
+                lua_settop(L, holder);
+                continue;
+            }
+
+            lua_setfield(L, holder, lua_tostring(L, name));
+            lua_settop(L, holder);
+        }
+
+        lua_pop(L, 1);
+    }
 }
 
 haylen::gltf::Extensions& GltfBinding::getExtensions(haylen::core::Engine& engine) {
@@ -671,6 +835,7 @@ void GltfBinding::buildGraph(lua_State* L, const Document& document) {
 }
 
 void GltfBinding::install(lua_State* L) {
+    lua::ClassBuilder<ExtensionReader>(L).install();
     lua::ClassBuilder<Document> builder(L);
     builder.function("readAccessor", &lua::Binding::native<&readAccessor>);
     builder.function("readUnsigned", &lua::Binding::native<&readUnsigned>);

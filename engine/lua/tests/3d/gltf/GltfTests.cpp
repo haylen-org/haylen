@@ -158,6 +158,69 @@ TEST_F(GltfLuaTest, ReadsFilesThatRequireAnAddedExtension) {
     EXPECT_NE(fixture.lua("gltf.addExtension('VENDOR_thing', {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
+// The reader of an extension runs after every read for each object that carries the extension, in the order of the document and its lists, and what it returns takes the place of the data.
+TEST_F(GltfLuaTest, ReadsTheDataOfAnExtensionWithItsReader) {
+    std::map<std::string, std::string> package = files();
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["extensionsUsed"] = {"VENDOR_wind"};
+    file.document["extensions"] = {{"VENDOR_wind", {{"strength", 1}}}};
+    file.document["meshes"][0]["primitives"][0]["extensions"] = {{"VENDOR_wind", {{"strength", 2}}}};
+    file.document["nodes"][0]["name"] = "Sail";
+    file.document["nodes"][0]["extensions"] = {{"VENDOR_wind", {{"strength", 3}}}};
+    package["content/wind.glb"] = test::TestFiles::toText(test::GltfFiles::glb(file));
+    test::LuaFixture fixture(package);
+    // clang-format off
+    fixture.runLua(R"(
+        gltf = require('haylen.gltf')
+        async = require('async')
+        owner = {}
+        seen = {}
+        connection = gltf.addExtension('VENDOR_wind', {owner = owner, read = function(data, object, document)
+            local label = object == document and 'document' or object.name or 'primitive'
+            seen[#seen + 1] = label .. ':' .. data.strength
+            if data.strength > 1 then
+                return {strength = data.strength * 10}
+            end
+        end})
+        document = gltf.read('wind.glb')
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return table.concat(seen, ',')"), "document:1,primitive:2,Sail:3");
+    EXPECT_EQ(fixture.lua("return document.extensions.VENDOR_wind.strength .. ' ' .. document.meshes[1].primitives[1].extensions.VENDOR_wind.strength .. ' ' .. document.nodes[1].extensions.VENDOR_wind.strength"), "1 20 30");
+
+    // clang-format off
+    fixture.runLua(R"(
+        async.spawn(function()
+            first = gltf.readAsync('wind.glb'):await()
+        end)
+        async.spawn(function()
+            local promise = gltf.readAsync('wind.glb')
+            second = promise:await()
+            again = promise:await()
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(first ~= nil and again ~= nil)") == "true" || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("return #seen .. ' ' .. first.nodes[1].extensions.VENDOR_wind.strength .. ' ' .. tostring(second == again)"), "9 30 true");
+
+    // clang-format off
+    fixture.runLua(R"(
+        connection:disconnect()
+        gltf.addExtension('VENDOR_wind', {owner = owner, read = function() error('The wind is wrong.') end})
+        async.spawn(function()
+            local _, failure = gltf.readAsync('wind.glb'):await()
+            refused = failure
+        end)
+    )");
+    // clang-format on
+    EXPECT_NE(fixture.lua("gltf.read('wind.glb')").find("The wind is wrong."), std::string::npos);
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(refused ~= nil)") == "true" || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_NE(fixture.lua("return tostring(refused)").find("The wind is wrong."), std::string::npos);
+    EXPECT_NE(fixture.lua("gltf.addExtension('VENDOR_other', {read = 3})").find("The option \"read\" of \"gltf.addExtension\" takes a function."), std::string::npos);
+}
+
 // A read and the decode of an image give their call up when the owner ends or the cancellation is cancelled first, so the read brings and opens nothing more, and the app goes on.
 TEST_F(GltfLuaTest, GivesUpReadsAndDecodesWhenTheOwnerOrTheCancellationEndsFirst) {
     test::LuaFixture fixture(files());

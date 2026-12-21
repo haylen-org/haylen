@@ -15,13 +15,19 @@ Adds an extension of glTF that the code of the app reads itself and returns its 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `owner` | table or userdata | the [default owner](events.md#owners) | The owner that the extension ends with. |
+| `read` | function or nil | `nil` | The reader `function(data, object, document)` of the extension, which runs after every read of a document that uses it. |
+
+The reader runs once for each object that carries the extension, before `gltf.read` returns and before the promise of `gltf.readAsync` resolves: first the document itself, then the objects of the lists of the [document](#document) in the alphabetical order of the lists, from `accessors` to `textures`, each followed by the objects inside it, such as its texture slots, its primitives or its channels and samplers. It receives the data of the extension, the object, which is the document for the extensions of the document, and the document. A value that it returns takes the place of the data in the table of extensions, and `nil` keeps the data. The `pbrExtensions` of a material and the `targetExtensions` of a channel count as tables of extensions too. An error of the reader is the error of `gltf.read`, or the rejection of the promise of `gltf.readAsync`, whose awaiters all receive the one document that the readers read.
 
 ```lua
 local gltf = require('haylen.gltf')
 
-gltf.addExtension('VENDOR_wind', {owner = self})
+gltf.addExtension('VENDOR_wind', {owner = self, read = function(data, object)
+    return {strength = math.min(data.strength, 1), node = object.name}
+end})
 local tree = gltf.read('models/tree.glb')
-print(tree.nodes[1].extensions.VENDOR_wind.strength)
+local wind = tree.nodes[1].extensions.VENDOR_wind
+print(wind.node, wind.strength)
 ```
 
 ### gltf.read(path)
@@ -200,5 +206,6 @@ A file that breaks a rule of glTF 2.0 raises the sentence of the reader, which n
 - An extension that the reader knows raises `Haylen already reads the glTF extension "<name>", so it needs no adding.`, and `EXT_texture_avif` raises `The glTF extension "EXT_texture_avif" holds images in the AVIF format, which Haylen does not read. Export the textures of the model as PNG, JPEG or WebP images.`.
 - An extension that is already added raises `The glTF extension "<name>" is already added. Disconnect it before adding it again.`.
 - An unknown option of `gltf.addExtension` raises `Unknown option "<key>".`.
+- A `read` option that is no function raises `The option "read" of "gltf.addExtension" takes a function.`.
 - A table that is not an object of the list that a method takes, or that belongs to another document, raises `The argument 2 is not a table of the list "<list>" of this document.`.
 - An accessor of more numbers than the reader holds from one accessor, which only a file of a buffer near the limit of its bytes holds, raises `The accessor <index> of the glTF file "<path>" gives more values than the <bytes> bytes of numbers that the reader holds from one accessor. Split the model into smaller files.` from `document:readAccessor` and `document:readUnsigned`.

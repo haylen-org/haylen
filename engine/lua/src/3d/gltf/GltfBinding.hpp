@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/gltf/ExtensionReader.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -33,6 +34,11 @@ template <> struct Type<haylen::gltf::Document> {
     using Storage = std::shared_ptr<haylen::gltf::Document>;
 };
 
+template <> struct Type<lua::gltf::ExtensionReader> {
+    static constexpr const char* kName = "haylen.GltfExtensionReader";
+    using Storage = lua::gltf::ExtensionReader;
+};
+
 } // namespace haylen::lua
 
 namespace haylen::lua::gltf {
@@ -49,7 +55,13 @@ class GltfBinding final {
     // The lists of a document, in the order the graph builds them.
     static constexpr std::array<const char*, 13> kLists{"accessors", "animations", "buffers", "bufferViews", "cameras", "images", "materials", "meshes", "nodes", "samplers", "scenes", "skins", "textures"};
     static constexpr std::array<const char*, 7> kFields{"file", "asset", "scene", "extensionsUsed", "extensionsRequired", "extras", "extensions"};
-    static constexpr std::array<std::string_view, 1> kExtensionFields{"owner"};
+    static constexpr std::array<std::string_view, 2> kExtensionFields{"owner", "read"};
+
+    // The readers of the extensions of the state by their names, and the fields of the graph that a reader visits: the tables of extensions of an object, the objects inside one, such as the texture of a material, and the lists of objects inside one, such as the primitives of a mesh.
+    static constexpr const char* kReaders = "haylen.gltfExtensionReaders";
+    static constexpr std::array<const char*, 3> kExtensionHolders{"extensions", "pbrExtensions", "targetExtensions"};
+    static constexpr std::array<const char*, 6> kNestedObjects{"sparse", "baseColorTexture", "metallicRoughnessTexture", "normalTexture", "occlusionTexture", "emissiveTexture"};
+    static constexpr std::array<const char*, 3> kNestedLists{"samplers", "channels", "primitives"};
 
     using SharedReader = std::shared_ptr<haylen::gltf::Reader>;
 
@@ -60,6 +72,12 @@ class GltfBinding final {
 
     // Pushes the owner of the options at the index, or the default owner, and returns its index, or 0 when the extension belongs to none.
     static int pushOwner(lua_State* L, int index);
+    static void setReader(lua_State* L, const std::string& name, int options, int owner);
+
+    // Runs the readers of the extensions that the document at the index uses and that are added, so each one replaces the data of its extension wherever an object of the document carries it.
+    static void applyReaders(lua_State* L, int index, const std::vector<std::string>& names);
+    static void readObject(lua_State* L, int document, int object, int readers, int count);
+    static void readHolders(lua_State* L, int document, int table, int object, int readers, int count);
     [[nodiscard]] static haylen::gltf::Extensions& getExtensions(haylen::core::Engine& engine);
 
     // Reads a document with `gltf.read(path)`, which fails for a file that is not on the device yet, and with `gltf.readAsync(path[, {owner, cancel}])`, which brings the file and the files beside it onto the device first and reads on the I/O pool and the task pool.
@@ -67,9 +85,10 @@ class GltfBinding final {
     static int readAsync(lua_State* L);
 
     // The steps of `readAsync` after the file is on the device: opening it on the I/O pool, bringing the files beside it and loading them on the I/O pool, and checking the data on the task pool.
-    static void openAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path, const std::shared_ptr<const std::vector<std::string>>& extensions);
-    static void loadAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
-    static void finishAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
+    static void openAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path, const std::shared_ptr<const std::vector<std::string>>& extensions);
+    static void loadAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
+    static void finishAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
+    static void resolveDocument(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, std::shared_ptr<haylen::gltf::Document> document);
 
     static int graphField(lua_State* L);
     static int readAccessor(lua_State* L);
