@@ -36,6 +36,7 @@ int NodesBinding::prefabDimension(lua_State* L) {
 int NodesBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
         {"newPrefab", &lua::Binding::native<&newPrefab>},
+        {"addComponentType", &lua::Binding::native<&ComponentBinding::addType>},
         {"componentTypes", &lua::Binding::native<&ComponentBinding::types>},
         {nullptr, nullptr},
     };

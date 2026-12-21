@@ -2,8 +2,11 @@
 
 #include <memory>
 #include <string_view>
+#include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -31,6 +34,9 @@ class NodesPlugin final : public core::Plugin {
         return types;
     }
 
+    // Registers a type that leaves when its connection disconnects or its owner ends, which takes its components out of every tree, such as a type of Lua whose module reloads. Throws as `ComponentTypes::add` does.
+    core::Connection addComponentType(std::shared_ptr<const ComponentType> type, core::Lifetime owner = {});
+
     // Makes a tree of a dimension, such as `nodes3d::NodeTree3D`, that the plugin follows while something else holds it.
     template <typename Tree> [[nodiscard]] std::shared_ptr<Tree> createTree() {
         std::shared_ptr<Tree> tree = Tree::create();
@@ -39,6 +45,37 @@ class NodesPlugin final : public core::Plugin {
     }
 
   private:
+    // A type that `addComponentType` registered, which the plugin holds until it leaves. Blocking it changes nothing, since its trees decide when it runs.
+    class OwnedType final : public core::Connection::Link {
+      public:
+        OwnedType(NodesPlugin& nodes, std::shared_ptr<const ComponentType> owned) noexcept : plugin(&nodes), type(std::move(owned)) {}
+
+        void disconnect() override;
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return plugin != nullptr;
+        }
+        void setBlocked(bool value) override {
+            blocked = value;
+        }
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return blocked;
+        }
+
+        [[nodiscard]] const ComponentType& getType() const noexcept {
+            return *type;
+        }
+
+      private:
+        friend class NodesPlugin;
+
+        NodesPlugin* plugin = nullptr;
+        std::shared_ptr<const ComponentType> type;
+        core::Connection ownerEnd;
+        bool blocked = false;
+    };
+
+    void removeComponentType(const ComponentType& type);
+
     // Whether a component of a tree that runs moves by itself, so an app that redraws on change draws while an animator plays.
     [[nodiscard]] bool isMoving() const;
 
@@ -47,6 +84,10 @@ class NodesPlugin final : public core::Plugin {
     // The clock of the engine, whose pause decides which trees run.
     const core::FrameClock* clock = nullptr;
     ComponentTypes types;
+    std::vector<std::shared_ptr<OwnedType>> ownedTypes;
+
+    // The types that run a phase, taken before any of them finishes it, so a type that a script adds or removes then changes nothing of the phase.
+    std::vector<std::shared_ptr<const ComponentType>> phaseTypes;
     HaylenObject audioObject{};
     core::LiveObjects<NodeTree> trees;
 };

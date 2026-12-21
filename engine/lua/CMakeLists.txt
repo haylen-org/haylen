@@ -293,6 +293,7 @@ set(HAYLEN_LUA_SOURCES
   src/net/MessagePackBinding.cpp
   src/net/NetBinding.cpp
   src/nodes/ComponentBinding.cpp
+  src/nodes/ScriptedComponentType.cpp
   src/nodes/NodeBinding.cpp
   src/nodes/NodesBinding.cpp
   src/platform/AccessibilityBinding.cpp

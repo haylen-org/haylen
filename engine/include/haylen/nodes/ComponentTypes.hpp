@@ -14,6 +14,9 @@ class ComponentTypes final {
     // Registers a type. Throws `std::invalid_argument` for a type without a name or with the name of a registered type.
     void add(std::shared_ptr<const ComponentType> type);
 
+    // Takes the type out of the registry, or does nothing for a type it lacks. The trees keep their components of it until they remove them.
+    void remove(const ComponentType& type);
+
     // Returns the type with the name, or null.
     [[nodiscard]] std::shared_ptr<const ComponentType> find(std::string_view name) const;
 

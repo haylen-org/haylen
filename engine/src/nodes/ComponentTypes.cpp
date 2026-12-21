@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace haylen::nodes {
 
@@ -16,6 +17,10 @@ void ComponentTypes::add(std::shared_ptr<const ComponentType> type) {
     }
 
     types.push_back(std::move(type));
+}
+
+void ComponentTypes::remove(const ComponentType& type) {
+    std::erase_if(types, [&type](const std::shared_ptr<const ComponentType>& held) { return held.get() == &type; });
 }
 
 std::shared_ptr<const ComponentType> ComponentTypes::find(std::string_view name) const {

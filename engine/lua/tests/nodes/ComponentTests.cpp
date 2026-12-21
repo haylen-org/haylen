@@ -40,4 +40,45 @@ TEST(ComponentLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(wheel.addComponent, wheel, 'spinner', {speed = 'fast'}) return message:match('A spinner.*')"), "A spinner takes a number \"speed\" and a vector \"axis\".");
 }
 
+// A component type of Lua keeps its values in C++ and calls its script once for each phase with the nodes that are on, until its owner ends, which takes its components out of every tree.
+TEST(ComponentLuaTest, RunsComponentTypesOfLuaOncePerPhase) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        nodes = require('haylen.nodes')
+        nodes3d = require('haylen.nodes3d')
+        owner = {}
+        calls = {}
+        function wobble(list, seconds, phase)
+            local total = 0
+            for _, node in ipairs(list) do
+                total = total + node:component('wobble'):get('speed')
+            end
+            calls[#calls + 1] = #list .. ':' .. total .. ':' .. phase
+        end
+        nodes.addComponentType({name = 'wobble', dimensions = {3}, phases = {'update', 'lateUpdate'}, properties = {speed = 2, label = 'calm'}, run = wobble}, {owner = owner})
+        trees = {nodes3d.newTree(), nodes3d.newTree()}
+        first = trees[1]:add({name = 'first'})
+        first:addComponent('wobble', {speed = 5})
+        trees[2]:add({name = 'second'}):addComponent('wobble')
+        resting = trees[2]:add({name = 'resting', enabled = false})
+        resting:addComponent('wobble')
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return table.concat(calls, ',')"), "2:7.0:update,2:7.0:lateUpdate");
+    EXPECT_EQ(fixture.lua("local t for _, each in ipairs(nodes.componentTypes()) do if each.name == 'wobble' then t = each end end return t.properties[1].name .. ' ' .. t.properties[1].kind .. ' ' .. t.properties[2].name .. ' ' .. first:component('wobble'):get('label')"), "label string speed calm");
+    EXPECT_EQ(fixture.lua("return first:saveComponents().wobble.speed"), "5.0");
+
+    // The end of the owner takes the components out, and the type of the same properties comes back, as a module that reloads adds it.
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return tostring(first:component('wobble')) .. ' ' .. trees[1].componentCount .. ' ' .. trees[2].componentCount"), "nil 0 0");
+    EXPECT_EQ(fixture.lua("again = nodes.addComponentType({name = 'wobble', dimensions = {3}, properties = {speed = 1, label = ''}, run = wobble}) again:disconnect() return tostring(again.connected)"), "false");
+    EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'wobble', properties = {speed = true}, run = wobble})").find("holds other properties than the type of the name that the app added before"), std::string::npos);
+    EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'Wobble', run = wobble})").find("needs a \"name\" of letters and digits that starts with a lowercase letter"), std::string::npos);
+    EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'still'})").find("needs the function \"run\""), std::string::npos);
+    EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'still', properties = {list = {}}, run = wobble})").find("takes a boolean, a number, a string, a vector, a quaternion or a color"), std::string::npos);
+}
+
 } // namespace haylen::lua::nodes

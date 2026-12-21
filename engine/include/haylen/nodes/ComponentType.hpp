@@ -53,6 +53,9 @@ class ComponentType {
     // Makes the pool that keeps the components of this type in the tree, which lives as long as the tree.
     [[nodiscard]] virtual std::unique_ptr<ComponentPool> createPool(NodeTree& tree) const = 0;
 
+    // Runs once after every tree ran a phase that the type names, for a type whose work spans the trees, such as a type of Lua that calls its script once for the components that its pools ran. The default does nothing.
+    virtual void finishPhase(Phase phase, float seconds) const;
+
     [[nodiscard]] bool runsIn(Phase phase) const noexcept;
     [[nodiscard]] bool supports(Dimension dimension) const noexcept;
 

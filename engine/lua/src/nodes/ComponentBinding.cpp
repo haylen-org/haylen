@@ -1,8 +1,12 @@
 #include "nodes/ComponentBinding.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <span>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
@@ -11,6 +15,7 @@
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/Dimension.hpp"
@@ -18,6 +23,7 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/PropertyJson.hpp"
 #include "nodes/NodeBinding.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::nodes {
 
@@ -80,6 +86,90 @@ haylen::core::Json ComponentBinding::readOptions(lua_State* L, int index, const 
     }
 
     return options;
+}
+
+int ComponentBinding::addType(lua_State* L) {
+    ScriptedComponentType::Definition definition = readType(L, 1);
+    lua_getfield(L, 1, "run");
+    if (!lua_isfunction(L, -1)) {
+        throw std::invalid_argument("The component type \"" + definition.name + "\" needs the function \"run\", which receives the nodes of its components once for each phase.");
+    }
+
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, lua_gettop(L), 2);
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    haylen::nodes::NodesPlugin& plugin = engine.getService<haylen::nodes::NodesPlugin>();
+    const haylen::core::TypeDescriptor& values = ScriptedComponentType::describeValues(engine.getTypes(), definition);
+    auto type = std::make_shared<ScriptedComponentType>(values, std::move(definition), plugin.getComponentTypes(), lua::Runtime::getMainThread(L), listener.function);
+    lua::Owners::pushConnection(L, listener, plugin.addComponentType(std::move(type), listener.lifetime));
+    return 1;
+}
+
+ScriptedComponentType::Definition ComponentBinding::readType(lua_State* L, int index) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    lua::Table::checkFields(L, index, {kTypeFields});
+
+    ScriptedComponentType::Definition definition;
+    lua::Table::readField(L, index, "name", definition.name);
+    const bool named = !definition.name.empty() && std::islower(static_cast<unsigned char>(definition.name.front())) != 0 && std::ranges::all_of(definition.name, [](char letter) { return std::isalnum(static_cast<unsigned char>(letter)) != 0; });
+    if (!named) {
+        throw std::invalid_argument("A component type of Lua needs a \"name\" of letters and digits that starts with a lowercase letter, such as \"spinner\".");
+    }
+
+    std::vector<lua_Integer> dimensions{2, 3};
+    lua::Table::readField(L, index, "dimensions", dimensions);
+    for (const lua_Integer dimension : dimensions) {
+        if (dimension != 2 && dimension != 3) {
+            throw std::invalid_argument("The \"dimensions\" of the component type \"" + definition.name + "\" are 2, 3 or both.");
+        }
+
+        definition.dimensions.push_back(static_cast<haylen::nodes::Dimension>(dimension));
+    }
+
+    definition.phases = {ScriptedComponentType::Phase::Update};
+    lua::Table::readField(L, index, "phases", definition.phases);
+    if (definition.dimensions.empty() || definition.phases.empty()) {
+        throw std::invalid_argument("The component type \"" + definition.name + "\" needs at least one dimension and one phase.");
+    }
+
+    lua_getfield(L, index, "properties");
+    if (!lua_isnil(L, -1)) {
+        definition.properties = readProperties(L, lua_gettop(L), definition.name);
+    }
+
+    lua_pop(L, 1);
+    return definition;
+}
+
+// The properties keep the order of their names, so the type of their values is the same however Lua orders the table.
+std::vector<ScriptedComponentType::Property> ComponentBinding::readProperties(lua_State* L, int index, const std::string& type) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    std::vector<ScriptedComponentType::Property> properties;
+    lua_pushnil(L);
+    while (lua_next(L, index) != 0) {
+        if (lua_type(L, -2) != LUA_TSTRING) {
+            throw std::invalid_argument("The \"properties\" of the component type \"" + type + "\" map the names of the properties to their default values.");
+        }
+
+        haylen::core::Variant value = lua::VariantConverter::read(L, -1);
+        if (value.getKind() == haylen::core::Variant::Kind::Integer) {
+            value = haylen::core::Variant::fromNumber(static_cast<double>(value.getInteger()));
+        }
+
+        const haylen::core::Variant::Kind kind = value.getKind();
+        if (kind == haylen::core::Variant::Kind::Null || kind == haylen::core::Variant::Kind::Object || kind == haylen::core::Variant::Kind::List || kind == haylen::core::Variant::Kind::Map) {
+            throw std::invalid_argument("The property \"" + std::string(lua_tostring(L, -2)) + "\" of the component type \"" + type + "\" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.");
+        }
+
+        properties.push_back({.name = lua_tostring(L, -2), .defaultValue = std::move(value)});
+        lua_pop(L, 1);
+    }
+
+    if (properties.size() > ScriptedComponentType::kMaxProperties) {
+        throw std::invalid_argument("The component type \"" + type + "\" holds more properties than the 64 that a component type of Lua takes.");
+    }
+
+    std::ranges::sort(properties, {}, &ScriptedComponentType::Property::name);
+    return properties;
 }
 
 int ComponentBinding::types(lua_State* L) {

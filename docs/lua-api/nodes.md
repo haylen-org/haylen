@@ -13,6 +13,7 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`nodes.newPrefab(description)`](#nodesnewprefabdescription) | A prefab of a description | [Prefab](#prefab) |
+| [`nodes.addComponentType(type, options)`](#nodesaddcomponenttypetype-options) | A `Connection` that removes the type | [Component](#component) |
 | [`nodes.componentTypes()`](#nodescomponenttypes) | The registered component types | [Component](#component) |
 
 ## Descriptions
@@ -134,6 +135,40 @@ print(tank.description.name, tank.dimension)
 ## Component
 
 A `Component` is a handle to the component of one type that a node of either dimension holds, which `node:addComponent`, `node:component` and `node:components` return. The types come from the registry of the nodes plugin, where the engine and the plugins of the app register them, as the [3D nodes guide](../3d/nodes.md#components) explains. A node holds at most one component of each type, and at most one of each group, such as the group `drawable2d` of what a [2D node shows](../2d/nodes.md#what-a-node-shows). Two component values compare equal with `==` when they name the component of one type of the same node.
+
+### nodes.addComponentType(type, options)
+
+Adds a component type of Lua that the table `type` describes and returns a [`Connection`](signal.md#connection) that removes it. The values of its components live in C++ like those of every type, so `component:get`, `component:set`, saves, tweens of numbers and the inspector reach them, and its function `run` is called once for each phase it names, after the types of C++ ran the phase in every tree, with the list of the nodes of its components that are on, the seconds of the phase and the name of the phase. The type leaves when its connection disconnects or its owner ends, which takes its components off every node. The table `options` takes `owner`, which is the [default owner](events.md#owners) when it is left out, so a module that reloads adds its type again. A type added again under the name of an earlier one takes properties of the same names and kinds, with any defaults, since the type registry keeps the type of its values for the whole run of the app.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | none | The name that `node:addComponent` takes, of letters and digits that start with a lowercase letter, such as `'spinner'`. |
+| `dimensions` | list of integers | `{2, 3}` | The dimensions whose nodes take the type, `2`, `3` or both. |
+| `phases` | list of strings | `{'update'}` | The phases that call `run`: `'fixedUpdate'`, `'update'` and `'lateUpdate'`. |
+| `properties` | table | none | The default value of each property by its name: a boolean, a number, a string, a vector, a quaternion or a color, whose kind is the kind of the property. |
+| `run` | `function(nodes, seconds, phase)` | none | Called once for each phase with the nodes of the components of the type that are on, in no fixed order. |
+
+- A name that is not of letters and digits that start with a lowercase letter raises `A component type of Lua needs a "name" of letters and digits that starts with a lowercase letter, such as "spinner".`.
+- A type without `run` raises `The component type "<name>" needs the function "run", which receives the nodes of its components once for each phase.`.
+- A default of another kind raises `The property "<property>" of the component type "<name>" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.`.
+- A type whose properties differ from those of a type of the name added before raises `The component type "<name>" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a component type.`.
+- A name that a registered type has raises `A component type named "<name>" is registered already.`, and an unknown key raises `Unknown option "<key>".`.
+
+```lua
+local nodes = require('haylen.nodes')
+
+nodes.addComponentType({
+    name = 'blinker',
+    dimensions = {2},
+    properties = {period = 0.5},
+    run = function(list, seconds)
+        for _, node in ipairs(list) do
+            local period = node:component('blinker'):get('period')
+            node.visible = (os.clock() % (2 * period)) < period
+        end
+    end,
+}, {owner = self})
+```
 
 ### nodes.componentTypes()
 

@@ -1,7 +1,10 @@
 #pragma once
 
+#include <array>
 #include <memory>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
@@ -9,6 +12,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentType.hpp"
+#include "nodes/ScriptedComponentType.hpp"
 
 namespace haylen::lua {
 
@@ -38,6 +42,9 @@ class ComponentBinding final {
     // Lists every registered type as `{name, dimensions, phases, properties}`, each property as `{name, kind, unit, saved}`.
     static int types(lua_State* L);
 
+    // Adds the component type of Lua that the table at index 1 describes, with the options of an owner at index 2, and pushes the connection that removes it.
+    static int addType(lua_State* L);
+
     // The methods `addComponent`, `component`, `components`, `removeComponent`, `saveComponents` and `loadComponents` of the node of either dimension at the first argument.
     static int addComponent(lua_State* L);
     static int component(lua_State* L);
@@ -47,6 +54,10 @@ class ComponentBinding final {
     static int loadComponents(lua_State* L);
 
   private:
+    static constexpr std::array<std::string_view, 5> kTypeFields{"name", "dimensions", "phases", "properties", "run"};
+
+    [[nodiscard]] static ScriptedComponentType::Definition readType(lua_State* L, int index);
+    [[nodiscard]] static std::vector<ScriptedComponentType::Property> readProperties(lua_State* L, int index, const std::string& type);
     [[nodiscard]] static const haylen::core::TypeDescriptor::Property& checkProperty(lua_State* L, const haylen::nodes::ComponentType& type, std::string_view name);
     static int get(lua_State* L);
     static int set(lua_State* L);

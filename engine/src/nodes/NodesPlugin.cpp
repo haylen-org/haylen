@@ -1,6 +1,8 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 
 #include <memory>
+#include <utility>
+#include <vector>
 
 #include "2d/nodes/ListenerComponent2D.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -48,7 +50,48 @@ void NodesPlugin::start(core::Engine& engine) {
 
 void NodesPlugin::stop(core::Engine&) {
     trees.clear();
+    for (const std::shared_ptr<OwnedType>& owned : ownedTypes) {
+        owned->plugin = nullptr;
+        owned->ownerEnd.disconnect();
+    }
+
+    ownedTypes.clear();
+    phaseTypes.clear();
     clock = nullptr;
+}
+
+core::Connection NodesPlugin::addComponentType(std::shared_ptr<const ComponentType> type, core::Lifetime owner) {
+    types.add(type);
+    auto owned = std::make_shared<OwnedType>(*this, std::move(type));
+    if (owner.hasOwner()) {
+        // clang-format off
+        owned->ownerEnd = owner.onEnd([weak = std::weak_ptr<OwnedType>(owned)] {
+            if (const std::shared_ptr<OwnedType> held = weak.lock()) {
+                held->disconnect();
+            }
+        });
+        // clang-format on
+    }
+
+    ownedTypes.push_back(owned);
+    return core::Connection(owned);
+}
+
+void NodesPlugin::OwnedType::disconnect() {
+    NodesPlugin* nodes = std::exchange(plugin, nullptr);
+    if (nodes == nullptr) {
+        return;
+    }
+
+    ownerEnd.disconnect();
+    nodes->removeComponentType(*type);
+}
+
+// The link of the type goes last, since it holds the type that the trees and the registry let go of, and the caller of `OwnedType::disconnect` holds the link until it returns.
+void NodesPlugin::removeComponentType(const ComponentType& type) {
+    trees.forEach([&type](NodeTree& tree) { tree.getComponents().removeType(type); });
+    types.remove(type);
+    std::erase_if(ownedTypes, [&type](const std::shared_ptr<OwnedType>& owned) { return &owned->getType() == &type; });
 }
 
 void NodesPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
@@ -87,6 +130,17 @@ void NodesPlugin::run(ComponentType::Phase phase, float seconds) {
         }
     });
     // clang-format on
+
+    phaseTypes.clear();
+    for (const std::shared_ptr<const ComponentType>& type : types.getTypes()) {
+        if (type->runsIn(phase)) {
+            phaseTypes.push_back(type);
+        }
+    }
+
+    for (const std::shared_ptr<const ComponentType>& type : phaseTypes) {
+        type->finishPhase(phase, seconds);
+    }
 }
 
 } // namespace haylen::nodes

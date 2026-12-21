@@ -48,6 +48,9 @@ class ComponentStore final {
     // Removes the component of the type from the node, or does nothing for a node without one.
     void remove(const Node& node, const ComponentType& type);
 
+    // Removes every component of the type, such as when the type leaves the registry.
+    void removeType(const ComponentType& type);
+
     [[nodiscard]] bool has(const Node& node, const ComponentType& type) const;
 
     // Finds the component of the type that the node holds, so a type reaches the state of one component through its own pool, as a typed handle of the type does. Throws `std::invalid_argument` for a node without one.

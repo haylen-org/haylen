@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "haylen/nodes/NodeTree.hpp"
 #include "haylen/nodes/PropertyJson.hpp"
@@ -62,6 +63,19 @@ void ComponentStore::remove(const Node& node, const ComponentType& type) {
     if (index != kAbsent) {
         removeAt(*pool, index);
     }
+}
+
+void ComponentStore::removeType(const ComponentType& type) {
+    Pool* pool = findPool(type);
+    if (pool == nullptr) {
+        return;
+    }
+
+    while (!pool->nodes.empty()) {
+        removeAt(*pool, pool->nodes.size() - 1);
+    }
+
+    std::erase_if(pools, [&type](const Pool& held) { return held.type.get() == &type; });
 }
 
 bool ComponentStore::has(const Node& node, const ComponentType& type) const {
