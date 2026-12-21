@@ -7,6 +7,7 @@ local terrain3d = require('haylen.terrain3d')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
+local TerrainChunks = require('categories.terrain-3d.chunks')
 local outdoors = require('categories.graphics-3d.outdoors')
 
 local Terrain = haylen.class('Terrain', Test)
@@ -35,7 +36,7 @@ function Terrain:enter()
     self.ground:set('terrain_colors', Terrain.colors())
     self.ground:set('terrain_normals', Terrain.normals())
     self.surface = terrain3d.newSurface({layers = {{tile = 3, roughness = 0.9}, {tile = 2, roughness = 1}, {tile = 6, roughness = 0.7, normalStrength = 1}}, blendDepth = 0.15, stochasticCell = 3})
-    self.chunks = {}
+    self.chunks = TerrainChunks({world = self.world, source = self.hills, materials = function() return {self.ground} end})
     self.world:addLight({type = 'hemisphere', color = {r = 0.6, g = 0.7, b = 0.9, a = 1}, groundColor = {r = 0.3, g = 0.26, b = 0.2, a = 1}, intensity = 0.8})
     self.world:addLight({type = 'directional', color = {r = 1, g = 0.92, b = 0.8, a = 1}, intensity = 3, direction = m.vec3(-0.7, -0.8, -0.3), castsShadows = true})
     self.eye = graphics3d.newCamera({position = m.vec3(0, 14, 30), farPlane = 200, clearColor = {r = 0.62, g = 0.76, b = 0.92, a = 1}})
@@ -119,29 +120,6 @@ function Terrain:slopes(mode)
     end
 end
 
--- Keeps one instance for each chunk that the camera wants, and builds the mesh of a chunk again only when its samples changed.
-function Terrain:selectChunks()
-    local wanted = {}
-    for _, chunk in ipairs(self.hills:selectChunks(self.eye.position)) do
-        local key = string.format('%d:%d:%d:%d', chunk.level, chunk.column, chunk.row, chunk.stitches)
-        local kept = self.chunks[key]
-        if not kept or kept.revision ~= chunk.revision then
-            if kept then
-                self.world:remove(kept.instance)
-            end
-            local instance = self.world:add({mesh = self.hills:newChunkMesh(chunk), materials = {self.ground}, transform = m.compose(chunk.origin)})
-            kept = {instance = instance, revision = chunk.revision}
-        end
-        wanted[key] = kept
-    end
-    for key, kept in pairs(self.chunks) do
-        if not wanted[key] then
-            self.world:remove(kept.instance)
-        end
-    end
-    self.chunks = wanted
-end
-
 function Terrain:update(dt)
     Terrain.super.update(self, dt)
     self.time = self.time + dt
@@ -149,12 +127,8 @@ function Terrain:update(dt)
     self.eye.position = m.vec3(math.sin(orbit) * 26, 14, math.cos(orbit) * 26)
     self.eye:lookAt(m.vec3(0, 4, 0))
     self.surface:update(self.hills, self.ground)
-    self:selectChunks()
-    local count = 0
-    for _ in pairs(self.chunks) do
-        count = count + 1
-    end
-    self:status(string.format('Chunks %d of %d levels', count, self.hills.levelCount))
+    self.chunks:update(self.eye.position)
+    self:status(string.format('Chunks %d of %d levels', self.chunks.count, self.hills.levelCount))
 end
 
 function Terrain:render()
