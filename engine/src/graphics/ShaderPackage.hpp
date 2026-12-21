@@ -19,12 +19,23 @@ namespace haylen::graphics {
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
-    static constexpr std::uint32_t kVersion = 10;
+    static constexpr std::uint32_t kVersion = 11;
     static constexpr std::size_t kHeaderSize = 20;
 
     // The count of the targets that the format numbers, `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `glsl430`, `glsl300es`, `glsl310es`, `wgsl`, `spirv` and `port`, the last one written by the shader tool of a port.
     static constexpr std::size_t kTargetCount = 10;
     static constexpr std::size_t kMaxFeatures = 64;
+
+    // The numbers of the stages and of the kinds of programs, a render program of a vertex and a fragment stage or a compute program of a compute stage.
+    static constexpr std::uint8_t kVertexStage = 0;
+    static constexpr std::uint8_t kFragmentStage = 1;
+    static constexpr std::uint8_t kComputeStage = 2;
+    static constexpr std::uint8_t kRenderKind = 0;
+    static constexpr std::uint8_t kComputeKind = 1;
+
+    // The highest numbers of how a stage uses a storage buffer or a storage image, read, write and read and write, and of the formats of storage images.
+    static constexpr std::uint8_t kMaxAccess = 2;
+    static constexpr std::uint8_t kMaxImageFormat = 12;
 
     // The largest index and chunk a package declares, past which the reader refuses it before it allocates their bytes.
     static constexpr std::size_t kMaxIndexLength = std::size_t{64} << 20;
@@ -80,6 +91,7 @@ class ShaderPackage final {
         int slot = 0;
         std::uint32_t size = 0;
         std::uint32_t stride = 0;
+        std::uint8_t access = 0;
         std::vector<Member> members{};
     };
 
@@ -98,6 +110,16 @@ class ShaderPackage final {
         std::uint8_t type = 0;
     };
 
+    // A storage image of a compute stage, which the stage writes, or reads and writes.
+    struct Image {
+        std::string_view name{};
+        std::uint8_t stage = 0;
+        int slot = 0;
+        std::uint8_t type = 0;
+        std::uint8_t format = 0;
+        std::uint8_t access = 0;
+    };
+
     struct Pair {
         std::uint8_t stage = 0;
         int texture = 0;
@@ -111,15 +133,17 @@ class ShaderPackage final {
         int binding = 0;
     };
 
-    // The reflection of a program for a target, which the variants of a program and the targets share: its vertex inputs, uniform blocks, storage buffers, textures, samplers, pairs and color outputs.
+    // The reflection of a program for a target, which the variants of a program and the targets share: its vertex inputs, uniform blocks, storage buffers, textures, samplers, storage images, pairs, color outputs and the size of the workgroups of a compute program.
     struct Layout {
         std::vector<Attribute> attributes{};
         std::vector<Block> blocks{};
         std::vector<StorageBuffer> storageBuffers{};
         std::vector<Texture> textures{};
         std::vector<Sampler> samplers{};
+        std::vector<Image> images{};
         std::vector<Pair> pairs{};
         int outputs = 0;
+        std::array<std::uint16_t, 3> workgroupSize{};
     };
 
     struct Stage {
@@ -127,30 +151,35 @@ class ShaderPackage final {
         std::string_view profile{};
     };
 
-    // The entry points of a program for one target and the bindings of its slots, or for the GLSL targets the names of its uniform blocks.
+    // The entry points of a program for one target, an empty entry for each stage that the program lacks, and the bindings of its slots, or for the GLSL targets the names of its uniform blocks.
     struct Interface {
         Stage vertex{};
         Stage fragment{};
+        Stage compute{};
         std::vector<Binding> blocks{};
         std::vector<Binding> storageBuffers{};
         std::vector<Binding> textures{};
         std::vector<Binding> samplers{};
+        std::vector<Binding> images{};
         std::vector<std::pair<int, std::string_view>> blockNames{};
     };
 
-    // The code of a program for one target: the sources of its stages, its reflection and its interface.
+    // The code of a program for one target: the sources of its stages, the vertex and the fragment source of a render program or the compute source of a compute program, its reflection and its interface.
     struct Code {
         std::uint8_t target = 0;
         std::size_t vertex = 0;
         std::size_t fragment = 0;
+        std::size_t compute = 0;
         std::size_t layout = 0;
         std::size_t interface = 0;
     };
 
+    // A program holds the code of the targets that run it in the order of the targets of the package, every target for a render program.
     struct Program {
         std::string_view name{};
         std::string_view program{};
         std::uint64_t key = 0;
+        std::uint8_t kind = kRenderKind;
         std::vector<Code> codes{};
     };
 
@@ -246,6 +275,10 @@ class ShaderPackage final {
 
     // The fewest bytes that a member of a block takes in the index: its name and type as empty strings, its count, offset and stride and whether its stage reads it.
     static constexpr std::size_t kMemberSize = 17;
+    // The fewest bytes of a reflection, its counts, its outputs and the size of its workgroups, of an interface, its counts, and of a program, its names as empty strings, its key, its kind and the count of its codes.
+    static constexpr std::size_t kLayoutSize = 14;
+    static constexpr std::size_t kInterfaceSize = 7;
+    static constexpr std::size_t kProgramSize = 14;
 
     ShaderPackage() = default;
 
@@ -255,6 +288,7 @@ class ShaderPackage final {
     [[nodiscard]] static std::vector<Member> readMembers(Cursor& index);
     [[nodiscard]] static Layout readLayout(Cursor& index);
     [[nodiscard]] static Interface readInterface(Cursor& index);
+    [[nodiscard]] static bool hasStagesOf(const Interface& interface, std::uint8_t kind) noexcept;
     [[nodiscard]] static Property readProperty(Cursor& index);
     [[nodiscard]] Program readProgram(Cursor& index) const;
     [[nodiscard]] std::size_t readSource(Cursor& index, std::uint8_t target) const;

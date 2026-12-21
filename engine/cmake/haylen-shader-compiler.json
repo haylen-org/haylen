@@ -1,34 +1,34 @@
 {
     "version": "1.0.0",
-    "commit": "07210cabd81fda0c4ef703ab5c8fa1ceb1cabd66",
+    "commit": "26e2900f27fb8f3c75025eb99c2a04a7331614a3",
     "source": {
-        "url": "https://github.com/haylen-org/haylen-shader-compiler/archive/07210cabd81fda0c4ef703ab5c8fa1ceb1cabd66.tar.gz",
-        "sha256": "0f5aae4f0203e76da65b7accc62e44b20cc1da24dc352bea4f83b34ca63a5350"
+        "url": "https://github.com/haylen-org/haylen-shader-compiler/archive/26e2900f27fb8f3c75025eb99c2a04a7331614a3.tar.gz",
+        "sha256": "3b4b656c878f230b54dc350e5d1b77a93174b02ed98ed4983222732c19e75fff"
     },
     "binaries": {
         "macos-arm64": {
             "url": "https://github.com/haylen-org/haylen-shader-compiler/releases/download/v1.0.0/haylen-shaderc-1.0.0-macos-universal.tar.gz",
-            "sha256": "17d70d80396d82505b93b242ac79cbc7d448dd5867e8cbc318ae5673545d17e6"
+            "sha256": "141d75d6fc7c0bd27f047e420f2fd89bf8b4556c15178d6635377d5a4fcdb7c9"
         },
         "macos-x64": {
             "url": "https://github.com/haylen-org/haylen-shader-compiler/releases/download/v1.0.0/haylen-shaderc-1.0.0-macos-universal.tar.gz",
-            "sha256": "17d70d80396d82505b93b242ac79cbc7d448dd5867e8cbc318ae5673545d17e6"
+            "sha256": "141d75d6fc7c0bd27f047e420f2fd89bf8b4556c15178d6635377d5a4fcdb7c9"
         },
         "linux-x64": {
             "url": "https://github.com/haylen-org/haylen-shader-compiler/releases/download/v1.0.0/haylen-shaderc-1.0.0-linux-x64.tar.gz",
-            "sha256": "18143dffa84be137fc3f2a655ba21fefe0024813618154c86c9db351bf53508f"
+            "sha256": "acca27a5f0217838767f55eb50488b61110d503732dbd17f23e49cefc685deae"
         },
         "linux-arm64": {
             "url": "https://github.com/haylen-org/haylen-shader-compiler/releases/download/v1.0.0/haylen-shaderc-1.0.0-linux-arm64.tar.gz",
-            "sha256": "f8e19bdc3e0825c94a7e3027e6499cbf8ddf552ace38d5a6c1514e490c0633c1"
+            "sha256": "1fcea04f1d89e67f98c9c0b1c237f4867142aee79aef338b96a4450d4579f492"
         },
         "windows-x64": {
             "url": "https://github.com/haylen-org/haylen-shader-compiler/releases/download/v1.0.0/haylen-shaderc-1.0.0-windows-x64.zip",
-            "sha256": "cb4569ef26f963ab313b53d1bef02424291bd502fa4714c35d137471cc54be11"
+            "sha256": "8506227f321ecd932407e3ea101825e16eb1449d7e90249be40a32d3ed4ebff6"
         },
         "windows-arm64": {
             "url": "https://github.com/haylen-org/haylen-shader-compiler/releases/download/v1.0.0/haylen-shaderc-1.0.0-windows-arm64.zip",
-            "sha256": "a63481473461e5f7129b6433befec17753dd558bbbdb24de66f6a4b296e4bf89"
+            "sha256": "b9e153901023d3b20295daa0e659e37268d6ffee1811cc1c295c83a19720a2c9"
         }
     }
 }

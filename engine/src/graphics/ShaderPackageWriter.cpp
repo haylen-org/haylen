@@ -1,6 +1,7 @@
 #include "graphics/ShaderPackageWriter.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <format>
 #include <iterator>
@@ -141,23 +142,7 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
 
     index.writeCount(contents.programs.size(), 4);
     for (const ShaderPackage::Program& program : contents.programs) {
-        if (program.codes.size() != contents.targets.size()) {
-            throw std::invalid_argument(std::format("The program \"{}\" names a number of targets that the package does not hold.", program.name));
-        }
-
-        index.writeString(program.name);
-        index.writeString(program.program);
-        index.writeLong(program.key);
-        for (const ShaderPackage::Code& code : program.codes) {
-            if (code.vertex >= contents.sources.size() || code.fragment >= contents.sources.size() || code.layout >= contents.layouts.size() || code.interface >= contents.interfaces.size()) {
-                throw std::invalid_argument(std::format("The program \"{}\" names a source, a layout or an interface that the package does not hold.", program.name));
-            }
-
-            index.writeCount(code.vertex, 4);
-            index.writeCount(code.fragment, 4);
-            index.writeCount(code.layout, 4);
-            index.writeCount(code.interface, 4);
-        }
+        writeProgram(index, program, contents);
     }
 
     const std::vector<std::uint8_t> packedIndex = compress(index.get());
@@ -175,6 +160,42 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
     }
 
     return std::move(file.get());
+}
+
+// A render program holds the code of every target of the package and a compute program the code of some of them, each in the order of the targets.
+void ShaderPackageWriter::writeProgram(Bytes& index, const ShaderPackage::Program& program, const Contents& contents) {
+    const bool render = program.kind == ShaderPackage::kRenderKind;
+    if (program.kind > ShaderPackage::kComputeKind || program.codes.empty() || (render && program.codes.size() != contents.targets.size())) {
+        throw std::invalid_argument(std::format("The program \"{}\" holds the code of a number of targets that the package does not hold.", program.name));
+    }
+
+    index.writeString(program.name);
+    index.writeString(program.program);
+    index.writeLong(program.key);
+    index.writeByte(program.kind);
+    index.writeCount(program.codes.size(), 1);
+    auto next = contents.targets.begin();
+    for (const ShaderPackage::Code& code : program.codes) {
+        const auto found = std::find(next, contents.targets.end(), code.target);
+        if (found == contents.targets.end()) {
+            throw std::invalid_argument(std::format("The program \"{}\" holds the code of a target that the package does not hold, or holds it out of the order of the targets.", program.name));
+        }
+
+        next = found + 1;
+        const std::vector<std::size_t> sources = render ? std::vector<std::size_t>{code.vertex, code.fragment} : std::vector<std::size_t>{code.compute};
+        const bool known = std::ranges::all_of(sources, [&contents](std::size_t source) { return source < contents.sources.size(); });
+        if (!known || code.layout >= contents.layouts.size() || code.interface >= contents.interfaces.size()) {
+            throw std::invalid_argument(std::format("The program \"{}\" names a source, a layout or an interface that the package does not hold.", program.name));
+        }
+
+        index.writeByte(code.target);
+        for (const std::size_t source : sources) {
+            index.writeCount(source, 4);
+        }
+
+        index.writeCount(code.layout, 4);
+        index.writeCount(code.interface, 4);
+    }
 }
 
 void ShaderPackageWriter::writeLayout(Bytes& index, const ShaderPackage::Layout& layout) {
@@ -201,6 +222,7 @@ void ShaderPackageWriter::writeLayout(Bytes& index, const ShaderPackage::Layout&
         index.writeCount(static_cast<std::size_t>(buffer.slot), 1);
         index.writeCount(buffer.size, 4);
         index.writeCount(buffer.stride, 4);
+        index.writeByte(buffer.access);
         writeMembers(index, buffer.members);
     }
 
@@ -221,6 +243,16 @@ void ShaderPackageWriter::writeLayout(Bytes& index, const ShaderPackage::Layout&
         index.writeByte(sampler.type);
     }
 
+    index.writeCount(layout.images.size(), 1);
+    for (const ShaderPackage::Image& image : layout.images) {
+        index.writeString(image.name);
+        index.writeByte(image.stage);
+        index.writeCount(static_cast<std::size_t>(image.slot), 1);
+        index.writeByte(image.type);
+        index.writeByte(image.format);
+        index.writeByte(image.access);
+    }
+
     index.writeCount(layout.pairs.size(), 1);
     for (const ShaderPackage::Pair& pair : layout.pairs) {
         index.writeByte(pair.stage);
@@ -230,6 +262,9 @@ void ShaderPackageWriter::writeLayout(Bytes& index, const ShaderPackage::Layout&
     }
 
     index.writeCount(static_cast<std::size_t>(layout.outputs), 1);
+    for (const std::uint16_t size : layout.workgroupSize) {
+        index.writeCount(size, 2);
+    }
 }
 
 void ShaderPackageWriter::writeMembers(Bytes& index, const std::vector<ShaderPackage::Member>& members) {
@@ -244,8 +279,17 @@ void ShaderPackageWriter::writeMembers(Bytes& index, const std::vector<ShaderPac
     }
 }
 
+// The interface lists the stages whose entry it names, in their order.
 void ShaderPackageWriter::writeInterface(Bytes& index, const ShaderPackage::Interface& interface) {
-    for (const ShaderPackage::Stage* stage : {&interface.vertex, &interface.fragment}) {
+    const std::array<std::pair<std::uint8_t, const ShaderPackage::Stage*>, 3> stages{{{ShaderPackage::kVertexStage, &interface.vertex}, {ShaderPackage::kFragmentStage, &interface.fragment}, {ShaderPackage::kComputeStage, &interface.compute}}};
+    const auto named = std::ranges::count_if(stages, [](const auto& stage) { return !stage.second->entry.empty(); });
+    index.writeCount(static_cast<std::size_t>(named), 1);
+    for (const auto& [number, stage] : stages) {
+        if (stage->entry.empty()) {
+            continue;
+        }
+
+        index.writeByte(number);
         index.writeString(stage->entry);
         index.writeString(stage->profile);
     }
@@ -254,6 +298,7 @@ void ShaderPackageWriter::writeInterface(Bytes& index, const ShaderPackage::Inte
     writeBindings(index, interface.storageBuffers);
     writeBindings(index, interface.textures);
     writeBindings(index, interface.samplers);
+    writeBindings(index, interface.images);
     index.writeCount(interface.blockNames.size(), 1);
     for (const auto& [slot, blockName] : interface.blockNames) {
         index.writeCount(static_cast<std::size_t>(slot), 1);
@@ -309,8 +354,13 @@ ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& pac
     for (const ShaderPackage::Program& program : kept.programs) {
         for (const ShaderPackage::Code& code : program.codes) {
             usedLayouts[code.layout] = true;
-            usedSources[code.vertex] = true;
-            usedSources[code.fragment] = true;
+            if (program.kind == ShaderPackage::kRenderKind) {
+                usedSources[code.vertex] = true;
+                usedSources[code.fragment] = true;
+            } else {
+                usedSources[code.compute] = true;
+            }
+
             usedInterfaces[code.interface] = true;
         }
     }
@@ -323,6 +373,7 @@ ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& pac
             code.layout = layoutPlaces[code.layout];
             code.vertex = sourcePlaces[code.vertex];
             code.fragment = sourcePlaces[code.fragment];
+            code.compute = sourcePlaces[code.compute];
             code.interface = interfacePlaces[code.interface];
         }
     }

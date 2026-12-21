@@ -219,8 +219,12 @@ ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage:
     return read;
 }
 
-// A program takes, for each language, the shared reflection of its code and the interface that the reflection and its interface give, which the programs that share both share.
+// A program takes, for each language, the shared reflection of its code and the interface that the reflection and its interface give, which the programs that share both share. The engine draws with render programs and makes no compute program.
 ShaderResource::ProgramInfo ShaderResource::readProgram(const ShaderPackage& read, const ShaderPackage::Program& program, std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t>& places) {
+    if (program.kind != ShaderPackage::kRenderKind) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Stage);
+    }
+
     ProgramInfo info{.program = program.program, .key = program.key};
     for (const ShaderPackage::Code& code : program.codes) {
         const gpu::Device::Language language = getLanguage(code.target);

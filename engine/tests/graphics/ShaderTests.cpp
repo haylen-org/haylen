@@ -413,6 +413,41 @@ TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].size = 4294967280; }), std::nullopt);
 }
 
+// A compute program holds the code of the targets that run it with its storage images and the size of its workgroups, which the package reads and keeps, while a shader asset holds render programs alone.
+TEST_F(ShaderTest, ReadsAndKeepsComputeProgramsThatAShaderAssetRefuses) {
+    Contents contents = test::ShaderPackages::small();
+    contents.layouts.push_back({
+        .storageBuffers = {{.name = "counts", .stage = graphics::ShaderPackage::kComputeStage, .slot = 0, .size = 4, .stride = 4, .access = 2}},
+        .images = {{.name = "target", .stage = graphics::ShaderPackage::kComputeStage, .slot = 1, .type = 0, .format = 3, .access = 1}},
+        .workgroupSize = {8, 8, 1},
+    });
+    contents.interfaces.push_back({.compute = {.entry = "main"}, .storageBuffers = {{.slot = 0, .set = 0, .binding = 0}}, .images = {{.slot = 1, .set = 0, .binding = 1}}});
+    graphics::ShaderPackage::Program fill{.name = "fill", .program = "fill", .kind = graphics::ShaderPackage::kComputeKind};
+    fill.codes.push_back({.target = test::ShaderPackages::kGlsl430, .compute = 1, .layout = 1, .interface = 2});
+    contents.programs.push_back(std::move(fill));
+    const std::vector<std::uint8_t> bytes = test::ShaderPackages::write(contents);
+
+    const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::read(bytes);
+    ASSERT_EQ(package->getPrograms().size(), 2U);
+    const graphics::ShaderPackage::Program& read = package->getPrograms()[1];
+    EXPECT_EQ(read.kind, graphics::ShaderPackage::kComputeKind);
+    ASSERT_EQ(read.codes.size(), 1U);
+    EXPECT_EQ(read.codes[0].compute, 1U);
+    EXPECT_EQ(package->getInterfaces()[read.codes[0].interface].compute.entry, "main");
+    const graphics::ShaderPackage::Layout& reflection = package->getLayouts()[read.codes[0].layout];
+    EXPECT_EQ(reflection.workgroupSize, (std::array<std::uint16_t, 3>{8, 8, 1}));
+    ASSERT_EQ(reflection.images.size(), 1U);
+    EXPECT_EQ(reflection.images[0].format, std::uint8_t{3});
+    EXPECT_EQ(reflection.storageBuffers[0].access, std::uint8_t{2});
+
+    const Contents kept = graphics::ShaderPackageWriter::keep(*package, [](const graphics::ShaderPackage::Program& program) { return program.name == "fill"; });
+    ASSERT_EQ(kept.programs.size(), 1U);
+    EXPECT_EQ(kept.sources.size(), 1U);
+    EXPECT_EQ(kept.programs[0].codes[0].compute, 0U);
+    EXPECT_EQ(graphics::ShaderPackage::read(graphics::ShaderPackageWriter::write(kept))->getPrograms()[0].kind, graphics::ShaderPackage::kComputeKind);
+    EXPECT_EQ(readError(bytes), Problem::Stage);
+}
+
 // Every program of the engine, of 2D and of 3D, fits what OpenGL ES 3.0 and WebGL2 guarantee every device in the code of the targets without storage buffers, so each links on the smallest device of those APIs. The shader language keeps every uniform in a block, so the blocks and the textures of the reflection hold what a program reads.
 TEST_F(ShaderTest, EveryProgramOfTheEngineFitsWhatOpenGlEsAndWebGl2Guarantee) {
     std::vector<std::vector<std::uint8_t>> packages;

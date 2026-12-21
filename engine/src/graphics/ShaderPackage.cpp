@@ -172,7 +172,7 @@ void ShaderPackage::readIndex(std::uint64_t area) {
     }
 
     const std::uint32_t layoutCount = cursor.readWord();
-    if (layoutCount > index.size() / 7) {
+    if (layoutCount > index.size() / kLayoutSize) {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
@@ -182,7 +182,7 @@ void ShaderPackage::readIndex(std::uint64_t area) {
     }
 
     const std::uint32_t interfaceCount = cursor.readWord();
-    if (interfaceCount > index.size() / 13) {
+    if (interfaceCount > index.size() / kInterfaceSize) {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
@@ -196,7 +196,7 @@ void ShaderPackage::readIndex(std::uint64_t area) {
         throw ShaderPackageError(ShaderPackageError::Problem::NoPrograms);
     }
 
-    if (programCount > index.size() / 12) {
+    if (programCount > index.size() / kProgramSize) {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
@@ -231,7 +231,11 @@ ShaderPackage::Layout ShaderPackage::readLayout(Cursor& index) {
     const std::uint8_t storageBuffers = index.readByte();
     layout.storageBuffers.reserve(storageBuffers);
     for (std::uint8_t buffer = 0; buffer < storageBuffers; ++buffer) {
-        StorageBuffer read{.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .size = index.readWord(), .stride = index.readWord()};
+        StorageBuffer read{.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .size = index.readWord(), .stride = index.readWord(), .access = index.readByte()};
+        if (read.access > kMaxAccess) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+        }
+
         read.members = readMembers(index);
         layout.storageBuffers.push_back(std::move(read));
     }
@@ -248,6 +252,18 @@ ShaderPackage::Layout ShaderPackage::readLayout(Cursor& index) {
         layout.samplers.push_back({.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .type = index.readByte()});
     }
 
+    // A storage image is written, or read and written, never only read.
+    const std::uint8_t images = index.readByte();
+    layout.images.reserve(images);
+    for (std::uint8_t image = 0; image < images; ++image) {
+        const Image read{.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .type = index.readByte(), .format = index.readByte(), .access = index.readByte()};
+        if (read.format > kMaxImageFormat || read.access == 0 || read.access > kMaxAccess) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+        }
+
+        layout.images.push_back(read);
+    }
+
     const std::uint8_t pairs = index.readByte();
     layout.pairs.reserve(pairs);
     for (std::uint8_t pair = 0; pair < pairs; ++pair) {
@@ -255,6 +271,10 @@ ShaderPackage::Layout ShaderPackage::readLayout(Cursor& index) {
     }
 
     layout.outputs = index.readByte();
+    for (std::uint16_t& size : layout.workgroupSize) {
+        size = index.readShort();
+    }
+
     return layout;
 }
 
@@ -283,17 +303,31 @@ std::vector<ShaderPackage::Member> ShaderPackage::readMembers(Cursor& index) {
     return members;
 }
 
+// The stages of an interface follow their order, each once with an entry point, so a stage that the interface lacks keeps an empty entry.
 ShaderPackage::Interface ShaderPackage::readInterface(Cursor& index) {
     Interface interface;
-    for (Stage* stage : {&interface.vertex, &interface.fragment}) {
-        stage->entry = index.readString();
-        stage->profile = index.readString();
+    const std::uint8_t functions = index.readByte();
+    int previous = -1;
+    for (std::uint8_t function = 0; function < functions; ++function) {
+        const std::uint8_t stage = index.readByte();
+        if (stage > kComputeStage || stage <= previous) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+        }
+
+        previous = stage;
+        Stage& read = stage == kVertexStage ? interface.vertex : stage == kFragmentStage ? interface.fragment : interface.compute;
+        read.entry = index.readString();
+        read.profile = index.readString();
+        if (read.entry.empty()) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+        }
     }
 
     interface.blocks = readBindings(index);
     interface.storageBuffers = readBindings(index);
     interface.textures = readBindings(index);
     interface.samplers = readBindings(index);
+    interface.images = readBindings(index);
     const std::uint8_t names = index.readByte();
     interface.blockNames.reserve(names);
     for (std::uint8_t entry = 0; entry < names; ++entry) {
@@ -304,16 +338,39 @@ ShaderPackage::Interface ShaderPackage::readInterface(Cursor& index) {
     return interface;
 }
 
+// A render program holds the code of every target of the package and a compute program the code of some of them, in the order of the targets, and each code names the sources and the interface of the stages of its kind.
 ShaderPackage::Program ShaderPackage::readProgram(Cursor& index) const {
-    Program program{.name = index.readString(), .program = index.readString(), .key = index.readLong()};
-    if (program.name.empty() || (features.size() < kMaxFeatures && (program.key >> features.size()) != 0)) {
+    Program program{.name = index.readString(), .program = index.readString(), .key = index.readLong(), .kind = index.readByte()};
+    if (program.name.empty() || program.kind > kComputeKind || (features.size() < kMaxFeatures && (program.key >> features.size()) != 0)) {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
-    program.codes.reserve(targets.size());
-    for (const std::uint8_t target : targets) {
-        Code code{.target = target, .vertex = readSource(index, target), .fragment = readSource(index, target), .layout = index.readWord(), .interface = index.readWord()};
-        if (code.layout >= layouts.size() || code.interface >= interfaces.size()) {
+    const std::uint8_t codeCount = index.readByte();
+    if (codeCount == 0 || codeCount > targets.size() || (program.kind == kRenderKind && codeCount != targets.size())) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    program.codes.reserve(codeCount);
+    auto next = targets.begin();
+    for (std::uint8_t entry = 0; entry < codeCount; ++entry) {
+        const std::uint8_t target = index.readByte();
+        const auto found = std::find(next, targets.end(), target);
+        if (found == targets.end()) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+        }
+
+        next = found + 1;
+        Code code{.target = target};
+        if (program.kind == kRenderKind) {
+            code.vertex = readSource(index, target);
+            code.fragment = readSource(index, target);
+        } else {
+            code.compute = readSource(index, target);
+        }
+
+        code.layout = index.readWord();
+        code.interface = index.readWord();
+        if (code.layout >= layouts.size() || code.interface >= interfaces.size() || !hasStagesOf(interfaces[code.interface], program.kind)) {
             throw ShaderPackageError(ShaderPackageError::Problem::Structure);
         }
 
@@ -321,6 +378,12 @@ ShaderPackage::Program ShaderPackage::readProgram(Cursor& index) const {
     }
 
     return program;
+}
+
+bool ShaderPackage::hasStagesOf(const Interface& interface, std::uint8_t kind) noexcept {
+    const bool render = !interface.vertex.entry.empty() && !interface.fragment.entry.empty();
+    const bool compute = !interface.compute.entry.empty();
+    return kind == kRenderKind ? render && !compute : compute && interface.vertex.entry.empty() && interface.fragment.entry.empty();
 }
 
 // A stage names a source of its own target, so a device never takes the code of another language.

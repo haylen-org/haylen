@@ -52,6 +52,7 @@ class ShaderPackageWriter final {
     class Bytes;
 
     [[nodiscard]] static std::vector<std::uint8_t> compress(std::span<const std::uint8_t> bytes);
+    static void writeProgram(Bytes& index, const ShaderPackage::Program& program, const Contents& contents);
     static void writeLayout(Bytes& index, const ShaderPackage::Layout& layout);
     static void writeMembers(Bytes& index, const std::vector<ShaderPackage::Member>& members);
     static void writeInterface(Bytes& index, const ShaderPackage::Interface& interface);
