@@ -1,0 +1,64 @@
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `23ec4f01a231a3fe48bf7c1b572907ce513ab306d7bbf2c882b71075f0908403`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/lua/ModuleClient.hpp"
+
+namespace haylen::lua {
+
+// The base of an implementation of `haylen.lua.Module`, whose object fills the table of the contract with the functions of the class.
+class ModuleProvider {
+  public:
+    virtual ~ModuleProvider() = default;
+
+    ModuleProvider(const ModuleProvider&) = delete;
+    ModuleProvider& operator=(const ModuleProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] ModuleClient getClient() noexcept {
+        return ModuleClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual std::string_view getSource() noexcept = 0;
+    [[nodiscard]] virtual std::uint32_t getFieldCount() noexcept = 0;
+    [[nodiscard]] virtual ModuleClient::Field getField(std::uint32_t index) = 0;
+
+  protected:
+    ModuleProvider() = default;
+
+  private:
+    static HaylenString getSourceEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, ModuleClient::kName, "getSource", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<ModuleProvider*>(self)->getSource()); });
+    }
+
+    static uint32_t getFieldCountEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, ModuleClient::kName, "getFieldCount", {}}, [&]() noexcept { return static_cast<ModuleProvider*>(self)->getFieldCount(); });
+    }
+
+    static HaylenResult getFieldEntry(void* self, uint32_t index, HaylenLuaModuleField* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ModuleClient::kName, "getField", {}}, [&] { *result = ModuleClient::Field::toC(static_cast<ModuleProvider*>(self)->getField(index)); });
+    }
+
+    [[nodiscard]] static const HaylenLuaModuleTable& getTable() noexcept {
+        static constexpr HaylenLuaModuleTable table{.getSource = &ModuleProvider::getSourceEntry, .getFieldCount = &ModuleProvider::getFieldCountEntry, .getField = &ModuleProvider::getFieldEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::lua

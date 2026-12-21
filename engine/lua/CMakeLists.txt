@@ -364,6 +364,7 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/Options.cpp
   src/toolkit/Table.cpp
   src/toolkit/TypeConverter.cpp
+  src/toolkit/TypeObjects.cpp
   src/toolkit/Userdata.cpp
   src/toolkit/VariantConverter.cpp
   src/toolkit/WeakReference.cpp

@@ -1,0 +1,126 @@
+{
+  "context": "lua",
+  "documentation": "The Lua layer, which the plugin `haylen.lua` provides in an app that runs Lua: the modules that scripts require, from the Lua source of a plugin or from objects of registered types, which the Lua modules of plugins of every language reach through one registry.",
+  "layer": "lua",
+  "services": [
+    {
+      "name": "Modules",
+      "kind": "registry",
+      "documentation": "The Lua modules that scripts require by name besides the modules of the engine, such as `maps` of a plugin: a module of Lua source runs the first time a script requires it, and a module of objects is a table of named objects of registered types, whose properties and methods scripts reach with no binding of their own.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a module under its name, which `require` takes, under an owner whose end removes it, so a later `require` of the name fails while a script keeps what it already required.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the module, such as `maps` or `maps.regions`, which no module of the engine or of another plugin takes."
+            },
+            {
+              "name": "module",
+              "type": "object<Module>",
+              "documentation": "The module."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the module, or 0 for a module that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Module>",
+            "documentation": "The handle of the module, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a module.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "module",
+              "type": "handle<Module>",
+              "documentation": "The handle of the module."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "Module",
+      "documentation": "A Lua module of a plugin, which the Lua layer builds the first time a script requires it.",
+      "structs": [
+        {
+          "name": "Field",
+          "documentation": "A named object of a module of objects.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the field of the module, in `camelCase`."
+            },
+            {
+              "name": "object",
+              "type": "instance",
+              "documentation": "The object, of a registered type whose accessors tell when it stops being usable."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getSource",
+          "documentation": "Returns the Lua source of the module, which returns the value of the module as a file of `source/` does, or an empty text for a module of objects.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "string",
+            "documentation": "The source, which stays valid until the next call."
+          }
+        },
+        {
+          "name": "getFieldCount",
+          "documentation": "Returns the number of the objects of a module of objects.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "u32",
+            "documentation": "The number of the objects."
+          }
+        },
+        {
+          "name": "getField",
+          "documentation": "Returns an object of a module of objects by its place.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "index",
+              "type": "u32",
+              "documentation": "The place of the object, from 0."
+            }
+          ],
+          "returns": {
+            "type": "struct<Field>",
+            "documentation": "The object with its name, which stays valid until the next call."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -23,10 +23,11 @@ namespace haylen::lua {
 
 class Autoloads;
 class Jobs;
+class ModulesService;
 class Warnings;
 struct Config;
 
-// The engine plugin of the Lua layer, which an app that runs Lua adds after the plugins of the engine and which reads the `lua` section of `haylen.json`. Its start creates the Lua runtime of Varn on the scheduler of the engine, prepares the Lua state for the app, installs every Lua module in order and takes the modules that reach native code out of the state of an app without native access. It keeps the settings of the `lua` section of `haylen.json`, runs the jobs of `haylen.jobs` and the autoloads of the app, writes the warnings of Lua to the log, and closes the Lua state when the engine lets go of it, after every service of the engine released the Lua values it held.
+// The engine plugin of the Lua layer, which an app that runs Lua adds after the plugins of the engine, which reads the `lua` section of `haylen.json` and which provides `haylen.lua.Modules`, where plugins of every language add their Lua modules. Its start creates the Lua runtime of Varn on the scheduler of the engine, prepares the Lua state for the app, installs every Lua module in order and takes the modules that reach native code out of the state of an app without native access. It keeps the settings of the `lua` section of `haylen.json`, runs the jobs of `haylen.jobs` and the autoloads of the app, writes the warnings of Lua to the log, and closes the Lua state when the engine lets go of it, after every service of the engine released the Lua values it held.
 class ScriptPlugin final : public haylen::core::Plugin {
   public:
     ScriptPlugin();
@@ -88,6 +89,7 @@ class ScriptPlugin final : public haylen::core::Plugin {
 
     haylen::core::Engine* owner = nullptr;
     HaylenObject pluginsObject{};
+    HaylenObject lifetimesObject{};
     haylen::platform::DevelopmentSession* session = nullptr;
     std::unique_ptr<const Config> config;
 
@@ -95,6 +97,9 @@ class ScriptPlugin final : public haylen::core::Plugin {
     std::unique_ptr<Warnings> warnings;
     std::unique_ptr<varn::runtime::Runtime> runtime;
     Modules modules;
+
+    // The modules that plugins add through the contract, whose loaders live in the Lua state while it runs.
+    std::unique_ptr<ModulesService> addedModules;
 
     // The modules that installed, in order, which stop in reverse.
     std::vector<Module*> installed;

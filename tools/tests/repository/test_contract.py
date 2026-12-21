@@ -28,15 +28,15 @@ class ContractTest:
 
     def test_every_context_has_its_c_header_and_every_service_and_interface_its_client_and_provider(self):
         generator = ContractTest.generator()
-        include = generator.paths.include
-        generated = {path.relative_to(include).as_posix() for path in generator.generated_files()}
-        expected = {CHeaderWriter.VERSION}
+        generated = set(generator.generated_files())
+        expected = {generator.paths.include / CHeaderWriter.VERSION}
         for _, document in ContractTest.description().contexts:
             context = document["context"]
-            expected.add(f"{CHeaderWriter.FOLDER}/{ContractNames.c_header(context)}")
+            include = generator.paths.layers[document.get("layer", ContractGenerator.CORE)]
+            expected.add(include / CHeaderWriter.FOLDER / ContractNames.c_header(context))
             for entry in document.get("services", []) + document.get("interfaces", []):
-                expected.add(f"haylen/{context}/{ContractNames.client(entry['name'])}.hpp")
-                expected.add(f"haylen/{context}/{ContractNames.provider(entry['name'])}.hpp")
+                expected.add(include / "haylen" / context / f"{ContractNames.client(entry['name'])}.hpp")
+                expected.add(include / "haylen" / context / f"{ContractNames.provider(entry['name'])}.hpp")
         assert expected <= generated
 
     def test_no_generated_file_was_edited_by_hand(self):

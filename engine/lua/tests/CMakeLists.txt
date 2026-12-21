@@ -218,6 +218,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   text/SystemFontTests.cpp
   text/TextLuaTests.cpp
   toolkit/ObjectEventsTests.cpp
+  toolkit/PluginModulesTests.cpp
   toolkit/ReferenceTests.cpp
   toolkit/ToolkitTests.cpp
   ui/accessibility/AccessibilityTreeTests.cpp

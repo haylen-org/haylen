@@ -244,6 +244,9 @@ class TypeDescriptor final {
     // Whether the object of this type, and every base of it, is still usable.
     [[nodiscard]] bool isValid(const void* object) const;
 
+    // Whether the type or one of its bases tells when an object is no longer usable, which a holder that may outlive the object needs.
+    [[nodiscard]] bool checksValidity() const noexcept;
+
     // Read, write and invoke a property or method found through this type on an object of this type, which the call turns into the object of the base that declares it. Each throws `std::invalid_argument` for a property or method that the type does not have and `std::logic_error` for an object that is no longer usable.
     [[nodiscard]] Variant read(const void* object, const Property& property) const;
     void write(void* object, const Property& property, const Variant& value) const;

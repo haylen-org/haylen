@@ -8,6 +8,7 @@
   "properties": {
     "context": {"type": "string", "pattern": "^[a-z][a-z0-9]*$", "description": "The context, which names the namespace and the folder of the C++ layer, such as `core`."},
     "documentation": {"$ref": "#/$defs/documentation"},
+    "layer": {"enum": ["core", "lua"], "description": "The library whose public headers hold the C header and the C++ layer of the context: `core`, which a context without the key takes, for `engine/include`, or `lua` for `engine/lua/include` of the Lua layer, since the core never names Lua."},
     "luaModules": {
       "type": "array",
       "items": {"type": "string", "pattern": "^haylen\\.[a-z][A-Za-z0-9]*$"},

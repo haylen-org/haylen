@@ -23,14 +23,18 @@ class ContractGenerator:
     # The bound of one run of "clang-format" on one generated file, which takes far less.
     FORMAT_SECONDS = 60
 
+    # The library whose public headers hold the layers of a context that names no `layer`.
+    CORE = "core"
+
     @dataclass(frozen=True)
     class Paths:
-        """Where the description, the boundary header, the headers it generates, the version header and the reference page lie, with the root that messages show paths from. A description of the tests has no version header and no reference page of its own."""
+        """Where the description, the boundary header, the headers it generates, the version header and the reference page lie, with the root that messages show paths from. The headers of each context go to the public headers of its library, the core in `engine/include` or the Lua layer in `engine/lua/include`, since the core never names Lua. A description of the tests writes every context into one folder and has no version header and no reference page of its own."""
 
         root: Path
         description: Path
         boundary: Path
         include: Path
+        layers: dict[str, Path]
         version: Path | None
         reference: Path | None
 
@@ -46,6 +50,7 @@ class ContractGenerator:
             description=root / "engine" / "contract",
             boundary=include / "haylen" / "contract" / "HaylenContract.h",
             include=include,
+            layers={ContractGenerator.CORE: include, "lua": root / "engine" / "lua" / "include"},
             version=include / CHeaderWriter.VERSION,
             reference=root / "docs" / "reference" / "contract.md",
         )
@@ -60,6 +65,7 @@ class ContractGenerator:
             description=folder / "description",
             boundary=root / "engine" / "include" / "haylen" / "contract" / "HaylenContract.h",
             include=folder / "include",
+            layers={ContractGenerator.CORE: folder / "include", "lua": folder / "include"},
             version=None,
             reference=None,
         )
@@ -126,9 +132,10 @@ class ContractGenerator:
             sources[self.paths.version] = (version_source, c_header.version_header())
         for file, document in description.contexts:
             source = f"{self.shown(self.paths.description)}/{file}"
-            sources[self.paths.include / CHeaderWriter.FOLDER / ContractNames.c_header(document["context"])] = (source, c_header.header(document))
+            include = self.paths.layers[document.get("layer", ContractGenerator.CORE)]
+            sources[include / CHeaderWriter.FOLDER / ContractNames.c_header(document["context"])] = (source, c_header.header(document))
             for relative, text in cpp_layer.files(document).items():
-                sources[self.paths.include / relative] = (source, text)
+                sources[include / relative] = (source, text)
         outputs = {path: self.stamped(source, self.formatted(process, path, text)) for path, (source, text) in sources.items()}
         if self.paths.reference is not None:
             outputs[self.paths.reference] = ReferenceWriter(description).page()
@@ -148,9 +155,9 @@ class ContractGenerator:
         return f'// The command "haylen engine contract" generates this file from `{source}`, and the digest of the rest of the file is `{digest}`.\n{text}'
 
     def generated_files(self) -> list[Path]:
-        """The files under the public headers that start with the line of a generated file."""
+        """The files under the public headers of every library that start with the line of a generated file."""
         found = []
-        for path in sorted(self.paths.include.rglob("*")):
+        for path in sorted({path for include in set(self.paths.layers.values()) for path in include.rglob("*")}):
             if path.suffix in (".h", ".hpp") and path.is_file():
                 with path.open(encoding="utf-8") as file:
                     first = file.readline().rstrip("\n")

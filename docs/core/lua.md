@@ -1052,6 +1052,43 @@ async.spawn(function()
 end)
 ```
 
+### A module of a plugin of any language
+
+A plugin of any language, C, C++ or another language that calls C, adds a Lua module through the registry `haylen.lua.Modules` of the plugin contract, which the Lua layer provides in every app that runs Lua. The module is an object that implements the interface `Module` of the contract, and `add` takes it with a name and an owner, whose end removes it. A module gives either Lua source or objects:
+
+- A module of source returns its text from `getSource`. The Lua layer compiles it as soon as it is added, so a mistake fails the call of `add`, and runs it the first time a script requires the name, with the name as its argument, as a file of `source/` runs.
+- A module of objects returns an empty source and lists named objects with `getFieldCount` and `getField`. Each object is a `HaylenInstance` of a type that the plugin registered through `haylen.core.Types`, and the first `require` of the name builds a table of them.
+
+A name is taken once: no module of the engine, of Varn or of another plugin may share it, and the prefix `haylen.` belongs to the engine. A module that leaves takes its name out of the Lua state, so a later `require` of it fails, while a script keeps the value that it already required.
+
+```cpp
+class MapsModule final : public haylen::lua::ModuleProvider {
+  public:
+    std::string_view getSource() noexcept override {
+        return "local name = ... return {describe = function() return name .. ' shows maps' end}";
+    }
+    std::uint32_t getFieldCount() noexcept override {
+        return 0;
+    }
+    haylen::lua::ModuleClient::Field getField(std::uint32_t) override {
+        throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The module of maps has no objects.");
+    }
+};
+
+modules.add("maps", mapsModule.getClient(), owner);
+```
+
+### Objects of registered types
+
+Scripts reach every object of a type of the type registry without a binding of its own, such as the objects of a module of objects. Such an object is a userdata of its type, whose properties a script reads and writes by their names and whose methods it calls with `:`, while every value crosses through the kinds of the type registry. The type checks whether each object is still usable before each access, so a script that keeps an object after its plugin let go of it gets an error with the name of the type instead of reaching freed memory, and only a type that tells when its objects stop being usable hands them to scripts. A value of a property or an event that refers to an object of a type without a binding of its own, such as a type of a plugin of C++, reaches scripts as a table of the properties of the object, since such a value only reads it.
+
+```lua
+local maps = require('maps')
+maps.view.zoom = 2
+local zoom = maps.view:zoomBy(1.5)
+print(maps.view)
+```
+
 ### Rules for extensions
 
 - Every hook and binding runs on the frame thread. Long work goes to `engine.getJobs()`, as the [architecture guide](architecture.md#threads-and-async) describes.

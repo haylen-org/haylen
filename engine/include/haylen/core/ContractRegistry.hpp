@@ -54,6 +54,11 @@ template <typename Client> class ContractRegistry final {
         return handle;
     }
 
+    // Calls the function with the handle of every entry that leaves, by `remove` or by the end of its owner, after it left, so the provider forgets what it keeps of the entry, such as its name.
+    void setLeaving(std::function<void(HaylenHandle)> value) {
+        leaving = std::move(value);
+    }
+
     // Removes the entry of the handle. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an entry that left.
     void remove(HaylenHandle handle) {
         const std::optional<Slot> removed = slots.remove(handle);
@@ -62,6 +67,19 @@ template <typename Client> class ContractRegistry final {
         }
 
         lifetimes.removeEndAction(removed->ending);
+        if (leaving) {
+            leaving(handle);
+        }
+    }
+
+    // Returns the client of the entry of the handle, or nothing for an entry that left.
+    [[nodiscard]] std::optional<Client> find(HaylenHandle handle) const {
+        const Slot* slot = slots.find(handle);
+        if (slot == nullptr) {
+            return std::nullopt;
+        }
+
+        return slot->entry;
     }
 
     // Returns the client of the entry of the handle. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an entry that left.
@@ -96,6 +114,7 @@ template <typename Client> class ContractRegistry final {
     std::string name;
     LifetimesClient lifetimes;
     SlotMap<Slot> slots;
+    std::function<void(HaylenHandle)> leaving;
 };
 
 } // namespace haylen::core

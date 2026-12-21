@@ -12,7 +12,7 @@ struct lua_State;
 
 namespace haylen::lua {
 
-// Moves the values of the type registry between C++ and the Lua stack: nil, booleans, integers, numbers and strings as Lua values, vectors, rotations and colors as their userdata, lists as sequences and maps as tables with text keys, and objects through the function that the binding of their type adds, such as the table of a scene. A property that holds an enum pushes the name of its value.
+// Moves the values of the type registry between C++ and the Lua stack: nil, booleans, integers, numbers and strings as Lua values, vectors, rotations and colors as their userdata, lists as sequences and maps as tables with text keys, and objects through the function that the binding of their type adds, such as the table of a scene, or as a table of the properties of a registered type without one. A property that holds an enum pushes the name of its value.
 class VariantConverter final {
   public:
     static void push(lua_State* L, const haylen::core::Variant& value);

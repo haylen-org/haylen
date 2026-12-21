@@ -148,6 +148,16 @@ bool TypeDescriptor::isA(const TypeDescriptor& other) const noexcept {
     return false;
 }
 
+bool TypeDescriptor::checksValidity() const noexcept {
+    for (const TypeDescriptor* level = this; level != nullptr; level = level->base) {
+        if (level->validity != nullptr) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool TypeDescriptor::isValid(const void* object) const {
     const void* current = object;
     for (const TypeDescriptor* level = this; level != nullptr; level = level->base) {

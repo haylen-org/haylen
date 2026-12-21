@@ -308,6 +308,18 @@ class ContractGeneratorTest:
         assert not (tmp_path / "docs").exists()
         assert generator.check(ToolingFixture(tmp_path).context.process)["files"] == len(written)
 
+    def test_a_context_of_the_lua_layer_writes_its_layers_into_the_headers_of_the_lua_layer(self, tmp_path):
+        document = ContractGeneratorTest.document()
+        document["layer"] = "lua"
+        ContractGeneratorTest.folder(tmp_path, [document])
+        generator = ContractGenerator.repository(tmp_path, BuildTools.CLANG_FORMAT.require())
+        written = generator.generate(ToolingFixture(tmp_path).context.process)["written"]
+
+        assert "engine/lua/include/haylen/contract/c/HaylenTest.h" in written
+        assert "engine/lua/include/haylen/test/ShapesClient.hpp" in written
+        assert not any(name.startswith("engine/include/haylen/test/") for name in written)
+        assert generator.check(ToolingFixture(tmp_path).context.process)["files"] == len(written)
+
     def test_each_broken_rule_names_the_file_and_the_entry(self, tmp_path):
         function = {"documentation": "Does it.", "parameters": []}
         document = {
