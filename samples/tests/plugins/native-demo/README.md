@@ -538,7 +538,7 @@ demo.onUrlOpened(function(opened) print('Opened', opened.url) end)
 
 ### demo.onLastError(listener)
 
-The native part receives every error that stops the app, through `appDidFail(with:)` on Apple platforms, `onAppError` on Android, `context.onAppError` on the web and the event `AppErrorRaised` of `haylen.core.Events` on the desktops, and keeps its message. When the next app of the process loads the Lua API, which sends `start`, the native part sends `lastError` retained with `{message, file, line, language}`, so an app restarted from its error screen learns why the one before it stopped.
+The native part receives every error that stops the app, as the event `appErrorRaised` that `on` of its context hears on Apple platforms, Android and the web, and the event `AppErrorRaised` of `haylen.core.Events` on the desktops, and keeps its message. When the next app of the process loads the Lua API, which sends `start`, the native part sends `lastError` retained with `{message, file, line, language}`, so an app restarted from its error screen learns why the one before it stopped.
 
 ```lua
 local demo = require('native-demo')

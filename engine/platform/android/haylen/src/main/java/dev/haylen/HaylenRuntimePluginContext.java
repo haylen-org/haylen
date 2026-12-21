@@ -16,6 +16,7 @@ import dev.haylen.plugin.HaylenEmitOptions;
 import dev.haylen.plugin.HaylenEngineHold;
 import dev.haylen.plugin.HaylenHandler;
 import dev.haylen.plugin.HaylenHandlerOptions;
+import dev.haylen.plugin.HaylenListener;
 import dev.haylen.plugin.HaylenOverlay;
 import dev.haylen.plugin.HaylenPluginContext;
 import dev.haylen.plugin.HaylenRequirements;
@@ -101,6 +102,11 @@ final class HaylenRuntimePluginContext implements HaylenPluginContext {
     @Override
     public HaylenAudioStream openAudioStream(String name, HaylenAudioStream.Options options) {
         return HaylenRuntimeAudioStream.open(id, name, options);
+    }
+
+    @Override
+    public HaylenConnection on(String event, HaylenListener listener) {
+        return keep(HaylenBridge.listen(id, event, listener));
     }
 
     @Override

@@ -54,9 +54,6 @@ NS_SWIFT_UI_ACTOR
 - (void)application:(UIApplication*)application handleEventsForBackgroundURLSession:(NSString*)identifier completionHandler:(void (^)(void))completionHandler;
 #endif
 
-// Receives every error that stops the app, the one its error screen shows, as {message, file, line, traceback, frames} with frames of {source, line, function, kind}.
-- (void)appDidFailWithError:(NSDictionary<NSString*, id>*)error NS_SWIFT_NAME(appDidFail(with:));
-
 @end
 
 NS_ASSUME_NONNULL_END

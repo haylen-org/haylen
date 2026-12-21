@@ -510,16 +510,25 @@ events.on('appInactive', function()
 end)
 ```
 
-### Errors of the app
+### Events of the engine
 
-Every error that stops the app, the one its error screen shows, reaches the native parts of plugins as a report `{message, file, line, traceback, frames}`. The list `frames` holds `{source, line, function, kind}` from the innermost call outward, with the kind `script`, `native` or `main`. It is the shape that the web page receives in `onError`. A crash reporter records it as a non-fatal error with the stack of the Lua code.
+A native part hears the events of the engine and of the plugins of the app with `on(event, handler)` of its context, by the name that a script gives the event, such as `appErrorRaised`, `appBackground` or `languageChanged`, without the id of the plugin in front. The handler receives the registered fields of the event as one JSON object on the main thread, until the connection that `on` returns ends. Only the events that some native part listens to cross from the engine, once for each event however many parts hear it. A name that no event of the engine or of its plugins has is logged once the app started, and its listener never hears anything. The engine part of a plugin hears the same events through `haylen.core.Events` of the [plugin contract](../reference/contract.md) on the frame thread, which is how the [desktop part](#the-desktop-part) of a plugin hears them.
 
-| Native part | Receives the report in |
+| Native part | Hears an event with |
 | --- | --- |
-| Web | `context.onAppError(listener)`. |
-| Apple | The method `appDidFailWithError:` of the plugin class, `appDidFail(with:)` in Swift. |
-| Android | The method `onAppError(JSONObject)` of the plugin class, on the main thread. |
-| Engine part | The event `AppErrorRaised` of `haylen.core.Events`, whose `message`, `file`, `line` and `traceback` the type registry reads, on the frame thread. This is how the [desktop part](#the-desktop-part) of a plugin hears errors. |
+| Web | `context.on(event, (fields) => ...)`, which returns a connection with `disconnect()`. |
+| Apple | `[context on:event handler:^(NSDictionary* fields) { ... }]`, `context.on(_:handler:)` in Swift, which returns a `HaylenConnection`. |
+| Android | `context.on(event, fields -> ...)` with a `HaylenListener` that receives a `JSONObject`, which returns a `HaylenConnection`. |
+| Engine part | `on` of `haylen.core.Events` with the type that `find` of `haylen.core.Types` names, whose properties the type registry reads. |
+
+Every error that stops the app, the one its error screen shows, is the event `appErrorRaised` with `{phase, message, file, line, traceback, frames}`. The text `traceback` is the stack of the Lua code, and the list `frames` holds `{source, line, function, kind}` from the innermost call outward, with the kind `script`, `native` or `main`. A crash reporter records it as a non-fatal error whose frames are the frames of the Lua stack.
+
+```swift
+context.on("appErrorRaised") { fields in
+    let frames = fields["frames"] as? [[String: Any]] ?? []
+    Reporter.recordError(fields["message"] as? String ?? "", frames: frames)
+}
+```
 
 ### Native crashes
 
@@ -1191,6 +1200,7 @@ The same plugin in Objective-C:
 | `addHandler:handler:`, `addHandler(_:handler:)` in Swift | Answers `<id>.<method>` with a `HaylenHandler` on the main queue, which replies once and returns the block that stops the work of a call that the app gives up, or `nil`, as the [platform bridge guide](platform-bridge.md#apple-platforms) describes. It returns a `HaylenConnection` whose `disconnect` removes the handler, which a later handler of the method replaces too. |
 | `addScreen:opener:`, `addScreen(_:opener:)` | Opens the screen `<id>.<name>` until the returned connection disconnects, as [Apple screens](#apple-screens) describes. |
 | `openVideoStream:options:`, `openAudioStream:options:` | Open the video or audio [stream](#streams) of a name, or return the one that is open. They return `nil` and log why for arguments that the stream cannot take. |
+| `on:handler:`, `on(_:handler:)` in Swift | Hears the [event of the engine](#events-of-the-engine) of the name, such as `appErrorRaised`, with a `HaylenListener` that receives its fields as an `NSDictionary` on the main queue, and returns a `HaylenConnection` whose `disconnect` ends it. |
 | `emit:payload:options:`, `emit(_:payload:options:)` | Sends the event `<id>.<event>` with the `HaylenEmitOptions` `HaylenEmitOptionRetain` and `HaylenEmitOptionBatched`, `.retain` and `.batched` in Swift, which send it retained, batched or both, or none. A payload is `nil` or any value that `NSJSONSerialization` accepts, with `NSData` values that cross as bytes. |
 | `overlay` | The overlay that places native views of the plugin over the app, as [Apple overlays](#apple-overlays) describes. |
 | `views` | The native views of the plugin, which the `nativeView` nodes of the GUIs show, as [Apple native views](#apple-native-views) describes. |
@@ -1215,7 +1225,6 @@ The application delegate of the runtime hands every event below to the plugins t
 | iOS, tvOS, Mac Catalyst | `sceneDidBecomeActive:`, `sceneWillResignActive:`, `sceneWillEnterForeground:`, `sceneDidEnterBackground:` |
 | iOS, tvOS, Mac Catalyst | `application:didRegisterForRemoteNotificationsWithDeviceToken:`, `application:didFailToRegisterForRemoteNotificationsWithError:`, `application:didReceiveRemoteNotification:fetchCompletionHandler:`, `application:handleEventsForBackgroundURLSession:completionHandler:` |
 | macOS | `applicationWillFinishLaunching:`, `applicationDidFinishLaunching:`, `application:openURLs:`, `application:didRegisterForRemoteNotificationsWithDeviceToken:`, `application:didFailToRegisterForRemoteNotificationsWithError:`, `application:didReceiveRemoteNotification:` |
-| Every Apple platform | `appDidFailWithError:`, `appDidFail(with:)` in Swift, with the report of every error that stops the app, as [errors of the app](#errors-of-the-app) describes |
 
 - **Links that open the app.** UIKit hands the links, the user activities and the shortcut item that launch an app only to the connection options of its scene. Right after `scene:willConnectToSession:options:`, the runtime hands them to `scene:openURLContexts:`, `scene:continueUserActivity:` and `windowScene:performActionForShortcutItem:completionHandler:`. So one method serves a link, whether it opened the app or arrived while the app ran. The window of the app exists by then.
 - **Completion handlers.** Each plugin that implements a method with a completion handler receives a handler of its own, which it calls once. The runtime calls the handler of the system once, after every plugin called its own, or at once when no plugin implements the method. A background fetch counts as new data when any plugin received new data, and otherwise as failed when any plugin failed. A shortcut action counts as handled when any plugin handled it.
@@ -1619,6 +1628,7 @@ public final class ShareSheetPlugin extends HaylenPlugin {
 | `addScreen(name, contract, input, output)`, `addScreen(name, opener)` | Open the screen `<id>.<name>` through an Activity Result contract or an opener, as [Android screens](#android-screens) describes, and return a `HaylenConnection` whose `disconnect()` removes the screen. |
 | `restoredScreen()` | The `HaylenScreen` of the plugin that showed when the process ended, which the plugin ends once its answer arrives, or `null`. |
 | `openVideoStream(name, options)`, `openAudioStream(name, options)` | Open the video or audio [stream](#streams) of a name with a `HaylenVideoStream.Options` or a `HaylenAudioStream.Options`, or return the one that is open. They throw an `IllegalArgumentException` for arguments that the stream cannot take. |
+| `on(event, listener)` | Hears the [event of the engine](#events-of-the-engine) of the name, such as `appErrorRaised`, with a `HaylenListener` that receives its fields as a `JSONObject` on the main thread, and returns a `HaylenConnection` whose `disconnect()` ends it. It throws an `IllegalArgumentException` for an empty name. |
 | `emit(event, payload)`, `emit(event, payload, options)` | Send the event `<id>.<event>`. The options `HaylenEmitOptions.RETAIN` and `HaylenEmitOptions.BATCHED`, or `new HaylenEmitOptions(retain, batched)`, send it retained, batched or both. The payload is converted like the value of `reply.success`, with `byte[]` and `ByteBuffer` values as bytes. |
 | `overlay()` | The overlay that places native views of the plugin over the app, as [Android overlays](#android-overlays) describes. |
 | `requirements()` | The `HaylenRequirements` of the plugin, as [Android requirements](#android-requirements) describes. |
@@ -1658,7 +1668,6 @@ override fun start(context: HaylenPluginContext) {
 | `onConfigurationChanged(configuration)` | A change that the activity handles itself, which the manifest of the template lists: orientation, screen size and layout, density, keyboard, navigation and UI mode. Other changes, such as the language, create a new activity. |
 | `onWindowFocusChanged(hasFocus)` | The window of the activity gains or loses the focus. The app draws only while it has it. Views over the app take the focus inside the window without taking it from the window. |
 | `onTrimMemory(level)` | The system asks for memory. |
-| `onAppError(error)` | An error stopped the app, with the report that [errors of the app](#errors-of-the-app) describes. |
 
 ### Activity results and permissions
 
@@ -1759,7 +1768,7 @@ banner.remove();
 
 ### Threads
 
-Handlers run on the main thread, where they may touch the activity and views. A handler added with `HaylenHandlerOptions.BACKGROUND` runs on one background thread that every such handler shares, in the order the calls arrive. That suits work that does not touch the UI, such as disk, database or network access through blocking APIs. A handler that starts its own asynchronous work answers from any thread, and `onCancel` listeners always run on the main thread. The parameters of a call are parsed on the thread of its handler, so the frame thread of the app only hands the call over. The events of the activity, `onAppError` and the overlay use the main thread, and `context.runOnMainThread` brings a callback of an SDK there.
+Handlers run on the main thread, where they may touch the activity and views. A handler added with `HaylenHandlerOptions.BACKGROUND` runs on one background thread that every such handler shares, in the order the calls arrive. That suits work that does not touch the UI, such as disk, database or network access through blocking APIs. A handler that starts its own asynchronous work answers from any thread, and `onCancel` listeners always run on the main thread. The parameters of a call are parsed on the thread of its handler, so the frame thread of the app only hands the call over. The events of the activity, the listeners of the [events of the engine](#events-of-the-engine) and the overlay use the main thread, and `context.runOnMainThread` brings a callback of an SDK there.
 
 ### R8
 
@@ -1786,7 +1795,7 @@ The web module of a plugin exports the class of the plugin with `export default 
 | `context.overlay.add(element, placement)` | Places an HTML element over the canvas and returns `{update(placement), setVisible(visible), remove()}`, as [web overlays](#web-overlays) describes. |
 | `context.views.add(name, factory)` | Adds the native view `name` of the plugin, which a `nativeView` node of a GUI shows, and returns `{remove()}`, as [web native views](#web-native-views) describes. |
 | `context.coverApp()`, `context.uncoverApp()` | Cover the app while native UI shows, and end the cover. |
-| `context.onAppError(listener)` | Calls `listener(error)` with the report of every error that stops the app. |
+| `context.on(event, handler)` | Calls `handler(fields)` with the fields of every [event of the engine](#events-of-the-engine) of the name, such as `appErrorRaised`, and returns a connection whose `disconnect()` ends it. |
 | `context.require(needs)` | Throws an error with the code `unsupported` and `data.missing` when the page lacks a secure context, an API or a feature of the permissions policy that `needs` names, as [web requirements](#web-requirements) describes. |
 | `context.serviceWorker()` | A promise of the registration of the one service worker of the site once it is active, which fails with the code `unsupported` on a site whose plugins add no script to it or on a page that cannot hold one, as [the site of a plugin](#the-site-of-a-plugin) describes. |
 
@@ -1801,7 +1810,7 @@ export default class BannerKit {
         context.addHandler("showBanner", (params) => this.showBanner(params));
         context.addHandler("hideBanner", () => this.hideBanner());
         context.addHandler("showInterstitial", () => this.showInterstitial());
-        context.onAppError((error) => console.warn("The app failed: " + error.message));
+        context.on("appErrorRaised", (fields) => console.warn("The app failed: " + fields.message));
     }
 
     showBanner(params) {
@@ -2153,7 +2162,7 @@ The log tells once what is missing on every platform. An app whose project has t
 
 ### Links and errors of the app
 
-The scheme of `urlScheme` opens the app. On Apple platforms `scene(_:openURLContexts:)` and `application(_:open:)` receive the links, including the one that launched the app. On Android the plugin declares the scheme on `HaylenLinkActivity` of `dev.haylen:haylen-links`. There `onActivityCreated` receives the intent that launched the activity, and `onNewIntent` the ones that reach it later. Each part sends `urlOpened` retained, so a link that launched the app waits for the first listener. The web stands in with the hash of the page address. The errors of the app reach `appDidFail(with:)`, `onAppError`, `context.onAppError` and the handler of `registerErrorHandler`. They keep the message until the next app sends `start`.
+The scheme of `urlScheme` opens the app. On Apple platforms `scene(_:openURLContexts:)` and `application(_:open:)` receive the links, including the one that launched the app. On Android the plugin declares the scheme on `HaylenLinkActivity` of `dev.haylen:haylen-links`. There `onActivityCreated` receives the intent that launched the activity, and `onNewIntent` the ones that reach it later. Each part sends `urlOpened` retained, so a link that launched the app waits for the first listener. The web stands in with the hash of the page address. The errors of the app reach the listeners of `appErrorRaised` and the handler of `registerErrorHandler`. They keep the message until the next app sends `start`.
 
 ### Simulations of SDKs
 

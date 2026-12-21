@@ -30,6 +30,9 @@ class Bridge final {
     static void cancelScreen(std::uint64_t id);
     static void reportError(std::string_view report);
 
+    // Hands an event of the engine that a web module listens to, with its fields as JSON, to the listeners of the page.
+    static void deliver(std::string_view event, std::string_view payloadJson);
+
     // Answers of page handlers and events of the page. The flags of an event are the bits `kRetain` and `kBatched`, which `haylen-page.js` sets.
     static void resolve(double call, bool ok, const char* json, const std::uint32_t* buffers, int count);
     static void emit(const char* event, const char* json, const std::uint32_t* buffers, int count, int flags);

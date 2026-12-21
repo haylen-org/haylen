@@ -1,5 +1,6 @@
 #include "platform/NativeRepliesService.hpp"
 
+#include <stdexcept>
 #include <string>
 
 #include "haylen/core/ContractError.hpp"
@@ -32,6 +33,22 @@ void NativeRepliesService::finishScreen(const NativeRepliesClient::Reply& reply)
 
 void NativeRepliesService::restoreScreen(const NativeRepliesClient::Restored& restored) {
     screenRelay.restore(std::string(restored.plugin), std::string(restored.screen), restored.state, restored.ok, restored.value, ContractBuffers::copy(restored.buffers));
+}
+
+std::uint64_t NativeRepliesService::addListener(std::string_view event) {
+    if (event.empty()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A native listener needs the name of the event that it hears.");
+    }
+
+    return nativeEvents.add(event);
+}
+
+void NativeRepliesService::removeListener(std::uint64_t listener) {
+    try {
+        nativeEvents.remove(listener);
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
 }
 
 } // namespace haylen::platform

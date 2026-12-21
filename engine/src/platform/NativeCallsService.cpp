@@ -6,7 +6,7 @@
 
 namespace haylen::platform {
 
-NativeCallsService::NativeCallsService(List list, Dispatch dispatch, Cancel cancel, Report report) : listPlugins(std::move(list)), dispatchCall(std::move(dispatch)), cancelCall(std::move(cancel)), sendReport(std::move(report)) {}
+NativeCallsService::NativeCallsService(List list, Dispatch dispatch, Cancel cancel, Deliver deliver, Report report) : listPlugins(std::move(list)), dispatchCall(std::move(dispatch)), cancelCall(std::move(cancel)), deliverEvent(std::move(deliver)), sendReport(std::move(report)) {}
 
 // The ids stay valid until the next call, which reads the list of the platform again.
 NativeCallsClient::Plugins NativeCallsService::getPlugins() {
@@ -26,8 +26,14 @@ void NativeCallsService::cancel(std::uint64_t id) {
     cancelCall(id);
 }
 
+void NativeCallsService::deliver(std::string_view event, std::string_view payload) {
+    deliverEvent(event, payload);
+}
+
 void NativeCallsService::reportError(std::string_view report) {
-    sendReport(report);
+    if (sendReport) {
+        sendReport(report);
+    }
 }
 
 } // namespace haylen::platform

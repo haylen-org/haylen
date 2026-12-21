@@ -94,6 +94,12 @@ class Device : public NativeWindow {
         std::vector<varn::dataview::DataView> views;
     };
 
+    // An event of the engine that the engine handed the native listeners of the device.
+    struct NativeDelivery {
+        std::string event;
+        core::Json payload;
+    };
+
     // A rumble of a gamepad that the engine asked for.
     struct Rumble {
         std::size_t index = 0;
@@ -169,6 +175,11 @@ class Device : public NativeWindow {
     // Whether the window takes frames, which a window that a Wayland compositor holds or suspends does not.
     [[nodiscard]] bool isTakingFrames() const noexcept {
         return takingFrames;
+    }
+
+    // The events of the engine that native listeners heard, in order.
+    [[nodiscard]] const std::vector<NativeDelivery>& getNativeDeliveries() const noexcept {
+        return nativeDeliveries;
     }
 
     // The JSON reports of the errors that stopped the apps of the device, in order.
@@ -328,6 +339,7 @@ class Device : public NativeWindow {
     std::vector<std::uint64_t> cancelledCalls;
     std::vector<std::string> nativePlugins;
     std::vector<core::Json> errorReports;
+    std::vector<NativeDelivery> nativeDeliveries;
     std::vector<ScreenRequest> screenRequests;
     std::vector<std::uint64_t> cancelledScreens;
     bool nativeParts = true;
@@ -387,6 +399,7 @@ class Device : public NativeWindow {
         [this] { return nativePlugins; },
         [this](std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) { recordCall(id, method, paramsJson, buffers, views); },
         [this](std::uint64_t id) { cancelledCalls.push_back(id); },
+        [this](std::string_view event, std::string_view payload) { nativeDeliveries.push_back({.event = std::string(event), .payload = core::Json::parse(payload)}); },
         [this](std::string_view report) { errorReports.push_back(core::Json::parse(report)); }};
     ScreensService screens{[this](const ScreenRequest& request) { screenRequests.push_back(request); }, [this](std::uint64_t id) { cancelledScreens.push_back(id); }};
     SystemDisplaysService systemDisplays{

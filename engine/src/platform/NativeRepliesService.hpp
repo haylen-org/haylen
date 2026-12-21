@@ -1,7 +1,11 @@
 #pragma once
 
+#include <cstdint>
+#include <string_view>
+
 #include "haylen/platform/NativeRepliesProvider.hpp"
 #include "platform/BridgeRelay.hpp"
+#include "platform/NativeEvents.hpp"
 #include "platform/ScreenRelay.hpp"
 
 namespace haylen::platform {
@@ -13,6 +17,8 @@ class NativeRepliesService final : public NativeRepliesProvider {
     void emit(const NativeRepliesClient::Event& event) override;
     void finishScreen(const NativeRepliesClient::Reply& reply) override;
     void restoreScreen(const NativeRepliesClient::Restored& restored) override;
+    [[nodiscard]] std::uint64_t addListener(std::string_view event) override;
+    void removeListener(std::uint64_t listener) override;
 
     [[nodiscard]] BridgeRelay& getBridgeRelay() noexcept {
         return bridgeRelay;
@@ -22,9 +28,14 @@ class NativeRepliesService final : public NativeRepliesProvider {
         return screenRelay;
     }
 
+    [[nodiscard]] NativeEvents& getNativeEvents() noexcept {
+        return nativeEvents;
+    }
+
   private:
     BridgeRelay bridgeRelay;
     ScreenRelay screenRelay;
+    NativeEvents nativeEvents;
 };
 
 } // namespace haylen::platform

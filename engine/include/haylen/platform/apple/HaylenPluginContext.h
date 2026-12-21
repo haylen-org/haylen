@@ -18,6 +18,7 @@
 #import "haylen/platform/apple/HaylenEmitOptions.h"
 #import "haylen/platform/apple/HaylenEngineHold.h"
 #import "haylen/platform/apple/HaylenHandler.h"
+#import "haylen/platform/apple/HaylenListener.h"
 #import "haylen/platform/apple/HaylenOverlay.h"
 #import "haylen/platform/apple/HaylenRequirements.h"
 #import "haylen/platform/apple/HaylenScreen.h"
@@ -71,6 +72,9 @@ NS_SWIFT_SENDABLE
 // Adds the display `<id>.<name>` of the plugin with the title that people read, which shows the app over the whole view, such as the window of the car display of CarPlay, under the other subviews of the view. The engine lists it among its displays until the plugin removes it, also while the app starts again. Returns `nil` and logs why for an empty name or a name that a display of the plugin has.
 - (nullable HaylenDisplay*)addDisplay:(NSString*)name title:(NSString*)title view:(UIView*)view NS_SWIFT_NAME(addDisplay(_:title:view:)) NS_SWIFT_UI_ACTOR;
 #endif
+
+// Hears the event of the engine that scripts hear by the name, such as `appStarted`, `appBackground` or `appErrorRaised`, until the connection ends. The name takes no id of a plugin in front of it, and a name that no event of the engine or of its plugins takes is logged once the app started.
+- (HaylenConnection*)on:(NSString*)event handler:(HaylenListener)handler NS_SWIFT_NAME(on(_:handler:));
 
 // Sends the event `<id>.<event>` to the app as the options say. NSData values anywhere inside a payload cross as byte buffers and VarnDataView values as data views.
 - (void)emit:(NSString*)event payload:(nullable id)payload options:(HaylenEmitOptions)options NS_SWIFT_NAME(emit(_:payload:options:));

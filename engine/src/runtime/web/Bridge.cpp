@@ -32,6 +32,10 @@ EM_JS(void, haylen_js_error, (const char* json), {
     Module.haylenRuntime.page.reportError(JSON.parse(UTF8ToString(json)));
 });
 
+EM_JS(void, haylen_js_deliver, (const char* event, const char* payload), {
+    Module.haylenRuntime.page.deliver(UTF8ToString(event), UTF8ToString(payload));
+});
+
 EM_JS(char*, haylen_js_native_plugins, (), {
     return stringToNewUTF8(JSON.stringify(Module.haylenRuntime.page.nativePlugins()));
 });
@@ -66,6 +70,10 @@ void Bridge::cancelScreen(std::uint64_t id) {
 
 void Bridge::reportError(std::string_view report) {
     haylen_js_error(std::string(report).c_str());
+}
+
+void Bridge::deliver(std::string_view event, std::string_view payloadJson) {
+    haylen_js_deliver(std::string(event).c_str(), std::string(payloadJson).c_str());
 }
 
 std::vector<std::vector<std::byte>> Bridge::readBuffers(const std::uint32_t* table, int count) {

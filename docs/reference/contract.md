@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 133 of the contract.
+The engine follows version 134 of the contract.
 
 ## The context ai
 
@@ -3830,7 +3830,8 @@ In Lua: the module `haylen.bridge` reaches it.
 | `getPlugins()` | `struct<Plugins>` | `frame` | `failed`, `unsupported` | Returns the plugins whose native part the platform loaded, which stay valid until the next call. |
 | `dispatch(call: struct<Call>)` | Nothing | `frame` | `failed`, `unsupported` | Hands a call to the handlers of the platform, which answer it exactly once through `haylen.platform.NativeReplies`. A method without a handler answers with the code `noHandler`. |
 | `cancel(id: u64)` | Nothing | `frame` | `failed`, `unsupported` | Tells the handler of a call that the app gave it up. |
-| `reportError(report: string)` | Nothing | `frame` | `failed`, `unsupported` | Tells the native parts of plugins about a failure that stopped the app. |
+| `reportError(report: string)` | Nothing | `frame` | `failed`, `unsupported` | Hands the platform the record of a failure that stopped the app, for an embedder that follows the errors of the app, such as the page of a browser or a player without a screen that exits with a failure. The native parts of plugins hear the failure as the event `appErrorRaised` through `deliver`. |
+| `deliver(event: string, payload: string)` | Nothing | `frame` | `failed`, `unsupported` | Hands an event of the engine to the native listeners of its name, which `addListener` of `haylen.platform.NativeReplies` added. |
 
 #### The struct `NativeCalls.Plugins` of platform
 
@@ -3892,6 +3893,8 @@ In Lua: the module `haylen.bridge` reaches it.
 | `emit(event: struct<Event>)` | Nothing | `any` | `invalid`, `unsupported` | Sends an event of a plugin to the app. Fails with `invalid` for an event without a name. |
 | `finishScreen(reply: struct<Reply>)` | Nothing | `any` | `unsupported` | Ends a screen of `haylen.platform.Screens`. |
 | `restoreScreen(restored: struct<Restored>)` | Nothing | `any` | `unsupported` | Ends a screen that the platform kept across the end of the process, which the next app hears with the state it kept. |
+| `addListener(event: string)` | `u64` | `any` | `invalid`, `unsupported` | Adds a native listener of an event of the engine, so every engine from then on hands the event to the platform through `deliver` of `haylen.platform.NativeCalls`, until `removeListener` removes the listener. An event reaches the platform while any listener of its name remains. Fails with `invalid` for an empty name. |
+| `removeListener(listener: u64)` | Nothing | `any` | `invalid`, `unsupported` | Removes a native listener that `addListener` added. Fails with `invalid` for a listener that is not there. |
 
 #### The struct `NativeReplies.Reply` of platform
 

@@ -84,6 +84,47 @@ void Bridge::cancel(std::uint64_t call) {
     }
 }
 
+std::uint64_t Bridge::addListener(NSString* event, HaylenListener listener) {
+    const std::uint64_t id = Process::getCurrent().getNativeReplies().getNativeEvents().add(event.UTF8String);
+    @synchronized(handlers) {
+        listeners.emplace(id, Listener{.event = event.UTF8String, .block = [listener copy]});
+    }
+
+    return id;
+}
+
+void Bridge::removeListener(std::uint64_t listener) {
+    @synchronized(handlers) {
+        listeners.erase(listener);
+    }
+
+    Process::getCurrent().getNativeReplies().getNativeEvents().remove(listener);
+}
+
+// The listeners run in a later turn of the main queue, so no code of a plugin runs while the engine delivers the event.
+void Bridge::deliver(std::string_view event, std::string_view payloadJson) {
+    NSMutableArray<HaylenListener>* heard = [NSMutableArray array];
+    @synchronized(handlers) {
+        for (const auto& [id, listener] : listeners) {
+            if (listener.event == event) {
+                [heard addObject:listener.block];
+            }
+        }
+    }
+
+    if (heard.count == 0) {
+        return;
+    }
+
+    id parsed = fromJson(payloadJson);
+    NSDictionary<NSString*, id>* fields = [parsed isKindOfClass:NSDictionary.class] ? parsed : @{};
+    dispatch_async(dispatch_get_main_queue(), ^{
+      for (HaylenListener listener in heard) {
+          listener(fields);
+      }
+    });
+}
+
 void Bridge::emit(NSString* event, id payload, const platform::Bridge::EmitOptions& options) {
     std::optional<Encoded> encoded = encode(payload);
     if (!encoded) {

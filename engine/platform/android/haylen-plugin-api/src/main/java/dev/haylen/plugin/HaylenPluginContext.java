@@ -40,6 +40,9 @@ public interface HaylenPluginContext {
     // Opens the audio stream `name` of the plugin, which the app plays through `handle:audioStream(name)`, or returns the stream that is open already. Throws an `IllegalArgumentException` for an empty name, a rate, channel count or capacity below 1, or a stream that is open with another rate, channel count or format.
     HaylenAudioStream openAudioStream(String name, HaylenAudioStream.Options options);
 
+    // Hears the event of the engine with the name it has in Lua, such as `appErrorRaised`, without the id of the plugin in front, on the main thread with the fields of the event as one object, until the connection ends. Throws an `IllegalArgumentException` for an empty name.
+    HaylenConnection on(String event, HaylenListener listener);
+
     // Sends the event `<id>.<event>` to the app. A payload carries `byte[]` and `ByteBuffer` values as bytes and `VarnDataView` values as data views, and a payload that is not JSON is logged and dropped. An event sent while no app runs waits for the next app.
     void emit(String event, Object payload);
 

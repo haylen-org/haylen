@@ -43,6 +43,7 @@
 #include "runtime/web/Displays.hpp"
 #include "runtime/web/Editor.hpp"
 #include "runtime/web/Languages.hpp"
+#include "runtime/web/NativeListeners.hpp"
 #include "runtime/web/NativeViews.hpp"
 #include "runtime/web/Network.hpp"
 #include "runtime/web/Outputs.hpp"
@@ -180,7 +181,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     const auto system = std::make_shared<SystemService>("web", &Services::getSystemInfo, [] { return true; }, [] { return true; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&Services::getUserDataDirectory, &Services::persistUserData, &Services::getUserDataRefusal);
-    const auto nativeCalls = std::make_shared<NativeCallsService>(&Bridge::getNativeParts, &Bridge::dispatch, &Bridge::cancel, &Bridge::reportError);
+    const auto nativeCalls = std::make_shared<NativeCallsService>(&Bridge::getNativeParts, &Bridge::dispatch, &Bridge::cancel, &Bridge::deliver, &Bridge::reportError);
     const auto screens = std::make_shared<ScreensService>(&Bridge::openScreen, &Bridge::cancelScreen);
     // clang-format off
     const auto displays = std::make_shared<SystemDisplaysService>(&Displays::getDisplays, &Displays::getWindowDisplayId, &Displays::hasUnlistedDisplays, [page](std::function<void(SystemAnswer answer)> callback) { page->requestEveryScreen(std::move(callback)); }, &Services::getWindowFrame);
@@ -223,6 +224,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     runtime.addCapability(page);
     runtime.addCapability(std::make_shared<Editor>());
     runtime.addCapability(std::make_shared<Streams>());
+    runtime.addCapability(std::make_shared<NativeListeners>());
     runtime.addCapability(webOutputs);
     runtime.addCapability(std::make_shared<ContentStore>());
     const auto webSockets = std::make_shared<WebSockets>();

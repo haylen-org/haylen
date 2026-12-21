@@ -527,7 +527,7 @@ Chunk names are paths of the package, so every position in a message points at a
 
 ### Where the report goes
 
-The log receives the report on every platform. In the browser, the page receives the error in `Module.haylen.onError` as `{message, file, line, traceback, frames}`. There `traceback` is the stack as text, and `frames` lists every frame as `{source, line, function, kind}` with the kind `script`, `native` or `main`. The native parts of [plugins](../platform/plugins.md#errors-of-the-app) receive the same report, so a crash reporter records it with the stack of the Lua code.
+The log receives the report on every platform. In the browser, the page receives the error in `Module.haylen.onError` as `{message, file, line, traceback, frames}`. There `traceback` is the stack as text, and `frames` lists every frame as `{source, line, function, kind}` with the kind `script`, `native` or `main`. The native parts of [plugins](../platform/plugins.md#events-of-the-engine) hear it as the event `appErrorRaised` with its message, position, `traceback` and `frames`, so a crash reporter records it with the stack of the Lua code.
 
 The function [`haylen.reportError(message)`](../lua-api/haylen.md#haylenreporterrormessage) stops the app the same way, with a message of the app and the stack of the code that reported it.
 

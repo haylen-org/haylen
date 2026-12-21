@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `33403a57031293284bcd06657c8aed1b664e0e8f591e2e2d50593811d7042f76`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `57ce84cb049963ed4c9091fff7fa44eaf1375223fa65d368c9564f2c8d87e3f2`.
 #pragma once
 
 #include <cstddef>
@@ -123,6 +123,15 @@ class NativeCallsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->reportError(self, haylen::core::ContractValues::toC(report), failure.getError());
         failure.check(code, kName, "reportError");
+    }
+
+    void deliver(std::string_view event, std::string_view payload) const {
+        if (table == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->deliver(self, haylen::core::ContractValues::toC(event), haylen::core::ContractValues::toC(payload), failure.getError());
+        failure.check(code, kName, "deliver");
     }
 
   private:

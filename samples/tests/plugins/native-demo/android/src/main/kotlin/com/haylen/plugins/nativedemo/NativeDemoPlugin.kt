@@ -69,6 +69,10 @@ class NativeDemoPlugin : HaylenPlugin() {
         registerRequirements()
         registerDependency()
         registerEngineService()
+        // The error screen of the app shows this error. The plugin keeps it and hands it to the next app when that app sends `start`.
+        context.on("appErrorRaised") { fields ->
+            lastError = JSONObject().put("message", fields.optString("message")).put("file", fields.optString("file")).put("line", fields.optInt("line")).put("language", LANGUAGE)
+        }
         context.emit("loaded", JSONObject().put("language", LANGUAGE).put("platform", "android"), HaylenEmitOptions.RETAIN)
     }
 
@@ -430,11 +434,6 @@ class NativeDemoPlugin : HaylenPlugin() {
         banner = null
         device.activityDestroyed()
         picker = null
-    }
-
-    // The error screen of the app shows this error. The plugin keeps it and hands it to the next app when that app sends `start`.
-    override fun onAppError(error: JSONObject) {
-        lastError = JSONObject().put("message", error.optString("message")).put("file", error.optString("file")).put("line", error.optInt("line")).put("language", LANGUAGE)
     }
 
     private fun bannerColor(): Int {

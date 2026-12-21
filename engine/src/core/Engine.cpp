@@ -911,6 +911,7 @@ void Engine::registerEvents(TypeRegistry& types) {
     types.add<AppLowMemory>();
     types.add<AppQuitRequested>();
     types.add<AppStopping>();
+    types.add<AppError::Frame>();
     types.add<AppErrorRaised>();
     types.add<AppRecovered>();
     types.add<BackgroundTaskStarted>();

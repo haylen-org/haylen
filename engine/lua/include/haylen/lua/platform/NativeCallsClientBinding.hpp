@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b30351743d81b92d99a6468440ae57f971ec4720213220f64ee8c6ed1e920b6e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fba823cce4e4b7a6f3359e4948a5f95623a6c3787e5bb1d38d53c9d0e8ec1ca6`.
 #pragma once
 
 #include <array>
@@ -21,11 +21,12 @@ class NativeCallsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 5> methods{{
+        static constexpr std::array<luaL_Reg, 6> methods{{
             {"getPlugins", &getPlugins},
             {"dispatch", &dispatch},
             {"cancel", &cancel},
             {"reportError", &reportError},
+            {"deliver", &deliver},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -73,6 +74,19 @@ class NativeCallsClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto report = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             client.reportError(report);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int deliver(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::NativeCallsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto event = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto payload = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            client.deliver(event, payload);
             return 0;
         });
         // clang-format on

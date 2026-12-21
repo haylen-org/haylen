@@ -15,6 +15,7 @@ Bridge::Bridge(std::shared_ptr<Jni> value) : jni(std::move(value)) {
     dispatchMethod = jni->findMethod(bridge, "dispatch", "(J[B[B[[B[J)V");
     cancelMethod = jni->findMethod(bridge, "cancel", "(J)V");
     attachMethod = jni->findMethod(bridge, "attachNative", "()V");
+    deliverMethod = jni->findMethod(bridge, "deliver", "([B[B)V");
 }
 
 void Bridge::attach() {
@@ -42,6 +43,13 @@ void Bridge::dispatch(std::uint64_t id, std::string_view method, std::string_vie
 
 void Bridge::cancel(std::uint64_t id) {
     jni->call(cancelMethod, {{.j = static_cast<jlong>(id)}});
+}
+
+void Bridge::deliver(std::string_view event, std::string_view payloadJson) {
+    JNIEnv& env = jni->getEnv();
+    const JavaLocalRef eventBytes = Jni::toBytes(env, event);
+    const JavaLocalRef payloadBytes = Jni::toBytes(env, payloadJson);
+    jni->call(deliverMethod, {{.l = eventBytes.get()}, {.l = payloadBytes.get()}});
 }
 
 } // namespace haylen::platform::android

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c3371edbd35cf26f11295cdfef3ec1d5e27fd091e065362bd3574e5fe716f208`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6e40df2c7086f9c4d29687c90e52fd747137434600cbd6ff0a42d2d03add1c41`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1507,8 +1507,10 @@ typedef struct HaylenPlatformNativeCallsTable {
     HaylenResult (*dispatch)(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error);
     // Tells the handler of a call that the app gave it up.
     HaylenResult (*cancel)(void* self, uint64_t id, HaylenError* error);
-    // Tells the native parts of plugins about a failure that stopped the app.
+    // Hands the platform the record of a failure that stopped the app, for an embedder that follows the errors of the app, such as the page of a browser or a player without a screen that exits with a failure. The native parts of plugins hear the failure as the event `appErrorRaised` through `deliver`.
     HaylenResult (*reportError)(void* self, HaylenString report, HaylenError* error);
+    // Hands an event of the engine to the native listeners of its name, which `addListener` of `haylen.platform.NativeReplies` added.
+    HaylenResult (*deliver)(void* self, HaylenString event, HaylenString payload, HaylenError* error);
 } HaylenPlatformNativeCallsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformScreensTable`.
@@ -1535,6 +1537,10 @@ typedef struct HaylenPlatformNativeRepliesTable {
     HaylenResult (*finishScreen)(void* self, const HaylenPlatformNativeRepliesReply* reply, HaylenError* error);
     // Ends a screen that the platform kept across the end of the process, which the next app hears with the state it kept.
     HaylenResult (*restoreScreen)(void* self, const HaylenPlatformNativeRepliesRestored* restored, HaylenError* error);
+    // Adds a native listener of an event of the engine, so every engine from then on hands the event to the platform through `deliver` of `haylen.platform.NativeCalls`, until `removeListener` removes the listener. An event reaches the platform while any listener of its name remains. Fails with `invalid` for an empty name.
+    HaylenResult (*addListener)(void* self, HaylenString event, uint64_t* result, HaylenError* error);
+    // Removes a native listener that `addListener` added. Fails with `invalid` for a listener that is not there.
+    HaylenResult (*removeListener)(void* self, uint64_t listener, HaylenError* error);
 } HaylenPlatformNativeRepliesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformBridgeHandlersTable`.

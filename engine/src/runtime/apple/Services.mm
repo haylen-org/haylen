@@ -117,7 +117,7 @@ void Services::provide(RuntimePlugin& runtime) {
     const auto application = std::make_shared<platform::sdl::apple::Application>(accessibility, nativeViews, plugins);
     runtime.addCapability(application);
     runtime.addCapability(std::make_shared<sdl::Layer>(sdl::Layer{.parts = application->getRuntimeParts()}));
-    const auto nativeCalls = std::make_shared<NativeCallsService>([plugins] { return plugins->getIds(); }, std::bind_front(&Bridge::dispatch, bridge), std::bind_front(&Bridge::cancel, bridge), &Plugins::reportError);
+    const auto nativeCalls = std::make_shared<NativeCallsService>([plugins] { return plugins->getIds(); }, std::bind_front(&Bridge::dispatch, bridge), std::bind_front(&Bridge::cancel, bridge), std::bind_front(&Bridge::deliver, bridge), nullptr);
     const auto appleScreens = std::make_shared<Screens>();
     runtime.addCapability(appleScreens);
     const auto screens = std::make_shared<ScreensService>([appleScreens](const ScreenRequest& request) { appleScreens->open(request); }, [appleScreens](std::uint64_t id) { appleScreens->cancel(id); });

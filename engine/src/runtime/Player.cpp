@@ -254,7 +254,7 @@ void Player::end() {
 }
 
 void Player::reportFailure(const core::Json& report) {
-    EnginePlatform::reportToNativeParts(RuntimeServices::find<NativeCallsClient>(getKernel()), report);
+    EnginePlatform::reportToPlatform(RuntimeServices::find<NativeCallsClient>(getKernel()), report);
 }
 
 void Player::fail(std::string_view reason) {

@@ -104,7 +104,8 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
         [plugins] { return plugins->getIds(); },
         [bridge](std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) { bridge->dispatch(id, method, paramsJson, buffers, views); },
         [bridge](std::uint64_t id) { bridge->cancel(id); },
-        [plugins](std::string_view reportJson) { plugins->reportError(reportJson); });
+        [bridge](std::string_view event, std::string_view payloadJson) { bridge->deliver(event, payloadJson); },
+        nullptr);
     const auto screens = std::make_shared<ScreensService>([androidScreens](const ScreenRequest& request) { androidScreens->open(request); }, [androidScreens](std::uint64_t id) { androidScreens->cancel(id); });
     const auto displays = std::make_shared<SystemDisplaysService>([androidDisplays] { return androidDisplays->getDisplays(); }, [androidDisplays] { return androidDisplays->getWindowDisplayId(); }, &Services::getWindowFrame);
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{

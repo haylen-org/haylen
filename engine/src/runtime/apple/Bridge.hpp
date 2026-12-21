@@ -1,9 +1,11 @@
 #pragma once
 
 #import "haylen/platform/apple/HaylenHandler.h"
+#import "haylen/platform/apple/HaylenListener.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -31,6 +33,13 @@ class Bridge final : public std::enable_shared_from_this<Bridge> {
     // Runs the cancel block that the handler of a pending call returned, and drops the answer that may still come.
     void cancel(std::uint64_t call);
 
+    // Adds a listener of the event of the engine that scripts hear by the name to the native events of the process, and returns the id that `removeListener` takes.
+    std::uint64_t addListener(NSString* event, HaylenListener listener);
+    void removeListener(std::uint64_t listener);
+
+    // Runs the listeners of the event on the main queue with its fields, in the order they were added.
+    void deliver(std::string_view event, std::string_view payloadJson);
+
     // Sends a native event to the engine through `BridgeRelay::emitOrKeep` of the process, where NSData values anywhere inside the payload cross as byte buffers, and drops a payload that JSON cannot hold. Events sent while no app runs, such as while the app launches or restarts, wait for the next app.
     static void emit(NSString* event, id payload, const platform::Bridge::EmitOptions& options);
 
@@ -57,11 +66,19 @@ class Bridge final : public std::enable_shared_from_this<Bridge> {
     static void fail(std::uint64_t call, NSDictionary* failure);
     void answer(std::uint64_t call, NSString* method, BOOL ok, id result);
 
-    // The handlers by the whole name of their method, whose lock also guards the calls, since the contexts add handlers and the handlers answer from any thread.
+    struct Listener {
+        std::string event;
+        HaylenListener block;
+    };
+
+    // The handlers by the whole name of their method, whose lock also guards the calls and the listeners, since the contexts add handlers and listeners and the handlers answer from any thread.
     NSMutableDictionary<NSString*, HaylenHandler>* handlers = [NSMutableDictionary dictionary];
 
     // The calls that wait for their answer, each with the cancel block its handler returned or NSNull.
     NSMutableDictionary<NSNumber*, id>* calls = [NSMutableDictionary dictionary];
+
+    // The listeners by the ids that the native events of the process gave them, which grow in the order they were added.
+    std::map<std::uint64_t, Listener> listeners;
 };
 
 } // namespace haylen::platform::apple

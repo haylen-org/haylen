@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `64624363bb55e8a1764add6fa57864efd9a74ef386e2079e3818adf3044aa510`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fb26d5a081af4d1145eda6b406d8681e91fc43b0488976ba499ed314da7be4d0`.
 #pragma once
 
 #include <cstddef>
@@ -61,6 +61,16 @@ class ScriptedNativeCalls final : public haylen::platform::NativeCallsProvider, 
         runMethod("reportError", [&](lua_State* L) {
             haylen::lua::Stack::push(L, report);
             callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void deliver(std::string_view event, std::string_view payload) override {
+        // clang-format off
+        runMethod("deliver", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, event);
+            haylen::lua::Stack::push(L, payload);
+            callMethod(L, 2, 0);
         });
         // clang-format on
     }

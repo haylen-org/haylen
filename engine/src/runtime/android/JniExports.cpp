@@ -49,6 +49,14 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenBridge_nativeEmit(JNIEnv* env, jcla
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeReplies().getBridgeRelay().emitOrKeep({.name = haylen::platform::android::Jni::toString(*env, event), .json = haylen::platform::android::Jni::toString(*env, payload), .buffers = haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Jni>().toBuffers(*env, buffers), .options = {.retain = retain == JNI_TRUE, .batched = batched == JNI_TRUE}}); });
 }
 
+JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenBridge_nativeAddListener(JNIEnv* env, jclass, jbyteArray event) {
+    return haylen::platform::BoundaryGuard::run(__func__, 0, [&] { return static_cast<jlong>(haylen::platform::Process::getCurrent().getNativeReplies().getNativeEvents().add(haylen::platform::android::Jni::toString(*env, event))); });
+}
+
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenBridge_nativeRemoveListener(JNIEnv*, jclass, jlong listener) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeReplies().getNativeEvents().remove(static_cast<std::uint64_t>(listener)); });
+}
+
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenBackgroundHolds_nativeExpired(JNIEnv*, jclass) {
     haylen::platform::BoundaryGuard::run(__func__, [] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::BackgroundTime>().expire(); });
 }

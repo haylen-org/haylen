@@ -21,7 +21,7 @@ function Errors:enter()
         focus = 'raise',
         controls = {
             ui.button{id = 'raise', text = 'Raise a Lua error', variant = 'primary', onClick = function() self:raise() end},
-            ui.label{text = 'The method "appDidFail(with:)" receives the error on Apple platforms, "onAppError" on Android, "context.onAppError" on the web and the event "AppErrorRaised" of the contract in the engine part of the desktops. The native part keeps the message and sends it when the next app starts.', color = 'textMuted', font = 'caption'},
+            ui.label{text = 'The native parts hear the error as the event "appErrorRaised" through "context.on" on Apple platforms, Android and the web, and the engine part of the desktops through the event "AppErrorRaised" of the contract. The native part keeps the message and sends it when the next app starts.', color = 'textMuted', font = 'caption'},
         },
         showcase = {
             ui.card{grow = 1, align = 'stretch', gap = 16, justify = 'center',

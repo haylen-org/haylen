@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `96a95770ebd85b668563400800e1310ee4b8810f7d425b3d4481781634900e52`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5789f6e43fb037603314f152d56baffc435692e6bd6f88e1693d731117c7c87f`.
 #pragma once
 
 #include <array>
@@ -21,11 +21,13 @@ class NativeRepliesClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 5> methods{{
+        static constexpr std::array<luaL_Reg, 7> methods{{
             {"resolve", &resolve},
             {"emit", &emit},
             {"finishScreen", &finishScreen},
             {"restoreScreen", &restoreScreen},
+            {"addListener", &addListener},
+            {"removeListener", &removeListener},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -75,6 +77,30 @@ class NativeRepliesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto restored = readPlatformNativeRepliesRestored(L, 2, storage);
             client.restoreScreen(restored);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int addListener(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::NativeRepliesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto event = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto result = client.addListener(event);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int removeListener(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::NativeRepliesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto listener = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            client.removeListener(listener);
             return 0;
         });
         // clang-format on

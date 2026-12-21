@@ -2277,11 +2277,21 @@
         },
         {
           "name": "reportError",
-          "documentation": "Tells the native parts of plugins about a failure that stopped the app.",
+          "documentation": "Hands the platform the record of a failure that stopped the app, for an embedder that follows the errors of the app, such as the page of a browser or a player without a screen that exits with a failure. The native parts of plugins hear the failure as the event `appErrorRaised` through `deliver`.",
           "thread": "frame",
           "errors": ["failed", "unsupported"],
           "parameters": [
-            {"name": "report", "type": "string", "documentation": "The report of the failure as JSON text, with its message, its file, its line and its stack."}
+            {"name": "report", "type": "string", "documentation": "The record of the failure as JSON text, with its message, its file, its line and its stack."}
+          ]
+        },
+        {
+          "name": "deliver",
+          "documentation": "Hands an event of the engine to the native listeners of its name, which `addListener` of `haylen.platform.NativeReplies` added.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "event", "type": "string", "documentation": "The name that scripts hear the event by, such as `appErrorRaised`."},
+            {"name": "payload", "type": "string", "documentation": "The registered fields of the event as a JSON object."}
           ]
         }
       ]
@@ -2405,6 +2415,25 @@
           "errors": ["unsupported"],
           "parameters": [
             {"name": "restored", "type": "struct<Restored>", "documentation": "The end of the screen."}
+          ]
+        },
+        {
+          "name": "addListener",
+          "documentation": "Adds a native listener of an event of the engine, so every engine from then on hands the event to the platform through `deliver` of `haylen.platform.NativeCalls`, until `removeListener` removes the listener. An event reaches the platform while any listener of its name remains. Fails with `invalid` for an empty name.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "event", "type": "string", "documentation": "The name that scripts hear the event by, such as `appStarted`."}
+          ],
+          "returns": {"type": "u64", "documentation": "The listener, which `removeListener` takes."}
+        },
+        {
+          "name": "removeListener",
+          "documentation": "Removes a native listener that `addListener` added. Fails with `invalid` for a listener that is not there.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "listener", "type": "u64", "documentation": "The listener."}
           ]
         }
       ]

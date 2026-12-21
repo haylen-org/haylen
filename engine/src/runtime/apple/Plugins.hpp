@@ -44,9 +44,6 @@ class Plugins final {
     // Asks every plugin that implements the method, passing each an answer of its own, and calls done once with the union of the answers after the last plugin answered, or at once with none when no plugin implements it. A second answer of a plugin is ignored.
     static void join(SEL selector, Done done, Ask ask);
 
-    // Hands the JSON report of an error that stopped the app to every plugin that takes app errors, on the main queue.
-    static void reportError(std::string_view report);
-
     // Ends the covers that the plugins left open, when the window of the app goes away.
     void closeCovers() noexcept;
 

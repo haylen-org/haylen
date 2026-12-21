@@ -115,22 +115,6 @@ final class HaylenPlugins {
         return ids.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    // Called from the frame thread of the engine with the JSON report of every error that stops the app.
-    static void reportError(byte[] json) {
-        String text = new String(json, StandardCharsets.UTF_8);
-        mainThread.post(() -> {
-            JSONObject error;
-            try {
-                error = new JSONObject(text);
-            } catch (JSONException failure) {
-                Log.e(TAG, "The engine reported an error that is not a JSON object.", failure);
-                return;
-            }
-
-            notifyPlugins("onAppError", plugin -> plugin.onAppError(error));
-        });
-    }
-
     // Called from any thread when an activity or a hold of the engine starts the app, so a stop that the end of an earlier app asked for and that has not run yet keeps the plugins, and plugins that an earlier app stopped start again on the main thread.
     static void appStarting(Context context) {
         State state = state();

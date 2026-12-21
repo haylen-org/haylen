@@ -28,6 +28,7 @@
 #include "platform/BridgeHandlersService.hpp"
 #include "platform/ContractBuffers.hpp"
 #include "platform/ContractScreen.hpp"
+#include "platform/NativeEventForwarder.hpp"
 #include "platform/NativeOverlays.hpp"
 #include "platform/NativeRepliesService.hpp"
 #include "platform/ProvidedDisplays.hpp"
@@ -58,6 +59,9 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     outputs = std::make_unique<Outputs>(platformOutputs, *displays, state.providedDisplays, *state.graphics, state.events);
     accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(kernel), RuntimeServices::require<SystemStateClient>(kernel));
     screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), state.screenOpeners, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
+    if (nativeCalls.isPresent()) {
+        nativeEvents = std::make_unique<NativeEventForwarder>(state.nativeReplies.getNativeEvents(), state.events, state.types, state.frameQueue, nativeCalls);
+    }
 }
 
 EnginePlatform::~EnginePlatform() {
@@ -510,15 +514,15 @@ void EnginePlatform::markFrameDrawn() noexcept {
 void EnginePlatform::reportError(const core::Json& record) {
     errorMouse.disconnect();
     errorMouse = state.window.addMouseMode(Window::MouseMode::Normal, {}, core::Lifetime(), {});
-    reportToNativeParts(nativeCalls, record);
+    reportToPlatform(nativeCalls, record);
 }
 
 void EnginePlatform::leaveError() noexcept {
     errorMouse.disconnect();
 }
 
-// Script errors may quote bytes that are not UTF-8, which reach the native parts replaced instead of failing the report.
-void EnginePlatform::reportToNativeParts(const NativeCallsClient& calls, const core::Json& report) {
+// Script errors may quote bytes that are not UTF-8, which reach the platform replaced instead of failing the report.
+void EnginePlatform::reportToPlatform(const NativeCallsClient& calls, const core::Json& report) {
     if (!calls.isPresent()) {
         return;
     }

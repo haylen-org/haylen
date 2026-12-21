@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/AppError.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -71,15 +72,42 @@ TEST_F(NativeCallsTest, HandsACallToTheNativePartsWithItsBuffersAndViews) {
     EXPECT_EQ(fixture.engine().getNativeParts(), std::vector<std::string>{"camera"});
 }
 
-// A script error may quote bytes that are not UTF-8, which reach the native parts replaced instead of failing the report.
+// A script error may quote bytes that are not UTF-8, which reach the platform replaced instead of failing the report.
 TEST_F(NativeCallsTest, ReportsAFailureWithTextThatIsNotUtf8Replaced) {
     test::EngineFixture fixture;
     const NativeCallsClient calls = RuntimeServices::find<NativeCallsClient>(Process::getCurrent().getKernel());
 
-    EnginePlatform::reportToNativeParts(calls, core::Json{{"message", std::string("Broken \xff text.")}});
+    EnginePlatform::reportToPlatform(calls, core::Json{{"message", std::string("Broken \xff text.")}});
 
     ASSERT_FALSE(fixture.device().getErrorReports().empty());
     EXPECT_EQ(fixture.device().getErrorReports().back().at("message"), "Broken \xEF\xBF\xBD text.");
+}
+
+// A native listener hears the events of its name with their registered fields, objects and enums by their names, from the frame its engine follows it, and nothing once it is removed.
+TEST_F(NativeCallsTest, HandsTheEventsOfTheEngineToNativeListeners) {
+    test::EngineFixture fixture;
+    const NativeRepliesClient replies = RuntimeServices::require<NativeRepliesClient>(Process::getCurrent().getKernel());
+    const std::uint64_t listener = replies.addListener("appErrorRaised");
+    fixture.frames(1);
+
+    const core::AppError::Frame frame{.source = "source/main.lua", .line = 3, .function = "main chunk", .kind = core::AppError::Frame::Kind::Main};
+    const core::AppError error("The level broke.", {.message = "The level broke.", .file = "source/main.lua", .line = 3, .frames = {frame}});
+    (void)fixture.engine().getEvents().emit(core::Engine::AppErrorRaised{.error = error, .phase = "frame"});
+
+    ASSERT_EQ(fixture.device().getNativeDeliveries().size(), 1U);
+    const headless::Device::NativeDelivery& delivered = fixture.device().getNativeDeliveries().front();
+    EXPECT_EQ(delivered.event, "appErrorRaised");
+    EXPECT_EQ(delivered.payload.at("message"), "The level broke.");
+    EXPECT_EQ(delivered.payload.at("phase"), "frame");
+    ASSERT_EQ(delivered.payload.at("frames").size(), 1U);
+    EXPECT_EQ(delivered.payload.at("frames").at(0).at("source"), "source/main.lua");
+    EXPECT_EQ(delivered.payload.at("frames").at(0).at("kind"), "main");
+
+    replies.removeListener(listener);
+    fixture.frames(1);
+    (void)fixture.engine().getEvents().emit(core::Engine::AppErrorRaised{.error = core::AppError("The level broke again."), .phase = "frame"});
+    EXPECT_EQ(fixture.device().getNativeDeliveries().size(), 1U);
+    EXPECT_THROW(replies.removeListener(listener), core::ContractError);
 }
 
 TEST_F(NativeCallsTest, CarriesTheAnswersOfNativePartsOfAnyLanguage) {

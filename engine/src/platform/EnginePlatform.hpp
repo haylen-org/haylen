@@ -47,6 +47,7 @@ namespace haylen::platform {
 class Accessibility;
 class Bridge;
 class Displays;
+class NativeEventForwarder;
 class NativeOverlays;
 class Outputs;
 class Screens;
@@ -84,14 +85,14 @@ class EnginePlatform final {
     void presentOutputs(graphics::FrameComposer& composer);
     void markFrameDrawn() noexcept;
 
-    // Frees the mouse for the buttons of the error screen above every request of a mouse mode, and reports the error to the native parts of plugins of the platform.
+    // Frees the mouse for the buttons of the error screen above every request of a mouse mode, and hands the error to the platform.
     void reportError(const core::Json& record);
 
     // Gives the mouse back to the app and the requests once the app resumes from the error screen.
     void leaveError() noexcept;
 
-    // Tells the native parts of plugins of the platform about a failure that stopped the app, with the JSON report of `core::AppError::toJson`, where the platform runs such parts.
-    static void reportToNativeParts(const NativeCallsClient& calls, const core::Json& report);
+    // Hands the platform the record of a failure that stopped the app, the JSON report of `core::AppError::toJson`, for an embedder that follows the errors of the app, where the platform provides `haylen.platform.NativeCalls`.
+    static void reportToPlatform(const NativeCallsClient& calls, const core::Json& report);
 
     // Ends the services of the platform in the order that the engine ends, before the job system stops.
     void shutdown();
@@ -178,6 +179,7 @@ class EnginePlatform final {
     std::unique_ptr<Outputs> outputs;
     std::unique_ptr<Accessibility> accessibility;
     std::unique_ptr<Screens> screens;
+    std::unique_ptr<NativeEventForwarder> nativeEvents;
 
     core::AppConfig::Lifecycle options;
     core::Engine::AppState appState = core::Engine::AppState::Active;

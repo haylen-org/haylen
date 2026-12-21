@@ -693,6 +693,8 @@ class HaylenPlugins {
         this.scripts = new Map();
         // The plugins that started, in the order they started, which `stop` ends in reverse.
         this.started = [];
+        // The listeners of the events of the engine by the name of each event, so the engine hands the page one event however many modules hear it.
+        this.listeners = new Map();
     }
 
     // Starts reading the list at `address`, loading the scripts of the SDKs that it names and importing its web modules at once, while the runtime and its module still download and compile. The result settles as the modules or the failure, which `holdStart` reports.
@@ -823,12 +825,43 @@ class HaylenPlugins {
         this.page.whenReady(() => this.page.callEngine("haylen_web_uncover_app", [], []));
     }
 
-    // The page and every plugin that listens with `onAppError` receive the errors of the app.
-    reportError(error) {
-        for (const plugin of this.plugins.values()) {
-            for (const listener of plugin.errorListeners) {
-                queueMicrotask(() => listener(error));
+    // Adds a listener of an event of the engine by its name in Lua, such as `appErrorRaised`. The first listener of an event asks the engine for it and the last one that disconnects lets it go.
+    listen(id, event, handler) {
+        if (typeof event !== "string" || event === "") {
+            throw new Error("The plugin \"" + id + "\" listens to an event without a name. Name an event of the engine, such as \"appErrorRaised\".");
+        }
+
+        const listener = { id, handler };
+        let listeners = this.listeners.get(event);
+        if (listeners === undefined) {
+            listeners = new Set();
+            this.listeners.set(event, listeners);
+            this.page.whenReady(() => this.page.callEngine("haylen_web_add_listener", ["string"], [event]));
+        }
+
+        listeners.add(listener);
+        return new HaylenConnection(() => {
+            listeners.delete(listener);
+            if (listeners.size === 0 && this.listeners.get(event) === listeners) {
+                this.listeners.delete(event);
+                this.page.whenReady(() => this.page.callEngine("haylen_web_remove_listener", ["string"], [event]));
             }
+        });
+    }
+
+    // Hands an event of the engine to its listeners after the call of the engine returns, with its fields as one object. A listener that fails is logged and keeps no other listener from hearing it.
+    deliver(event, fields) {
+        const listeners = [...(this.listeners.get(event) || [])];
+        for (const { id, handler } of listeners) {
+            queueMicrotask(() => {
+                try {
+                    handler(fields);
+                } catch (error) {
+                    const message = "The listener of the plugin \"" + id + "\" for the event \"" + event + "\" failed: " + (error.message || error);
+                    console.error(message);
+                    this.page.notify("onLog", "error", message);
+                }
+            });
         }
     }
 
@@ -845,22 +878,21 @@ class HaylenPlugins {
             throw new Error("The plugin \"" + id + "\" already has a context.");
         }
 
-        const plugin = { errorListeners: [], userActivation: userActivation || [] };
+        const plugin = { userActivation: userActivation || [] };
         this.plugins.set(id, plugin);
         if (this.page.worker !== null) {
             this.page.worker.setState({ nativePlugins: this.ids() });
         }
 
-        return new HaylenPluginContext(this, id, parameters || {}, plugin.errorListeners);
+        return new HaylenPluginContext(this, id, parameters || {});
     }
 }
 
 // What the web module of a plugin receives in `start(context)`: the values of the parameters of the plugin and the methods that reach the app and the page. Methods, events, screens and streams take the id of the plugin in front of their names, as the Lua handle of the plugin expects.
 class HaylenPluginContext {
-    constructor(plugins, id, parameters, errorListeners) {
+    constructor(plugins, id, parameters) {
         this.plugins = plugins;
         this.page = plugins.page;
-        this.errorListeners = errorListeners;
         this.id = id;
         this.parameters = parameters;
         this.restoredScreen = this.page.pluginScreens.takeRestored(id);
@@ -902,8 +934,9 @@ class HaylenPluginContext {
         this.plugins.uncoverApp();
     }
 
-    onAppError(listener) {
-        this.errorListeners.push(listener);
+    // Hears an event of the engine by its name in Lua, such as `appErrorRaised`, with the fields of the event as one object, until the connection that it returns disconnects.
+    on(event, handler) {
+        return this.plugins.listen(this.id, event, handler);
     }
 
     require(needs) {
@@ -5829,10 +5862,9 @@ class HaylenPage {
         this.notify("onLog", HaylenPage.kLevels[level] || "info", message);
     }
 
-    // Errors arrive as `{message, file, line, traceback, frames}`, with an empty `file` when no script position is known. The page and every plugin that listens with `onAppError` receive them.
+    // Errors arrive as `{message, file, line, traceback, frames}`, with an empty `file` when no script position is known. The web modules of plugins hear them as the event `appErrorRaised` of the engine.
     reportError(error) {
         this.notify("onError", error);
-        this.plugins.reportError(error);
     }
 
     reportStarted(app) {
@@ -5896,6 +5928,10 @@ class HaylenPage {
 
     cancel(call) {
         this.bridge.cancel(call);
+    }
+
+    deliver(event, payload) {
+        this.plugins.deliver(event, JSON.parse(payload));
     }
 
     openScreen(id, plugin, name, params, buffers, state) {

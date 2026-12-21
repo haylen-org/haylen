@@ -206,9 +206,19 @@ class Engine final {
         [[nodiscard]] std::string getTraceback() const {
             return error.getTraceback();
         }
+        // The frames of the stack from the innermost call outward, which live as long as the event.
+        [[nodiscard]] std::vector<const AppError::Frame*> getFrames() const {
+            std::vector<const AppError::Frame*> frames;
+            frames.reserve(error.getFrames().size());
+            for (const AppError::Frame& frame : error.getFrames()) {
+                frames.push_back(&frame);
+            }
+
+            return frames;
+        }
 
         static void describe(TypeBuilder<AppErrorRaised>& type) {
-            type.name("AppErrorRaised").category(TypeDescriptor::Category::Event).field<&AppErrorRaised::phase>("phase").property<&AppErrorRaised::getMessage>("message").property<&AppErrorRaised::getFile>("file").property<&AppErrorRaised::getLine>("line").property<&AppErrorRaised::getTraceback>("traceback");
+            type.name("AppErrorRaised").category(TypeDescriptor::Category::Event).field<&AppErrorRaised::phase>("phase").property<&AppErrorRaised::getMessage>("message").property<&AppErrorRaised::getFile>("file").property<&AppErrorRaised::getLine>("line").property<&AppErrorRaised::getTraceback>("traceback").property<&AppErrorRaised::getFrames>("frames");
         }
     };
 

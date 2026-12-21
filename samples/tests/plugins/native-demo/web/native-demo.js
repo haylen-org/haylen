@@ -461,8 +461,8 @@ export class NativeDemo {
         window.addEventListener("hashchange", () => this.openUrl());
         this.openUrl();
         // The error screen of the app shows this error. The plugin keeps it and hands it to the next app when that app sends `start`.
-        context.onAppError((error) => {
-            this.lastError = { message: error.message, file: error.file, line: error.line, language };
+        context.on("appErrorRaised", (fields) => {
+            this.lastError = { message: fields.message, file: fields.file, line: fields.line, language };
         });
         context.emit("loaded", { language, platform: "web" }, { retain: true });
     }

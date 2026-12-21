@@ -1346,6 +1346,10 @@ class HaylenPageLink {
         this.callPage("cancel", [call]);
     }
 
+    deliver(event, payload) {
+        this.callPage("deliver", [event, payload]);
+    }
+
     openScreen(id, plugin, name, params, buffers, state) {
         this.callPage("openScreen", [id, plugin, name, params, buffers, state]);
     }

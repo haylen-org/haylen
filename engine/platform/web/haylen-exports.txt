@@ -3,6 +3,8 @@ _malloc
 _free
 _haylen_web_resolve
 _haylen_web_emit
+_haylen_web_add_listener
+_haylen_web_remove_listener
 _haylen_web_open_link
 _haylen_web_finish_screen
 _haylen_web_restore_screen

@@ -23,6 +23,7 @@
 #include "runtime/web/Editor.hpp"
 #include "runtime/web/Languages.hpp"
 #include "runtime/web/Main.hpp"
+#include "runtime/web/NativeListeners.hpp"
 #include "runtime/web/NativeViews.hpp"
 #include "runtime/web/Network.hpp"
 #include "runtime/web/Outputs.hpp"
@@ -136,6 +137,14 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_resolve(double call, int ok, const char* js
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_emit(const char* event, const char* json, const std::uint32_t* buffers, int count, int flags) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::Bridge::emit(event, json, buffers, count, flags); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_add_listener(const char* event) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::NativeListeners>().add(event); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_remove_listener(const char* event) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::NativeListeners>().remove(event); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_finish_screen(double id, int ok, const char* json, const std::uint32_t* buffers, int count) {

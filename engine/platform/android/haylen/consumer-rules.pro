@@ -4,11 +4,11 @@
     static void dispatch(long, byte[], byte[], byte[][], long[]);
     static void cancel(long);
     static void attachNative();
+    static void deliver(byte[], byte[]);
 }
 
 -keep class dev.haylen.HaylenPlugins {
     static byte[] ids();
-    static void reportError(byte[]);
     static void stop();
 }
 

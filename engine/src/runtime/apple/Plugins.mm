@@ -123,15 +123,6 @@ void Plugins::join(SEL selector, Done done, Ask ask) {
     }
 }
 
-void Plugins::reportError(std::string_view report) {
-    NSDictionary<NSString*, id>* error = Bridge::fromJson(report);
-    dispatch_async(dispatch_get_main_queue(), ^{
-      for (id<HaylenPlugin> plugin in answering(@selector(appDidFailWithError:))) {
-          [plugin appDidFailWithError:error];
-      }
-    });
-}
-
 void Plugins::closeCovers() noexcept {
     for (HaylenPluginContext* context in contexts) {
         [context closeCovers];

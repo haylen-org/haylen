@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -80,6 +81,18 @@ using haylen::platform::VideoStream;
     const std::shared_ptr<haylen::platform::apple::Bridge> handlers = bridge;
     HaylenHandler kept = BoundaryGuard::run(__func__, nil, [&] { return handlers->addHandler(name, handler); });
     return [[HaylenConnection alloc] initWithAction:^{ handlers->removeHandler(name, kept); }];
+}
+
+// The name of an event of the engine takes no id of the plugin, and a listener that the guard could not add is a connection that removes nothing.
+- (HaylenConnection*)on:(NSString*)event handler:(HaylenListener)handler {
+    const std::shared_ptr<haylen::platform::apple::Bridge> listeners = bridge;
+    const std::optional<std::uint64_t> listener = BoundaryGuard::run(__func__, std::optional<std::uint64_t>(), [&] { return std::optional<std::uint64_t>(listeners->addListener(event, handler)); });
+    if (!listener) {
+        return [[HaylenConnection alloc] initWithAction:^{}];
+    }
+
+    const std::uint64_t added = *listener;
+    return [[HaylenConnection alloc] initWithAction:^{ BoundaryGuard::run("-[HaylenConnection disconnect]", [&] { listeners->removeListener(added); }); }];
 }
 
 - (HaylenConnection*)addScreen:(NSString*)name opener:(HaylenScreenOpener)opener {

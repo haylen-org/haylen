@@ -189,6 +189,10 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         registerRequirements(context)
         registerDependency(context)
         NativeDemoViews.add(context)
+        // The error screen of the app shows this error. The plugin keeps it and hands it to the next app when that app sends `start`.
+        context.on("appErrorRaised") { fields in
+            self.lastError = ["message": fields["message"] ?? "", "file": fields["file"] ?? "", "line": fields["line"] ?? 0, "language": Self.language]
+        }
         context.emit("loaded", payload: ["language": Self.language, "platform": Self.platform], options: .retain)
     }
 
@@ -604,11 +608,6 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         }
     }
     #endif
-
-    // The error screen of the app shows this error. The plugin keeps it and hands it to the next app when that app sends `start`.
-    func appDidFail(with error: [String: Any]) {
-        lastError = ["message": error["message"] ?? "", "file": error["file"] ?? "", "line": error["line"] ?? 0, "language": Self.language]
-    }
 
     #if os(macOS)
     func application(_ application: NSApplication, open urls: [URL]) {

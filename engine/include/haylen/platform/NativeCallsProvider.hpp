@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6ab739c1feed064850c655cd1530ee2a08c3942066ad3878d5e2f9a93d350052`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7d532c9da3ccd64fc4c7c45e65c5b6917793988737bff5121eecdb7101a37ddc`.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +45,7 @@ class NativeCallsProvider {
     virtual void dispatch(const NativeCallsClient::Call& call) = 0;
     virtual void cancel(std::uint64_t id) = 0;
     virtual void reportError(std::string_view report) = 0;
+    virtual void deliver(std::string_view event, std::string_view payload) = 0;
 
   protected:
     NativeCallsProvider() = default;
@@ -71,8 +72,12 @@ class NativeCallsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeCallsClient::kName, "reportError", {}}, [&] { static_cast<NativeCallsProvider*>(self)->reportError(haylen::core::ContractValues::fromC(report)); });
     }
 
+    static HaylenResult deliverEntry(void* self, HaylenString event, HaylenString payload, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeCallsClient::kName, "deliver", {}}, [&] { static_cast<NativeCallsProvider*>(self)->deliver(haylen::core::ContractValues::fromC(event), haylen::core::ContractValues::fromC(payload)); });
+    }
+
     [[nodiscard]] static const HaylenPlatformNativeCallsTable& getTable() noexcept {
-        static constexpr HaylenPlatformNativeCallsTable table{.getPlugins = &NativeCallsProvider::getPluginsEntry, .dispatch = &NativeCallsProvider::dispatchEntry, .cancel = &NativeCallsProvider::cancelEntry, .reportError = &NativeCallsProvider::reportErrorEntry};
+        static constexpr HaylenPlatformNativeCallsTable table{.getPlugins = &NativeCallsProvider::getPluginsEntry, .dispatch = &NativeCallsProvider::dispatchEntry, .cancel = &NativeCallsProvider::cancelEntry, .reportError = &NativeCallsProvider::reportErrorEntry, .deliver = &NativeCallsProvider::deliverEntry};
         return table;
     }
 };

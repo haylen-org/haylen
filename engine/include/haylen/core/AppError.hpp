@@ -10,6 +10,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::core {
 
@@ -43,6 +44,8 @@ class AppError final : public std::runtime_error {
 
         // Returns `source:line`, or the source alone when the frame has no current line.
         [[nodiscard]] std::string getLocation() const;
+
+        static void describe(TypeBuilder<Frame>& type);
     };
 
     // The parts of an error that the runtime of the code that raised it read: the message without its position, the file and line of that position and the stack.
@@ -104,5 +107,10 @@ template <> struct EnumNames<haylen::core::AppError::Code> : EnumTable<haylen::c
 template <> struct EnumNames<haylen::core::AppError::Frame::Kind> : EnumTable<haylen::core::AppError::Frame::Kind> {
     static constexpr std::array<Entry, 3> kNames{{{"script", Value::Script}, {"native", Value::Native}, {"main", Value::Main}}};
 };
+
+// The description reads the names of the kinds, so it follows their table.
+inline void AppError::Frame::describe(TypeBuilder<Frame>& type) {
+    type.name("AppErrorFrame").field<&Frame::source>("source").field<&Frame::line>("line").field<&Frame::function>("function").field<&Frame::kind>("kind");
+}
 
 } // namespace haylen::core
