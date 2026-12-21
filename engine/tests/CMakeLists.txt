@@ -103,6 +103,7 @@ set(HAYLEN_TEST_SOURCES
   3d/navigation/CrowdTests.cpp
   3d/navigation/NavMeshTests.cpp
   3d/navigation/NavVolume3DTests.cpp
+  3d/navigation/NavigationDrawing3DTests.cpp
   3d/nodes/Component3DTests.cpp
   3d/nodes/NodeTree3DTests.cpp
   3d/physics/BackendRegistryTests.cpp

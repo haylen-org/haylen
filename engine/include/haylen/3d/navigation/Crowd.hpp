@@ -21,6 +21,10 @@ namespace haylen::core {
 class JobSystem;
 }
 
+namespace haylen::debug {
+class DebugDrawClient;
+}
+
 namespace haylen::navigation3d {
 
 // Many agents that walk a navigation mesh together: each one follows a corridor of polygons toward its target, which path requests plan within a budget of each step, steers around the corners ahead, keeps clear of the walls near it and of the other agents on the plane of the mesh by sampling the velocities that do not hit them soon, and crosses the links on its way by their kind. Every agent and buffer is allocated when the crowd is made, so a step allocates no more as agents move. The work of each agent spreads over the job system, and a step gives the same result whatever the number of threads. Agents are named by ids that are never reused while the crowd lives.
@@ -136,6 +140,9 @@ class Crowd final {
     void setTargets(std::span<const float> values);
 
     [[nodiscard]] const std::vector<LinkEntry>& getLinkEntries() const noexcept;
+
+    // Draws every agent as a cylinder of its radius and height in the color of its state, its velocity, and the corners ahead of it up to the cross of its target, which a partial path draws in red, in meters through a debug drawing of a view of 3D.
+    void debugDraw(const debug::DebugDrawClient& target) const;
 
     static const Options kDefaultOptions;
 

@@ -1,6 +1,7 @@
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 
 #include <memory>
+#include <utility>
 
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
@@ -13,6 +14,7 @@ void Navigation3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.navigation3d");
     definition.setName("3D navigation");
     definition.provide(*this);
+    definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Navigation3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Navigation3DPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
@@ -30,6 +32,11 @@ void Navigation3DPlugin::start(core::Engine& engine) {
         },
     }, getLifetime());
     // clang-format on
+
+    drawings = debug::DrawingsClient(drawingsObject);
+    if (drawings.isPresent()) {
+        drawer = drawings.add(kDrawing, getClient(), 0);
+    }
 }
 
 void Navigation3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
@@ -38,7 +45,12 @@ void Navigation3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::St
 }
 
 void Navigation3DPlugin::stop(core::Engine&) {
+    if (drawer != 0) {
+        drawings.remove(std::exchange(drawer, 0));
+    }
+
     meshes.clear();
+    crowds.clear();
 }
 
 void Navigation3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
@@ -53,6 +65,19 @@ bool Navigation3DPlugin::isMoving() const {
 
 void Navigation3DPlugin::track(const std::shared_ptr<NavMesh>& mesh) {
     meshes.add(mesh);
+}
+
+void Navigation3DPlugin::track(const std::shared_ptr<Crowd>& crowd) {
+    crowds.add(crowd);
+}
+
+void Navigation3DPlugin::draw(debug::DebugDrawClient target) {
+    if (target.getDestination() != debug::DrawingDestination::View) {
+        return;
+    }
+
+    meshes.forEach([&target](const NavMesh& mesh) { mesh.debugDraw(target); });
+    crowds.forEach([&target](const Crowd& crowd) { crowd.debugDraw(target); });
 }
 
 } // namespace haylen::navigation3d

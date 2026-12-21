@@ -211,6 +211,23 @@ print(space:findPath({-20, 12, 0}, {20, 12, 10}, {filter = bird}).length)
 
 A volume never changes once baked, so its queries also run on the task pool: [`navigation3d.buildVolumeAsync`](../lua-api/navigation3d.md#navigation3dbuildvolumeasyncgeometry-settings) bakes the parts of the space side by side, and [`volume:findPathAsync`](../lua-api/navigation3d.md#volumefindpathasyncstart-goal-options) searches a long path without holding a frame. A path answers like a path of a mesh: full, partial when the goal is cut off, such as inside a sealed room, or `nil` when the start or the goal is not near open space. [`volume:raycast`](../lua-api/navigation3d.md#volumeraycaststart-end-options) tells whether an agent flies straight to a point, and [`volume:findNearest`](../lua-api/navigation3d.md#volumefindnearestpoint-options) moves a point into open space.
 
+## Debug drawing
+
+The debug drawing `navigation3d` shows what the navigation knows over every view of 3D, so a person sees at once why an agent takes a path or stops short. The edges of the polygons of every mesh draw a few centimeters above the surface, faint inside an area and in one color for each area, white along the walls and blue between tiles. Each link draws a circle of its radius at each end and an arc from its start to its end, flat for a ladder, with a head at every end that it leads to. Each obstacle draws its cylinder or its box in red. Each agent of a crowd draws as a cylinder of its radius and height, green while it walks, orange on a link and red when it is not on the mesh, with a line of its velocity, the corners of its path ahead of it in yellow and a cross at its target, which turns red when the path ends short of it.
+
+The drawing shows the meshes that the app holds, the ones that `navigation3d.build`, `navigation3d.buildAsync`, `navigation3d.decode` and the `navMesh3d` assets make, and the crowds of `navigation3d.newCrowd`, for as long as the app keeps them. The key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn it on, as every drawing of the engine.
+
+```lua
+local debugging = require('haylen.debug')
+local navigation3d = require('haylen.navigation3d')
+
+local mesh = navigation3d.build(level, {agentRadius = 0.4})
+local crowd = navigation3d.newCrowd(mesh, {maxAgents = 50})
+debugging.setDrawing('navigation3d', true)
+```
+
+A C++ app that makes its own meshes and crowds hands them to `Navigation3DPlugin::track` to draw them, and draws one into any debug drawing of a view with `NavMesh::debugDraw` and `Crowd::debugDraw`.
+
 ## Costs
 
 The command `haylen engine bench --suite algorithms` times the parts of 3D navigation on a yard of 200 by 200 meters with 300 boxes of crates and walls, baked with an agent of 0.4 meters and the other settings at their defaults. These are the times of a Release build on an x86-64 cloud machine with 16 threads:

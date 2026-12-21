@@ -340,6 +340,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/navigation/NavMeshState.cpp
   src/3d/navigation/NavVolume3D.cpp
   src/3d/navigation/NavVolumeState3D.cpp
+  src/3d/navigation/NavigationDrawing3D.cpp
   src/3d/navigation/PolygonValidator.cpp
   src/3d/navigation/QueryFilter.cpp
   src/3d/navigation/RandomPoints.cpp

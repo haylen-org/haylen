@@ -4,13 +4,16 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
 #include "3d/navigation/NavMeshBinding.hpp"
 #include "3d/navigation/NavigationOptions.hpp"
 #include "3d/navigation/QueryFilterBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -33,7 +36,9 @@ haylen::navigation3d::Crowd::AgentId CrowdBinding::checkAgent(lua_State* L, int 
 int CrowdBinding::create(lua_State* L) {
     const std::shared_ptr<haylen::navigation3d::NavMesh>& mesh = lua::Userdata::checkShared<haylen::navigation3d::NavMesh>(L, 1);
     const haylen::navigation3d::Crowd::Options options = NavigationOptions::readCrowd(L, 2);
-    lua::Userdata::emplace<ScriptedCrowd3D>(L, ScriptedCrowd3D{.mesh = mesh, .crowd = std::make_unique<haylen::navigation3d::Crowd>(*mesh, options), .filters = {haylen::navigation3d::QueryFilter{}}});
+    auto crowd = std::make_shared<haylen::navigation3d::Crowd>(*mesh, options);
+    lua::Runtime::getEngine(L).getService<haylen::navigation3d::Navigation3DPlugin>().track(crowd);
+    lua::Userdata::emplace<ScriptedCrowd3D>(L, ScriptedCrowd3D{.mesh = mesh, .crowd = std::move(crowd), .filters = {haylen::navigation3d::QueryFilter{}}});
     return 1;
 }
 

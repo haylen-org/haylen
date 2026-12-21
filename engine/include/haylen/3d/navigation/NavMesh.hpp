@@ -20,6 +20,10 @@
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Vec3.hpp"
 
+namespace haylen::debug {
+class DebugDrawClient;
+}
+
 namespace haylen::navigation3d {
 
 class Crowd;
@@ -144,6 +148,9 @@ class NavMesh final {
     [[nodiscard]] std::size_t getPendingTileCount() const noexcept;
 
     [[nodiscard]] Triangles getTriangles() const;
+
+    // Draws the edges of the polygons, brighter along the walls and in another color between tiles, the links as arcs from their start with a head at an end they lead to, and the obstacles, in meters through a debug drawing of a view of 3D.
+    void debugDraw(const debug::DebugDrawClient& target) const;
 
     // The options of a query that names none.
     static const QueryOptions kDefaultQuery;

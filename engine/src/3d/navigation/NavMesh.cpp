@@ -4,6 +4,7 @@
 #include <DetourNavMesh.h>
 #include <DetourNavMeshQuery.h>
 
+#include <algorithm>
 #include <array>
 #include <cfloat>
 #include <cmath>
@@ -14,9 +15,11 @@
 #include "3d/navigation/DetourVector.hpp"
 #include "3d/navigation/NavMeshFile.hpp"
 #include "3d/navigation/NavMeshState.hpp"
+#include "3d/navigation/NavigationDrawing3D.hpp"
 #include "3d/navigation/RandomPoints.hpp"
 #include "3d/navigation/TileAssembler.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
 
 namespace haylen::navigation3d {
 
@@ -472,6 +475,64 @@ NavMesh::Triangles NavMesh::getTriangles() const {
     }
 
     return triangles;
+}
+
+void NavMesh::debugDraw(const debug::DebugDrawClient& target) const {
+    const dtNavMesh& detour = *state->mesh;
+    const math::Vec3 lift{0.0F, NavigationDrawing3D::kLift, 0.0F};
+    for (int index = 0; index < detour.getMaxTiles(); ++index) {
+        const dtMeshTile* tile = detour.getTile(index);
+        if (tile->header == nullptr) {
+            continue;
+        }
+
+        for (int polygon = 0; polygon < tile->header->polyCount; ++polygon) {
+            const dtPoly& poly = tile->polys[polygon];
+            if (poly.getType() == DT_POLYTYPE_OFFMESH_CONNECTION) {
+                continue;
+            }
+
+            // An edge without a neighbor is a wall, an edge that leads to another tile is a tile edge, and an inner edge draws once from the polygon that comes first.
+            for (int edge = 0; edge < poly.vertCount; ++edge) {
+                const unsigned short neighbor = poly.neis[edge];
+                const bool wall = neighbor == 0;
+                const bool tileEdge = (neighbor & DT_EXT_LINK) != 0;
+                if (!wall && !tileEdge && neighbor - 1 < polygon) {
+                    continue;
+                }
+
+                const math::Vec3 from = DetourVector::toVec3(&tile->verts[poly.verts[edge] * 3]) + lift;
+                const math::Vec3 to = DetourVector::toVec3(&tile->verts[poly.verts[(edge + 1) % poly.vertCount] * 3]) + lift;
+                if (wall) {
+                    target.drawLine(from, to, NavigationDrawing3D::kThick, NavigationDrawing3D::kWall);
+                } else if (tileEdge) {
+                    target.drawLine(from, to, NavigationDrawing3D::kRegular, NavigationDrawing3D::kTileEdge);
+                } else {
+                    target.drawLine(from, to, NavigationDrawing3D::kThin, NavigationDrawing3D::getAreaColor(poly.getArea()));
+                }
+            }
+        }
+    }
+
+    for (const auto& [id, held] : state->links) {
+        const Link& link = held.link;
+        const float height = link.kind == Link::Kind::Ladder ? 0.0F : std::max(0.5F, (link.end - link.start).getLength() * 0.25F);
+        NavigationDrawing3D::drawGroundCircle(target, link.start + lift, link.radius, NavigationDrawing3D::kThin, NavigationDrawing3D::kLink);
+        NavigationDrawing3D::drawGroundCircle(target, link.end + lift, link.radius, NavigationDrawing3D::kThin, NavigationDrawing3D::kLink);
+        NavigationDrawing3D::drawArc(target, link.start + lift, link.end + lift, height, true, NavigationDrawing3D::kRegular, NavigationDrawing3D::kLink);
+        if (link.bidirectional) {
+            NavigationDrawing3D::drawArc(target, link.end + lift, link.start + lift, height, true, NavigationDrawing3D::kRegular, NavigationDrawing3D::kLink);
+        }
+    }
+
+    for (const auto& [id, obstacle] : state->obstacles) {
+        if (obstacle.shape == Obstacle::Shape::Cylinder) {
+            NavigationDrawing3D::drawCylinder(target, obstacle.position, obstacle.radius, obstacle.height, NavigationDrawing3D::kRegular, NavigationDrawing3D::kObstacle);
+            continue;
+        }
+
+        NavigationDrawing3D::drawBox(target, obstacle.position, obstacle.halfExtents, obstacle.yaw, NavigationDrawing3D::kRegular, NavigationDrawing3D::kObstacle);
+    }
 }
 
 } // namespace haylen::navigation3d

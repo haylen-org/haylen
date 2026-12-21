@@ -8,7 +8,9 @@
 
 #include "3d/navigation/CrowdState.hpp"
 #include "3d/navigation/DetourVector.hpp"
+#include "3d/navigation/NavigationDrawing3D.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
 
 namespace haylen::navigation3d {
 
@@ -290,6 +292,41 @@ void Crowd::readVelocities(std::span<float> values) const {
 
 const std::vector<Crowd::LinkEntry>& Crowd::getLinkEntries() const noexcept {
     return state->linkEntries;
+}
+
+void Crowd::debugDraw(const debug::DebugDrawClient& target) const {
+    const math::Vec3 lift{0.0F, NavigationDrawing3D::kLift, 0.0F};
+    for (const std::size_t slot : state->active) {
+        const State::Agent& agent = state->agents[slot];
+        const math::Vec3 position = DetourVector::toVec3(agent.position.data());
+        math::Color color = NavigationDrawing3D::kWalking;
+        if (agent.state == AgentState::OnLink) {
+            color = NavigationDrawing3D::kOnLink;
+        } else if (agent.state == AgentState::Invalid) {
+            color = NavigationDrawing3D::kInvalid;
+        }
+
+        NavigationDrawing3D::drawCylinder(target, position, agent.options.radius, agent.options.height, NavigationDrawing3D::kRegular, color);
+        target.drawLine(position + lift, position + lift + DetourVector::toVec3(agent.velocity.data()), NavigationDrawing3D::kRegular, NavigationDrawing3D::kVelocity);
+        if (agent.target == State::Target::None || agent.target == State::Target::Velocity) {
+            continue;
+        }
+
+        // The path runs from the agent through the corners ahead of it, and the target shows as a cross where the path should end.
+        math::Vec3 previous = position + lift;
+        for (std::size_t corner = 0; corner < agent.cornerCount; ++corner) {
+            const math::Vec3 next = DetourVector::toVec3(&agent.corners[corner * 3]) + lift;
+            target.drawLine(previous, next, NavigationDrawing3D::kRegular, NavigationDrawing3D::kPath);
+            previous = next;
+        }
+
+        const bool partial = agent.target == State::Target::Failed || agent.partial;
+        const math::Color goal = partial ? NavigationDrawing3D::kInvalid : NavigationDrawing3D::kPath;
+        const math::Vec3 point = DetourVector::toVec3(agent.targetPosition.data()) + lift;
+        const float size = agent.options.radius * 0.5F;
+        target.drawLine(point - math::Vec3{size, 0.0F, size}, point + math::Vec3{size, 0.0F, size}, NavigationDrawing3D::kThick, goal);
+        target.drawLine(point - math::Vec3{size, 0.0F, -size}, point + math::Vec3{size, 0.0F, -size}, NavigationDrawing3D::kThick, goal);
+    }
 }
 
 } // namespace haylen::navigation3d

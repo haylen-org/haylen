@@ -3,6 +3,9 @@
 #include <chrono>
 #include <string>
 
+#include "haylen/3d/graphics/DebugDraw3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -174,6 +177,21 @@ TEST_F(Navigation3DLuaTest, StepsACrowdAndReadsEveryAgentInOneCall) {
     EXPECT_EQ(lua("local id = crowd.agents[1] return crowd:state(id) .. ' ' .. tostring(crowd:partial(id)) .. ' ' .. crowd:target(id).x .. ' ' .. crowd:target(id).z"), "walking false 10.0 -9.0");
     EXPECT_NE(lua("crowd:addAgent({position = {0, 0, 0}, speed = 3})").find("Unknown option \"speed\"."), std::string::npos);
     EXPECT_NE(lua("crowd:readPositions(collections.newFloatBuffer(3))").find("The positions of 6 agents need 18 numbers, but there is room for 3."), std::string::npos);
+}
+
+// The meshes and crowds of Lua draw in the views of 3D under the drawing `navigation3d` while they live.
+TEST_F(Navigation3DLuaTest, DrawsItsMeshesAndCrowdsWhileTheDrawingIsOn) {
+    fixture.runLua("mesh = navigation3d.build(room, settings) crowd = navigation3d.newCrowd(mesh, {maxAgents = 2}) crowd:addAgent({position = {-10, 0, 0}}) require('haylen.debug').setDrawing('navigation3d', true)");
+    haylen::debug::DebugPlugin& debugging = fixture.engine().getService<haylen::debug::DebugPlugin>();
+    haylen::graphics3d::DebugDraw3D draw;
+    draw.begin(haylen::math::Vec3::right(), haylen::math::Vec3::up());
+    debugging.draw(draw.getClient());
+    EXPECT_GT(draw.getLines().size(), 0U);
+
+    fixture.runLua("mesh = nil crowd = nil collectgarbage() collectgarbage()");
+    draw.begin(haylen::math::Vec3::right(), haylen::math::Vec3::up());
+    debugging.draw(draw.getClient());
+    EXPECT_TRUE(draw.getLines().empty());
 }
 
 TEST_F(Navigation3DLuaTest, FliesOverWallsAndSwimsInWaterThroughAVolume) {

@@ -143,9 +143,9 @@ end, {help = 'Records a trace of the next frames.', args = {'integer'}})
 
 ## Debug drawings
 
-A debug drawing draws over the canvases of the app what it does not show, in the coordinates of each canvas and above everything else. The engine has two drawings. The drawing `physics2d` draws the bodies, shapes, joints and contacts of every 2D physics world, colored by their state, which shows at once a collider that does not match its sprite or a body that never sleeps. The drawing `bounds2d` outlines every sprite with the path of its texture and every block of text, which finds a sprite drawn off screen or a text box larger than its words.
+A debug drawing draws over the canvases and the views of 3D of the app what they do not show, in the coordinates of each canvas and in meters in each view, above everything else. The drawing `physics2d` draws the bodies, shapes, joints and contacts of every 2D physics world, colored by their state, which shows at once a collider that does not match its sprite or a body that never sleeps. The drawing `bounds2d` outlines every sprite with the path of its texture and every block of text, which finds a sprite drawn off screen or a text box larger than its words. The drawing `navigation3d` draws the navigation meshes of 3D with their links and obstacles and the agents of every crowd with their paths, as the [guide of navigation](../3d/navigation.md#debug-drawing) describes.
 
-An app adds drawings of its own with [`debug.addDrawer`](../lua-api/debug.md#debugadddrawername-fn-options), such as the path an enemy follows, the cells of a grid or the range of a tower. The drawer draws with the functions of `haylen.graphics2d` and runs only while its drawing is on, so it costs nothing otherwise.
+An app adds drawings of its own with [`debug.addDrawer`](../lua-api/debug.md#debugadddrawername-fn-options), such as the path an enemy follows, the cells of a grid or the range of a tower. The drawer draws with the functions of `haylen.graphics2d` and runs only while its drawing is on, so it costs nothing otherwise. A drawer of the views of 3D, which [`graphics3d.addDebugDrawer`](../lua-api/graphics3d.md#graphics3dadddebugdrawername-fn-options) adds, draws lines, boxes, spheres and arrows in meters the same way.
 
 ```lua
 local debug = require('haylen.debug')

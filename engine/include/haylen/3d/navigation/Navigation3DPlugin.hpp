@@ -1,18 +1,25 @@
 #pragma once
 
 #include <memory>
+#include <string_view>
 
+#include "haylen/3d/navigation/Crowd.hpp"
 #include "haylen/3d/navigation/NavMesh.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
+#include "haylen/debug/DrawerProvider.hpp"
+#include "haylen/debug/DrawingsClient.hpp"
 
 namespace haylen::navigation3d {
 
-// Registers the `navMesh3d` asset type for `.navmesh` files, which are checked and assembled on a worker thread. It follows the navigation meshes that the app holds and starts the rebuilds of their tiles at the start of every frame on the task pool, so an app that redraws on change draws while a tile waits.
-class Navigation3DPlugin final : public core::Plugin {
+// Registers the `navMesh3d` asset type for `.navmesh` files, which are checked and assembled on a worker thread. It follows the navigation meshes and crowds that the app holds, starts the rebuilds of the tiles of the meshes at the start of every frame on the task pool, so an app that redraws on change draws while a tile waits, and draws the meshes and the agents of the crowds for the `navigation3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
+class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     static constexpr std::string_view kService = "haylen.navigation3d.Navigation3D";
+    static constexpr std::string_view kDrawing = "navigation3d";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -22,13 +29,22 @@ class Navigation3DPlugin final : public core::Plugin {
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
+    // Follows a mesh or a crowd for as long as something else holds it.
     void track(const std::shared_ptr<NavMesh>& mesh);
+    void track(const std::shared_ptr<Crowd>& crowd);
 
   private:
     // Whether the tiles of a mesh wait for their rebuild.
     [[nodiscard]] bool isMoving() const;
 
+    // Meshes and crowds draw in the views of 3D, whose units are meters.
+    void draw(debug::DebugDrawClient target) override;
+
     core::LiveObjects<NavMesh> meshes;
+    core::LiveObjects<Crowd> crowds;
+    HaylenObject drawingsObject{};
+    debug::DrawingsClient drawings;
+    HaylenHandle drawer = 0;
 };
 
 } // namespace haylen::navigation3d
