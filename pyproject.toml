@@ -14,6 +14,7 @@ android = "haylen.platforms.android.android_backend:AndroidBackend"
 apple = "haylen.platforms.apple.apple_backend:AppleBackend"
 desktop = "haylen.platforms.desktop.desktop_backend:DesktopBackend"
 player = "haylen.platforms.player.player_backend:PlayerBackend"
+server = "haylen.platforms.server.server_backend:ServerBackend"
 web = "haylen.platforms.web.web_backend:WebBackend"
 
 [project.entry-points."haylen.engine_ports"]

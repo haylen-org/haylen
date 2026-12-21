@@ -112,6 +112,39 @@ else
 end
 ```
 
+## Running the server in development
+
+The target `server` builds an app as the dedicated server of this machine, on macOS, Windows or Linux, against the desktop SDK. The command `haylen app run` builds the Debug server and runs it with the development server, so a saved file of the app reloads in the running server as it does in a client. The clients run next to it in another terminal, each with its own target.
+
+```sh
+HAYLEN_HEALTH_PORT=8081 haylen app run my-game --target server
+haylen app run my-game --target web --open
+```
+
+The run hands the server no arguments of its own, so the server takes its options from the environment, as the table of options lists.
+
+## Building and publishing the server
+
+A server ships from Linux, so only a Linux machine builds the Release of the target `server`, with the protected release of the app and its bootstrap in the binary, as every release does. The command `haylen app package` with the format `container` builds it and turns it into a container image with Docker, tagged with the executable of the server and the version of the app, such as `my-game-server:1.2.0`. The image takes the processor of the machine that builds it, so an x86-64 machine builds the image of x86-64 servers and an arm64 machine the one of arm64 servers.
+
+```sh
+haylen app package my-game --target server --format container
+docker run --publish 7400:7400 --publish 8081:8081 --volume my-game-data:/data my-game-server:1.2.0 -- --port 7400
+```
+
+The image starts from Debian, runs the server as a user without rights, keeps the data of the server in the volume `/data`, writes the log as JSON lines and answers its health checks on port 8081, which a host of containers asks with `/health` to know that the server lives and with `/ready` to know that it takes players. A host stops a container with `SIGTERM` and waits ten seconds by default, which the default stop time of the server fits. The image publishes like any other, with `docker push` to the registry of the cloud that runs it. The `Dockerfile` comes from the project of the server, and an app that needs another one, such as a base image of its own or more ports, puts its own file in its place with `platforms.server.files` of `haylen.json`, and names the executable of the server with `platforms.server.executableName`.
+
+```json
+{
+    "platforms": {
+        "server": {
+            "executableName": "match",
+            "files": {"Dockerfile": "server/Dockerfile"}
+        }
+    }
+}
+```
+
 ## Servers of C++ apps
 
 The desktop SDK holds the server as the library `haylen-server`, which CMake imports as `haylen::server`. A project that builds its app with [`haylen_add_app`](../tools/embedding.md#haylen_add_app) passes `SERVER`, and the function links the server instead of the runtime, so the program takes its `main` from the server and holds no window, no GPU device and no audio device. A C++ app gives its own application, and a Lua app takes the Lua player, as every app does.

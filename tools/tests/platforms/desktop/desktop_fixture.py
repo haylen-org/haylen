@@ -14,6 +14,7 @@ from haylen.model.sdk_manifest import SdkManifest
 from haylen.native.desktop_system import DesktopSystem
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.player.player_backend import PlayerBackend
+from haylen.platforms.server.server_backend import ServerBackend
 from haylen.platforms.web.web_backend import WebBackend
 from haylen.platforms.web.web_platform import WebPlatform
 from haylen.platforms.web.web_port import WebPort
@@ -26,9 +27,9 @@ from tests.support.tooling_fixture import ToolingFixture
 
 
 class DesktopFixture:
-    """Apps, plugins and installed SDKs in a temporary folder for the tests of the desktop, player and web backends: a desktop SDK with a slice of every desktop system and a web SDK, whose players are files of the tests, and a registry with the three backends. The build folder of the apps moves into the temporary folder, so no test writes into the build folder of the checkout."""
+    """Apps, plugins and installed SDKs in a temporary folder for the tests of the desktop, player, server and web backends: a desktop SDK with a slice of every desktop system and a web SDK, whose players are files of the tests, and a registry with the four backends. The build folder of the apps moves into the temporary folder, so no test writes into the build folder of the checkout."""
 
-    BACKENDS = (DesktopBackend, PlayerBackend, WebBackend)
+    BACKENDS = (DesktopBackend, PlayerBackend, ServerBackend, WebBackend)
 
     def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(Repository, "APPS", folder / "apps")

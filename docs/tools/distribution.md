@@ -40,6 +40,7 @@ A target is a name that the commands take with `--target`. Each target belongs t
 | `web` | `web` | Browsers, through WebGPU or WebGL2. | Lua, C++ | macOS, Windows, Linux |
 | `windows` | `desktop` | Windows. | Lua, C++ | Windows |
 | `linux` | `desktop` | Linux. | Lua, C++ | Linux |
+| `server` | `server` | This machine, as a [dedicated server](../network/dedicated-server.md) without a window, a GPU or an audio device, and a container image of a Linux server. | Lua, C++ | macOS, Windows and Linux for development, Linux for a release |
 
 Without `--target`, a command takes the default target of the kind of the app on this machine: `player` for a Lua app on every desktop, and for a C++ app `macos` on a Mac, `windows` on Windows and `linux` on Linux. The `player` target compiles nothing and has no Release configuration, since the release of an app is built for the target of each platform.
 
@@ -178,6 +179,7 @@ The command `app run` builds and verifies the app as `app build` does, stops whe
 | Target | Launch |
 | --- | --- |
 | `player` | Starts the desktop player of the SDK of this machine with the staged package and the folder of the native libraries of the app. |
+| `server` | Starts the installed server of the app on this machine, which plays the app at a fixed tick rate and logs to the terminal of the run. |
 | `macos` | Starts the executable of the app bundle, whose log goes to its standard output. |
 | `catalyst` | Starts the executable of the Mac Catalyst bundle and streams its log from the unified log. |
 | `ios-simulator`, `tvos-simulator`, `visionos-simulator` | Boots the simulator that `--device` names without a window, or else a booted one, or else the first one of the family, installs the app with `xcrun simctl install` and launches it with `launch --console-pty`, while the log of the app streams from the unified log of the simulator. An iOS simulator that the run boots takes the app once its notification center loaded its apps, as [the UI tests](testing.md#apple-platforms) describe. A simulator that the run booted shuts down when it ends. |
@@ -792,6 +794,7 @@ The command `app package` builds an app in the Release configuration, verifies i
 | `windows` | `installer` | `<executable>-<version>-setup.exe`, an Inno Setup installer that installs the app for the person or, with an administrator, for every user. It adds a shortcut in the Start menu, an optional one on the desktop, the option to run the app at the end, and an uninstaller in the settings of Windows. The tooling installs the pinned Inno Setup into `.tools` on the first package. |
 | `linux` | `installer` | `<executable>_<version>_<arch>.deb`, which installs into `/usr` with the dependencies that `dpkg-shlibdeps` finds in the executable, and GIO and the sound servers as recommendations. And `<executable>-<version>-<arch>.AppImage`, one file that runs on any distribution without installing, with the AppImage tools that the tooling downloads into `.tools`. |
 | `windows`, `linux` | `steam` | The depots and build scripts of SteamPipe, the upload system of Steam, as the next section describes. |
+| `server` | `container` | The container image `<executable>:<version>` of a Linux server, which Docker builds from the `Dockerfile` of the project of the server, with the build folder of the image in `<executable>-container/`, as the [dedicated server guide](../network/dedicated-server.md#building-and-publishing-the-server) describes. |
 | `android` | `bundle` | The Android App Bundle for the upload to Google Play, with its asset packs. |
 | `android` | `apks` | The APK set of a connected device, built from the bundle in the local testing mode of Google Play and installed on the device that the option `device` names. |
 

@@ -160,6 +160,7 @@ Checks that the backend of the target packages apps, then builds and verifies th
 | --- | --- | --- |
 | `windows`, `linux` | `installer`: the Inno Setup installer of Windows, or the `.deb` package and the AppImage of Linux, whose AppImage needs the `category` of the app and the AppImage generator of CPack, which CMake has from 4.2. | None. |
 | `windows`, `linux` | `steam`: the depots of the app and of its named packs with the build scripts of SteamPipe. | `appId`, `depots` as `<name>=<id>` once per depot, such as `--option depots=windows=481` for one depot, and `branch`. |
+| `server` | `container`: the container image of a Linux server, which Docker builds and tags `<executable>:<version>`. | None. |
 | `android` | `bundle`: the Android App Bundle with its asset packs. | None. |
 | `android` | `apks`: the APK set of a connected device, built from the bundle in the local testing mode of Google Play and installed. | `device`. |
 
@@ -448,7 +449,7 @@ Builds the engine for one or more targets with the engine port that serves them,
 
 | Target | SDK |
 | --- | --- |
-| `player`, `windows`, `linux` | The desktop SDK of this machine, with the desktop player and the content tool. |
+| `player`, `windows`, `linux`, `server` | The desktop SDK of this machine, with the desktop player, the headless player, the dedicated server and the content tool. |
 | `macos`, `catalyst`, `ios`, `ios-simulator`, `tvos`, `tvos-simulator`, `visionos`, `visionos-simulator` | The Apple SDK, one slice per system and environment. |
 | `android` | The Android SDK, one slice per ABI. |
 | `web` | The web SDK. |

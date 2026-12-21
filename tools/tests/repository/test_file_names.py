@@ -60,6 +60,7 @@ class FileNameTest:
             "CMakeLists.txt",
             "CONTRIBUTING.md",
             "Contents.json",
+            "Dockerfile",
             "FUNDING.yml",
             "Info.plist",
             "Info.plist.in",

@@ -1,0 +1,17 @@
+# The project of the dedicated server of the app, which the tooling generates from `haylen.json` and the installed desktop SDK. The file `app.cmake` holds the values of the app and builds its executable with `haylen_add_app`.
+cmake_minimum_required(VERSION 3.28...4.4)
+project(Server LANGUAGES C CXX)
+
+include(app.cmake)
+
+set_target_properties(main PROPERTIES OUTPUT_NAME "${HAYLEN_APP_EXECUTABLE}")
+# A Linux server finds its native libraries next to it and carries the C++ library of the compiler, so it runs on distributions older than the one that built it and in a slim container.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set_target_properties(main PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
+  target_link_options(main PRIVATE "LINKER:--enable-new-dtags" -static-libstdc++ -static-libgcc)
+endif()
+
+# The installed server keeps its package in `app` and its native libraries next to the executable, where the engine finds them.
+install(TARGETS main RUNTIME DESTINATION .)
+install(DIRECTORY "${HAYLEN_APP_CONTENT}/" DESTINATION app)
+install(DIRECTORY "${HAYLEN_APP_NATIVE}/" DESTINATION .)

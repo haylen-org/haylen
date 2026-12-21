@@ -172,6 +172,7 @@ The section `platforms` holds the settings and files of the generated project of
 | `web` | The web. | `scripts`: the page scripts of the app, which load after the loader. `policy`: the sources, features and isolation that the app adds to the policy of its site, as `web.policy` of a plugin does. `manifest`: keys of the web app manifest of the site, such as `icons` and `display`, as `web.manifest` of a plugin does. Both join the values of the plugins, as [the site of a plugin](../platform/plugins.md#the-site-of-a-plugin) describes. |
 | `windows` | Windows. | `executableName`, `console` and `executionLevel`, as [Windows](../tools/distribution.md#windows) describes. |
 | `linux` | Linux. | `executableName`, as [Linux](../tools/distribution.md#linux) describes. |
+| `server` | The dedicated server of every desktop. | `executableName`: the name of the executable of the server and of its container image, the name of the app folder followed by `-server` by default. `files` replaces the `Dockerfile` of the image, as the [dedicated server guide](../network/dedicated-server.md#building-and-publishing-the-server) describes. |
 
 Every section also takes the keys that the core reads:
 

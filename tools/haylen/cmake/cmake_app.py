@@ -34,9 +34,10 @@ class CMakeApp:
         architecture: str | None = None,
         kind: PrebuiltEnginePart.Kind = PrebuiltEnginePart.Kind.STATIC,
         console: bool = False,
+        server: bool = False,
     ) -> list[str]:
-        """The call of `haylen_add_app` for a target, with `content`, `bootstrap` and the generated `lists` of the engine parts and of the native libraries that the app links statically as CMake expressions, the console subsystem of Windows when `console` asks for it, the include folders and definitions of a C++ app, and the engine parts that the app links. The engine parts come by architecture: a tree that builds one architecture names one, and a tree that builds several, such as the external native build of Android, names the CMake expression of its architecture in `architecture`, which picks the prebuilt library of each one. Prebuilt parts link their library of `kind`."""
-        app_lines = CMakeApp.app_lines(app, target, content, bootstrap, console)
+        """The call of `haylen_add_app` for a target, with `content`, `bootstrap` and the generated `lists` of the engine parts and of the native libraries that the app links statically as CMake expressions, the console subsystem of Windows when `console` asks for it, the dedicated server of the desktops when `server` asks for it, the include folders and definitions of a C++ app, and the engine parts that the app links. The engine parts come by architecture: a tree that builds one architecture names one, and a tree that builds several, such as the external native build of Android, names the CMake expression of its architecture in `architecture`, which picks the prebuilt library of each one. Prebuilt parts link their library of `kind`."""
+        app_lines = CMakeApp.app_lines(app, target, content, bootstrap, console, server)
         primary = next(iter(parts.values()))
         engine_lines = [f"target_sources({target} PRIVATE {lists})", *CMakeApp.engine_parts(primary, shared=False)]
         engine_lines += CMakeApp.prebuilt_parts(parts, architecture, kind)
@@ -79,9 +80,10 @@ class CMakeApp:
         return lines
 
     @staticmethod
-    def app_lines(app: AppManifest, target: str, content: str, bootstrap: str | None, console: bool) -> list[str]:
+    def app_lines(app: AppManifest, target: str, content: str, bootstrap: str | None, console: bool, server: bool = False) -> list[str]:
         release = f" BOOTSTRAP {bootstrap}" if bootstrap is not None else ""
         subsystem = " CONSOLE" if console else ""
+        subsystem += " SERVER" if server else ""
         # The binary names the folder of the app as `app/`, which `haylen_add_app` maps.
         folder = f"set(HAYLEN_APP_SOURCE_DIR {CMakeApp.text(app.folder.as_posix())})"
         if app.kind is AppKind.LUA:
