@@ -8719,7 +8719,7 @@ No ramo temporário do Varn, a execução 45780994354 do Windows arm64 falhou no
 - **Priority:** medium
 - **Complexity:** 4
 - **Finished:** 2026-12-21
-- **Progress:** O `AabbTree3D` trocou o balanceamento por altura por rotações de área (troca um filho com um neto quando isso diminui uma caixa): num modelo em Python as visitas por consulta de caixa caíram de 83 para 27 com 3000 caixas aleatórias e de 65 para 34 com tamanhos variados. Falta a `Octree` e, nos testes de janeiro, medir de novo com `haylen engine bench --suite algorithms` e atualizar os números de `docs/3d/spatial.md`.
+- **Progress:** O `AabbTree3D` troca um filho com um neto quando isso diminui uma caixa, e a `Octree` guarda as caixas das entradas e a caixa exata de cada subárvore. Num teste local com 100.000 caixas a `Octree` foi de 6,8 para 1,5 µs por consulta de caixa, de 14 para 1,4 µs no primeiro acerto de raio e de 22 para 2,3 µs nos 8 vizinhos, com as mesmas respostas. Os números de `docs/3d/spatial.md` saem da execução do benchmark nos testes de janeiro.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
