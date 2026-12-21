@@ -116,7 +116,7 @@ void DrawListPlayer::playCommand(Replay& replay, const DrawList::Command& comman
     std::visit([&replay, &renderer](const auto& drawn) {
         using Kind = std::decay_t<decltype(drawn)>;
         if constexpr (std::is_same_v<Kind, DrawList::Shape>) {
-            renderer.drawShape(drawn.shape);
+            renderer.drawShape(drawn.shape, {.blend = drawn.blend});
         } else if constexpr (std::is_same_v<Kind, DrawList::Glass>) {
             renderer.drawGlass(drawn.shape, drawn.glass);
         } else if constexpr (std::is_same_v<Kind, DrawList::Box>) {

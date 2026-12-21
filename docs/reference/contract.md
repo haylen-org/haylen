@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 101 of the contract.
+The engine follows version 102 of the contract.
 
 ## The context content
 
@@ -2266,6 +2266,7 @@ How the platform stacks the native views of the window with the content of the G
 | --- | --- |
 | `overlays` | The views lie over the canvas of the window, and the content that the GUI draws over a view goes into an overlay of `openOverlay` right over it. |
 | `above` | The views lie over everything that the GUI draws, so no content of the GUI shows over them and every pointer over them goes to them. |
+| `cutouts` | The views lie under the canvas of the window, and the GUI erases the shape of each view from what it drew under the view, so the content of the GUI over a view draws over it while the content under a view never shows through its transparent pixels. |
 
 #### The enum `NativeViews.EventKind` of platform
 

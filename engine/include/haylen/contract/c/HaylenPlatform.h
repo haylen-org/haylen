@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `83a8e8c2e4189b51fd5305a6924f990c8285830487e5cab87451fb977cd5994b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d2633e8686a13c76b72689e6d27e64e5ef6755ed740c7719566c9e5bbdb88748`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -347,7 +347,7 @@ enum HaylenPlatformNativeViewsMode { HAYLEN_PLATFORM_NATIVE_VIEWS_MODE_LAYERED =
 enum HaylenPlatformNativeViewsInteraction { HAYLEN_PLATFORM_NATIVE_VIEWS_INTERACTION_COOPERATIVE = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_INTERACTION_NATIVE_FIRST = 1, HAYLEN_PLATFORM_NATIVE_VIEWS_INTERACTION_NONE = 2 };
 
 // How the platform stacks the native views of the window with the content of the GUI.
-enum HaylenPlatformNativeViewsStacking { HAYLEN_PLATFORM_NATIVE_VIEWS_STACKING_OVERLAYS = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_STACKING_ABOVE = 1 };
+enum HaylenPlatformNativeViewsStacking { HAYLEN_PLATFORM_NATIVE_VIEWS_STACKING_OVERLAYS = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_STACKING_ABOVE = 1, HAYLEN_PLATFORM_NATIVE_VIEWS_STACKING_CUTOUTS = 2 };
 
 // What a view tells the engine.
 enum HaylenPlatformNativeViewsEventKind { HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_READY = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FAILED = 1, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_PREFERRED_SIZE = 2, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUSED = 3, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_BLURRED = 4, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_PLUGIN = 5 };

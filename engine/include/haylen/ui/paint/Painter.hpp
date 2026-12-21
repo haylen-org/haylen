@@ -13,6 +13,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -68,6 +69,9 @@ class Painter final {
     }
 
     void drawShape(const graphics2d::Shape& shape);
+
+    // Takes the shape away from what the canvas drew under it, down to transparent, so whatever lies under the canvas shows there, such as a native view that the platform places under the canvas of the window.
+    void eraseShape(const graphics2d::Shape& shape);
     void drawGlass(const graphics2d::Shape& shape, const graphics2d::Glass& glass);
 
     // Draws a filled polygon through the points in order, such as the arrow that points from a GUI toward what it names.
@@ -113,6 +117,8 @@ class Painter final {
     [[nodiscard]] math::Color applyOpacity(math::Color color) const noexcept {
         return color.withAlpha(color.a * opacity);
     }
+
+    void recordShape(const graphics2d::Shape& shape, graphics::BlendMode::Type blend);
 
     DrawList& list;
     std::array<float, kMaxOpacities> opacities{};

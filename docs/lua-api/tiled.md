@@ -647,7 +647,7 @@ Adds a layer on top of the others. A tile layer of a finite map takes the size o
 | `offsetX`, `offsetY` | number | `0` | The offset of the layer in pixels. |
 | `parallaxX`, `parallaxY` | number | `1` | The parallax factors. |
 | `tint` | Color | white | The tint color. |
-| `blend` | string | `'alpha'` | The blend mode, one of the names that the `blend` field of [`map:layers`](#maplayers) lists. The blends `'premultiplied'` and `'opaque'` draw too, but `map:toJson` refuses them. |
+| `blend` | string | `'alpha'` | The blend mode, one of the names that the `blend` field of [`map:layers`](#maplayers) lists. The blends `'premultiplied'`, `'erase'` and `'opaque'` draw too, but `map:toJson` refuses them. |
 
 A name that is empty or taken raises `A layer of a map needs a name of its own, and "<name>" is empty or taken.`. Another kind raises `A layer built in code has the kind "tile" or "object".`.
 

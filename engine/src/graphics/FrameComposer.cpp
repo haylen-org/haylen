@@ -40,6 +40,7 @@ struct FrameComposer::State {
         int surface = 0;
         math::Vec2 size;
         math::Color clear;
+        bool transparent = false;
     };
 
     // The uniform blocks of the copy of the filter program, laid out under the std140 rules: the turn of the pass in clip space for the vertex stage, and the settings and offsets of the fragment stage.
@@ -94,6 +95,7 @@ struct FrameComposer::State {
     bool passOpen = false;
     bool submitting = false;
     bool windowShown = true;
+    bool cutsWindow = false;
     Stats stats;
 };
 
@@ -208,12 +210,12 @@ const RenderTarget& FrameComposer::getCaptureTarget(std::size_t destination) con
     return state->captures.at(destination - 1).target;
 }
 
-void FrameComposer::present(const RenderTarget& target, int surface, math::Vec2 size, math::Color clear) {
+void FrameComposer::present(const RenderTarget& target, int surface, math::Vec2 size, math::Color clear, bool transparent) {
     if (!target.isValid() || surface == 0) {
         throw std::invalid_argument("A presentation needs a valid render target and a surface beyond the window.");
     }
 
-    state->presentations.push_back({.target = target, .surface = surface, .size = size, .clear = clear});
+    state->presentations.push_back({.target = target, .surface = surface, .size = size, .clear = clear, .transparent = transparent});
 }
 
 void FrameComposer::readScreen(Device::ReadCallback done) {
@@ -298,6 +300,10 @@ void FrameComposer::setWindowShown(bool value) noexcept {
     state->windowShown = value;
 }
 
+void FrameComposer::cutWindow() noexcept {
+    state->cutsWindow = true;
+}
+
 void FrameComposer::processReads() {
     State& current = *state;
     current.device.processCapture();
@@ -348,10 +354,11 @@ void FrameComposer::renderCapture(std::size_t index) {
     endPass();
 }
 
-// The frame of an opaque window clears its alpha to 1 and never writes it, whatever the clear color and the blends of the app, and a transparent window holds premultiplied colors. A screen whose entries read what lies under them, or whose swapchain takes encoded colors of Display P3, draws into its image first, and the swapchain pass copies that image, then the image of a frame read back covers the visible area.
+// The frame of an opaque window clears its alpha to 1 and never writes it, whatever the clear color and the blends of the app, unless the frame cuts shapes out of the window, and a transparent window holds premultiplied colors. A screen whose entries read what lies under them, or whose swapchain takes encoded colors of Display P3, draws into its image first, and the swapchain pass copies that image, then the image of a frame read back covers the visible area.
 void FrameComposer::renderScreen(bool transparent) {
     State& current = *state;
     const math::Color clear = transparent ? current.clearColor.getPremultiplied() : current.clearColor.withAlpha(1.0F);
+    const bool writesAlpha = transparent || current.cutsWindow;
     const bool reads = std::ranges::any_of(current.sources, [](const FrameSource* source) { return source->readsScreen(); });
     const bool imaged = reads || current.convertsToDisplayP3;
     if (imaged) {
@@ -366,7 +373,7 @@ void FrameComposer::renderScreen(bool transparent) {
         }
 
         beginImagePass(current.screenImage, clear);
-        compositeEntries(0, makeImagePass(current.screenImage, transparent));
+        compositeEntries(0, makeImagePass(current.screenImage, writesAlpha));
         endPass();
     } else {
         current.screenImage = {};
@@ -374,7 +381,7 @@ void FrameComposer::renderScreen(bool transparent) {
 
     beginPass({.load = gpu::Device::Load::Clear, .clear = clear, .label = "haylen-swapchain-pass"});
     ++current.stats.passes;
-    const FramePass swapchain{.kind = FramePass::Kind::Swapchain, .transparent = transparent, .bounds = {0.0F, 0.0F, current.viewport.getFramebufferSize().x, current.viewport.getFramebufferSize().y}};
+    const FramePass swapchain{.kind = FramePass::Kind::Swapchain, .transparent = writesAlpha, .bounds = {0.0F, 0.0F, current.viewport.getFramebufferSize().x, current.viewport.getFramebufferSize().y}};
     if (imaged) {
         const math::Vec2 size = current.screenImage.getSize();
         copy(current.screenImage, {0.0F, 0.0F, size.x, size.y}, swapchain, false, Texture::Filter::Nearest);
@@ -392,14 +399,15 @@ void FrameComposer::renderScreen(bool transparent) {
 // Each presented image covers the largest area of its aspect that fits in the middle of its surface, sampled from its pixels as they are when it fits them one to one.
 void FrameComposer::renderPresentations() {
     for (const State::Presentation& presentation : state->presentations) {
-        beginPass({.load = gpu::Device::Load::Clear, .clear = presentation.clear.withAlpha(1.0F), .label = "haylen-presentation-pass", .surface = presentation.surface});
+        const math::Color clear = presentation.transparent ? presentation.clear.getPremultiplied() : presentation.clear.withAlpha(1.0F);
+        beginPass({.load = gpu::Device::Load::Clear, .clear = clear, .label = "haylen-presentation-pass", .surface = presentation.surface});
         ++state->stats.passes;
 
         const math::Vec2 image = presentation.target.getSize();
         const float fit = std::min(presentation.size.x / image.x, presentation.size.y / image.y);
         const math::Vec2 shown{std::round(image.x * fit), std::round(image.y * fit)};
         const math::Rect2D area{std::round((presentation.size.x - shown.x) * 0.5F), std::round((presentation.size.y - shown.y) * 0.5F), shown.x, shown.y};
-        const FramePass pass{.kind = FramePass::Kind::Swapchain, .bounds = {0.0F, 0.0F, presentation.size.x, presentation.size.y}};
+        const FramePass pass{.kind = FramePass::Kind::Swapchain, .transparent = presentation.transparent, .bounds = {0.0F, 0.0F, presentation.size.x, presentation.size.y}};
         copy(presentation.target, area, pass, false, shown == image ? Texture::Filter::Nearest : Texture::Filter::Linear);
         endPass();
     }
@@ -505,6 +513,7 @@ void FrameComposer::finishFrame() noexcept {
     current.closedCaptures.clear();
     current.presentations.clear();
     current.imageWrites.clear();
+    current.cutsWindow = false;
 }
 
 } // namespace haylen::graphics

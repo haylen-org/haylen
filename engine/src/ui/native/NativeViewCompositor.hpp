@@ -71,6 +71,11 @@ class NativeViewCompositor final {
         return views.isPresent();
     }
 
+    // How the platform stacks its views with the content of the GUIs.
+    [[nodiscard]] platform::NativeViewsClient::Stacking getStacking() const noexcept {
+        return stacking;
+    }
+
     // Asks the platform for a view with the next number of the UI, which throws the failure of the platform.
     [[nodiscard]] std::shared_ptr<PlatformView> create(PlatformView::Request request, std::string_view params);
 
@@ -89,7 +94,7 @@ class NativeViewCompositor final {
     // A node drew its view into the display list of the GUI that draws it.
     void place(const std::shared_ptr<PlatformView>& view, const Component& node, const DisplayList& list, const Placement& placement);
 
-    // Sends every view placed in the frame where it lies, once every GUI drew, and draws the content of the GUIs over each view into the overlay right over it where the platform stacks its views with overlays.
+    // Sends every view placed in the frame where it lies, once every GUI drew, and draws the content of the GUIs over each view into the overlay right over it where the platform stacks its views with overlays. Where the platform stacks its views under the canvas of the window, a frame that shows a view writes the alpha of the window, which the nodes of the views erase.
     void publish(const Mapping& value, graphics2d::Renderer2D& renderer, Backend& backend);
 
     // A length in framebuffer pixels in units of the UI, by the mapping of the last frame.

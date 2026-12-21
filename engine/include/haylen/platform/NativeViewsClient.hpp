@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6e8e2a173f38cfadbb8541c3e9a2d909d8f84d0af1c58a7555e2fd2298208bf7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `72f414d17adc19238c230b2dfee94a291b7d1a5a62ed88e630973be2742bde33`.
 #pragma once
 
 #include <array>
@@ -39,6 +39,7 @@ class NativeViewsClient final {
     enum class Stacking : std::uint32_t {
         Overlays,
         Above,
+        Cutouts,
     };
 
     // What a view tells the engine.
@@ -182,7 +183,7 @@ template <> struct EnumNames<haylen::platform::NativeViewsClient::Interaction> :
 };
 
 template <> struct EnumNames<haylen::platform::NativeViewsClient::Stacking> : EnumTable<haylen::platform::NativeViewsClient::Stacking> {
-    static constexpr std::array<Entry, 2> kNames{{{"overlays", Value::Overlays}, {"above", Value::Above}}};
+    static constexpr std::array<Entry, 3> kNames{{{"overlays", Value::Overlays}, {"above", Value::Above}, {"cutouts", Value::Cutouts}}};
 };
 
 template <> struct EnumNames<haylen::platform::NativeViewsClient::EventKind> : EnumTable<haylen::platform::NativeViewsClient::EventKind> {

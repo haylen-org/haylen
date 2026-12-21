@@ -185,7 +185,7 @@ TEST_F(FrameComposerTest, RefusesCapturesAndPresentationsWithoutTheirTargets) {
     composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
     EXPECT_THROW(composer.beginCapture({}), std::invalid_argument);
     EXPECT_THROW(composer.endCapture(), std::logic_error);
-    EXPECT_THROW(composer.present({}, 1, {16.0F, 16.0F}, math::Color::black()), std::invalid_argument);
+    EXPECT_THROW(composer.present({}, 1, {16.0F, 16.0F}, math::Color::black(), false), std::invalid_argument);
     composer.endFrame(false);
 }
 

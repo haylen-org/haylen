@@ -176,6 +176,7 @@ scene.push({
 | `'multiply'` | Multiplies with what is below, which darkens. |
 | `'screen'` | The inverse of multiply, which lightens. |
 | `'premultiplied'` | Transparency for colors already multiplied by their alpha. |
+| `'erase'` | Takes away as much of what is below as the draw covers, down to transparent, so whatever lies under the canvas shows there, such as a hole in a layer. It reads only the alpha of the draw, and in a window that shows nothing behind it the hole is black. |
 | `'opaque'` | No blending: the draw replaces what is below. |
 | `'overlay'` | Multiplies the dark colors below and screens the light ones, which raises the contrast. |
 | `'darken'`, `'lighten'` | Keeps the darker or the lighter of the two colors, channel by channel. |

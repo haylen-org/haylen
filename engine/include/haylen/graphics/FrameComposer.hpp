@@ -69,8 +69,8 @@ class FrameComposer final : public debug::StatsSource {
     // The target of a destination that `addEntry` returned, counted from 1.
     [[nodiscard]] const RenderTarget& getCaptureTarget(std::size_t destination) const;
 
-    // Shows a render target in the swapchain of a surface beyond the window, such as an output on another display, once the frame drew, as large as it fits with bars of the clear color around it.
-    void present(const RenderTarget& target, int surface, math::Vec2 size, math::Color clear);
+    // Shows a render target in the swapchain of a surface beyond the window, such as an output on another display, once the frame drew, as large as it fits with bars of the clear color around it. A transparent surface takes the premultiplied colors of the target with their alpha, such as an overlay that the platform stacks over a native view, and any other keeps alpha 1.
+    void present(const RenderTarget& target, int surface, math::Vec2 size, math::Color clear, bool transparent);
 
     // Reads the visible area of the next frame back as an image, once the GPU finished it.
     void readScreen(Device::ReadCallback done);
@@ -89,6 +89,9 @@ class FrameComposer final : public debug::StatsSource {
 
     // Sets whether the frames draw the window, which a window in the background does not, while the outputs of displays that still show the app, such as a car display, still draw. A frame without the window opens no pass of its swapchain.
     void setWindowShown(bool value) noexcept;
+
+    // Marks the frame as one that cuts shapes out of the window, such as the native views that a web page with WebGL2 places under the canvas of the window, which the erase blend of the 2D renderer takes out of what lies over them. Such a frame writes the alpha of the window as a transparent window does, while an opaque window still clears it to 1, and the mark lasts until the frame ends.
+    void cutWindow() noexcept;
 
     // Renders and commits the frame. A transparent window composes the alpha of the frame with the desktop, and every other frame keeps alpha 1 whatever it draws. A failure inside a pass ends it and the frame before it goes on, and every source drops what it recorded either way.
     void endFrame(bool transparent);

@@ -25,10 +25,19 @@ void Painter::popOpacity() {
 }
 
 void Painter::drawShape(const graphics2d::Shape& shape) {
+    recordShape(shape, graphics::BlendMode::Type::Alpha);
+}
+
+void Painter::eraseShape(const graphics2d::Shape& shape) {
+    recordShape(shape, graphics::BlendMode::Type::Erase);
+}
+
+void Painter::recordShape(const graphics2d::Shape& shape, graphics::BlendMode::Type blend) {
     DrawList::Shape& recorded = list.add<DrawList::Shape>();
     recorded.shape = shape;
     recorded.shape.color = applyOpacity(shape.color);
     recorded.shape.borderColor = applyOpacity(shape.borderColor);
+    recorded.blend = blend;
 }
 
 void Painter::drawPolygon(std::span<const math::Vec2> points, math::Color color) {

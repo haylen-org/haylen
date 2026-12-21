@@ -953,6 +953,8 @@ gpu::Device::Blend RendererState::blendState(graphics::BlendMode::Type mode) noe
         return {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceColor, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     case Mode::Premultiplied:
         return {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
+    case Mode::Erase:
+        return {.enabled = true, .sourceColor = Factor::Zero, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::Zero, .destinationAlpha = Factor::OneMinusSourceAlpha};
     // The modes that mix with what lies below replace the pixels with what the backdrop program computed.
     case Mode::Opaque:
     case Mode::Overlay:

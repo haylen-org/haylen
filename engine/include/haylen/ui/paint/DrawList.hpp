@@ -14,6 +14,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -35,6 +36,7 @@ class DrawList final {
   public:
     struct Shape {
         graphics2d::Shape shape;
+        graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
     };
 
     struct Glass {

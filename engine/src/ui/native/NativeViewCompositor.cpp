@@ -108,6 +108,10 @@ void NativeViewCompositor::publish(const Mapping& value, graphics2d::Renderer2D&
         const bool covered = frame.visible && !entry.placement.picture && collectCovers(entry);
         frame.touchRegions = touchRegions;
         view->update(frame);
+        if (frame.visible && !entry.placement.picture && stacking == platform::NativeViewsClient::Stacking::Cutouts) {
+            engine.getFrameComposer().cutWindow();
+        }
+
         if (covered && stacking == platform::NativeViewsClient::Stacking::Overlays && !overlaysFailed) {
             drawOverlay(used, frame.layer, frame.rect.intersection(frame.clip), entry.placement.cut, renderer, backend);
             ++used;
@@ -255,7 +259,7 @@ void NativeViewCompositor::drawOverlay(std::size_t index, std::uint32_t layer, c
     camera.setZoom(mapping.scale);
     renderer.beginTarget(overlay.target, camera, {.clear = math::Color::transparent(), .debugDrawings = false});
     backend.replayFrom(renderer, cut);
-    engine.getFrameComposer().present(overlay.target, overlay.surface, area.getSize(), math::Color::transparent());
+    engine.getFrameComposer().present(overlay.target, overlay.surface, area.getSize(), math::Color::transparent(), true);
 }
 
 void NativeViewCompositor::hideOverlays(std::size_t used) {

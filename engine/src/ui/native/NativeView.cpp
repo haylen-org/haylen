@@ -167,18 +167,23 @@ void NativeView::render(Context& context, const math::Rect2D&) {
     }
 }
 
-// A picture of a view fills the node, inside the corners of its style, and lies under the children that the style places over it.
+// A picture of a view fills the node, inside the corners of its style, and lies under the children that the style places over it. A view that the platform places under the canvas of the window takes its shape out of what the GUI drew under it, so the view shows there.
 void NativeView::paint(PaintContext& paintContext, Painter& painter) {
-    if (!showsPicture()) {
-        return;
-    }
-
     const math::Rect2D& bounds = paintContext.getBounds();
     graphics2d::Shape shape;
     shape.bounds = bounds;
     shape.radii = getCornerRadii(bounds, paintContext.getContext().isRightToLeft());
-    shape.texture = platformView->getPicture();
-    painter.drawShape(shape);
+    if (showsPicture()) {
+        shape.texture = platformView->getPicture();
+        painter.drawShape(shape);
+        return;
+    }
+
+    const NativeViewCompositor* views = paintContext.getContext().getNativeViews();
+    if (isShowingView() && views != nullptr && views->getStacking() == platform::NativeViewsClient::Stacking::Cutouts) {
+        shape.color = math::Color::white();
+        painter.eraseShape(shape);
+    }
 }
 
 void NativeView::drawingStopped(Context&) {
@@ -251,6 +256,7 @@ void NativeView::deliverNotices(Context& context) {
         switch (notice.kind) {
         case Kind::Ready:
             failure = showPicture(context);
+            invalidatePaint();
             if (!failure) {
                 context.emit(*this, Ready{});
             }
@@ -292,7 +298,6 @@ std::optional<std::string> NativeView::showPicture(Context& context) {
     }
 
     platformView->setPicture(*found);
-    invalidatePaint();
     return std::nullopt;
 }
 

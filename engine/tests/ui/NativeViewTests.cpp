@@ -8,13 +8,16 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
@@ -251,6 +254,36 @@ TEST_F(NativeViewAboveTest, LeavesEveryPointerToAViewThatThePlatformStacksOverTh
     frames(2);
     EXPECT_TRUE(getViews().getLast().getFrame().visible);
     EXPECT_TRUE(getViews().getLast().getTouchRegions().empty());
+    EXPECT_TRUE(getViews().getOverlays().empty());
+}
+
+class NativeViewCutoutsTest : public NativeViewTest {
+  protected:
+    NativeViewCutoutsTest() : NativeViewTest(platform::NativeViewsClient::Stacking::Cutouts) {}
+
+    [[nodiscard]] static std::size_t countErasedShapes(const Gui& gui, std::string_view id) {
+        std::size_t count = 0;
+        for (const DrawList::Command& command : getComponent(gui, id).getPaint().getCommands()) {
+            const auto* shape = std::get_if<DrawList::Shape>(&command);
+            if (shape != nullptr && shape->blend == graphics::BlendMode::Type::Erase) {
+                ++count;
+            }
+        }
+
+        return count;
+    }
+};
+
+TEST_F(NativeViewCutoutsTest, ErasesTheShapeOfAViewUnderTheCanvasAndLeavesTheContentOverItToTheGui) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "column", "width": 300, "height": 200, "children": [
+        {"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "width": 300, "height": 200},
+        {"kind": "button", "id": "menu", "text": "Menu", "position": "absolute", "inset": {"top": 0, "start": 0}, "width": 100, "height": 40, "zIndex": 1}
+    ]}]})");
+    // clang-format on
+    frames(2);
+    EXPECT_EQ(countErasedShapes(*gui, "map"), 1U);
+    EXPECT_EQ(getViews().getLast().getTouchRegions().size(), 1U);
     EXPECT_TRUE(getViews().getOverlays().empty());
 }
 

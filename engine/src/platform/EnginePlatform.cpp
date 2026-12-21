@@ -494,7 +494,7 @@ void EnginePlatform::paintStatusBar() {
 void EnginePlatform::presentOutputs(graphics::FrameComposer& composer) {
     for (const std::shared_ptr<Output>& output : outputs->getAll()) {
         if (output->getSurface() != 0) {
-            composer.present(output->getTarget(), output->getSurface(), output->getSurfaceSize(), output->getClearColor());
+            composer.present(output->getTarget(), output->getSurface(), output->getSurfaceSize(), output->getClearColor(), false);
         }
     }
 }
