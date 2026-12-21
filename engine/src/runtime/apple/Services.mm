@@ -47,6 +47,7 @@
 #import "runtime/apple/CatalystWindow.hpp"
 #import "runtime/apple/Cutouts.hpp"
 #import "runtime/apple/Desktop.hpp"
+#import "runtime/apple/DisplayFrames.hpp"
 #import "runtime/apple/Displays.hpp"
 #import "runtime/apple/Fold.hpp"
 #import "runtime/apple/Fonts.hpp"
@@ -117,6 +118,7 @@ void Services::provide(RuntimePlugin& runtime) {
     // UIKit tells nothing of an external display whose scene it does not connect, so an iPhone or an iPad without `window.externalDisplays` of `haylen.json` cannot tell that one is there, and lists every display that it knows.
     const auto appleDisplays = std::make_shared<Displays>();
     runtime.addCapability(appleDisplays);
+    runtime.addCapability(std::make_shared<DisplayFrames>());
     const auto displays = std::make_shared<SystemDisplaysService>([appleDisplays] { return appleDisplays->getDisplays(); }, [appleDisplays] { return appleDisplays->getWindowDisplayId(); }, &Services::getWindowFrame);
 #endif
     const auto deviceScreen = std::make_shared<DeviceScreenService>(describeScreen(runtime));
