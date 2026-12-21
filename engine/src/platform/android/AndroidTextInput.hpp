@@ -3,16 +3,21 @@
 #include <jni.h>
 
 #include <cstdint>
+#include <memory>
 #include <span>
+#include <string_view>
 
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/TextInput.hpp"
+#include "platform/android/AndroidJni.hpp"
 
 namespace haylen::platform {
 
-// Text input of Android. The `HaylenTextInput` of the activity edits the focused field through a hidden `HaylenEditText` over its place on screen, which brings the software keyboard, the composing text of input methods, suggestions and keyboard actions, shows the fields on the screen to the autofill service of the system through `HaylenAutofill` and shows the floating edit menu of the system through `HaylenEditMenu`. The text input service and the runtime hold it for the process, and its UI thread reports back through JNI.
+// Text input of Android. The `dev.haylen.HaylenTextInput` of the activity edits the focused field through a hidden `HaylenEditText` over its place on screen, which brings the software keyboard, the composing text of input methods, suggestions and keyboard actions, shows the fields on the screen to the autofill service of the system through `HaylenAutofill` and shows the floating edit menu of the system through `HaylenEditMenu`. The text input service and the runtime hold it for the process, and its UI thread reports back through JNI.
 class AndroidTextInput final : public TextInput {
   public:
+    explicit AndroidTextInput(std::shared_ptr<AndroidJni> value);
+
     [[nodiscard]] bool isNative() const noexcept override {
         return true;
     }
@@ -41,6 +46,17 @@ class AndroidTextInput final : public TextInput {
 
     // The text field of the UI that the hidden field edits, or the field of the plain keyboard while none does.
     std::uint64_t edited = kKeyboardField;
+
+    std::shared_ptr<AndroidJni> jni;
+    AndroidJni::Method editMethod;
+    AndroidJni::Method finishMethod;
+    AndroidJni::Method setVisibleFieldsMethod;
+    AndroidJni::Method submitFormMethod;
+    AndroidJni::Method showEditMenuMethod;
+    AndroidJni::Method hideEditMenuMethod;
+
+    // Hands Java a JSON text through a method that takes it as UTF-8 bytes.
+    void callWithText(const AndroidJni::Method& method, std::string_view text);
 };
 
 } // namespace haylen::platform

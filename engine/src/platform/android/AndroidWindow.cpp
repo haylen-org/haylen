@@ -1,7 +1,6 @@
 #include "platform/android/AndroidWindow.hpp"
 
 #include "haylen/platform/PixelDensityCap.hpp"
-#include "platform/android/AndroidActivity.hpp"
 
 namespace haylen::platform {
 
@@ -9,7 +8,7 @@ namespace haylen::platform {
 void AndroidWindow::open(ANativeWindow& window, int width, int height) noexcept {
     windowWidth = width;
     windowHeight = height;
-    const gpu::Surface::Size size = PixelDensityCap::apply(width, height, AndroidActivity::getDensity(), maxPixelDensity);
+    const gpu::Surface::Size size = PixelDensityCap::apply(width, height, activity->getDensity(), maxPixelDensity);
     if (size.isScaled()) {
         ANativeWindow_setBuffersGeometry(&window, size.width, size.height, 0);
         geometrySet = true;

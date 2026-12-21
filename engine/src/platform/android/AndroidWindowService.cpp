@@ -2,6 +2,7 @@
 
 #include <format>
 #include <functional>
+#include <utility>
 
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
@@ -14,16 +15,17 @@
 #include "platform/RuntimeServices.hpp"
 #include "platform/android/AndroidActivity.hpp"
 #include "platform/android/AndroidRuntime.hpp"
-#include "platform/android/JavaBridge.hpp"
 
 namespace haylen::platform {
 
+AndroidWindowService::AndroidWindowService(std::shared_ptr<AndroidActivity> reporter, std::shared_ptr<AndroidRuntime> frames) : activity(std::move(reporter)), runtime(std::move(frames)) {}
+
 void AndroidWindowService::openFor(GpuApi api) {
-    AndroidRuntime::get().getGraphics().open(ContractWindow::read(api));
+    runtime->getGraphics().open(ContractWindow::read(api));
 }
 
 GpuApi AndroidWindowService::getApi() noexcept {
-    return ContractWindow::write(AndroidRuntime::get().getGraphics().getApi());
+    return ContractWindow::write(runtime->getGraphics().getApi());
 }
 
 // A device starts while the activity has no window, detached until the window comes, as it does when the window goes.
@@ -33,7 +35,7 @@ bool AndroidWindowService::hasArea() noexcept {
 
 GpuSurface AndroidWindowService::getSurface() {
     bool detached = false;
-    const gpu::Surface surface = AndroidRuntime::get().getGraphics().describeWindow(detached);
+    const gpu::Surface surface = runtime->getGraphics().describeWindow(detached);
     GpuSurface described = ContractOutputs::write(surface);
     described.detached = detached;
     return described;
@@ -45,11 +47,11 @@ bool AndroidWindowService::isContextLost() noexcept {
 }
 
 void AndroidWindowService::renewContext() {
-    AndroidRuntime::get().getGraphics().renewContext();
+    runtime->getGraphics().renewContext();
 }
 
 void AndroidWindowService::closeSurface() noexcept {
-    AndroidRuntime::get().getGraphics().close();
+    runtime->getGraphics().close();
 }
 
 math::Vec2 AndroidWindowService::getFramebufferSize() noexcept {
@@ -58,7 +60,7 @@ math::Vec2 AndroidWindowService::getFramebufferSize() noexcept {
 
 // The activity reports the window pixels per point, the density of the display, and the window the framebuffer pixels per window pixel.
 float AndroidWindowService::getDpiScale() noexcept {
-    return AndroidActivity::getDensity() * NativeWindow::getScale();
+    return activity->getDensity() * NativeWindow::getScale();
 }
 
 bool AndroidWindowService::isFullscreen() noexcept {
@@ -106,11 +108,11 @@ bool AndroidWindowService::isTakingFrames() noexcept {
 }
 
 void AndroidWindowService::requestClose() noexcept {
-    AndroidRuntime::get().requestQuit();
+    runtime->requestQuit();
 }
 
 void AndroidWindowService::close() noexcept {
-    AndroidRuntime::get().quit();
+    runtime->quit();
 }
 
 // A quit finishes the activity like the back button does.
@@ -119,33 +121,33 @@ bool AndroidWindowService::canQuit() noexcept {
 }
 
 void AndroidWindowService::endSplashScreen(float fadeOutSeconds) noexcept {
-    AndroidActivity::endSplashScreen(fadeOutSeconds);
+    activity->endSplashScreen(fadeOutSeconds);
 }
 
 // The UI thread hands the frame thread its lifecycle and input through a queue that waits for the halt to end, and only the end of the window or the activity holds the UI thread until the frame thread handles it.
 bool AndroidWindowService::pumpHaltedEvents() noexcept {
-    return AndroidRuntime::get().isEnding();
+    return runtime->isEnding();
 }
 
 // The activity decides where the focus goes.
 void AndroidWindowService::setFocusable(bool) noexcept {}
 
 void AndroidWindowService::suspendScreenSaver(HaylenCallback answer) noexcept {
-    JavaBridge::keepScreenOn(true);
+    activity->keepScreenOn(true);
     ContractAnswers::hold(answer)({.state = SystemAnswer::State::Granted});
 }
 
 void AndroidWindowService::resumeScreenSaver(HaylenCallback answer) noexcept {
-    JavaBridge::keepScreenOn(false);
+    activity->keepScreenOn(false);
     ContractAnswers::hold(answer)({.state = SystemAnswer::State::Granted});
 }
 
 void AndroidWindowService::setFrameRate(std::int32_t framesPerSecond) noexcept {
-    AndroidRuntime::get().setFrameRate(framesPerSecond);
+    runtime->setFrameRate(framesPerSecond);
 }
 
 void AndroidWindowService::setMaxPixelDensity(float cap) noexcept {
-    AndroidRuntime::get().setMaxPixelDensity(cap);
+    runtime->setMaxPixelDensity(cap);
 }
 
 } // namespace haylen::platform

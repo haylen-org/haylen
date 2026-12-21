@@ -20,40 +20,43 @@
 #include "haylen/platform/Output.hpp"
 #include "platform/OutputReport.hpp"
 #include "platform/android/AndroidGraphics.hpp"
+#include "platform/android/AndroidJni.hpp"
 
 namespace haylen::platform {
 
-// The outputs of the app on the other displays of the device, which `HaylenOutputs` shows in presentations of the display manager. The UI thread hands over the window of each presentation as it comes, changes and goes, and the frame thread reads it into the report of the output, with another drawable of the EGL context under OpenGL ES. A window that goes waits on the UI thread, within a bound, until the frame that read its end lets go of it, since Android destroys it once the callback returns.
+// The outputs of the app on the other displays of the device, which `dev.haylen.HaylenOutputs` shows in presentations of the display manager. The UI thread hands over the window of each presentation as it comes, changes and goes, and the frame thread reads it into the report of the output, with another drawable of the EGL context under OpenGL ES. A window that goes waits on the UI thread, within a bound, until the frame that read its end lets go of it, since Android destroys it once the callback returns.
 class AndroidOutputs final {
   public:
+    explicit AndroidOutputs(std::shared_ptr<AndroidJni> value);
+
     // How long the UI thread waits for the frame thread to let go of a window that goes.
     static constexpr std::chrono::seconds kReleaseTimeout{1};
 
     // Open and close the presentation of an output, from the frame thread.
-    static void open(std::uint32_t number, std::string_view display, const Output::Options& options);
-    static void close(std::uint32_t number);
+    void open(std::uint32_t number, std::string_view display, const Output::Options& options);
+    void close(std::uint32_t number);
 
     // The report of an output on the frame thread, which makes the drawable of a new window for the graphics of the activity.
-    [[nodiscard]] static OutputReport getReport(std::uint32_t number, const AndroidGraphics& graphics);
+    [[nodiscard]] OutputReport getReport(std::uint32_t number, const AndroidGraphics& graphics);
 
     // Prepares the window of a display of a plugin for the graphics of the activity, through another drawable of the context of OpenGL ES that the output keeps until `releaseProvided`, while a device of Vulkan draws into the window itself. Both run on the frame thread.
-    [[nodiscard]] static gpu::Surface prepareProvided(std::uint32_t number, const gpu::Surface& native, const AndroidGraphics& graphics);
-    static void releaseProvided(std::uint32_t number) noexcept;
+    [[nodiscard]] gpu::Surface prepareProvided(std::uint32_t number, const gpu::Surface& native, const AndroidGraphics& graphics);
+    void releaseProvided(std::uint32_t number) noexcept;
 
     // Mark the frames of the frame thread, so the windows that went before a frame began are let go of once the frame read their end.
-    static void beginFrame() noexcept;
-    static void endFrame() noexcept;
+    void beginFrame() noexcept;
+    void endFrame() noexcept;
 
     // Takes a window of a display of a plugin that went, on the frame thread, which the frame after it lets go of once the output on it let go of its surface, and returns the sequence that `waitReleased` waits for on another thread. A window that goes while no app plays is let go of at once, with 0.
-    [[nodiscard]] static std::uint64_t retireWindow(ANativeWindow* window);
-    [[nodiscard]] static bool waitReleased(std::uint64_t sequence);
+    [[nodiscard]] std::uint64_t retireWindow(ANativeWindow* window);
+    [[nodiscard]] bool waitReleased(std::uint64_t sequence);
 
     // Takes the window of the surface of an output, or its end when `surface` is null, from the UI thread.
-    static void receiveSurface(JNIEnv& env, std::uint32_t number, jobject surface, int width, int height, float scale);
-    static void receiveEnding(std::uint32_t number, Output::Ending ending, std::string reason);
+    void receiveSurface(JNIEnv& env, std::uint32_t number, jobject surface, int width, int height, float scale);
+    void receiveEnding(std::uint32_t number, Output::Ending ending, std::string reason);
 
     // Takes the fingers over an output, with the kind of touch of `kTouchTypes`, the ids of the fingers and their positions in pairs, and the index of the finger that changed or a negative one when all did.
-    static void receiveTouch(JNIEnv& env, std::uint32_t number, jint type, jintArray ids, jfloatArray points, jint changed);
+    void receiveTouch(JNIEnv& env, std::uint32_t number, jint type, jintArray ids, jfloatArray points, jint changed);
 
   private:
     // The kinds of touch that `HaylenOutputs` numbers.
@@ -76,17 +79,20 @@ class AndroidOutputs final {
         std::unique_ptr<gpu::GlContext> drawable;
     };
 
-    static void retire(Entry& entry);
+    void retire(Entry& entry);
     static void release(Retired& retired) noexcept;
 
-    static std::mutex& mutex;
-    static std::condition_variable& released;
-    static std::unordered_map<std::uint32_t, Entry>& entries;
-    static std::vector<Retired>& retiring;
-    static std::uint64_t retiredSequence;
-    static std::uint64_t frameSequence;
-    static std::uint64_t releasedSequence;
-    static std::unordered_map<std::uint32_t, std::unique_ptr<gpu::GlContext>>& providedDrawables;
+    std::shared_ptr<AndroidJni> jni;
+    AndroidJni::Method openMethod;
+    AndroidJni::Method closeMethod;
+    std::mutex mutex;
+    std::condition_variable released;
+    std::unordered_map<std::uint32_t, Entry> entries;
+    std::vector<Retired> retiring;
+    std::uint64_t retiredSequence = 0;
+    std::uint64_t frameSequence = 0;
+    std::uint64_t releasedSequence = 0;
+    std::unordered_map<std::uint32_t, std::unique_ptr<gpu::GlContext>> providedDrawables;
 };
 
 } // namespace haylen::platform

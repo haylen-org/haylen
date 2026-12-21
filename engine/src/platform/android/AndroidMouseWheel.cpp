@@ -4,6 +4,7 @@
 
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
 #include "platform/android/AndroidRuntime.hpp"
 
 namespace haylen::platform {
@@ -31,7 +32,7 @@ bool AndroidMouseWheel::handleEvent(const GameActivityMotionEvent& event) {
 void AndroidMouseWheel::receiveTouchpadScroll(int phase, float x, float y, float deltaX, float deltaY) {
     const auto scrollPhase = static_cast<Event::ScrollPhase>(phase);
     const math::Vec2 position{x, y};
-    AndroidRuntime& runtime = AndroidRuntime::get();
+    AndroidRuntime& runtime = Process::getCurrent().getCapabilities().get<AndroidRuntime>();
     runtime.postWindowEvent({.type = Event::Type::MouseMove, .position = position});
     runtime.postWindowEvent({.type = Event::Type::MouseScroll, .position = position, .scroll = {deltaX, deltaY}, .preciseScroll = true, .scrollPhase = scrollPhase});
 }

@@ -1,24 +1,36 @@
 #include "platform/android/AndroidTextInput.hpp"
 
 #include <cmath>
+#include <string_view>
+#include <utility>
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
 #include "platform/android/AndroidRuntime.hpp"
-#include "platform/android/JavaBridge.hpp"
 
 namespace haylen::platform {
 
+AndroidTextInput::AndroidTextInput(std::shared_ptr<AndroidJni> value) : jni(std::move(value)) {
+    const jclass textInput = jni->findClass("dev/haylen/HaylenTextInput");
+    editMethod = jni->findMethod(textInput, "edit", "([B)V");
+    finishMethod = jni->findMethod(textInput, "finish", "()V");
+    setVisibleFieldsMethod = jni->findMethod(textInput, "setVisibleFields", "([B)V");
+    submitFormMethod = jni->findMethod(textInput, "submitForm", "()V");
+    showEditMenuMethod = jni->findMethod(textInput, "showEditMenu", "([B)V");
+    hideEditMenuMethod = jni->findMethod(textInput, "hideEditMenu", "()V");
+}
+
 void AndroidTextInput::edit(const Field& value) {
-    JavaBridge::editText(toJson(value).dump(-1, ' ', false, core::Json::error_handler_t::replace));
+    callWithText(editMethod, toJson(value).dump(-1, ' ', false, core::Json::error_handler_t::replace));
     edited = value.id;
 }
 
 void AndroidTextInput::finish() {
-    JavaBridge::finishText();
+    jni->call(finishMethod);
     edited = kKeyboardField;
 }
 
@@ -29,12 +41,12 @@ void AndroidTextInput::setVisibleFields(std::span<const Field> fields, float) {
         list.push_back(toJson(field));
     }
 
-    JavaBridge::setVisibleTextFields(list.dump(-1, ' ', false, core::Json::error_handler_t::replace));
+    callWithText(setVisibleFieldsMethod, list.dump(-1, ' ', false, core::Json::error_handler_t::replace));
 }
 
 // The autofill session of the activity holds every form on the screen, so the system keeps what all of them hold.
 void AndroidTextInput::submitForm(std::uint64_t) {
-    JavaBridge::submitForm();
+    jni->call(submitFormMethod);
 }
 
 // The menu pastes through the hidden field that edits, so it shows only for the field that edits.
@@ -50,15 +62,15 @@ void AndroidTextInput::showEditMenu(std::uint64_t field, const math::Rect& targe
     }
 
     const core::Json menu = {{"field", field}, {"x", std::lround(target.x / scale)}, {"y", std::lround(target.y / scale)}, {"width", std::lround(target.width / scale)}, {"height", std::lround(target.height / scale)}, {"commands", std::move(numbers)}};
-    JavaBridge::showEditMenu(menu.dump());
+    callWithText(showEditMenuMethod, menu.dump());
 }
 
 void AndroidTextInput::hideEditMenu() {
-    JavaBridge::hideEditMenu();
+    jni->call(hideEditMenuMethod);
 }
 
 void AndroidTextInput::receiveEdit(JNIEnv& env, jlong field, jlong revision, jbyteArray text, jint selectionStart, jint selectionEnd, jint compositionStart, jint compositionEnd) {
-    Player::postEvent({.type = Event::Type::TextEdited, .textEdit = {.field = static_cast<std::uint64_t>(field), .revision = static_cast<std::uint64_t>(revision), .text = JavaBridge::toString(env, text), .selectionStart = selectionStart, .selectionEnd = selectionEnd, .compositionStart = compositionStart, .compositionEnd = compositionEnd}});
+    Player::postEvent({.type = Event::Type::TextEdited, .textEdit = {.field = static_cast<std::uint64_t>(field), .revision = static_cast<std::uint64_t>(revision), .text = AndroidJni::toString(env, text), .selectionStart = selectionStart, .selectionEnd = selectionEnd, .compositionStart = compositionStart, .compositionEnd = compositionEnd}});
 }
 
 void AndroidTextInput::receiveAction(jlong field, jint action) {
@@ -71,7 +83,7 @@ void AndroidTextInput::receiveCommand(jlong field, jint command) {
 }
 
 void AndroidTextInput::receiveAutofill(JNIEnv& env, jlong field, jbyteArray text) {
-    Player::postEvent({.type = Event::Type::TextAutofilled, .textEdit = {.field = static_cast<std::uint64_t>(field), .text = JavaBridge::toString(env, text)}});
+    Player::postEvent({.type = Event::Type::TextAutofilled, .textEdit = {.field = static_cast<std::uint64_t>(field), .text = AndroidJni::toString(env, text)}});
 }
 
 // The window counts pixels of the screen, while the framebuffer may be smaller when the app turns high DPI off. The options travel as the numbers of their enums.
@@ -86,7 +98,13 @@ core::Json AndroidTextInput::toJson(const Field& value) {
 // The frame arrives in pixels of the window.
 void AndroidTextInput::receiveKeyboard(jint x, jint y, jint width, jint height) {
     const math::Rect frame{static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height)};
-    AndroidRuntime::get().postWindowEvent({.type = Event::Type::KeyboardChanged, .keyboardFrame = frame});
+    Process::getCurrent().getCapabilities().get<AndroidRuntime>().postWindowEvent({.type = Event::Type::KeyboardChanged, .keyboardFrame = frame});
+}
+
+void AndroidTextInput::callWithText(const AndroidJni::Method& method, std::string_view text) {
+    JNIEnv& env = jni->getEnv();
+    const JavaLocalRef bytes = AndroidJni::toBytes(env, text);
+    jni->call(method, {{.l = bytes.get()}});
 }
 
 } // namespace haylen::platform

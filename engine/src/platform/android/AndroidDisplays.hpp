@@ -16,16 +16,16 @@ class AndroidDisplays final {
     static constexpr int kNoWindow = -1;
 
     // Keeps the displays of the JSON that `HaylenDisplays` writes and tells the running app that they changed.
-    static void receive(std::string_view json, int windowDisplay);
+    void receive(std::string_view json, int windowDisplay);
 
-    [[nodiscard]] static std::vector<Display> getDisplays();
+    [[nodiscard]] std::vector<Display> getDisplays();
     // The id of the display that shows the activity, empty while no activity runs.
-    [[nodiscard]] static std::string getWindowDisplayId();
+    [[nodiscard]] std::string getWindowDisplayId();
 
   private:
-    static std::mutex& mutex;
-    static std::vector<Display>& displays;
-    static std::string& windowDisplayId;
+    std::mutex mutex;
+    std::vector<Display> displays;
+    std::string windowDisplayId;
 };
 
 } // namespace haylen::platform

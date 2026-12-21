@@ -28,6 +28,7 @@
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "platform/android/AndroidActivity.hpp"
+#include "platform/android/AndroidBridge.hpp"
 #include "platform/android/AndroidDisplays.hpp"
 #include "platform/android/AndroidGamepads.hpp"
 #include "platform/android/AndroidInputEvents.hpp"
@@ -35,23 +36,28 @@
 #include "platform/android/AndroidOutputs.hpp"
 #include "platform/android/AndroidServices.hpp"
 #include "platform/android/AndroidTextInput.hpp"
-#include "platform/android/JavaBridge.hpp"
 
 namespace haylen::platform {
 
-AndroidRuntime& AndroidRuntime::instance = *new AndroidRuntime();
+AndroidRuntime::AndroidRuntime(Parts value) : window(value.activity), graphics(window), parts(std::move(value)) {}
 
 // The plugins of the process start as the library loads, and a process that ends before its first app closes the activity where that app would start. From then on every hold of the engine starts the app when no app runs.
 jint AndroidRuntime::load(JavaVM& vm) {
-    if (const std::optional<std::string_view> missing = Process::start({.name = "android", .provide = &AndroidServices::provide, .openBundledPackage = &AndroidServices::openBundledPackage})) {
+    // clang-format off
+    const std::optional<std::string_view> missing = Process::start({
+        .name = "android",
+        .provide = [&vm](RuntimePlugin& runtime) { AndroidServices::provide(runtime, vm); },
+        .openBundledPackage = &AndroidServices::openBundledPackage});
+    // clang-format on
+    if (missing) {
         core::Log::error("{}", *missing);
         return JNI_ERR;
     }
 
-    const jint version = JavaBridge::load(&vm);
+    Process::getCurrent().getCapabilities().get<AndroidBridge>().attach();
     Player::launchProcess(core::Kernel::Phase::Early);
     Player::getKernel().getEngineHolds().setWake(&AndroidRuntime::wake);
-    return version;
+    return JNI_VERSION_1_6;
 }
 
 // The platform phase of the process runs once the first activity exists. The callbacks that the runtime leaves out belong to the Java side of `HaylenActivity`, which reports the insets, the density, the orientation, the theme and the warnings of low memory itself, and keeps the state that outlives the process.
@@ -68,8 +74,9 @@ void AndroidRuntime::attach(GameActivity& gameActivity) {
     callbacks.onTouchEvent = &onTouchEvent;
     callbacks.onKeyDown = &onKey;
     callbacks.onKeyUp = &onKey;
-    gameActivity.instance = &instance;
-    instance.start(&gameActivity);
+    AndroidRuntime& runtime = Process::getCurrent().getCapabilities().get<AndroidRuntime>();
+    gameActivity.instance = &runtime;
+    runtime.start(&gameActivity);
 }
 
 // The plugin that holds the engine before any activity started the process, such as a service that a car binds to, starts the platform phase of the process itself.
@@ -83,11 +90,11 @@ jlong AndroidRuntime::hold(std::string reason) {
 // The frame thread notices the end of the hold in its next frame or tick, which the message brings forward.
 void AndroidRuntime::release(jlong handle) noexcept {
     std::unique_ptr<core::LifetimeSource>(reinterpret_cast<core::LifetimeSource*>(handle)).reset();
-    instance.messages.push(AndroidMessageQueue::Signal::Held);
+    Process::getCurrent().getCapabilities().get<AndroidRuntime>().messages.push(AndroidMessageQueue::Signal::Held);
 }
 
 void AndroidRuntime::wake() {
-    instance.start(nullptr);
+    Process::getCurrent().getCapabilities().get<AndroidRuntime>().start(nullptr);
 }
 
 std::uint64_t AndroidRuntime::runOnFrameThread(std::function<void()> task) {
@@ -160,7 +167,7 @@ void AndroidRuntime::onDestroy(GameActivity* gameActivity) {
     BoundaryGuard::run(__func__, [&] {
         AndroidRuntime& runtime = from(gameActivity);
         gameActivity->instance = nullptr;
-        const bool relaunching = JavaBridge::isRelaunching(gameActivity->javaGameActivity);
+        const bool relaunching = runtime.parts.activity->isRelaunching(gameActivity->javaGameActivity);
         runtime.messages.waitHandled(runtime.messages.push(AndroidMessageQueue::Detached{.activity = gameActivity, .relaunching = relaunching}));
         const std::scoped_lock lock(runtime.threadMutex);
         if (!runtime.running && runtime.thread.joinable()) {
@@ -275,12 +282,12 @@ void AndroidRuntime::run() {
     window.setRunning(true);
     // Android starts apps without a command line, so a debuggable app takes the development server from the intent that launched it, and every app takes its launch arguments from that intent.
     std::vector<std::string> arguments{"haylen"};
-    if (std::string server = JavaBridge::getDevelopmentServer(); !server.empty()) {
+    if (std::string server = parts.activity->getDevelopmentServer(); !server.empty()) {
         arguments.emplace_back("--dev-server");
         arguments.push_back(std::move(server));
     }
 
-    const std::vector<std::string> launchArguments = JavaBridge::getLaunchArguments();
+    const std::vector<std::string> launchArguments = parts.activity->getLaunchArguments();
     if (!launchArguments.empty()) {
         arguments.emplace_back("--");
         arguments.insert(arguments.end(), launchArguments.begin(), launchArguments.end());
@@ -293,10 +300,10 @@ void AndroidRuntime::run() {
 
     // The activity keeps whether the app before it took back, so back goes to the app that starts until its first frame played.
     backReported = true;
-    JavaBridge::captureBack(true);
+    parts.activity->captureBack(true);
 
     // Every activity of the process starts the runtime anew, and the first one may have ended before, so each one holds its splash screen and reads the axes of its devices.
-    AndroidActivity::holdSplashScreen();
+    parts.activity->holdSplashScreen();
     AndroidGamepads::enableAxes();
     AndroidMouseWheel::enableAxes();
     AndroidInputEvents::enableAxes();
@@ -378,9 +385,9 @@ void AndroidRuntime::handleMessages() {
         } else if (const auto* task = std::get_if<AndroidMessageQueue::Task>(&message.payload)) {
             task->run();
         } else if (const auto* motion = std::get_if<GameActivityMotionEvent>(&message.payload)) {
-            AndroidInputEvents::dispatchMotion(*motion);
+            AndroidInputEvents::dispatchMotion(*motion, *parts.gamepads);
         } else if (const auto* key = std::get_if<GameActivityKeyEvent>(&message.payload)) {
-            AndroidInputEvents::dispatchKey(*key);
+            AndroidInputEvents::dispatchKey(*key, *parts.gamepads);
         }
     }
 
@@ -403,7 +410,7 @@ void AndroidRuntime::handle(AndroidMessageQueue::Signal signal) {
         break;
     case AndroidMessageQueue::Signal::FocusLost:
         // Android sends the axes of controllers only to the window with the focus, so a stick released while another window has it would keep its last value.
-        AndroidGamepads::releaseAxes();
+        parts.gamepads->releaseAxes();
         Player::handleEvent({.type = Event::Type::FocusLost});
         break;
     case AndroidMessageQueue::Signal::WindowDestroyed:
@@ -516,10 +523,10 @@ void AndroidRuntime::voteFrameRate() {
 }
 
 // The highest refresh among the modes of the display of the window, or 0 when the window lies on no display that Android lists.
-float AndroidRuntime::getHighestRefreshRate() {
+float AndroidRuntime::getHighestRefreshRate() const {
     float rate = 0.0F;
-    const std::string id = AndroidDisplays::getWindowDisplayId();
-    for (const Display& display : AndroidDisplays::getDisplays()) {
+    const std::string id = parts.displays->getWindowDisplayId();
+    for (const Display& display : parts.displays->getDisplays()) {
         if (display.id != id) {
             continue;
         }
@@ -549,9 +556,9 @@ void AndroidRuntime::drawFrame(double now) {
         startApp();
     }
 
-    AndroidOutputs::beginFrame();
+    parts.outputs->beginFrame();
     Player::frame(pacer.takeElapsed(now));
-    AndroidOutputs::endFrame();
+    parts.outputs->endFrame();
     finishFrame();
 }
 
@@ -559,9 +566,9 @@ void AndroidRuntime::drawFrame(double now) {
 int AndroidRuntime::tick() {
     const double now = getTime();
     if (pacer.takeTick(now)) {
-        AndroidOutputs::beginFrame();
+        parts.outputs->beginFrame();
         Player::frame(pacer.takeElapsed(now));
-        AndroidOutputs::endFrame();
+        parts.outputs->endFrame();
         finishFrame();
     }
 
@@ -589,13 +596,13 @@ void AndroidRuntime::finishFrame() {
 
 // Back reaches the app only through the back callback of the activity, which is enabled only while the app takes back, plays as a launched app, still starts or edits a text field, so the predictive back animation of the system plays only when back leaves the app.
 void AndroidRuntime::reportBack() {
-    const bool captured = !Player::isBackToSystem() || textInput->isEditing();
+    const bool captured = !Player::isBackToSystem() || parts.textInput->isEditing();
     if (captured == backReported) {
         return;
     }
 
     backReported = captured;
-    JavaBridge::captureBack(captured);
+    parts.activity->captureBack(captured);
 }
 
 void AndroidRuntime::end() {

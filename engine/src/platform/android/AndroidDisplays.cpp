@@ -8,10 +8,6 @@
 
 namespace haylen::platform {
 
-std::mutex& AndroidDisplays::mutex = *new std::mutex();
-std::vector<Display>& AndroidDisplays::displays = *new std::vector<Display>();
-std::string& AndroidDisplays::windowDisplayId = *new std::string();
-
 void AndroidDisplays::receive(std::string_view json, int windowDisplay) {
     const core::Json list = core::Json::parse(json);
     std::vector<Display> received;

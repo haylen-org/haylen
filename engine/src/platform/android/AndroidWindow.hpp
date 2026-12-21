@@ -3,15 +3,21 @@
 #include <android/native_window.h>
 
 #include <atomic>
+#include <memory>
+#include <utility>
 
 #include "haylen/gpu/Surface.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/android/AndroidActivity.hpp"
 
 namespace haylen::platform {
 
 // The window of the app on Android: the `ANativeWindow` of the surface of the activity that shows the app while one exists, with the size of the framebuffer. An app that caps its pixel density on a denser screen draws into buffers of fewer pixels than the window, which the system stretches over it. The frame thread changes it, and services on other threads read it.
 class AndroidWindow final : public NativeWindow {
   public:
+    // Reads the density of the display that the activity reports.
+    explicit AndroidWindow(std::shared_ptr<const AndroidActivity> reporter) : activity(std::move(reporter)) {}
+
     // Caps the framebuffer pixels in each point of the window, or takes every pixel of the window for 0, from the next `open` or `refresh`.
     void setMaxPixelDensity(float value) noexcept {
         maxPixelDensity = value;
@@ -68,6 +74,7 @@ class AndroidWindow final : public NativeWindow {
 
   private:
     float maxPixelDensity = 0.0F;
+    std::shared_ptr<const AndroidActivity> activity;
     int windowWidth = 0;
     int windowHeight = 0;
     bool geometrySet = false;

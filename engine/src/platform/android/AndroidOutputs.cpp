@@ -4,22 +4,19 @@
 
 #include <algorithm>
 #include <exception>
+#include <string>
 #include <utility>
 
 #include "haylen/core/Log.hpp"
 #include "platform/Player.hpp"
-#include "platform/android/JavaBridge.hpp"
 
 namespace haylen::platform {
 
-std::mutex& AndroidOutputs::mutex = *new std::mutex();
-std::condition_variable& AndroidOutputs::released = *new std::condition_variable();
-std::unordered_map<std::uint32_t, AndroidOutputs::Entry>& AndroidOutputs::entries = *new std::unordered_map<std::uint32_t, Entry>();
-std::vector<AndroidOutputs::Retired>& AndroidOutputs::retiring = *new std::vector<Retired>();
-std::unordered_map<std::uint32_t, std::unique_ptr<gpu::GlContext>>& AndroidOutputs::providedDrawables = *new std::unordered_map<std::uint32_t, std::unique_ptr<gpu::GlContext>>();
-std::uint64_t AndroidOutputs::retiredSequence = 0;
-std::uint64_t AndroidOutputs::frameSequence = 0;
-std::uint64_t AndroidOutputs::releasedSequence = 0;
+AndroidOutputs::AndroidOutputs(std::shared_ptr<AndroidJni> value) : jni(std::move(value)) {
+    const jclass outputs = jni->findClass("dev/haylen/HaylenOutputs");
+    openMethod = jni->findMethod(outputs, "open", "(II[B)V");
+    closeMethod = jni->findMethod(outputs, "close", "(I)V");
+}
 
 void AndroidOutputs::open(std::uint32_t number, std::string_view display, const Output::Options& options) {
     {
@@ -27,7 +24,18 @@ void AndroidOutputs::open(std::uint32_t number, std::string_view display, const 
         entries[number] = {};
     }
 
-    JavaBridge::openOutput(number, display, options.title);
+    // The ids of the displays of Android are the numbers that the display manager gives them, and a presentation that Java never took ends its output.
+    JNIEnv& env = jni->getEnv();
+    const auto displayNumber = static_cast<jint>(std::stoi(std::string(display)));
+    bool taken = false;
+    {
+        const JavaLocalRef title = AndroidJni::toBytes(env, options.title);
+        taken = jni->call(openMethod, {{.i = static_cast<jint>(number)}, {.i = displayNumber}, {.l = title.get()}});
+    }
+
+    if (!taken) {
+        receiveEnding(number, Output::Ending::Unsupported, "The activity could not open the presentation of the output.");
+    }
 }
 
 // The engine let go of the surface before it closes the output, so the window goes at once.
@@ -44,7 +52,7 @@ void AndroidOutputs::close(std::uint32_t number) {
         entries.erase(found);
     }
 
-    JavaBridge::closeOutput(number);
+    jni->call(closeMethod, {{.i = static_cast<jint>(number)}});
 }
 
 // A window shows the output through the device that draws into it directly, or through a drawable of the EGL context that the report keeps while the window lasts.
@@ -98,7 +106,7 @@ void AndroidOutputs::beginFrame() noexcept {
 void AndroidOutputs::endFrame() noexcept {
     {
         const std::scoped_lock lock(mutex);
-        const auto settled = std::ranges::partition(retiring, [](const Retired& retired) { return retired.sequence > frameSequence; });
+        const auto settled = std::ranges::partition(retiring, [this](const Retired& retired) { return retired.sequence > frameSequence; });
         for (Retired& retired : settled) {
             release(retired);
         }
@@ -123,7 +131,7 @@ std::uint64_t AndroidOutputs::retireWindow(ANativeWindow* window) {
 
 bool AndroidOutputs::waitReleased(std::uint64_t sequence) {
     std::unique_lock lock(mutex);
-    return released.wait_for(lock, kReleaseTimeout, [sequence] { return releasedSequence >= sequence; });
+    return released.wait_for(lock, kReleaseTimeout, [this, sequence] { return releasedSequence >= sequence; });
 }
 
 // The window holds a reference of its own, which the entry keeps or lets go of.
@@ -150,7 +158,7 @@ void AndroidOutputs::receiveSurface(JNIEnv& env, std::uint32_t number, jobject s
         const std::uint64_t sequence = retiredSequence;
         Player::postEvent({.type = Event::Type::OutputChanged, .output = number});
 
-        if (!released.wait_for(lock, kReleaseTimeout, [sequence] { return releasedSequence >= sequence; })) {
+        if (!released.wait_for(lock, kReleaseTimeout, [this, sequence] { return releasedSequence >= sequence; })) {
             core::Log::warning("The output {} lost its window before a frame let go of it.", number);
         }
 

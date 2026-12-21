@@ -12,19 +12,19 @@ namespace haylen::platform {
 class AndroidContext final {
   public:
     // Keeps the asset manager of the context and the files folder once, on the thread that loaded the library.
-    static void set(JNIEnv& env, jobject assets, std::string filesFolder);
+    void set(JNIEnv& env, jobject assets, std::string filesFolder);
 
-    [[nodiscard]] static AAssetManager& getAssets() noexcept {
+    [[nodiscard]] AAssetManager& getAssets() const noexcept {
         return *assets;
     }
 
-    [[nodiscard]] static const std::filesystem::path& getFilesFolder() noexcept {
+    [[nodiscard]] const std::filesystem::path& getFilesFolder() const noexcept {
         return filesFolder;
     }
 
   private:
-    static AAssetManager* assets;
-    static std::filesystem::path& filesFolder;
+    AAssetManager* assets = nullptr;
+    std::filesystem::path filesFolder;
 };
 
 } // namespace haylen::platform

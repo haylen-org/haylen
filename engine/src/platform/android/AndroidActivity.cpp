@@ -1,23 +1,23 @@
 #include "platform/android/AndroidActivity.hpp"
 
 #include <cstddef>
+#include <utility>
 
 #include "platform/NativeWindow.hpp"
 
 namespace haylen::platform {
 
-std::mutex& AndroidActivity::mutex = *new std::mutex();
-math::Insets AndroidActivity::safeAreaInsets{};
-std::optional<Fold> AndroidActivity::fold;
-std::vector<math::Rect>& AndroidActivity::cutouts = *new std::vector<math::Rect>();
-std::atomic<bool> AndroidActivity::framePresented = false;
-std::atomic<float> AndroidActivity::splashFadeOut = 0.0F;
-std::atomic<bool> AndroidActivity::television = false;
-std::atomic<bool> AndroidActivity::windowShapeFree = false;
-std::atomic<bool> AndroidActivity::windowFillingScreen = true;
-std::atomic<float> AndroidActivity::density = 1.0F;
-std::atomic<float> AndroidActivity::statusBarHeight = 0.0F;
-std::atomic<Orientation> AndroidActivity::orientation = Orientation::Landscape;
+AndroidActivity::AndroidActivity(std::shared_ptr<AndroidJni> value) : jni(std::move(value)) {
+    const jclass activity = jni->findClass("dev/haylen/HaylenActivity");
+    lockOrientationMethod = jni->findMethod(activity, "lockOrientation", "(I)V");
+    setStatusBarMethod = jni->findMethod(activity, "setStatusBar", "(I)V");
+    setSystemGesturesMethod = jni->findMethod(activity, "setSystemGestures", "(I)V");
+    keepScreenOnMethod = jni->findMethod(activity, "keepScreenOn", "(Z)V");
+    captureBackMethod = jni->findMethod(activity, "captureBack", "(Z)V");
+    developmentServerMethod = jni->findMethod(activity, "developmentServer", "()[B");
+    launchArgumentsMethod = jni->findMethod(activity, "launchArguments", "()[[B");
+    relaunchingMethod = jni->findMethod(activity, "isRelaunching", "(Landroid/app/Activity;)Z");
+}
 
 void AndroidActivity::setSafeArea(const math::Insets& insets, float statusBar) {
     const std::scoped_lock lock(mutex);
@@ -40,7 +40,7 @@ math::Insets AndroidActivity::getSafeAreaInsets() {
     return safeAreaInsets;
 }
 
-float AndroidActivity::getStatusBarHeight() noexcept {
+float AndroidActivity::getStatusBarHeight() const noexcept {
     return statusBarHeight.load(std::memory_order_acquire);
 }
 
@@ -79,7 +79,7 @@ void AndroidActivity::setDensity(float value) noexcept {
     density.store(value, std::memory_order_release);
 }
 
-float AndroidActivity::getDensity() noexcept {
+float AndroidActivity::getDensity() const noexcept {
     return density.load(std::memory_order_acquire);
 }
 
@@ -87,7 +87,7 @@ void AndroidActivity::setOrientation(Orientation value) noexcept {
     orientation.store(value, std::memory_order_release);
 }
 
-Orientation AndroidActivity::getOrientation() noexcept {
+Orientation AndroidActivity::getOrientation() const noexcept {
     return orientation.load(std::memory_order_acquire);
 }
 
@@ -96,11 +96,11 @@ void AndroidActivity::setWindowShape(bool free, bool filling) noexcept {
     windowFillingScreen.store(filling, std::memory_order_release);
 }
 
-bool AndroidActivity::isWindowShapeFree() noexcept {
+bool AndroidActivity::isWindowShapeFree() const noexcept {
     return windowShapeFree.load(std::memory_order_acquire);
 }
 
-bool AndroidActivity::isWindowFillingScreen() noexcept {
+bool AndroidActivity::isWindowFillingScreen() const noexcept {
     return windowFillingScreen.load(std::memory_order_acquire);
 }
 
@@ -108,7 +108,7 @@ void AndroidActivity::setTelevision(bool value) noexcept {
     television.store(value, std::memory_order_release);
 }
 
-bool AndroidActivity::isTelevision() noexcept {
+bool AndroidActivity::isTelevision() const noexcept {
     return television.load(std::memory_order_acquire);
 }
 
@@ -117,7 +117,7 @@ void AndroidActivity::endSplashScreen(float fadeOutSeconds) noexcept {
     framePresented.store(true, std::memory_order_release);
 }
 
-float AndroidActivity::getSplashFadeOut() noexcept {
+float AndroidActivity::getSplashFadeOut() const noexcept {
     return splashFadeOut.load(std::memory_order_relaxed);
 }
 
@@ -125,8 +125,40 @@ void AndroidActivity::holdSplashScreen() noexcept {
     framePresented.store(false, std::memory_order_release);
 }
 
-bool AndroidActivity::isFramePresented() noexcept {
+bool AndroidActivity::isFramePresented() const noexcept {
     return framePresented.load(std::memory_order_acquire);
+}
+
+void AndroidActivity::lockOrientation(int value) {
+    jni->call(lockOrientationMethod, {{.i = value}});
+}
+
+void AndroidActivity::setStatusBar(int value) {
+    jni->call(setStatusBarMethod, {{.i = value}});
+}
+
+void AndroidActivity::setSystemGestures(int value) {
+    jni->call(setSystemGesturesMethod, {{.i = value}});
+}
+
+void AndroidActivity::keepScreenOn(bool value) {
+    jni->call(keepScreenOnMethod, {{.z = AndroidJni::toBoolean(value)}});
+}
+
+void AndroidActivity::captureBack(bool value) {
+    jni->call(captureBackMethod, {{.z = AndroidJni::toBoolean(value)}});
+}
+
+std::string AndroidActivity::getDevelopmentServer() {
+    return jni->callText(developmentServerMethod).value_or(std::string());
+}
+
+std::vector<std::string> AndroidActivity::getLaunchArguments() {
+    return jni->callTexts(launchArgumentsMethod).value_or(std::vector<std::string>());
+}
+
+bool AndroidActivity::isRelaunching(jobject activity) {
+    return jni->callBoolean(relaunchingMethod, {{.l = activity}}).value_or(false);
 }
 
 } // namespace haylen::platform

@@ -24,27 +24,39 @@
 
 namespace haylen::platform {
 
+class AndroidActivity;
+class AndroidDisplays;
+class AndroidGamepads;
+class AndroidOutputs;
 class AndroidTextInput;
 
 // Plays the app of the process. Its frame thread runs while a `GameActivity` shows the app or a hold of the engine lasts: it creates the player as it starts, starts the app when the first activity first shows its window or at once for a hold, draws a frame for each refresh of the display while the activity is resumed and has a window or a display of a plugin shows the app, ticks the app otherwise, and ends the app when it quits, or once no activity is attached and no hold lasts. An activity that is destroyed while a hold lasts detaches from the app, which runs on without a window, and the next activity attaches to the same app. The callbacks of the activity run on the UI thread and reach the frame thread through a queue, in order with the input, and a callback that ends the window or the activity returns only once the frame thread let go of it. A quit finishes the activity like the back button does, and the process lives on, so a new activity or hold starts the frame thread anew.
 class AndroidRuntime final {
   public:
+    // The capabilities that the frame thread reaches: the activity of the Java side, the displays, the controllers, the outputs and the text input of the process, whose editing keeps back with the app.
+    struct Parts {
+        std::shared_ptr<AndroidActivity> activity;
+        std::shared_ptr<AndroidDisplays> displays;
+        std::shared_ptr<AndroidGamepads> gamepads;
+        std::shared_ptr<AndroidOutputs> outputs;
+        std::shared_ptr<const AndroidTextInput> textInput;
+    };
+
+    explicit AndroidRuntime(Parts value);
+    ~AndroidRuntime() = default;
+
     AndroidRuntime(const AndroidRuntime&) = delete;
     AndroidRuntime& operator=(const AndroidRuntime&) = delete;
 
     // Sets the process up as the library loads: the start of the process with the services of Android, the Java side, which `JNI_OnLoad` reaches while the class loader of the app is in reach, and the start of the app for the holds of the engine. Returns the JNI version, or `JNI_ERR` when the processor lacks an instruction of the build or the APK lacks a class.
     [[nodiscard]] static jint load(JavaVM& vm);
 
-    // Attaches a new activity to the app, which starts the frame thread when it does not run.
+    // Attaches a new activity to the app of the process, which starts the frame thread when it does not run.
     static void attach(GameActivity& gameActivity);
 
     // Holds the engine for the reason until `release`, which `HaylenEngineHold` of the Java side calls, and returns the handle of the hold.
     [[nodiscard]] static jlong hold(std::string reason);
     static void release(jlong handle) noexcept;
-
-    [[nodiscard]] static AndroidRuntime& get() noexcept {
-        return instance;
-    }
 
     [[nodiscard]] AndroidGraphics& getGraphics() noexcept {
         return graphics;
@@ -71,11 +83,6 @@ class AndroidRuntime final {
     // Hands the frame thread an event of another thread whose position and keyboard frame are in pixels of the window, which it turns into framebuffer pixels at the scale that the window has as the event arrives, from any thread.
     void postWindowEvent(Event event);
 
-    // Follows the text input of the process, whose editing keeps back with the app.
-    void setTextInput(std::shared_ptr<const AndroidTextInput> value) noexcept {
-        textInput = std::move(value);
-    }
-
     void waitHandled(std::uint64_t sequence) {
         messages.waitHandled(sequence);
     }
@@ -88,9 +95,6 @@ class AndroidRuntime final {
   private:
     using PostFrameCallback = void (*)(AChoreographer* choreographer, AChoreographer_frameCallback64 callback, void* data);
     using SetWindowFrameRate = std::int32_t (*)(ANativeWindow* nativeWindow, float frameRate, std::int8_t compatibility);
-
-    AndroidRuntime() : graphics(window) {}
-    ~AndroidRuntime() = default;
 
     [[nodiscard]] static AndroidRuntime& from(GameActivity* gameActivity) noexcept {
         return *static_cast<AndroidRuntime*>(gameActivity->instance);
@@ -122,7 +126,7 @@ class AndroidRuntime final {
     void closeWindow();
     void requestFrame();
     void voteFrameRate();
-    [[nodiscard]] static float getHighestRefreshRate();
+    [[nodiscard]] float getHighestRefreshRate() const;
     void startApp();
     void drawFrame(double now);
     [[nodiscard]] int tick();
@@ -130,8 +134,6 @@ class AndroidRuntime final {
     void reportBack();
     void end();
     [[nodiscard]] static double getTime() noexcept;
-
-    static AndroidRuntime& instance;
 
     AndroidWindow window;
     AndroidGraphics graphics;
@@ -169,7 +171,7 @@ class AndroidRuntime final {
     bool quitRequested = false;
     bool quitOrdered = false;
 
-    std::shared_ptr<const AndroidTextInput> textInput;
+    Parts parts;
 
     // Whether the activity last heard that the app takes the back button. Each activity starts with its back callback enabled, and every app that starts holds back until its first frame.
     bool backReported = true;

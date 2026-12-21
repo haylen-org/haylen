@@ -2,29 +2,33 @@
 
 #include <algorithm>
 #include <cmath>
-
-#include "platform/android/AndroidActivity.hpp"
-#include "platform/android/JavaBridge.hpp"
+#include <utility>
 
 namespace haylen::platform {
 
+AndroidTurnScreen::AndroidTurnScreen(std::shared_ptr<AndroidJni> value, std::shared_ptr<const AndroidActivity> reporter) : jni(std::move(value)), activity(std::move(reporter)) {
+    const jclass turnScreen = jni->findClass("dev/haylen/HaylenTurnScreen");
+    showMethod = jni->findMethod(turnScreen, "show", "(IIIII)V");
+    hideMethod = jni->findMethod(turnScreen, "hide", "()V");
+}
+
 bool AndroidTurnScreen::isWindowShapeFree() noexcept {
-    return AndroidActivity::isWindowShapeFree();
+    return activity->isWindowShapeFree();
 }
 
 bool AndroidTurnScreen::isWindowFillingScreen() noexcept {
-    return AndroidActivity::isWindowFillingScreen();
+    return activity->isWindowFillingScreen();
 }
 
 // The text takes black or white, whichever reads better on each background.
 void AndroidTurnScreen::show(const TurnScreenClient::Request& value) {
     const math::Color& dark = value.darkBackground;
-    const std::array<std::int32_t, 4> colors{toArgb(value.background), toArgb(value.background.getContrastingColor()), toArgb(dark), toArgb(dark.getContrastingColor())};
-    JavaBridge::showTurnScreen(value.orientation == TurnScreenClient::Orientation::Portrait ? 1 : 0, colors);
+    const jint orientation = value.orientation == TurnScreenClient::Orientation::Portrait ? 1 : 0;
+    jni->call(showMethod, {{.i = orientation}, {.i = toArgb(value.background)}, {.i = toArgb(value.background.getContrastingColor())}, {.i = toArgb(dark)}, {.i = toArgb(dark.getContrastingColor())}});
 }
 
 void AndroidTurnScreen::hide() noexcept {
-    JavaBridge::hideTurnScreen();
+    jni->call(hideMethod);
 }
 
 std::int32_t AndroidTurnScreen::toArgb(const math::Color& value) noexcept {

@@ -1,16 +1,20 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string_view>
 
 #include "haylen/platform/WindowProvider.hpp"
 
 namespace haylen::platform {
 
+class AndroidActivity;
+class AndroidRuntime;
+
 // Provides `haylen.platform.Window` for the surface of the `GameActivity` that `AndroidRuntime` runs. The window always fills the screen, so it is always fullscreen and has no title, no cursor and no style.
 class AndroidWindowService final : public WindowProvider {
   public:
-    AndroidWindowService() = default;
+    AndroidWindowService(std::shared_ptr<AndroidActivity> reporter, std::shared_ptr<AndroidRuntime> frames);
 
     AndroidWindowService(const AndroidWindowService&) = delete;
     AndroidWindowService& operator=(const AndroidWindowService&) = delete;
@@ -42,6 +46,10 @@ class AndroidWindowService final : public WindowProvider {
     void resumeScreenSaver(HaylenCallback answer) noexcept override;
     void setFrameRate(std::int32_t framesPerSecond) noexcept override;
     void setMaxPixelDensity(float cap) noexcept override;
+
+  private:
+    std::shared_ptr<AndroidActivity> activity;
+    std::shared_ptr<AndroidRuntime> runtime;
 };
 
 } // namespace haylen::platform

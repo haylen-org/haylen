@@ -31,11 +31,6 @@
     static void setSystemGestures(int);
     static void keepScreenOn(boolean);
     static void captureBack(boolean);
-    static byte[] systemInfo();
-    static void rumbleGamepad(int, float, float, long);
-    static byte[] setClipboard(byte[]);
-    static byte[] clipboard();
-    static byte[] networkRequirement();
     static byte[] developmentServer();
     static byte[][] launchArguments();
     static boolean isRelaunching(android.app.Activity);
@@ -43,6 +38,20 @@
 
 -keep class dev.haylen.HaylenNetwork {
     static boolean isLocalNetworkAllowed();
+    static byte[] requirement();
+}
+
+-keep class dev.haylen.HaylenSystem {
+    static byte[] info();
+}
+
+-keep class dev.haylen.HaylenClipboard {
+    static byte[] set(byte[]);
+    static byte[] text();
+}
+
+-keep class dev.haylen.HaylenGamepads {
+    static void rumble(int, float, float, long);
 }
 
 -keep class dev.haylen.HaylenScreens {

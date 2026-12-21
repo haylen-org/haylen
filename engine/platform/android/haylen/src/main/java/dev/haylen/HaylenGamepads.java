@@ -1,0 +1,80 @@
+package dev.haylen;
+
+import android.Manifest;
+import android.os.Build;
+import android.os.CombinedVibration;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
+import android.util.Log;
+import android.view.InputDevice;
+
+// The vibrators of controllers, which `AndroidGamepads` of the native side runs.
+final class HaylenGamepads {
+    private HaylenGamepads() {}
+
+    // Called from the frame thread of the engine with the low and the high frequency motors of a controller from 0 to 1, where both at 0 stop it. A controller with two vibrators gets one motor on each, one with a single vibrator gets the stronger motor, and a controller without one, or an app without the permission `VIBRATE`, which the log tells once, does nothing.
+    static void rumble(int deviceId, float low, float high, long milliseconds) {
+        HaylenActivity activity = HaylenBridge.activity();
+        InputDevice device = InputDevice.getDevice(deviceId);
+        if (activity == null || device == null) {
+            return;
+        }
+
+        if (!activity.requirements().isGranted(Manifest.permission.VIBRATE)) {
+            activity.requirements().report(HaylenRequirements.Requirement.permission(Manifest.permission.VIBRATE), Log.WARN, "\"input.rumble\" does nothing");
+            return;
+        }
+
+        boolean stop = low <= 0.0f && high <= 0.0f;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibratorManager manager = device.getVibratorManager();
+            int[] ids = manager.getVibratorIds();
+            if (ids.length == 0) {
+                return;
+            }
+
+            if (stop) {
+                manager.cancel();
+                return;
+            }
+
+            CombinedVibration.ParallelCombination combination = CombinedVibration.startParallel();
+            float first = ids.length > 1 ? low : Math.max(low, high);
+            if (first > 0.0f) {
+                combination.addVibrator(ids[0], oneShot(milliseconds, first));
+            }
+
+            if (ids.length > 1 && high > 0.0f) {
+                combination.addVibrator(ids[1], oneShot(milliseconds, high));
+            }
+
+            manager.vibrate(combination.combine());
+            return;
+        }
+
+        rumbleBeforeVibratorManagers(device, stop, Math.max(low, high), milliseconds);
+    }
+
+    // Android before 12 has no vibrator manager on input devices and reaches the motors of a controller only as one vibrator.
+    private static void rumbleBeforeVibratorManagers(InputDevice device, boolean stop, float intensity, long milliseconds) {
+        // Only Android 11 and older reach the one vibrator, below the check of Android 12 in `rumble`.
+        @SuppressWarnings("deprecation")
+        Vibrator vibrator = device.getVibrator();
+        if (!vibrator.hasVibrator()) {
+            return;
+        }
+
+        if (stop) {
+            vibrator.cancel();
+            return;
+        }
+
+        vibrator.vibrate(oneShot(milliseconds, intensity));
+    }
+
+    // Android takes amplitudes from 1 to 255, so a weak motor still turns at the lowest one.
+    private static VibrationEffect oneShot(long milliseconds, float intensity) {
+        return VibrationEffect.createOneShot(Math.max(1, milliseconds), Math.max(1, Math.round(intensity * 255.0f)));
+    }
+}

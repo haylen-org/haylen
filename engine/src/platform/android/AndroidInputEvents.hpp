@@ -12,6 +12,8 @@
 
 namespace haylen::platform {
 
+class AndroidGamepads;
+
 // The input events of GameActivity, which reach the app as engine events. Controllers and the scrolling of mice and touchpads go to their own readers, keys of hardware keyboards become key events together with the characters they type, touches, pens and the buttons of mice become touches in framebuffer pixels, and a pen that hovers above the screen moves the pointer.
 class AndroidInputEvents final {
   public:
@@ -21,9 +23,9 @@ class AndroidInputEvents final {
     // GameActivity copies the axes of pens, their pressure, tilt and orientation, only once they are enabled.
     static void enableAxes();
 
-    // Hand a key or a motion event to the app. They run on the frame thread.
-    static void dispatchKey(const GameActivityKeyEvent& event);
-    static void dispatchMotion(const GameActivityMotionEvent& event);
+    // Hand a key or a motion event to the app, or to the controllers that sent it. They run on the frame thread.
+    static void dispatchKey(const GameActivityKeyEvent& event, AndroidGamepads& gamepads);
+    static void dispatchMotion(const GameActivityMotionEvent& event, AndroidGamepads& gamepads);
 
   private:
     static void dispatchTouches(const GameActivityMotionEvent& event);

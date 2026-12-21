@@ -10,7 +10,7 @@ class BoundaryEntriesTest:
     """Every entry that code of another language calls runs through the one guard of the entries, `platform::BoundaryGuard`, so no C++ exception crosses into a language that cannot carry it: the body of each function of the engine with C linkage, the JNI functions, the functions that the page calls and the entry points of the platforms, is one call of its class through the guard, and so is the body of every callback that the engine hands to a C library or a system, while the functions of the tables of the plugin contract run through `core::ContractGuard`, which answers a failure as the result of the call. The JNI functions and their registration live in the one file of the exports of Android, and the calls into Java in the bridge to Java alone."""
 
     EXPORTS = "engine/src/platform/android/AndroidJniExports.cpp"
-    JAVA_BRIDGE = "engine/src/platform/android/JavaBridge.cpp"
+    JAVA_CALLS = "engine/src/platform/android/AndroidJni.cpp"
     JNI_FUNCTION = re.compile(r"\bJava_\w+\s*\(|\bRegisterNatives\b")
     JAVA_CALL = re.compile(r"(?:->|\.)(?:Call\w*Method\w*|NewObject\w*)\s*\(")
     # The callbacks with the signature of a C callback that C++ code calls, with the reason.
@@ -104,8 +104,8 @@ class BoundaryEntriesTest:
         elsewhere = [name for name, text in BoundaryEntriesTest.sources().items() if name != BoundaryEntriesTest.EXPORTS and BoundaryEntriesTest.JNI_FUNCTION.search(text)]
         assert elsewhere == []
 
-    def test_only_the_bridge_to_java_calls_into_java(self):
-        elsewhere = [name for name, text in BoundaryEntriesTest.sources().items() if name != BoundaryEntriesTest.JAVA_BRIDGE and BoundaryEntriesTest.JAVA_CALL.search(text)]
+    def test_only_the_pieces_of_jni_call_into_java(self):
+        elsewhere = [name for name, text in BoundaryEntriesTest.sources().items() if name != BoundaryEntriesTest.JAVA_CALLS and BoundaryEntriesTest.JAVA_CALL.search(text)]
         assert elsewhere == []
 
     def test_the_scan_finds_what_the_rule_forbids(self):

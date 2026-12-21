@@ -3,12 +3,14 @@
 #include <utility>
 
 #include "platform/android/AndroidRuntime.hpp"
-#include "platform/android/JavaBridge.hpp"
 
 namespace haylen::platform {
 
-std::mutex AndroidBackgroundTime::mutex;
-std::function<void()> AndroidBackgroundTime::expiry;
+AndroidBackgroundTime::AndroidBackgroundTime(std::shared_ptr<AndroidJni> value, std::shared_ptr<AndroidRuntime> frames) : jni(std::move(value)), runtime(std::move(frames)) {
+    const jclass backgroundHolds = jni->findClass("dev/haylen/HaylenBackgroundHolds");
+    beginMethod = jni->findMethod(backgroundHolds, "begin", "()Z");
+    endMethod = jni->findMethod(backgroundHolds, "end", "()V");
+}
 
 // Android refuses an expedited job once the app used up its quota of them.
 bool AndroidBackgroundTime::begin(std::function<void()> expired) {
@@ -17,11 +19,11 @@ bool AndroidBackgroundTime::begin(std::function<void()> expired) {
         expiry = std::move(expired);
     }
 
-    return JavaBridge::beginBackgroundHolds();
+    return jni->callBoolean(beginMethod).value_or(false);
 }
 
 void AndroidBackgroundTime::end() {
-    JavaBridge::endBackgroundHolds();
+    jni->call(endMethod);
 }
 
 // The expiry runs without the lock, since it ends the time through `end`.
@@ -38,7 +40,7 @@ void AndroidBackgroundTime::expire() {
 }
 
 void AndroidBackgroundTime::post(std::function<void()> task) {
-    AndroidRuntime::get().runOnFrameThread(std::move(task));
+    runtime->runOnFrameThread(std::move(task));
 }
 
 } // namespace haylen::platform

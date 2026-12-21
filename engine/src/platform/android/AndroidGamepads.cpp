@@ -9,12 +9,13 @@
 #include <utility>
 
 #include "platform/GamepadVendors.hpp"
-#include "platform/android/JavaBridge.hpp"
 
 namespace haylen::platform {
 
-std::mutex& AndroidGamepads::mutex = *new std::mutex();
-AndroidGamepadStates& AndroidGamepads::controllers = *new AndroidGamepadStates();
+AndroidGamepads::AndroidGamepads(std::shared_ptr<AndroidJni> value) : jni(std::move(value)) {
+    const jclass gamepads = jni->findClass("dev/haylen/HaylenGamepads");
+    rumbleMethod = jni->findMethod(gamepads, "rumble", "(IFFJ)V");
+}
 
 void AndroidGamepads::enableAxes() {
     for (const std::int32_t axis : {AMOTION_EVENT_AXIS_Z, AMOTION_EVENT_AXIS_RZ, AMOTION_EVENT_AXIS_LTRIGGER, AMOTION_EVENT_AXIS_RTRIGGER, AMOTION_EVENT_AXIS_BRAKE, AMOTION_EVENT_AXIS_GAS, AMOTION_EVENT_AXIS_HAT_X, AMOTION_EVENT_AXIS_HAT_Y}) {
@@ -54,7 +55,8 @@ void AndroidGamepads::rumble(std::size_t slot, float low, float high, float seco
     }
 
     if (device) {
-        JavaBridge::rumbleGamepad(*device, low, high, std::lround(seconds * 1000.0F));
+        const auto milliseconds = static_cast<jlong>(std::lround(seconds * 1000.0F));
+        jni->call(rumbleMethod, {{.i = *device}, {.f = low}, {.f = high}, {.j = milliseconds}});
     }
 }
 

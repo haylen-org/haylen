@@ -6,13 +6,11 @@
 
 namespace haylen::platform {
 
-std::once_flag& AndroidFonts::loaded = *new std::once_flag();
-std::optional<AndroidFonts::Matcher>& AndroidFonts::matcher = *new std::optional<Matcher>();
+AndroidFonts::AndroidFonts() : matcher(load()) {}
 
 // The matcher picks, from the fallback chain of the system font, the face that draws the text in the locales of the device, and answers the first face of the chain when none draws it, which the engine never uses, since a face counts only for the characters it holds.
-std::optional<SystemFont> AndroidFonts::find(char32_t codePoint) {
-    const Matcher* functions = open();
-    if (functions == nullptr) {
+std::optional<SystemFont> AndroidFonts::find(char32_t codePoint) const {
+    if (!matcher) {
         return std::nullopt;
     }
 
@@ -27,24 +25,19 @@ std::optional<SystemFont> AndroidFonts::find(char32_t codePoint) {
         units[0] = static_cast<std::uint16_t>(codePoint);
     }
 
-    void* matching = functions->create();
+    void* matching = matcher->create();
     std::uint32_t run = 0;
-    void* font = functions->match(matching, "sans-serif", units, length, &run);
-    functions->destroy(matching);
-    const char* path = functions->getPath(font);
-    const int face = static_cast<int>(functions->getIndex(font));
+    void* font = matcher->match(matching, "sans-serif", units, length, &run);
+    matcher->destroy(matching);
+    const char* path = matcher->getPath(font);
+    const int face = static_cast<int>(matcher->getIndex(font));
     std::optional<SystemFont> found;
     if (path != nullptr) {
         found = SystemFont{.name = std::string(path) + "#" + std::to_string(face), .file = path, .face = face};
     }
 
-    functions->close(font);
+    matcher->close(font);
     return found;
-}
-
-const AndroidFonts::Matcher* AndroidFonts::open() {
-    std::call_once(loaded, [] { matcher = load(); });
-    return matcher ? &*matcher : nullptr;
 }
 
 std::optional<AndroidFonts::Matcher> AndroidFonts::load() {

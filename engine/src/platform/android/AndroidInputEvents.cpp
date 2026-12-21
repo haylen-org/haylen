@@ -19,8 +19,8 @@ bool AndroidInputEvents::wantsKey(const GameActivityKeyEvent& event) {
 }
 
 // A hardware keyboard types through the characters of its key events.
-void AndroidInputEvents::dispatchKey(const GameActivityKeyEvent& event) {
-    if (AndroidGamepads::handleKey(event)) {
+void AndroidInputEvents::dispatchKey(const GameActivityKeyEvent& event, AndroidGamepads& gamepads) {
+    if (gamepads.handleKey(event)) {
         return;
     }
 
@@ -42,8 +42,8 @@ void AndroidInputEvents::enableAxes() {
     GameActivityPointerAxes_enableAxis(AMOTION_EVENT_AXIS_ORIENTATION);
 }
 
-void AndroidInputEvents::dispatchMotion(const GameActivityMotionEvent& event) {
-    if (AndroidGamepads::handleMotion(event) || AndroidMouseWheel::handleEvent(event) || dispatchHover(event)) {
+void AndroidInputEvents::dispatchMotion(const GameActivityMotionEvent& event, AndroidGamepads& gamepads) {
+    if (gamepads.handleMotion(event) || AndroidMouseWheel::handleEvent(event) || dispatchHover(event)) {
         return;
     }
 

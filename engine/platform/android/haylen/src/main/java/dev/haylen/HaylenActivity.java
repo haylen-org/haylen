@@ -2,10 +2,7 @@ package dev.haylen;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.app.UiModeManager;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentSender;
@@ -18,10 +15,6 @@ import android.graphics.Rect;
 import android.hardware.input.InputManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.CombinedVibration;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
-import android.os.VibratorManager;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.InputDevice;
@@ -44,10 +37,7 @@ import com.google.androidgamesdk.GameActivity;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import org.json.JSONObject;
 
 // Hosts a Haylen app. The class `GameActivity`, an `AppCompatActivity`, loads the native library that the `android.app.lib_name` meta-data names and draws the app in a `SurfaceView` of an ordinary view hierarchy, so plugins place views over the app, register Activity Result launchers and use fragments, dialogs and Compose.
 // The manifest gives the activity the `Theme.Haylen.Splash` theme, whose splash screen hands over to a view with the same look that stays until the app has drawn its first frame.
@@ -459,132 +449,6 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         }
     }
 
-    // Called from the frame thread of the engine when the first app of the process starts, with what Android tells about the device as the JSON that `AndroidDeviceInfo` reads. A tablet is a device whose smallest screen side has the 600 dp that the tablet layouts of Android start at, the processor has a name from Android 12 on, and a value that the device reports as `Build.UNKNOWN` stays unknown.
-    static byte[] systemInfo() {
-        Context context = HaylenEngine.context();
-        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
-        context.getSystemService(ActivityManager.class).getMemoryInfo(memory);
-        Map<String, Object> info = new HashMap<>();
-        info.put("osVersion", Build.VERSION.RELEASE);
-        info.put("deviceModel", Build.MODEL);
-
-        if (!Build.MANUFACTURER.equals(Build.UNKNOWN)) {
-            info.put("manufacturer", Build.MANUFACTURER);
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !Build.SOC_MODEL.equals(Build.UNKNOWN)) {
-            info.put("cpuName", Build.SOC_MODEL);
-        }
-
-        info.put("cpuCores", Runtime.getRuntime().availableProcessors());
-        info.put("memoryBytes", memory.totalMem);
-        info.put("television", isTelevision(context));
-        info.put("tablet", context.getResources().getConfiguration().smallestScreenWidthDp >= 600);
-        return new JSONObject(info).toString().getBytes(StandardCharsets.UTF_8);
-    }
-
-    // Called from the frame thread of the engine, which puts text on the clipboard of the system and hears the JSON of the answer, unsupported while no activity exists.
-    static byte[] setClipboard(byte[] text) {
-        HaylenActivity activity = HaylenBridge.activity();
-        if (activity == null) {
-            return answer("unsupported", "The clipboard is out of reach while the app has no activity.");
-        }
-
-        activity.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("text", new String(text, StandardCharsets.UTF_8)));
-        return answer("granted", "");
-    }
-
-    // Called from the frame thread of the engine, which reads the text on the clipboard of the system, empty when it holds none or Android keeps it from an app without the focus.
-    static byte[] clipboard() {
-        HaylenActivity activity = HaylenBridge.activity();
-        ClipData clip = activity != null ? activity.getSystemService(ClipboardManager.class).getPrimaryClip() : null;
-        CharSequence text = clip != null && clip.getItemCount() > 0 ? clip.getItemAt(0).coerceToText(activity) : "";
-        return text.toString().getBytes(StandardCharsets.UTF_8);
-    }
-
-    // The JSON of `SystemAnswer::fromJson`.
-    private static byte[] answer(String state, String message) {
-        Map<String, Object> answer = new HashMap<>();
-        answer.put("state", state);
-        answer.put("message", message);
-        return new JSONObject(answer).toString().getBytes(StandardCharsets.UTF_8);
-    }
-
-    // Called from the frame thread of the engine with the low and the high frequency motors of a controller from 0 to 1, where both at 0 stop it. A controller with two vibrators gets one motor on each, one with a single vibrator gets the stronger motor, and a controller without one, or an app without the permission `VIBRATE`, which the log tells once, does nothing.
-    static void rumbleGamepad(int deviceId, float low, float high, long milliseconds) {
-        HaylenActivity activity = HaylenBridge.activity();
-        InputDevice device = InputDevice.getDevice(deviceId);
-        if (activity == null || device == null) {
-            return;
-        }
-
-        if (!activity.requirements.isGranted(Manifest.permission.VIBRATE)) {
-            activity.requirements.report(HaylenRequirements.Requirement.permission(Manifest.permission.VIBRATE), Log.WARN, "\"input.rumble\" does nothing");
-            return;
-        }
-
-        boolean stop = low <= 0.0f && high <= 0.0f;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            VibratorManager manager = device.getVibratorManager();
-            int[] ids = manager.getVibratorIds();
-            if (ids.length == 0) {
-                return;
-            }
-
-            if (stop) {
-                manager.cancel();
-                return;
-            }
-
-            CombinedVibration.ParallelCombination combination = CombinedVibration.startParallel();
-            float first = ids.length > 1 ? low : Math.max(low, high);
-            if (first > 0.0f) {
-                combination.addVibrator(ids[0], oneShot(milliseconds, first));
-            }
-
-            if (ids.length > 1 && high > 0.0f) {
-                combination.addVibrator(ids[1], oneShot(milliseconds, high));
-            }
-
-            manager.vibrate(combination.combine());
-            return;
-        }
-
-        rumbleBeforeVibratorManagers(device, stop, Math.max(low, high), milliseconds);
-    }
-
-    // Android before 12 has no vibrator manager on input devices and reaches the motors of a controller only as one vibrator.
-    private static void rumbleBeforeVibratorManagers(InputDevice device, boolean stop, float intensity, long milliseconds) {
-        // Only Android 11 and older reach the one vibrator, below the check of Android 12 in `rumbleGamepad`.
-        @SuppressWarnings("deprecation")
-        Vibrator vibrator = device.getVibrator();
-        if (!vibrator.hasVibrator()) {
-            return;
-        }
-
-        if (stop) {
-            vibrator.cancel();
-            return;
-        }
-
-        vibrator.vibrate(oneShot(milliseconds, intensity));
-    }
-
-    // Android takes amplitudes from 1 to 255, so a weak motor still turns at the lowest one.
-    private static VibrationEffect oneShot(long milliseconds, float intensity) {
-        return VibrationEffect.createOneShot(Math.max(1, milliseconds), Math.max(1, Math.round(intensity * 255.0f)));
-    }
-
-    // Called from the frame thread of the engine when an app starts, with the sentence that the network errors of the engine end with while the app lacks the permission `INTERNET`, or nothing.
-    static byte[] networkRequirement() {
-        if (new HaylenRequirements(HaylenEngine.context(), "The engine").isGranted(Manifest.permission.INTERNET)) {
-            return new byte[0];
-        }
-
-        HaylenRequirements.Requirement internet = HaylenRequirements.Requirement.permission(Manifest.permission.INTERNET);
-        return ("The app lacks " + internet.description() + ", which network access needs on Android. " + internet.instructions()).getBytes(StandardCharsets.UTF_8);
-    }
-
     // Called from the frame thread of the engine when an app starts, with the WebSocket address of the development server that `haylen app run` launches the app with, or nothing. Only a debuggable app reads it, so an app that ships never runs in development.
     static byte[] developmentServer() {
         HaylenActivity activity = HaylenBridge.activity();
@@ -732,7 +596,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     }
 
     // A TV runs in the television UI mode, and some TV devices tell it only through the leanback feature.
-    private static boolean isTelevision(Context context) {
+    static boolean isTelevision(Context context) {
         boolean televisionMode = context.getSystemService(UiModeManager.class).getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
         return televisionMode || context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
     }

@@ -5,13 +5,13 @@
 #include <span>
 
 #include "haylen/platform/PluginStreams.hpp"
-#include "platform/android/JavaBridge.hpp"
+#include "platform/android/AndroidJni.hpp"
 
 namespace haylen::platform {
 
 jlong AndroidStreams::openVideo(JNIEnv& env, jbyteArray plugin, jbyteArray name, jint format, jint width, jint height) {
-    const std::string id = JavaBridge::toString(env, plugin);
-    const std::string key = JavaBridge::toString(env, name);
+    const std::string id = AndroidJni::toString(env, plugin);
+    const std::string key = AndroidJni::toString(env, name);
     VideoStream* stream = nullptr;
     raise(env, attempt([&] { stream = PluginStreams::openVideo(id, key, format == 0 ? VideoStream::Format::Rgba8 : VideoStream::Format::Bgra8, width, height).get(); }));
     return reinterpret_cast<jlong>(stream);
@@ -55,8 +55,8 @@ void AndroidStreams::pushBitmap(JNIEnv& env, jlong stream, jobject bitmap, jdoub
 }
 
 jlong AndroidStreams::openAudio(JNIEnv& env, jbyteArray plugin, jbyteArray name, jint sampleRate, jint channels, jint format, jint capacity) {
-    const std::string id = JavaBridge::toString(env, plugin);
-    const std::string key = JavaBridge::toString(env, name);
+    const std::string id = AndroidJni::toString(env, plugin);
+    const std::string key = AndroidJni::toString(env, name);
     AudioStream* stream = nullptr;
     // clang-format off
     raise(env, attempt([&] {

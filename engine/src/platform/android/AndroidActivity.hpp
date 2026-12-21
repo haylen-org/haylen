@@ -1,37 +1,44 @@
 #pragma once
 
+#include <jni.h>
+
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
+#include "platform/android/AndroidJni.hpp"
 
 namespace haylen::platform {
 
-// What the Java side of the activity of the app reports: the safe area, the status bar, the orientation and the fold of the screen, set on the UI thread, whether the device is a TV, and whether the app has drawn, which the splash screen reads.
+// The activity of the app, `dev.haylen.HaylenActivity`, with what its Java side reports: the safe area, the status bar, the orientation and the fold of the screen, set on the UI thread, whether the device is a TV, and whether the app has drawn, which the splash screen reads. It also hands the activity the orientation, the bars, the gestures, the screen that stays on and whether the app takes back, and reads what launched it. The state outlives each activity, since the process outlives them.
 class AndroidActivity final {
   public:
+    explicit AndroidActivity(std::shared_ptr<AndroidJni> value);
+
     // Keeps the insets of the safe area and the height in window pixels of the status bar while it shows, which the activity reports together.
-    static void setSafeArea(const math::Insets& insets, float statusBar);
-    [[nodiscard]] static math::Insets getSafeAreaInsets();
-    [[nodiscard]] static float getStatusBarHeight() noexcept;
+    void setSafeArea(const math::Insets& insets, float statusBar);
+    [[nodiscard]] math::Insets getSafeAreaInsets();
+    [[nodiscard]] float getStatusBarHeight() const noexcept;
 
     // Turn the window pixels that the Java side reports into framebuffer pixels, which are fewer when the app turns high DPI off. They run on the frame thread, which owns the size of the framebuffer.
     [[nodiscard]] static math::Insets toFramebuffer(const math::Insets& value) noexcept;
     [[nodiscard]] static math::Rect toFramebuffer(const math::Rect& value) noexcept;
 
     // The pixels of the display per density-independent pixel, which the activity reports when it starts and whenever the configuration changes.
-    static void setDensity(float value) noexcept;
-    [[nodiscard]] static float getDensity() noexcept;
+    void setDensity(float value) noexcept;
+    [[nodiscard]] float getDensity() const noexcept;
 
-    static void setOrientation(Orientation value) noexcept;
-    [[nodiscard]] static Orientation getOrientation() noexcept;
+    void setOrientation(Orientation value) noexcept;
+    [[nodiscard]] Orientation getOrientation() const noexcept;
 
     // What Jetpack WindowManager reports of the fold of a foldable device across the window: whether there is one, its bounds and how it holds.
     struct FoldReport {
@@ -47,43 +54,77 @@ class AndroidActivity final {
     };
 
     // Keeps the fold that Jetpack WindowManager reports on the UI thread whenever the layout of the window changes.
-    static void receiveFold(const FoldReport& report);
-    [[nodiscard]] static std::optional<Fold> getFold();
+    void receiveFold(const FoldReport& report);
+    [[nodiscard]] std::optional<Fold> getFold();
 
     // The cutouts of the screen over the window, in pixels of the window, which the activity reports with its insets as the left, top, right and bottom edges of each cutout in turn.
-    static void setCutouts(std::span<const std::int32_t> edges);
-    static void getCutouts(std::vector<math::Rect>& value);
+    void setCutouts(std::span<const std::int32_t> edges);
+    void getCutouts(std::vector<math::Rect>& value);
 
     // Whether Android leaves the shape of the window free, as it does on a large screen for an app that targets API level 36 or later and is no game, and whether the window fills the display, which `HaylenTurnScreen` reports whenever the layout or the configuration of the activity changes.
-    static void setWindowShape(bool free, bool filling) noexcept;
-    [[nodiscard]] static bool isWindowShapeFree() noexcept;
-    [[nodiscard]] static bool isWindowFillingScreen() noexcept;
+    void setWindowShape(bool free, bool filling) noexcept;
+    [[nodiscard]] bool isWindowShapeFree() const noexcept;
+    [[nodiscard]] bool isWindowFillingScreen() const noexcept;
 
     // A TV has no touch screen, so the player drives the app with a remote or a gamepad.
-    static void setTelevision(bool value) noexcept;
-    [[nodiscard]] static bool isTelevision() noexcept;
+    void setTelevision(bool value) noexcept;
+    [[nodiscard]] bool isTelevision() const noexcept;
 
     // Lets the splash screen of the activity fade out over the seconds once the app has drawn a frame, so nothing black shows between the two.
-    static void endSplashScreen(float fadeOutSeconds) noexcept;
-    [[nodiscard]] static float getSplashFadeOut() noexcept;
+    void endSplashScreen(float fadeOutSeconds) noexcept;
+    [[nodiscard]] float getSplashFadeOut() const noexcept;
 
     // Keeps the splash screen of a new activity until the app draws in it, since the process outlives its activities.
-    static void holdSplashScreen() noexcept;
-    [[nodiscard]] static bool isFramePresented() noexcept;
+    void holdSplashScreen() noexcept;
+    [[nodiscard]] bool isFramePresented() const noexcept;
+
+    // Takes 0 for landscape, 1 for portrait and 2 for any orientation.
+    void lockOrientation(int value);
+
+    // Takes the value of `Window::StatusBar`: 0 hides the status bar, and 1, 2 and 3 show it with the content of the theme of the system, light content or dark content.
+    void setStatusBar(int value);
+
+    // Takes the value of `Window::SystemGestures`: 0 shows the navigation bar and leaves the gestures to the system, 1 hides the navigation bar and keeps the back gesture off the lower part of the side edges, and 2 hides the navigation bar.
+    void setSystemGestures(int value);
+
+    // Keeps the screen of the device on while the activity shows, or leaves it to the system.
+    void keepScreenOn(bool value);
+
+    // Tells the activity whether the app takes the back button, which on Android 13 and later decides whether back reaches the app or leaves it with the back animation of the system.
+    void captureBack(bool value);
+
+    // The WebSocket address of the development server that the intent of a debuggable app names, which `haylen app run` launches it with, or an empty text.
+    [[nodiscard]] std::string getDevelopmentServer();
+
+    // The launch arguments of the app that the intent of the activity holds in the extra `dev.haylen.arguments`, such as the test that a UI test opens.
+    [[nodiscard]] std::vector<std::string> getLaunchArguments();
+
+    // Whether the system destroys the activity only to make it again at once, such as for a new configuration.
+    [[nodiscard]] bool isRelaunching(jobject activity);
 
   private:
-    static std::mutex& mutex;
-    static math::Insets safeAreaInsets;
-    static std::optional<Fold> fold;
-    static std::vector<math::Rect>& cutouts;
-    static std::atomic<bool> framePresented;
-    static std::atomic<float> splashFadeOut;
-    static std::atomic<bool> television;
-    static std::atomic<bool> windowShapeFree;
-    static std::atomic<bool> windowFillingScreen;
-    static std::atomic<float> density;
-    static std::atomic<float> statusBarHeight;
-    static std::atomic<Orientation> orientation;
+    std::shared_ptr<AndroidJni> jni;
+    AndroidJni::Method lockOrientationMethod;
+    AndroidJni::Method setStatusBarMethod;
+    AndroidJni::Method setSystemGesturesMethod;
+    AndroidJni::Method keepScreenOnMethod;
+    AndroidJni::Method captureBackMethod;
+    AndroidJni::Method developmentServerMethod;
+    AndroidJni::Method launchArgumentsMethod;
+    AndroidJni::Method relaunchingMethod;
+
+    std::mutex mutex;
+    math::Insets safeAreaInsets;
+    std::optional<Fold> fold;
+    std::vector<math::Rect> cutouts;
+    std::atomic<bool> framePresented = false;
+    std::atomic<float> splashFadeOut = 0.0F;
+    std::atomic<bool> television = false;
+    std::atomic<bool> windowShapeFree = false;
+    std::atomic<bool> windowFillingScreen = true;
+    std::atomic<float> density = 1.0F;
+    std::atomic<float> statusBarHeight = 0.0F;
+    std::atomic<Orientation> orientation = Orientation::Landscape;
 };
 
 } // namespace haylen::platform
