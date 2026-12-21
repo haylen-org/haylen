@@ -1,23 +1,24 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dfa0589a9d9e915d17d9026800e27d02f3e5e892950af8fee1e8b75973a811de`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5be82c515642866915c173454b1dce2d9d818650abb2ac6d828f3b5616f97781`.
 #pragma once
 
-#include <lua.hpp>
-
 #include <exception>
+#include <lua.hpp>
 #include <string_view>
 
+#include "haylen/input/UsersClient.hpp"
 #include "haylen/input/UsersProvider.hpp"
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 
 namespace haylen::lua::input {
 
-// The provider of `haylen.input.Users` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The players of a local multiplayer app, each paired with the devices that only that player uses: the keyboard, the mouse and one gamepad, which no other user holds, and the virtual controls under a prefix of its own. Each user reads its devices through an action map of its own, which follows its pairing. A user whose gamepad disconnects is lost until a gamepad connects at the same place again. Users and gamepads count from 1.
+// The provider of the service `haylen.input.Users` that a Lua table gives, calling the method of the table with the name of each function. The players of a local multiplayer app, each paired with the devices that only that player uses: the keyboard, the mouse and one gamepad, which no other user holds, and the virtual controls under a prefix of its own. Each user reads its devices through an action map of its own, which follows its pairing. A user whose gamepad disconnects is lost until a gamepad connects at the same place again. Users and gamepads count from 1.
 class ScriptedUsers final : public haylen::input::UsersProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedUsers() noexcept : ScriptedProvider(kService) {}
+    ScriptedUsers() noexcept : ScriptedProvider(kName) {}
 
-    static constexpr std::string_view kService = "haylen.input.Users";
+    static constexpr std::string_view kName = "haylen.input.Users";
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
@@ -27,8 +28,8 @@ class ScriptedUsers final : public haylen::input::UsersProvider, public haylen::
         std::uint32_t result{};
         // clang-format off
         runMethod("add", [&](lua_State* L) {
-            pushUsersPairing(L, pairing);
-            haylen::lua::Stack::push(L, owner);
+            pushInputUsersPairing(L, pairing);
+            haylen::lua::ContractValues::pushOwner(L, owner);
             callMethod(L, 2, 1);
             result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
         });
@@ -40,7 +41,7 @@ class ScriptedUsers final : public haylen::input::UsersProvider, public haylen::
         // clang-format off
         runMethod("pair", [&](lua_State* L) {
             haylen::lua::Stack::push(L, user);
-            pushUsersPairing(L, pairing);
+            pushInputUsersPairing(L, pairing);
             callMethod(L, 2, 0);
         });
         // clang-format on
@@ -88,7 +89,7 @@ class ScriptedUsers final : public haylen::input::UsersProvider, public haylen::
     }
 
   private:
-    static void pushUsersPairing(lua_State* L, const haylen::input::UsersClient::Pairing& value) {
+    static void pushInputUsersPairing(lua_State* L, const haylen::input::UsersClient::Pairing& value) {
         lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.keyboard);
         lua_setfield(L, -2, "keyboard");

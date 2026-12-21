@@ -1,258 +1,170 @@
 from typing import Any, ClassVar
 
 from haylen.contract.contract_description import ContractDescription
-from haylen.contract.contract_entry import ContractEntry
 from haylen.contract.contract_names import ContractNames
 from haylen.contract.contract_type import ContractType
-from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.contract.lua_values import LuaValues
 
 
 class LuaProviderWriter:
-    """Writes the providers of the Lua layer, through which the Lua part of a plugin gives a service of the contract from the table of its plugin file: for each service whose functions all run on the frame thread and take and return only values that Lua carries, a class `lua::<context>::Scripted<Service>` that derives from the provider of the service and from `lua::ScriptedProvider` and calls the method of the table with the name of each function, and the class `lua::ScriptedProviders`, which makes the provider of a service by its name or tells why Lua cannot provide it."""
+    """Writes the providers of the Lua layer, through which a Lua table gives a service or an interface of the contract: for each service and interface whose functions all run on the frame thread, a class `lua::<context>::Scripted<Name>` that derives from its provider and from `lua::ScriptedProvider` and calls the method of the table with the name of each function, with every value moving through `lua::LuaValues`, and the class `lua::ScriptedProviders`, which makes the provider of a service by its name or tells why Lua cannot provide it."""
 
-    FOLDER = "haylen/lua"
     INDEX = "haylen/lua/ScriptedProviders.hpp"
-    # The kinds that Lua carries as one value that `lua::Stack` converts.
-    STACK: ClassVar[frozenset[str]] = frozenset(
-        {"bool", "i32", "u32", "i64", "u64", "f32", "f64", "string", "vec2", "vec3", "vec4", "quat", "mat3", "mat4", "rect", "color", "handle", "owner", "enum"}
-    )
     # What a sentence says of a function of each thread besides the frame thread.
     THREADS: ClassVar[dict[str, str]] = {"any": "any thread may call", "worker": "runs on the threads of the workers", "realtime": "runs on the realtime thread of the audio"}
-    # What a sentence calls a value of each kind that Lua does not carry.
-    WORDS: ClassVar[dict[str, str]] = {
-        "bytes": "bytes",
-        "name": "a name of the contract",
-        "transform2d": "a 2D transform",
-        "view": "a data view",
-        "instance": "an instance of a registered type",
-        "list": "a list",
-        "object": "an object of an interface",
-        "callback": "a callback",
-        "sink": "a sink",
-    }
 
     def __init__(self, description: ContractDescription) -> None:
         self.description = description
+
+    @staticmethod
+    def holders(description: ContractDescription) -> list[tuple[str, str, dict[str, Any]]]:
+        """Every service and interface of the description with its context and whether it is a `service` or an `interface`."""
+        found = []
+        for _, document in description.contexts:
+            for category in ("services", "interfaces"):
+                found += [(document["context"], category[:-1], holder) for holder in document.get(category, [])]
+        return found
+
+    @staticmethod
+    def implementable(description: ContractDescription) -> set[str]:
+        """The qualified names of the services and interfaces that a Lua table implements."""
+        return {ContractNames.qualified(context, None, holder["name"]) for context, _, holder in LuaProviderWriter.holders(description) if LuaProviderWriter.refusal(context, holder) is None}
+
+    @staticmethod
+    def refusal(context: str, holder: dict[str, Any]) -> str | None:
+        """The sentence that says why a Lua table cannot implement the service or interface, or nothing when it can."""
+        qualified = ContractNames.qualified(context, None, holder["name"])
+        for function in holder.get("functions", []):
+            if function["thread"] != "frame":
+                return f'The service "{qualified}" has the function "{function["name"]}", which {LuaProviderWriter.THREADS[function["thread"]]}, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin.'
+        return None
 
     def files(self) -> dict[str, str]:
         """The files of the providers and of their index by their paths relative to the public headers of the Lua layer."""
         written = {}
         provided = []
         refused = []
-        for _, document in self.description.contexts:
-            context = document["context"]
-            for service in document.get("services", []):
-                qualified = ContractNames.qualified(context, None, service["name"])
-                refusal = self.refusal(context, service)
-                if refusal is not None:
-                    refused.append((qualified, refusal))
-                    continue
-                written[f"{LuaProviderWriter.FOLDER}/{context}/Scripted{service['name']}.hpp"] = self.provider(context, service)
-                provided.append((qualified, context, service["name"]))
+        implementable = LuaProviderWriter.implementable(self.description)
+        for context, category, holder in LuaProviderWriter.holders(self.description):
+            qualified = ContractNames.qualified(context, None, holder["name"])
+            if qualified not in implementable:
+                if category == "service":
+                    refused.append((qualified, LuaProviderWriter.refusal(context, holder) or ""))
+                continue
+            written[f"{LuaValues.folder(context)}/Scripted{holder['name']}.hpp"] = self.provider(context, category, holder, implementable)
+            if category == "service":
+                provided.append((qualified, context, holder["name"]))
         written[LuaProviderWriter.INDEX] = self.index(provided, refused)
         return written
 
-    def refusal(self, context: str, service: dict[str, Any]) -> str | None:
-        """The sentence that says why a Lua plugin cannot provide the service, or nothing when it can."""
-        qualified = ContractNames.qualified(context, None, service["name"])
-        for function in service.get("functions", []):
-            if function["thread"] != "frame":
-                return f'The service "{qualified}" has the function "{function["name"]}", which {LuaProviderWriter.THREADS[function["thread"]]}, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin.'
-            values = [("takes", parameter["type"]) for parameter in function["parameters"]]
-            if "returns" in function:
-                values.append(("returns", function["returns"]["type"]))
-            for verb, text in values:
-                kind = self.unsupported(context, service["name"], ContractType.parse(text))
-                if kind is not None:
-                    return f'The service "{qualified}" has the function "{function["name"]}", which {verb} {LuaProviderWriter.WORDS[kind]}, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin.'
-        return None
-
-    def unsupported(self, context: str, owner: str | None, parsed: ContractType | None) -> str | None:
-        """The kind of a value that Lua does not carry inside a type, or nothing for a type that Lua carries whole."""
-        if parsed is None:
-            return "name"
-        if parsed.kind in LuaProviderWriter.STACK or parsed.kind == "variant":
-            return None
-        if parsed.kind == "struct":
-            entry = self.entry(context, owner, parsed)
-            for field in entry.data["fields"]:
-                kind = self.unsupported(entry.context, entry.owner, ContractType.parse(field["type"]))
-                if kind is not None:
-                    return kind
-            return None
-        return parsed.kind
-
-    def entry(self, context: str, owner: str | None, parsed: ContractType) -> ContractEntry:
-        found = self.description.resolve(context, owner, parsed.argument or "")
-        if found is None:
-            raise InvalidManifestError(f'The type "{parsed.text()}" of the description of the context "{context}" names no entry of the description. Describe it, or name one that exists.')
-        return found
-
-    def cpp_type(self, context: str, owner: str | None, parsed: ContractType) -> str:
-        """The C++ type of a value seen from the namespace of the Lua layer, where every name of the engine is written in full."""
-        if parsed.kind in ContractType.CPP_SCALARS:
-            scalar = ContractType.CPP_SCALARS[parsed.kind]
-            return f"haylen::{scalar}" if scalar.startswith(("core::", "math::")) else scalar
-        if parsed.kind in ("handle",):
-            return "HaylenHandle"
-        return self.entry(context, owner, parsed).cpp_type("lua.scripted")
-
-    def structs(self, context: str, service: dict[str, Any], direction: str | None = None) -> list[ContractEntry]:
-        """The structs that the functions of the service pass, the parameters with `parameters`, the results with `results` or both, with the structs of their fields, each once and after the structs it holds."""
-        found: list[ContractEntry] = []
-        for parsed in self.values(context, service, direction):
-            self.collect(context, service["name"], parsed, found)
-        return found
-
-    def collect(self, context: str, owner: str | None, parsed: ContractType | None, found: list[ContractEntry]) -> None:
-        if parsed is None or parsed.kind != "struct":
-            return
-        entry = self.entry(context, owner, parsed)
-        if entry in found:
-            return
-        for field in entry.data["fields"]:
-            self.collect(entry.context, entry.owner, ContractType.parse(field["type"]), found)
-        found.append(entry)
-
-    @staticmethod
-    def values(context: str, service: dict[str, Any], direction: str | None = None) -> list[ContractType | None]:
-        """The types of the parameters, the results or both of the functions of the service."""
-        found = []
-        for function in service.get("functions", []):
-            if direction != "results":
-                found += [ContractType.parse(parameter["type"]) for parameter in function["parameters"]]
-            if direction != "parameters" and "returns" in function:
-                found.append(ContractType.parse(function["returns"]["type"]))
-        return found
-
-    def provider(self, context: str, service: dict[str, Any]) -> str:
-        name = service["name"]
+    def provider(self, context: str, category: str, holder: dict[str, Any], implementable: set[str]) -> str:
+        name = holder["name"]
+        values = LuaValues(self.description, implementable)
+        values.uses |= {"<string_view>", '"haylen/lua/ScriptedProvider.hpp"', f'"haylen/{context}/{ContractNames.provider(name)}.hpp"'}
         provider = f"haylen::{context}::{ContractNames.provider(name)}"
-        structs = self.structs(context, service)
-        functions = service.get("functions", [])
-        uses = {
-            "<string_view>",
-            '"haylen/lua/ScriptedProvider.hpp"',
-            '"haylen/lua/Stack.hpp"',
-            f'"haylen/{context}/{ContractNames.provider(name)}.hpp"',
-        }
-        texts = any(self.texts_in(entry) for entry in self.structs(context, service, "results"))
-        returned = [ContractType.parse(function["returns"]["type"]) for function in functions if "returns" in function]
-        if texts:
-            uses.add("<deque>")
-        if texts or any(parsed is not None and parsed.kind == "string" for parsed in returned):
-            uses.add("<string>")
+        functions = holder.get("functions", [])
+        kept_results = any(self.keeps_result(context, name, function, values) for function in functions)
+        returns_objects = any(self.keeps_objects(context, name, function, values) for function in functions)
+        body = []
+        members = []
+        for function in functions:
+            lines, member = self.function(context, name, function, values)
+            body += ["", *lines]
+            if member is not None:
+                members.append(member)
         if any(not function.get("errors") for function in functions):
-            uses.add("<exception>")
-        kinds = self.kinds(context, service)
-        if "variant" in kinds:
-            uses |= {'"haylen/core/Variant.hpp"', '"haylen/lua/VariantConverter.hpp"'}
-        if {"vec2", "vec3", "vec4", "quat", "mat3", "mat4", "rect", "color"} & kinds:
-            uses.add('"haylen/lua/TypeConverter.hpp"')
+            values.uses.add("<exception>")
         lines = [
             "#pragma once",
             "",
-            *(["#include <lua.hpp>", ""] if structs else []),
-            *self.includes(uses),
+            *self.includes(values.uses),
             "",
-            f"namespace haylen::lua::{context} {{",
+            f"namespace {LuaValues.namespace(context)} {{",
             "",
-            f"// The provider of `{ContractNames.qualified(context, None, name)}` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. {service['documentation']}",
+            f"// The provider of the {category} `{ContractNames.qualified(context, None, name)}` that a Lua table gives, calling the method of the table with the name of each function. {holder['documentation']}",
             f"class Scripted{name} final : public {provider}, public haylen::lua::ScriptedProvider {{",
             "  public:",
-            f"    Scripted{name}() noexcept : ScriptedProvider(kService) {{}}",
+            f"    Scripted{name}() noexcept : ScriptedProvider(kName) {{}}",
             "",
-            f'    static constexpr std::string_view kService = "{ContractNames.qualified(context, None, name)}";',
+            f'    static constexpr std::string_view kName = "{ContractNames.qualified(context, None, name)}";',
             "",
             "    [[nodiscard]] HaylenObject getProvidedObject() noexcept override {",
             "        return getObject();",
             "    }",
+            *body,
         ]
-        kept = []
-        for function in functions:
-            lines.append("")
-            body, member = self.function(context, name, function)
-            lines += body
-            if member is not None:
-                kept.append(member)
-        private = [f"    {member}" for member in kept]
-        if texts:
-            private.append("    std::deque<std::string> texts;")
-        helpers = []
-        for entry in self.structs(context, service, "parameters"):
-            helpers += ["", *self.push_struct(entry)]
-        for entry in self.structs(context, service, "results"):
-            helpers += ["", *self.read_struct(entry)]
-        if private or helpers:
+        private = values.helper_lines("    ")
+        if kept_results:
+            members.append("haylen::lua::ContractValues::Storage results;")
+        if returns_objects:
+            members.append("haylen::lua::ContractValues::Storage objects;")
+        if private or members:
             lines += ["", "  private:"]
-            lines += helpers[1:] if helpers else []
-            if private:
-                if helpers:
+            lines += private[1:] if private else []
+            if members:
+                if private:
                     lines.append("")
-                lines += private
-        lines += ["};", "", f"}} // namespace haylen::lua::{context}"]
+                lines += [f"    {member}" for member in members]
+        lines += ["};", "", f"}} // namespace {LuaValues.namespace(context)}"]
         return "\n".join(lines) + "\n"
 
-    def kinds(self, context: str, service: dict[str, Any]) -> set[str]:
-        """Every kind of value that the functions of the service pass, with the kinds of the fields of their structs."""
-        found = {parsed.kind for parsed in LuaProviderWriter.values(context, service) if parsed is not None}
-        for entry in self.structs(context, service):
-            found |= {parsed.kind for parsed in (ContractType.parse(field["type"]) for field in entry.data["fields"]) if parsed is not None}
-        return found
-
-    def texts_in(self, entry: ContractEntry) -> bool:
-        return any(ContractType.parse(field["type"]).kind == "string" for field in entry.data["fields"])
-
     @staticmethod
-    def helper(entry: ContractEntry) -> str:
-        """The name that the helpers of a struct take, after the service or interface that holds it and its own name."""
-        return (entry.owner or "") + entry.name
+    def returned(function: dict[str, Any]) -> ContractType | None:
+        return LuaValues.parse(function["returns"]["type"]) if "returns" in function else None
 
-    def function(self, context: str, owner: str, function: dict[str, Any]) -> tuple[list[str], str | None]:
-        """The override of a function of the service, and the member that keeps its result when the result lives until the next call."""
+    def keeps_result(self, context: str, owner: str, function: dict[str, Any], values: LuaValues) -> bool:
+        """Whether the result of the function keeps what it read in the storage of the results until the next call, which an object keeps for as long as the provider lives instead."""
+        returned = self.returned(function)
+        return returned is not None and returned.kind != "object" and values.kept(context, owner, returned)
+
+    def keeps_objects(self, context: str, owner: str, function: dict[str, Any], values: LuaValues) -> bool:
+        """Whether the function returns an object that a table may give, whose provider lives as long as the provider that returned it."""
+        returned = self.returned(function)
+        return returned is not None and returned.kind == "object" and values.kept(context, owner, returned)
+
+    def function(self, context: str, owner: str, function: dict[str, Any], values: LuaValues) -> tuple[list[str], str | None]:
+        """The override of a function, and the member that keeps a variant result until the next call."""
         fails = bool(function.get("errors"))
-        returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
+        returned = self.returned(function)
         name = function["name"]
         parameters = []
+        lends = False
         for parameter in function["parameters"]:
-            parsed = ContractType.parse(parameter["type"])
-            assert parsed is not None
-            cpp = self.cpp_type(context, owner, parsed)
+            parsed = LuaValues.parse(parameter["type"])
+            cpp = values.cpp_type(context, owner, parsed)
+            lends = lends or parsed.kind in ("object", "sink")
             by_reference = parsed.kind in ("struct", "mat3", "mat4", "variant")
             parameters.append(f"const {cpp}& {parameter['name']}" if by_reference else f"{cpp} {parameter['name']}")
         member = None
         result_type = "void"
         if returned is not None:
-            result_type = self.cpp_type(context, owner, returned)
-            if returned.kind == "string":
-                member = f"std::string {name}Result;"
-            elif returned.kind == "variant":
+            result_type = values.cpp_type(context, owner, returned)
+            if returned.kind == "variant":
                 member = f"haylen::core::Variant {name}Result;"
                 result_type = f"const {result_type}&"
         nodiscard = "[[nodiscard]] " if returned is not None else ""
         qualifier = "" if fails else " noexcept"
         head = f"    {nodiscard}{result_type} {name}({', '.join(parameters)}){qualifier} override {{"
 
-        statements = []
-        for parameter in function["parameters"]:
-            parsed = ContractType.parse(parameter["type"])
-            assert parsed is not None
-            statements.append(self.push(context, owner, parsed, parameter["name"]))
-        results = 0 if returned is None else 1
-        statements.append(f"callMethod(L, {len(function['parameters'])}, {results});")
+        statements = [values.push(context, owner, LuaValues.parse(parameter["type"]), parameter["name"], "lent" if lends else None) for parameter in function["parameters"]]
+        statements.append(f"callMethod(L, {len(function['parameters'])}, {0 if returned is None else 1});")
         local = None
         if returned is not None:
+            storage = "objects" if returned.kind == "object" else "results"
+            value = values.read(context, owner, returned, "-1", storage)
             if member is not None:
-                statements.append(f"{name}Result = {self.read(context, owner, returned, '-1', kept=False)};")
+                statements.append(f"{name}Result = {value};")
             else:
                 local = "result"
-                statements.append(f"result = {self.read(context, owner, returned, '-1', kept=True)};")
+                statements.append(f"result = {value};")
 
         run = ["// clang-format off", f'runMethod("{name}", [&](lua_State* L) {{', *[f"    {statement}" for statement in statements], "});", "// clang-format on"]
         lines = [head]
         indent = "        "
-        if returned is not None and returned.kind == "struct" and self.reads_texts(self.entry(context, owner, returned)):
-            lines.append(f"{indent}texts.clear();")
+        if self.keeps_result(context, owner, function, values):
+            lines.append(f"{indent}results.clear();")
+        if lends:
+            lines.append(f"{indent}haylen::lua::ContractValues::Lent lent;")
         if local is not None:
             lines.append(f"{indent}{result_type} {local}{{}};")
         if fails:
@@ -266,70 +178,9 @@ class LuaProviderWriter:
         lines.append("    }")
         return lines, member
 
-    def push(self, context: str, owner: str | None, parsed: ContractType, expression: str) -> str:
-        if parsed.kind == "variant":
-            return f"haylen::lua::VariantConverter::push(L, {expression});"
-        if parsed.kind == "struct":
-            return f"push{LuaProviderWriter.helper(self.entry(context, owner, parsed))}(L, {expression});"
-        return f"haylen::lua::Stack::push(L, {expression});"
-
-    def read(self, context: str, owner: str | None, parsed: ContractType, index: str, kept: bool) -> str:
-        """The expression that reads a value at `index` of the stack, whose text a struct keeps in `texts` until the next call."""
-        if parsed.kind == "variant":
-            return f"haylen::lua::VariantConverter::read(L, {index})"
-        if parsed.kind == "struct":
-            return f"read{LuaProviderWriter.helper(self.entry(context, owner, parsed))}(L, {index})"
-        if parsed.kind == "string":
-            if kept:
-                return f"texts.emplace_back(haylen::lua::Stack::read<std::string>(L, {index}))"
-            return f"haylen::lua::Stack::read<std::string>(L, {index})"
-        return f"haylen::lua::Stack::read<{self.cpp_type(context, owner, parsed)}>(L, {index})"
-
-    def push_struct(self, entry: ContractEntry) -> list[str]:
-        cpp = entry.cpp_type("lua.scripted")
-        fields = entry.data["fields"]
-        lines = [f"    static void push{LuaProviderWriter.helper(entry)}(lua_State* L, const {cpp}& value) {{", f"        lua_createtable(L, 0, {len(fields)});"]
-        for field in fields:
-            parsed = ContractType.parse(field["type"])
-            assert parsed is not None
-            lines += [f"        {self.push(entry.context, entry.owner, parsed, 'value.' + field['name'])}", f'        lua_setfield(L, -2, "{field["name"]}");']
-        lines.append("    }")
-        return lines
-
-    def read_struct(self, entry: ContractEntry) -> list[str]:
-        """Reads a table into a struct, where a missing field keeps its empty value."""
-        cpp = entry.cpp_type("lua.scripted")
-        static = "" if self.reads_texts(entry) else "static "
-        lines = [f"    [[nodiscard]] {static}{cpp} read{LuaProviderWriter.helper(entry)}(lua_State* L, int index) {{", f"        {cpp} result;"]
-        for field in entry.data["fields"]:
-            parsed = ContractType.parse(field["type"])
-            assert parsed is not None
-            lines += [
-                f'        lua_getfield(L, index, "{field["name"]}");',
-                "        if (!lua_isnil(L, -1)) {",
-                f"            result.{field['name']} = {self.read(entry.context, entry.owner, parsed, '-1', kept=True)};",
-                "        }",
-                "        lua_pop(L, 1);",
-            ]
-        lines += ["        return result;", "    }"]
-        return lines
-
-    def reads_texts(self, entry: ContractEntry) -> bool:
-        return self.texts_in(entry) or self.holds_texts(entry)
-
-    def holds_texts(self, entry: ContractEntry) -> bool:
-        """Whether a struct holds a struct with text at any depth, whose reading keeps it."""
-        for field in entry.data["fields"]:
-            parsed = ContractType.parse(field["type"])
-            if parsed is not None and parsed.kind == "struct":
-                inner = self.entry(entry.context, entry.owner, parsed)
-                if self.texts_in(inner) or self.holds_texts(inner):
-                    return True
-        return False
-
     def index(self, provided: list[tuple[str, str, str]], refused: list[tuple[str, str]]) -> str:
         uses = {"<array>", "<memory>", "<string_view>", "<utility>", '"haylen/lua/ScriptedProvider.hpp"'}
-        uses |= {f'"{LuaProviderWriter.FOLDER}/{context}/Scripted{name}.hpp"' for _, context, name in provided}
+        uses |= {f'"{LuaValues.folder(context)}/Scripted{name}.hpp"' for _, context, name in provided}
         lines = [
             "#pragma once",
             "",
@@ -344,7 +195,7 @@ class LuaProviderWriter:
             "    [[nodiscard]] static std::unique_ptr<ScriptedProvider> create(std::string_view service) {",
         ]
         for qualified, context, name in provided:
-            lines += [f'        if (service == "{qualified}") {{', f"            return std::make_unique<haylen::lua::{context}::Scripted{name}>();", "        }"]
+            lines += [f'        if (service == "{qualified}") {{', f"            return std::make_unique<{LuaValues.namespace(context)}::Scripted{name}>();", "        }"]
         lines += ["        return nullptr;", "    }", ""]
         lines += [
             "    // The sentence that says why Lua cannot provide a service of the contract, or an empty text for a service that Lua provides or that the contract does not describe.",

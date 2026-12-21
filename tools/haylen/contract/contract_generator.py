@@ -9,6 +9,7 @@ from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_names import ContractNames
 from haylen.contract.contract_rules import ContractRules
 from haylen.contract.cpp_layer_writer import CppLayerWriter
+from haylen.contract.lua_client_writer import LuaClientWriter
 from haylen.contract.lua_provider_writer import LuaProviderWriter
 from haylen.contract.reference_writer import ReferenceWriter
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
@@ -141,7 +142,8 @@ class ContractGenerator:
             for relative, text in cpp_layer.files(document).items():
                 sources[include / relative] = (source, text)
         if self.paths.scripted is not None:
-            for relative, text in LuaProviderWriter(description).files().items():
+            scripted = LuaProviderWriter(description).files() | LuaClientWriter(description).files()
+            for relative, text in scripted.items():
                 sources[self.paths.scripted / relative] = (self.shown(self.paths.description), text)
         outputs = {path: self.stamped(source, self.formatted(process, path, text)) for path, (source, text) in sources.items()}
         if self.paths.reference is not None:

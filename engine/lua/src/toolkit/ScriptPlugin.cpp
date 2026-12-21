@@ -263,4 +263,8 @@ haylen::core::PluginsClient ScriptPlugin::getPlugins() const noexcept {
     return haylen::core::PluginsClient(pluginsObject);
 }
 
+haylen::core::LifetimesClient ScriptPlugin::getLifetimes() const noexcept {
+    return haylen::core::LifetimesClient(lifetimesObject);
+}
+
 } // namespace haylen::lua

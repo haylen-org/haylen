@@ -1,0 +1,314 @@
+from typing import ClassVar
+
+from haylen.contract.c_header_writer import CHeaderWriter
+from haylen.contract.contract_description import ContractDescription
+from haylen.contract.contract_entry import ContractEntry
+from haylen.contract.contract_names import ContractNames
+from haylen.contract.contract_type import ContractType
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+
+
+class LuaValues:
+    """Writes the C++ that moves each value kind of the contract between the Lua stack and the C++ layer for one generated class of the Lua layer, and gathers the helpers of its structs, lists, objects, callbacks and sinks and the headers they use, so the class lists them once."""
+
+    # The kinds that `lua::Stack` moves as one Lua value.
+    STACK: ClassVar[frozenset[str]] = frozenset({"bool", "i32", "u32", "i64", "u64", "f32", "f64", "vec2", "vec3", "vec4", "quat", "mat3", "mat4", "rect", "color", "transform2d", "handle", "enum"})
+    # The kinds that `lua::ContractValues` moves by functions of their own names.
+    OWN: ClassVar[dict[str, str]] = {"name": "Name", "bytes": "Bytes", "view": "View", "instance": "Instance", "owner": "Owner"}
+    MATH: ClassVar[frozenset[str]] = frozenset({"vec2", "vec3", "vec4", "quat", "mat3", "mat4", "rect", "color", "transform2d"})
+    # The kinds whose reading keeps something in the storage of the call.
+    KEPT: ClassVar[frozenset[str]] = frozenset({"string", "bytes", "view", "sink", "list"})
+
+    FOLDER = "haylen/lua"
+
+    @staticmethod
+    def namespace(context: str) -> str:
+        """The namespace of the generated classes of a context, which the context `lua` of the Lua layer shares with the layer itself."""
+        return "haylen::lua" if context == "lua" else f"haylen::lua::{context}"
+
+    @staticmethod
+    def folder(context: str) -> str:
+        """The folder of the generated classes of a context, relative to the public headers of the Lua layer."""
+        return LuaValues.FOLDER if context == "lua" else f"{LuaValues.FOLDER}/{context}"
+
+    def __init__(self, description: ContractDescription, implementable: set[str]) -> None:
+        self.description = description
+        self.implementable = implementable
+        self.helpers: dict[str, list[str]] = {}
+        self.uses: set[str] = {"<lua.hpp>", '"haylen/lua/ContractValues.hpp"', '"haylen/lua/Stack.hpp"'}
+
+    def entry(self, context: str, owner: str | None, parsed: ContractType) -> ContractEntry:
+        found = self.description.resolve(context, owner, parsed.argument or "")
+        if found is None:
+            raise InvalidManifestError(f'The type "{parsed.text()}" of the description of the context "{context}" names no entry of the description. Describe it, or name one that exists.')
+        return found
+
+    def cpp_type(self, context: str, owner: str | None, parsed: ContractType) -> str:
+        """The C++ type of a value seen from the namespace of the Lua layer, where every name of the engine is written in full."""
+        if parsed.kind in ContractType.CPP_SCALARS:
+            scalar = ContractType.CPP_SCALARS[parsed.kind]
+            return f"haylen::{scalar}" if scalar.startswith(("core::", "math::")) else scalar
+        if parsed.kind == "list" and parsed.item is not None:
+            return f"std::span<{ContractType.constant(self.c_type(context, owner, parsed.item))}>"
+        simple = {"handle": "HaylenHandle", "callback": "HaylenCallback", "sink": "HaylenSink"}
+        if parsed.kind in simple:
+            return simple[parsed.kind]
+        entry = self.entry(context, owner, parsed)
+        self.uses.add(f'"{entry.cpp_header()}"')
+        return entry.cpp_type("lua.scripted")
+
+    def c_type(self, context: str, owner: str | None, parsed: ContractType) -> str:
+        return CHeaderWriter(self.description).c_type(context, owner, parsed)
+
+    def kept(self, context: str, owner: str | None, parsed: ContractType) -> bool:
+        """Whether reading the value keeps something in the storage of the call."""
+        if parsed.kind in LuaValues.KEPT:
+            return True
+        if parsed.kind == "object":
+            return self.entry(context, owner, parsed).qualified() in self.implementable
+        if parsed.kind == "struct":
+            entry = self.entry(context, owner, parsed)
+            return any(self.kept(entry.context, entry.owner, LuaValues.parse(field["type"])) for field in entry.data["fields"])
+        return False
+
+    @staticmethod
+    def parse(text: str) -> ContractType:
+        parsed = ContractType.parse(text)
+        if parsed is None:
+            raise InvalidManifestError(f'The type "{text}" of the description names no value kind.')
+        return parsed
+
+    def helper(self, context: str, owner: str | None, parsed: ContractType) -> str:
+        """The name that the helpers of a value take, after its kind, or after the holder and the name of the entry that it names."""
+        if parsed.kind == "list" and parsed.item is not None:
+            return self.helper(context, owner, parsed.item) + "List"
+        if parsed.argument is None or parsed.kind == "handle":
+            return ContractNames.pascal(parsed.kind)
+        entry = self.entry(context, owner, parsed)
+        return ContractNames.pascal(entry.context) + (entry.owner or "") + entry.name
+
+    def push(self, context: str, owner: str | None, parsed: ContractType, expression: str, lent: str | None) -> str:
+        """The statement that pushes a value of the C++ layer, where `lent` names the `Lent` of a call that lends its objects and sinks, or nothing for a value that the script keeps."""
+        if parsed.kind in LuaValues.STACK:
+            if parsed.kind in LuaValues.MATH:
+                self.uses.add('"haylen/lua/TypeConverter.hpp"')
+            return f"haylen::lua::Stack::push(L, {expression});"
+        if parsed.kind == "string":
+            return f"haylen::lua::Stack::push(L, {expression});"
+        if parsed.kind == "variant":
+            self.uses |= {'"haylen/core/Variant.hpp"', '"haylen/lua/VariantConverter.hpp"'}
+            return f"haylen::lua::VariantConverter::push(L, {expression});"
+        if parsed.kind in LuaValues.OWN:
+            return f"haylen::lua::ContractValues::push{LuaValues.OWN[parsed.kind]}(L, {expression});"
+        if parsed.kind == "object":
+            entry = self.entry(context, owner, parsed)
+            return f'haylen::lua::ContractValues::pushObject(L, {expression}.getObject(), "{entry.qualified()}"{", &" + lent if lent else ""});'
+        if parsed.kind == "callback":
+            name = self.struct_helpers(context, owner, parsed, callback=True)
+            return f"haylen::lua::ContractValues::pushCallback(L, {expression}, &call{name});"
+        if parsed.kind == "sink":
+            if lent is None:
+                raise InvalidManifestError(f'The sink "{parsed.text()}" of the context "{context}" reaches Lua outside a call that lends it. Pass a sink only as a parameter of a function.')
+            name = self.struct_helpers(context, owner, parsed, sink=True)
+            return f"haylen::lua::ContractValues::pushSink(L, {expression}, &write{name}, {lent});"
+        if parsed.kind == "struct":
+            return f"push{self.struct_helpers(context, owner, parsed, push=True)}(L, {expression});"
+        if parsed.kind == "list":
+            return f"push{self.list_helpers(context, owner, parsed, push=True)}(L, {expression});"
+        raise InvalidManifestError(f'The value kind "{parsed.kind}" of the context "{context}" has no form in Lua.')
+
+    def read(self, context: str, owner: str | None, parsed: ContractType, index: str, storage: str) -> str:
+        """The expression that reads a value at `index` of the stack, whose texts, bytes, items and providers `storage` keeps."""
+        if parsed.kind in LuaValues.STACK:
+            if parsed.kind in LuaValues.MATH:
+                self.uses.add('"haylen/lua/TypeConverter.hpp"')
+            return f"haylen::lua::Stack::read<{self.cpp_type(context, owner, parsed)}>(L, {index})"
+        if parsed.kind == "string":
+            return f"{storage}.keepText(haylen::lua::Stack::read<std::string_view>(L, {index}))"
+        if parsed.kind == "variant":
+            self.uses |= {'"haylen/core/Variant.hpp"', '"haylen/lua/VariantConverter.hpp"'}
+            return f"haylen::lua::VariantConverter::read(L, {index})"
+        if parsed.kind in ("bytes", "view"):
+            return f"haylen::lua::ContractValues::read{LuaValues.OWN[parsed.kind]}(L, {index}, {storage})"
+        if parsed.kind in LuaValues.OWN:
+            return f"haylen::lua::ContractValues::read{LuaValues.OWN[parsed.kind]}(L, {index})"
+        if parsed.kind == "object":
+            name = self.object_helper(context, owner, parsed)
+            kept = f", {storage}" if self.entry(context, owner, parsed).qualified() in self.implementable else ""
+            return f"read{name}(L, {index}{kept})"
+        if parsed.kind == "callback":
+            name = self.struct_helpers(context, owner, parsed, from_c=True)
+            return f"haylen::lua::ContractValues::readCallback(L, {index}, &pushC{name})"
+        if parsed.kind == "sink":
+            name = self.struct_helpers(context, owner, parsed, from_c=True)
+            return f"haylen::lua::ContractValues::readSink(L, {index}, &pushC{name}, {storage})"
+        if parsed.kind == "struct":
+            name = self.struct_helpers(context, owner, parsed, read=True)
+            kept = f", {storage}" if self.kept(context, owner, parsed) else ""
+            return f"read{name}(L, {index}{kept})"
+        if parsed.kind == "list":
+            return f"read{self.list_helpers(context, owner, parsed, read=True)}(L, {index}, {storage})"
+        raise InvalidManifestError(f'The value kind "{parsed.kind}" of the context "{context}" has no form in Lua.')
+
+    def from_c(self, context: str, owner: str | None, parsed: ContractType, expression: str) -> str:
+        """The C++ form of a value in its C form, such as an item of a list."""
+        if parsed.kind in ContractType.CONVERTED:
+            self.uses.add('"haylen/core/ContractValues.hpp"')
+            return f"haylen::core::ContractValues::fromC({expression})"
+        if parsed.kind == "enum":
+            return f"static_cast<{self.cpp_type(context, owner, parsed)}>({expression})"
+        if parsed.kind == "struct":
+            return f"{self.cpp_type(context, owner, parsed)}::fromC({expression})"
+        if parsed.kind == "object":
+            return f"{self.cpp_type(context, owner, parsed)}({expression})"
+        return expression
+
+    def to_c(self, context: str, owner: str | None, parsed: ContractType, expression: str) -> str:
+        if parsed.kind in ContractType.CONVERTED:
+            self.uses.add('"haylen/core/ContractValues.hpp"')
+            return f"haylen::core::ContractValues::toC({expression})"
+        if parsed.kind == "enum":
+            return f"static_cast<std::uint32_t>({expression})"
+        if parsed.kind == "struct":
+            return f"{self.cpp_type(context, owner, parsed)}::toC({expression})"
+        if parsed.kind == "object":
+            return f"{expression}.getObject()"
+        return expression
+
+    def struct_helpers(self, context: str, owner: str | None, parsed: ContractType, push: bool = False, read: bool = False, callback: bool = False, sink: bool = False, from_c: bool = False) -> str:
+        """Writes the helpers of a struct that a class uses: the one that pushes it, the one that reads it, the writer of a callback or a sink that takes it, or the pusher of its C form that a callback or a sink of a script receives, and returns the name they share."""
+        parsed = ContractType("struct", argument=parsed.argument)
+        entry = self.entry(context, owner, parsed)
+        name = self.helper(context, owner, parsed)
+        cpp = self.cpp_type(context, owner, parsed)
+        c_name = entry.c_type()
+        kept = self.kept(context, owner, parsed)
+        if (push or from_c) and f"push{name}" not in self.helpers:
+            self.helpers[f"push{name}"] = []
+            self.helpers[f"push{name}"] = self.struct_push(entry, name, cpp)
+        if (read or callback or sink) and f"read{name}" not in self.helpers:
+            self.helpers[f"read{name}"] = []
+            self.helpers[f"read{name}"] = self.struct_read(entry, name, cpp, kept)
+        if callback and f"call{name}" not in self.helpers:
+            self.helpers[f"call{name}"] = self.writer(name, cpp, c_name, "call", "const haylen::core::ContractCallback& callback", "callback.invoke(converted.header);", kept)
+        if sink and f"write{name}" not in self.helpers:
+            self.helpers[f"write{name}"] = self.writer(name, cpp, c_name, "write", "const HaylenSink& sink", "sink.write(sink.user, &converted);", kept)
+        if from_c and f"pushC{name}" not in self.helpers:
+            self.helpers[f"pushC{name}"] = [f"static void pushC{name}(lua_State* L, const void* value) {{", f"    push{name}(L, {cpp}::fromC(*static_cast<const {c_name}*>(value)));", "}"]
+        return name
+
+    def struct_push(self, entry: ContractEntry, name: str, cpp: str) -> list[str]:
+        fields = entry.data["fields"]
+        lines = [f"static void push{name}(lua_State* L, const {cpp}& value) {{", f"    lua_createtable(L, 0, {len(fields)});"]
+        for field in fields:
+            field_type = LuaValues.parse(field["type"])
+            lines += [f"    {self.push(entry.context, entry.owner, field_type, 'value.' + field['name'], None)}", f'    lua_setfield(L, -2, "{field["name"]}");']
+        return [*lines, "}"]
+
+    def struct_read(self, entry: ContractEntry, name: str, cpp: str, kept: bool) -> list[str]:
+        """Reads a table into a struct, where a missing field keeps its empty value and the storage keeps what its fields borrow, such as the sink of a function, for the call."""
+        storage = ", haylen::lua::ContractValues::Storage& storage" if kept else ""
+        lines = [
+            f"[[nodiscard]] static {cpp} read{name}(lua_State* L, int index{storage}) {{",
+            "    luaL_checktype(L, index, LUA_TTABLE);",
+            "    const int table = lua_absindex(L, index);",
+            f"    {cpp} result;",
+        ]
+        for field in entry.data["fields"]:
+            field_type = LuaValues.parse(field["type"])
+            value = self.read(entry.context, entry.owner, field_type, "-1", "storage")
+            lines += [f'    lua_getfield(L, table, "{field["name"]}");', "    if (!lua_isnil(L, -1)) {", f"        result.{field['name']} = {value};", "    }", "    lua_pop(L, 1);"]
+        return [*lines, "    return result;", "}"]
+
+    @staticmethod
+    def writer(name: str, cpp: str, c_name: str, verb: str, target: str, hand: str, kept: bool) -> list[str]:
+        """The function that reads the table of a struct and hands its C form to a callback or a sink, which keeps what it read until it handed it over."""
+        lines = [f"static void {verb}{name}(lua_State* L, int index, {target}) {{"]
+        if kept:
+            lines += ["    haylen::lua::ContractValues::Storage storage;", f"    const {cpp} value = read{name}(L, index, storage);"]
+        else:
+            lines.append(f"    const {cpp} value = read{name}(L, index);")
+        return [*lines, f"    const {c_name} converted = {cpp}::toC(value);", f"    {hand}", "}"]
+
+    def list_helpers(self, context: str, owner: str | None, parsed: ContractType, push: bool = False, read: bool = False) -> str:
+        """Writes the helpers that push a list as a table and read a table as a list, whose items the storage keeps in their C form, with the C++ values whose C forms borrow from them."""
+        item = parsed.item
+        assert item is not None
+        self.uses |= {"<span>", "<cstddef>"}
+        name = self.helper(context, owner, parsed)
+        c_item = self.c_type(context, owner, item)
+        constant = ContractType.constant(c_item)
+        if push and f"push{name}" not in self.helpers:
+            self.helpers[f"push{name}"] = []
+            value = self.from_c(context, owner, item, "items[position]")
+            self.helpers[f"push{name}"] = [
+                f"static void push{name}(lua_State* L, std::span<{constant}> items) {{",
+                "    lua_createtable(L, static_cast<int>(items.size()), 0);",
+                "    for (std::size_t position = 0; position < items.size(); ++position) {",
+                f"        {self.push(context, owner, item, value, None)}",
+                "        lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));",
+                "    }",
+                "}",
+            ]
+        if read and f"read{name}" not in self.helpers:
+            self.helpers[f"read{name}"] = []
+            borrowed = item.kind in ("struct", "variant")
+            lines = [
+                f"[[nodiscard]] static std::span<{constant}> read{name}(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {{",
+                "    luaL_checktype(L, index, LUA_TTABLE);",
+                "    const int table = lua_absindex(L, index);",
+                "    const auto count = static_cast<std::size_t>(luaL_len(L, table));",
+                f"    const std::span<{c_item}> items = storage.makeItems<{c_item}>(count);",
+            ]
+            if borrowed:
+                cpp_item = self.cpp_type(context, owner, item)
+                lines.append(f"    const std::span<{cpp_item}> values = storage.makeItems<{cpp_item}>(count);")
+            lines += ["    for (std::size_t position = 0; position < count; ++position) {", "        lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));"]
+            value = self.read(context, owner, item, "-1", "storage")
+            if borrowed:
+                lines += [f"        values[position] = {value};", f"        items[position] = {self.to_c(context, owner, item, 'values[position]')};"]
+            else:
+                lines.append(f"        items[position] = {self.to_c(context, owner, item, value)};")
+            lines += ["        lua_pop(L, 1);", "    }", "    return items;", "}"]
+            self.helpers[f"read{name}"] = lines
+        return name
+
+    def object_helper(self, context: str, owner: str | None, parsed: ContractType) -> str:
+        """Writes the helper that reads the client of an object of an interface, or a table that becomes a provider of the interface when Lua can implement it, which the storage keeps."""
+        entry = self.entry(context, owner, parsed)
+        name = self.helper(context, owner, parsed) + "Object"
+        if f"read{name}" in self.helpers:
+            return name
+        cpp = self.cpp_type(context, owner, parsed)
+        qualified = entry.qualified()
+        storage = ", haylen::lua::ContractValues::Storage& storage" if qualified in self.implementable else ""
+        lines = [
+            f"[[nodiscard]] static {cpp} read{name}(lua_State* L, int index{storage}) {{",
+            "    HaylenObject object{};",
+            f'    if (haylen::lua::ContractValues::testObject(L, index, "{qualified}", object)) {{',
+            f"        return {cpp}(object);",
+            "    }",
+        ]
+        if qualified in self.implementable:
+            self.uses |= {"<memory>", f'"{LuaValues.folder(entry.context)}/Scripted{entry.name}.hpp"', '"haylen/lua/Reference.hpp"'}
+            lines += [
+                "    if (lua_istable(L, index)) {",
+                f"        auto provider = std::make_unique<{LuaValues.namespace(entry.context)}::Scripted{entry.name}>();",
+                "        provider->bindTable(haylen::lua::Reference(L, index));",
+                "        const HaylenObject made = provider->getProvidedObject();",
+                "        storage.keepProvider(std::move(provider));",
+                f"        return {cpp}(made);",
+                "    }",
+                f'    haylen::lua::ContractValues::refuseObject(L, index, "{qualified}", true);',
+            ]
+        else:
+            lines.append(f'    haylen::lua::ContractValues::refuseObject(L, index, "{qualified}", false);')
+        self.helpers[f"read{name}"] = [*lines, f"    return {cpp}();", "}"]
+        return name
+
+    def helper_lines(self, indent: str) -> list[str]:
+        """Every helper that the class uses, in the order that their names sort, each after a blank line."""
+        lines: list[str] = []
+        for name in sorted(self.helpers):
+            lines += ["", *[f"{indent}{line}" if line else "" for line in self.helpers[name]]]
+        return lines

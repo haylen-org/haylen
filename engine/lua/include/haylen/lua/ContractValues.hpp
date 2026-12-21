@@ -1,0 +1,195 @@
+#pragma once
+
+#include <lua.hpp>
+
+#include <cstddef>
+#include <deque>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/lua/Reference.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
+
+namespace haylen::lua {
+
+// Moves the values of the plugin contract that are more than one plain Lua value between scripts and the C++ layer of the contract, for the providers and the clients that `haylen engine contract` generates for the Lua layer: names as texts, bytes as strings or data views, data views as the data views of Varn, objects of registered types as the objects of `lua::TypeObjects`, owners as the values that own things in scripts, callbacks and sinks as functions, and objects of interfaces as the userdata of their clients or as tables that implement them.
+class ContractValues final {
+  public:
+    // Reads a struct from the table at the index and hands it to a callback or a sink, which the generated code writes for every struct that a callback or a sink carries.
+    using CallbackWriter = void (*)(lua_State* L, int index, const haylen::core::ContractCallback& callback);
+    using SinkWriter = void (*)(lua_State* L, int index, const HaylenSink& sink);
+
+    // Pushes a struct that a callback or a sink receives in its C form as a table.
+    using StructPusher = void (*)(lua_State* L, const void* value);
+
+    // Keeps what the C++ layer reads from Lua values alive while it reads them: the texts and the bytes that Lua values gave, the items of lists, the data views, the sinks that functions became and the providers that tables became. A call keeps its storage until it returns, and a provider keeps the storage of its results until its next call.
+    class Storage final {
+      public:
+        Storage() = default;
+        ~Storage();
+
+        Storage(const Storage&) = delete;
+        Storage& operator=(const Storage&) = delete;
+
+        [[nodiscard]] std::string_view keepText(std::string_view text);
+        [[nodiscard]] std::span<const std::byte> keepBytes(std::span<const std::byte> bytes);
+        [[nodiscard]] varn_dataview* keepView(lua_State* L, int index);
+
+        // Returns the items of a list, each of its empty value, which live as long as the storage.
+        template <typename T> [[nodiscard]] std::span<T> makeItems(std::size_t count) {
+            auto items = std::make_shared<T[]>(count);
+            const std::span<T> made(items.get(), count);
+            lists.push_back(std::move(items));
+            return made;
+        }
+
+        // Keeps the provider that a table became, which the storage ends with itself unless `keepUntilEnd` hands it to an owner first.
+        void keepProvider(std::unique_ptr<ScriptedProvider> provider);
+
+        // Hands every provider that tables became to the owner, which ends them once it ends, so what a registration keeps lives as long as the registration.
+        void keepUntilEnd(lua_State* L, HaylenOwner owner);
+
+        // Lets go of everything it keeps, so a provider reuses its storage for its next call.
+        void clear() noexcept;
+
+      private:
+        // The Lua function of a sink that a script gave, which stays on the stack of the call that writes into it.
+        struct SinkEntry {
+            lua_State* state = nullptr;
+            int function = 0;
+            StructPusher push = nullptr;
+        };
+
+        friend class ContractValues;
+
+        std::deque<std::string> texts;
+        std::deque<std::vector<std::byte>> bytes;
+        std::vector<std::shared_ptr<void>> lists;
+        std::vector<Reference> views;
+        std::vector<std::unique_ptr<SinkEntry>> sinks;
+        std::vector<std::unique_ptr<ScriptedProvider>> providers;
+    };
+
+    // Marks the userdata that a call lends to a script, an object of an interface, a sink or an object of a registered type, and makes each one unusable once the call returns, so a script that keeps it gets an error instead of reaching what the caller let go of.
+    class Lent final {
+      public:
+        Lent() = default;
+        ~Lent();
+
+        Lent(const Lent&) = delete;
+        Lent& operator=(const Lent&) = delete;
+
+        // Lends the userdata on the top of the stack and leaves it there.
+        void add(lua_State* L);
+
+      private:
+        std::vector<Reference> lent;
+    };
+
+    static void pushName(lua_State* L, HaylenName name);
+    [[nodiscard]] static HaylenName readName(lua_State* L, int index);
+
+    // Pushes bytes as a Lua string, and reads a Lua string or a data view of Varn as bytes.
+    static void pushBytes(lua_State* L, std::span<const std::byte> bytes);
+    [[nodiscard]] static std::span<const std::byte> readBytes(lua_State* L, int index, Storage& storage);
+
+    // Pushes a data view of Varn that shares the memory of the view, and reads one, which the storage keeps while the C++ layer reads it.
+    static void pushView(lua_State* L, varn_dataview* view);
+    [[nodiscard]] static varn_dataview* readView(lua_State* L, int index, Storage& storage);
+
+    // Pushes the object of a registered type as an object of `lua::TypeObjects`, and reads one.
+    static void pushInstance(lua_State* L, HaylenInstance instance);
+    [[nodiscard]] static HaylenInstance readInstance(lua_State* L, int index);
+
+    // Pushes an owner of the contract as an integer, which scripts hand back to the functions that take an owner. An owner reads from such an integer, from a value that owns things in scripts, such as a scene or a table, whose end ends the owner, or from `nil`, which takes the default owner of scripts or no owner without one.
+    static void pushOwner(lua_State* L, HaylenOwner owner);
+    [[nodiscard]] static HaylenOwner readOwner(lua_State* L, int index);
+
+    // Pushes a callback that the C++ layer hands to a script as a function that takes the table of its struct, which releases the callback when the script calls `release` or lets go of it.
+    static void pushCallback(lua_State* L, HaylenCallback callback, CallbackWriter write);
+
+    // Makes a callback of a Lua function, which receives the table of its struct on the frame thread and lets go of the function once the receiver releases the callback.
+    [[nodiscard]] static HaylenCallback readCallback(lua_State* L, int index, StructPusher push);
+
+    // Pushes a sink as a function that takes the table of one item, which the call lends.
+    static void pushSink(lua_State* L, HaylenSink sink, SinkWriter write, Lent& lent);
+
+    // Makes a sink of a Lua function, which receives the table of each item while the call writes them.
+    [[nodiscard]] static HaylenSink readSink(lua_State* L, int index, StructPusher push, Storage& storage);
+
+    // Makes the metatable of the clients of a service or an interface, named after its qualified name, whose `__index` holds the methods of the client, which `lua::ContractClients::install` does for every one as the Lua state starts.
+    static void installObject(lua_State* L, const char* metatable, const luaL_Reg* methods);
+
+    // Pushes the userdata of the client of an object of a service or an interface by the name of its metatable, and lends it when `lent` is given.
+    static void pushObject(lua_State* L, HaylenObject object, const char* metatable, Lent* lent = nullptr);
+
+    // Returns the object of the userdata of a client at the index, or nothing for a value that is no client of the metatable. Raises an error for a client that a call lent and that the call no longer holds.
+    [[nodiscard]] static bool testObject(lua_State* L, int index, const char* metatable, HaylenObject& object);
+    [[nodiscard]] static HaylenObject checkObject(lua_State* L, int index, const char* metatable);
+
+    // Makes the client at the index unusable, such as the client of the service that a wrapper of a plugin forwards to once the plugin stopped.
+    static void endObject(lua_State* L, int index);
+
+    // Raises the error of a value that is neither the client of an interface nor a table that implements it, and so never returns.
+    static int refuseObject(lua_State* L, int index, std::string_view interfaceName, bool tables);
+
+  private:
+    static constexpr const char* kCallbackType = "haylen.ContractCallback";
+    static constexpr const char* kSinkType = "haylen.ContractSink";
+
+    struct ObjectData {
+        HaylenObject object{};
+        bool ended = false;
+    };
+
+    struct CallbackData {
+        haylen::core::ContractCallback callback;
+        CallbackWriter write = nullptr;
+    };
+
+    struct SinkData {
+        HaylenSink sink{};
+        SinkWriter write = nullptr;
+        bool ended = false;
+    };
+
+    // Ends the lifetime of the kernel that an owner of scripts stands for when that owner ends.
+    class OwnerEnding final : public haylen::core::Connection::Link {
+      public:
+        OwnerEnding(haylen::core::LifetimesClient client, HaylenOwner target) noexcept : lifetimes(client), owner(target) {}
+
+        void disconnect() override;
+        [[nodiscard]] bool isConnected() const noexcept override;
+        void setBlocked(bool value) override;
+        [[nodiscard]] bool isBlocked() const noexcept override;
+
+      private:
+        haylen::core::LifetimesClient lifetimes;
+        HaylenOwner owner;
+    };
+
+    // The Lua function of a callback that a script gave, which the receiver releases once.
+    struct FunctionCallback {
+        Reference function;
+        StructPusher push = nullptr;
+    };
+
+    static void invokeFunction(void* user, const HaylenStruct* arguments) noexcept;
+    static void releaseFunction(void* user) noexcept;
+    static void writeSink(void* user, const void* item) noexcept;
+    static void endLent(lua_State* L, int index);
+
+    static int callCallback(lua_State* L);
+    static int releaseCallback(lua_State* L);
+    static int collectCallback(lua_State* L);
+    static int callSink(lua_State* L);
+};
+
+} // namespace haylen::lua

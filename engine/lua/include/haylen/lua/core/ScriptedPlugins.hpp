@@ -1,25 +1,24 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `720f72b43e5b1468aec48881cd6bec415752324f9aa07d9f3a37050b8b98181d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3327250236c854d7b61078ad511612fdcc48c635dbbd877c64aab837321cd20a`.
 #pragma once
 
-#include <lua.hpp>
-
-#include <deque>
 #include <exception>
-#include <string>
+#include <lua.hpp>
 #include <string_view>
 
+#include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/PluginsProvider.hpp"
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 
 namespace haylen::lua::core {
 
-// The provider of `haylen.core.Plugins` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The plugins of the plugin set of the process and of the engine, in the order they start.
+// The provider of the service `haylen.core.Plugins` that a Lua table gives, calling the method of the table with the name of each function. The plugins of the plugin set of the process and of the engine, in the order they start.
 class ScriptedPlugins final : public haylen::core::PluginsProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedPlugins() noexcept : ScriptedProvider(kService) {}
+    ScriptedPlugins() noexcept : ScriptedProvider(kName) {}
 
-    static constexpr std::string_view kService = "haylen.core.Plugins";
+    static constexpr std::string_view kName = "haylen.core.Plugins";
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
@@ -41,42 +40,44 @@ class ScriptedPlugins final : public haylen::core::PluginsProvider, public hayle
     }
 
     [[nodiscard]] haylen::core::PluginsClient::Info describe(std::uint32_t index) override {
-        texts.clear();
+        results.clear();
         haylen::core::PluginsClient::Info result{};
         // clang-format off
         runMethod("describe", [&](lua_State* L) {
             haylen::lua::Stack::push(L, index);
             callMethod(L, 1, 1);
-            result = readPluginsInfo(L, -1);
+            result = readCorePluginsInfo(L, -1, results);
         });
         // clang-format on
         return result;
     }
 
   private:
-    [[nodiscard]] haylen::core::PluginsClient::Info readPluginsInfo(lua_State* L, int index) {
+    [[nodiscard]] static haylen::core::PluginsClient::Info readCorePluginsInfo(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
         haylen::core::PluginsClient::Info result;
-        lua_getfield(L, index, "id");
+        lua_getfield(L, table, "id");
         if (!lua_isnil(L, -1)) {
-            result.id = texts.emplace_back(haylen::lua::Stack::read<std::string>(L, -1));
+            result.id = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
         }
         lua_pop(L, 1);
-        lua_getfield(L, index, "name");
+        lua_getfield(L, table, "name");
         if (!lua_isnil(L, -1)) {
-            result.name = texts.emplace_back(haylen::lua::Stack::read<std::string>(L, -1));
+            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
         }
         lua_pop(L, 1);
-        lua_getfield(L, index, "version");
+        lua_getfield(L, table, "version");
         if (!lua_isnil(L, -1)) {
-            result.version = texts.emplace_back(haylen::lua::Stack::read<std::string>(L, -1));
+            result.version = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
         }
         lua_pop(L, 1);
-        lua_getfield(L, index, "scope");
+        lua_getfield(L, table, "scope");
         if (!lua_isnil(L, -1)) {
             result.scope = haylen::lua::Stack::read<haylen::core::PluginsClient::Scope>(L, -1);
         }
         lua_pop(L, 1);
-        lua_getfield(L, index, "started");
+        lua_getfield(L, table, "started");
         if (!lua_isnil(L, -1)) {
             result.started = haylen::lua::Stack::read<bool>(L, -1);
         }
@@ -84,7 +85,7 @@ class ScriptedPlugins final : public haylen::core::PluginsProvider, public hayle
         return result;
     }
 
-    std::deque<std::string> texts;
+    haylen::lua::ContractValues::Storage results;
 };
 
 } // namespace haylen::lua::core

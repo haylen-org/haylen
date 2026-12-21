@@ -11,7 +11,7 @@
 namespace haylen::lua {
 
 void ScriptedProvider::bindTable(Reference value) noexcept {
-    state = value.getState();
+    state = Runtime::getMainThread(value.getState());
     table = std::move(value);
 }
 
@@ -32,7 +32,7 @@ void ScriptedProvider::pushMethod(lua_State* L, const char* function) const {
     table.push(L);
     lua_getfield(L, -1, function);
     if (!lua_isfunction(L, -1)) {
-        throw std::runtime_error(std::format("The table of the service \"{}\" has no function \"{}\". Give the table of the service in the plugin file every function of the service.", name, function));
+        throw std::runtime_error(std::format("The table that gives \"{}\" has no function \"{}\". Give the table every function of \"{}\".", name, function, name));
     }
 
     lua_insert(L, -2);

@@ -133,7 +133,7 @@
     {
       "name": "Drawer",
       "documentation": "A part of a debug drawing, such as the shapes of the physics worlds, which draws while its drawing is on.",
-      "lua": {"reason": "A part of a debug drawing draws through `DebugDraw`, an object of an interface that Lua does not carry, so scripts turn drawings on and off with `debug.drawing` and draw their own shapes on the canvases of `haylen.graphics2d`."},
+      "lua": {"module": "haylen.plugins"},
       "functions": [
         {
           "name": "draw",

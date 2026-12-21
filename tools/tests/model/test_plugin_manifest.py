@@ -69,11 +69,13 @@ class PluginManifestTest:
             PluginManifest.load(folder)
         assert 'The part "lua" of "parts" names the Lua of the plugin, and the plugin folder has neither the Lua API "source/init.lua" nor the plugin file "source/plugin.lua".' in raised.value.message
 
-    def test_a_lua_part_that_provides_services_needs_the_plugin_file(self, tmp_path):
-        folder = ToolingFixture(tmp_path).plugin(tmp_path, "prefs", {"parts": {"lua": {"provides": ["haylen.storage.Preferences"]}}})
+    def test_a_lua_part_that_provides_wraps_or_contributes_needs_the_plugin_file(self, tmp_path):
+        lua = {"provides": ["haylen.storage.Preferences"], "contributes": ["haylen.tweens.Easings"]}
+        folder = ToolingFixture(tmp_path).plugin(tmp_path, "prefs", {"parts": {"lua": lua}})
         with pytest.raises(InvalidManifestError) as raised:
             PluginManifest.load(folder)
-        assert 'The part "lua" of "parts" declares services in "provides", which the plugin file gives, and the plugin folder has no "source/plugin.lua".' in raised.value.message
+        assert 'The part "lua" of "parts" declares what the plugin file gives in "provides", and the plugin folder has no "source/plugin.lua". Add the plugin file.' in raised.value.message
+        assert 'The part "lua" of "parts" declares what the plugin file gives in "contributes", and the plugin folder has no "source/plugin.lua". Add the plugin file.' in raised.value.message
         (folder / "source" / "init.lua").unlink()
         (folder / "source" / "plugin.lua").write_text("return {}\n", encoding="utf-8")
         assert PluginManifest.load(folder).parts["lua"].fields["provides"] == ("haylen.storage.Preferences",)

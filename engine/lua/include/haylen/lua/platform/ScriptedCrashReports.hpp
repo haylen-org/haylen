@@ -1,21 +1,23 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b4cc3dd697b8b51ca42ea18bebc0ec1ea775c299d191d998633f04a6152fc1ba`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `37924ebf41f43eba504a7e9552686d62ec075fab0be8978f4b6094e4b53daebe`.
 #pragma once
 
 #include <exception>
+#include <lua.hpp>
 #include <string_view>
 
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/platform/CrashReportsProvider.hpp"
 
 namespace haylen::lua::platform {
 
-// The provider of `haylen.platform.CrashReports` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The native crashes of the process, which the runtime of the platform catches into a small JSON report that the next start of the app reads. A report holds the reason of the crash and the context that the frame thread published last, and the crash then goes on to the handler that was there before, so the crash reporters of the system and of plugins still see the real crash.
+// The provider of the service `haylen.platform.CrashReports` that a Lua table gives, calling the method of the table with the name of each function. The native crashes of the process, which the runtime of the platform catches into a small JSON report that the next start of the app reads. A report holds the reason of the crash and the context that the frame thread published last, and the crash then goes on to the handler that was there before, so the crash reporters of the system and of plugins still see the real crash.
 class ScriptedCrashReports final : public haylen::platform::CrashReportsProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedCrashReports() noexcept : ScriptedProvider(kService) {}
+    ScriptedCrashReports() noexcept : ScriptedProvider(kName) {}
 
-    static constexpr std::string_view kService = "haylen.platform.CrashReports";
+    static constexpr std::string_view kName = "haylen.platform.CrashReports";
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();

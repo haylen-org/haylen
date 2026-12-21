@@ -293,6 +293,8 @@ A plugin that runs Lua of its own keeps it in `source/plugin.lua`, which returns
 | `stop` | function | Runs as a method when the plugin stops, the last plugin first, after the autoloads stopped and the services of the plugin left. Then everything that the plugin owns ends. |
 | `hooks` | list of tables | Functions in the stages of the frame, each a table with the name of its `stage`, its function `run`, which receives the seconds of the step as [`stages.add`](../lua-api/stages.md) describes, and its `before` and `after`. They belong to the id that the plugin takes in the set, so other plugins and scripts order themselves around them by that id. |
 | `provides` | table | Tables or objects that scripts reach with [`plugins.service(name)`](../lua-api/plugins.md#pluginsservicename), by names that start with the id of the plugin, such as `maps.Geocoder`, and the tables of the services of the contract that `parts.lua.provides` of its `plugin.json` declares, as [services of the contract](#services-of-the-contract-in-lua) describes. |
+| `wraps` | table | Functions that make the wrapper of each service of the contract that `parts.lua.wraps` of its `plugin.json` declares, by the name of the service, as [wrapping a service](#wrapping-a-service-in-lua) describes. |
+| `contributes` | table | The entries that the plugin adds to each registry of the contract that `parts.lua.contributes` of its `plugin.json` declares, by the name of the registry, as [contributing to a registry](#contributing-to-a-registry-in-lua) describes. |
 
 ```lua
 -- plugins/maps/source/plugin.lua
@@ -325,7 +327,7 @@ A file that returns no table, a key of the wrong type, a hook without its `stage
 
 #### Services of the contract in Lua
 
-The plugin file gives a service of the [plugin contract](../core/plugins.md) to the other plugins, the engine itself included, when `parts.lua.provides` of its `plugin.json` names the service and the `provides` of the file holds a table under that name. The plugin set reads the list before any Lua runs, so the plugins that require the service start after the Lua part, and `engine.choose` of `haylen.json` picks it over a provider of the engine, as [replacing a part of the engine](../core/plugins.md) describes. Each function of the service calls the method of the table with the same name, with the table first and then the arguments of the call, and reads its result back from what the method returns: numbers, booleans, texts, vectors, matrices, colors, rectangles, handles and the names of enums as their Lua values, and structs as tables with the names of their fields.
+The plugin file gives a service of the [plugin contract](../core/plugins.md) to the other plugins, the engine itself included, when `parts.lua.provides` of its `plugin.json` names the service and the `provides` of the file holds a table under that name. The plugin set reads the list before any Lua runs, so the plugins that require the service start after the Lua part, and `engine.choose` of `haylen.json` picks it over a provider of the engine, as [replacing a part of the engine](../core/plugins.md) describes. Each function of the service calls the method of the table with the same name, with the table first and then the arguments of the call, and reads its result back from what the method returns.
 
 ```json
 "parts": {"lua": {"provides": ["haylen.storage.Preferences"]}}
@@ -352,7 +354,77 @@ end
 return {provides = {['haylen.storage.Preferences'] = Preferences}}
 ```
 
-Lua runs only on the frame thread, so a Lua plugin gives only the services whose functions all run there and whose values Lua carries. The app stops on the error screen as it starts, with the reason, when the list names a service that a function of another thread has, such as `haylen.core.Log`, or that takes or returns a list, a callback, an object of an interface or bytes, such as `haylen.platform.Clipboard`, which the engine part of a plugin gives instead. It stops too when the table of a declared service is missing, and when the file gives a table under the name of a service of the engine that the list does not declare. A failure of a method reaches the caller as the failure of its call, and a function that answers no failure shows it on the error screen. The reference of the [plugin contract](../reference/contract.md) lists the thread and the values of every function.
+Every value of the contract has one form in Lua, in the arguments that a method receives and in what it returns:
+
+| Value | Lua form |
+| --- | --- |
+| Numbers, booleans and texts | Numbers, booleans and strings. |
+| Vectors, matrices, quaternions, colors, rectangles and 2D transforms | The values of `haylen.math`. |
+| Enums | The names of their values, such as `'fill'`. |
+| Names | Strings. |
+| Handles and owners | Integers. An owner that a script passes may also be a table or an object that owns what it registers, such as a scene, or nothing for the default owner. |
+| Variants | Lua values, with tables for lists and maps. |
+| Bytes | Strings, and a script may also pass a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md). |
+| Views | Views of `dataview`, which share their memory with native code. |
+| Instances | The objects of registered types, such as a node. |
+| Structs | Tables with the names of their fields. |
+| Lists | Tables of the forms of their items. |
+| Callbacks | Callable objects, which a script calls with the table of the value and releases with `release`, and functions where a script hands a callback over. |
+| Sinks | Callable objects that live for the call that hands them over, and functions where a script hands a sink over. |
+| Objects of interfaces | Objects with the methods of the interface, and tables with those methods where a script hands one over. |
+
+An object or a sink that the engine lends to a method lives only for that call, so the method calls it there and keeps nothing of it. A table that a script hands over as an object lives for the call, or until the owner of the call ends when the call takes an owner, such as the `add` of a registry.
+
+Lua runs only on the frame thread, so a Lua plugin gives only the services whose functions all run there. The app stops on the error screen as it starts, with the reason, when the list names a service that a function of another thread has, such as `haylen.core.Log` or `haylen.core.Memory`, which the engine part of a plugin gives instead. It stops too when the table of a declared service is missing, and when the file gives a table under the name of a service of the engine that the list does not declare. A failure of a method reaches the caller as the failure of its call, and a function that answers no failure shows it on the error screen. The reference of the [plugin contract](../reference/contract.md) lists the thread and the values of every function.
+
+#### Wrapping a service in Lua
+
+A plugin stands in front of a service of the contract when `parts.lua.wraps` of its `plugin.json` names the service and the `wraps` of the file holds a function under that name. The function receives the provider that the plugin wraps, an object with the functions of the service, and returns the table that serves the service from then on, which calls the provider inside it as it needs. So a plugin counts, checks or changes what passes through a service without replacing it.
+
+```json
+"parts": {"lua": {"wraps": ["haylen.storage.Preferences"]}}
+```
+
+```lua
+-- plugins/counter/source/plugin.lua
+local Counter = {writes = 0}
+
+Counter.wraps = {
+    ['haylen.storage.Preferences'] = function(inner)
+        return {
+            get = function(_, key) return inner:get(key) end,
+            set = function(_, key, value)
+                Counter.writes = Counter.writes + 1
+                inner:set(key, value)
+            end,
+            remove = function(_, key) return inner:remove(key) end,
+        }
+    end,
+}
+
+return Counter
+```
+
+#### Contributing to a registry in Lua
+
+A plugin adds entries to a registry of the contract, such as an easing curve, a scene type, a layer of the UI or a source of the texts of a language, when `parts.lua.contributes` of its `plugin.json` names the registry and the `contributes` of the file holds a list of entries under that name. Each entry is a table whose keys are the parameters of the `add` of the registry, which the reference of the [plugin contract](../reference/contract.md) lists, without the owner: the plugin owns every entry it contributes, so its entries leave the registry as it stops. An object of an interface in an entry is a table with the methods of the interface.
+
+```json
+"parts": {"lua": {"contributes": ["haylen.tweens.Easings"]}}
+```
+
+```lua
+-- plugins/curves/source/plugin.lua
+local Half = {}
+
+function Half:apply(progress)
+    return progress * 0.5
+end
+
+return {contributes = {['haylen.tweens.Easings'] = {{name = 'curves.half', easing = Half}}}}
+```
+
+The app stops on the error screen as it starts when the list names no registry whose `add` takes an owner on the frame thread and objects that a table gives, when the file gives no list for a declared registry, and when an entry names a key that the `add` does not take or its owner.
 
 ### The plugin handle
 

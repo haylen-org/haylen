@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c65f08887218717646092189620eadeb3535dd26baeee8312648f2fd4bb5ebb7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1319fefa68a9bab99c6e6e4ece0f6619191f82d6fa550af9c1d97f3021b95958`.
 #pragma once
 
 #include <array>
@@ -6,27 +6,74 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/lua/ScriptedModules.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
+#include "haylen/lua/ScriptedServices.hpp"
+#include "haylen/lua/content/ScriptedKeyProviders.hpp"
+#include "haylen/lua/conversation/ScriptedConversations.hpp"
+#include "haylen/lua/core/ScriptedEvents.hpp"
 #include "haylen/lua/core/ScriptedPlugins.hpp"
+#include "haylen/lua/core/ScriptedProfiler.hpp"
+#include "haylen/lua/core/ScriptedSnapshots.hpp"
+#include "haylen/lua/core/ScriptedStageHooks.hpp"
 #include "haylen/lua/core/ScriptedStartHolds.hpp"
+#include "haylen/lua/core/ScriptedTypes.hpp"
 #include "haylen/lua/debug/ScriptedConsole.hpp"
+#include "haylen/lua/debug/ScriptedConsoleCommands.hpp"
+#include "haylen/lua/debug/ScriptedDrawings.hpp"
 #include "haylen/lua/debug/ScriptedInspector.hpp"
+#include "haylen/lua/debug/ScriptedMonitors.hpp"
+#include "haylen/lua/debug/ScriptedWindows.hpp"
+#include "haylen/lua/input/ScriptedFilters.hpp"
+#include "haylen/lua/input/ScriptedGlyphSets.hpp"
+#include "haylen/lua/input/ScriptedRecognizers.hpp"
 #include "haylen/lua/input/ScriptedUsers.hpp"
+#include "haylen/lua/io/ScriptedFileSystems.hpp"
+#include "haylen/lua/io/ScriptedMounts.hpp"
+#include "haylen/lua/localization/ScriptedCatalogSources.hpp"
 #include "haylen/lua/localization/ScriptedCatalogs.hpp"
+#include "haylen/lua/net/ScriptedAuthenticators.hpp"
+#include "haylen/lua/net/ScriptedMatchmakers.hpp"
 #include "haylen/lua/net/ScriptedSockets.hpp"
+#include "haylen/lua/net/ScriptedTransports.hpp"
+#include "haylen/lua/platform/ScriptedAccessibility.hpp"
 #include "haylen/lua/platform/ScriptedBackgroundAudio.hpp"
+#include "haylen/lua/platform/ScriptedBackgroundHolds.hpp"
+#include "haylen/lua/platform/ScriptedClipboard.hpp"
 #include "haylen/lua/platform/ScriptedCrashReports.hpp"
+#include "haylen/lua/platform/ScriptedDesktop.hpp"
+#include "haylen/lua/platform/ScriptedDeviceScreen.hpp"
 #include "haylen/lua/platform/ScriptedDisplays.hpp"
+#include "haylen/lua/platform/ScriptedGamepads.hpp"
 #include "haylen/lua/platform/ScriptedLinks.hpp"
+#include "haylen/lua/platform/ScriptedNativeCalls.hpp"
+#include "haylen/lua/platform/ScriptedNativeViews.hpp"
 #include "haylen/lua/platform/ScriptedNetwork.hpp"
 #include "haylen/lua/platform/ScriptedOutputs.hpp"
+#include "haylen/lua/platform/ScriptedPeerConnections.hpp"
 #include "haylen/lua/platform/ScriptedSafeArea.hpp"
+#include "haylen/lua/platform/ScriptedScreens.hpp"
+#include "haylen/lua/platform/ScriptedSystemDisplays.hpp"
+#include "haylen/lua/platform/ScriptedTextInput.hpp"
 #include "haylen/lua/platform/ScriptedTurnScreen.hpp"
+#include "haylen/lua/platform/ScriptedWebSockets.hpp"
+#include "haylen/lua/platform/ScriptedWebTransports.hpp"
+#include "haylen/lua/platform/ScriptedWindow.hpp"
 #include "haylen/lua/platform/ScriptedWindowSize.hpp"
+#include "haylen/lua/scenes/ScriptedSceneTypes.hpp"
+#include "haylen/lua/scenes/ScriptedScenes.hpp"
 #include "haylen/lua/storage/ScriptedPreferences.hpp"
 #include "haylen/lua/storage/ScriptedResumeStore.hpp"
+#include "haylen/lua/storage/ScriptedSettingsSections.hpp"
+#include "haylen/lua/timers/ScriptedTimers.hpp"
+#include "haylen/lua/tweens/ScriptedEasings.hpp"
+#include "haylen/lua/tweens/ScriptedTweens.hpp"
+#include "haylen/lua/ui/ScriptedAccessibilityProviders.hpp"
+#include "haylen/lua/ui/ScriptedComponentKinds.hpp"
 #include "haylen/lua/ui/ScriptedGuis.hpp"
+#include "haylen/lua/ui/ScriptedLayers.hpp"
 #include "haylen/lua/ui/ScriptedNavigation.hpp"
+#include "haylen/lua/ui/ScriptedTextInputSessions.hpp"
 #include "haylen/lua/ui/ScriptedThemes.hpp"
 #include "haylen/lua/viewport/ScriptedViewport.hpp"
 
@@ -37,11 +84,41 @@ class ScriptedProviders final {
   public:
     // Makes the provider of a service, or null when Lua cannot provide it or the contract describes no service of the name.
     [[nodiscard]] static std::unique_ptr<ScriptedProvider> create(std::string_view service) {
+        if (service == "haylen.content.KeyProviders") {
+            return std::make_unique<haylen::lua::content::ScriptedKeyProviders>();
+        }
+        if (service == "haylen.conversation.Conversations") {
+            return std::make_unique<haylen::lua::conversation::ScriptedConversations>();
+        }
         if (service == "haylen.core.Plugins") {
             return std::make_unique<haylen::lua::core::ScriptedPlugins>();
         }
+        if (service == "haylen.core.Types") {
+            return std::make_unique<haylen::lua::core::ScriptedTypes>();
+        }
+        if (service == "haylen.core.Events") {
+            return std::make_unique<haylen::lua::core::ScriptedEvents>();
+        }
+        if (service == "haylen.core.Profiler") {
+            return std::make_unique<haylen::lua::core::ScriptedProfiler>();
+        }
         if (service == "haylen.core.StartHolds") {
             return std::make_unique<haylen::lua::core::ScriptedStartHolds>();
+        }
+        if (service == "haylen.core.Snapshots") {
+            return std::make_unique<haylen::lua::core::ScriptedSnapshots>();
+        }
+        if (service == "haylen.core.StageHooks") {
+            return std::make_unique<haylen::lua::core::ScriptedStageHooks>();
+        }
+        if (service == "haylen.debug.Drawings") {
+            return std::make_unique<haylen::lua::debug::ScriptedDrawings>();
+        }
+        if (service == "haylen.debug.Monitors") {
+            return std::make_unique<haylen::lua::debug::ScriptedMonitors>();
+        }
+        if (service == "haylen.debug.ConsoleCommands") {
+            return std::make_unique<haylen::lua::debug::ScriptedConsoleCommands>();
         }
         if (service == "haylen.debug.Console") {
             return std::make_unique<haylen::lua::debug::ScriptedConsole>();
@@ -49,20 +126,74 @@ class ScriptedProviders final {
         if (service == "haylen.debug.Inspector") {
             return std::make_unique<haylen::lua::debug::ScriptedInspector>();
         }
+        if (service == "haylen.debug.Windows") {
+            return std::make_unique<haylen::lua::debug::ScriptedWindows>();
+        }
+        if (service == "haylen.input.Filters") {
+            return std::make_unique<haylen::lua::input::ScriptedFilters>();
+        }
         if (service == "haylen.input.Users") {
             return std::make_unique<haylen::lua::input::ScriptedUsers>();
+        }
+        if (service == "haylen.input.Recognizers") {
+            return std::make_unique<haylen::lua::input::ScriptedRecognizers>();
+        }
+        if (service == "haylen.input.GlyphSets") {
+            return std::make_unique<haylen::lua::input::ScriptedGlyphSets>();
+        }
+        if (service == "haylen.io.Mounts") {
+            return std::make_unique<haylen::lua::io::ScriptedMounts>();
+        }
+        if (service == "haylen.io.FileSystems") {
+            return std::make_unique<haylen::lua::io::ScriptedFileSystems>();
         }
         if (service == "haylen.localization.Catalogs") {
             return std::make_unique<haylen::lua::localization::ScriptedCatalogs>();
         }
+        if (service == "haylen.localization.CatalogSources") {
+            return std::make_unique<haylen::lua::localization::ScriptedCatalogSources>();
+        }
+        if (service == "haylen.lua.Modules") {
+            return std::make_unique<haylen::lua::ScriptedModules>();
+        }
+        if (service == "haylen.lua.Services") {
+            return std::make_unique<haylen::lua::ScriptedServices>();
+        }
         if (service == "haylen.net.Sockets") {
             return std::make_unique<haylen::lua::net::ScriptedSockets>();
+        }
+        if (service == "haylen.net.Transports") {
+            return std::make_unique<haylen::lua::net::ScriptedTransports>();
+        }
+        if (service == "haylen.net.Matchmakers") {
+            return std::make_unique<haylen::lua::net::ScriptedMatchmakers>();
+        }
+        if (service == "haylen.net.Authenticators") {
+            return std::make_unique<haylen::lua::net::ScriptedAuthenticators>();
+        }
+        if (service == "haylen.platform.Accessibility") {
+            return std::make_unique<haylen::lua::platform::ScriptedAccessibility>();
         }
         if (service == "haylen.platform.BackgroundAudio") {
             return std::make_unique<haylen::lua::platform::ScriptedBackgroundAudio>();
         }
+        if (service == "haylen.platform.BackgroundHolds") {
+            return std::make_unique<haylen::lua::platform::ScriptedBackgroundHolds>();
+        }
         if (service == "haylen.platform.Network") {
             return std::make_unique<haylen::lua::platform::ScriptedNetwork>();
+        }
+        if (service == "haylen.platform.WebSockets") {
+            return std::make_unique<haylen::lua::platform::ScriptedWebSockets>();
+        }
+        if (service == "haylen.platform.PeerConnections") {
+            return std::make_unique<haylen::lua::platform::ScriptedPeerConnections>();
+        }
+        if (service == "haylen.platform.WebTransports") {
+            return std::make_unique<haylen::lua::platform::ScriptedWebTransports>();
+        }
+        if (service == "haylen.platform.NativeViews") {
+            return std::make_unique<haylen::lua::platform::ScriptedNativeViews>();
         }
         if (service == "haylen.platform.TurnScreen") {
             return std::make_unique<haylen::lua::platform::ScriptedTurnScreen>();
@@ -79,17 +210,62 @@ class ScriptedProviders final {
         if (service == "haylen.platform.Displays") {
             return std::make_unique<haylen::lua::platform::ScriptedDisplays>();
         }
+        if (service == "haylen.platform.NativeCalls") {
+            return std::make_unique<haylen::lua::platform::ScriptedNativeCalls>();
+        }
+        if (service == "haylen.platform.Screens") {
+            return std::make_unique<haylen::lua::platform::ScriptedScreens>();
+        }
+        if (service == "haylen.platform.SystemDisplays") {
+            return std::make_unique<haylen::lua::platform::ScriptedSystemDisplays>();
+        }
+        if (service == "haylen.platform.DeviceScreen") {
+            return std::make_unique<haylen::lua::platform::ScriptedDeviceScreen>();
+        }
+        if (service == "haylen.platform.Desktop") {
+            return std::make_unique<haylen::lua::platform::ScriptedDesktop>();
+        }
+        if (service == "haylen.platform.Clipboard") {
+            return std::make_unique<haylen::lua::platform::ScriptedClipboard>();
+        }
         if (service == "haylen.platform.SafeArea") {
             return std::make_unique<haylen::lua::platform::ScriptedSafeArea>();
+        }
+        if (service == "haylen.platform.Gamepads") {
+            return std::make_unique<haylen::lua::platform::ScriptedGamepads>();
+        }
+        if (service == "haylen.platform.TextInput") {
+            return std::make_unique<haylen::lua::platform::ScriptedTextInput>();
         }
         if (service == "haylen.platform.Outputs") {
             return std::make_unique<haylen::lua::platform::ScriptedOutputs>();
         }
+        if (service == "haylen.platform.Window") {
+            return std::make_unique<haylen::lua::platform::ScriptedWindow>();
+        }
+        if (service == "haylen.scenes.Scenes") {
+            return std::make_unique<haylen::lua::scenes::ScriptedScenes>();
+        }
+        if (service == "haylen.scenes.SceneTypes") {
+            return std::make_unique<haylen::lua::scenes::ScriptedSceneTypes>();
+        }
         if (service == "haylen.storage.Preferences") {
             return std::make_unique<haylen::lua::storage::ScriptedPreferences>();
         }
+        if (service == "haylen.storage.SettingsSections") {
+            return std::make_unique<haylen::lua::storage::ScriptedSettingsSections>();
+        }
         if (service == "haylen.storage.ResumeStore") {
             return std::make_unique<haylen::lua::storage::ScriptedResumeStore>();
+        }
+        if (service == "haylen.timers.Timers") {
+            return std::make_unique<haylen::lua::timers::ScriptedTimers>();
+        }
+        if (service == "haylen.tweens.Tweens") {
+            return std::make_unique<haylen::lua::tweens::ScriptedTweens>();
+        }
+        if (service == "haylen.tweens.Easings") {
+            return std::make_unique<haylen::lua::tweens::ScriptedEasings>();
         }
         if (service == "haylen.ui.Guis") {
             return std::make_unique<haylen::lua::ui::ScriptedGuis>();
@@ -99,6 +275,18 @@ class ScriptedProviders final {
         }
         if (service == "haylen.ui.Navigation") {
             return std::make_unique<haylen::lua::ui::ScriptedNavigation>();
+        }
+        if (service == "haylen.ui.ComponentKinds") {
+            return std::make_unique<haylen::lua::ui::ScriptedComponentKinds>();
+        }
+        if (service == "haylen.ui.Layers") {
+            return std::make_unique<haylen::lua::ui::ScriptedLayers>();
+        }
+        if (service == "haylen.ui.AccessibilityProviders") {
+            return std::make_unique<haylen::lua::ui::ScriptedAccessibilityProviders>();
+        }
+        if (service == "haylen.ui.TextInputSessions") {
+            return std::make_unique<haylen::lua::ui::ScriptedTextInputSessions>();
         }
         if (service == "haylen.viewport.Viewport") {
             return std::make_unique<haylen::lua::viewport::ScriptedViewport>();
@@ -117,8 +305,25 @@ class ScriptedProviders final {
     }
 
   private:
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 65> kRefusals{{
-        {"haylen.content.KeyProviders", "The service \"haylen.content.KeyProviders\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.conversation.Conversations", "The service \"haylen.conversation.Conversations\" has the function \"getLine\", which returns a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Log", "The service \"haylen.core.Log\" has the function \"write\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Memory", "The service \"haylen.core.Memory\" has the function \"track\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Process", "The service \"haylen.core.Process\" has the function \"exit\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Lifetimes", "The service \"haylen.core.Lifetimes\" has the function \"isEnded\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Types", "The service \"haylen.core.Types\" has the function \"add\", which takes a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Events", "The service \"haylen.core.Events\" has the function \"listen\", which takes a callback, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Jobs", "The service \"haylen.core.Jobs\" has the function \"schedule\", which takes a callback, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Frames", "The service \"haylen.core.Frames\" has the function \"getMarker\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Profiler", "The service \"haylen.core.Profiler\" has the function \"addSink\", which takes a callback, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Snapshots", "The service \"haylen.core.Snapshots\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Embedding", "The service \"haylen.core.Embedding\" has the function \"create\", which takes a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.BackgroundTasks", "The service \"haylen.core.BackgroundTasks\" has the function \"add\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.StageHooks", "The service \"haylen.core.StageHooks\" has the function \"add\", which takes a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.debug.Drawings", "The service \"haylen.debug.Drawings\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.debug.Monitors", "The service \"haylen.debug.Monitors\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.debug.ConsoleCommands", "The service \"haylen.debug.ConsoleCommands\" has the function \"add\", which takes a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.debug.Windows", "The service \"haylen.debug.Windows\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.input.Devices", "The service \"haylen.input.Devices\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.input.Filters", "The service \"haylen.input.Filters\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.input.Recognizers", "The service \"haylen.input.Recognizers\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.input.GlyphSets", "The service \"haylen.input.GlyphSets\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.input.VirtualGamepads", "The service \"haylen.input.VirtualGamepads\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.io.Mounts", "The service \"haylen.io.Mounts\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.io.FileSystems", "The service \"haylen.io.FileSystems\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.localization.CatalogSources", "The service \"haylen.localization.CatalogSources\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.lua.Modules", "The service \"haylen.lua.Modules\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.lua.Services", "The service \"haylen.lua.Services\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.net.Transports", "The service \"haylen.net.Transports\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.net.Matchmakers", "The service \"haylen.net.Matchmakers\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.net.Authenticators", "The service \"haylen.net.Authenticators\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.Accessibility", "The service \"haylen.platform.Accessibility\" has the function \"update\", which takes a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.BackgroundHolds", "The service \"haylen.platform.BackgroundHolds\" has the function \"hold\", which takes a callback, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.WebSockets", "The service \"haylen.platform.WebSockets\" has the function \"open\", which takes a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.PeerConnections", "The service \"haylen.platform.PeerConnections\" has the function \"open\", which takes a callback, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.WebTransports", "The service \"haylen.platform.WebTransports\" has the function \"open\", which takes a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.NativeViews", "The service \"haylen.platform.NativeViews\" has the function \"openOverlay\", which returns an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.SystemFonts", "The service \"haylen.platform.SystemFonts\" has the function \"find\", which runs on the threads of the workers, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.System", "The service \"haylen.platform.System\" has the function \"getName\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.UserData", "The service \"haylen.platform.UserData\" has the function \"persist\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.SystemState", "The service \"haylen.platform.SystemState\" has the function \"setTheme\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.EventQueue", "The service \"haylen.platform.EventQueue\" has the function \"post\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.VideoDecoders", "The service \"haylen.platform.VideoDecoders\" has the function \"open\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.AudioOutput", "The service \"haylen.platform.AudioOutput\" has the function \"open\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.NativeCalls", "The service \"haylen.platform.NativeCalls\" has the function \"getPlugins\", which returns a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.Screens", "The service \"haylen.platform.Screens\" has the function \"open\", which takes a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.NativeReplies", "The service \"haylen.platform.NativeReplies\" has the function \"resolve\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.SystemDisplays", "The service \"haylen.platform.SystemDisplays\" has the function \"getDisplays\", which returns a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.DeviceScreen", "The service \"haylen.platform.DeviceScreen\" has the function \"lockOrientation\", which takes a callback, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.Desktop", "The service \"haylen.platform.Desktop\" has the function \"setMousePassthrough\", which takes a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.Clipboard", "The service \"haylen.platform.Clipboard\" has the function \"setText\", which takes a callback, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.Gamepads", "The service \"haylen.platform.Gamepads\" has the function \"poll\", which returns a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.TextInput", "The service \"haylen.platform.TextInput\" has the function \"setVisibleFields\", which takes a list, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.Window", "The service \"haylen.platform.Window\" has the function \"enterFullscreen\", which takes a callback, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.scenes.Scenes", "The service \"haylen.scenes.Scenes\" has the function \"push\", which takes a callback, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.scenes.SceneTypes", "The service \"haylen.scenes.SceneTypes\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.storage.SettingsSections", "The service \"haylen.storage.SettingsSections\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.timers.Timers", "The service \"haylen.timers.Timers\" has the function \"after\", which takes a callback, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.tweens.Tweens", "The service \"haylen.tweens.Tweens\" has the function \"animate\", which takes an instance of a registered type, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.tweens.Easings", "The service \"haylen.tweens.Easings\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.ui.ComponentKinds", "The service \"haylen.ui.ComponentKinds\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.ui.Layers", "The service \"haylen.ui.Layers\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.ui.AccessibilityProviders", "The service \"haylen.ui.AccessibilityProviders\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.ui.TextInputSessions", "The service \"haylen.ui.TextInputSessions\" has the function \"add\", which takes an object of an interface, a value that Lua does not carry, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 18> kRefusals{{
+        {"haylen.core.Log", "The service \"haylen.core.Log\" has the function \"write\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.core.Memory", "The service \"haylen.core.Memory\" has the function \"track\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.core.Process", "The service \"haylen.core.Process\" has the function \"exit\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.core.Lifetimes", "The service \"haylen.core.Lifetimes\" has the function \"isEnded\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.core.Jobs", "The service \"haylen.core.Jobs\" has the function \"fail\", which runs on the threads of the workers, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.core.Frames", "The service \"haylen.core.Frames\" has the function \"getMarker\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.core.Embedding", "The service \"haylen.core.Embedding\" has the function \"getExitStatus\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.core.BackgroundTasks", "The service \"haylen.core.BackgroundTasks\" has the function \"add\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.input.Devices", "The service \"haylen.input.Devices\" has the function \"write\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.input.VirtualGamepads", "The service \"haylen.input.VirtualGamepads\" has the function \"write\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.platform.SystemFonts", "The service \"haylen.platform.SystemFonts\" has the function \"find\", which runs on the threads of the workers, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.platform.System", "The service \"haylen.platform.System\" has the function \"getName\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.platform.UserData", "The service \"haylen.platform.UserData\" has the function \"persist\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.platform.SystemState", "The service \"haylen.platform.SystemState\" has the function \"setTheme\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.platform.EventQueue", "The service \"haylen.platform.EventQueue\" has the function \"post\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.platform.VideoDecoders", "The service \"haylen.platform.VideoDecoders\" has the function \"open\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.platform.AudioOutput", "The service \"haylen.platform.AudioOutput\" has the function \"open\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+        {"haylen.platform.NativeReplies", "The service \"haylen.platform.NativeReplies\" has the function \"resolve\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
     }};
 };
 

@@ -11,7 +11,7 @@ struct lua_State;
 
 namespace haylen::lua {
 
-// The base of the providers of the services of the plugin contract that the Lua part of a plugin gives, which `haylen engine contract` generates for every service whose functions all run on the frame thread. Each function of the service calls the method of the same name of the table that the plugin file provides under the name of the service, with the arguments of the call as Lua values and its result read back from the value that the method returns.
+// The base of the providers of the services and interfaces of the plugin contract that a Lua table gives, which `haylen engine contract` generates for every service and interface whose functions all run on the frame thread: the services that the plugin file of a plugin provides or wraps, and the objects that scripts hand to the C++ layer as tables. Each function calls the method of the same name of the table, with the arguments of the call as Lua values and its result read back from the value that the method returns.
 class ScriptedProvider {
   public:
     virtual ~ScriptedProvider() = default;
@@ -19,7 +19,7 @@ class ScriptedProvider {
     ScriptedProvider(const ScriptedProvider&) = delete;
     ScriptedProvider& operator=(const ScriptedProvider&) = delete;
 
-    // The object of the provider, which the plugin set hands to the plugins that require the service.
+    // The object of the provider, which the plugin set hands to the plugins that require the service, or which the C++ layer receives in place of the table.
     [[nodiscard]] virtual HaylenObject getProvidedObject() noexcept = 0;
 
     // Takes the table whose methods the provider calls, from the start of the plugin until it stops.

@@ -1,0 +1,164 @@
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `66b3d19b8db9667c14544d77b9c3d7f1a465cf38aa0f252b40c78f9e634ede29`.
+#pragma once
+
+#include <cstddef>
+#include <exception>
+#include <lua.hpp>
+#include <span>
+#include <string_view>
+
+#include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/platform/TextInputClient.hpp"
+#include "haylen/platform/TextInputProvider.hpp"
+
+namespace haylen::lua::platform {
+
+// The provider of the service `haylen.platform.TextInput` that a Lua table gives, calling the method of the table with the name of each function. The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`, the commands of its edit menu as `textCommand` and the values that it fills into the fields of a form as `textAutofilled`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own.
+class ScriptedTextInput final : public haylen::platform::TextInputProvider, public haylen::lua::ScriptedProvider {
+  public:
+    ScriptedTextInput() noexcept : ScriptedProvider(kName) {}
+
+    static constexpr std::string_view kName = "haylen.platform.TextInput";
+
+    [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
+        return getObject();
+    }
+
+    [[nodiscard]] bool isNative() noexcept override {
+        bool result{};
+        try {
+            // clang-format off
+            runMethod("isNative", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<bool>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    void edit(const haylen::platform::TextInputClient::Field& field) override {
+        // clang-format off
+        runMethod("edit", [&](lua_State* L) {
+            pushPlatformTextInputField(L, field);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void finish() noexcept override {
+        try {
+            // clang-format off
+            runMethod("finish", [&](lua_State* L) {
+                callMethod(L, 0, 0);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+    }
+
+    void setVisibleFields(std::span<const HaylenPlatformTextInputField> fields, float tapSlop) override {
+        // clang-format off
+        runMethod("setVisibleFields", [&](lua_State* L) {
+            pushPlatformTextInputFieldList(L, fields);
+            haylen::lua::Stack::push(L, tapSlop);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void submitForm(std::uint64_t form) noexcept override {
+        try {
+            // clang-format off
+            runMethod("submitForm", [&](lua_State* L) {
+                haylen::lua::Stack::push(L, form);
+                callMethod(L, 1, 0);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+    }
+
+    void showEditMenu(std::uint64_t field, haylen::math::Rect2D target, std::span<const uint32_t> commands) override {
+        // clang-format off
+        runMethod("showEditMenu", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, field);
+            haylen::lua::Stack::push(L, target);
+            pushPlatformTextInputEditCommandList(L, commands);
+            callMethod(L, 3, 0);
+        });
+        // clang-format on
+    }
+
+    void hideEditMenu() noexcept override {
+        try {
+            // clang-format off
+            runMethod("hideEditMenu", [&](lua_State* L) {
+                callMethod(L, 0, 0);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+    }
+
+  private:
+    static void pushPlatformTextInputEditCommandList(lua_State* L, std::span<const uint32_t> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            haylen::lua::Stack::push(L, static_cast<haylen::platform::TextInputClient::EditCommand>(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+
+    static void pushPlatformTextInputField(lua_State* L, const haylen::platform::TextInputClient::Field& value) {
+        lua_createtable(L, 0, 15);
+        haylen::lua::Stack::push(L, value.id);
+        lua_setfield(L, -2, "id");
+        haylen::lua::Stack::push(L, value.revision);
+        lua_setfield(L, -2, "revision");
+        haylen::lua::Stack::push(L, value.text);
+        lua_setfield(L, -2, "text");
+        haylen::lua::Stack::push(L, value.selectionStart);
+        lua_setfield(L, -2, "selectionStart");
+        haylen::lua::Stack::push(L, value.selectionEnd);
+        lua_setfield(L, -2, "selectionEnd");
+        haylen::lua::Stack::push(L, value.bounds);
+        lua_setfield(L, -2, "bounds");
+        haylen::lua::Stack::push(L, value.caret);
+        lua_setfield(L, -2, "caret");
+        haylen::lua::Stack::push(L, value.keyboard);
+        lua_setfield(L, -2, "keyboard");
+        haylen::lua::Stack::push(L, value.returnKey);
+        lua_setfield(L, -2, "returnKey");
+        haylen::lua::Stack::push(L, value.capitalization);
+        lua_setfield(L, -2, "capitalization");
+        haylen::lua::Stack::push(L, value.autocorrect);
+        lua_setfield(L, -2, "autocorrect");
+        haylen::lua::Stack::push(L, value.maxLength);
+        lua_setfield(L, -2, "maxLength");
+        haylen::lua::Stack::push(L, value.contentType);
+        lua_setfield(L, -2, "contentType");
+        haylen::lua::Stack::push(L, value.form);
+        lua_setfield(L, -2, "form");
+        haylen::lua::Stack::push(L, value.windowStart);
+        lua_setfield(L, -2, "windowStart");
+    }
+
+    static void pushPlatformTextInputFieldList(lua_State* L, std::span<const HaylenPlatformTextInputField> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            pushPlatformTextInputField(L, haylen::platform::TextInputClient::Field::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+};
+
+} // namespace haylen::lua::platform

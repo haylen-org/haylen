@@ -4,6 +4,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginsClient.hpp"
@@ -79,6 +80,9 @@ class ScriptPlugin final : public haylen::core::Plugin {
 
     // The plugins of the engine of the app, in the order of the plugin set.
     [[nodiscard]] haylen::core::PluginsClient getPlugins() const noexcept;
+
+    // The owners of the kernel, which the Lua clients of the contract make for the owners of scripts.
+    [[nodiscard]] haylen::core::LifetimesClient getLifetimes() const noexcept;
 
   private:
     // Whether jobs wait for the next frame to go on.

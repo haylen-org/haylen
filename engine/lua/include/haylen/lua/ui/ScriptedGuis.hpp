@@ -1,26 +1,27 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `77148b706b50de39aae5bb6378039305e791fc4171c201eaa9dba2497ec1ebf6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `08efe15682f3229f240b2ae9a4414484f801e9c2fd2875f3255cee11330496b8`.
 #pragma once
 
-#include <lua.hpp>
-
 #include <exception>
+#include <lua.hpp>
 #include <string_view>
 
 #include "haylen/core/Variant.hpp"
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/GuisProvider.hpp"
 
 namespace haylen::lua::ui {
 
-// The provider of `haylen.ui.Guis` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The GUIs of the app, each a tree of nodes that the UI lays out, draws and hands the input of the player.
+// The provider of the service `haylen.ui.Guis` that a Lua table gives, calling the method of the table with the name of each function. The GUIs of the app, each a tree of nodes that the UI lays out, draws and hands the input of the player.
 class ScriptedGuis final : public haylen::ui::GuisProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedGuis() noexcept : ScriptedProvider(kService) {}
+    ScriptedGuis() noexcept : ScriptedProvider(kName) {}
 
-    static constexpr std::string_view kService = "haylen.ui.Guis";
+    static constexpr std::string_view kName = "haylen.ui.Guis";
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
@@ -31,7 +32,7 @@ class ScriptedGuis final : public haylen::ui::GuisProvider, public haylen::lua::
         // clang-format off
         runMethod("mount", [&](lua_State* L) {
             haylen::lua::VariantConverter::push(L, tree);
-            pushGuisMount(L, options);
+            pushUiGuisMount(L, options);
             callMethod(L, 2, 1);
             result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
         });
@@ -88,13 +89,13 @@ class ScriptedGuis final : public haylen::ui::GuisProvider, public haylen::lua::
     }
 
   private:
-    static void pushGuisMount(lua_State* L, const haylen::ui::GuisClient::Mount& value) {
+    static void pushUiGuisMount(lua_State* L, const haylen::ui::GuisClient::Mount& value) {
         lua_createtable(L, 0, 3);
         haylen::lua::Stack::push(L, value.placement);
         lua_setfield(L, -2, "placement");
         haylen::lua::Stack::push(L, value.layer);
         lua_setfield(L, -2, "layer");
-        haylen::lua::Stack::push(L, value.owner);
+        haylen::lua::ContractValues::pushOwner(L, value.owner);
         lua_setfield(L, -2, "owner");
     }
 };

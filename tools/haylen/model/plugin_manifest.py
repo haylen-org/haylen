@@ -116,8 +116,9 @@ class PluginManifest:
         lua = self.parts.get(PluginPart.LUA)
         if lua is not None and not has_api and not has_file:
             problems.append('The part "lua" of "parts" names the Lua of the plugin, and the plugin folder has neither the Lua API "source/init.lua" nor the plugin file "source/plugin.lua".')
-        if lua is not None and lua.fields.get("provides") and not has_file:
-            problems.append('The part "lua" of "parts" declares services in "provides", which the plugin file gives, and the plugin folder has no "source/plugin.lua".')
+        for key in ("provides", "wraps", "contributes"):
+            if lua is not None and lua.fields.get(key) and not has_file:
+                problems.append(f'The part "lua" of "parts" declares what the plugin file gives in "{key}", and the plugin folder has no "source/plugin.lua". Add the plugin file.')
         if (has_api or has_file) and lua is None:
             problems.append('The plugin folder holds Lua in "source/init.lua" or "source/plugin.lua", and "parts" has no part "lua". Add "lua": {} to "parts".')
 

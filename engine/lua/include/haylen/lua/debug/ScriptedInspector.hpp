@@ -1,22 +1,23 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0a55082863f923b8a515161823d958bfc4baa0a52281fcc215c2b481678cffa3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0de3417cb0d3ccbcb8c3549cd970cd2cfd0e0fa3814f6a0ffc9e84cdaae32232`.
 #pragma once
 
 #include <exception>
-#include <string>
+#include <lua.hpp>
 #include <string_view>
 
 #include "haylen/debug/InspectorProvider.hpp"
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 
 namespace haylen::lua::debug {
 
-// The provider of `haylen.debug.Inspector` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The inspector, which lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects of the app by path, such as `scenes.1`, and shows them in its window, in development runs and wherever the setting `debug.console` of `haylen.json` turns it on.
+// The provider of the service `haylen.debug.Inspector` that a Lua table gives, calling the method of the table with the name of each function. The inspector, which lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects of the app by path, such as `scenes.1`, and shows them in its window, in development runs and wherever the setting `debug.console` of `haylen.json` turns it on.
 class ScriptedInspector final : public haylen::debug::InspectorProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedInspector() noexcept : ScriptedProvider(kService) {}
+    ScriptedInspector() noexcept : ScriptedProvider(kName) {}
 
-    static constexpr std::string_view kService = "haylen.debug.Inspector";
+    static constexpr std::string_view kName = "haylen.debug.Inspector";
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
@@ -47,14 +48,16 @@ class ScriptedInspector final : public haylen::debug::InspectorProvider, public 
     }
 
     [[nodiscard]] std::string_view list(std::string_view path) override {
+        results.clear();
+        std::string_view result{};
         // clang-format off
         runMethod("list", [&](lua_State* L) {
             haylen::lua::Stack::push(L, path);
             callMethod(L, 1, 1);
-            listResult = haylen::lua::Stack::read<std::string>(L, -1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
         });
         // clang-format on
-        return listResult;
+        return result;
     }
 
     void set(std::string_view path, std::string_view value) override {
@@ -68,7 +71,7 @@ class ScriptedInspector final : public haylen::debug::InspectorProvider, public 
     }
 
   private:
-    std::string listResult;
+    haylen::lua::ContractValues::Storage results;
 };
 
 } // namespace haylen::lua::debug

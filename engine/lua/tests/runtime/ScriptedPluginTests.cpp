@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <span>
@@ -9,12 +10,14 @@
 #include <utility>
 
 #include "haylen/core/Application.hpp"
+#include "haylen/core/EasingRegistry.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
+#include "haylen/math/EasingCurve.hpp"
 #include "haylen/storage/PreferencesClient.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -23,39 +26,33 @@ namespace haylen::lua {
 // The file `source/plugin.lua` of each plugin of the app joins the plugin set and starts before the scripts of the app, each after the plugins it depends on: its hooks join the stages of the frame under the id of the plugin, its services reach scripts by name, and what its `start` registers belongs to the plugin and ends as it stops.
 class ScriptedPluginTest : public ::testing::Test {
   protected:
-    // A plugin of C++ that starts before the Lua layer, so it stops after every Lua part of a plugin, and writes in its stop what the scripts left in the globals `stopped` and `heard`.
+    // What the observer writes in its stop.
+    using Look = std::function<std::string(core::Engine& engine)>;
+
+    // A plugin of C++ that starts before the Lua layer, so it stops after every Lua part of a plugin, and writes in its stop what its look sees.
     class Observer final : public core::Plugin {
       public:
-        explicit Observer(std::string& target) : seen(target) {}
+        Observer(std::string& target, Look value) : seen(target), look(std::move(value)) {}
 
         void define(core::PluginDefinition& definition) override {
             definition.setId("observer");
         }
         void stop(core::Engine& engine) override {
-            lua_State* L = engine.getService<lua::ScriptPlugin>().getState();
-            lua_getglobal(L, "stopped");
-            seen = lua_toboolean(L, -1) != 0 ? "stopped" : "running";
-            lua_getglobal(L, "heard");
-            const lua_Integer count = luaL_len(L, -1);
-            for (lua_Integer index = 1; index <= count; ++index) {
-                lua_rawgeti(L, -1, index);
-                seen += std::string(" ") + lua_tostring(L, -1);
-                lua_pop(L, 1);
-            }
-            lua_pop(L, 2);
+            seen = look(engine);
         }
 
       private:
         std::string& seen;
+        Look look;
     };
 
     // The Lua application with the observer before every plugin of Lua.
     class ObservedApplication final : public core::Application {
       public:
-        explicit ObservedApplication(std::string& target) : seen(target) {}
+        ObservedApplication(std::string& target, Look value) : seen(target), look(std::move(value)) {}
 
         void configurePlugins(core::PluginSet& set) override {
-            set.add(std::make_unique<Observer>(seen));
+            set.add(std::make_unique<Observer>(seen, look));
             application.configurePlugins(set);
         }
         void configure(core::AppConfig& config) override {
@@ -70,8 +67,31 @@ class ScriptedPluginTest : public ::testing::Test {
 
       private:
         std::string& seen;
+        Look look;
         lua::Application application;
     };
+
+    // What the scripts left in the globals `stopped` and `heard`.
+    [[nodiscard]] static std::string readGlobals(core::Engine& engine) {
+        lua_State* L = engine.getService<lua::ScriptPlugin>().getState();
+        lua_getglobal(L, "stopped");
+        std::string seen = lua_toboolean(L, -1) != 0 ? "stopped" : "running";
+        lua_getglobal(L, "heard");
+        const lua_Integer count = luaL_len(L, -1);
+        for (lua_Integer index = 1; index <= count; ++index) {
+            lua_rawgeti(L, -1, index);
+            seen += std::string(" ") + lua_tostring(L, -1);
+            lua_pop(L, 1);
+        }
+        lua_pop(L, 2);
+        return seen;
+    }
+
+    // Whether the easing registry still holds the curve that the plugin `curves` contributes.
+    [[nodiscard]] static std::string findCurve(core::Engine& engine) {
+        const core::EasingRegistry* curves = engine.findService<core::EasingRegistry>();
+        return curves != nullptr && curves->find("curves.half") != nullptr ? "present" : "absent";
+    }
 
     static constexpr const char* kManifest = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"atlas": {}, "maps": {}}})";
 
@@ -163,7 +183,7 @@ TEST_F(ScriptedPluginTest, StopsWithItsStopAndEndsWhatItOwns) {
             end
 
             return Maps
-        )"), std::make_unique<ObservedApplication>(seen));
+        )"), std::make_unique<ObservedApplication>(seen, &readGlobals));
         // clang-format on
         fixture.frames(1);
         ASSERT_EQ(fixture.engine().getError(), nullptr);
@@ -210,6 +230,76 @@ TEST_F(ScriptedPluginTest, ProvidesAServiceOfTheContractThatItsManifestDeclares)
     EXPECT_EQ(preferences.get("audio.volume"), "null");
 }
 
+// The plugin `counter` stands in front of the preferences of the storage, counts what it writes and hands every call to the preferences inside it.
+TEST_F(ScriptedPluginTest, WrapsAServiceOfTheContractAndCallsTheProviderInsideIt) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"counter": {}}})"},
+        {"plugins/counter/plugin.json", R"({"contract": 1, "id": "counter", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"wraps": ["haylen.storage.Preferences"]}}})"},
+        {"plugins/counter/source/plugin.lua", R"(
+            local Counter = {}
+
+            Counter.wraps = {
+                ['haylen.storage.Preferences'] = function(inner)
+                    return {
+                        get = function(_, key) return inner:get(key) end,
+                        set = function(_, key, value)
+                            writes = (writes or 0) + 1
+                            inner:set(key, value)
+                        end,
+                        remove = function(_, key) return inner:remove(key) end,
+                    }
+                end,
+            }
+
+            return Counter
+        )"},
+        {"source/main.lua", ""},
+    });
+    // clang-format on
+    fixture.frames(1);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+
+    const storage::PreferencesClient preferences = fixture.engine().getClient<storage::PreferencesClient>();
+    preferences.set("audio.volume", "0.5");
+    EXPECT_EQ(preferences.get("audio.volume"), "0.5");
+    EXPECT_EQ(fixture.lua("return tostring(writes)"), "1");
+    EXPECT_TRUE(preferences.remove("audio.volume"));
+}
+
+// The plugin `curves` adds an easing curve to the registry of the contract from its plugin file, which the plugin owns, so the curve eases while the plugin runs and leaves the registry as the plugin stops.
+TEST_F(ScriptedPluginTest, ContributesToARegistryOfTheContractUntilItStops) {
+    std::string seen;
+    {
+        // clang-format off
+        test::LuaFixture fixture({
+            {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"curves": {}}})"},
+            {"plugins/curves/plugin.json", R"({"contract": 1, "id": "curves", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"contributes": ["haylen.tweens.Easings"]}}})"},
+            {"plugins/curves/source/plugin.lua", R"(
+                local Half = {}
+
+                function Half:apply(progress)
+                    return progress * 0.5
+                end
+
+                return {contributes = {['haylen.tweens.Easings'] = {{name = 'curves.half', easing = Half}}}}
+            )"},
+            {"source/main.lua", ""},
+        }, std::make_unique<ObservedApplication>(seen, &findCurve));
+        // clang-format on
+        fixture.frames(1);
+        ASSERT_EQ(fixture.engine().getError(), nullptr);
+
+        const core::EasingRegistry* curves = fixture.engine().findService<core::EasingRegistry>();
+        ASSERT_NE(curves, nullptr);
+        const math::EasingCurve* half = curves->find("curves.half");
+        ASSERT_NE(half, nullptr);
+        EXPECT_FLOAT_EQ(half->apply(0.5f), 0.25f);
+    }
+
+    EXPECT_EQ(seen, "absent");
+}
+
 TEST_F(ScriptedPluginTest, RefusesAFileWithoutATableAServiceNamedAfterAnotherPluginAndAMissingDependency) {
     std::map<std::string, std::string> withoutMaps = package("return {}");
     withoutMaps["haylen.json"] = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"atlas": {}}})";
@@ -222,16 +312,19 @@ TEST_F(ScriptedPluginTest, RefusesAFileWithoutATableAServiceNamedAfterAnotherPlu
     expectRefusals(cases);
 }
 
-// A service of the contract needs its declaration in the manifest of the plugin, its table in the plugin file and functions that Lua runs and values that Lua carries.
+// A service of the contract needs its declaration in the manifest of the plugin, its table in the plugin file and functions that run on the frame thread, and a contribution needs a registry.
 TEST_F(ScriptedPluginTest, RefusesServicesOfTheContractThatItCannotGive) {
-    std::map<std::string, std::string> withClipboard = package("return {}");
-    withClipboard["plugins/maps/plugin.json"] = R"({"contract": 1, "id": "maps", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"provides": ["haylen.platform.Clipboard"]}}})";
+    std::map<std::string, std::string> withMemory = package("return {}");
+    withMemory["plugins/maps/plugin.json"] = R"({"contract": 1, "id": "maps", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"provides": ["haylen.core.Memory"]}}})";
+    std::map<std::string, std::string> withoutRegistry = package("return {}");
+    withoutRegistry["plugins/maps/plugin.json"] = R"({"contract": 1, "id": "maps", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"contributes": ["haylen.storage.Preferences"]}}})";
     std::map<std::string, std::string> withoutTable = package("return {}");
     withoutTable["haylen.json"] = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"atlas": {}, "maps": {}}, "engine": {"choose": {"haylen.storage.Preferences": "maps"}}})";
     withoutTable["plugins/maps/plugin.json"] = R"({"contract": 1, "id": "maps", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"provides": ["haylen.storage.Preferences"]}}})";
     const Refusal cases[] = {
-        {withClipboard, "The plugin \"maps\" declares the service \"haylen.platform.Clipboard\" in \"parts.lua.provides\" of its \"plugin.json\". The service \"haylen.platform.Clipboard\" has the function \"setText\", which takes a callback"},
-        {withoutTable, "while the \"provides\" of its plugin file gives no table for it."},
+        {withMemory, "The plugin \"maps\" declares the service \"haylen.core.Memory\" in \"parts.lua.provides\" of its \"plugin.json\". The service \"haylen.core.Memory\" has the function \"track\", which any thread may call"},
+        {withoutTable, "while the \"provides\" of its plugin file gives nothing for it."},
+        {withoutRegistry, "The plugin \"maps\" declares \"haylen.storage.Preferences\" in \"parts.lua.contributes\" of its \"plugin.json\", which is no registry of the plugin contract"},
         {package("return {provides = {['haylen.storage.Preferences'] = {}}}"), "The plugin \"maps\" provides the service \"haylen.storage.Preferences\" of the engine, which \"parts.lua.provides\" of its \"plugin.json\" does not declare."},
     };
 

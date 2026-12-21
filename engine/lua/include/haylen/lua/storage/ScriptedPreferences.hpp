@@ -1,35 +1,38 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `924153b73ec4703ee6a86d146127e41d338a764ff6d7a05a4518a10127811064`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8b53d00e0d33f4882eedb0741c31cc2b5bf041a428fa2b7595960e685c94a34b`.
 #pragma once
 
-#include <string>
+#include <lua.hpp>
 #include <string_view>
 
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/storage/PreferencesProvider.hpp"
 
 namespace haylen::lua::storage {
 
-// The provider of `haylen.storage.Preferences` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The preferences of the app, one JSON object whose keys are dotted paths into nested objects, such as `audio.volume.music`. Changes reach the disk when the app goes to the background and when it stops, on the I/O pool.
+// The provider of the service `haylen.storage.Preferences` that a Lua table gives, calling the method of the table with the name of each function. The preferences of the app, one JSON object whose keys are dotted paths into nested objects, such as `audio.volume.music`. Changes reach the disk when the app goes to the background and when it stops, on the I/O pool.
 class ScriptedPreferences final : public haylen::storage::PreferencesProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedPreferences() noexcept : ScriptedProvider(kService) {}
+    ScriptedPreferences() noexcept : ScriptedProvider(kName) {}
 
-    static constexpr std::string_view kService = "haylen.storage.Preferences";
+    static constexpr std::string_view kName = "haylen.storage.Preferences";
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
     }
 
     [[nodiscard]] std::string_view get(std::string_view key) override {
+        results.clear();
+        std::string_view result{};
         // clang-format off
         runMethod("get", [&](lua_State* L) {
             haylen::lua::Stack::push(L, key);
             callMethod(L, 1, 1);
-            getResult = haylen::lua::Stack::read<std::string>(L, -1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
         });
         // clang-format on
-        return getResult;
+        return result;
     }
 
     void set(std::string_view key, std::string_view value) override {
@@ -55,7 +58,7 @@ class ScriptedPreferences final : public haylen::storage::PreferencesProvider, p
     }
 
   private:
-    std::string getResult;
+    haylen::lua::ContractValues::Storage results;
 };
 
 } // namespace haylen::lua::storage

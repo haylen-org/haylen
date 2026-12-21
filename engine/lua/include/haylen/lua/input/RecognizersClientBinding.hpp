@@ -1,0 +1,141 @@
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3a85121c3f6578ba8b26252d93be42189d3f20cecaba7b5ad449b4f652b29901`.
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <lua.hpp>
+#include <memory>
+#include <span>
+
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/input/RecognizerClient.hpp"
+#include "haylen/input/RecognizersClient.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/Reference.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/input/ScriptedRecognizer.hpp"
+
+namespace haylen::lua::input {
+
+// The client of the service `haylen.input.Recognizers` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The recognizers of gestures that plugins add, which run in each frame after the recognizer of the taps, double taps, long presses, swipes and pinches of the engine, and whose gestures the app reads in that frame next to those of the engine. Each recognizer names the types of the gestures that it emits, which no other recognizer names.
+class RecognizersClientBinding final {
+  public:
+    static constexpr const char* kMetatable = "haylen.input.Recognizers";
+
+    // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
+    [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
+        static constexpr std::array<luaL_Reg, 4> methods{{
+            {"add", &add},
+            {"remove", &remove},
+            {"emit", &emit},
+            {nullptr, nullptr},
+        }};
+        return methods.data();
+    }
+
+  private:
+    static int add(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::input::RecognizersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto recognizer = readInputRecognizerObject(L, 2, storage);
+            const auto types = readStringList(L, 3, storage);
+            const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
+            storage.keepUntilEnd(L, owner);
+            const auto result = client.add(recognizer, types, owner);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int remove(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::input::RecognizersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto recognizer = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.remove(recognizer);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int emit(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::input::RecognizersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto recognizer = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto gesture = readInputRecognizersGesture(L, 3, storage);
+            client.emit(recognizer, gesture);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] static haylen::input::RecognizerClient readInputRecognizerObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.input.Recognizer", object)) {
+            return haylen::input::RecognizerClient(object);
+        }
+        if (lua_istable(L, index)) {
+            auto provider = std::make_unique<haylen::lua::input::ScriptedRecognizer>();
+            provider->bindTable(haylen::lua::Reference(L, index));
+            const HaylenObject made = provider->getProvidedObject();
+            storage.keepProvider(std::move(provider));
+            return haylen::input::RecognizerClient(made);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.input.Recognizer", true);
+        return haylen::input::RecognizerClient();
+    }
+
+    [[nodiscard]] static haylen::input::RecognizersClient::Gesture readInputRecognizersGesture(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::input::RecognizersClient::Gesture result;
+        lua_getfield(L, table, "type");
+        if (!lua_isnil(L, -1)) {
+            result.type = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "position");
+        if (!lua_isnil(L, -1)) {
+            result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "delta");
+        if (!lua_isnil(L, -1)) {
+            result.delta = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "scale");
+        if (!lua_isnil(L, -1)) {
+            result.scale = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "rotation");
+        if (!lua_isnil(L, -1)) {
+            result.rotation = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
+    [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        const auto count = static_cast<std::size_t>(luaL_len(L, table));
+        const std::span<HaylenString> items = storage.makeItems<HaylenString>(count);
+        for (std::size_t position = 0; position < count; ++position) {
+            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
+            items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)));
+            lua_pop(L, 1);
+        }
+        return items;
+    }
+};
+
+} // namespace haylen::lua::input

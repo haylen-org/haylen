@@ -363,6 +363,7 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/Application.cpp
   src/toolkit/Binding.cpp
   src/toolkit/Cancellation.cpp
+  src/toolkit/ContractValues.cpp
   src/toolkit/GuiAnchorConverter.cpp
   src/toolkit/JsonConverter.cpp
   src/toolkit/Module.cpp

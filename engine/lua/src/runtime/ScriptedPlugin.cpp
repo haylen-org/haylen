@@ -22,29 +22,48 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
+#include "haylen/lua/ContractClients.hpp"
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/ScriptedProviders.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/platform/plugins/NativePlugin.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/PublishedServices.hpp"
 
 namespace haylen::lua {
 
-// A service that the contract describes but whose functions Lua cannot run, or carry the values of, is refused with the reason, and a name that it does not describe with the way to name one.
-ScriptedPlugin::ScriptedPlugin(std::string plugin, std::string member, const std::vector<std::string>& declared) : pluginId(std::move(plugin)), memberId(std::move(member)) {
-    for (const std::string& name : declared) {
-        std::unique_ptr<ScriptedProvider> provider = ScriptedProviders::create(name);
-        if (provider == nullptr) {
-            const std::string_view refusal = ScriptedProviders::findRefusal(name);
-            const std::string reason = refusal.empty() ? std::string("The plugin contract describes no service of that name, so name a service of the engine, such as \"haylen.storage.Preferences\".") : std::string(refusal);
-            throw std::invalid_argument(std::format("The plugin \"{}\" declares the service \"{}\" in \"parts.lua.provides\" of its \"plugin.json\". {}", pluginId, name, reason));
+ScriptedPlugin::ScriptedPlugin(std::string plugin, std::string member, const Declared& declared) : pluginId(std::move(plugin)), memberId(std::move(member)) {
+    for (const std::string& name : declared.provides) {
+        addProvided(name, false);
+    }
+
+    for (const std::string& name : declared.wraps) {
+        addProvided(name, true);
+    }
+
+    for (const std::string& name : declared.contributes) {
+        if (!ContractClients::findContribution(name)) {
+            throw std::invalid_argument(std::format("The plugin \"{}\" declares \"{}\" in \"parts.lua.contributes\" of its \"plugin.json\", which is no registry of the plugin contract whose entries end with an owner. Name a registry, such as \"haylen.localization.CatalogSources\".", pluginId, name));
         }
 
-        provided.push_back({.name = name, .provider = std::move(provider), .bound = false});
+        contributed.push_back({.name = name, .registry = {}});
     }
+}
+
+// A service that the contract describes but whose functions Lua cannot run is refused with the reason, and a name that it does not describe with the way to name one.
+void ScriptedPlugin::addProvided(const std::string& name, bool wraps) {
+    std::unique_ptr<ScriptedProvider> provider = ScriptedProviders::create(name);
+    if (provider == nullptr) {
+        const std::string_view refusal = ScriptedProviders::findRefusal(name);
+        const std::string reason = refusal.empty() ? std::string("The plugin contract describes no service of that name, so name a service of the engine, such as \"haylen.storage.Preferences\".") : std::string(refusal);
+        throw std::invalid_argument(std::format("The plugin \"{}\" declares the service \"{}\" in \"parts.lua.{}\" of its \"plugin.json\". {}", pluginId, name, wraps ? "wraps" : "provides", reason));
+    }
+
+    provided.push_back({.name = name, .provider = std::move(provider), .wraps = wraps, .inner = {}, .bound = false});
 }
 
 void ScriptedPlugin::addAll(haylen::core::PluginSet& set, const haylen::io::Package& package) {
@@ -60,7 +79,7 @@ void ScriptedPlugin::addAll(haylen::core::PluginSet& set, const haylen::io::Pack
         }
 
         std::string member = set.contains(plugin.id) ? plugin.id + std::string(kEnginePartSuffix) : plugin.id;
-        set.add(std::make_unique<ScriptedPlugin>(plugin.id, std::move(member), readProvided(package, plugin.id)));
+        set.add(std::make_unique<ScriptedPlugin>(plugin.id, std::move(member), readDeclared(package, plugin.id)));
     }
 }
 
@@ -68,24 +87,26 @@ bool ScriptedPlugin::hasFile(const haylen::io::Package& package, const std::stri
     return package.exists(haylen::io::Path::plugin(id, haylen::io::Path::kSourceDirectory) + "/plugin.lua");
 }
 
-// The services of the contract that the Lua part provides come from `parts.lua.provides` of the `plugin.json` of the plugin, since the plugin set checks them before any Lua runs.
-std::vector<std::string> ScriptedPlugin::readProvided(const haylen::io::Package& package, const std::string& id) {
+// The services of the contract that the Lua part provides, wraps and contributes to come from `parts.lua` of the `plugin.json` of the plugin, since the plugin set checks them before any Lua runs.
+ScriptedPlugin::Declared ScriptedPlugin::readDeclared(const haylen::io::Package& package, const std::string& id) {
     const std::string path = haylen::io::Path::plugin(id, haylen::io::Path::kPluginManifestFile);
     const haylen::core::Json document = haylen::core::JsonReader::parse(package.readText(path), path);
     const haylen::core::JsonReader manifest(document, path);
     const std::optional<haylen::core::JsonReader> parts = manifest.find("parts");
     const std::optional<haylen::core::JsonReader> part = parts ? parts->find("lua") : std::nullopt;
-    const std::optional<haylen::core::JsonReader> list = part ? part->find("provides") : std::nullopt;
-    std::vector<std::string> names;
-    if (!list) {
-        return names;
+    Declared declared;
+    if (!part) {
+        return declared;
     }
 
-    for (std::size_t index = 0; index < list->size(); ++index) {
-        names.push_back(list->item(index).readText());
+    for (const auto& [key, names] : {std::pair{"provides", &declared.provides}, std::pair{"wraps", &declared.wraps}, std::pair{"contributes", &declared.contributes}}) {
+        const std::optional<haylen::core::JsonReader> list = part->find(key);
+        for (std::size_t index = 0; list && index < list->size(); ++index) {
+            names->push_back(list->item(index).readText());
+        }
     }
 
-    return names;
+    return declared;
 }
 
 void ScriptedPlugin::define(haylen::core::PluginDefinition& definition) {
@@ -93,20 +114,30 @@ void ScriptedPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.setName(pluginId);
     definition.require(ScriptPlugin::kService, scriptObject);
     for (Provided& service : provided) {
+        if (service.wraps) {
+            definition.wrap(service.name, service.provider->getProvidedObject(), service.inner);
+            continue;
+        }
+
         definition.provide(service.name, service.provider->getProvidedObject());
+    }
+
+    for (Contributed& registry : contributed) {
+        definition.require(registry.name, registry.registry);
     }
 }
 
-ScriptedPlugin::Provided* ScriptedPlugin::findProvided(std::string_view name) noexcept {
-    const auto found = std::ranges::find(provided, name, &Provided::name);
+ScriptedPlugin::Provided* ScriptedPlugin::findProvided(std::string_view name, bool wraps) noexcept {
+    const auto found = std::ranges::find_if(provided, [name, wraps](const Provided& service) { return service.name == name && service.wraps == wraps; });
     return found == provided.end() ? nullptr : &*found;
 }
 
 // The plugin keeps its table from the moment it loaded, so a `start` that fails still lets go of what the plugin added when it stops. What `start` registers without an owner belongs to the table of the plugin.
 void ScriptedPlugin::start(haylen::core::Engine& engine) {
-    ScriptPlugin& script = engine.getService<ScriptPlugin>();
-    published = &script.getPublishedServices();
-    lua_State* L = Runtime::getMainThread(script.getState());
+    script = &engine.getService<ScriptPlugin>();
+    published = &script->getPublishedServices();
+    owner = script->getLifetimes().create({});
+    lua_State* L = Runtime::getMainThread(script->getState());
     Runtime::protectedRun(L, [this](lua_State* state) { load(state); });
 
     table.push(L);
@@ -120,7 +151,7 @@ void ScriptedPlugin::load(lua_State* L) {
     Stack::push(L, pluginId + std::string(kModule));
     lua_call(L, 1, 1);
     if (!lua_istable(L, -1)) {
-        throw std::invalid_argument(std::format("The file \"plugins/{}/source/plugin.lua\" returns a {}, not the table of the plugin \"{}\". Return a table with its \"start\", \"stop\", \"hooks\" and \"provides\".", pluginId, luaL_typename(L, -1), pluginId));
+        throw std::invalid_argument(std::format("The file \"plugins/{}/source/plugin.lua\" returns a {}, not the table of the plugin \"{}\". Return a table with its \"start\", \"stop\", \"hooks\", \"provides\", \"wraps\" and \"contributes\".", pluginId, luaL_typename(L, -1), pluginId));
     }
 
     const int index = lua_gettop(L);
@@ -128,14 +159,21 @@ void ScriptedPlugin::load(lua_State* L) {
     checkField(L, index, "stop", LUA_TFUNCTION);
     checkField(L, index, "hooks", LUA_TTABLE);
     checkField(L, index, "provides", LUA_TTABLE);
+    checkField(L, index, "wraps", LUA_TTABLE);
+    checkField(L, index, "contributes", LUA_TTABLE);
     table = Reference(L, index);
+    ContractClients::install(L);
     addHooks(L, index);
     publish(L, index);
+    wrap(L, index);
     for (const Provided& service : provided) {
         if (!service.bound) {
-            throw std::invalid_argument(std::format("The plugin \"{}\" declares the service \"{}\" in \"parts.lua.provides\" of its \"plugin.json\", while the \"provides\" of its plugin file gives no table for it. Add the table of the service under its name.", pluginId, service.name));
+            const char* key = service.wraps ? "wraps" : "provides";
+            throw std::invalid_argument(std::format("The plugin \"{}\" declares the service \"{}\" in \"parts.lua.{}\" of its \"plugin.json\", while the \"{}\" of its plugin file gives nothing for it. Add it under the name of the service.", pluginId, service.name, key, key));
         }
     }
+
+    contribute(L, index);
 }
 
 void ScriptedPlugin::checkField(lua_State* L, int index, const char* name, int type) const {
@@ -200,7 +238,7 @@ void ScriptedPlugin::publish(lua_State* L, int index) {
         }
 
         const std::string name = Stack::read<std::string>(L, -2);
-        if (Provided* service = findProvided(name)) {
+        if (Provided* service = findProvided(name, false)) {
             service->provider->bindTable(Reference(L, -1));
             service->bound = true;
             lua_pop(L, 1);
@@ -222,6 +260,106 @@ void ScriptedPlugin::publish(lua_State* L, int index) {
     lua_pop(L, 1);
 }
 
+// Each wrapper is a function that receives the client of the provider inside it, which ends as the plugin stops, and returns the table of the wrapper.
+void ScriptedPlugin::wrap(lua_State* L, int index) {
+    lua_getfield(L, index, "wraps");
+    if (lua_isnil(L, -1)) {
+        lua_pop(L, 1);
+        return;
+    }
+
+    const int wraps = lua_gettop(L);
+    lua_pushnil(L);
+    while (lua_next(L, wraps) != 0) {
+        const std::string name = lua_type(L, -2) == LUA_TSTRING ? Stack::read<std::string>(L, -2) : std::string();
+        Provided* service = findProvided(name, true);
+        if (service == nullptr || !lua_isfunction(L, -1)) {
+            throw std::invalid_argument(std::format("The \"wraps\" of the plugin \"{}\" maps the names of the services that \"parts.lua.wraps\" of its \"plugin.json\" declares to functions that return the table of each wrapper.", pluginId));
+        }
+
+        ContractValues::pushObject(L, service->inner, service->name.c_str());
+        clients.emplace_back(L, -1);
+        lua_call(L, 1, 1);
+        if (!lua_istable(L, -1)) {
+            throw std::invalid_argument(std::format("The wrapper of the service \"{}\" of the plugin \"{}\" returns a {}, not the table of the wrapper.", name, pluginId, luaL_typename(L, -1)));
+        }
+
+        service->provider->bindTable(Reference(L, -1));
+        service->bound = true;
+        lua_pop(L, 1);
+    }
+
+    lua_pop(L, 1);
+}
+
+// Each contribution is a table whose fields are the parameters of the `add` of its registry by their names, without the owner, which is the plugin.
+void ScriptedPlugin::contribute(lua_State* L, int index) const {
+    lua_getfield(L, index, "contributes");
+    const int contributes = lua_gettop(L);
+    for (const Contributed& registry : contributed) {
+        if (lua_isnil(L, contributes) || lua_getfield(L, contributes, registry.name.c_str()) != LUA_TTABLE) {
+            throw std::invalid_argument(std::format("The plugin \"{}\" declares the registry \"{}\" in \"parts.lua.contributes\" of its \"plugin.json\", while the \"contributes\" of its plugin file gives no list of entries for it. Add the list under the name of the registry.", pluginId, registry.name));
+        }
+
+        const ContractClients::Contribution shape = *ContractClients::findContribution(registry.name);
+        const int entries = lua_gettop(L);
+        const lua_Integer count = luaL_len(L, entries);
+        for (lua_Integer position = 1; position <= count; ++position) {
+            lua_rawgeti(L, entries, position);
+            const int entry = lua_gettop(L);
+            luaL_checktype(L, entry, LUA_TTABLE);
+            Table::checkFields(L, entry, {shape.parameters});
+            if (lua_getfield(L, entry, std::string(shape.parameters[shape.owner]).c_str()) != LUA_TNIL) {
+                throw std::invalid_argument(std::format("The entry {} that the plugin \"{}\" contributes to \"{}\" names its owner, while the plugin owns every entry it contributes. Leave the owner out.", position, pluginId, registry.name));
+            }
+
+            lua_pop(L, 1);
+            ContractValues::pushObject(L, registry.registry, registry.name.c_str());
+            lua_getfield(L, -1, "add");
+            lua_insert(L, -2);
+            for (std::size_t parameter = 0; parameter < shape.parameters.size(); ++parameter) {
+                if (parameter == shape.owner) {
+                    ContractValues::pushOwner(L, owner);
+                    continue;
+                }
+
+                lua_getfield(L, entry, std::string(shape.parameters[parameter]).c_str());
+            }
+
+            lua_call(L, static_cast<int>(shape.parameters.size()) + 1, 0);
+            lua_pop(L, 1);
+        }
+
+        lua_pop(L, 1);
+    }
+
+    if (!lua_isnil(L, contributes)) {
+        lua_pushnil(L);
+        while (lua_next(L, contributes) != 0) {
+            const bool declared = lua_type(L, -2) == LUA_TSTRING && std::ranges::any_of(contributed, [L](const Contributed& registry) { return registry.name == lua_tostring(L, -2); });
+            lua_pop(L, 1);
+            if (!declared) {
+                throw std::invalid_argument(std::format("The \"contributes\" of the plugin \"{}\" maps the names of the registries that \"parts.lua.contributes\" of its \"plugin.json\" declares to the lists of their entries.", pluginId));
+            }
+        }
+    }
+
+    lua_pop(L, 1);
+}
+
+void ScriptedPlugin::endClients() {
+    if (clients.empty()) {
+        return;
+    }
+
+    lua_State* L = clients.front().getState();
+    for (const Reference& client : std::exchange(clients, {})) {
+        client.push(L);
+        ContractValues::endObject(L, -1);
+        lua_pop(L, 1);
+    }
+}
+
 // A plugin that fails to stop still lets go of its services and of what it owns.
 void ScriptedPlugin::stop(haylen::core::Engine&) {
     for (const std::uint64_t service : std::exchange(services, {})) {
@@ -233,7 +371,10 @@ void ScriptedPlugin::stop(haylen::core::Engine&) {
         service.bound = false;
     }
 
+    endClients();
+    const HaylenOwner contributions = std::exchange(owner, 0);
     if (!table.isValid()) {
+        script->getLifetimes().end(contributions);
         return;
     }
 
@@ -242,10 +383,12 @@ void ScriptedPlugin::stop(haylen::core::Engine&) {
         call(stopping, "stop");
     } catch (...) {
         release(stopping);
+        script->getLifetimes().end(contributions);
         throw;
     }
 
     release(stopping);
+    script->getLifetimes().end(contributions);
 }
 
 void ScriptedPlugin::call(const Reference& target, const char* name) {

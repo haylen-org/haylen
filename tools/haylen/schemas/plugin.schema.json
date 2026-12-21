@@ -24,7 +24,25 @@
                     "properties": {
                         "provides": {
                             "type": "array",
-                            "description": "The services of the plugin contract that the plugin file gives through the tables of its provides under their names, which the plugin set hands to the plugins that use them. A service qualifies when its functions all run on the frame thread and take and return values that Lua carries.",
+                            "description": "The services of the plugin contract that the plugin file gives through the tables of its provides under their names, which the plugin set hands to the plugins that use them. A service qualifies when its functions all run on the frame thread.",
+                            "uniqueItems": true,
+                            "items": {
+                                "type": "string",
+                                "pattern": "^haylen\\.[a-z][a-z0-9]*\\.[A-Z][A-Za-z0-9]*$"
+                            }
+                        },
+                        "wraps": {
+                            "type": "array",
+                            "description": "The services of the plugin contract that the plugin file wraps through the functions of its wraps under their names, each of which receives the client of the provider inside the wrapper and returns the table of the wrapper. A service qualifies when its functions all run on the frame thread.",
+                            "uniqueItems": true,
+                            "items": {
+                                "type": "string",
+                                "pattern": "^haylen\\.[a-z][a-z0-9]*\\.[A-Z][A-Za-z0-9]*$"
+                            }
+                        },
+                        "contributes": {
+                            "type": "array",
+                            "description": "The registries of the plugin contract that the plugin file adds entries to through the lists of its contributes under their names, which belong to the plugin and end when it stops.",
                             "uniqueItems": true,
                             "items": {
                                 "type": "string",

@@ -5,7 +5,7 @@
     {
       "name": "CatalogSource",
       "documentation": "A source of texts that a plugin adds to the catalog, such as one that downloads the texts of each language from a server. The texts of a source lie over the texts of the package, key by key, and the texts of a source added later lie over those of a source added before it.",
-      "lua": {"reason": "Scripts add their texts with `localization.add` and `localization.loadFolderAsync`, while a source of a plugin delivers the texts of each language from its own place, such as a server."},
+      "lua": {"module": "haylen.plugins"},
       "functions": [
         {
           "name": "load",
@@ -95,7 +95,7 @@
       "name": "CatalogSources",
       "kind": "registry",
       "documentation": "The sources of texts that plugins add to the catalog, whose texts lie over the texts of the package while their owners last.",
-      "lua": {"reason": "Scripts add their texts with `localization.add` and `localization.loadFolderAsync`, while a source of a plugin delivers the texts of each language from its own place, such as a server."},
+      "lua": {"module": "haylen.plugins"},
       "functions": [
         {
           "name": "add",

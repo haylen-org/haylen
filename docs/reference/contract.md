@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 108 of the contract.
+The engine follows version 109 of the contract.
 
 ## The context content
 
@@ -800,7 +800,7 @@ In Lua: the module `haylen.debug` reaches it.
 
 An interface. A part of a debug drawing, such as the shapes of the physics worlds, which draws while its drawing is on. The C++ layer calls it through `debug::DrawerClient` and implements it through `debug::DrawerProvider`.
 
-In Lua: A part of a debug drawing draws through `DebugDraw`, an object of an interface that Lua does not carry, so scripts turn drawings on and off with `debug.drawing` and draw their own shapes on the canvases of `haylen.graphics2d`.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1320,7 +1320,7 @@ The translated text of the app, which the built-in plugin `haylen.localization` 
 
 An interface. A source of texts that a plugin adds to the catalog, such as one that downloads the texts of each language from a server. The texts of a source lie over the texts of the package, key by key, and the texts of a source added later lie over those of a source added before it. The C++ layer calls it through `localization::CatalogSourceClient` and implements it through `localization::CatalogSourceProvider`.
 
-In Lua: Scripts add their texts with `localization.add` and `localization.loadFolderAsync`, while a source of a plugin delivers the texts of each language from its own place, such as a server.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1354,7 +1354,7 @@ The current language changed, because the app picked one, the languages of the s
 
 A registry service. The sources of texts that plugins add to the catalog, whose texts lie over the texts of the package while their owners last. The C++ layer calls it through `localization::CatalogSourcesClient` and implements it through `localization::CatalogSourcesProvider`.
 
-In Lua: Scripts add their texts with `localization.add` and `localization.loadFolderAsync`, while a source of a plugin delivers the texts of each language from its own place, such as a server.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3767,7 +3767,7 @@ How a change of the stack ended.
 
 An interface. A type of scene that a plugin adds by name, whose hooks the engine calls for every scene of the type with the handle of the scene, through the states that every scene passes: it loads, enters, is covered while other scenes sit on top, exits and unloads. The C++ layer calls it through `scenes::SceneTypeClient` and implements it through `scenes::SceneTypeProvider`.
 
-In Lua: Scripts push their scenes as tables through `haylen.scene`, while a type of a plugin serves the scenes that C++ pushes by the name of the type.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3824,7 +3824,7 @@ How a change of the stack plays.
 
 A registry service. The types of scenes that plugins add by name, which `Scenes.push` and `Scenes.replace` make scenes of. The C++ layer calls it through `scenes::SceneTypesClient` and implements it through `scenes::SceneTypesProvider`.
 
-In Lua: Scripts push their scenes as tables through `haylen.scene`, while a type of a plugin serves the scenes that C++ pushes by the name of the type.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -4030,7 +4030,7 @@ Where a GUI lays out its root: inside the safe area, over the whole visible scre
 
 An interface. What a kind of node or a layer of a plugin draws with, in units of the UI, which the UI hands it for the duration of the call that paints. The UI records what it draws and replays it in the place of the node or the layer, inside the clips of the areas that scroll around it. The C++ layer calls it through `ui::PainterClient` and implements it through `ui::PainterProvider`.
 
-In Lua: Only the kinds and layers of C and C++ paint through it, while a kind that `ui.addComponent` adds builds its nodes from the other kinds.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -4069,7 +4069,7 @@ What the UI tells of a node that a kind makes.
 
 An interface. A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released. The C++ layer calls it through `ui::LayerClient` and implements it through `ui::LayerProvider`.
 
-In Lua: A layer draws through `Painter`, an object of an interface that Lua does not carry, so scripts show their interface as GUIs of `haylen.ui`, which the UI stacks in its layers.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -4172,7 +4172,7 @@ An action of the navigation of the UI that a key, a gamepad or a remote pressed 
 
 An interface. Where an accessibility provider adds the elements that screen readers read for what it draws, which the UI hands it for the duration of the call. The C++ layer calls it through `ui::AccessibilityElementsClient` and implements it through `ui::AccessibilityElementsProvider`.
 
-In Lua: A provider describes what it draws through it, while scripts describe what they show through the nodes of their GUIs of `haylen.ui`.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -4182,7 +4182,7 @@ In Lua: A provider describes what it draws through it, while scripts describe wh
 
 An interface. What screen readers read for something that a plugin draws without nodes of the UI, such as a layer of its own or a game in a play area, and how it answers their actions. The C++ layer calls it through `ui::AccessibilityProviderClient` and implements it through `ui::AccessibilityProviderProvider`.
 
-In Lua: A provider describes what it draws through `AccessibilityElements`, an object of an interface that Lua does not carry, so scripts describe what they show through the nodes of their GUIs of `haylen.ui`.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -4193,7 +4193,7 @@ In Lua: A provider describes what it draws through `AccessibilityElements`, an o
 
 An interface. A field of text that a plugin draws itself, such as a field of a layer of its own, which edits through the text input of the platform with its input methods and its on-screen keyboard while its session lasts. The C++ layer calls it through `ui::TextInputSessionClient` and implements it through `ui::TextInputSessionProvider`.
 
-In Lua: Scripts edit text through the fields of the GUIs of `haylen.ui`, while a session serves a plugin that draws its own field with the paint of C++.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -4272,7 +4272,7 @@ In Lua: the module `haylen.ui` reaches it.
 
 A registry service. The layers that plugins add to the layer stack of the UI. The C++ layer calls it through `ui::LayersClient` and implements it through `ui::LayersProvider`.
 
-In Lua: A layer draws through `Painter`, an object of an interface that Lua does not carry, so scripts show their interface as GUIs of `haylen.ui`, which the UI stacks in its layers.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -4283,7 +4283,7 @@ In Lua: A layer draws through `Painter`, an object of an interface that Lua does
 
 A registry service. The providers of what screen readers read for what plugins draw without nodes of the UI. The C++ layer calls it through `ui::AccessibilityProvidersClient` and implements it through `ui::AccessibilityProvidersProvider`.
 
-In Lua: A provider describes what it draws through `AccessibilityElements`, an object of an interface that Lua does not carry, so scripts describe what they show through the nodes of their GUIs of `haylen.ui`.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -4294,7 +4294,7 @@ In Lua: A provider describes what it draws through `AccessibilityElements`, an o
 
 A registry service. The fields of text that plugins draw themselves, which take the text input of the platform from the fields of the GUIs while their session lasts, one at a time. The C++ layer calls it through `ui::TextInputSessionsClient` and implements it through `ui::TextInputSessionsProvider`.
 
-In Lua: Scripts edit text through the fields of the GUIs of `haylen.ui`, while a session serves a plugin that draws its own field with the paint of C++.
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |

@@ -55,7 +55,7 @@ A file of the description names its context and lists its entries. A service is 
 
 The key `luaModules` of a context names the Lua modules that bind the context through its generated clients, such as `"luaModules": ["haylen.events", "haylen.types"]` of `core.json`. No two contexts name one module, and the tests `LuaVocabularyTest` hold these modules to the verbs of the Lua API, as the [API policy](api-policy.md#the-verbs-of-the-lua-api) lists them.
 
-Every service and interface says how scripts reach it in the key `lua`: the Lua module that binds what it offers, such as `{"module": "haylen.storage"}`, or the sentence that says why no module binds it, such as a function that any thread calls, where Lua never runs. The reference page shows it under each entry, and the tests `ContractTest` of `tools/tests/repository/test_contract.py` fail on an entry without the key, or with a module that the Lua layer does not install, and name the entry.
+Every service and interface says how scripts reach it in the key `lua`: the Lua module that binds what it offers, such as `{"module": "haylen.storage"}`, `{"module": "haylen.plugins"}` for what the plugin file of a Lua plugin provides, wraps or contributes to, or the sentence that says why no module binds it, such as a function that any thread calls, where Lua never runs. The reference page shows it under each entry, and the tests `ContractTest` of `tools/tests/repository/test_contract.py` fail on an entry without the key, or with a module that the Lua layer does not install, and name the entry.
 
 A service whose provider a platform may lack, such as the fonts of the system, says why in the key `absent`, a sentence that its client answers with where no plugin provides it. A function of its client that can fail throws `core::ContractError` with `unsupported` and that sentence, and a function that cannot fail returns at once, with a value-initialized result when it returns one. The reference shows the sentence under the service, and a service without the key keeps a client that calls its table.
 
@@ -167,11 +167,13 @@ class Memory final : public haylen::core::MemoryProvider {
 };
 ```
 
-The Lua layer gets a provider of each service whose functions all run on the frame thread and take and return only values that Lua carries, `lua::<context>::Scripted<Service>` in `engine/lua/include/haylen/lua/<context>/`, such as `lua::storage::ScriptedPreferences`. It derives from the provider of the service and from `lua::ScriptedProvider` and calls the method of the same name of a Lua table, which the [plugin file](../platform/plugins.md#services-of-the-contract-in-lua) of a plugin gives. The class `lua::ScriptedProviders` makes the provider of a service by its name, and tells for every other service the function and the reason that keep Lua from providing it, such as a function that any thread may call or a value that is a list, a callback or an object of an interface.
+The Lua layer gets a provider of each service and interface whose functions all run on the frame thread, `lua::<context>::Scripted<Name>` in `engine/lua/include/haylen/lua/<context>/`, such as `lua::storage::ScriptedPreferences`. It derives from the provider of the C++ layer and from `lua::ScriptedProvider` and calls the method of the same name of a Lua table, which the [plugin file](../platform/plugins.md#services-of-the-contract-in-lua) of a plugin gives. The class `lua::ScriptedProviders` makes the provider of a service by its name, and tells for every other service the function and the thread that keep Lua from providing it.
 
 ```cpp
 std::unique_ptr<haylen::lua::ScriptedProvider> provider = haylen::lua::ScriptedProviders::create("haylen.storage.Preferences");
 ```
+
+The Lua layer gets a client too, `lua::<context>::<Name>ClientBinding`, for each service and interface that code outside the engine reaches, whose methods call the client of the C++ layer with the functions that the frame thread may call. Scripts receive a client wherever the contract hands them an object, such as the provider that a plugin wraps. The class `lua::ContractClients` installs the metatable of every client as the Lua state starts and tells, for each registry whose `add` takes an owner and objects that a table gives, the parameters that a contribution of a plugin file names. The class `lua::ContractValues` moves every value kind between the Lua stack and the C++ layer, with the storage that keeps what a call borrows, such as its texts and the providers of the tables that a script hands over, and the loans that end the objects and sinks that the engine lends to a script for one call.
 
 ## Events
 

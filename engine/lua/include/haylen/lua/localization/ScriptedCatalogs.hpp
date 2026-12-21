@@ -1,55 +1,60 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5dd38899b1d8981f516c2f339d1dceb30cf18ff91b2fd132aa2e5fb476ab702d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e35ddb6712f0227f2713b354cde24d0b7a13c690fd64fea3fd7fc0ebea829770`.
 #pragma once
 
 #include <exception>
-#include <string>
+#include <lua.hpp>
 #include <string_view>
 
 #include "haylen/core/Variant.hpp"
 #include "haylen/localization/CatalogsProvider.hpp"
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 
 namespace haylen::lua::localization {
 
-// The provider of `haylen.localization.Catalogs` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The catalog of one engine, whose texts the interface of the app and the scripts read in the current language. Keys missing from the current language come from the fallback language, and keys missing from both come back unchanged so the gap shows on screen.
+// The provider of the service `haylen.localization.Catalogs` that a Lua table gives, calling the method of the table with the name of each function. The catalog of one engine, whose texts the interface of the app and the scripts read in the current language. Keys missing from the current language come from the fallback language, and keys missing from both come back unchanged so the gap shows on screen.
 class ScriptedCatalogs final : public haylen::localization::CatalogsProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedCatalogs() noexcept : ScriptedProvider(kService) {}
+    ScriptedCatalogs() noexcept : ScriptedProvider(kName) {}
 
-    static constexpr std::string_view kService = "haylen.localization.Catalogs";
+    static constexpr std::string_view kName = "haylen.localization.Catalogs";
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
     }
 
     [[nodiscard]] std::string_view getLanguage() noexcept override {
+        results.clear();
+        std::string_view result{};
         try {
             // clang-format off
             runMethod("getLanguage", [&](lua_State* L) {
                 callMethod(L, 0, 1);
-                getLanguageResult = haylen::lua::Stack::read<std::string>(L, -1);
+                result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
             });
             // clang-format on
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
-        return getLanguageResult;
+        return result;
     }
 
     [[nodiscard]] std::string_view getFallback() noexcept override {
+        results.clear();
+        std::string_view result{};
         try {
             // clang-format off
             runMethod("getFallback", [&](lua_State* L) {
                 callMethod(L, 0, 1);
-                getFallbackResult = haylen::lua::Stack::read<std::string>(L, -1);
+                result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
             });
             // clang-format on
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
-        return getFallbackResult;
+        return result;
     }
 
     void setLanguage(std::string_view language) override {
@@ -90,21 +95,21 @@ class ScriptedCatalogs final : public haylen::localization::CatalogsProvider, pu
     }
 
     [[nodiscard]] std::string_view getText(std::string_view key, const haylen::core::Variant& arguments) override {
+        results.clear();
+        std::string_view result{};
         // clang-format off
         runMethod("getText", [&](lua_State* L) {
             haylen::lua::Stack::push(L, key);
             haylen::lua::VariantConverter::push(L, arguments);
             callMethod(L, 2, 1);
-            getTextResult = haylen::lua::Stack::read<std::string>(L, -1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
         });
         // clang-format on
-        return getTextResult;
+        return result;
     }
 
   private:
-    std::string getLanguageResult;
-    std::string getFallbackResult;
-    std::string getTextResult;
+    haylen::lua::ContractValues::Storage results;
 };
 
 } // namespace haylen::lua::localization

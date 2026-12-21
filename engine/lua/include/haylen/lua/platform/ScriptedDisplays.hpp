@@ -1,24 +1,25 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac5c98830a1787287f6c55a7d557aa70c364a163ce9ca190204dbf8e785987bd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7f29c8377c84ab6b86663ad57f3cca750099d39a1ee2cfe276256fa35349ed1e`.
 #pragma once
 
-#include <lua.hpp>
-
 #include <exception>
+#include <lua.hpp>
 #include <string_view>
 
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/platform/DisplaysClient.hpp"
 #include "haylen/platform/DisplaysProvider.hpp"
 
 namespace haylen::lua::platform {
 
-// The provider of `haylen.platform.Displays` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them.
+// The provider of the service `haylen.platform.Displays` that a Lua table gives, calling the method of the table with the name of each function. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them.
 class ScriptedDisplays final : public haylen::platform::DisplaysProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedDisplays() noexcept : ScriptedProvider(kService) {}
+    ScriptedDisplays() noexcept : ScriptedProvider(kName) {}
 
-    static constexpr std::string_view kService = "haylen.platform.Displays";
+    static constexpr std::string_view kName = "haylen.platform.Displays";
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
@@ -27,7 +28,7 @@ class ScriptedDisplays final : public haylen::platform::DisplaysProvider, public
     void add(const haylen::platform::DisplaysClient::Description& description) override {
         // clang-format off
         runMethod("add", [&](lua_State* L) {
-            pushDisplaysDescription(L, description);
+            pushPlatformDisplaysDescription(L, description);
             callMethod(L, 1, 0);
         });
         // clang-format on
@@ -36,7 +37,7 @@ class ScriptedDisplays final : public haylen::platform::DisplaysProvider, public
     void update(const haylen::platform::DisplaysClient::Description& description) override {
         // clang-format off
         runMethod("update", [&](lua_State* L) {
-            pushDisplaysDescription(L, description);
+            pushPlatformDisplaysDescription(L, description);
             callMethod(L, 1, 0);
         });
         // clang-format on
@@ -56,7 +57,7 @@ class ScriptedDisplays final : public haylen::platform::DisplaysProvider, public
         // clang-format off
         runMethod("postInput", [&](lua_State* L) {
             haylen::lua::Stack::push(L, id);
-            pushDisplaysInput(L, input);
+            pushPlatformDisplaysInput(L, input);
             callMethod(L, 2, 0);
         });
         // clang-format on
@@ -76,7 +77,7 @@ class ScriptedDisplays final : public haylen::platform::DisplaysProvider, public
     }
 
   private:
-    static void pushDisplaysDescription(lua_State* L, const haylen::platform::DisplaysClient::Description& value) {
+    static void pushPlatformDisplaysDescription(lua_State* L, const haylen::platform::DisplaysClient::Description& value) {
         lua_createtable(L, 0, 11);
         haylen::lua::Stack::push(L, value.id);
         lua_setfield(L, -2, "id");
@@ -102,7 +103,7 @@ class ScriptedDisplays final : public haylen::platform::DisplaysProvider, public
         lua_setfield(L, -2, "surface");
     }
 
-    static void pushDisplaysInput(lua_State* L, const haylen::platform::DisplaysClient::Input& value) {
+    static void pushPlatformDisplaysInput(lua_State* L, const haylen::platform::DisplaysClient::Input& value) {
         lua_createtable(L, 0, 6);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");

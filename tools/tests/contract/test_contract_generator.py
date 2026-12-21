@@ -10,6 +10,7 @@ from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_generator import ContractGenerator
 from haylen.contract.contract_rules import ContractRules
 from haylen.contract.cpp_layer_writer import CppLayerWriter
+from haylen.contract.lua_client_writer import LuaClientWriter
 from haylen.contract.lua_provider_writer import LuaProviderWriter
 from haylen.contract.reference_writer import ReferenceWriter
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
@@ -324,7 +325,7 @@ class ContractGeneratorTest:
         assert not any(name.startswith("engine/include/haylen/test/") for name in written)
         assert generator.check(ToolingFixture(tmp_path).context.process)["files"] == len(written)
 
-    def test_lua_provides_the_services_of_the_frame_thread_whose_values_it_carries_and_says_why_not_the_others(self, tmp_path):
+    def test_lua_provides_the_services_and_interfaces_of_the_frame_thread_and_says_why_not_the_others(self, tmp_path):
         document = ContractGeneratorTest.document()
         function = {"name": "measure", "documentation": "Measures.", "thread": "frame", "errors": [], "parameters": [{"name": "label", "type": "string", "documentation": "The label."}]}
         function["returns"] = {"type": "struct<Point>", "documentation": "The size."}
@@ -340,6 +341,40 @@ class ContractGeneratorTest:
         assert 'if (service == "haylen.test.Rulers") {' in index
         assert '"The service \\"haylen.test.Shapes\\" has the function \\"getCount\\", which any thread may call, while Lua runs only on the frame thread' in index
         assert "haylen/lua/test/ScriptedShapes.hpp" not in files
+
+        assert "haylen/lua/test/ScriptedPainter.hpp" in files
+
+    def test_lua_reaches_every_service_and_interface_through_a_client_and_contributes_to_registries_with_an_owner(self, tmp_path):
+        document = ContractGeneratorTest.document()
+        add = {
+            "name": "add",
+            "documentation": "Adds a painter.",
+            "thread": "frame",
+            "errors": [],
+            "parameters": [
+                {"name": "label", "type": "string", "documentation": "The label."},
+                {"name": "painter", "type": "object<Painter>", "documentation": "The painter."},
+                {"name": "owner", "type": "owner", "documentation": "The owner."},
+            ],
+            "returns": {"type": "handle<Entry>", "documentation": "The entry."},
+        }
+        remove = {
+            "name": "remove",
+            "documentation": "Removes a painter.",
+            "thread": "frame",
+            "errors": ["stale"],
+            "parameters": [{"name": "entry", "type": "handle<Entry>", "documentation": "The entry."}],
+        }
+        document["services"].append({"name": "Painters", "kind": "registry", "documentation": "Holds painters.", "functions": [add, remove]})
+        description = ContractGeneratorTest.description(tmp_path, [document])
+        files = LuaClientWriter(description).files()
+        client = files["haylen/lua/test/PaintersClientBinding.hpp"]
+        index = files[LuaClientWriter.INDEX]
+        assert 'static constexpr const char* kMetatable = "haylen.test.Painters";' in client
+        assert "storage.keepUntilEnd(L, owner);" in client
+        assert "haylen/lua/test/PainterClientBinding.hpp" in files
+        assert "haylen.test.Painters" in index
+        assert "kTestPainters" in index
 
     def test_each_broken_rule_names_the_file_and_the_entry(self, tmp_path):
         function = {"documentation": "Does it.", "parameters": []}
@@ -436,4 +471,5 @@ class ContractGeneratorTest:
         document["services"][0]["structs"][1]["fields"] = [field for field in document["services"][0]["structs"][1]["fields"] if field["type"] != "object<Painter>"]
         (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
         removed = generator.generate(ToolingFixture(tmp_path).context.process)["removed"]
-        assert removed == ["engine/include/haylen/test/PainterClient.hpp", "engine/include/haylen/test/PainterProvider.hpp"]
+        painter = ["engine/include/haylen/test/PainterClient.hpp", "engine/include/haylen/test/PainterProvider.hpp"]
+        assert removed == [*painter, "engine/lua/include/haylen/lua/test/PainterClientBinding.hpp", "engine/lua/include/haylen/lua/test/ScriptedPainter.hpp"]

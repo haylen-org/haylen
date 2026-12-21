@@ -1,24 +1,26 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `260ed8e0332bab0d9095df34ac87cd319970cb954e5f5257b6c1859ae30f6374`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `feed89ce11e2f78649a85d44bab616eda1afdad8c79f38c1904376beab016532`.
 #pragma once
 
-#include <lua.hpp>
-
 #include <exception>
+#include <lua.hpp>
 #include <string_view>
 
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/viewport/ScalingPolicy.hpp"
+#include "haylen/viewport/ViewportClient.hpp"
 #include "haylen/viewport/ViewportProvider.hpp"
 
 namespace haylen::lua::viewport {
 
-// The provider of `haylen.viewport.Viewport` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. Maps the design space of the app onto the framebuffer of its window, again at the start of every frame and whenever the scaling, the design size or the safe area changes.
+// The provider of the service `haylen.viewport.Viewport` that a Lua table gives, calling the method of the table with the name of each function. Maps the design space of the app onto the framebuffer of its window, again at the start of every frame and whenever the scaling, the design size or the safe area changes.
 class ScriptedViewport final : public haylen::viewport::ViewportProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedViewport() noexcept : ScriptedProvider(kService) {}
+    ScriptedViewport() noexcept : ScriptedProvider(kName) {}
 
-    static constexpr std::string_view kService = "haylen.viewport.Viewport";
+    static constexpr std::string_view kName = "haylen.viewport.Viewport";
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
@@ -30,7 +32,7 @@ class ScriptedViewport final : public haylen::viewport::ViewportProvider, public
             // clang-format off
             runMethod("getMapping", [&](lua_State* L) {
                 callMethod(L, 0, 1);
-                result = readViewportMapping(L, -1);
+                result = readViewportViewportMapping(L, -1);
             });
             // clang-format on
         } catch (const std::exception& failure) {
@@ -94,34 +96,36 @@ class ScriptedViewport final : public haylen::viewport::ViewportProvider, public
     }
 
   private:
-    [[nodiscard]] static haylen::viewport::ViewportClient::Mapping readViewportMapping(lua_State* L, int index) {
+    [[nodiscard]] static haylen::viewport::ViewportClient::Mapping readViewportViewportMapping(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
         haylen::viewport::ViewportClient::Mapping result;
-        lua_getfield(L, index, "framebufferSize");
+        lua_getfield(L, table, "framebufferSize");
         if (!lua_isnil(L, -1)) {
             result.framebufferSize = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
         }
         lua_pop(L, 1);
-        lua_getfield(L, index, "designSize");
+        lua_getfield(L, table, "designSize");
         if (!lua_isnil(L, -1)) {
             result.designSize = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
         }
         lua_pop(L, 1);
-        lua_getfield(L, index, "scaling");
+        lua_getfield(L, table, "scaling");
         if (!lua_isnil(L, -1)) {
             result.scaling = haylen::lua::Stack::read<haylen::viewport::ScalingPolicy>(L, -1);
         }
         lua_pop(L, 1);
-        lua_getfield(L, index, "pixelRect");
+        lua_getfield(L, table, "pixelRect");
         if (!lua_isnil(L, -1)) {
             result.pixelRect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
         }
         lua_pop(L, 1);
-        lua_getfield(L, index, "visibleRect");
+        lua_getfield(L, table, "visibleRect");
         if (!lua_isnil(L, -1)) {
             result.visibleRect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
         }
         lua_pop(L, 1);
-        lua_getfield(L, index, "safeRect");
+        lua_getfield(L, table, "safeRect");
         if (!lua_isnil(L, -1)) {
             result.safeRect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
         }
