@@ -10132,6 +10132,7 @@ Achados cobertos: S-027.
 - **Finished:** 2026-12-21
 - **Dependencies:** [KB-521](#kb-521), pelo kernel sem os getters do `Engine`; [KB-382](#kb-382), pelos volumes dos barramentos.
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
+- **Progress:** Um plugin troca o mixer pelo serviço `haylen.audio.Audio` (c358bcaf0 e a9212f852). A escuta antes e depois do áudio 2D e a categoria AUD ficam para os testes, e o componente de ouvinte dos nós 2D entra com o [KB-357](#kb-357).
 
 #### Description
 
