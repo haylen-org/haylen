@@ -11,6 +11,7 @@
 #include "haylen/input/Controls.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/Process.hpp"
 #import "platform/apple/AppleDisplayFrames.hpp"
 #import "platform/apple/HaylenDisplayView.h"
 
@@ -20,6 +21,7 @@ using haylen::platform::BoundaryGuard;
 using haylen::platform::Display;
 using haylen::platform::Displays;
 using haylen::platform::Event;
+using haylen::platform::Process;
 using haylen::platform::Theme;
 
 @implementation HaylenDisplay {
@@ -53,12 +55,12 @@ using haylen::platform::Theme;
 }
 
 + (void)refreshFrames:(CADisplayLink*)sender {
-    BoundaryGuard::run(__func__, [] { AppleDisplayFrames::refresh(); });
+    BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<AppleDisplayFrames>().refresh(); });
 }
 
 - (void)moveToWindow {
     [self layout];
-    AppleDisplayFrames::follow();
+    BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<AppleDisplayFrames>().follow(); });
 }
 
 - (UIView*)showingView {
@@ -91,7 +93,7 @@ using haylen::platform::Theme;
 - (void)setForeground:(BOOL)value {
     shown = value;
     BoundaryGuard::run(__func__, [&] { Displays::setForeground(self.identifier.UTF8String, value); });
-    AppleDisplayFrames::follow();
+    BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<AppleDisplayFrames>().follow(); });
 }
 
 // The most frames a second of the screen of the window of the view, or 0 where the platform tells none, as visionOS, which shows windows without screens, or while no window shows the view.
@@ -142,7 +144,7 @@ using haylen::platform::Theme;
     // clang-format on
 
     if (added) {
-        AppleDisplayFrames::add(self);
+        BoundaryGuard::run(__func__, [self] { Process::getCurrent().getCapabilities().get<AppleDisplayFrames>().add(self); });
     }
 }
 
@@ -193,7 +195,7 @@ using haylen::platform::Theme;
     [view removeFromSuperview];
     view.display = nil;
     view = nil;
-    AppleDisplayFrames::remove(self);
+    BoundaryGuard::run(__func__, [self] { Process::getCurrent().getCapabilities().get<AppleDisplayFrames>().remove(self); });
     BoundaryGuard::run(__func__, [&] { Displays::remove(self.identifier.UTF8String); });
 }
 

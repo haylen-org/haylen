@@ -29,28 +29,28 @@ class AppleDesktop final {
     static void setFrame(const math::Rect& value);
     [[nodiscard]] static std::vector<Display> getDisplays();
     [[nodiscard]] static std::string getWindowDisplayId();
-    static void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> value);
-    static void startDrag();
-    static void watch();
-    static void update();
+    void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> value);
+    void startDrag();
+    void watch();
+    void update();
     [[nodiscard]] static HaylenNativeWindow getNativeWindow();
 
   private:
-    static NSEvent* lastMouseDown;
-    static Window::Passthrough passthrough;
-    static std::vector<math::Polygon::Outline>& regions;
-    static math::Vec2 pointer;
-    static bool pointerInside;
-    static bool dragging;
-
     [[nodiscard]] static NSWindow* getWindow();
     [[nodiscard]] static math::Rect toDesktop(NSRect rect);
     [[nodiscard]] static NSRect toScreen(const math::Rect& rect);
     [[nodiscard]] static std::string getDisplayId(NSScreen* screen);
     [[nodiscard]] static std::vector<Display::Mode> getModes(CGDirectDisplayID display);
-    [[nodiscard]] static bool isOverRegion(math::Vec2 pixel);
-    static void followPointer(math::Vec2 pixel, bool inside);
-    static void finishDrag(math::Vec2 pixel);
+    [[nodiscard]] bool isOverRegion(math::Vec2 pixel) const;
+    void followPointer(math::Vec2 pixel, bool inside);
+    void finishDrag(math::Vec2 pixel);
+
+    NSEvent* lastMouseDown = nil;
+    Window::Passthrough passthrough = Window::Passthrough::Off;
+    std::vector<math::Polygon::Outline> regions;
+    math::Vec2 pointer;
+    bool pointerInside = false;
+    bool dragging = false;
 };
 
 } // namespace haylen::platform

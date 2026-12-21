@@ -8,11 +8,6 @@
 
 namespace haylen::platform {
 
-NSHashTable<HaylenDisplay*>* AppleDisplayFrames::displays = nil;
-bool AppleDisplayFrames::windowHidden = false;
-void (^AppleDisplayFrames::frame)() = nil;
-CADisplayLink* AppleDisplayFrames::link = nil;
-
 void AppleDisplayFrames::setWindowHidden(bool hidden, void (^value)()) {
     windowHidden = hidden;
     frame = [value copy];
@@ -20,10 +15,6 @@ void AppleDisplayFrames::setWindowHidden(bool hidden, void (^value)()) {
 }
 
 void AppleDisplayFrames::add(HaylenDisplay* display) {
-    if (displays == nil) {
-        displays = [NSHashTable weakObjectsHashTable];
-    }
-
     [displays addObject:display];
     follow();
 }

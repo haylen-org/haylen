@@ -7,15 +7,10 @@
 #include "haylen/platform/Event.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
-#import "platform/apple/AppleDisplays.hpp"
 #import "platform/apple/HaylenDisplaySceneDelegate.h"
 #import "platform/apple/HaylenOutputView.h"
 
 namespace haylen::platform {
-
-std::map<std::uint32_t, AppleOutputs::Entry>& AppleOutputs::entries = *new std::map<std::uint32_t, AppleOutputs::Entry>();
-NSObject* AppleOutputs::accessory = nil;
-UIViewController* AppleOutputs::accessoryController = nil;
 
 void AppleOutputs::announce(std::uint32_t number) {
     Player::postEvent({.type = Event::Type::OutputChanged, .output = number});
@@ -25,7 +20,7 @@ void AppleOutputs::announce(std::uint32_t number) {
 std::string AppleOutputs::open(std::uint32_t number, std::string_view display, const gpu::Surface& surface) {
     UIWindowScene* found = nil;
     for (UIScene* scene in UIApplication.sharedApplication.connectedScenes) {
-        if ([scene.session.role isEqualToString:UIWindowSceneSessionRoleExternalDisplayNonInteractive] && std::string_view(AppleDisplays::getId(static_cast<UIWindowScene*>(scene).screen).UTF8String) == display) {
+        if ([scene.session.role isEqualToString:UIWindowSceneSessionRoleExternalDisplayNonInteractive] && std::string_view(displays->getId(static_cast<UIWindowScene*>(scene).screen).UTF8String) == display) {
             found = static_cast<UIWindowScene*>(scene);
         }
     }

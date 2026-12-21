@@ -12,13 +12,6 @@
 
 namespace haylen::platform {
 
-NSEvent* AppleDesktop::lastMouseDown = nil;
-Window::Passthrough AppleDesktop::passthrough = Window::Passthrough::Off;
-std::vector<math::Polygon::Outline>& AppleDesktop::regions = *new std::vector<math::Polygon::Outline>();
-math::Vec2 AppleDesktop::pointer{};
-bool AppleDesktop::pointerInside = false;
-bool AppleDesktop::dragging = false;
-
 NSWindow* AppleDesktop::getWindow() {
     return (__bridge NSWindow*)NativeWindow::getHandle();
 }
@@ -230,7 +223,7 @@ void AppleDesktop::update() {
     }
 }
 
-bool AppleDesktop::isOverRegion(math::Vec2 pixel) {
+bool AppleDesktop::isOverRegion(math::Vec2 pixel) const {
     return std::ranges::any_of(regions, [pixel](const math::Polygon::Outline& region) { return math::Geometry2D::contains(region, pixel); });
 }
 

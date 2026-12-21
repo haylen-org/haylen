@@ -14,21 +14,21 @@ namespace haylen::platform {
 class AppleDisplayFrames final {
   public:
     // Tells whether the window of the app is in the background, with the frame that runs meanwhile, or `nil` once it comes back.
-    static void setWindowHidden(bool hidden, void (^_Nullable frame)());
+    void setWindowHidden(bool hidden, void (^_Nullable frame)());
 
-    static void add(HaylenDisplay* _Nonnull display);
-    static void remove(HaylenDisplay* _Nonnull display);
+    void add(HaylenDisplay* _Nonnull display);
+    void remove(HaylenDisplay* _Nonnull display);
 
     // Runs the frames from the first display that shows the app while the window is hidden, and stops them otherwise.
-    static void follow();
+    void follow();
 
-    static void refresh();
+    void refresh();
 
   private:
-    static NSHashTable<HaylenDisplay*>* _Nullable displays;
-    static bool windowHidden;
-    static void (^_Nullable frame)();
-    static CADisplayLink* _Nullable link;
+    NSHashTable<HaylenDisplay*>* _Nonnull displays = [NSHashTable weakObjectsHashTable];
+    bool windowHidden = false;
+    void (^_Nullable frame)() = nil;
+    CADisplayLink* _Nullable link = nil;
 };
 
 } // namespace haylen::platform

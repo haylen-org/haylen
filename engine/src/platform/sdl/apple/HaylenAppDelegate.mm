@@ -6,6 +6,7 @@
 #include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
 #import "platform/apple/AppleAccessibilitySettings.hpp"
 #import "platform/apple/ApplePlugins.hpp"
@@ -20,6 +21,7 @@ using haylen::platform::AppleTheme;
 using haylen::platform::BoundaryGuard;
 using haylen::platform::NativeWindow;
 using haylen::platform::Player;
+using haylen::platform::Process;
 using haylen::platform::sdl::Runtime;
 
 @implementation HaylenAppDelegate
@@ -32,12 +34,12 @@ using haylen::platform::sdl::Runtime;
     // clang-format off
     BoundaryGuard::run(__func__, [] {
         if (Player::launchProcess(haylen::core::Kernel::Phase::Platform)) {
-            ApplePlugins::load();
+            Process::getCurrent().getCapabilities().get<ApplePlugins>().load();
         }
     });
     // clang-format on
 
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin applicationWillFinishLaunching:notification];
     }
 }
@@ -62,7 +64,7 @@ using haylen::platform::sdl::Runtime;
     [HaylenOverlayLayer.shared attachToView:content];
     [NSApp activateIgnoringOtherApps:YES];
 
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin applicationDidFinishLaunching:notification];
     }
 }
@@ -134,25 +136,25 @@ using haylen::platform::sdl::Runtime;
         BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportLink(url.absoluteString.UTF8String); });
     }
 
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin application:application openURLs:urls];
     }
 }
 
 - (void)application:(NSApplication*)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData*)deviceToken {
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin application:application didRegisterForRemoteNotificationsWithDeviceToken:deviceToken];
     }
 }
 
 - (void)application:(NSApplication*)application didFailToRegisterForRemoteNotificationsWithError:(NSError*)error {
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin application:application didFailToRegisterForRemoteNotificationsWithError:error];
     }
 }
 
 - (void)application:(NSApplication*)application didReceiveRemoteNotification:(NSDictionary<NSString*, id>*)userInfo {
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin application:application didReceiveRemoteNotification:userInfo];
     }
 }

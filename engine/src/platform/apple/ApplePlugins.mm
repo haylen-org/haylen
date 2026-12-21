@@ -5,15 +5,13 @@
 #include <vector>
 
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
+#include "platform/Process.hpp"
 #import "platform/apple/AppleBridge.hpp"
 #import "platform/apple/ApplePluginList.hpp"
-#import "platform/apple/AppleScenes.hpp"
 #import "platform/apple/HaylenPluginContext+Runtime.h"
 
 namespace haylen::platform {
-
-NSMutableArray<id<HaylenPlugin>>* ApplePlugins::plugins = [NSMutableArray array];
-NSMutableArray<HaylenPluginContext*>* ApplePlugins::contexts = [NSMutableArray array];
 
 void ApplePlugins::load() {
     std::vector<ApplePluginList::Plugin> listedPlugins;
@@ -26,7 +24,7 @@ void ApplePlugins::load() {
 
     for (const ApplePluginList::Plugin& listed : listedPlugins) {
 #if !TARGET_OS_OSX
-        AppleScenes::add(listed.id, listed.scenes);
+        scenes.add(listed.id, listed.scenes);
 #endif
         if (!listed.className) {
             continue;
@@ -52,7 +50,7 @@ void ApplePlugins::load() {
     }
 }
 
-std::vector<std::string> ApplePlugins::getIds() {
+std::vector<std::string> ApplePlugins::getIds() const {
     std::vector<std::string> ids;
     for (HaylenPluginContext* context in contexts) {
         ids.emplace_back(context.identifier.UTF8String);
@@ -61,7 +59,11 @@ std::vector<std::string> ApplePlugins::getIds() {
     return ids;
 }
 
-NSArray<id<HaylenPlugin>>* ApplePlugins::getPlugins(SEL selector) {
+NSArray<id<HaylenPlugin>>* ApplePlugins::answering(SEL selector) noexcept {
+    return BoundaryGuard::run("the plugins that answer an event of the app", @[], [selector] { return Process::getCurrent().getCapabilities().get<ApplePlugins>().getPlugins(selector); });
+}
+
+NSArray<id<HaylenPlugin>>* ApplePlugins::getPlugins(SEL selector) const {
     NSMutableArray<id<HaylenPlugin>>* found = [NSMutableArray array];
     for (id<HaylenPlugin> plugin in plugins) {
         if ([plugin respondsToSelector:selector]) {
@@ -74,7 +76,7 @@ NSArray<id<HaylenPlugin>>* ApplePlugins::getPlugins(SEL selector) {
 
 // The answers may come from any thread, so the lock guards the count and the union.
 void ApplePlugins::join(SEL selector, Done done, Ask ask) {
-    NSArray<id<HaylenPlugin>>* asked = getPlugins(selector);
+    NSArray<id<HaylenPlugin>>* asked = answering(selector);
     if (asked.count == 0) {
         done(0);
         return;
@@ -107,7 +109,7 @@ void ApplePlugins::join(SEL selector, Done done, Ask ask) {
 void ApplePlugins::reportError(std::string_view report) {
     NSDictionary<NSString*, id>* error = AppleBridge::fromJson(report);
     dispatch_async(dispatch_get_main_queue(), ^{
-      for (id<HaylenPlugin> plugin in getPlugins(@selector(appDidFailWithError:))) {
+      for (id<HaylenPlugin> plugin in answering(@selector(appDidFailWithError:))) {
           [plugin appDidFailWithError:error];
       }
     });

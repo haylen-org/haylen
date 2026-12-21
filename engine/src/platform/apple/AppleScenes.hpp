@@ -16,16 +16,16 @@ namespace haylen::platform {
 class AppleScenes final {
   public:
     // Adds the scenes that a loaded plugin declares for this destination. A scene of a role that the engine or another plugin owns, or whose classes the app lacks, is logged with the reason and does not run.
-    static void add(std::string_view plugin, const std::vector<PluginScenes::Declaration>& declared);
+    void add(std::string_view plugin, const std::vector<PluginScenes::Declaration>& declared);
 
     // The configuration of a scene of a role that a plugin declares, named after the plugin as the scene manifest of the `Info.plist` names it, or nil when no plugin declares the role.
-    [[nodiscard]] static UISceneConfiguration* _Nullable configure(UISceneSessionRole _Nonnull role);
+    [[nodiscard]] UISceneConfiguration* _Nullable configure(UISceneSessionRole _Nonnull role);
 
   private:
     // Whether the app holds the classes of a scene, which logs what it lacks.
     [[nodiscard]] static bool hasClasses(std::string_view plugin, const PluginScenes::Declaration& scene);
 
-    static PluginScenes scenes;
+    PluginScenes scenes;
 };
 
 } // namespace haylen::platform

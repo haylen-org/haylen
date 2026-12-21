@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/gpu/Surface.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Insets.hpp"
@@ -60,9 +61,9 @@ class AppleServices final {
 #endif
 
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
-    [[nodiscard]] static std::vector<Display> getDisplays();
-    [[nodiscard]] static std::string getWindowDisplayId();
+#if !TARGET_OS_OSX
     [[nodiscard]] static math::Rect getWindowFrame();
+#endif
     static void dispatch(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
     [[nodiscard]] static bool isTreeWanted() noexcept;
     static void showTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
@@ -71,7 +72,7 @@ class AppleServices final {
     static void postToFrameThread(std::function<void()> task);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    [[nodiscard]] static std::string openOutput(std::uint32_t number, std::string_view display, const Output::Options& options);
+    [[nodiscard]] static gpu::Surface describeOutputSurface();
 #endif
 };
 

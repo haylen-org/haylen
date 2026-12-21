@@ -18,18 +18,24 @@ class AppleBackgroundAudio final : public BackgroundAudioProvider {
     void setEnabled(bool value) noexcept override;
 
     // Runs the frame at `kFramesPerSecond` while the app is in the background and plays there, until the app comes back. The app may turn its background audio on after it went there, such as the app that a hold of the engine starts without a window, whose engine starts once the runtime ran it in the background.
-    static void enterBackground(void (^frame)());
-    static void enterForeground() noexcept;
+    void enterBackground(void (^value)());
+    void enterForeground() noexcept;
 
   private:
     static constexpr double kFramesPerSecond = 10.0;
 
     [[nodiscard]] static bool hasAudioMode();
-    static void follow();
+    void follow();
 
-    static bool enabled;
-    static void (^frame)();
-    static NSTimer* timer;
+#if TARGET_OS_MACCATALYST
+    bool declared = true;
+#else
+    bool declared = hasAudioMode();
+#endif
+    bool enabled = false;
+    bool reported = false;
+    void (^frame)() = nil;
+    NSTimer* timer = nil;
 };
 
 } // namespace haylen::platform

@@ -99,10 +99,18 @@ void AppleServices::provide(RuntimePlugin& runtime) {
     const auto system = std::make_shared<SystemService>(kName, &AppleSystem::getInfo, [] { return TARGET_OS_TV == 0; }, [] { return TARGET_OS_OSX != 0; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&AppleServices::getUserDataDirectory, nullptr, nullptr);
-    const auto nativeCalls = std::make_shared<NativeCallsService>(&ApplePlugins::getIds, &AppleServices::dispatch, &AppleBridge::cancel, &ApplePlugins::reportError);
+    const auto plugins = std::make_shared<ApplePlugins>();
+    runtime.addCapability(plugins);
+    const auto nativeCalls = std::make_shared<NativeCallsService>([plugins] { return plugins->getIds(); }, &AppleServices::dispatch, &AppleBridge::cancel, &ApplePlugins::reportError);
     const auto screens = std::make_shared<ScreensService>(&AppleScreens::open, &AppleScreens::cancel);
+#if TARGET_OS_OSX
+    const auto displays = std::make_shared<SystemDisplaysService>(&AppleDesktop::getDisplays, &AppleDesktop::getWindowDisplayId, &AppleDesktop::getFrame);
+#else
     // UIKit tells nothing of an external display whose scene it does not connect, so an iPhone or an iPad without `window.externalDisplays` of `haylen.json` cannot tell that one is there, and lists every display that it knows.
-    const auto displays = std::make_shared<SystemDisplaysService>(&AppleServices::getDisplays, &AppleServices::getWindowDisplayId, &AppleServices::getWindowFrame);
+    const auto appleDisplays = std::make_shared<AppleDisplays>();
+    runtime.addCapability(appleDisplays);
+    const auto displays = std::make_shared<SystemDisplaysService>([appleDisplays] { return appleDisplays->getDisplays(); }, [appleDisplays] { return appleDisplays->getWindowDisplayId(); }, &AppleServices::getWindowFrame);
+#endif
     const auto deviceScreen = std::make_shared<DeviceScreenService>(describeScreen(runtime));
     // The pasteboards of Apple platforms may ask the person before the app reads them, while the clipboard that an Apple TV keeps inside the app answers during the call.
 #if TARGET_OS_TV
@@ -126,7 +134,18 @@ void AppleServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad})));
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &AppleDesktop::setStyle});
     runtime.provide(port::Provision::of(window));
-    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = [window](const WindowStyle& value) { window->setStyle(value); }, .background = &AppleDesktop::setBackground, .frame = &AppleDesktop::setFrame, .passthrough = &AppleDesktop::setPassthrough, .drag = &AppleDesktop::startDrag, .watch = &AppleDesktop::watch, .update = &AppleDesktop::update, .nativeWindow = &AppleDesktop::getNativeWindow});
+    const auto appleDesktop = std::make_shared<AppleDesktop>();
+    // clang-format off
+    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{
+        .style = [window](const WindowStyle& value) { window->setStyle(value); },
+        .background = &AppleDesktop::setBackground,
+        .frame = &AppleDesktop::setFrame,
+        .passthrough = [appleDesktop](Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) { appleDesktop->setPassthrough(mode, regions); },
+        .drag = [appleDesktop] { appleDesktop->startDrag(); },
+        .watch = [appleDesktop] { appleDesktop->watch(); },
+        .update = [appleDesktop] { appleDesktop->update(); },
+        .nativeWindow = &AppleDesktop::getNativeWindow});
+    // clang-format on
     runtime.provide(port::Provision::of(desktop));
     runtime.provide(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{.open = &sdl::Runtime::openOutput, .close = &sdl::Runtime::closeOutput, .report = &sdl::Runtime::getOutputReport})));
 #else
@@ -134,7 +153,8 @@ void AppleServices::provide(RuntimePlugin& runtime) {
     const auto splash = std::make_shared<AppleSplash>();
     runtime.addCapability(splash);
 #if TARGET_OS_IOS
-    sdl::WindowService::Parts parts{.refuseMouseMode = &AppleServices::refuseMouseMode, .awaitMouseLock = &ApplePointer::awaitLock, .refreshPointer = &ApplePointer::refreshStyle, .endSplashScreen = [splash](float seconds) { splash->end(seconds); }, .canQuit = false};
+    const auto pointer = std::make_shared<ApplePointer>();
+    sdl::WindowService::Parts parts{.refuseMouseMode = &AppleServices::refuseMouseMode, .awaitMouseLock = [pointer](sdl::WindowService::Answer answer) { pointer->awaitLock(std::move(answer)); }, .refreshPointer = &ApplePointer::refreshStyle, .endSplashScreen = [splash](float seconds) { splash->end(seconds); }, .canQuit = false};
 #else
     sdl::WindowService::Parts parts{.refuseMouseMode = &AppleServices::refuseMouseMode, .endSplashScreen = [splash](float seconds) { splash->end(seconds); }, .canQuit = false};
 #endif
@@ -147,7 +167,9 @@ void AppleServices::provide(RuntimePlugin& runtime) {
         .motion = [gamepads](input::GamepadMotion::Sensors sensors) { gamepads->setMotion(sensors); },
         .rumble = [gamepads](std::size_t slot, float low, float high, float seconds) { gamepads->rumble(slot, low, high, seconds); }})));
     // clang-format on
-    runtime.provide(port::Provision::of(std::make_shared<AppleBackgroundAudio>()));
+    const auto backgroundAudio = std::make_shared<AppleBackgroundAudio>();
+    runtime.addCapability(backgroundAudio);
+    runtime.provide(port::Provision::of(backgroundAudio));
     // UIKit suspends an app soon after it goes to the background, so what the app started there, such as the writes of its storage, holds the time that UIKit gives it to finish.
     const auto backgroundTime = std::make_shared<AppleBackgroundTime>();
     // clang-format off
@@ -163,7 +185,15 @@ void AppleServices::provide(RuntimePlugin& runtime) {
 #endif
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
     // UIKit shows the outputs of iPhones and iPads in the scenes of their external displays, while Mac Catalyst, tvOS and visionOS show an app on the display of its window alone.
-    runtime.provide(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{.open = &AppleServices::openOutput, .close = &AppleOutputs::close, .report = &AppleOutputs::getReport, .externalDisplays = &AppleOutputs::setAccessory})));
+    const auto outputs = std::make_shared<AppleOutputs>(appleDisplays);
+    runtime.addCapability(outputs);
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{
+        .open = [outputs](std::uint32_t number, std::string_view display, const Output::Options&) { return outputs->open(number, display, describeOutputSurface()); },
+        .close = [outputs](std::uint32_t number) { outputs->close(number); },
+        .report = [outputs](std::uint32_t number) { return outputs->getReport(number); },
+        .externalDisplays = [outputs](bool value) { outputs->setAccessory(value); }})));
+    // clang-format on
 
     // The system of an iPad turns and resizes the window of every app with the device and the person, whatever orientations the app takes, while an iPhone gives the window the orientations of the app.
     if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
@@ -183,9 +213,9 @@ void AppleServices::provide(RuntimePlugin& runtime) {
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 // The surface of an output takes the samples and the vertical sync of the window of the app.
-std::string AppleServices::openOutput(std::uint32_t number, std::string_view display, const Output::Options&) {
+gpu::Surface AppleServices::describeOutputSurface() {
     const sdl::Window& window = sdl::Runtime::find()->getWindow();
-    return AppleOutputs::open(number, display, {.sampleCount = window.getSampleCount(), .vsync = window.isVsync()});
+    return {.sampleCount = window.getSampleCount(), .vsync = window.isVsync()};
 }
 #endif
 
@@ -272,29 +302,11 @@ std::optional<std::string> AppleServices::refuseMouseMode(Window::MouseMode valu
 }
 #endif
 
+#if !TARGET_OS_OSX
 math::Rect AppleServices::getWindowFrame() {
-#if TARGET_OS_OSX
-    return AppleDesktop::getFrame();
-#else
     return {0.0F, 0.0F, NativeWindow::getFramebufferSize().x / NativeWindow::getScale(), NativeWindow::getFramebufferSize().y / NativeWindow::getScale()};
-#endif
 }
-
-std::vector<Display> AppleServices::getDisplays() {
-#if TARGET_OS_OSX
-    return AppleDesktop::getDisplays();
-#else
-    return AppleDisplays::getDisplays();
 #endif
-}
-
-std::string AppleServices::getWindowDisplayId() {
-#if TARGET_OS_OSX
-    return AppleDesktop::getWindowDisplayId();
-#else
-    return AppleDisplays::getWindowDisplayId();
-#endif
-}
 
 // Only iPhones and iPads turn their screen, show a status bar, take swipes at the edges of the screen and have a fold and cutouts, while the windows of Macs, Mac Catalyst apps, TVs and headsets count as landscape and do not turn. A Mac reports the housing of its camera, and every other Apple device has neither fold nor cutouts.
 DeviceScreenService::Functions AppleServices::describeScreen([[maybe_unused]] RuntimePlugin& runtime) {

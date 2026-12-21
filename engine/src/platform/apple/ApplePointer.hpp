@@ -20,18 +20,18 @@ class ApplePointer final {
     static void refreshStyle();
 
     // Answers `Granted` once the scene of the window keeps the pointer locked, or `Denied` with the conditions of the system once `kLockSeconds` pass without the lock. A newer request answers in place of one that waits, which answers `Denied`.
-    static void awaitLock(std::function<void(SystemAnswer answer)> callback);
+    void awaitLock(std::function<void(SystemAnswer answer)> callback);
 
   private:
     // How long UIKit takes at most to lock the pointer of a scene that it lets keep the lock, since it reports only the locks it grants.
     static constexpr double kLockSeconds = 1.0;
 
     [[nodiscard]] static bool isLocked();
-    static void settle(SystemAnswer answer);
+    void settle(SystemAnswer answer);
 
-    static std::function<void(SystemAnswer answer)>& pending;
-    static std::uint64_t request;
-    static bool observing;
+    std::function<void(SystemAnswer answer)> pending;
+    std::uint64_t request = 0;
+    bool observing = false;
 };
 
 } // namespace haylen::platform

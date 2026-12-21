@@ -10,8 +10,6 @@
 
 namespace haylen::platform {
 
-Display& AppleDisplays::windowDisplay = *new Display();
-
 #if TARGET_OS_VISION
 std::vector<Display> AppleDisplays::getDisplays() {
     std::optional<Display> window = describeWindowDisplay();
@@ -35,9 +33,6 @@ std::optional<Display> AppleDisplays::describeWindowDisplay() {
     return Display{.id = "main", .bounds = {0.0F, 0.0F, static_cast<float>(bounds.size.width), static_cast<float>(bounds.size.height)}, .workArea = {static_cast<float>(work.origin.x), static_cast<float>(work.origin.y), static_cast<float>(work.size.width), static_cast<float>(work.size.height)}, .scale = scale, .primary = true};
 }
 #else
-NSMapTable<UIScreen*, NSString*>* AppleDisplays::ids = [NSMapTable weakToStrongObjectsMapTable];
-NSUInteger AppleDisplays::counted = 0;
-
 NSString* AppleDisplays::getId(UIScreen* screen) {
     if (screen == UIScreen.mainScreen) {
         return @"main";

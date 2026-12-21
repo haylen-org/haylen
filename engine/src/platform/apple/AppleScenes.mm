@@ -7,8 +7,6 @@
 
 namespace haylen::platform {
 
-PluginScenes AppleScenes::scenes;
-
 void AppleScenes::add(std::string_view plugin, const std::vector<PluginScenes::Declaration>& declared) {
     for (const PluginScenes::Declaration& scene : declared) {
         if (!hasClasses(plugin, scene)) {

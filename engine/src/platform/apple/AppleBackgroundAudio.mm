@@ -7,18 +7,9 @@
 
 namespace haylen::platform {
 
-bool AppleBackgroundAudio::enabled = false;
-void (^AppleBackgroundAudio::frame)() = nil;
-NSTimer* AppleBackgroundAudio::timer = nil;
-
 // The bundle stays the same while the process lives, so it is read once.
 bool AppleBackgroundAudio::isDeclared() noexcept {
-#if TARGET_OS_MACCATALYST
-    return true;
-#else
-    static const bool declared = hasAudioMode();
     return declared;
-#endif
 }
 
 bool AppleBackgroundAudio::hasAudioMode() {
@@ -54,7 +45,6 @@ void AppleBackgroundAudio::follow() {
         return;
     }
 
-    static bool reported = false;
     if (!reported && ![AVAudioSession.sharedInstance.category isEqualToString:AVAudioSessionCategoryPlayback]) {
         reported = true;
         core::Log::warning("The app declares that it plays audio in the background, which the system allows only to the audio session that \"audio.iosSession\" of \"haylen.json\" sets to \"playback\".");

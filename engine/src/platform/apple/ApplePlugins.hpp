@@ -2,9 +2,15 @@
 
 #import "haylen/platform/apple/HaylenPlugin.h"
 
+#include <TargetConditionals.h>
+
 #include <string>
 #include <string_view>
 #include <vector>
+
+#if !TARGET_OS_OSX
+#import "platform/apple/AppleScenes.hpp"
+#endif
 
 namespace haylen::platform {
 
@@ -17,13 +23,16 @@ class ApplePlugins final {
     using Done = void (^)(NSUInteger answers);
 
     // Creates the class of every plugin that `haylen-plugins.json` lists with a class, with the parameters of the plugin, and loads it with its context, while a class that the app lacks is logged with what the project lacks. The scenes that the list gives the plugins join the scenes that UIKit connects.
-    static void load();
+    void load();
 
     // The ids of the loaded plugins, which run their native part.
-    [[nodiscard]] static std::vector<std::string> getIds();
+    [[nodiscard]] std::vector<std::string> getIds() const;
 
     // The loaded plugins that implement a method, in load order.
-    [[nodiscard]] static NSArray<id<HaylenPlugin>>* getPlugins(SEL selector);
+    [[nodiscard]] NSArray<id<HaylenPlugin>>* getPlugins(SEL selector) const;
+
+    // The loaded plugins of the process that implement a method, for the delegates that UIKit and AppKit make, which reach the plugins through the process. A failure to reach them is an error of the engine, and no plugin hears the event then.
+    [[nodiscard]] static NSArray<id<HaylenPlugin>>* answering(SEL selector) noexcept;
 
     // Asks every plugin that implements the method, passing each an answer of its own, and calls done once with the union of the answers after the last plugin answered, or at once with none when no plugin implements it. A second answer of a plugin is ignored.
     static void join(SEL selector, Done done, Ask ask);
@@ -32,11 +41,21 @@ class ApplePlugins final {
     static void reportError(std::string_view report);
 
     // Ends the covers that the plugins left open, when the window of the app goes away.
-    static void closeCovers() noexcept;
+    void closeCovers() noexcept;
+#if !TARGET_OS_OSX
+
+    // The scenes of roles of the system that the loaded plugins declare.
+    [[nodiscard]] AppleScenes& getScenes() noexcept {
+        return scenes;
+    }
+#endif
 
   private:
-    static NSMutableArray<id<HaylenPlugin>>* plugins;
-    static NSMutableArray<HaylenPluginContext*>* contexts;
+    NSMutableArray<id<HaylenPlugin>>* plugins = [NSMutableArray array];
+    NSMutableArray<HaylenPluginContext*>* contexts = [NSMutableArray array];
+#if !TARGET_OS_OSX
+    AppleScenes scenes;
+#endif
 };
 
 } // namespace haylen::platform

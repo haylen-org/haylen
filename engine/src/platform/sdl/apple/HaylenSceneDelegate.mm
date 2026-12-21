@@ -13,7 +13,6 @@
 #import "platform/apple/AppleDisplayFrames.hpp"
 #import "platform/apple/AppleOrientation.hpp"
 #import "platform/apple/ApplePlugins.hpp"
-#import "platform/apple/AppleScenes.hpp"
 #import "platform/apple/AppleScreens.hpp"
 #import "platform/apple/HaylenAccessibilityView.h"
 #import "platform/apple/HaylenDisplaySceneDelegate.h"
@@ -29,7 +28,6 @@ using haylen::platform::AppleDisplayFrames;
 using haylen::platform::AppleOrientation;
 #endif
 using haylen::platform::ApplePlugins;
-using haylen::platform::AppleScenes;
 using haylen::platform::AppleScreens;
 using haylen::platform::BoundaryGuard;
 using haylen::platform::Event;
@@ -53,12 +51,12 @@ using haylen::platform::sdl::AppleApplication;
     // clang-format off
     BoundaryGuard::run(__func__, [] {
         if (Player::launchProcess(haylen::core::Kernel::Phase::Platform)) {
-            ApplePlugins::load();
+            Process::getCurrent().getCapabilities().get<ApplePlugins>().load();
         }
     });
     // clang-format on
 
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin application:application willFinishLaunchingWithOptions:launchOptions];
     }
 
@@ -66,7 +64,7 @@ using haylen::platform::sdl::AppleApplication;
 }
 
 - (BOOL)application:(UIApplication*)application didFinishLaunchingWithOptions:(NSDictionary<UIApplicationLaunchOptionsKey, id>*)launchOptions {
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin application:application didFinishLaunchingWithOptions:launchOptions];
     }
 
@@ -94,7 +92,7 @@ using haylen::platform::sdl::AppleApplication;
         return [self configurationForWindowOfRole:role options:options];
     }
 
-    UISceneConfiguration* declared = BoundaryGuard::run(__func__, nil, [&] { return AppleScenes::configure(role); });
+    UISceneConfiguration* declared = BoundaryGuard::run(__func__, nil, [&] { return Process::getCurrent().getCapabilities().get<ApplePlugins>().getScenes().configure(role); });
     if (declared != nil) {
         return declared;
     }
@@ -194,7 +192,7 @@ using haylen::platform::sdl::AppleApplication;
 - (void)connectPlugins {
     UIScene* scene = connectedScene;
     UISceneConnectionOptions* options = connectionOptions;
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(@selector(scene:willConnectToSession:options:))) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(@selector(scene:willConnectToSession:options:))) {
         [plugin scene:scene willConnectToSession:connectedSession options:options];
     }
 
@@ -223,7 +221,7 @@ using haylen::platform::sdl::AppleApplication;
     }
 
     [HaylenOverlayLayer.shared detach];
-    ApplePlugins::closeCovers();
+    BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<ApplePlugins>().closeCovers(); });
     [HaylenFramePacer.shared followScreen];
 #if TARGET_OS_MACCATALYST
     if (!Player::getKernel().getEngineHolds().isHeld()) {
@@ -243,7 +241,7 @@ using haylen::platform::sdl::AppleApplication;
         BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportLink(context.URL.absoluteString.UTF8String); });
     }
 
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin scene:scene openURLContexts:URLContexts];
     }
 }
@@ -254,7 +252,7 @@ using haylen::platform::sdl::AppleApplication;
         BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportLink(userActivity.webpageURL.absoluteString.UTF8String); });
     }
 
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin scene:scene continueUserActivity:userActivity];
     }
 }
@@ -277,7 +275,7 @@ using haylen::platform::sdl::AppleApplication;
 
     [super sceneDidBecomeActive:scene];
 
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin sceneDidBecomeActive:scene];
     }
 }
@@ -289,7 +287,7 @@ using haylen::platform::sdl::AppleApplication;
 
     [super sceneWillResignActive:scene];
 
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin sceneWillResignActive:scene];
     }
 }
@@ -299,11 +297,11 @@ using haylen::platform::sdl::AppleApplication;
         return;
     }
 
-    AppleBackgroundAudio::enterForeground();
-    AppleDisplayFrames::setWindowHidden(false, nil);
+    BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<AppleBackgroundAudio>().enterForeground(); });
+    BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<AppleDisplayFrames>().setWindowHidden(false, nil); });
     [super sceneWillEnterForeground:scene];
 
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin sceneWillEnterForeground:scene];
     }
 }
@@ -317,7 +315,7 @@ using haylen::platform::sdl::AppleApplication;
     [super sceneDidEnterBackground:scene];
     [HaylenSceneDelegate runInBackground];
 
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin sceneDidEnterBackground:scene];
     }
 }
@@ -325,15 +323,17 @@ using haylen::platform::sdl::AppleApplication;
 // The frames of an app in the background, also one without a window, go on at the refreshes of a display of a plugin that shows it, or from a timer for an app that plays audio there.
 + (void)runInBackground {
     // clang-format off
-    AppleDisplayFrames::setWindowHidden(true, ^{
-      if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
-          BoundaryGuard::run("a frame of a display of a plugin", [&] { runtime->playBackgroundFrame(); });
-      }
+    BoundaryGuard::run(__func__, [] {
+        Process::getCurrent().getCapabilities().get<AppleDisplayFrames>().setWindowHidden(true, ^{
+          if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
+              BoundaryGuard::run("a frame of a display of a plugin", [&] { runtime->playBackgroundFrame(); });
+          }
+        });
     });
     // clang-format on
     // clang-format off
     BoundaryGuard::run(__func__, [] {
-        AppleBackgroundAudio::enterBackground(^{
+        Process::getCurrent().getCapabilities().get<AppleBackgroundAudio>().enterBackground(^{
           if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
               BoundaryGuard::run("a frame in the background", [&] { runtime->playBackgroundFrame(); });
           }
@@ -343,13 +343,13 @@ using haylen::platform::sdl::AppleApplication;
 }
 
 - (void)application:(UIApplication*)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData*)deviceToken {
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin application:application didRegisterForRemoteNotificationsWithDeviceToken:deviceToken];
     }
 }
 
 - (void)application:(UIApplication*)application didFailToRegisterForRemoteNotificationsWithError:(NSError*)error {
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+    for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {
         [plugin application:application didFailToRegisterForRemoteNotificationsWithError:error];
     }
 }

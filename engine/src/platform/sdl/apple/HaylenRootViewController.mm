@@ -32,14 +32,14 @@ using haylen::platform::Window;
     [super viewDidLayoutSubviews];
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
-#if !TARGET_OS_VISION
         const RuntimeCapabilities& capabilities = Process::getCurrent().getCapabilities();
+#if !TARGET_OS_VISION
         AppleFold& fold = capabilities.get<AppleFold>();
         fold.attach(self.view);
         fold.refresh(self.view);
         capabilities.get<AppleCutouts>().refresh(self.view);
 #endif
-        AppleDisplays::followWindow();
+        capabilities.get<AppleDisplays>().followWindow();
     });
     // clang-format on
 }
