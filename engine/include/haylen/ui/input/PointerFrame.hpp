@@ -13,7 +13,7 @@
 
 namespace haylen::ui {
 
-// The primary pointer of the UI in one frame, in UI units: the mouse or a pen, or the first finger down until it lifts. The UI backend takes the inputs of each frame from its queue, so a press and its release reach the components in two frames.
+// The primary pointer of the UI in one frame, in UI units: the mouse or a pen that hovers or draws, or the first finger or pen down that scrolls as a finger until it lifts. The UI backend takes the inputs of each frame from its queue, so a press and its release reach the components in two frames.
 class PointerFrame final {
   public:
     static constexpr std::size_t kButtonCount = input::Controls::kMouseButtonCount;
@@ -31,9 +31,10 @@ class PointerFrame final {
         input::MouseButton button = input::MouseButton::Left;
         bool down = false;
 
-        // What a pen reports with the input, and whether it hovers above the screen.
+        // What a pen reports with the input, whether it hovers above the screen and whether it touches the screen as a precise pointer.
         platform::Pen pen{};
         bool hovering = false;
+        bool precise = false;
     };
 
     // A button in the frame: whether it is down, went down or let go in this frame, where the pointer stood last when it went down, how long it has been down, which is 0 in the frame it went down and negative while it is up, the farthest the pointer travelled from where it went down, squared, in the frame it went down how many quick presses in one place that press ends, which is 0 in the other frames, and how many quick presses the last press ended, which stays while it is down and after it lets go.
@@ -71,8 +72,10 @@ class PointerFrame final {
     [[nodiscard]] PointerEvent::Device getDevice() const noexcept {
         return device;
     }
-    [[nodiscard]] bool isTouch() const noexcept {
-        return device == PointerEvent::Device::Touch;
+
+    // Whether the pointer scrolls the areas and presses as a finger does: a finger, or a pen that touches the screen and is not precise.
+    [[nodiscard]] bool isFingerLike() const noexcept {
+        return PointerEvent::isFingerLike(device, hovering, precise);
     }
 
     // What the pen reported with the latest input of the pointer, which stays at rest for the mouse and a finger, and whether it hovers above the screen.
@@ -117,6 +120,7 @@ class PointerFrame final {
     PointerEvent::Device device = PointerEvent::Device::Mouse;
     platform::Pen pen{};
     bool hovering = false;
+    bool precise = false;
     std::array<Button, kButtonCount> buttons{};
     std::array<double, kButtonCount> pressTimes{};
     std::array<int, kButtonCount> seriesCounts{};

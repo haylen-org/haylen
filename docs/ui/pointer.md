@@ -49,12 +49,14 @@ A pointer that goes down on a GUI opens a gesture arena. Its members are the ges
 - A finger that travels past the slop along an axis goes to the innermost area that can scroll along that axis. So a drag that starts on a button scrolls the list, and a vertical drag over a horizontal strip scrolls the page around it.
 - Any pointer, the mouse included, that travels past the slop along an axis goes to the innermost surface that pans along that axis. So a drag moves a sheet between its detents and a swipe sends a message away with the mouse too, while the mouse never scrolls the content of an area.
 - A finger that travels past the slop in any direction presses nothing. The mouse keeps its press, so a release back over the control still taps it.
-- The mouse and a pen drag a source of drag and drop once they travel past the slop. A finger drags it after a long press.
+- The mouse and a precise pen drag a source of drag and drop once they travel past the slop. A finger drags it after a long press.
 - A pointer held still for the long press duration of the theme, the metric `longPressDuration`, goes to the long press.
 - A second finger on the screen cancels the presses of every finger whose arena nobody won yet, so a pinch or a swipe with two fingers never taps. A finger that a control claimed does not count, so a stick under one thumb never cancels the tap of the other thumb.
 - A release before any of these makes the press a tap. A flick that lifts past the slop before its area took it still gives the area the finger, so its content flings on.
 
 The slop is 12 points of the screen, so a finger travels the same distance on every display, whatever the scale of the UI.
+
+A pen that touches the screen follows the rules of a finger, as an Apple Pencil and the stylus of Android do in the apps of their systems, and carries its pressure and tilts in every event. An area whose property `penScrolls` is `false` makes a pen that goes down inside it a precise pointer that follows the rules of the mouse, for that area and every area around it, so a drawing app turns it off on the area that holds its canvas. The [`haylen.ui` reference](../lua-api/ui.md#pens-in-the-ui) shows it.
 
 The function `ui.gestureDecisions()` returns how the last arenas ended, which helps to see why a press scrolled instead of tapping.
 

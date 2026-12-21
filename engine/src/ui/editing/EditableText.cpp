@@ -177,7 +177,7 @@ void EditableText::follow(math::Vec2& scroll, math::Vec2 size, const math::Rect2
     scroll.x = rightToLeft ? std::clamp(scroll.x, 0.0F, overflow) : std::clamp(scroll.x, -overflow, 0.0F);
 }
 
-// A mouse asks the field to edit where it went down, and a finger only once it taps the field, as on a phone, so a drag that starts on the field scrolls the area around it, or where it held still long enough to select the word there.
+// A mouse and a precise pen ask the field to edit where they went down, and a finger or a pen that scrolls as one only once it taps the field, as on a phone, so a drag that starts on the field scrolls the area around it, or where it held still long enough to select the word there.
 std::optional<EditableText::EditingPress> EditableText::findEditingPress(const Context& context, ItemStack::Id id) {
     const Component* node = context.getDrawingNode();
     const std::optional<PointerState::Press>* press = node != nullptr ? &node->getPointerState().getPress() : nullptr;
@@ -186,7 +186,7 @@ std::optional<EditableText::EditingPress> EditableText::findEditingPress(const C
     }
 
     const PointerState::Press& found = **press;
-    const bool touch = found.device == PointerEvent::Device::Touch;
+    const bool touch = found.fingerLike;
     const bool word = touch && found.isHeld() && found.won == GestureArena::Gesture::LongPress;
     const bool starts = touch ? (found.tapped && found.over == id) || word : found.began;
     if (!starts) {
@@ -353,7 +353,7 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
     const bool framePressed = button.began && pointer && bounds.contains(*pointer);
     if (pressed || framePressed) {
         session.notePress();
-        const bool finger = pressed ? pressed->finger : frame.isTouch();
+        const bool finger = pressed ? pressed->finger : frame.isFingerLike();
         if (finger) {
             handles.show();
         } else {
@@ -372,7 +372,7 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
         return;
     }
 
-    const bool dragged = !frame.isTouch() && button.down && frame.isDragging(input::MouseButton::Left, kMouseDragDistance) && bounds.contains(button.start);
+    const bool dragged = !frame.isFingerLike() && button.down && frame.isDragging(input::MouseButton::Left, kMouseDragDistance) && bounds.contains(button.start);
     if (dragged) {
         handles.hide();
         note(context, editing.drag(hitTest(frame.getLastPosition())));

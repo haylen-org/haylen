@@ -58,9 +58,20 @@ struct PointerEvent {
     platform::Pen pen{};
     bool hovering = false;
 
+    // Whether a pen that touches the screen acts as a precise pointer, as the mouse does, because an area under the place it went down turns off the scrolling of pens. The layer of the GUIs sets it on every event of the press.
+    bool precise = false;
+
     // Whether the pointer touches the screen, as a finger and a pen that does not hover do, which the app hears as a touch.
     [[nodiscard]] bool isOnScreen() const noexcept {
         return device == Device::Touch || (device == Device::Pen && !hovering);
+    }
+
+    // Whether the pointer scrolls the areas under it and presses as a finger does: a finger, or a pen that touches the screen and is not precise.
+    [[nodiscard]] bool isFingerLike() const noexcept {
+        return isFingerLike(device, hovering, precise);
+    }
+    [[nodiscard]] static bool isFingerLike(Device device, bool hovering, bool precise) noexcept {
+        return device == Device::Touch || (device == Device::Pen && !hovering && !precise);
     }
 };
 

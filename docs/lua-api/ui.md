@@ -219,6 +219,7 @@ The focus scrolls to the focused control. The command [`scrollTo`](#guicommandid
 | `axis` | string | `'vertical'` | The value `'vertical'` or `'horizontal'`. A horizontal scroll lays the child out at its full width and scrolls it sideways, with a sideways trackpad gesture, Shift and the mouse wheel, or a finger. |
 | `snap` | boolean | `false` | Once the player lets go, settles on the start of the item of the child nearest to the scrolled place, such as a card of a row. |
 | `scrollPhysics` | string | theme `scrollPhysics` | How the content flings and what it does past its ends: `'platform'`, `'bounce'`, `'stretch'` or `'clamp'`, as [scroll physics](#scroll-physics) describes. |
+| `penScrolls` | boolean | `true` | Lets a pen that touches the screen scroll the area as a finger does. Set it to `false` for an area that holds something to draw on, so a pen there is [precise](#pens-in-the-ui). |
 | `fill` | boolean | `false` | Stretches a child shorter than the area to the whole length of the area. So the children of a column inside it that grow share the room, like a page that fills the screen and scrolls once its content is longer. |
 
 Across the other axis, the child stretches over the scroll within its size bounds, so a column with a `maxWidth` keeps that width on a wide screen. A child that sets its `align`, such as `'center'`, sits there instead. Some kinds fill the width they get elsewhere: `list`, `tree`, `table`, `accordion`, `carousel` and `splitter`. Inside a horizontal scroll they take the width of their content, and grids and splitters give each child its own width. An axis other than `'vertical'` or `'horizontal'` raises `The property "axis" of a "scroll" must be "vertical" or "horizontal".`.
@@ -949,6 +950,7 @@ A line longer than the field wraps between its words onto the lines below, so th
 | `rows` | integer from 1 to 200 | `4` | The height in lines of text. |
 | `scrollbar` | boolean | `false` | Shows a [scroll bar](#scroll-bars) while the text is taller than the field, for text whose position matters, such as a log or a long note. |
 | `scrollPhysics` | string | theme `scrollPhysics` | The curve that the lines fling along, as [scroll physics](#scroll-physics) describes. The lines always stop at their ends. |
+| `penScrolls` | boolean | `true` | Lets a pen that touches the screen scroll the text as a finger does. With `false`, a pen there is [precise](#pens-in-the-ui) and selects the text it drags over. |
 
 ```lua
 local ui = require('haylen.ui')
@@ -1601,6 +1603,7 @@ The player scrolls a collection in these ways:
 | `stickToEnd` | boolean | `false` | Lays short content against the end edge. While the view is at the end, it stays at the end as items arrive, as a chat does. |
 | `snap` | string | `'none'` | Once the content rests, `'item'` settles on the start of the nearest item, `'center'` centers the nearest item, and `'page'` settles on whole views. |
 | `scrollPhysics` | string | theme `scrollPhysics` | How the content flings and what it does past its ends, as [scroll physics](#scroll-physics) describes. |
+| `penScrolls` | boolean | `true` | Lets a pen that touches the screen scroll the content as a finger does. With `false`, a pen there is [precise](#pens-in-the-ui). |
 | `scrollbar` | boolean | `false` | Shows a scroll bar while the content is longer than the view, for a list whose position matters, such as a log or a long table. It fades while the content rests after touch input, and its lane stays. Without it, the cells take the whole width. |
 | `prefetch` | number from 0 to 4 | `0.5` | The views bound ahead in the direction of scrolling, so items show bound when they arrive. |
 | `poolSize` | integer from 0 to 256 | `8` | The detached cells each type keeps for reuse between frames. |
@@ -1671,7 +1674,7 @@ A column with `editable = true` changes in place. A press on the mark of a check
 | `selectionUnit` | string | `'row'` | The value `'row'` selects whole rows, and `'cell'` selects one cell of a row. |
 | `selectedColumn` | string | none | The `key` of the column of the selected cell, in a grid that selects cells. The person changes it afterwards. |
 
-It takes the properties of a collection that choose how it scrolls, selects, takes the focus, refreshes and shows changes: `padding`, `stickToEnd`, `snap`, `scrollPhysics`, `scrollbar`, `prefetch`, `poolSize`, `selection`, `selected`, `selectionFollowsFocus`, `focusAlign`, `rememberFocus`, `refreshable`, `refreshing`, `endThreshold`, `animateChanges` and `reorderable`. Its part `header` styles the band of the titles, `cell` the field that edits a cell, and `box` and `mark` the check marks of check columns.
+It takes the properties of a collection that choose how it scrolls, selects, takes the focus, refreshes and shows changes: `padding`, `stickToEnd`, `snap`, `scrollPhysics`, `penScrolls`, `scrollbar`, `prefetch`, `poolSize`, `selection`, `selected`, `selectionFollowsFocus`, `focusAlign`, `rememberFocus`, `refreshable`, `refreshing`, `endThreshold`, `animateChanges` and `reorderable`. Its part `header` styles the band of the titles, `cell` the field that edits a cell, and `box` and `mark` the check marks of check columns.
 
 In a grid that selects cells, a press selects its cell and `select` reports the `key` of its column as `column` next to `item`. Left and right move the focus along the cells of the focused row in the order the columns show and scroll the column of the focused cell into view, while in a grid of rows they scroll the columns sideways.
 
@@ -2569,6 +2572,20 @@ for index = 1, 80 do
 end
 ui.setTheme(ui.addTheme({name = 'calm', scrollPhysics = 'clamp'}))
 ui.mount(ui.scroll{height = 400, scrollPhysics = 'stretch', ui.column{children = rows}})
+```
+
+### Pens in the UI
+
+A pen that touches the screen acts as a finger, as an Apple Pencil and the stylus of Android do in the apps of their systems. It presses a control once it lifts within the slop, and a drag past the slop scrolls the area under it, so a pen scrolls a list. The events of the nodes still carry what the pen reports, such as `pressure`, `tiltX` and `tiltY`. A pen that hovers above the screen moves the pointer as the mouse does.
+
+An area whose `penScrolls` is `false` makes a pen that goes down inside it a precise pointer, for that area and every area around it. A precise pen presses at once like the mouse, keeps its press while it moves, drags a source of drag and drop past the slop and scrolls no area. A finger still scrolls the area. So a drawing app turns `penScrolls` off on the area that holds its canvas, and the pen draws while a finger pans. The property `penScrolls` belongs to a `scroll`, a `collection` and a `textArea`.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.scroll{height = 600, penScrolls = false,
+    ui.panel{id = 'canvas', height = 1600, onDrag = function(event) print('Pressure ' .. event.pressure) end},
+})
 ```
 
 ### Scale
@@ -4813,7 +4830,7 @@ Every node reports these events. The events `focus` and `blur` always report, an
 | `dragLeave` | none | The payload left the node without dropping on it. |
 | `drop` | `type`, `source`, `sourceItem` (strings), `x`, `y` (numbers) | A payload that the node accepts dropped on it. The value `source` is the id of the node it left and `sourceItem` the entry there, which is the id of that node for a node that drags itself. A payload that the focus carries drops at `x` and `y` of `0`. |
 
-Positions are in the design coordinates of screen canvases, like `gui:bounds`. The value `device` names what drives the pointer. A pen reports how hard it presses in `pressure`, from `0` to `1`, how far it leans from upright toward the right and toward the bottom of the screen in `tiltX` and `tiltY`, and how far its barrel turns in `rotation`, all in radians, as far as the platform and the pen report them, as [pens](../input/input.md#pens) describe. They stay at `0` for the mouse and a finger. A pen that touches the screen presses like the mouse: it presses at once, drags a source of drag and drop past the slop and scrolls no area. Every node under the pointer that listens reports the pointer events. So a press on a button inside a card reaches both when both listen. A disabled node reports none of them. The pointer events follow the visible part of the node, and stop while a window, a dialog or a popup above it takes the pointer.
+Positions are in the design coordinates of screen canvases, like `gui:bounds`. The value `device` names what drives the pointer. A pen reports how hard it presses in `pressure`, from `0` to `1`, how far it leans from upright toward the right and toward the bottom of the screen in `tiltX` and `tiltY`, and how far its barrel turns in `rotation`, all in radians, as far as the platform and the pen report them, as [pens](../input/input.md#pens) describe. They stay at `0` for the mouse and a finger. A pen that touches the screen acts as a finger, as [pens in the UI](#pens-in-the-ui) describe. Every node under the pointer that listens reports the pointer events. So a press on a button inside a card reaches both when both listen. A disabled node reports none of them. The pointer events follow the visible part of the node, and stop while a window, a dialog or a popup above it takes the pointer.
 
 ```lua
 local math2d = require('haylen.math')

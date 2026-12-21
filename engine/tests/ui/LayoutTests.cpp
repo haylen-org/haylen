@@ -28,6 +28,23 @@ class LayoutTest : public ::testing::Test, public test::UiFixture {
         const auto found = std::ranges::find(fades, area, &Backend::Fade::area);
         return found != fades.end() ? &*found : nullptr;
     }
+
+    // Drags a finger or a pen up from the center of a node by 80 units over 20 frames and lifts it, and returns how far the content of the node moved up.
+    float dragUp(const Gui& gui, const std::string& area, const std::string& content, bool fromPen) {
+        const math::Vec2 start = getBounds(gui, area).getCenter();
+        const float top = getBounds(gui, content).y;
+        touch(platform::Event::Type::TouchBegan, 1, start, fromPen);
+        frames(2);
+        for (int step = 1; step <= 20; ++step) {
+            touch(platform::Event::Type::TouchMoved, 1, start - math::Vec2{0.0F, 4.0F * static_cast<float>(step)}, fromPen);
+            frames();
+        }
+
+        const float moved = top - getBounds(gui, content).y;
+        touch(platform::Event::Type::TouchEnded, 1, start - math::Vec2{0.0F, 80.0F}, fromPen);
+        frames(2);
+        return moved;
+    }
 };
 
 TEST_F(LayoutTest, DistributesFreeSpaceWithEveryJustify) {
@@ -483,6 +500,20 @@ TEST_F(LayoutTest, StopsTheGlideOfAScrollUnderAFingerThatLands) {
     EXPECT_NEAR(getBounds(*gui, "content").y - caught, 100.0F, 0.5F);
     touch(platform::Event::Type::TouchEnded, 2, center + math::Vec2{0.0F, 100.0F});
     frames(2);
+}
+
+// A pen that touches the screen scrolls an area as a finger does, while an area that turns the scrolling of pens off stays still under a pen and still scrolls under a finger.
+TEST_F(LayoutTest, ScrollsUnderAPenAsUnderAFingerUnlessTheAreaTurnsPensOff) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "row", "children": [
+        {"kind": "scroll", "id": "inks", "width": 300, "height": 400, "children": [{"kind": "column", "id": "inkRows", "children": [{"kind": "spacer", "height": 4000}]}]},
+        {"kind": "scroll", "id": "pads", "width": 300, "height": 400, "penScrolls": false, "children": [{"kind": "column", "id": "padRows", "children": [{"kind": "spacer", "height": 4000}]}]}
+    ]})");
+    // clang-format on
+
+    EXPECT_GT(dragUp(*gui, "inks", "inkRows", true), 40.0F);
+    EXPECT_EQ(dragUp(*gui, "pads", "padRows", true), 0.0F);
+    EXPECT_GT(dragUp(*gui, "pads", "padRows", false), 40.0F);
 }
 
 // A finger that presses a text field of a list and then drags slowly scrolls the list, as on a phone, where only a tap edits the field.

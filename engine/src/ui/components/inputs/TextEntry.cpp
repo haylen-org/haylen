@@ -88,9 +88,9 @@ bool TextEntry::handleAction(InputContext&, const ActionEvent& event) {
     return field.handleAction(event);
 }
 
-// A finger held still on the field selects the word under it, as on the touch screens of every system.
+// A finger or a pen held still on the field selects the word under it, as on the touch screens of every system.
 GestureInterest TextEntry::getGestureInterest(const PointerEvent& down) const {
-    return {.tap = true, .longPress = down.device == PointerEvent::Device::Touch};
+    return {.tap = true, .longPress = down.isOnScreen()};
 }
 
 // A secret field reads one bullet for every character it holds, never the characters, and a reader moves through the text, selects in it and replaces it as the person would.

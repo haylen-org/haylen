@@ -97,6 +97,7 @@ class Scroll final : public Component {
     math::Rect2D contentBox;
     bool snap = false;
     std::optional<ScrollPhysics> physics;
+    bool penScrolls = true;
     bool fill = false;
     float idle = 0.0F;
     Scroller scroller;

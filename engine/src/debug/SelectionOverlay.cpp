@@ -220,7 +220,7 @@ bool SelectionOverlay::follow(Picking& picking, const graphics::GizmoView* view,
     }
     if (view != nullptr) {
         const std::optional<math::Vec2> pointer = state.isHovered() ? backend.getPointer().getPosition() : std::nullopt;
-        gizmo.hover(*view, pointer ? std::optional(view->getRay(backend.toDesign(*pointer))) : std::nullopt, backend.getPointer().isTouch());
+        gizmo.hover(*view, pointer ? std::optional(view->getRay(backend.toDesign(*pointer))) : std::nullopt, backend.getPointer().isFingerLike());
     }
 
     return false;

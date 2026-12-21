@@ -30,6 +30,7 @@ void PointerFrame::apply(const Input& input) noexcept {
     device = input.device;
     pen = input.pen;
     hovering = input.hovering;
+    precise = input.precise;
     switch (input.kind) {
     case Input::Kind::Position:
         position = input.position;

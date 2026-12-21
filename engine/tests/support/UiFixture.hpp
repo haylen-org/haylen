@@ -46,7 +46,8 @@ class UiFixture {
     void frames(int count = 1);
 
     void pointer(platform::Event::Type type, math::Vec2 point, input::MouseButton pressed = input::MouseButton::Left);
-    void touch(platform::Event::Type type, std::uint64_t id, math::Vec2 point);
+    // Touches the screen with a finger, or with a pen that reports no pressure or tilt when `fromPen` is set.
+    void touch(platform::Event::Type type, std::uint64_t id, math::Vec2 point, bool fromPen = false);
     void click(math::Vec2 point);
     void click(const ui::Gui& gui, std::string_view id);
     void drag(math::Vec2 from, math::Vec2 to, int steps = 4);

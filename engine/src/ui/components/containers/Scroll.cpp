@@ -31,6 +31,7 @@ void Scroll::describe(KindBuilder<Scroll>& builder) {
     builder.custom<&Scroll::readAxis, &Scroll::writeAxis>("axis", {.invalidation = Invalidation::kLayout});
     builder.property<&Scroll::snap>("snap", {.flags = inspected});
     builder.choice<&Scroll::physics>("scrollPhysics", {.flags = inspected});
+    builder.property<&Scroll::penScrolls>("penScrolls", {.flags = inspected});
     builder.property<&Scroll::fill>("fill", {.invalidation = Invalidation::kLayout, .flags = inspected});
 }
 
@@ -159,7 +160,7 @@ void Scroll::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
 
 GestureInterest Scroll::getGestureInterest(const PointerEvent&) const {
     const bool scrolls = scroller.getMaximum() > 0.0;
-    return {.scrollsHorizontally = horizontal && scrolls, .scrollsVertically = !horizontal && scrolls, .gliding = scroller.isGliding()};
+    return {.scrollsHorizontally = horizontal && scrolls, .scrollsVertically = !horizontal && scrolls, .gliding = scroller.isGliding(), .penScrolls = penScrolls};
 }
 
 // The scroll is an area of the display list of its GUI: its content draws inside its clip, moved by its offset, and the focus that lands on a control inside it brings the control into view as the content drew.

@@ -1189,7 +1189,7 @@ void Collection::noteContentSize() {
 
 GestureInterest Collection::getGestureInterest(const PointerEvent&) const {
     const bool scrolls = scroller->getMaximum() > 0.0;
-    return {.dragSource = reorderable, .scrollsHorizontally = !isVertical() && scrolls, .scrollsVertically = isVertical() && scrolls, .gliding = scroller->isGliding()};
+    return {.dragSource = reorderable, .scrollsHorizontally = !isVertical() && scrolls, .scrollsVertically = isVertical() && scrolls, .gliding = scroller->isGliding(), .penScrolls = penScrolls};
 }
 
 void Collection::render(Context& context, const math::Rect2D& bounds) {

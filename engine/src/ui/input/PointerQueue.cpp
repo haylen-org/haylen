@@ -64,9 +64,9 @@ std::span<const PointerFrame::Input> PointerQueue::take(const PointerFrame& fram
                 continue;
             }
 
-            // A press waits for a frame after the pointer moved, so the item under the pointer hovers before it takes the press, and every button of a finger waits after a move.
+            // A press waits for a frame after the pointer moved, so the item under the pointer hovers before it takes the press, and every button of a finger, or of a pen that presses as one, waits after a move.
             const std::uint32_t bit = 1U << button;
-            const bool waitsForMove = moved && (input.device == PointerEvent::Device::Touch || input.down);
+            const bool waitsForMove = moved && (PointerEvent::isFingerLike(input.device, input.hovering, input.precise) || input.down);
             if ((buttons & bit) != 0 || waitsForMove) {
                 break;
             }

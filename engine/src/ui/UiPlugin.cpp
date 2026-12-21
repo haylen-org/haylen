@@ -363,7 +363,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     context->setSystemConditions(getSystemConditions(engine) | forcing);
     router.handleActions(navigationInput);
     guiLayer->beginFrame(delta, viewport, engine.getService<input::Input>(), navigationInput, router);
-    guiLayer->trackPointer(backend->getPointer().getPosition(), backend->getPointer().isTouch());
+    guiLayer->trackPointer(backend->getPointer().getPosition(), backend->getPointer().isFingerLike());
     context->noticeScreen(backend->getDensity(), backend->getPointsPerUnit());
     router.setMapping(&viewport, backend->getOrigin(), backend->getScale());
     router.setTime(elapsed);

@@ -163,17 +163,17 @@ void Backend::setKeyboardArea(const math::Rect2D& designArea) {
 }
 
 void Backend::handlePointer(const PointerEvent& event) {
-    if (event.device == PointerEvent::Device::Touch) {
+    if (event.isFingerLike()) {
         handleTouch(event);
     } else {
         handleMouse(event);
     }
 }
 
-// A pen moves the pointer of the UI as the mouse does, with what it reports, and a pen that lifts off the screen leaves it until it hovers again. A left press with the Control key held on a Mac reads as a right press, as every app of the Mac reads it, and its release lets go of the right button.
+// A pen that hovers, or that touches the screen as a precise pointer, moves the pointer of the UI as the mouse does, with what it reports, and a pen that lifts off the screen leaves it until it hovers again. A left press with the Control key held on a Mac reads as a right press, as every app of the Mac reads it, and its release lets go of the right button.
 void Backend::handleMouse(const PointerEvent& event) {
     using Kind = PointerEvent::Kind;
-    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen, .hovering = event.hovering};
+    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen, .hovering = event.hovering, .precise = event.precise};
     switch (event.kind) {
     case Kind::Move:
         pointerPosition = event.framebufferPosition;
@@ -199,7 +199,7 @@ void Backend::handleMouse(const PointerEvent& event) {
 
         pointerPosition = event.framebufferPosition;
         pushPointer(place);
-        pushPointer({.kind = PointerFrame::Input::Kind::Button, .device = event.device, .button = button, .down = down, .pen = event.pen});
+        pushPointer({.kind = PointerFrame::Input::Kind::Button, .device = event.device, .button = button, .down = down, .pen = event.pen, .precise = event.precise});
         if (!down && event.device == PointerEvent::Device::Pen) {
             pushPointer({.kind = PointerFrame::Input::Kind::Position, .device = event.device});
             pointerPosition.reset();
@@ -222,10 +222,10 @@ void Backend::handleMouse(const PointerEvent& event) {
     }
 }
 
-// The UI follows one pointer, so the first finger down drives it until it lifts and other fingers stay with the app. While a field edits, a finger that presses outside it is held from the pointer of the UI, so the editing never ends at the press: the areas scroll under it and the field keeps editing, and only a finger that lifts within the slop presses, as a tap that ends the editing and presses what it tapped. A finger on a handle of the field or on the edit menu of the UI belongs to that control alone and never presses.
+// The UI follows one pointer, so the first finger down drives it until it lifts and other fingers stay with the app, and a pen that touches the screen and scrolls the areas drives it as a finger with what it reports. While a field edits, a finger that presses outside it is held from the pointer of the UI, so the editing never ends at the press: the areas scroll under it and the field keeps editing, and only a finger that lifts within the slop presses, as a tap that ends the editing and presses what it tapped. A finger on a handle of the field or on the edit menu of the UI belongs to that control alone and never presses.
 void Backend::handleTouch(const PointerEvent& event) {
-    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = PointerEvent::Device::Touch, .position = event.position};
-    const PointerFrame::Input press{.kind = PointerFrame::Input::Kind::Button, .device = PointerEvent::Device::Touch, .down = true};
+    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen};
+    const PointerFrame::Input press{.kind = PointerFrame::Input::Kind::Button, .device = event.device, .down = true, .pen = event.pen};
     switch (event.kind) {
     case PointerEvent::Kind::Down:
         ++pressCount;
@@ -269,7 +269,7 @@ void Backend::handleTouch(const PointerEvent& event) {
         // The release happens where the finger lifted, and the pointer leaves with the finger in the next frame, so nothing stays hovered. A held finger that lifts within the slop presses there as a tap, and each release keeps whether it taps until a frame reads it.
         if (fingerOnEditingControl) {
             pushPointer(place);
-            pushPointer({.kind = PointerFrame::Input::Kind::Position, .device = PointerEvent::Device::Touch});
+            pushPointer({.kind = PointerFrame::Input::Kind::Position, .device = event.device});
             pointerPosition.reset();
             primaryTouch.reset();
             fingerOnEditingControl = false;
@@ -291,7 +291,7 @@ void Backend::handleTouch(const PointerEvent& event) {
             pushPointer(release);
         }
 
-        pushPointer({.kind = PointerFrame::Input::Kind::Position, .device = PointerEvent::Device::Touch});
+        pushPointer({.kind = PointerFrame::Input::Kind::Position, .device = event.device});
         pointerPosition.reset();
         primaryTouch.reset();
         break;
@@ -416,9 +416,9 @@ std::optional<math::Rect2D> Backend::placeTooltip(math::Vec2 size) {
 
     tooltipFrame = frame;
 
-    // A finger hides what lies under it, so its tooltip hangs above it, and a tooltip of a mouse or a pen lies below and after the arrow of the cursor.
+    // A finger, or a pen that scrolls as one, hides what lies under it, so its tooltip hangs above it, and a tooltip of the mouse or a pen that hovers lies below and after the arrow of the cursor.
     PopupPlacement::Request request{.size = size, .area = getPopupArea()};
-    if (pointer.isTouch()) {
+    if (pointer.isFingerLike()) {
         request.anchor = {reference.x, reference.y, 0.0F, 0.0F};
         request.side = tooltipSide.value_or(PopupPlacement::Side::Top);
         request.align = PopupPlacement::Align::Center;

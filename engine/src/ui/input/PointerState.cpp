@@ -10,7 +10,7 @@ void PointerState::apply(const PointerEvent& event, std::uint32_t part) noexcept
             return;
         }
 
-        press = Press{.device = event.device, .id = event.id, .button = event.button, .start = event.position, .position = event.position, .startTime = event.time, .part = part, .over = part};
+        press = Press{.device = event.device, .id = event.id, .button = event.button, .start = event.position, .position = event.position, .startTime = event.time, .part = part, .over = part, .fingerLike = event.isFingerLike()};
         return;
     case Kind::Move:
         if (press && press->isFrom(event) && press->down) {

@@ -10,7 +10,7 @@ struct GestureInterest {
     // A long press, such as one that opens a context menu.
     bool longPress = false;
 
-    // A source of drag and drop, which the mouse or a pen drags past the slop and a finger drags after a long press.
+    // A source of drag and drop, which the mouse or a precise pen drags past the slop and a finger, or a pen that scrolls as one, drags after a long press.
     bool dragSource = false;
 
     // A control that follows the pointer while it is held, such as a touch stick, which claims the pointer at once.
@@ -27,6 +27,9 @@ struct GestureInterest {
     // A surface that any pointer, the mouse included, moves along an axis once it travels past the slop, such as a sheet that a drag moves between its detents or a message that a swipe sends away.
     bool pansHorizontally = false;
     bool pansVertically = false;
+
+    // Whether a pen that touches the screen scrolls the area as a finger does. An area that turns it off, such as one that holds a canvas to draw on, makes a pen that goes down inside it a precise pointer for every node under it, which presses at once and drags a source of drag and drop past the slop.
+    bool penScrolls = true;
 
     // A press that stays the app's, which the node hears only to take the focus, such as a press on a play area.
     bool appPress = false;

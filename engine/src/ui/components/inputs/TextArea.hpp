@@ -14,6 +14,8 @@ class TextArea final : public TextEntry {
   public:
     static void describe(KindBuilder<TextArea>& builder);
 
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+
   protected:
     [[nodiscard]] platform::TextInput::Keyboard getKeyboard() const noexcept override {
         return platform::TextInput::Keyboard::Multiline;
@@ -24,6 +26,7 @@ class TextArea final : public TextEntry {
 
   private:
     int rows = 4;
+    bool penScrolls = true;
     EditableText::Scrolling scrolling;
 };
 

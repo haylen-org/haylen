@@ -107,7 +107,7 @@ void ContextMenu::drawingStopped(Context&) {
 }
 
 GestureInterest ContextMenu::getGestureInterest(const PointerEvent& down) const {
-    return {.longPress = down.device == PointerEvent::Device::Touch};
+    return {.longPress = down.isOnScreen()};
 }
 
 } // namespace haylen::ui

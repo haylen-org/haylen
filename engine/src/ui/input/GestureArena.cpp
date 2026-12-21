@@ -119,14 +119,14 @@ void GestureArena::open(const PointerEvent& down, std::span<const Member> member
         return;
     }
 
-    // Only a finger drags the content of an area, so the areas are out of the arena of the mouse and a pen from the start, and every member keeps its place among the members the arena opened with.
+    // Only a finger and a pen that scrolls as one drag the content of an area, so the areas are out of the arena of the mouse and a precise pen from the start, and every member keeps its place among the members the arena opened with.
     Arena& arena = *free;
-    arena = Arena{.open = true, .pointer = down.id, .device = down.device, .start = down.position, .started = down.time};
-    const bool touch = down.device == PointerEvent::Device::Touch;
+    const bool finger = down.isFingerLike();
+    arena = Arena{.open = true, .finger = finger, .pointer = down.id, .device = down.device, .start = down.position, .started = down.time};
     for (const Member& member : members.first(std::min(members.size(), kMaxMembers))) {
         const bool scroll = member.gesture == Gesture::ScrollHorizontal || member.gesture == Gesture::ScrollVertical;
         arena.members[arena.count] = member;
-        arena.alive[arena.count] = touch || !scroll;
+        arena.alive[arena.count] = finger || !scroll;
         ++arena.count;
     }
 
@@ -136,7 +136,7 @@ void GestureArena::open(const PointerEvent& down, std::span<const Member> member
         return;
     }
 
-    if (touch) {
+    if (finger) {
         shareFingers();
     }
 
@@ -144,7 +144,7 @@ void GestureArena::open(const PointerEvent& down, std::span<const Member> member
         return;
     }
 
-    for (std::size_t index = 0; touch && index < arena.count; ++index) {
+    for (std::size_t index = 0; finger && index < arena.count; ++index) {
         if (arena.alive[index] && arena.members[index].gliding) {
             decide(arena, index, Reason::Caught);
             return;
@@ -174,16 +174,16 @@ void GestureArena::move(const PointerEvent& event) {
         return;
     }
 
-    const bool touch = arena->device == PointerEvent::Device::Touch;
-    if (const std::optional<std::size_t> source = findAlive(*arena, {Gesture::DragSource}); source && !touch) {
+    const bool finger = arena->finger;
+    if (const std::optional<std::size_t> source = findAlive(*arena, {Gesture::DragSource}); source && !finger) {
         decide(*arena, source, Reason::Slop);
         return;
     }
 
-    // A finger that travels presses nothing, while the mouse keeps its press, so a release back over the control still taps it. Nothing that travelled is a long press.
+    // A finger that travels presses nothing, while the mouse and a precise pen keep their press, so a release back over the control still taps it. Nothing that travelled is a long press.
     for (std::size_t index = 0; index < arena->count; ++index) {
         const Gesture gesture = arena->members[index].gesture;
-        if (gesture == Gesture::LongPress || (touch && isPress(gesture))) {
+        if (gesture == Gesture::LongPress || (finger && isPress(gesture))) {
             arena->alive[index] = false;
         }
     }
@@ -221,8 +221,8 @@ void GestureArena::advance(double seconds) {
             continue;
         }
 
-        const bool touch = arena.device == PointerEvent::Device::Touch;
-        const std::optional<std::size_t> held = touch ? findAlive(arena, {Gesture::LongPress, Gesture::DragSource}) : findAlive(arena, {Gesture::LongPress});
+        const bool finger = arena.finger;
+        const std::optional<std::size_t> held = finger ? findAlive(arena, {Gesture::LongPress, Gesture::DragSource}) : findAlive(arena, {Gesture::LongPress});
         if (held) {
             decide(arena, held, Reason::LongPress);
         }
@@ -245,8 +245,8 @@ bool GestureArena::isWaiting() const noexcept {
             continue;
         }
 
-        const bool touch = arena.device == PointerEvent::Device::Touch;
-        const std::optional<std::size_t> held = touch ? findAlive(arena, {Gesture::LongPress, Gesture::DragSource}) : findAlive(arena, {Gesture::LongPress});
+        const bool finger = arena.finger;
+        const std::optional<std::size_t> held = finger ? findAlive(arena, {Gesture::LongPress, Gesture::DragSource}) : findAlive(arena, {Gesture::LongPress});
         if (held) {
             return true;
         }

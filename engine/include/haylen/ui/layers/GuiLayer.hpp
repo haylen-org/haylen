@@ -149,6 +149,7 @@ class GuiLayer final : public Layer {
         bool appPress = false;
         bool taken = false;
         bool native = false;
+        bool precise = false;
         math::Vec2 position;
         double time = 0.0;
     };
@@ -210,6 +211,9 @@ class GuiLayer final : public Layer {
 
     // Hands an event of a pointer that no target holds alone to the pointer frame of the UI.
     void forward(const Press& record, const PointerEvent& event);
+
+    // Returns the event with the precision of the pen that its press took when it went down.
+    [[nodiscard]] static PointerEvent withPrecision(const PointerEvent& event, const Press& record);
 
     // Whether a press is the UI's, and whether a target is a play area, whose presses stay the app's.
     [[nodiscard]] bool isUsingPress(const Press& record) const;

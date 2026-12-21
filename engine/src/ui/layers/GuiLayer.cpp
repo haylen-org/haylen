@@ -444,11 +444,15 @@ bool GuiLayer::press(const PointerEvent& event) {
         return true;
     }
 
+    // A pen that touches the screen scrolls the areas as a finger does, unless an area under it turns that off, which makes it a precise pointer for the whole press.
     const std::size_t depth = findPath(event.position, path);
     std::size_t count = 0;
+    bool penScrolls = true;
     for (std::size_t index = 0; index < depth; ++index) {
         if (path[index].enabled) {
-            count = addMembers(getInterest(path[index], event), path[index], count);
+            const GestureInterest interest = getInterest(path[index], event);
+            penScrolls = penScrolls && interest.penScrolls;
+            count = addMembers(interest, path[index], count);
         }
     }
 
@@ -456,9 +460,11 @@ bool GuiLayer::press(const PointerEvent& event) {
         record.gui = path[0].gui;
     }
 
+    record.precise = event.device == PointerEvent::Device::Pen && event.isOnScreen() && !penScrolls;
+    const PointerEvent down = withPrecision(event, record);
     std::copy_n(memberTargets.begin(), count, record.members.begin());
     record.memberCount = count;
-    arena.open(event, std::span(members.data(), count));
+    arena.open(down, std::span(members.data(), count));
 
     const std::optional<std::size_t> winner = arena.getWinner(event.device, event.id);
     if (winner && members[*winner].gesture == GestureArena::Gesture::Claim) {
@@ -466,7 +472,7 @@ bool GuiLayer::press(const PointerEvent& event) {
         record.native = true;
         record.holder = record.members[*winner];
         record.slides = getInterest(record.holder, event).slideIn;
-        if (!deliver(record.holder, event, record.holder.part)) {
+        if (!deliver(record.holder, down, record.holder.part)) {
             record.holder = {};
             record.slides = false;
         }
@@ -484,14 +490,14 @@ bool GuiLayer::press(const PointerEvent& event) {
         }
     }
 
-    if (!record.pressed.isEmpty() && !deliver(record.pressed, event, record.pressed.part)) {
+    if (!record.pressed.isEmpty() && !deliver(record.pressed, down, record.pressed.part)) {
         record.pressed = {};
     }
 
     // A press on what the GUIs drew is the UI's alone, while a press elsewhere moves the pointer of the UI and goes on to the game.
     collectDecisions(event.time);
     record.taken = depth > 0;
-    backend.handlePointer(event);
+    backend.handlePointer(down);
     return record.taken;
 }
 
@@ -525,13 +531,14 @@ bool GuiLayer::move(const PointerEvent& event) {
         return depth > 0;
     }
 
-    record->position = event.position;
-    record->time = event.time;
-    arena.move(event);
-    collectDecisions(event.time);
-    slide(*record, event);
+    const PointerEvent moved = withPrecision(event, *record);
+    record->position = moved.position;
+    record->time = moved.time;
+    arena.move(moved);
+    collectDecisions(moved.time);
+    slide(*record, moved);
     if (!record->holder.isEmpty()) {
-        if (!deliver(record->holder, event)) {
+        if (!deliver(record->holder, moved)) {
             record->holder = {};
             record->slides = false;
         }
@@ -539,12 +546,18 @@ bool GuiLayer::move(const PointerEvent& event) {
         return record->taken;
     }
 
-    if (!record->pressed.isEmpty() && !deliver(record->pressed, event, findPart(record->pressed, event.position))) {
+    if (!record->pressed.isEmpty() && !deliver(record->pressed, moved, findPart(record->pressed, moved.position))) {
         record->pressed = {};
     }
 
-    forward(*record, event);
+    forward(*record, moved);
     return record->taken;
+}
+
+PointerEvent GuiLayer::withPrecision(const PointerEvent& event, const Press& record) {
+    PointerEvent routed = event;
+    routed.precise = record.precise;
+    return routed;
 }
 
 void GuiLayer::forward(const Press& record, const PointerEvent& event) {
@@ -560,17 +573,18 @@ bool GuiLayer::end(const PointerEvent& event) {
         return passOn(event);
     }
 
-    arena.close(event);
-    collectDecisions(event.time);
+    const PointerEvent lifted = withPrecision(event, *record);
+    arena.close(lifted);
+    collectDecisions(lifted.time);
     const bool taken = record->taken;
     if (!record->holder.isEmpty()) {
-        static_cast<void>(deliver(record->holder, event));
+        static_cast<void>(deliver(record->holder, lifted));
     } else {
         if (!record->pressed.isEmpty()) {
-            static_cast<void>(deliver(record->pressed, event, findPart(record->pressed, event.position)));
+            static_cast<void>(deliver(record->pressed, lifted, findPart(record->pressed, lifted.position)));
         }
 
-        forward(*record, event);
+        forward(*record, lifted);
     }
 
     *record = Press{};
@@ -769,7 +783,7 @@ void GuiLayer::follow(Press& record, const GestureArena::Decision& made) {
     }
 
     record.pressed = *winner;
-    const PointerEvent down{.id = record.id, .kind = PointerEvent::Kind::Down, .device = record.device, .position = record.position, .time = record.time};
+    const PointerEvent down{.id = record.id, .kind = PointerEvent::Kind::Down, .device = record.device, .position = record.position, .time = record.time, .precise = record.precise};
     if (!deliver(record.pressed, down, findPart(record.pressed, record.position))) {
         record.pressed = {};
         return;

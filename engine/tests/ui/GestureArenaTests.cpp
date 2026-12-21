@@ -257,4 +257,24 @@ TEST_F(GestureArenaTest, ScrollsAndFlingsWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
+// A pen that touches the screen drags the content of an area past the slop as a finger does, while a precise pen keeps the area out and drags a source of drag and drop.
+TEST_F(GestureArenaTest, APenScrollsAsAFingerUnlessItIsPrecise) {
+    const std::array<GestureArena::Member, 2> members{{{.gesture = Gesture::DragSource}, {.gesture = Gesture::ScrollVertical}}};
+    open(1, Device::Pen, members);
+    move(1, Device::Pen, {0.0F, 20.0F});
+    const std::optional<GestureArena::Decision> scrolled = findDecision(1);
+    ASSERT_TRUE(scrolled.has_value());
+    EXPECT_EQ(scrolled->gesture, Gesture::ScrollVertical);
+    EXPECT_EQ(scrolled->reason, Reason::Slop);
+
+    PointerEvent down = event(PointerEvent::Kind::Down, 2, Device::Pen, {});
+    down.precise = true;
+    arena.open(down, members);
+    move(2, Device::Pen, {0.0F, 20.0F});
+    const std::optional<GestureArena::Decision> dragged = findDecision(2);
+    ASSERT_TRUE(dragged.has_value());
+    EXPECT_EQ(dragged->gesture, Gesture::DragSource);
+    EXPECT_EQ(dragged->reason, Reason::Slop);
+}
+
 } // namespace haylen::ui

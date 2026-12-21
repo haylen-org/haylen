@@ -16,6 +16,13 @@ void TextArea::describe(KindBuilder<TextArea>& builder) {
     builder.property<&TextArea::rows>("rows", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .minimum = 1, .maximum = 200, .flags = inspected});
     builder.property<&TextArea::scrolling, &EditableText::Scrolling::barWanted>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.choice<&TextArea::scrolling, &EditableText::Scrolling::physics>("scrollPhysics", {.flags = inspected});
+    builder.property<&TextArea::penScrolls>("penScrolls", {.flags = inspected});
+}
+
+GestureInterest TextArea::getGestureInterest(const PointerEvent& down) const {
+    GestureInterest interest = TextEntry::getGestureInterest(down);
+    interest.penScrolls = penScrolls;
+    return interest;
 }
 
 math::Vec2 TextArea::measureContent(LayoutContext& layout, const Constraints& constraints) {

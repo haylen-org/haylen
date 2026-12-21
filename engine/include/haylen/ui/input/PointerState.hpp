@@ -29,6 +29,9 @@ class PointerState final {
         bool cancelled = false;
         std::optional<GestureArena::Gesture> won{};
 
+        // Whether the pointer presses as a finger does, as a finger and a pen that scrolls the areas do.
+        bool fingerLike = false;
+
         [[nodiscard]] bool isHeld() const noexcept {
             return down && !cancelled;
         }

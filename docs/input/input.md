@@ -345,7 +345,7 @@ Each platform reports what its pens tell it:
 - The web reports what the pointer events of the browser give for a pen: its pressure, tilts, twist and hover.
 - Mac Catalyst, tvOS and visionOS report no pens.
 
-The nodes of the UI hear the same reading in their pointer events, with `device = 'pen'`, as [the events of every kind](../lua-api/ui.md#the-events-of-every-kind) list, and a pen that hovers above a node reports `move` with `hovering = true`.
+The nodes of the UI hear the same reading in their pointer events, with `device = 'pen'`, as [the events of every kind](../lua-api/ui.md#the-events-of-every-kind) list, and a pen that hovers above a node reports `move` with `hovering = true`. In the UI a pen that touches the screen scrolls the areas as a finger does, and an area whose `penScrolls` is `false` makes it a precise pointer for drawing, as [pens in the UI](../lua-api/ui.md#pens-in-the-ui) describe.
 
 ### Gestures
 

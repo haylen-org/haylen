@@ -208,6 +208,7 @@ class Collection : public Component {
         builder.template property<&Collection::stickToEnd>("stickToEnd", {.flags = inspected});
         builder.template choice<&Collection::snap>("snap", {.flags = inspected});
         builder.template choice<&Collection::physics>("scrollPhysics", {.flags = inspected});
+        builder.template property<&Collection::penScrolls>("penScrolls", {.flags = inspected});
         builder.template property<&Collection::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
         builder.template property<&Collection::prefetch>("prefetch", {.minimum = 0.0, .maximum = kMaxPrefetch, .flags = inspected});
         builder.template property<&Collection::poolSize>("poolSize", {.minimum = 0, .maximum = kMaxPool, .flags = inspected});
@@ -538,6 +539,7 @@ class Collection : public Component {
     bool stickToEnd = false;
     Snap snap = Snap::None;
     std::optional<ScrollPhysics> physics;
+    bool penScrolls = true;
     bool scrollbarShown = false;
     bool laneReserved = false;
     float prefetch = 0.5F;

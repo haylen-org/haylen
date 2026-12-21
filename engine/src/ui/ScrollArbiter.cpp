@@ -211,7 +211,7 @@ void ScrollArbiter::readPress(const PointerFrame& frame) {
     }
 
     const math::Vec2 motion = down ? frame.getMotion() : math::Vec2{};
-    press = {.start = frame.getButton().start, .travel = frame.getTravel(), .motion = motion, .began = frame.hasBegun(), .down = down, .touch = frame.isTouch()};
+    press = {.start = frame.getButton().start, .travel = frame.getTravel(), .motion = motion, .began = frame.hasBegun(), .down = down, .touch = frame.isFingerLike()};
 }
 
 ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered) {

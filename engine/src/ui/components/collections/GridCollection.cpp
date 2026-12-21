@@ -121,11 +121,11 @@ void GridCollection::matchFilters() {
 
 // A press on a title moves its column once its drag wins, and otherwise sorts by the column as a tap, while the rows scroll.
 GestureInterest GridCollection::getGestureInterest(const PointerEvent& down) const {
+    GestureInterest interest = Collection::getGestureInterest(down);
     if (drawnTitles.contains(down.position)) {
-        return {.tap = true, .dragSource = true};
+        return {.tap = true, .dragSource = true, .penScrolls = interest.penScrolls};
     }
 
-    GestureInterest interest = Collection::getGestureInterest(down);
     interest.scrollsHorizontally = interest.scrollsHorizontally || sideways.getMaximum() > 0.0;
     interest.gliding = interest.gliding || sideways.isGliding();
     return interest;
