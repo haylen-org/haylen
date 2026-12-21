@@ -8,8 +8,6 @@
 #include <string_view>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
@@ -21,7 +19,7 @@
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/ScrollFinger.hpp"
 #include "ui/Scroller.hpp"
-#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
 
@@ -58,6 +56,9 @@ class CommandPalette final : public Component {
     }
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
+    bool handleKey(InputContext& input, const KeyEvent& event) override;
+    bool handleText(InputContext& input, const TextEvent& event) override;
+    bool handleAction(InputContext& input, const ActionEvent& event) override;
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
@@ -94,8 +95,8 @@ class CommandPalette final : public Component {
     // Orders the commands the list shows for the query, and starts the list from its first row with the highlight on it.
     void rank(Context& context);
 
-    [[nodiscard]] TextEditor::Result drawField(Context& context, const math::Rect& field);
-    void followKeys(Context& context, bool editing);
+    [[nodiscard]] EditableText::Result drawField(Context& context, const math::Rect& field);
+    void followKeys(Context& context);
     void followScroll(Context& context, const math::Rect& list);
     void drawRows(Context& context, const math::Rect& list);
     void move(Context& context, int by);
@@ -122,8 +123,10 @@ class CommandPalette final : public Component {
     std::size_t highlighted = 0;
     bool revealing = false;
 
-    TextEditor::Look look;
-    ImGuiID fieldItem = 0;
+    EditableText editor;
+
+    // The rows that the up and down keys and actions moved the highlight by since the palette last drew.
+    int steps = 0;
 
     Scroller scroll;
     ScrollFinger finger;

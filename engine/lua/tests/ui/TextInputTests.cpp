@@ -22,7 +22,9 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/platform/SystemInfo.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
@@ -475,8 +477,8 @@ TEST_F(TextInputTest, CopiesAndPastesThroughTheClipboardOfTheSystem) {
     fixture.device().setNativeTextInput(false);
     auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Copy me"})");
     focus(*gui, "name");
-    fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
-    const haylen::input::KeyModifiers shortcut = ImGui::GetIO().ConfigMacOSXBehaviors ? haylen::input::KeyModifiers{.super = true} : haylen::input::KeyModifiers{.control = true};
+    const bool mac = getUi().getBackend().getSystem().getInfo().os == haylen::platform::SystemInfo::Os::MacOs;
+    const haylen::input::KeyModifiers shortcut = mac ? haylen::input::KeyModifiers{.super = true} : haylen::input::KeyModifiers{.control = true};
 
     press(haylen::input::Key::A, 0, shortcut);
     press(haylen::input::Key::C, 0, shortcut);
@@ -494,8 +496,7 @@ TEST_F(TextInputTest, CutsUndoesRedoesAndMovesByWordsThroughTheShortcuts) {
     fixture.device().setNativeTextInput(false);
     auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Red fox"})");
     focus(*gui, "name");
-    fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
-    const bool mac = ImGui::GetIO().ConfigMacOSXBehaviors;
+    const bool mac = getUi().getBackend().getSystem().getInfo().os == haylen::platform::SystemInfo::Os::MacOs;
     const haylen::input::KeyModifiers shortcut = mac ? haylen::input::KeyModifiers{.super = true} : haylen::input::KeyModifiers{.control = true};
     const haylen::input::KeyModifiers word = mac ? haylen::input::KeyModifiers{.alt = true} : haylen::input::KeyModifiers{.control = true};
 

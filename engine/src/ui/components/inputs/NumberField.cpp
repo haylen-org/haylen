@@ -14,7 +14,7 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
-#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
 
@@ -49,7 +49,7 @@ math::Vec2 NumberField::measureContent(LayoutContext& layout, const Constraints&
     const math::Vec2 size{std::min(constraints.getAvailableWidth(), height * 2.0F + 160.0F), height};
 
     // The editor between the buttons is as tall as the field, which is all that places its line.
-    reportBaseline(TextEditor::getBaseline(context, size, {}));
+    reportBaseline(EditableText::getBaseline(context, size, {}));
     return size;
 }
 
@@ -81,7 +81,7 @@ void NumberField::paint(PaintContext& paintContext, Painter& painter) {
     const Parts parts = getParts(context, paintContext.getContent());
     paintSign(painter, context, parts.minus, false);
     paintSign(painter, context, parts.plus, true);
-    TextEditor::paint(painter, context, look);
+    field.paint(painter, context);
     recordSelection(context);
     recordCaret(context);
 }
@@ -95,12 +95,12 @@ void NumberField::paintHighlight(PaintContext& paintContext, Painter& painter) {
 
 void NumberField::recordSelection(Context& context) {
     Painter painter(beginLayer(PaintLayer::Selection));
-    TextEditor::paintSelection(painter, context, look);
+    field.paintSelection(painter, context);
 }
 
 void NumberField::recordCaret(Context& context) {
     Painter painter(beginLayer(PaintLayer::Caret));
-    TextEditor::paintCaret(painter, context, look);
+    field.paintCaret(painter, context);
 }
 
 void NumberField::render(Context& context, const math::Rect& bounds) {
@@ -121,9 +121,9 @@ void NumberField::render(Context& context, const math::Rect& bounds) {
     // Numeric keypads have no minus sign, so a field that takes negative numbers types on the text keyboard.
     const platform::TextInput::Keyboard keypad = decimals > 0 ? platform::TextInput::Keyboard::Decimal : platform::TextInput::Keyboard::Number;
     const platform::TextInput::Keyboard keyboard = minimum < 0.0 ? platform::TextInput::Keyboard::Text : keypad;
-    const TextEditor::Options options{.input = {.keyboard = keyboard, .returnKey = returnKey, .capitalization = platform::TextInput::Capitalization::None}, .focus = takeFocusRequest(), .centered = true};
+    const EditableText::Options options{.input = {.keyboard = keyboard, .returnKey = returnKey, .capitalization = platform::TextInput::Capitalization::None}, .focus = takeFocusRequest(), .centered = true};
     const math::Vec2 offset = getBounds().getMin() - getLayoutBounds().getMin();
-    const TextEditor::Result typed = TextEditor::update(context, parts.middle, offset, text, options, look);
+    const EditableText::Result typed = field.update(context, parts.middle, offset, text, options);
     if (typed.fieldChanged) {
         invalidatePaint();
     }
@@ -140,8 +140,8 @@ void NumberField::render(Context& context, const math::Rect& bounds) {
         context.playSound(Theme::Sound::Type);
     }
 
-    const bool editing = ImGui::IsItemActive();
-    const bool committed = typed.submitted || ImGui::IsItemDeactivated();
+    const bool editing = field.isEditing();
+    const bool committed = typed.submitted || typed.ended;
     double next = value;
     if (lower || raise) {
         next = std::clamp(value + (raise ? step : -step), minimum, maximum);
@@ -165,6 +165,18 @@ void NumberField::render(Context& context, const math::Rect& bounds) {
         value = next;
         context.emit(*this, Changed{.value = value});
     }
+}
+
+bool NumberField::handleKey(InputContext&, const KeyEvent& event) {
+    return field.handleKey(event);
+}
+
+bool NumberField::handleText(InputContext&, const TextEvent& event) {
+    return field.handleText(event);
+}
+
+bool NumberField::handleAction(InputContext&, const ActionEvent& event) {
+    return field.handleAction(event);
 }
 
 bool NumberField::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

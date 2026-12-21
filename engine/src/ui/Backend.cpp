@@ -155,30 +155,6 @@ ImGuiKey Backend::toImGuiKey(input::Key key) noexcept {
     }
 }
 
-// The keys that edit or leave a focused text input, including the letters of shortcuts such as copy, paste and undo.
-bool Backend::isEditKey(ImGuiKey key) noexcept {
-    switch (key) {
-    case ImGuiKey_Backspace:
-    case ImGuiKey_Delete:
-    case ImGuiKey_Insert:
-    case ImGuiKey_Enter:
-    case ImGuiKey_KeypadEnter:
-    case ImGuiKey_Tab:
-    case ImGuiKey_Escape:
-    case ImGuiKey_LeftArrow:
-    case ImGuiKey_RightArrow:
-    case ImGuiKey_UpArrow:
-    case ImGuiKey_DownArrow:
-    case ImGuiKey_Home:
-    case ImGuiKey_End:
-    case ImGuiKey_PageUp:
-    case ImGuiKey_PageDown:
-        return true;
-    default:
-        return key >= ImGuiKey_A && key <= ImGuiKey_Z;
-    }
-}
-
 platform::Window::Cursor Backend::toCursor(ImGuiMouseCursor value) noexcept {
     switch (value) {
     case ImGuiMouseCursor_TextInput:
@@ -322,6 +298,11 @@ void Backend::makeCurrent() const {
 
 TextSession& Backend::getTextSession() noexcept {
     return *textSession;
+}
+
+// A field of the UI edits while the text session has one, and an input of an ImGui window of the app while ImGui takes text for it.
+bool Backend::isEditingText() const noexcept {
+    return textSession->getActiveField() != 0 || imguiContext->IO.WantTextInput;
 }
 
 float Backend::getKeyboardOffset() const noexcept {
@@ -505,7 +486,6 @@ float Backend::getFontHeight(std::string_view name, float size, bool bold, bool 
     return size * findFace(name, bold, italic).height;
 }
 
-// A native field edits the focused text itself, so its editing keys reach ImGui only as the actions the platform reports.
 void Backend::handleKey(const KeyEvent& event) {
     makeCurrent();
     ImGuiIO& io = ImGui::GetIO();
@@ -515,8 +495,7 @@ void Backend::handleKey(const KeyEvent& event) {
     io.AddKeyEvent(ImGuiMod_Super, event.modifiers.super);
 
     const ImGuiKey key = toImGuiKey(event.key);
-    const bool native = event.down && textSession->isNativeEditing() && isEditKey(key);
-    if (key == ImGuiKey_None || native) {
+    if (key == ImGuiKey_None) {
         return;
     }
 
@@ -821,7 +800,7 @@ void Backend::feedGamepad(const input::Input& input, const NavigationInput& navi
     // While a text field takes text, the keys that type it never press the navigation actions they are bound to, so Space types a space and Enter starts a new line, while gamepad buttons still accept and cancel.
     // clang-format off
     const auto typed = [&](NavigationInput::Action action) {
-        if (!io.WantTextInput) {
+        if (!isEditingText()) {
             return false;
         }
 
@@ -1027,7 +1006,7 @@ void Backend::releaseTravelledTouch() {
         return;
     }
 
-    const bool scrolling = scrollArbiter->hasDragArea() && !imguiContext->IO.WantTextInput;
+    const bool scrolling = scrollArbiter->hasDragArea() && !isEditingText();
     if (touchShared || scrolling || pointer.getTravel().getLength() >= scrollArbiter->getDragSlop()) {
         ImGui::ClearActiveID();
     }

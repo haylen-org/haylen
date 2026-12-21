@@ -292,7 +292,7 @@ TEST_F(ScrollbarTest, ScrollsTheTextOfATextAreaWithAFinger) {
     swipe(field.getCenter() + haylen::math::Vec2{0.0F, 40.0F}, field.getCenter() - haylen::math::Vec2{0.0F, 60.0F});
     getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().removeCanvasOverlay(overlay);
     EXPECT_LT(top, before - 60.0F);
-    EXPECT_FALSE(ImGui::GetIO().WantTextInput);
+    EXPECT_FALSE(getUi().getBackend().isEditingText());
 }
 
 // A flat theme draws the groove the thumb runs in, as wide as the thumb and along the whole bar, in the track color of scroll bars.

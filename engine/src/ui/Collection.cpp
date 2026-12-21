@@ -1367,7 +1367,7 @@ void Collection::takeFinger(Context& context) {
         return;
     }
 
-    if (GImGui->ActiveId != 0 && !ImGui::GetIO().WantTextInput) {
+    if (GImGui->ActiveId != 0 && !context.getBackend().isEditingText()) {
         ImGui::ClearActiveID();
     }
 

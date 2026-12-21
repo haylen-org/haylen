@@ -87,6 +87,15 @@ class TextEditing final {
         [[nodiscard]] bool isChanged() const noexcept {
             return textChanged || selectionChanged;
         }
+
+        // Adds what a later edit changed, whose copied text replaces the one before.
+        void merge(Result later) {
+            textChanged = textChanged || later.textChanged;
+            selectionChanged = selectionChanged || later.selectionChanged;
+            if (later.copied) {
+                copied = std::move(later.copied);
+            }
+        }
     };
 
     TextEditing() = default;
@@ -119,6 +128,9 @@ class TextEditing final {
 
     // Replaces a range with text and puts the selection where it is asked, as a native field or a screen reader edits the text, with the kind of edit that undo groups it by.
     Result replace(std::size_t from, std::size_t to, std::string_view value, const text::Selection& after, text::Transaction::Kind kind, double time);
+
+    // Takes the whole text that the native field of the platform or the system reports for the field, with its selection from `selectionStart` to `selectionEnd` in code points, within the length limit of the field. The change between the document and the text is one edit, so undo steps back by what the platform changed alone.
+    Result take(std::string_view value, std::size_t selectionStart, std::size_t selectionEnd, double time);
 
     // Places the selection, as a screen reader or the edit menu of the system does. Ranges outside the document or inside a character are refused with an exception.
     Result select(const text::Selection& value);

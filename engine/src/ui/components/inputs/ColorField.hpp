@@ -18,7 +18,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/Popup.hpp"
-#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
 
@@ -39,6 +39,11 @@ class ColorField final : public Component {
     static void describe(KindBuilder<ColorField>& builder);
 
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
+
+    // The field of the color in text hears the keys and the text while it edits.
+    bool handleKey(InputContext& input, const KeyEvent& event) override;
+    bool handleText(InputContext& input, const TextEvent& event) override;
+    bool handleAction(InputContext& input, const ActionEvent& event) override;
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
@@ -123,7 +128,7 @@ class ColorField final : public Component {
     std::string entry;
     ImGuiID entryItem = 0;
     bool entryInvalid = false;
-    TextEditor::Look entryLook;
+    EditableText entryField;
 };
 
 } // namespace haylen::ui

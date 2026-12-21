@@ -6,7 +6,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/components/inputs/TextEntry.hpp"
-#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
 
@@ -24,7 +24,7 @@ class TextArea final : public TextEntry {
 
   private:
     int rows = 4;
-    TextEditor::Scrolling scrolling;
+    EditableText::Scrolling scrolling;
 };
 
 } // namespace haylen::ui

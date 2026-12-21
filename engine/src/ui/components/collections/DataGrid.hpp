@@ -17,7 +17,7 @@
 #include "ui/Popup.hpp"
 #include "ui/components/ChoiceItem.hpp"
 #include "ui/components/collections/GridCollection.hpp"
-#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
 
@@ -68,6 +68,11 @@ class DataGrid final : public GridCollection {
         return across && (unit == SelectionUnit::Cell || scrollsSideways());
     }
 
+    // The field of the cell being edited and the fields of the filters hear the keys and the text while they edit.
+    bool handleKey(InputContext& input, const KeyEvent& event) override;
+    bool handleText(InputContext& input, const TextEvent& event) override;
+    bool handleAction(InputContext& input, const ActionEvent& event) override;
+
   protected:
     void completeProperties(const PropertyReader& reader) override;
     void render(Context& context, const math::Rect& bounds) override;
@@ -112,9 +117,8 @@ class DataGrid final : public GridCollection {
 
     std::optional<EditedCell> edited;
     std::string editText;
-    TextEditor::Look editLook;
+    EditableText editField;
     bool editFocus = false;
-    bool editActive = false;
     bool editInvalid = false;
     Popup choicePopup{"##choice"};
     std::vector<ChoiceItem> choices;

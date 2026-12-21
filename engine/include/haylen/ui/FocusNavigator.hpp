@@ -82,6 +82,9 @@ class FocusNavigator final {
 
     // Registers an item of the component being drawn as a place the focus can go, unless it or a node around it cannot take the focus or it is disabled. A target outside the clip of its window did not show, so a direction or accept while it has the focus brings it into view first.
     void addTarget(TargetId item, const math::Rect& bounds);
+
+    // Registers a text field as `addTarget` does, which starts editing when tab reaches it.
+    void addTextTarget(TargetId item, const math::Rect& bounds);
     void addPlayArea(TargetId item, const math::Rect& bounds);
     void endDraw();
 
@@ -328,6 +331,7 @@ class FocusNavigator final {
     }};
 
     [[nodiscard]] static bool isManaged(const ImGuiWindow* window) noexcept;
+    [[nodiscard]] static bool isInClip(const math::Rect& bounds);
     [[nodiscard]] static std::uint8_t toBit(FocusDirection direction) noexcept;
     [[nodiscard]] static bool wrapsAlong(FocusWrap wrap, FocusDirection direction) noexcept;
     [[nodiscard]] static bool isSameSpace(const Gui* first, const Gui* second) noexcept;
@@ -350,7 +354,7 @@ class FocusNavigator final {
     [[nodiscard]] bool takeRevealing(const Target& current, bool accept);
     [[nodiscard]] bool takePageAction(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, const Target& current);
 
-    void addItem(TargetId item, const math::Rect& bounds, bool play, bool shown);
+    void addItem(TargetId item, const math::Rect& bounds, bool play, bool shown, bool inputable);
     [[nodiscard]] std::size_t addNode(const Level& level);
     void switchFocus(const Target* source);
     void move(const Target& source, FocusDirection direction);

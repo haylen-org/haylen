@@ -10,7 +10,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
-#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
 
@@ -31,6 +31,11 @@ class NumberField final : public Component {
     static void describe(KindBuilder<NumberField>& builder);
 
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
+
+    // The field between the buttons hears the keys and the text while it edits.
+    bool handleKey(InputContext& input, const KeyEvent& event) override;
+    bool handleText(InputContext& input, const TextEvent& event) override;
+    bool handleAction(InputContext& input, const ActionEvent& event) override;
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
@@ -67,7 +72,7 @@ class NumberField final : public Component {
     int decimals = 0;
     platform::TextInput::ReturnKey returnKey = platform::TextInput::ReturnKey::Default;
     std::string text = "0";
-    TextEditor::Look look;
+    EditableText field;
     InteractionState minusState;
     InteractionState plusState;
 };

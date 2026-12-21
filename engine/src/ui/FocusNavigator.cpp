@@ -235,20 +235,27 @@ void FocusNavigator::leave() {
 }
 
 void FocusNavigator::addTarget(TargetId item, const math::Rect& bounds) {
+    addItem(item, bounds, false, isInClip(bounds), false);
+}
+
+void FocusNavigator::addTextTarget(TargetId item, const math::Rect& bounds) {
+    addItem(item, bounds, false, isInClip(bounds), true);
+}
+
+bool FocusNavigator::isInClip(const math::Rect& bounds) {
     const ImRect& clip = ImGui::GetCurrentWindow()->ClipRect;
-    const bool shown = bounds.x < clip.Max.x && bounds.getRight() > clip.Min.x && bounds.y < clip.Max.y && bounds.getBottom() > clip.Min.y;
-    addItem(item, bounds, false, shown);
+    return bounds.x < clip.Max.x && bounds.getRight() > clip.Min.x && bounds.y < clip.Max.y && bounds.getBottom() > clip.Min.y;
 }
 
 void FocusNavigator::addPlayArea(TargetId item, const math::Rect& bounds) {
-    addItem(item, bounds, true, true);
+    addItem(item, bounds, true, true, false);
 }
 
 void FocusNavigator::addProxyTarget(TargetId item, const math::Rect& bounds) {
-    addItem(item, bounds, false, false);
+    addItem(item, bounds, false, false, false);
 }
 
-void FocusNavigator::addItem(TargetId item, const math::Rect& bounds, bool play, bool shown) {
+void FocusNavigator::addItem(TargetId item, const math::Rect& bounds, bool play, bool shown, bool inputable) {
     if (suspended || levels.empty() || !levels.back().focusable || (GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) != 0) {
         return;
     }
@@ -259,7 +266,6 @@ void FocusNavigator::addItem(TargetId item, const math::Rect& bounds, bool play,
         level.node = addNode(level);
     }
 
-    const bool inputable = GImGui->LastItemData.ID == item && (GImGui->LastItemData.ItemFlags & ImGuiItemFlags_Inputable) != 0;
     building.targets.push_back({.id = item, .window = ImGui::GetCurrentWindow(), .bounds = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .navigable = level.navigable, .overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back()});
 }
 
@@ -933,19 +939,9 @@ FocusNavigator::Activation FocusNavigator::takeActivation(TargetId item, bool ta
     return activation;
 }
 
-// A text field edits through the text input of ImGui until the text editor of the UI replaces it, so its activation also reaches ImGui, which starts the editing.
+// The target takes the activation as a press of accept in the frame it draws next, so a text field that tab reaches starts editing.
 void FocusNavigator::activate(const Target& target) {
     activatedId = target.id;
-    if (!target.inputable) {
-        return;
-    }
-
-    ImGuiContext& g = *GImGui;
-    g.NavInputSource = ImGuiInputSource_Gamepad;
-    g.NavActivateId = target.id;
-    g.NavActivateDownId = target.id;
-    g.NavActivatePressedId = target.id;
-    g.NavActivateFlags = ImGuiActivateFlags_PreferInput;
 }
 
 // Cancel goes to the innermost focus scope around the focus, then to the back handler, then to the root of the GUI that holds it, or of the topmost GUI when nothing has the focus. Focus in a window of its own, such as a draggable window, leaves cancel to that window.

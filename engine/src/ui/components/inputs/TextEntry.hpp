@@ -12,7 +12,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
-#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
 
@@ -44,6 +44,11 @@ class TextEntry : public Component {
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
 
+    // The field hears the keys and the text while it edits.
+    bool handleKey(InputContext& input, const KeyEvent& event) override;
+    bool handleText(InputContext& input, const TextEvent& event) override;
+    bool handleAction(InputContext& input, const ActionEvent& event) override;
+
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
@@ -67,14 +72,14 @@ class TextEntry : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
 
-    // Runs the editor with the keyboard of the entry, space kept free for icons on either side and the scroll of an entry of many lines, and records the layers of its selection and caret again once they change.
-    void drawEntry(Context& context, float reserveStart = 0.0F, float reserveEnd = 0.0F, TextEditor::Scrolling* scrolling = nullptr);
+    // Runs the field with the keyboard of the entry, space kept free for icons on either side and the scroll of an entry of many lines, and records the layers of its selection and caret again once they change.
+    void drawEntry(Context& context, float reserveStart = 0.0F, float reserveEnd = 0.0F, EditableText::Scrolling* scrolling = nullptr);
 
     // The field and its text paint with the node, its selection and caret in their layers, and the highlight of a kind, such as a scroll bar or a clear button, over the field.
     void paint(PaintContext& paintContext, Painter& painter) override;
 
     std::string value;
-    TextEditor::Look look;
+    EditableText field;
 
   private:
     static constexpr int kMaxLengthLimit = 1 << 20;

@@ -164,7 +164,6 @@ void DataGrid::startEditing(Context& context, std::size_t index, std::size_t col
     edited = EditedCell{.item = std::string(getSource()->getId(index)), .column = column, .original = shown};
     editText = shown;
     editFocus = true;
-    editActive = false;
     editInvalid = false;
     choices.clear();
     for (const std::string& option : entry.options) {
@@ -194,9 +193,8 @@ void DataGrid::drawEditor(Context& context) {
     }
 
     const platform::TextInput::Keyboard keyboard = entry.type == GridColumns::Type::Number ? platform::TextInput::Keyboard::Decimal : platform::TextInput::Keyboard::Text;
-    const TextEditor::Options options{.input = {.keyboard = keyboard, .returnKey = platform::TextInput::ReturnKey::Done, .capitalization = platform::TextInput::Capitalization::None}, .focus = std::exchange(editFocus, false), .invalid = editInvalid};
-    const TextEditor::Result typed = TextEditor::update(context, area, {}, editText, options, editLook);
-    const bool active = ImGui::IsItemActive();
+    const EditableText::Options options{.input = {.keyboard = keyboard, .returnKey = platform::TextInput::ReturnKey::Done, .capitalization = platform::TextInput::Capitalization::None}, .focus = std::exchange(editFocus, false), .invalid = editInvalid};
+    const EditableText::Result typed = editField.update(context, area, {}, editText, options);
     ImGui::PopID();
     context.getAccessibility().addValuePart(context, typed.item, area, platform::AccessibilityElement::Role::TextField, context.getText(entry.text), editText, platform::AccessibilityElement::Activate);
 
@@ -212,15 +210,13 @@ void DataGrid::drawEditor(Context& context) {
 
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
-    TextEditor::paintAlone(painter, context, editLook);
+    editField.paintAlone(painter, context);
     context.play(list);
 
     if (typed.submitted) {
         finishEditing(context, *index, true);
-    } else if (editActive && !active) {
+    } else if (typed.ended) {
         finishEditing(context, *index, false);
-    } else {
-        editActive = editActive || active;
     }
 }
 
@@ -247,7 +243,6 @@ void DataGrid::finishEditing(Context& context, std::size_t index, bool submitted
     const GridColumns::Column& entry = getColumns().get(edited->column);
     if (editInvalid && submitted) {
         editFocus = true;
-        editActive = false;
         return;
     }
 
@@ -267,6 +262,18 @@ void DataGrid::finishEditing(Context& context, std::size_t index, bool submitted
     }
 
     context.emit(*this, event);
+}
+
+bool DataGrid::handleKey(InputContext& input, const KeyEvent& event) {
+    return editField.handleKey(event) || GridCollection::handleKey(input, event);
+}
+
+bool DataGrid::handleText(InputContext& input, const TextEvent& event) {
+    return editField.handleText(event) || GridCollection::handleText(input, event);
+}
+
+bool DataGrid::handleAction(InputContext& input, const ActionEvent& event) {
+    return editField.handleAction(event) || GridCollection::handleAction(input, event);
 }
 
 // Check columns show the mark of the boolean of each item, and a grid that selects cells marks its selected cell and the cell that the arrows reach in the focused row. What lies in the body is clipped to it, as its cells are.

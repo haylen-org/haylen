@@ -14,7 +14,7 @@
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
-#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/EditableText.hpp"
 #include "ui/editing/TextSession.hpp"
 
 namespace haylen::ui {
@@ -36,7 +36,7 @@ TextHandles::Style TextHandlesView::findStyle(platform::SystemInfo::Os system) n
 // The handles draw over the GUIs in the window that the GUIs draw in, so a popup over the field covers them as it covers the field.
 void TextHandlesView::draw(const math::Rect& screen) {
     TextHandles& handles = session.getHandles();
-    const TextEditor::Look* look = session.getHandleLook();
+    const EditableText::Look* look = session.getHandleLook();
     if (look == nullptr || handles.getShapes().empty()) {
         return;
     }
@@ -99,7 +99,7 @@ void TextHandlesView::paintHandle(Painter& painter, const TextHandles::Shape& sh
 
 // The loupe shows the field as it draws, magnified around the point it names, clipped to its frame between its shadow and its border. The field draws in its own coordinates, which the loupe maps so the point lands in its middle.
 void TextHandlesView::drawLoupe(const TextHandles::Loupe& loupe) {
-    const TextEditor::Look& look = *session.getHandleLook();
+    const EditableText::Look& look = *session.getHandleLook();
     const math::Rect& frame = loupe.frame;
 
     DrawList& under = context.getFrameDrawList();
@@ -114,7 +114,7 @@ void TextHandlesView::drawLoupe(const TextHandles::Loupe& loupe) {
     DrawList& magnified = context.getFrameDrawList();
     Painter field(magnified);
     field.pushClip(clip, loupe.radius / zoom);
-    TextEditor::paintAlone(field, context, look);
+    EditableText::paintLook(field, context, look);
     field.popClip();
     context.pushReshape({.scale = {zoom, zoom}}, {}, shift);
     context.play(magnified);

@@ -22,54 +22,6 @@ TextSession::~TextSession() {
     }
 }
 
-bool TextSession::limit(ImGuiInputTextCallbackData& data, int maxLength) {
-    if (maxLength <= 0) {
-        return false;
-    }
-
-    const std::string_view buffer(data.Buf, static_cast<std::size_t>(data.BufTextLen));
-    const std::size_t end = core::Utf8::getOffset(buffer, static_cast<std::size_t>(maxLength));
-    if (end >= buffer.size()) {
-        return false;
-    }
-
-    data.DeleteChars(static_cast<int>(end), data.BufTextLen - static_cast<int>(end));
-    return true;
-}
-
-void TextSession::apply(ImGuiInputTextCallbackData& data, const platform::TextInput::Edit& edit) {
-    if (std::string_view(data.Buf, static_cast<std::size_t>(data.BufTextLen)) != edit.text) {
-        data.DeleteChars(0, data.BufTextLen);
-
-        if (!edit.text.empty()) {
-            data.InsertChars(0, edit.text.data(), edit.text.data() + edit.text.size());
-        }
-    }
-
-    const std::string_view buffer(data.Buf, static_cast<std::size_t>(data.BufTextLen));
-    data.SelectionStart = static_cast<int>(core::Utf8::getOffset(buffer, static_cast<std::size_t>(std::max(0, edit.selectionStart))));
-    data.SelectionEnd = static_cast<int>(core::Utf8::getOffset(buffer, static_cast<std::size_t>(std::max(0, edit.selectionEnd))));
-    data.CursorPos = data.SelectionEnd;
-}
-
-std::pair<int, int> TextSession::getSelection(const ImGuiInputTextCallbackData& data) {
-    const std::string_view buffer(data.Buf, static_cast<std::size_t>(data.BufTextLen));
-
-    // clang-format off
-    const auto toIndex = [buffer](int offset) {
-        const auto clamped = static_cast<std::size_t>(std::clamp(offset, 0, static_cast<int>(buffer.size())));
-        return static_cast<int>(core::Utf8::countCodePoints(buffer.substr(0, clamped)));
-    };
-    // clang-format on
-
-    if (data.SelectionStart == data.SelectionEnd) {
-        const int caret = toIndex(data.CursorPos);
-        return {caret, caret};
-    }
-
-    return {toIndex(std::min(data.SelectionStart, data.SelectionEnd)), toIndex(std::max(data.SelectionStart, data.SelectionEnd))};
-}
-
 void TextSession::receiveEdit(platform::TextInput::Edit edit) {
     if (active != 0 && edit.field == active) {
         pending = std::move(edit);
@@ -116,7 +68,6 @@ void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiSc
     fields.clear();
     submittedForm = 0;
     activeThisFrame = false;
-    focusRequested = false;
 
     // A keyboard that moved while the UI held its place under a press is already where it stops once the press lifts, so the UI glides there instead of jumping.
     if (pointerDown) {
@@ -153,7 +104,7 @@ void TextSession::addField(ImGuiID id, const math::Rect& fieldBounds, float lift
     }
 }
 
-void TextSession::placeHandles(ImGuiID id, const TextHandles::Field& field, const TextEditor::Look& look) {
+void TextSession::placeHandles(ImGuiID id, const TextHandles::Field& field, const EditableText::Look& look) {
     if (id != active) {
         return;
     }
@@ -181,15 +132,15 @@ void TextSession::submit(ImGuiID id) {
     submittedForm = entry->form;
 }
 
-void TextSession::synchronize(ImGuiInputTextCallbackData& data) {
-    const auto entry = std::ranges::find(fields, data.ID, &Entry::id);
+TextEditing::Result TextSession::synchronize(ImGuiID id, TextEditing& editing, bool changed, double time) {
+    const auto entry = std::ranges::find(fields, id, &Entry::id);
     if (entry == fields.end()) {
-        return;
+        return {};
     }
 
-    const bool activated = data.EventActivated || data.ID != active;
+    const bool activated = id != active;
     if (activated) {
-        active = data.ID;
+        active = id;
         revision = ++lastRevision;
         pressed = false;
         pending.reset();
@@ -200,7 +151,9 @@ void TextSession::synchronize(ImGuiInputTextCallbackData& data) {
         compositionStart = -1;
         compositionEnd = -1;
         caretRect = entry->bounds;
-        original.assign(data.Buf, static_cast<std::size_t>(data.BufTextLen));
+        const text::Document& document = editing.getDocument();
+        original.clear();
+        document.appendText(0, document.size(), original);
     }
 
     options = entry->options;
@@ -209,12 +162,14 @@ void TextSession::synchronize(ImGuiInputTextCallbackData& data) {
     fieldLift = entry->lift;
     activeThisFrame = true;
 
-    // An edit made against an older revision, or in a frame where ImGui itself changed the text, answers a text the field no longer shows.
-    const bool edited = data.EventFlag == ImGuiInputTextFlags_CallbackEdit;
+    // An edit made against an older revision, or in a frame where the field itself changed the text, answers a text the field no longer shows.
+    TextEditing::Result result;
     bool applied = false;
     if (pending) {
-        if (!activated && !edited && pending->revision == revision) {
-            apply(data, *pending);
+        if (!activated && !changed && pending->revision == revision) {
+            const auto start = static_cast<std::size_t>(std::max(0, pending->selectionStart));
+            const auto end = static_cast<std::size_t>(std::max(0, pending->selectionEnd));
+            result = editing.take(pending->text, start, end, time);
             compositionStart = pending->compositionStart;
             compositionEnd = pending->compositionEnd;
             applied = true;
@@ -223,32 +178,40 @@ void TextSession::synchronize(ImGuiInputTextCallbackData& data) {
         pending.reset();
     }
 
-    // Cancelling brings back the text the field had when it took the focus, before its editor lets it go.
+    // Cancelling brings back the text the field had when it took the focus, before the field lets the editing go.
     if (action == platform::TextInput::Action::Cancel) {
-        const auto end = static_cast<int>(core::Utf8::countCodePoints(original));
-        apply(data, {.text = original, .selectionStart = end, .selectionEnd = end});
+        const std::size_t end = core::Utf8::countCodePoints(original);
+        result.merge(editing.take(original, end, end, time));
         applied = true;
     }
 
-    if (!activated) {
-        runCommand(data);
-    }
-
-    // The UI changed the field when ImGui edited it, when the limit cut it, or when the caret moved without an edit of the platform, as a click in the field moves it.
-    const bool cut = limit(data, options.maxLength);
-    const std::string_view current(data.Buf, static_cast<std::size_t>(data.BufTextLen));
-    const auto [start, end] = getSelection(data);
-    const bool changed = edited || cut || std::exchange(pressed, false) || (!applied && (current != text || start != selectionStart || end != selectionEnd));
-    if (changed && !activated) {
+    // The UI changed the field when the field edited it in the frame, when a command of an edit menu did, or when the person pressed it, as a click in the field moves the caret.
+    const TextEditing::Result commanded = activated ? TextEditing::Result{} : runCommand(editing, time);
+    const bool moved = changed || commanded.isChanged() || std::exchange(pressed, false);
+    result.merge(commanded);
+    if (moved && !activated) {
         revision = ++lastRevision;
         compositionStart = -1;
         compositionEnd = -1;
         hideEditMenus();
     }
 
-    text.assign(current);
-    selectionStart = start;
-    selectionEnd = end;
+    if (activated || moved || applied) {
+        keepText(editing);
+    }
+
+    return result;
+}
+
+// The platform counts the selection in code points, from its start to its end whichever way the person selected.
+void TextSession::keepText(const TextEditing& editing) {
+    const text::Document& document = editing.getDocument();
+    text.clear();
+    document.appendText(0, document.size(), text);
+
+    const text::Selection::Range& range = editing.getSelection().getMain();
+    selectionStart = static_cast<int>(document.convert(range.getFrom(), text::Document::Unit::Byte, text::Document::Unit::CodePoint));
+    selectionEnd = static_cast<int>(document.convert(range.getTo(), text::Document::Unit::Byte, text::Document::Unit::CodePoint));
 }
 
 void TextSession::receivePaste(std::uint64_t field, std::string value) {
@@ -264,52 +227,34 @@ void TextSession::receivePaste(std::uint64_t field, std::string value) {
 }
 
 // A secret field never hands its text to the clipboard, so its cut and copy do nothing, as its edit menu never offers them.
-void TextSession::runCommand(ImGuiInputTextCallbackData& data) {
+TextEditing::Result TextSession::runCommand(TextEditing& editing, double time) {
+    TextEditing::Result result;
     if (pasted) {
-        replaceSelection(data, *pasted);
+        result = editing.run(TextEditing::Command::Paste, false, {.clipboard = *pasted, .time = time});
         pasted.reset();
     }
 
-    if (!command) {
-        return;
+    if (command) {
+        const platform::TextInput::EditCommand picked = *std::exchange(command, std::nullopt);
+        result.merge(editing.run(toCommand(picked), false, {.time = time}));
     }
 
-    const platform::TextInput::EditCommand picked = *std::exchange(command, std::nullopt);
-    if (picked == platform::TextInput::EditCommand::SelectAll) {
-        data.SelectAll();
-        data.CursorPos = data.BufTextLen;
-        return;
-    }
-
-    const int first = std::min(data.SelectionStart, data.SelectionEnd);
-    const int last = std::max(data.SelectionStart, data.SelectionEnd);
-    const bool secret = options.keyboard == platform::TextInput::Keyboard::Password;
-    if (secret || first == last) {
-        return;
-    }
-
-    copied.assign(data.Buf + first, static_cast<std::size_t>(last - first));
-    ImGui::SetClipboardText(copied.c_str());
-    if (picked == platform::TextInput::EditCommand::Cut) {
-        data.DeleteChars(first, last - first);
-        data.SelectionStart = first;
-        data.SelectionEnd = first;
-        data.CursorPos = first;
-    }
+    return result;
 }
 
-void TextSession::replaceSelection(ImGuiInputTextCallbackData& data, std::string_view value) {
-    const int first = data.HasSelection() ? std::min(data.SelectionStart, data.SelectionEnd) : data.CursorPos;
-    const int last = data.HasSelection() ? std::max(data.SelectionStart, data.SelectionEnd) : data.CursorPos;
-    data.DeleteChars(first, last - first);
-    if (!value.empty()) {
-        data.InsertChars(first, value.data(), value.data() + value.size());
+TextEditing::Command TextSession::toCommand(platform::TextInput::EditCommand command) noexcept {
+    switch (command) {
+    case platform::TextInput::EditCommand::Cut:
+        return TextEditing::Command::Cut;
+    case platform::TextInput::EditCommand::Copy:
+        return TextEditing::Command::Copy;
+    case platform::TextInput::EditCommand::Paste:
+        return TextEditing::Command::Paste;
+    case platform::TextInput::EditCommand::SelectAll:
+        return TextEditing::Command::SelectAll;
     }
 
-    const int caret = first + static_cast<int>(value.size());
-    data.SelectionStart = caret;
-    data.SelectionEnd = caret;
-    data.CursorPos = caret;
+    return TextEditing::Command::SelectAll;
 }
 
 // The fields of a form follow each other in the order they drew, and so do the fields outside every form.
@@ -414,12 +359,12 @@ void TextSession::publish(bool plainKeyboard) {
         compositionStart = -1;
         compositionEnd = -1;
 
-        // A tapped field that waits for the focus takes over the native input from the field that edited, so the platform keeps editing meanwhile and never closes its keyboard in between.
+        // A field that a tap or the return key moves the editing to starts in the frame that the field before it stops, so the native input ends only once no field edits.
         const bool keyboardPublished = published && published->id == platform::TextInput::kKeyboardField;
         if (plainKeyboard && !keyboardPublished) {
             published = platform::TextInput::getKeyboardField();
             input.edit(*published);
-        } else if (!plainKeyboard && published && !focusRequested) {
+        } else if (!plainKeyboard && published) {
             published.reset();
             input.finish();
         }

@@ -982,7 +982,7 @@ input::ActionMap::Capture UiPlugin::getCapture() const {
     const ImGuiContext& state = *backend->getImGuiContext();
     const ui::GuiLayer::Focused focused = guiLayer->findFocused();
     const bool holding = focused.node != nullptr && focused.node->holdsInput();
-    input::ActionMap::Capture capture{.keyboard = holding || state.PlatformImeData.WantTextInput};
+    input::ActionMap::Capture capture{.keyboard = holding || state.PlatformImeData.WantTextInput || backend->isEditingText()};
     // A node that holds the input, such as a key capture that listens, hears every gamepad, and the navigation the gamepads that the UI hears.
     if (holding) {
         capture.buttons.set();

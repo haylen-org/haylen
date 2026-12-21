@@ -54,7 +54,7 @@ bool ScrollFinger::take(Context& context, Scroller& scroller, ImGuiID id, const 
         return false;
     }
 
-    if (GImGui->ActiveId != 0 && !ImGui::GetIO().WantTextInput) {
+    if (GImGui->ActiveId != 0 && !context.getBackend().isEditingText()) {
         ImGui::ClearActiveID();
     }
 

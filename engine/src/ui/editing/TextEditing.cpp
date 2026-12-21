@@ -10,6 +10,7 @@
 #include "haylen/core/Utf8.hpp"
 #include "haylen/text/Segmenter.hpp"
 #include "ui/editing/TextView.hpp"
+#include "ui/editing/TextWindow.hpp"
 
 namespace haylen::ui {
 
@@ -114,6 +115,24 @@ TextEditing::Result TextEditing::replace(std::size_t from, std::size_t to, std::
     }
 
     return commit(std::move(set), after, kind, time);
+}
+
+// The selection of the platform counts the code points of the text it reports, which lands on the text the field keeps once the limit cut it.
+TextEditing::Result TextEditing::take(std::string_view value, std::size_t selectionStart, std::size_t selectionEnd, double time) {
+    const std::optional<std::size_t> room = options.maxLength != 0 ? std::optional(options.maxLength) : std::nullopt;
+    const std::string prepared = prepare(value, room);
+    const std::size_t length = core::Utf8::countCodePoints(prepared);
+    const std::size_t anchor = core::Utf8::getOffset(prepared, std::min(selectionStart, length));
+    const std::size_t head = core::Utf8::getOffset(prepared, std::min(selectionEnd, length));
+    text::Selection after({{.anchor = anchor, .head = head}});
+
+    const text::ChangeSet::Change change = TextWindow(0, document.size()).diff(document, prepared);
+    if (change.from == change.to && change.text.empty()) {
+        return place(std::move(after));
+    }
+
+    const text::Transaction::Kind kind = change.text.empty() ? text::Transaction::Kind::Deleting : text::Transaction::Kind::Typing;
+    return commit(text::ChangeSet(document.size(), {change}), std::move(after), kind, time);
 }
 
 TextEditing::Result TextEditing::select(const text::Selection& value) {

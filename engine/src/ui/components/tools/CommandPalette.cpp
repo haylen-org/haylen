@@ -193,14 +193,12 @@ void CommandPalette::render(Context& context, const math::Rect& bounds) {
     const math::Rect list = getList(context, bounds);
     drawnList = list;
 
-    // The field edited when the frame began, so the arrow keys of this frame belong to the list.
-    const bool editing = fieldItem != 0 && ImGui::GetActiveID() == fieldItem;
-    const TextEditor::Result typed = drawField(context, getField(context, bounds));
+    const EditableText::Result typed = drawField(context, getField(context, bounds));
     if (stale) {
         rank(context);
     }
 
-    followKeys(context, editing && !typed.cancelled);
+    followKeys(context);
     if (typed.submitted && !shown.empty()) {
         run(context, highlighted);
     }
@@ -229,13 +227,12 @@ void CommandPalette::render(Context& context, const math::Rect& bounds) {
 }
 
 // The field takes the keyboard when the palette takes the focus, and every character the person types ranks the list again.
-TextEditor::Result CommandPalette::drawField(Context& context, const math::Rect& field) {
+EditableText::Result CommandPalette::drawField(Context& context, const math::Rect& field) {
     const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Search, .returnKey = platform::TextInput::ReturnKey::Go, .capitalization = platform::TextInput::Capitalization::None};
     const std::string_view hint = context.getText(placeholder);
-    const TextEditor::Options options{.placeholder = hint, .input = input, .focus = takeFocusRequest()};
+    const EditableText::Options options{.placeholder = hint, .input = input, .focus = takeFocusRequest()};
     const math::Vec2 offset = getBounds().getMin() - getLayoutBounds().getMin();
-    const TextEditor::Result typed = TextEditor::update(context, field, offset, query, options, look);
-    fieldItem = typed.item;
+    const EditableText::Result typed = editor.update(context, field, offset, query, options);
     context.getAccessibility().addValuePart(context, typed.item, field, platform::AccessibilityElement::Role::TextField, hint, query, platform::AccessibilityElement::Activate);
 
     if (typed.fieldChanged) {
@@ -258,11 +255,13 @@ TextEditor::Result CommandPalette::drawField(Context& context, const math::Rect&
     return typed;
 }
 
-// While the field edits, the arrow keys and the directions of a gamepad move the highlight, since a field of one line takes neither. While the field has the focus without editing, the focus hands the palette up and down.
-void CommandPalette::followKeys(Context& context, bool editing) {
-    if (editing && (ImGui::IsKeyPressed(ImGuiKey_UpArrow) || ImGui::IsKeyPressed(ImGuiKey_GamepadDpadUp))) {
+// The steps that the up and down keys and actions took while the field edited move the highlight, and while the field has the focus without editing, the focus hands the palette up and down.
+void CommandPalette::followKeys(Context& context) {
+    for (; steps < 0; ++steps) {
         move(context, -1);
-    } else if (editing && (ImGui::IsKeyPressed(ImGuiKey_DownArrow) || ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown))) {
+    }
+
+    for (; steps > 0; --steps) {
         move(context, 1);
     }
 
@@ -343,8 +342,9 @@ void CommandPalette::reveal(Context& context, const math::Rect& list) {
     }
 }
 
-// The rows move on the pixels of a trackpad and the lines of a wheel, and follow a finger past the slop.
+// The rows move on the pixels of a trackpad and the lines of a wheel, and follow a finger past the slop, with the physics of the platform or of the theme past their ends.
 void CommandPalette::followScroll(Context& context, const math::Rect& list) {
+    scroll.setPhysics(context.getScrollPhysics(std::nullopt, true), context.getScrollPhysics(std::nullopt, false), false, true);
     const auto row = static_cast<double>(context.getMetric(Theme::Metric::ListRowHeight));
     const double content = row * static_cast<double>(shown.size());
     scroll.setRange(std::max(0.0, content - static_cast<double>(list.height)), list.height);
@@ -440,6 +440,36 @@ void CommandPalette::run(Context& context, std::size_t place) {
     context.emit(*this, Ran{.command = command.id});
 }
 
+// While the field edits, the up and down keys and the directions of a gamepad move the highlight, since a field of one line takes neither, and every other key goes to the field.
+bool CommandPalette::handleKey(InputContext&, const KeyEvent& event) {
+    if (!editor.isEditing() || (event.key != input::Key::Up && event.key != input::Key::Down)) {
+        return editor.handleKey(event);
+    }
+
+    if (event.down) {
+        steps += event.key == input::Key::Up ? -1 : 1;
+    }
+
+    return true;
+}
+
+bool CommandPalette::handleText(InputContext&, const TextEvent& event) {
+    return editor.handleText(event);
+}
+
+bool CommandPalette::handleAction(InputContext&, const ActionEvent& event) {
+    const bool vertical = event.action == NavigationInput::Action::Up || event.action == NavigationInput::Action::Down;
+    if (!editor.isEditing() || !vertical) {
+        return editor.handleAction(event);
+    }
+
+    if (event.down && !event.cancelled) {
+        steps += event.action == NavigationInput::Action::Up ? -1 : 1;
+    }
+
+    return true;
+}
+
 // Screen readers read the palette as a group named by its placeholder, which holds its field and the list of its rows.
 bool CommandPalette::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Group;
@@ -451,7 +481,7 @@ bool CommandPalette::describeAccessibility(Context& context, platform::Accessibi
 void CommandPalette::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const math::Rect list = getList(context, paintContext.getContent());
-    TextEditor::paint(painter, context, look);
+    editor.paint(painter, context);
     recordSelection(context);
     recordCaret(context);
 
@@ -528,12 +558,12 @@ void CommandPalette::paintRow(Painter& painter, Context& context, const math::Re
 
 void CommandPalette::recordSelection(Context& context) {
     Painter painter(beginLayer(PaintLayer::Selection));
-    TextEditor::paintSelection(painter, context, look);
+    editor.paintSelection(painter, context);
 }
 
 void CommandPalette::recordCaret(Context& context) {
     Painter painter(beginLayer(PaintLayer::Caret));
-    TextEditor::paintCaret(painter, context, look);
+    editor.paintCaret(painter, context);
 }
 
 } // namespace haylen::ui

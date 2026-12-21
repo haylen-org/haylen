@@ -87,6 +87,22 @@ void GridCollection::completeProperties(const PropertyReader& reader) {
     }
 }
 
+// Only the field of a filter edits while the focus is on the grid, so the keys and the text go to the field that edits.
+bool GridCollection::handleKey(InputContext&, const KeyEvent& event) {
+    const auto taken = [&event](Filter& filter) { return filter.field.handleKey(event); };
+    return std::ranges::any_of(filters, taken);
+}
+
+bool GridCollection::handleText(InputContext&, const TextEvent& event) {
+    const auto taken = [&event](Filter& filter) { return filter.field.handleText(event); };
+    return std::ranges::any_of(filters, taken);
+}
+
+bool GridCollection::handleAction(InputContext&, const ActionEvent& event) {
+    const auto taken = [&event](Filter& filter) { return filter.field.handleAction(event); };
+    return std::ranges::any_of(filters, taken);
+}
+
 void GridCollection::matchFilters() {
     std::vector<Filter> matched(columns.size());
     for (std::size_t column = 0; column < columns.size(); ++column) {
@@ -432,10 +448,10 @@ void GridCollection::drawFilters(Context& context, const math::Rect& band) {
             const math::Rect field = columns.getColumn(context, column, band, offset).inset(inset);
             const std::string_view title = context.getText(entry.text);
             ImGui::PushID(entry.key.data(), entry.key.data() + entry.key.size());
-            const TextEditor::Result typed = TextEditor::update(context, field, {}, filter.text, {.placeholder = title, .input = input}, filter.look);
+            const EditableText::Result typed = filter.field.update(context, field, {}, filter.text, {.placeholder = title, .input = input});
             ImGui::PopID();
             context.getAccessibility().addValuePart(context, typed.item, field, platform::AccessibilityElement::Role::TextField, title, filter.text, platform::AccessibilityElement::Activate);
-            TextEditor::paintAlone(painter, context, filter.look);
+            filter.field.paintAlone(painter, context);
 
             if (typed.changed) {
                 context.playSound(Theme::Sound::Type);

@@ -284,6 +284,14 @@ class Backend final {
     // The text fields of the UI edit through this session, which keeps the focused field in step with the text input of the window.
     [[nodiscard]] TextSession& getTextSession() noexcept;
 
+    // Whether a text field of the UI or an input of an ImGui window of the app takes text, so the keys that type it press nothing else.
+    [[nodiscard]] bool isEditingText() const noexcept;
+
+    // The system the UI runs on, whose clipboard the text fields read and write and whose conventions their keys follow.
+    [[nodiscard]] platform::System& getSystem() const noexcept {
+        return system;
+    }
+
     // Carries out a command of an edit menu on the field being edited, which the edit menu of the system or the one of the UI picked. A paste reads the clipboard of the system, which may ask the person first, and pastes its text once the system answers, and the other commands apply as the field draws next.
     void runEditCommand(std::uint64_t field, platform::TextInput::EditCommand command);
 
@@ -340,7 +348,6 @@ class Backend final {
 
     [[nodiscard]] std::optional<ImVec2> getTooltipReference() const;
     [[nodiscard]] static ImGuiKey toImGuiKey(input::Key key) noexcept;
-    [[nodiscard]] static bool isEditKey(ImGuiKey key) noexcept;
     [[nodiscard]] static platform::Window::Cursor toCursor(ImGuiMouseCursor value) noexcept;
     [[nodiscard]] static graphics::Image toImage(ImTextureData& texture);
     [[nodiscard]] static math::Color toColor(ImU32 value) noexcept;

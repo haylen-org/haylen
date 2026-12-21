@@ -25,6 +25,15 @@ class TextView final {
         std::optional<math::Rect> split{};
     };
 
+    // Where a paragraph lies in the text as it shows: from the byte `begin` to the byte `end` of `getShown`, at `top` below the top of the text block.
+    struct Block {
+        std::size_t begin = 0;
+        std::size_t end = 0;
+        float top = 0.0F;
+
+        [[nodiscard]] bool operator==(const Block&) const noexcept = default;
+    };
+
     // Lays the document out again in the style, or the bullets of a secret. The layouts of paragraphs whose text and style stay come from the cache of the text of the UI, so the caller lays the view out whenever the text, the style or the width changed.
     void update(Context& context, const text::Document& document, const text::Style& style, bool secret);
 
@@ -34,6 +43,17 @@ class TextView final {
     [[nodiscard]] math::Vec2 getSize() const noexcept {
         return size;
     }
+
+    // The text as it shows, which is the bullets of a secret, and the count of its code points.
+    [[nodiscard]] std::string_view getShown() const noexcept {
+        return shown;
+    }
+    [[nodiscard]] std::size_t getLength() const noexcept {
+        return codePoints.size();
+    }
+
+    // Writes the blocks of the paragraphs into storage that the caller reuses.
+    void getBlocks(std::vector<Block>& blocks) const;
 
     // The direction of the first paragraph, which places a field of one line from the side its text starts.
     [[nodiscard]] bool isRightToLeft() const noexcept;
@@ -56,6 +76,8 @@ class TextView final {
         TextFieldLayout layout;
         std::size_t begin = 0;
         std::size_t end = 0;
+        std::size_t byteBegin = 0;
+        std::size_t byteEnd = 0;
         float top = 0.0F;
     };
 

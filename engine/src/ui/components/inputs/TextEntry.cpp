@@ -9,14 +9,14 @@
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
 #include "haylen/ui/paint/Painter.hpp"
-#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
 
 math::Vec2 TextEntry::measureContent(LayoutContext& layout, const Constraints& constraints) {
     Context& context = layout.getContext();
     const math::Vec2 size{std::min(constraints.getAvailableWidth(), 320.0F), context.getMetric(Theme::Metric::ControlHeight)};
-    reportBaseline(TextEditor::getBaseline(context, size, {.input = {.keyboard = getKeyboard()}}));
+    reportBaseline(EditableText::getBaseline(context, size, {.input = {.keyboard = getKeyboard()}}));
     return size;
 }
 
@@ -26,11 +26,11 @@ platform::TextInput::Options TextEntry::getInputOptions(platform::TextInput::Key
 }
 
 // The field takes the whole box of the node, and its text lies inside the padding of its style.
-void TextEntry::drawEntry(Context& context, float reserveStart, float reserveEnd, TextEditor::Scrolling* scrolling) {
+void TextEntry::drawEntry(Context& context, float reserveStart, float reserveEnd, EditableText::Scrolling* scrolling) {
     const std::string_view hint = context.getText(placeholder);
     const math::Vec2 offset = getBounds().getMin() - getLayoutBounds().getMin();
-    const TextEditor::Options options{.placeholder = hint, .input = getInputOptions(getKeyboard()), .focus = takeFocusRequest(), .reserveStart = reserveStart, .reserveEnd = reserveEnd, .padding = getStylePadding(), .scrolling = scrolling};
-    const TextEditor::Result result = TextEditor::update(context, getBounds(), offset, value, options, look);
+    const EditableText::Options options{.placeholder = hint, .input = getInputOptions(getKeyboard()), .focus = takeFocusRequest(), .reserveStart = reserveStart, .reserveEnd = reserveEnd, .padding = getStylePadding(), .scrolling = scrolling};
+    const EditableText::Result result = field.update(context, getBounds(), offset, value, options);
     if (result.fieldChanged) {
         invalidatePaint();
     }
@@ -60,7 +60,7 @@ void TextEntry::drawEntry(Context& context, float reserveStart, float reserveEnd
 // The layers of the selection and the caret record again with the paint, so they take the colors of a theme that changed.
 void TextEntry::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    TextEditor::paint(painter, context, look);
+    field.paint(painter, context);
     painter.drawLayer(PaintLayer::Highlight);
     recordSelection(context);
     recordCaret(context);
@@ -68,12 +68,24 @@ void TextEntry::paint(PaintContext& paintContext, Painter& painter) {
 
 void TextEntry::recordSelection(Context& context) {
     Painter painter(beginLayer(PaintLayer::Selection));
-    TextEditor::paintSelection(painter, context, look);
+    field.paintSelection(painter, context);
 }
 
 void TextEntry::recordCaret(Context& context) {
     Painter painter(beginLayer(PaintLayer::Caret));
-    TextEditor::paintCaret(painter, context, look);
+    field.paintCaret(painter, context);
+}
+
+bool TextEntry::handleKey(InputContext&, const KeyEvent& event) {
+    return field.handleKey(event);
+}
+
+bool TextEntry::handleText(InputContext&, const TextEvent& event) {
+    return field.handleText(event);
+}
+
+bool TextEntry::handleAction(InputContext&, const ActionEvent& event) {
+    return field.handleAction(event);
 }
 
 // A finger held still on the field selects the word under it, as on the touch screens of every system.

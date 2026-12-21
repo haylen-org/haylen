@@ -18,7 +18,7 @@
 #include "ui/Scroller.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/collections/GridColumns.hpp"
-#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
 
@@ -71,6 +71,11 @@ class GridCollection : public Collection {
     }
 
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+
+    // The field of a filter hears the keys and the text while it edits.
+    bool handleKey(InputContext& input, const KeyEvent& event) override;
+    bool handleText(InputContext& input, const TextEvent& event) override;
+    bool handleAction(InputContext& input, const ActionEvent& event) override;
 
   protected:
     // The column the rows are sorted by and whether they go from the highest value down.
@@ -125,7 +130,7 @@ class GridCollection : public Collection {
     struct Filter {
         std::string key;
         std::string text;
-        TextEditor::Look look;
+        EditableText field;
     };
 
     // A title that the person drags: the column, whether its end resizes it or the title moves it, where the press began and where the pointer is now.

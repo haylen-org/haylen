@@ -184,6 +184,23 @@ TEST_F(TextEditingTest, ReplacesRangesOfANativeField) {
     EXPECT_THROW(static_cast<void>(editing.select(text::Selection::cursor(4))), std::invalid_argument);
 }
 
+// The whole text that a native field reports is one edit within the length limit, with its selection in code points, so undo steps back by what the platform changed alone.
+TEST_F(TextEditingTest, TakesTheWholeTextOfANativeFieldAsOneEdit) {
+    editing.setOptions({.maxLength = 6});
+    editing.reset("café");
+    time += 2.0;
+    EXPECT_TRUE(editing.take("cafés au lait", 5, 5, time).textChanged);
+    EXPECT_EQ(getText(), "cafés ");
+    EXPECT_EQ(getCaret(), 6U) << "The caret after the fifth character lies after the two bytes of the accent.";
+
+    EXPECT_FALSE(editing.take("cafés ", 0, 6, time).textChanged);
+    EXPECT_EQ(editing.getSelection().getMain().anchor, 0U);
+    EXPECT_EQ(editing.getSelection().getMain().head, 7U);
+
+    run(Command::Undo);
+    EXPECT_EQ(getText(), "café");
+}
+
 // Each family of systems edits with its own keys, and a page takes both without letting the Control bindings of Apple platforms take the shortcuts of the others.
 TEST_F(TextEditingTest, BindsTheKeysOfEachSystem) {
     using Binding = TextEditing::Binding;

@@ -14,12 +14,13 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/TextInput.hpp"
-#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/EditableText.hpp"
+#include "ui/editing/TextEditing.hpp"
 #include "ui/editing/TextHandles.hpp"
 
 namespace haylen::ui {
 
-// Keeps the focused text field of the UI in step with the native field of the platform. The UI publishes the field with a revision that grows only when the UI itself changes the text or the selection, and applies an edit of the native field inside the ImGui callback of the field when the edit answers the current revision. Nothing is published while the input method composes, so a composition is never interrupted. Rectangles are in UI coordinates unless they cross to the platform, which works in framebuffer pixels.
+// Keeps the focused text field of the UI in step with the native field of the platform. The UI publishes the field with a revision that grows only when the UI itself changes the text or the selection, and the field applies an edit of the native field as it draws when the edit answers the current revision. Nothing is published while the input method composes, so a composition is never interrupted. Rectangles are in UI coordinates unless they cross to the platform, which works in framebuffer pixels.
 class TextSession final {
   public:
     // The edit menu that the UI shows itself where the system has none: the field it edits, the selection or the point it opens at in UI coordinates, whether a mouse opened it at that point, and its commands.
@@ -111,7 +112,7 @@ class TextSession final {
         return keyboardLift != keyboardTarget;
     }
 
-    // Declares a text field drawn this frame before its `InputText` call, whose callback synchronizes it, with the keyboard lift that moved it up from where its GUI laid it out.
+    // Declares a text field drawn this frame before it edits, with the keyboard lift that moved it up from where its GUI laid it out.
     void addField(ImGuiID id, const math::Rect& bounds, float lift, const platform::TextInput::Options& options);
 
     // Keeps the text that a field declared in this frame holds once it drew, which the platform hears with the fields on screen.
@@ -133,20 +134,15 @@ class TextSession final {
         return id != 0 && id == submittedForm;
     }
 
-    // Applies an edit of the native field and publishes what ImGui changed, called from the ImGui callback of the focused field.
-    void synchronize(ImGuiInputTextCallbackData& data);
+    // Keeps the field being edited in step with the native field as it draws, once the field applied what the person did to it in the frame, which `changed` tells: applies an edit of the native field that answers the current revision, the cancel that brings back the text the field had when it took the focus, and the paste and the command of an edit menu that wait for it. Returns what they changed, with the text that a cut or a copy hands the clipboard.
+    TextEditing::Result synchronize(ImGuiID id, TextEditing& editing, bool changed, double time);
 
     // Records that the player pressed the focused field, which the platform hears as a change of the field, so a field whose keyboard hid shows it again, as a tap on a native field does.
     void notePress() noexcept {
         pressed = true;
     }
 
-    // Records that a field waits in this frame for the focus that a tap asked for, so the platform keeps editing the field that had it until the tapped field takes over, as the focus moves between native fields without closing the keyboard.
-    void noteFocusRequest() noexcept {
-        focusRequested = true;
-    }
-
-    // Records where the focused field shows its caret after its `InputText` call.
+    // Records where the field being edited shows its caret once it drew.
     void setCaret(const math::Rect& caret) noexcept {
         caretRect = caret;
     }
@@ -163,10 +159,10 @@ class TextSession final {
     }
 
     // Places the handles of the field being edited as it draws in this frame, with the look that the loupe shows magnified, which lasts until the frame ends.
-    void placeHandles(ImGuiID id, const TextHandles::Field& field, const TextEditor::Look& look);
+    void placeHandles(ImGuiID id, const TextHandles::Field& field, const EditableText::Look& look);
 
     // The look of the field whose handles show in this frame, or null.
-    [[nodiscard]] const TextEditor::Look* getHandleLook() const noexcept {
+    [[nodiscard]] const EditableText::Look* getHandleLook() const noexcept {
         return handleLook;
     }
 
@@ -234,14 +230,11 @@ class TextSession final {
     // Every session of the process draws its revisions from one sequence, so an edit made for an app that restarted never matches the field of the new one.
     static std::uint64_t lastRevision;
 
-    // Cuts the text to the length limit in code points and returns whether it cut anything.
-    [[nodiscard]] static bool limit(ImGuiInputTextCallbackData& data, int maxLength);
-    static void apply(ImGuiInputTextCallbackData& data, const platform::TextInput::Edit& edit);
-    [[nodiscard]] static std::pair<int, int> getSelection(const ImGuiInputTextCallbackData& data);
+    [[nodiscard]] static TextEditing::Command toCommand(platform::TextInput::EditCommand command) noexcept;
 
     // Carries out the paste and the command of an edit menu that wait for the field being edited.
-    void runCommand(ImGuiInputTextCallbackData& data);
-    static void replaceSelection(ImGuiInputTextCallbackData& data, std::string_view value);
+    [[nodiscard]] TextEditing::Result runCommand(TextEditing& editing, double time);
+    void keepText(const TextEditing& editing);
     void showEditMenu();
     void hideEditMenus();
 
@@ -263,11 +256,10 @@ class TextSession final {
     std::optional<platform::TextInput::Edit> pending;
     std::vector<platform::TextInput::Edit> autofills;
     TextHandles handles;
-    const TextEditor::Look* handleLook = nullptr;
+    const EditableText::Look* handleLook = nullptr;
     std::optional<platform::TextInput::Action> action;
     std::optional<platform::TextInput::EditCommand> command;
     std::optional<std::string> pasted;
-    std::string copied;
     ImGuiID focusTarget = 0;
     std::optional<MenuRequest> menuRequest;
     std::optional<EditMenu> editMenu;
@@ -275,7 +267,6 @@ class TextSession final {
     bool systemMenuShown = false;
     ImGuiID active = 0;
     bool activeThisFrame = false;
-    bool focusRequested = false;
     bool pressed = false;
     std::uint64_t revision = 0;
     std::string text;

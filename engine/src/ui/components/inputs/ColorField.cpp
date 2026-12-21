@@ -26,7 +26,7 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
-#include "ui/editing/TextEditor.hpp"
+#include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
 
@@ -136,9 +136,9 @@ void ColorField::followValue() {
 // The text follows the color while the person does not edit it. A text that reads as a color changes the color as the person types, and one that does not keeps the color and shows as invalid until the editing ends.
 bool ColorField::type(Context& context, const math::Rect& field) {
     const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Text, .returnKey = platform::TextInput::ReturnKey::Done, .capitalization = platform::TextInput::Capitalization::None};
-    const TextEditor::Result typed = TextEditor::update(context, field, {}, entry, {.input = input, .invalid = entryInvalid}, entryLook);
+    const EditableText::Result typed = entryField.update(context, field, {}, entry, {.input = input, .invalid = entryInvalid});
     entryItem = typed.item;
-    const bool editing = ImGui::IsItemActive();
+    const bool editing = entryField.isEditing();
     bool changed = false;
     if (typed.changed) {
         context.playSound(Theme::Sound::Type);
@@ -349,7 +349,7 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
         paintMarker(painter, *parts.opacity, 1.0F - picked.alpha);
     }
 
-    TextEditor::paintAlone(painter, context, entryLook);
+    entryField.paintAlone(painter, context);
 
     // The rings of the channel and of the text that hold the focus paint over the picker, since the layers of the field lie under its popup.
     const std::array<std::optional<math::Rect>, kChannelCount> areas{parts.square, parts.square, parts.hue, parts.opacity};
@@ -401,6 +401,18 @@ void ColorField::paintHighlight(PaintContext& paintContext, Painter& painter) {
 }
 
 // The field reads its color as the text it shows, since the engine names no colors.
+bool ColorField::handleKey(InputContext&, const KeyEvent& event) {
+    return entryField.handleKey(event);
+}
+
+bool ColorField::handleText(InputContext&, const TextEvent& event) {
+    return entryField.handleText(event);
+}
+
+bool ColorField::handleAction(InputContext&, const ActionEvent& event) {
+    return entryField.handleAction(event);
+}
+
 bool ColorField::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Button;
     element.actions = platform::AccessibilityElement::Activate;

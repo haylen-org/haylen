@@ -38,11 +38,18 @@ void TextView::update(Context& context, const text::Document& document, const te
         std::shared_ptr<const text::Layout> laid = Typography::layout(context, Theme::Font::Body, text, style);
         const float height = laid->lines.empty() ? laid->size.y : std::max(laid->size.y, laid->lines.back().box.getBottom());
         const float width = laid->size.x;
-        paragraphs.push_back({.layout = TextFieldLayout(std::move(laid), std::u32string_view(codePoints).substr(begin, index - begin)), .begin = begin, .end = index, .top = size.y});
+        paragraphs.push_back({.layout = TextFieldLayout(std::move(laid), std::u32string_view(codePoints).substr(begin, index - begin)), .begin = begin, .end = index, .byteBegin = byteStart, .byteEnd = byteEnd, .top = size.y});
         size = {std::max(size.x, width), size.y + height};
 
         begin = index + 1;
         byteStart = byteEnd + 1;
+    }
+}
+
+void TextView::getBlocks(std::vector<Block>& blocks) const {
+    blocks.clear();
+    for (const Paragraph& paragraph : paragraphs) {
+        blocks.push_back({.begin = paragraph.byteBegin, .end = paragraph.byteEnd, .top = paragraph.top});
     }
 }
 

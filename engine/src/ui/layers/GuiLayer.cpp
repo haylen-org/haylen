@@ -180,9 +180,11 @@ GuiLayer::Focused GuiLayer::findFocused() const {
     return {};
 }
 
-// A control that edits, such as a text field or a slider that a finger drags, keeps the keyboard and the actions itself, so the nodes around it hear no new press meanwhile.
+// A control that edits, such as a text field or a slider that a finger drags, keeps the keyboard and the actions, so only the node with the focus hears a new press meanwhile and the nodes around it hear none.
 GuiLayer::Focused GuiLayer::findListening() const {
-    return focus.isEditing() ? Focused{} : findFocused();
+    Focused focused = findFocused();
+    focused.alone = focus.isEditing();
+    return focused;
 }
 
 bool GuiLayer::handleKey(const KeyEvent& event) {
@@ -200,7 +202,7 @@ bool GuiLayer::handleKey(const KeyEvent& event) {
 // Text goes to the first node from the focus out that takes it and is held by no node, since every character stands alone.
 bool GuiLayer::handleText(const TextEvent& event) {
     const Focused focused = findListening();
-    for (Component* node = focused.node; node != nullptr; node = node->getParent()) {
+    for (Component* node = focused.node; node != nullptr; node = focused.alone ? nullptr : node->getParent()) {
         InputContext input(*focused.gui);
         if (node->getCommon().enabled && node->handleText(input, event)) {
             return true;
@@ -232,7 +234,7 @@ bool GuiLayer::route(Target& holder, bool press, bool release, core::FunctionRef
 
     holder = {};
     const Focused focused = findListening();
-    for (Component* node = focused.node; node != nullptr; node = node->getParent()) {
+    for (Component* node = focused.node; node != nullptr; node = focused.alone ? nullptr : node->getParent()) {
         InputContext input(*focused.gui);
         if (node->getCommon().enabled && take(*node, input)) {
             holder = {.gui = focused.gui, .node = node->getHandle()};
