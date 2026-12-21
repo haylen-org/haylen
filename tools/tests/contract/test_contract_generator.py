@@ -344,7 +344,7 @@ class ContractGeneratorTest:
 
         assert "haylen/lua/test/ScriptedPainter.hpp" in files
 
-    def test_lua_reaches_every_service_and_interface_through_a_client_and_contributes_to_registries_with_an_owner(self, tmp_path):
+    def test_lua_reaches_every_service_and_interface_without_a_reason_through_a_client_and_contributes_to_registries_with_an_owner(self, tmp_path):
         document = ContractGeneratorTest.document()
         add = {
             "name": "add",
@@ -366,8 +366,13 @@ class ContractGeneratorTest:
             "parameters": [{"name": "entry", "type": "handle<Entry>", "documentation": "The entry."}],
         }
         document["services"].append({"name": "Painters", "kind": "registry", "documentation": "Holds painters.", "functions": [add, remove]})
+        secret = {"name": "reveal", "documentation": "Reveals.", "thread": "frame", "errors": [], "parameters": []}
+        document["services"].append({"name": "Secrets", "kind": "singleton", "documentation": "Holds secrets.", "lua": {"reason": "Secrets never reach Lua."}, "functions": [secret]})
         description = ContractGeneratorTest.description(tmp_path, [document])
-        files = LuaClientWriter(description).files()
+        files = LuaClientWriter(description).files() | LuaProviderWriter(description).files()
+        assert "haylen/lua/test/SecretsClientBinding.hpp" not in files
+        assert "haylen/lua/test/ScriptedSecrets.hpp" not in files
+        assert 'The service \\"haylen.test.Secrets\\" stays out of Lua. Secrets never reach Lua.' in files[LuaProviderWriter.INDEX]
         client = files["haylen/lua/test/PaintersClientBinding.hpp"]
         index = files[LuaClientWriter.INDEX]
         assert 'static constexpr const char* kMetatable = "haylen.test.Painters";' in client

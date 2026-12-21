@@ -322,7 +322,7 @@ TEST_F(ScriptedPluginTest, RefusesServicesOfTheContractThatItCannotGive) {
     withoutTable["haylen.json"] = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"atlas": {}, "maps": {}}, "engine": {"choose": {"haylen.storage.Preferences": "maps"}}})";
     withoutTable["plugins/maps/plugin.json"] = R"({"contract": 1, "id": "maps", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"provides": ["haylen.storage.Preferences"]}}})";
     const Refusal cases[] = {
-        {withMemory, "The plugin \"maps\" declares the service \"haylen.core.Memory\" in \"parts.lua.provides\" of its \"plugin.json\". The service \"haylen.core.Memory\" has the function \"track\", which any thread may call"},
+        {withMemory, "The plugin \"maps\" declares the service \"haylen.core.Memory\" in \"parts.lua.provides\" of its \"plugin.json\". The service \"haylen.core.Memory\" stays out of Lua."},
         {withoutTable, "while the \"provides\" of its plugin file gives nothing for it."},
         {withoutRegistry, "The plugin \"maps\" declares \"haylen.storage.Preferences\" in \"parts.lua.contributes\" of its \"plugin.json\", which is no registry of the plugin contract"},
         {package("return {provides = {['haylen.storage.Preferences'] = {}}}"), "The plugin \"maps\" provides the service \"haylen.storage.Preferences\" of the engine, which \"parts.lua.provides\" of its \"plugin.json\" does not declare."},

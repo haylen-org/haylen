@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0aec2ace1b98379186d6ef8e023a6cb3241a23222f44e44b8e37068510aaceef`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `124f88ded457acb77ef445bf21b7d09420f24d1d08b281d861e0a699c389324e`.
 #pragma once
 
 #include <array>
@@ -9,30 +9,20 @@
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
-#include "haylen/lua/ModuleClientBinding.hpp"
-#include "haylen/lua/ModulesClientBinding.hpp"
 #include "haylen/lua/ServiceClientBinding.hpp"
 #include "haylen/lua/ServicesClientBinding.hpp"
-#include "haylen/lua/content/KeyProviderClientBinding.hpp"
-#include "haylen/lua/content/KeyProvidersClientBinding.hpp"
 #include "haylen/lua/conversation/ConversationsClientBinding.hpp"
 #include "haylen/lua/core/BackgroundTaskClientBinding.hpp"
 #include "haylen/lua/core/BackgroundTasksClientBinding.hpp"
-#include "haylen/lua/core/EmbeddingClientBinding.hpp"
 #include "haylen/lua/core/EventsClientBinding.hpp"
 #include "haylen/lua/core/FramesClientBinding.hpp"
-#include "haylen/lua/core/JobsClientBinding.hpp"
-#include "haylen/lua/core/LifetimesClientBinding.hpp"
 #include "haylen/lua/core/LogClientBinding.hpp"
-#include "haylen/lua/core/MemoryClientBinding.hpp"
 #include "haylen/lua/core/PluginsClientBinding.hpp"
-#include "haylen/lua/core/ProcessClientBinding.hpp"
 #include "haylen/lua/core/ProfilerClientBinding.hpp"
 #include "haylen/lua/core/SnapshotPartClientBinding.hpp"
 #include "haylen/lua/core/SnapshotsClientBinding.hpp"
 #include "haylen/lua/core/StageHookClientBinding.hpp"
 #include "haylen/lua/core/StageHooksClientBinding.hpp"
-#include "haylen/lua/core/StartHoldsClientBinding.hpp"
 #include "haylen/lua/core/TypeAccessorsClientBinding.hpp"
 #include "haylen/lua/core/TypesClientBinding.hpp"
 #include "haylen/lua/debug/ConsoleClientBinding.hpp"
@@ -57,10 +47,6 @@
 #include "haylen/lua/input/UsersClientBinding.hpp"
 #include "haylen/lua/input/VirtualGamepadClientBinding.hpp"
 #include "haylen/lua/input/VirtualGamepadsClientBinding.hpp"
-#include "haylen/lua/io/FileSystemsClientBinding.hpp"
-#include "haylen/lua/io/MountsClientBinding.hpp"
-#include "haylen/lua/io/PackageClientBinding.hpp"
-#include "haylen/lua/io/PackageReaderClientBinding.hpp"
 #include "haylen/lua/localization/CatalogSourceClientBinding.hpp"
 #include "haylen/lua/localization/CatalogSourcesClientBinding.hpp"
 #include "haylen/lua/localization/CatalogsClientBinding.hpp"
@@ -79,16 +65,12 @@
 #include "haylen/lua/platform/AudioPlaybackClientBinding.hpp"
 #include "haylen/lua/platform/AudioRouteClientBinding.hpp"
 #include "haylen/lua/platform/BackgroundAudioClientBinding.hpp"
-#include "haylen/lua/platform/BackgroundHoldClientBinding.hpp"
-#include "haylen/lua/platform/BackgroundHoldsClientBinding.hpp"
 #include "haylen/lua/platform/ClipboardClientBinding.hpp"
 #include "haylen/lua/platform/CrashReportsClientBinding.hpp"
 #include "haylen/lua/platform/DesktopClientBinding.hpp"
 #include "haylen/lua/platform/DeviceScreenClientBinding.hpp"
 #include "haylen/lua/platform/DisplaysClientBinding.hpp"
-#include "haylen/lua/platform/EventQueueClientBinding.hpp"
 #include "haylen/lua/platform/GamepadsClientBinding.hpp"
-#include "haylen/lua/platform/LinksClientBinding.hpp"
 #include "haylen/lua/platform/NativeCallsClientBinding.hpp"
 #include "haylen/lua/platform/NativeOverlayClientBinding.hpp"
 #include "haylen/lua/platform/NativeRepliesClientBinding.hpp"
@@ -102,10 +84,8 @@
 #include "haylen/lua/platform/ScreensClientBinding.hpp"
 #include "haylen/lua/platform/SystemClientBinding.hpp"
 #include "haylen/lua/platform/SystemDisplaysClientBinding.hpp"
-#include "haylen/lua/platform/SystemFontsClientBinding.hpp"
 #include "haylen/lua/platform/SystemStateClientBinding.hpp"
 #include "haylen/lua/platform/TextInputClientBinding.hpp"
-#include "haylen/lua/platform/TurnScreenClientBinding.hpp"
 #include "haylen/lua/platform/UserDataClientBinding.hpp"
 #include "haylen/lua/platform/VideoDecoderClientBinding.hpp"
 #include "haylen/lua/platform/VideoDecodersClientBinding.hpp"
@@ -154,22 +134,14 @@ class ContractClients final {
 
     // Makes the metatable of every client in the Lua state.
     static void install(lua_State* L) {
-        ContractValues::installObject(L, haylen::lua::content::KeyProvidersClientBinding::kMetatable, haylen::lua::content::KeyProvidersClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::content::KeyProviderClientBinding::kMetatable, haylen::lua::content::KeyProviderClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::conversation::ConversationsClientBinding::kMetatable, haylen::lua::conversation::ConversationsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::PluginsClientBinding::kMetatable, haylen::lua::core::PluginsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::LogClientBinding::kMetatable, haylen::lua::core::LogClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::core::MemoryClientBinding::kMetatable, haylen::lua::core::MemoryClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::core::ProcessClientBinding::kMetatable, haylen::lua::core::ProcessClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::core::LifetimesClientBinding::kMetatable, haylen::lua::core::LifetimesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::TypesClientBinding::kMetatable, haylen::lua::core::TypesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::EventsClientBinding::kMetatable, haylen::lua::core::EventsClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::core::JobsClientBinding::kMetatable, haylen::lua::core::JobsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::FramesClientBinding::kMetatable, haylen::lua::core::FramesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::ProfilerClientBinding::kMetatable, haylen::lua::core::ProfilerClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::core::StartHoldsClientBinding::kMetatable, haylen::lua::core::StartHoldsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::SnapshotsClientBinding::kMetatable, haylen::lua::core::SnapshotsClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::core::EmbeddingClientBinding::kMetatable, haylen::lua::core::EmbeddingClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::BackgroundTasksClientBinding::kMetatable, haylen::lua::core::BackgroundTasksClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::StageHooksClientBinding::kMetatable, haylen::lua::core::StageHooksClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::TypeAccessorsClientBinding::kMetatable, haylen::lua::core::TypeAccessorsClientBinding::getMethods());
@@ -198,16 +170,10 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::input::RecognizerClientBinding::kMetatable, haylen::lua::input::RecognizerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::input::GlyphSetClientBinding::kMetatable, haylen::lua::input::GlyphSetClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::input::VirtualGamepadClientBinding::kMetatable, haylen::lua::input::VirtualGamepadClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::io::MountsClientBinding::kMetatable, haylen::lua::io::MountsClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::io::FileSystemsClientBinding::kMetatable, haylen::lua::io::FileSystemsClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::io::PackageClientBinding::kMetatable, haylen::lua::io::PackageClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::io::PackageReaderClientBinding::kMetatable, haylen::lua::io::PackageReaderClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::localization::CatalogsClientBinding::kMetatable, haylen::lua::localization::CatalogsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::localization::CatalogSourcesClientBinding::kMetatable, haylen::lua::localization::CatalogSourcesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::localization::CatalogSourceClientBinding::kMetatable, haylen::lua::localization::CatalogSourceClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::ModulesClientBinding::kMetatable, haylen::lua::ModulesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ServicesClientBinding::kMetatable, haylen::lua::ServicesClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::ModuleClientBinding::kMetatable, haylen::lua::ModuleClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ServiceClientBinding::kMetatable, haylen::lua::ServiceClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::SocketsClientBinding::kMetatable, haylen::lua::net::SocketsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::TransportsClientBinding::kMetatable, haylen::lua::net::TransportsClientBinding::getMethods());
@@ -220,22 +186,17 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::net::AuthenticatorClientBinding::kMetatable, haylen::lua::net::AuthenticatorClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AccessibilityClientBinding::kMetatable, haylen::lua::platform::AccessibilityClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::BackgroundAudioClientBinding::kMetatable, haylen::lua::platform::BackgroundAudioClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::platform::BackgroundHoldsClientBinding::kMetatable, haylen::lua::platform::BackgroundHoldsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NetworkClientBinding::kMetatable, haylen::lua::platform::NetworkClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::WebSocketsClientBinding::kMetatable, haylen::lua::platform::WebSocketsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::PeerConnectionsClientBinding::kMetatable, haylen::lua::platform::PeerConnectionsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::WebTransportsClientBinding::kMetatable, haylen::lua::platform::WebTransportsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeViewsClientBinding::kMetatable, haylen::lua::platform::NativeViewsClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::platform::TurnScreenClientBinding::kMetatable, haylen::lua::platform::TurnScreenClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::WindowSizeClientBinding::kMetatable, haylen::lua::platform::WindowSizeClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::platform::LinksClientBinding::kMetatable, haylen::lua::platform::LinksClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::platform::SystemFontsClientBinding::kMetatable, haylen::lua::platform::SystemFontsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::SystemClientBinding::kMetatable, haylen::lua::platform::SystemClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::UserDataClientBinding::kMetatable, haylen::lua::platform::UserDataClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::SystemStateClientBinding::kMetatable, haylen::lua::platform::SystemStateClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::CrashReportsClientBinding::kMetatable, haylen::lua::platform::CrashReportsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::DisplaysClientBinding::kMetatable, haylen::lua::platform::DisplaysClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::platform::EventQueueClientBinding::kMetatable, haylen::lua::platform::EventQueueClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::VideoDecodersClientBinding::kMetatable, haylen::lua::platform::VideoDecodersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AudioOutputClientBinding::kMetatable, haylen::lua::platform::AudioOutputClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AudioRouteClientBinding::kMetatable, haylen::lua::platform::AudioRouteClientBinding::getMethods());
@@ -251,7 +212,6 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::TextInputClientBinding::kMetatable, haylen::lua::platform::TextInputClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::OutputsClientBinding::kMetatable, haylen::lua::platform::OutputsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::WindowClientBinding::kMetatable, haylen::lua::platform::WindowClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::platform::BackgroundHoldClientBinding::kMetatable, haylen::lua::platform::BackgroundHoldClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::WebSocketConnectionClientBinding::kMetatable, haylen::lua::platform::WebSocketConnectionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::PeerConnectionClientBinding::kMetatable, haylen::lua::platform::PeerConnectionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::WebTransportConnectionClientBinding::kMetatable, haylen::lua::platform::WebTransportConnectionClientBinding::getMethods());
@@ -328,9 +288,6 @@ class ContractClients final {
         if (registry == "haylen.localization.CatalogSources") {
             return Contribution{.parameters = kLocalizationCatalogSources, .owner = 2};
         }
-        if (registry == "haylen.lua.Modules") {
-            return Contribution{.parameters = kLuaModules, .owner = 2};
-        }
         if (registry == "haylen.lua.Services") {
             return Contribution{.parameters = kLuaServices, .owner = 2};
         }
@@ -381,7 +338,6 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 2> kInputGlyphSets{"set", "owner"};
     static constexpr std::array<std::string_view, 3> kInputVirtualGamepads{"gamepad", "description", "owner"};
     static constexpr std::array<std::string_view, 3> kLocalizationCatalogSources{"name", "source", "owner"};
-    static constexpr std::array<std::string_view, 3> kLuaModules{"name", "module", "owner"};
     static constexpr std::array<std::string_view, 3> kLuaServices{"name", "service", "owner"};
     static constexpr std::array<std::string_view, 3> kNetTransports{"name", "transport", "owner"};
     static constexpr std::array<std::string_view, 3> kNetMatchmakers{"name", "matchmaker", "owner"};

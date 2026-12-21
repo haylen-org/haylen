@@ -26,6 +26,11 @@ class LuaProviderWriter:
         return found
 
     @staticmethod
+    def reason(holder: dict[str, Any]) -> str | None:
+        """The sentence of the key `lua` that keeps the service or interface out of Lua, so the Lua layer holds no client, provider or value of it, or nothing for one that Lua reaches."""
+        return holder.get("lua", {}).get("reason")
+
+    @staticmethod
     def implementable(description: ContractDescription) -> set[str]:
         """The qualified names of the services and interfaces that a Lua table implements."""
         return {ContractNames.qualified(context, None, holder["name"]) for context, _, holder in LuaProviderWriter.holders(description) if LuaProviderWriter.refusal(context, holder) is None}
@@ -34,6 +39,9 @@ class LuaProviderWriter:
     def refusal(context: str, holder: dict[str, Any]) -> str | None:
         """The sentence that says why a Lua table cannot implement the service or interface, or nothing when it can."""
         qualified = ContractNames.qualified(context, None, holder["name"])
+        reason = LuaProviderWriter.reason(holder)
+        if reason is not None:
+            return f'The service "{qualified}" stays out of Lua. {reason} Provide it from the engine part of the plugin.'
         for function in holder.get("functions", []):
             if function["thread"] != "frame":
                 return f'The service "{qualified}" has the function "{function["name"]}", which {LuaProviderWriter.THREADS[function["thread"]]}, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin.'

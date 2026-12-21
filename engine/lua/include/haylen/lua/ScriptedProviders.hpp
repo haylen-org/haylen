@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2bf96dbe6c7c962d392364a8ac7b5d0b58c1f72781e23549381d527a894c163b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3a31b54659f21376b3f7b825e21b2fb9b7b740cae1ecafc2349bd2939bbbb6aa`.
 #pragma once
 
 #include <array>
@@ -6,17 +6,14 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/lua/ScriptedModules.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/ScriptedServices.hpp"
-#include "haylen/lua/content/ScriptedKeyProviders.hpp"
 #include "haylen/lua/conversation/ScriptedConversations.hpp"
 #include "haylen/lua/core/ScriptedEvents.hpp"
 #include "haylen/lua/core/ScriptedPlugins.hpp"
 #include "haylen/lua/core/ScriptedProfiler.hpp"
 #include "haylen/lua/core/ScriptedSnapshots.hpp"
 #include "haylen/lua/core/ScriptedStageHooks.hpp"
-#include "haylen/lua/core/ScriptedStartHolds.hpp"
 #include "haylen/lua/core/ScriptedTypes.hpp"
 #include "haylen/lua/debug/ScriptedConsole.hpp"
 #include "haylen/lua/debug/ScriptedConsoleCommands.hpp"
@@ -28,8 +25,6 @@
 #include "haylen/lua/input/ScriptedGlyphSets.hpp"
 #include "haylen/lua/input/ScriptedRecognizers.hpp"
 #include "haylen/lua/input/ScriptedUsers.hpp"
-#include "haylen/lua/io/ScriptedFileSystems.hpp"
-#include "haylen/lua/io/ScriptedMounts.hpp"
 #include "haylen/lua/localization/ScriptedCatalogSources.hpp"
 #include "haylen/lua/localization/ScriptedCatalogs.hpp"
 #include "haylen/lua/net/ScriptedAuthenticators.hpp"
@@ -38,14 +33,12 @@
 #include "haylen/lua/net/ScriptedTransports.hpp"
 #include "haylen/lua/platform/ScriptedAccessibility.hpp"
 #include "haylen/lua/platform/ScriptedBackgroundAudio.hpp"
-#include "haylen/lua/platform/ScriptedBackgroundHolds.hpp"
 #include "haylen/lua/platform/ScriptedClipboard.hpp"
 #include "haylen/lua/platform/ScriptedCrashReports.hpp"
 #include "haylen/lua/platform/ScriptedDesktop.hpp"
 #include "haylen/lua/platform/ScriptedDeviceScreen.hpp"
 #include "haylen/lua/platform/ScriptedDisplays.hpp"
 #include "haylen/lua/platform/ScriptedGamepads.hpp"
-#include "haylen/lua/platform/ScriptedLinks.hpp"
 #include "haylen/lua/platform/ScriptedNativeCalls.hpp"
 #include "haylen/lua/platform/ScriptedNativeViews.hpp"
 #include "haylen/lua/platform/ScriptedNetwork.hpp"
@@ -55,7 +48,6 @@
 #include "haylen/lua/platform/ScriptedScreens.hpp"
 #include "haylen/lua/platform/ScriptedSystemDisplays.hpp"
 #include "haylen/lua/platform/ScriptedTextInput.hpp"
-#include "haylen/lua/platform/ScriptedTurnScreen.hpp"
 #include "haylen/lua/platform/ScriptedWebSockets.hpp"
 #include "haylen/lua/platform/ScriptedWebTransports.hpp"
 #include "haylen/lua/platform/ScriptedWindow.hpp"
@@ -84,9 +76,6 @@ class ScriptedProviders final {
   public:
     // Makes the provider of a service, or null when Lua cannot provide it or the contract describes no service of the name.
     [[nodiscard]] static std::unique_ptr<ScriptedProvider> create(std::string_view service) {
-        if (service == "haylen.content.KeyProviders") {
-            return std::make_unique<haylen::lua::content::ScriptedKeyProviders>();
-        }
         if (service == "haylen.conversation.Conversations") {
             return std::make_unique<haylen::lua::conversation::ScriptedConversations>();
         }
@@ -101,9 +90,6 @@ class ScriptedProviders final {
         }
         if (service == "haylen.core.Profiler") {
             return std::make_unique<haylen::lua::core::ScriptedProfiler>();
-        }
-        if (service == "haylen.core.StartHolds") {
-            return std::make_unique<haylen::lua::core::ScriptedStartHolds>();
         }
         if (service == "haylen.core.Snapshots") {
             return std::make_unique<haylen::lua::core::ScriptedSnapshots>();
@@ -141,20 +127,11 @@ class ScriptedProviders final {
         if (service == "haylen.input.GlyphSets") {
             return std::make_unique<haylen::lua::input::ScriptedGlyphSets>();
         }
-        if (service == "haylen.io.Mounts") {
-            return std::make_unique<haylen::lua::io::ScriptedMounts>();
-        }
-        if (service == "haylen.io.FileSystems") {
-            return std::make_unique<haylen::lua::io::ScriptedFileSystems>();
-        }
         if (service == "haylen.localization.Catalogs") {
             return std::make_unique<haylen::lua::localization::ScriptedCatalogs>();
         }
         if (service == "haylen.localization.CatalogSources") {
             return std::make_unique<haylen::lua::localization::ScriptedCatalogSources>();
-        }
-        if (service == "haylen.lua.Modules") {
-            return std::make_unique<haylen::lua::ScriptedModules>();
         }
         if (service == "haylen.lua.Services") {
             return std::make_unique<haylen::lua::ScriptedServices>();
@@ -177,9 +154,6 @@ class ScriptedProviders final {
         if (service == "haylen.platform.BackgroundAudio") {
             return std::make_unique<haylen::lua::platform::ScriptedBackgroundAudio>();
         }
-        if (service == "haylen.platform.BackgroundHolds") {
-            return std::make_unique<haylen::lua::platform::ScriptedBackgroundHolds>();
-        }
         if (service == "haylen.platform.Network") {
             return std::make_unique<haylen::lua::platform::ScriptedNetwork>();
         }
@@ -195,14 +169,8 @@ class ScriptedProviders final {
         if (service == "haylen.platform.NativeViews") {
             return std::make_unique<haylen::lua::platform::ScriptedNativeViews>();
         }
-        if (service == "haylen.platform.TurnScreen") {
-            return std::make_unique<haylen::lua::platform::ScriptedTurnScreen>();
-        }
         if (service == "haylen.platform.WindowSize") {
             return std::make_unique<haylen::lua::platform::ScriptedWindowSize>();
-        }
-        if (service == "haylen.platform.Links") {
-            return std::make_unique<haylen::lua::platform::ScriptedLinks>();
         }
         if (service == "haylen.platform.CrashReports") {
             return std::make_unique<haylen::lua::platform::ScriptedCrashReports>();
@@ -305,8 +273,8 @@ class ScriptedProviders final {
     }
 
   private:
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 19> kRefusals{{
-        {"haylen.core.Log", "The service \"haylen.core.Log\" has the function \"write\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Memory", "The service \"haylen.core.Memory\" has the function \"track\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Process", "The service \"haylen.core.Process\" has the function \"exit\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Lifetimes", "The service \"haylen.core.Lifetimes\" has the function \"isEnded\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Jobs", "The service \"haylen.core.Jobs\" has the function \"fail\", which runs on the threads of the workers, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Frames", "The service \"haylen.core.Frames\" has the function \"getMarker\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Embedding", "The service \"haylen.core.Embedding\" has the function \"getExitStatus\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.BackgroundTasks", "The service \"haylen.core.BackgroundTasks\" has the function \"add\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.input.Devices", "The service \"haylen.input.Devices\" has the function \"write\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.input.VirtualGamepads", "The service \"haylen.input.VirtualGamepads\" has the function \"write\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.SystemFonts", "The service \"haylen.platform.SystemFonts\" has the function \"find\", which runs on the threads of the workers, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.System", "The service \"haylen.platform.System\" has the function \"getName\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.UserData", "The service \"haylen.platform.UserData\" has the function \"persist\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.SystemState", "The service \"haylen.platform.SystemState\" has the function \"setTheme\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.EventQueue", "The service \"haylen.platform.EventQueue\" has the function \"post\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.VideoDecoders", "The service \"haylen.platform.VideoDecoders\" has the function \"open\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.AudioOutput", "The service \"haylen.platform.AudioOutput\" has the function \"open\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.AudioRoute", "The service \"haylen.platform.AudioRoute\" has the function \"getChannels\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.NativeReplies", "The service \"haylen.platform.NativeReplies\" has the function \"resolve\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 27> kRefusals{{
+        {"haylen.content.KeyProviders", "The service \"haylen.content.KeyProviders\" stays out of Lua. Content keys never reach Lua, so only plugins of C and C++ add their providers. Provide it from the engine part of the plugin."}, {"haylen.core.Log", "The service \"haylen.core.Log\" has the function \"write\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.Memory", "The service \"haylen.core.Memory\" stays out of Lua. Plugins of C and C++ track the memory that they allocate themselves from any thread, where Lua never runs, and scripts read the memory of every category in `memory.tracked` of `debug.stats`. Provide it from the engine part of the plugin."}, {"haylen.core.Process", "The service \"haylen.core.Process\" stays out of Lua. The process outlives every Lua state that its engines run, and a script ends its own app with `haylen.quit`. Provide it from the engine part of the plugin."}, {"haylen.core.Lifetimes", "The service \"haylen.core.Lifetimes\" stays out of Lua. Scripts name owners, such as a scene or a node, each of which holds a lifetime of the kernel, so no script handles a lifetime itself. Provide it from the engine part of the plugin."}, {"haylen.core.Jobs", "The service \"haylen.core.Jobs\" stays out of Lua. Lua never runs on the pools of the job system, so scripts spread long work over frames with the coroutines of `haylen.jobs`. Provide it from the engine part of the plugin."}, {"haylen.core.Frames", "The service \"haylen.core.Frames\" has the function \"getMarker\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.core.StartHolds", "The service \"haylen.core.StartHolds\" stays out of Lua. The holds of the start of an app end before its Lua runs. Provide it from the engine part of the plugin."}, {"haylen.core.Embedding", "The service \"haylen.core.Embedding\" stays out of Lua. The runtime of a platform drives the player, which makes and replaces the engines that run Lua, and a script launches another app with `haylen.launch`. Provide it from the engine part of the plugin."}, {"haylen.core.BackgroundTasks", "The service \"haylen.core.BackgroundTasks\" has the function \"add\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.input.Devices", "The service \"haylen.input.Devices\" has the function \"write\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.input.VirtualGamepads", "The service \"haylen.input.VirtualGamepads\" has the function \"write\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.io.Mounts", "The service \"haylen.io.Mounts\" stays out of Lua. A mounted package lists and opens its files from any thread, where Lua never runs, and scripts read the files of every mount through `haylen.assets` as files of the package. Provide it from the engine part of the plugin."}, {"haylen.io.FileSystems", "The service \"haylen.io.FileSystems\" stays out of Lua. A file system reads the files of its scheme from any thread, where Lua never runs, and scripts load those files by their addresses through `haylen.assets`. Provide it from the engine part of the plugin."}, {"haylen.lua.Modules", "The service \"haylen.lua.Modules\" stays out of Lua. Scripts load each module of the registry by its name with `require`, so no module of the engine binds the registry itself. Provide it from the engine part of the plugin."}, {"haylen.platform.BackgroundHolds", "The service \"haylen.platform.BackgroundHolds\" stays out of Lua. The storage of the engine holds the time in the background for the writes that scripts start through `haylen.storage` and `haylen.preferences`, and Lua runs no frame while the platform suspends the app. Provide it from the engine part of the plugin."}, {"haylen.platform.TurnScreen", "The service \"haylen.platform.TurnScreen\" stays out of Lua. The engine shows the turn screen of the platform by itself while the window of an app of one orientation takes the other shape, and scripts read the orientation and the shape of the window through `haylen.window`. Provide it from the engine part of the plugin."}, {"haylen.platform.Links", "The service \"haylen.platform.Links\" stays out of Lua. The runtime of the platform hands the link of a new process to the instance that runs before any script hears it, and scripts hear every link as the event `linkOpened` of `haylen.events`. Provide it from the engine part of the plugin."}, {"haylen.platform.SystemFonts", "The service \"haylen.platform.SystemFonts\" stays out of Lua. The fonts of the system are read on the threads of the workers, where Lua never runs, and scripts reach them through the font families of `haylen.text`. Provide it from the engine part of the plugin."}, {"haylen.platform.System", "The service \"haylen.platform.System\" has the function \"getName\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.UserData", "The service \"haylen.platform.UserData\" has the function \"persist\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.SystemState", "The service \"haylen.platform.SystemState\" has the function \"setTheme\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.EventQueue", "The service \"haylen.platform.EventQueue\" stays out of Lua. The runtime of the platform posts the events of the window and of the player from any thread, where Lua never runs, and scripts hear them through `haylen.input`, `haylen.window` and `haylen.events`. Provide it from the engine part of the plugin."}, {"haylen.platform.VideoDecoders", "The service \"haylen.platform.VideoDecoders\" has the function \"open\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.AudioOutput", "The service \"haylen.platform.AudioOutput\" has the function \"open\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.AudioRoute", "The service \"haylen.platform.AudioRoute\" has the function \"getChannels\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."}, {"haylen.platform.NativeReplies", "The service \"haylen.platform.NativeReplies\" has the function \"resolve\", which any thread may call, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin."},
     }};
 };
 

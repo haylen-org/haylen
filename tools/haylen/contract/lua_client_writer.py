@@ -22,7 +22,7 @@ class LuaClientWriter:
         contributions = []
         implementable = LuaProviderWriter.implementable(self.description)
         for context, category, holder in LuaProviderWriter.holders(self.description):
-            if holder.get("source"):
+            if holder.get("source") or LuaProviderWriter.reason(holder) is not None:
                 continue
             name = holder["name"]
             written[f"{LuaValues.folder(context)}/{name}ClientBinding.hpp"] = self.binding(context, category, holder, implementable)
