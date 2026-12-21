@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -23,7 +23,7 @@ class BodyMotionTest : public ::testing::Test {
         return body;
     }
 
-    PhysicsWorld2D world;
+    World2D world;
 };
 
 TEST_F(BodyMotionTest, KinematicPlatformsMovedToTargetsCarryBodies) {
@@ -55,7 +55,7 @@ TEST_F(BodyMotionTest, KinematicPlatformsMovedToTargetsCarryBodies) {
 }
 
 TEST_F(BodyMotionTest, ReportsTheVelocityOfWorldPoints) {
-    PhysicsWorld2D space({.gravity = {}});
+    World2D space({.gravity = {}});
     Body2D wheel = space.createBody({.position = {0.0F, 0.0F}, .velocity = {10.0F, 0.0F}, .angularVelocity = 2.0F});
     wheel.addCircle(50.0F);
     const math::Vec2 rim = wheel.getVelocityAt({0.0F, 50.0F});
@@ -97,7 +97,7 @@ TEST_F(BodyMotionTest, RollingResistanceStopsBalls) {
 }
 
 TEST_F(BodyMotionTest, FastRotationLetsWheelsSpinPastAnEighthOfATurnPerStep) {
-    PhysicsWorld2D space({.gravity = {}});
+    World2D space({.gravity = {}});
     Body2D slow = space.createBody({.angularVelocity = 100.0F});
     slow.addCircle(10.0F);
     Body2D fast = space.createBody({.angularVelocity = 100.0F, .fastRotation = true});
@@ -154,7 +154,7 @@ TEST_F(BodyMotionTest, ListsItsContactsAndTheShapesInsideSensors) {
 
 TEST_F(BodyMotionTest, OpenChainsCollideAlongEveryListedSegment) {
     // A ball thrown at the last segment of an open chain, which Box2D would leave without collision, bounces back.
-    PhysicsWorld2D space({.gravity = {}});
+    World2D space({.gravity = {}});
     Body2D walls = space.createBody({.type = Body2D::Type::Static});
     walls.addChain(std::vector<math::Vec2>{{300.0F, 100.0F}, {100.0F, 100.0F}, {100.0F, -100.0F}}, false);
     Body2D ball = space.createBody({.velocity = {400.0F, 0.0F}});

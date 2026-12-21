@@ -27,7 +27,7 @@ namespace haylen::lua::physics2d {
 
 // Creates a grabber with `newGrabber(world, {pickRadius, strength, hertz, dampingRatio, category, mask})`. Its user value is the world object.
 int GrabberBinding::newGrabber(lua_State* L) {
-    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::Grabber2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);

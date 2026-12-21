@@ -9,7 +9,7 @@
 #include <string>
 
 #include "2d/physics/Box2DConverter.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Polygon.hpp"
@@ -79,7 +79,7 @@ std::vector<std::vector<std::vector<math::Vec2>>> Fracture2D::split(std::span<co
 
 std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
     const std::vector<Shape> shapes = body.getShapes();
-    PhysicsWorld2D& world = *body.getWorld();
+    World2D& world = *body.getWorld();
     const float scale = world.getPixelsPerMeter();
     const b2BodyId source = b2LoadBodyId(body.getId());
 

@@ -6,14 +6,14 @@
 #include "haylen/2d/lighting/Occluder.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/BodyOccluders2D.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
 
 TEST(BodyOccluders2DTest, BuildsOneOccluderPerShapeAndJoinsChains) {
     // A body gives one occluder per shape in its own space, and the segments of a chain join into one outline, closed for loops. Open chains leave their end points out of the collision, as Box2D uses them as ghost vertices.
-    PhysicsWorld2D world({.gravity = {}});
+    World2D world({.gravity = {}});
     Body2D body = world.createBody({.position = {50.0F, 60.0F}, .rotation = 0.5F});
     body.addBox({20.0F, 10.0F});
     body.addCircle(8.0F, {.offset = {30.0F, 0.0F}});

@@ -6,12 +6,12 @@
 #include <utility>
 
 #include "2d/physics/TileLayerCollision2D.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/tiled/MapQuery.hpp"
 
 namespace haylen::physics2d {
 
-TileCollision2D::TileCollision2D(PhysicsWorld2D& owner, std::shared_ptr<const tiled::Map2D> source) : world(owner), map(std::move(source)), revision(map->getRevision()) {
+TileCollision2D::TileCollision2D(World2D& owner, std::shared_ptr<const tiled::Map2D> source) : world(owner), map(std::move(source)), revision(map->getRevision()) {
     // A layer that refuses its collision leaves no body of the layers before it in the world.
     try {
         buildAll();
@@ -20,7 +20,7 @@ TileCollision2D::TileCollision2D(PhysicsWorld2D& owner, std::shared_ptr<const ti
         throw;
     }
 
-    hook = world.addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float) { update(); });
+    hook = world.addStepHook(World2D::StepPhase::Before, [this](float) { update(); });
 }
 
 TileCollision2D::~TileCollision2D() {

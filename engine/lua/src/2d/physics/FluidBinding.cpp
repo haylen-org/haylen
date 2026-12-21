@@ -33,7 +33,7 @@ namespace haylen::lua::physics2d {
 
 // Creates a fluid with `newFluid(world, {radius, smoothingRadius, density, friction, restitution, viscosity, iterations, gravityScale, maxSpeed, maxParticles, category, mask, group})`. Its user value is the world object, which steps it.
 int FluidBinding::newFluid(lua_State* L) {
-    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::Fluid2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);

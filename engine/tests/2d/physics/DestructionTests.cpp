@@ -8,8 +8,8 @@
 
 #include "haylen/2d/physics/Explosion2D.hpp"
 #include "haylen/2d/physics/Fracture2D.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Terrain2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Polygon.hpp"
 
@@ -29,7 +29,7 @@ class DestructionTest : public ::testing::Test {
         return body;
     }
 
-    PhysicsWorld2D world;
+    World2D world;
 };
 
 TEST_F(DestructionTest, TerrainBuildsChainsFromFilledShapes) {

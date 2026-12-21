@@ -4,11 +4,11 @@
 #include <stdexcept>
 #include <string>
 
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
-Rope2D Rope2D::create(PhysicsWorld2D& world, const Options& options) {
+Rope2D Rope2D::create(World2D& world, const Options& options) {
     if (options.segments < 1 || options.segments > kMaxSegments || (options.end - options.start).isZero() || options.thickness <= 0.0F) {
         throw std::invalid_argument("A rope needs from 1 to " + std::to_string(kMaxSegments) + " segments, two distinct ends and a positive thickness.");
     }
@@ -25,7 +25,7 @@ Rope2D Rope2D::create(PhysicsWorld2D& world, const Options& options) {
     return rope;
 }
 
-void Rope2D::build(PhysicsWorld2D& world, const Options& options) {
+void Rope2D::build(World2D& world, const Options& options) {
     const math::Vec2 span = options.end - options.start;
     const math::Vec2 direction = span.getNormalized();
     const float angle = span.getAngle();
@@ -77,7 +77,7 @@ void Rope2D::build(PhysicsWorld2D& world, const Options& options) {
     }
 }
 
-Rope2D Rope2D::createBridge(PhysicsWorld2D& world, Options options) {
+Rope2D Rope2D::createBridge(World2D& world, Options options) {
     options.planks = true;
     options.pinStart = true;
     options.pinEnd = true;

@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "haylen/2d/physics/Fluid2D.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -48,7 +48,7 @@ class FluidTest : public ::testing::Test {
         return top;
     }
 
-    PhysicsWorld2D world;
+    World2D world;
 };
 
 TEST_F(FluidTest, SpreadsAndSettlesInsideItsContainer) {
@@ -88,7 +88,7 @@ TEST_F(FluidTest, SpreadsAndSettlesInsideItsContainer) {
 
 // A particle that rests right on the center of a round solid has no side to leave by, so the pressure of the fluid moves it instead of the solid, and the step goes on.
 TEST_F(FluidTest, StepsAParticleThatRestsOnTheCenterOfARoundSolid) {
-    PhysicsWorld2D still({.gravity = {0.0F, 0.0F}});
+    World2D still({.gravity = {0.0F, 0.0F}});
     Body2D ball = still.createBody({.type = Body2D::Type::Static, .position = {0.0F, -50.0F}});
     ball.addCircle(20.0F);
     Fluid2D fluid(still, {.radius = 4.0F, .smoothingRadius = 16.0F, .maxParticles = 4});
@@ -196,7 +196,7 @@ TEST_F(FluidTest, FloatsVeryLightBodiesCalmly) {
 TEST_F(FluidTest, ThinWallsHoldFastParticlesAtEveryStep) {
     // Particles at the top speed cross a wall thinner than themselves within one step, and the collision along their path stops them at every step length.
     for (const float stepSeconds : {1.0F / 30.0F, 1.0F / 60.0F, 1.0F / 120.0F}) {
-        PhysicsWorld2D walled;
+        World2D walled;
         Body2D walls = walled.createBody({.type = Body2D::Type::Static});
         walls.addBox({2.0F, 400.0F}, {.offset = {-200.0F, -200.0F}});
         walls.addSegment({200.0F, -400.0F}, {200.0F, 0.0F});

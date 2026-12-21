@@ -14,7 +14,7 @@
 
 namespace haylen::physics2d {
 
-class PhysicsWorld2D;
+class World2D;
 
 // A car seen from the side: a box chassis on two wheels held by wheel joints on springy suspension along the vertical axis of the chassis. The motors size their torque from the mass of the car and the acceleration it asks for, so the car accelerates, brakes and coasts without lifting its nose or flipping. The center of mass sits at the height of the axles, the wheels may spin fast, an anti-roll coupling between the axles resists pitching, and the throttle turns the car in the air. The parts share a negative collision group, so the wheels never hit the chassis. The vehicle owns its bodies and acts on them every step of its world, so it must go before its world.
 class Vehicle2D final {
@@ -50,7 +50,7 @@ class Vehicle2D final {
     };
 
     // Throws `std::invalid_argument` for a chassis or wheel without size, a negative suspension travel, a group that is not negative, an acceleration, top speed or brake that is not positive, an anti-roll outside 0 to 1 or an invalid material, and then leaves no bodies behind.
-    Vehicle2D(PhysicsWorld2D& owner, const Options& settings);
+    Vehicle2D(World2D& owner, const Options& settings);
     ~Vehicle2D();
 
     Vehicle2D(const Vehicle2D&) = delete;
@@ -99,7 +99,7 @@ class Vehicle2D final {
     void update(float deltaSeconds);
     [[nodiscard]] float getCompression(std::size_t wheel) const;
 
-    PhysicsWorld2D& world;
+    World2D& world;
     Options options;
     Body2D chassis;
     std::array<Body2D, 2> wheels{};

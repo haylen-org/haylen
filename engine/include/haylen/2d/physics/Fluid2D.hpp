@@ -11,7 +11,7 @@
 
 namespace haylen::physics2d {
 
-class PhysicsWorld2D;
+class World2D;
 
 // A liquid of particles kept in flat arrays outside Box2D and simulated after every step of its world. The particles keep the density of particles half a smoothing radius apart with the position based density constraints of particle fluids over a spatial hash, so the liquid barely compresses under its own weight, collide with the shapes of the world through queries along the path of each step, and push the dynamic bodies they hit, so crates float and sink by their density. The passes run in parallel on the job system of the world when it has one. The fluid must go before its world.
 class Fluid2D final {
@@ -35,7 +35,7 @@ class Fluid2D final {
     };
 
     // Throws `std::invalid_argument` when the radius is not positive, the smoothing radius is not larger than it, there is no iteration, the viscosity is not between 0 and 1, or a density, friction, restitution or speed is negative.
-    Fluid2D(PhysicsWorld2D& owner, const Options& settings);
+    Fluid2D(World2D& owner, const Options& settings);
     ~Fluid2D();
 
     Fluid2D(const Fluid2D&) = delete;
@@ -94,7 +94,7 @@ class Fluid2D final {
     [[nodiscard]] std::uint32_t cellOf(int column, int row) const noexcept;
     template <typename Work> void forEachRange(Work&& work);
 
-    PhysicsWorld2D& world;
+    World2D& world;
     Options options;
     float particleMass = 0.0F;
     float restDensity = 1.0F;

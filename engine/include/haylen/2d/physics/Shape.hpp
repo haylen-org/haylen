@@ -15,7 +15,7 @@
 namespace haylen::physics2d {
 
 class Body2D;
-class PhysicsWorld2D;
+class World2D;
 
 // Handle to one collision shape. Handles stay cheap to copy, report `false` from `isValid` once the shape or its body is destroyed, and throw `std::logic_error` when used after that.
 class Shape final {
@@ -54,7 +54,7 @@ class Shape final {
 
     Shape() = default;
     // A handle remembers the generation of its world, so it turns invalid once that world is destroyed, even after a new world reuses its slot.
-    Shape(PhysicsWorld2D* owner, std::uint64_t handle) noexcept;
+    Shape(World2D* owner, std::uint64_t handle) noexcept;
 
     [[nodiscard]] bool isValid() const noexcept;
     [[nodiscard]] Body2D getBody() const;
@@ -125,7 +125,7 @@ class Shape final {
     [[nodiscard]] std::vector<math::Vec2> readPoints(bool inWorld) const;
     [[nodiscard]] static float checkMaterial(float value);
 
-    PhysicsWorld2D* world = nullptr;
+    World2D* world = nullptr;
     std::uint32_t worldHandle = 0;
     std::uint64_t id = 0;
 };

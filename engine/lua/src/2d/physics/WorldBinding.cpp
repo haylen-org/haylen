@@ -26,8 +26,8 @@
 
 namespace haylen::lua::physics2d {
 
-haylen::physics2d::PhysicsWorld2D& WorldBinding::check(lua_State* L) {
-    haylen::physics2d::PhysicsWorld2D& world = lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, 1);
+haylen::physics2d::World2D& WorldBinding::check(lua_State* L) {
+    haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
     if (world.isDestroyed()) {
         luaL_error(L, "The physics world was destroyed.");
     }
@@ -40,21 +40,21 @@ void WorldBinding::resetState(lua_State* L, int index) {
     lua_createtable(L, 0, static_cast<int>(kCallbacks.size()));
     lua_newtable(L);
     lua_setfield(L, -2, "data");
-    lua::Userdata::emplace<lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>>(L);
+    lua::Userdata::emplace<lua::ScriptedStepHooks<haylen::physics2d::World2D::StepPhase>>(L);
     lua_setfield(L, -2, "stepHooks");
     lua_setiuservalue(L, world, 1);
 }
 
-lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>& WorldBinding::getStepHooks(lua_State* L, int worldIndex) {
+lua::ScriptedStepHooks<haylen::physics2d::World2D::StepPhase>& WorldBinding::getStepHooks(lua_State* L, int worldIndex) {
     lua_getiuservalue(L, worldIndex, 1);
     lua_getfield(L, -1, "stepHooks");
-    auto& hooks = lua::Userdata::check<lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>>(L, -1);
+    auto& hooks = lua::Userdata::check<lua::ScriptedStepHooks<haylen::physics2d::World2D::StepPhase>>(L, -1);
     lua_pop(L, 2);
     return hooks;
 }
 
-lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>* WorldBinding::findStepHooks(lua_State* L, int worldIndex) {
-    if (lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, worldIndex).isDestroyed()) {
+lua::ScriptedStepHooks<haylen::physics2d::World2D::StepPhase>* WorldBinding::findStepHooks(lua_State* L, int worldIndex) {
+    if (lua::Userdata::check<haylen::physics2d::World2D>(L, worldIndex).isDestroyed()) {
         return nullptr;
     }
 
@@ -64,7 +64,7 @@ lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>* WorldBindi
 // Adds a hook with `addStepHook(phase, function[, {owner}])`, which receives the time of each step, and returns its id.
 int WorldBinding::addStepHook(lua_State* L) {
     static_cast<void>(check(L));
-    const auto phase = lua::Stack::read<haylen::physics2d::PhysicsWorld2D::StepPhase>(L, 2);
+    const auto phase = lua::Stack::read<haylen::physics2d::World2D::StepPhase>(L, 2);
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
     const std::uint64_t id = getStepHooks(L, 1).add(phase, listener.function);
     lua_pushinteger(L, static_cast<lua_Integer>(id));
@@ -221,8 +221,8 @@ void WorldBinding::dispatchSensors(lua_State* L, int worldIndex, const char* nam
 }
 
 // Calls `onJointBreak(joint, info)` with the broken joint, which reports `valid == false`, and `{bodyA, bodyB, forceX, forceY, torque}`.
-void WorldBinding::dispatchJointBreaks(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::PhysicsWorld2D::JointBreak>& breaks) {
-    for (const haylen::physics2d::PhysicsWorld2D::JointBreak& broken : breaks) {
+void WorldBinding::dispatchJointBreaks(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::World2D::JointBreak>& breaks) {
+    for (const haylen::physics2d::World2D::JointBreak& broken : breaks) {
         if (!pushCallback(L, worldIndex, "onJointBreak")) {
             return;
         }
@@ -335,14 +335,14 @@ int WorldBinding::readSensorEnds(lua_State* L) {
 
 // Creates a body with `createBody({type, x, y, rotation, vx, vy, angularVelocity, linearDamping, angularDamping, gravityScale, lockX, lockY, lockRotation, bullet, continuousThreshold, fastRotation, sleepEnabled, sleepThreshold})`.
 int WorldBinding::createBody(lua_State* L) {
-    haylen::physics2d::PhysicsWorld2D& world = check(L);
+    haylen::physics2d::World2D& world = check(L);
     Physics2DBinding::push(L, 1, world.createBody(readBodyOptions(L, 2)));
     return 1;
 }
 
 // Joins two bodies with `createJoint(type, a, b, {ax, ay, bx, by, lower, upper, motorSpeed, maxMotorForce, maxMotorTorque, hertz, ...})`.
 int WorldBinding::createJoint(lua_State* L) {
-    haylen::physics2d::PhysicsWorld2D& world = check(L);
+    haylen::physics2d::World2D& world = check(L);
     const auto type = lua::Stack::read<haylen::physics2d::Joint2D::Type>(L, 2);
     const haylen::physics2d::Body2D first = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 3).handle;
     const haylen::physics2d::Body2D second = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 4).handle;
@@ -392,7 +392,7 @@ int WorldBinding::writeTransforms(lua_State* L) {
 // Bodies also die outside `body:destroy()`, in fractures, assemblies, terrains and the garbage collection of their owners, so every step drops the data of the bodies the world saw go.
 void WorldBinding::releaseDestroyedData(lua_State* L, int worldIndex) {
     std::vector<std::uint64_t> destroyed;
-    lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, worldIndex).takeDestroyedBodies(destroyed);
+    lua::Userdata::check<haylen::physics2d::World2D>(L, worldIndex).takeDestroyedBodies(destroyed);
 
     if (destroyed.empty()) {
         return;
@@ -410,17 +410,17 @@ void WorldBinding::releaseDestroyedData(lua_State* L, int worldIndex) {
 
 // Releases the data of destroyed bodies, runs the step hooks of Lua around the step of the world and then calls the event callbacks set on it, reading only the events some callback wants.
 int WorldBinding::step(lua_State* L) {
-    haylen::physics2d::PhysicsWorld2D& world = check(L);
+    haylen::physics2d::World2D& world = check(L);
     releaseDestroyedData(L, 1);
     const auto seconds = lua::Stack::read<float>(L, 2);
-    using Hooks = lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>;
-    Hooks::run(L, 1, haylen::physics2d::PhysicsWorld2D::StepPhase::Before, seconds, &findStepHooks);
+    using Hooks = lua::ScriptedStepHooks<haylen::physics2d::World2D::StepPhase>;
+    Hooks::run(L, 1, haylen::physics2d::World2D::StepPhase::Before, seconds, &findStepHooks);
     if (world.isDestroyed()) {
         return 0;
     }
 
     world.step(seconds);
-    Hooks::run(L, 1, haylen::physics2d::PhysicsWorld2D::StepPhase::After, seconds, &findStepHooks);
+    Hooks::run(L, 1, haylen::physics2d::World2D::StepPhase::After, seconds, &findStepHooks);
     if (world.isDestroyed()) {
         return 0;
     }
@@ -442,7 +442,7 @@ int WorldBinding::step(lua_State* L) {
     const std::vector<haylen::physics2d::ContactEvent2D> hitEvents = hits ? world.getContactHits() : std::vector<haylen::physics2d::ContactEvent2D>{};
     const std::vector<haylen::physics2d::SensorEvent2D> sensorBeginEvents = sensorBegins ? world.getSensorBegins() : std::vector<haylen::physics2d::SensorEvent2D>{};
     const std::vector<haylen::physics2d::SensorEvent2D> sensorEndEvents = sensorEnds ? world.getSensorEnds() : std::vector<haylen::physics2d::SensorEvent2D>{};
-    const std::vector<haylen::physics2d::PhysicsWorld2D::JointBreak> breakEvents = breaks ? world.getJointBreaks() : std::vector<haylen::physics2d::PhysicsWorld2D::JointBreak>{};
+    const std::vector<haylen::physics2d::World2D::JointBreak> breakEvents = breaks ? world.getJointBreaks() : std::vector<haylen::physics2d::World2D::JointBreak>{};
 
     dispatchContacts(L, 1, "onContactBegin", beginEvents);
     dispatchContacts(L, 1, "onContactEnd", endEvents);
@@ -461,19 +461,19 @@ int WorldBinding::wakeAll(lua_State* L) {
 
 // Destroys the world at once and lets its callbacks and the data of its bodies go, so nothing of it draws, steps or calls back while the collector has not freed the object.
 int WorldBinding::destroy(lua_State* L) {
-    lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, 1).destroy();
+    lua::Userdata::check<haylen::physics2d::World2D>(L, 1).destroy();
     resetState(L, 1);
     return 0;
 }
 
 int WorldBinding::isDestroyed(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, 1).isDestroyed());
+    lua::Stack::push(L, lua::Userdata::check<haylen::physics2d::World2D>(L, 1).isDestroyed());
     return 1;
 }
 
 // Returns `{bodies, awakeBodies, shapes, contacts, joints, islands, stepMilliseconds, collideMilliseconds, solveMilliseconds, continuousMilliseconds, sleepMilliseconds, hookMilliseconds}`.
 int WorldBinding::stats(lua_State* L) {
-    const haylen::physics2d::PhysicsWorld2D::Stats stats = check(L).getStats();
+    const haylen::physics2d::World2D::Stats stats = check(L).getStats();
     lua_createtable(L, 0, 12);
     // clang-format off
     const auto set = [L](const char* name, auto value) {
@@ -505,7 +505,7 @@ int WorldBinding::stateHash(lua_State* L) {
 
 // Predicts a throw with `predictPath(x, y, vx, vy, {steps, step, radius, gravityScale, linearDamping, category, mask, group})` and returns the list of points and the hit or `nil`.
 int WorldBinding::predictPath(lua_State* L) {
-    const haylen::physics2d::PhysicsWorld2D& world = check(L);
+    const haylen::physics2d::World2D& world = check(L);
     haylen::physics2d::PathPredictor2D::Options options{.step = static_cast<float>(lua::Runtime::getEngine(L).getClock().getFixedStep())};
     if (!lua_isnoneornil(L, 6)) {
         luaL_checktype(L, 6, LUA_TTABLE);
@@ -697,8 +697,8 @@ template <std::size_t Index> int WorldBinding::setCallback(lua_State* L) {
 }
 
 void WorldBinding::install(lua_State* L) {
-    lua::ClassBuilder<lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>>(L).install();
-    lua::ClassBuilder<haylen::physics2d::PhysicsWorld2D>(L).function("createBody", &lua::Binding::native<&createBody>).function("createJoint", &lua::Binding::native<&createJoint>).function("step", &lua::Binding::native<&step>).function("addStepHook", &lua::Binding::native<&addStepHook>).function("removeStepHook", &lua::Binding::native<&removeStepHook>).function("wakeAll", &lua::Binding::native<&wakeAll>).function("destroy", &lua::Binding::native<&destroy>).property("destroyed", &isDestroyed).function("stats", &lua::Binding::native<&stats>).function("stateHash", &lua::Binding::native<&stateHash>).function("predictPath", &lua::Binding::native<&predictPath>).function("readTransforms", &lua::Binding::native<&readTransforms>).function("readContactBegins", &lua::Binding::native<&readContactBegins>).function("readContactEnds", &lua::Binding::native<&readContactEnds>).function("readHits", &lua::Binding::native<&readHits>).function("readSensorBegins", &lua::Binding::native<&readSensorBegins>).function("readSensorEnds", &lua::Binding::native<&readSensorEnds>).function("writeTransforms", &lua::Binding::native<&writeTransforms>).function("raycast", &lua::Binding::native<&WorldRaycastBinding::raycast>).function("raycastAll", &lua::Binding::native<&WorldRaycastBinding::raycastAll>).function("castCircle", &lua::Binding::native<&WorldRaycastBinding::castCircle>).function("castBox", &lua::Binding::native<&WorldRaycastBinding::castBox>).function("castCapsule", &lua::Binding::native<&WorldRaycastBinding::castCapsule>).function("castPolygon", &lua::Binding::native<&WorldRaycastBinding::castPolygon>).function("bounceRay", &lua::Binding::native<&WorldRaycastBinding::bounceRay>).function("rayFan", &lua::Binding::native<&WorldRaycastBinding::rayFan>).function("lineOfSight", &lua::Binding::native<&WorldRaycastBinding::lineOfSight>).function("raycastBatch", &lua::Binding::native<&WorldRaycastBinding::raycastBatch>).function("pick", &lua::Binding::native<&WorldRaycastBinding::pick>).function("debugDrawRays", &lua::Binding::native<&WorldRaycastBinding::debugDrawRays>).property("debugRays", &WorldRaycastBinding::isDebuggingRays, &lua::Binding::native<&WorldRaycastBinding::setDebuggingRays>).function("queryRect", &lua::Binding::native<&queryRect>).function("queryCircle", &lua::Binding::native<&queryCircle>).function("queryPoint", &lua::Binding::native<&queryPoint>).function("debugDraw", &lua::Binding::native<&debugDraw>).function("addTileCollision", &lua::Binding::native<&TileCollision2DBinding::addTileCollision>).function("reportNoise", &lua::Binding::native<&Senses2DBinding::reportNoise>).property("gravity", &getGravity, &lua::Binding::native<&setGravity>).property("bodyCount", &getBodyCount).property("awakeBodyCount", &getAwakeBodyCount).property("pixelsPerMeter", &getPixelsPerMeter).property("threads", &getThreads).property("interpolate", &isInterpolating).property("subSteps", &getSubSteps, &lua::Binding::native<&setSubSteps>).property("continuous", &isContinuous, &lua::Binding::native<&setContinuous>).property("sleepEnabled", &isSleepEnabled, &lua::Binding::native<&setSleepEnabled>).property("maxSpeed", &getMaxSpeed, &lua::Binding::native<&setMaxSpeed>).property("contactHertz", &getContactHertz, &lua::Binding::native<&setContactHertz>).property("contactDampingRatio", &getContactDampingRatio, &lua::Binding::native<&setContactDampingRatio>).property("contactPushSpeed", &getContactPushSpeed, &lua::Binding::native<&setContactPushSpeed>).property("restitutionThreshold", &getRestitutionThreshold, &lua::Binding::native<&setRestitutionThreshold>).property("hitThreshold", &getHitThreshold, &lua::Binding::native<&setHitThreshold>).property("onContactBegin", &getCallback<0>, &setCallback<0>).property("onContactEnd", &getCallback<1>, &setCallback<1>).property("onHit", &getCallback<2>, &setCallback<2>).property("onSensorBegin", &getCallback<3>, &setCallback<3>).property("onSensorEnd", &getCallback<4>, &setCallback<4>).property("onJointBreak", &getCallback<5>, &setCallback<5>).install();
+    lua::ClassBuilder<lua::ScriptedStepHooks<haylen::physics2d::World2D::StepPhase>>(L).install();
+    lua::ClassBuilder<haylen::physics2d::World2D>(L).function("createBody", &lua::Binding::native<&createBody>).function("createJoint", &lua::Binding::native<&createJoint>).function("step", &lua::Binding::native<&step>).function("addStepHook", &lua::Binding::native<&addStepHook>).function("removeStepHook", &lua::Binding::native<&removeStepHook>).function("wakeAll", &lua::Binding::native<&wakeAll>).function("destroy", &lua::Binding::native<&destroy>).property("destroyed", &isDestroyed).function("stats", &lua::Binding::native<&stats>).function("stateHash", &lua::Binding::native<&stateHash>).function("predictPath", &lua::Binding::native<&predictPath>).function("readTransforms", &lua::Binding::native<&readTransforms>).function("readContactBegins", &lua::Binding::native<&readContactBegins>).function("readContactEnds", &lua::Binding::native<&readContactEnds>).function("readHits", &lua::Binding::native<&readHits>).function("readSensorBegins", &lua::Binding::native<&readSensorBegins>).function("readSensorEnds", &lua::Binding::native<&readSensorEnds>).function("writeTransforms", &lua::Binding::native<&writeTransforms>).function("raycast", &lua::Binding::native<&WorldRaycastBinding::raycast>).function("raycastAll", &lua::Binding::native<&WorldRaycastBinding::raycastAll>).function("castCircle", &lua::Binding::native<&WorldRaycastBinding::castCircle>).function("castBox", &lua::Binding::native<&WorldRaycastBinding::castBox>).function("castCapsule", &lua::Binding::native<&WorldRaycastBinding::castCapsule>).function("castPolygon", &lua::Binding::native<&WorldRaycastBinding::castPolygon>).function("bounceRay", &lua::Binding::native<&WorldRaycastBinding::bounceRay>).function("rayFan", &lua::Binding::native<&WorldRaycastBinding::rayFan>).function("lineOfSight", &lua::Binding::native<&WorldRaycastBinding::lineOfSight>).function("raycastBatch", &lua::Binding::native<&WorldRaycastBinding::raycastBatch>).function("pick", &lua::Binding::native<&WorldRaycastBinding::pick>).function("debugDrawRays", &lua::Binding::native<&WorldRaycastBinding::debugDrawRays>).property("debugRays", &WorldRaycastBinding::isDebuggingRays, &lua::Binding::native<&WorldRaycastBinding::setDebuggingRays>).function("queryRect", &lua::Binding::native<&queryRect>).function("queryCircle", &lua::Binding::native<&queryCircle>).function("queryPoint", &lua::Binding::native<&queryPoint>).function("debugDraw", &lua::Binding::native<&debugDraw>).function("addTileCollision", &lua::Binding::native<&TileCollision2DBinding::addTileCollision>).function("reportNoise", &lua::Binding::native<&Senses2DBinding::reportNoise>).property("gravity", &getGravity, &lua::Binding::native<&setGravity>).property("bodyCount", &getBodyCount).property("awakeBodyCount", &getAwakeBodyCount).property("pixelsPerMeter", &getPixelsPerMeter).property("threads", &getThreads).property("interpolate", &isInterpolating).property("subSteps", &getSubSteps, &lua::Binding::native<&setSubSteps>).property("continuous", &isContinuous, &lua::Binding::native<&setContinuous>).property("sleepEnabled", &isSleepEnabled, &lua::Binding::native<&setSleepEnabled>).property("maxSpeed", &getMaxSpeed, &lua::Binding::native<&setMaxSpeed>).property("contactHertz", &getContactHertz, &lua::Binding::native<&setContactHertz>).property("contactDampingRatio", &getContactDampingRatio, &lua::Binding::native<&setContactDampingRatio>).property("contactPushSpeed", &getContactPushSpeed, &lua::Binding::native<&setContactPushSpeed>).property("restitutionThreshold", &getRestitutionThreshold, &lua::Binding::native<&setRestitutionThreshold>).property("hitThreshold", &getHitThreshold, &lua::Binding::native<&setHitThreshold>).property("onContactBegin", &getCallback<0>, &setCallback<0>).property("onContactEnd", &getCallback<1>, &setCallback<1>).property("onHit", &getCallback<2>, &setCallback<2>).property("onSensorBegin", &getCallback<3>, &setCallback<3>).property("onSensorEnd", &getCallback<4>, &setCallback<4>).property("onJointBreak", &getCallback<5>, &setCallback<5>).install();
 }
 
 } // namespace haylen::lua::physics2d

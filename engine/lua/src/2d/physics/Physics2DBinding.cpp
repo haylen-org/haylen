@@ -67,7 +67,7 @@ void Physics2DBinding::setNumber(lua_State* L, const char* name, float value) {
 // Creates a world with `newWorld({gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4, threads, continuous, sleepEnabled, interpolate, owner, ...})`, stepped on the job system of the engine. The debug drawing shows the world until its owner ends.
 int Physics2DBinding::newWorld(lua_State* L) {
     haylen::core::JobSystem& jobs = lua::Runtime::getEngine(L).getJobs();
-    haylen::physics2d::PhysicsWorld2D::Settings settings{.threads = std::min(static_cast<int>(jobs.getWorkerCount()), kDefaultThreads)};
+    haylen::physics2d::World2D::Settings settings{.threads = std::min(static_cast<int>(jobs.getWorkerCount()), kDefaultThreads)};
     int owner = 0;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
@@ -97,14 +97,14 @@ int Physics2DBinding::newWorld(lua_State* L) {
         owner = lua::Owners::pushDefault(L);
     }
 
-    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D> world = std::make_shared<haylen::physics2d::PhysicsWorld2D>(settings, &jobs);
+    const std::shared_ptr<haylen::physics2d::World2D> world = std::make_shared<haylen::physics2d::World2D>(settings, &jobs);
     const std::shared_ptr<haylen::physics2d::Physics2DPlugin::TrackedWorld> tracked = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().track(world);
     if (owner != 0) {
         lua::Owners::add(L, owner, tracked);
         lua_remove(L, owner);
     }
 
-    lua::Userdata::emplace<haylen::physics2d::PhysicsWorld2D>(L, world);
+    lua::Userdata::emplace<haylen::physics2d::World2D>(L, world);
     WorldBinding::resetState(L, -1);
     return 1;
 }

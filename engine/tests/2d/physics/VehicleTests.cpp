@@ -4,9 +4,9 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/TopDownVehicle2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -18,7 +18,7 @@ class VehicleTest : public ::testing::Test {
         }
     }
 
-    PhysicsWorld2D world;
+    World2D world;
 };
 
 TEST_F(VehicleTest, DrivesOnItsMotorsAndBrakes) {
@@ -98,7 +98,7 @@ TEST_F(VehicleTest, StopsAtTheWallsOfAnOpenRoad) {
 
 TEST_F(VehicleTest, TurnsItsNoseInTheAir) {
     // Without ground under the wheels the throttle lifts the nose, which turns the chassis counter-clockwise on screen.
-    PhysicsWorld2D space({.gravity = {}});
+    World2D space({.gravity = {}});
     Vehicle2D car(space, {.position = {0.0F, 0.0F}, .airControl = 6.0F});
     car.setThrottle(1.0F);
 
@@ -111,7 +111,7 @@ TEST_F(VehicleTest, TurnsItsNoseInTheAir) {
 }
 
 TEST_F(VehicleTest, TopDownCarsSteerGripAndDrift) {
-    PhysicsWorld2D flat({.gravity = {}});
+    World2D flat({.gravity = {}});
     TopDownVehicle2D car(flat, {.position = {0.0F, 0.0F}});
     car.setThrottle(1.0F);
 

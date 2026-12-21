@@ -38,7 +38,7 @@ void AssemblyBinding::pushWorld(lua_State* L) {
 
 // Builds a rope with `newRope(world, {from, to, segments, thickness, density, friction, linearDamping, angularDamping, planks, pinStart, pinEnd, startBody, endBody, category, mask, group})`.
 int AssemblyBinding::createRope(lua_State* L, bool bridge) {
-    haylen::physics2d::PhysicsWorld2D& world = lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     lua::Table::checkFields(L, 2, {kRopeFields});
     haylen::physics2d::Rope2D::Options options;
@@ -131,7 +131,7 @@ int AssemblyBinding::ropeSegmentLength(lua_State* L) {
 
 // Builds a ragdoll with `newRagdoll(world, {x, y, height, density, friction, stiffness, category, mask, group, vx, vy})`.
 int AssemblyBinding::newRagdoll(lua_State* L) {
-    haylen::physics2d::PhysicsWorld2D& world = lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::Ragdoll2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);

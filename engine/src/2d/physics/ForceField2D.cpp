@@ -8,7 +8,7 @@
 
 #include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -33,7 +33,7 @@ class ForceField2D::Overlap final {
     }
 };
 
-ForceField2D::ForceField2D(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings) {
+ForceField2D::ForceField2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
     if (options.radius <= 0.0F && options.size.x > 0.0F && options.size.y > 0.0F) {
         const math::Vec2 half = options.size * 0.5F;
         area = {{-half.x, -half.y}, {half.x, -half.y}, {half.x, half.y}, {-half.x, half.y}};
@@ -42,7 +42,7 @@ ForceField2D::ForceField2D(PhysicsWorld2D& owner, const Options& settings) : wor
     }
 
     check();
-    hook = world.addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    hook = world.addStepHook(World2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     wake();
 }
 

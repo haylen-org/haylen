@@ -18,7 +18,7 @@ class JobSystem;
 
 namespace haylen::physics2d {
 
-class PhysicsWorld2D;
+class World2D;
 
 // Casts rays and swept shapes through a physics world in world units: the closest hit, every hit in order with an optional limit, bouncing rays, fans of rays, lines of sight and batches spread over the job system. The `accept` functions never run inside Box2D, so they may run any code, including Lua.
 class Raycaster final {
@@ -29,7 +29,7 @@ class Raycaster final {
         std::function<bool(const RaycastHit2D&)> accept{};
     };
 
-    explicit Raycaster(const PhysicsWorld2D& target) noexcept : world(target) {}
+    explicit Raycaster(const World2D& target) noexcept : world(target) {}
 
     // Returns the first hit that passes the filter, or nothing. A ray that starts inside a shape does not see it.
     [[nodiscard]] std::optional<RaycastHit2D> castRay(math::Vec2 from, math::Vec2 to, const Filter& filter = kDefaultFilter) const;
@@ -70,7 +70,7 @@ class Raycaster final {
     void castRayInto(math::Vec2 from, math::Vec2 to, Gather& gather) const;
     [[nodiscard]] std::optional<RaycastHit2D> castShape(std::span<const math::Vec2> points, float radius, math::Vec2 translation, const Filter& filter) const;
 
-    const PhysicsWorld2D& world;
+    const World2D& world;
 };
 
 } // namespace haylen::physics2d

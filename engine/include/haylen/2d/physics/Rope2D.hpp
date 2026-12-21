@@ -10,7 +10,7 @@
 
 namespace haylen::physics2d {
 
-class PhysicsWorld2D;
+class World2D;
 
 // A chain of segments from start to end joined by revolute joints, such as a rope, a chain or a rope bridge. Each end can hang from a body or be pinned in place. The handles stay valid until the bodies are destroyed, by `destroy` or otherwise.
 class Rope2D final {
@@ -43,10 +43,10 @@ class Rope2D final {
     };
 
     // Throws `std::invalid_argument` when there are no segments, the ends coincide, the thickness is not positive, the material or damping is invalid or an end body is not a live body of the world, and then leaves no bodies behind.
-    [[nodiscard]] static Rope2D create(PhysicsWorld2D& world, const Options& options);
+    [[nodiscard]] static Rope2D create(World2D& world, const Options& options);
 
     // Creates a bridge of planks pinned at both ends unless the options give bodies for them.
-    [[nodiscard]] static Rope2D createBridge(PhysicsWorld2D& world, Options options);
+    [[nodiscard]] static Rope2D createBridge(World2D& world, Options options);
 
     [[nodiscard]] const std::vector<Body2D>& getBodies() const noexcept {
         return bodies;
@@ -67,7 +67,7 @@ class Rope2D final {
     void destroy();
 
   private:
-    void build(PhysicsWorld2D& world, const Options& options);
+    void build(World2D& world, const Options& options);
 
     std::vector<Body2D> bodies;
     std::vector<Body2D> anchors;

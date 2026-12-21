@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "haylen/2d/physics/Grabber2D.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Ragdoll2D.hpp"
 #include "haylen/2d/physics/Rope2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
@@ -27,7 +27,7 @@ class AssemblyTest : public ::testing::Test {
         return body;
     }
 
-    PhysicsWorld2D world;
+    World2D world;
 };
 
 TEST_F(AssemblyTest, RopesChainTheirSegmentsAndHang) {
@@ -54,7 +54,7 @@ TEST_F(AssemblyTest, RopesChainTheirSegmentsAndHang) {
     EXPECT_THROW((void)Rope2D::create(world, {.segments = 0}), std::invalid_argument);
 
     // A rope that fails halfway leaves no bodies behind.
-    PhysicsWorld2D other;
+    World2D other;
     const Body2D stranger = other.createBody();
     EXPECT_THROW((void)Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {100.0F, 0.0F}, .segments = 4, .endBody = stranger}), std::invalid_argument);
     EXPECT_THROW((void)Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {100.0F, 0.0F}, .density = -1.0F, .pinStart = true}), std::invalid_argument);
@@ -182,7 +182,7 @@ TEST_F(AssemblyTest, MaterialsReachBodiesAtRest) {
 TEST_F(AssemblyTest, RopesWithALengthLimitHoldHeavyLoads) {
     // A load a hundred times the mass of a segment stretches a plain chain, and the length limit holds it at the length of the rope.
     for (const bool limited : {false, true}) {
-        PhysicsWorld2D chain;
+        World2D chain;
         Body2D load = chain.createBody({.position = {0.0F, 400.0F}});
         load.addCircle(20.0F, {.density = 40.0F});
         const Rope2D rope = Rope2D::create(chain, {.start = {0.0F, 0.0F}, .end = {0.0F, 380.0F}, .segments = 20, .pinStart = true, .limitLength = limited, .endBody = load});
@@ -330,7 +330,7 @@ TEST_F(AssemblyTest, OneWayPlatformsCatchFastFalls) {
 
 TEST_F(AssemblyTest, OneWayPlatformsHoldWhatLandsDeepInThem) {
     // A character that falls from the top of a jump onto a platform moves too little per step for continuous collision and lands several units deep, and the platform keeps holding it while the solver pushes it out, from every height.
-    PhysicsWorld2D steep({.gravity = {0.0F, 2200.0F}});
+    World2D steep({.gravity = {0.0F, 2200.0F}});
     for (int drop = 0; drop < 12; ++drop) {
         const float x = static_cast<float>(drop) * 200.0F;
         Body2D platform = steep.createBody({.type = Body2D::Type::Static, .position = {x, 8.0F}});

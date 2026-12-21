@@ -6,8 +6,8 @@
 #include <stdexcept>
 
 #include "2d/physics/Box2DConverter.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Raycaster.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
@@ -26,7 +26,7 @@ float Explosion2D::scaleAt(const Options& options, float distance) noexcept {
     return remaining;
 }
 
-std::vector<Explosion2D::Hit> Explosion2D::apply(PhysicsWorld2D& world, const Options& options) {
+std::vector<Explosion2D::Hit> Explosion2D::apply(World2D& world, const Options& options) {
     if (options.radius <= 0.0F) {
         throw std::invalid_argument("An explosion needs a positive radius.");
     }

@@ -10,10 +10,10 @@
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/2d/physics/RayDebugDraw2D.hpp"
 #include "haylen/2d/physics/Raycaster.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -25,7 +25,7 @@ class RaycasterTest : public ::testing::Test {
   protected:
     // Builds three thin posts along x at 100, 200 and 300 and two mirrors at x = -400 and x = 400, with the given categories and groups.
     struct Range {
-        PhysicsWorld2D world{{.gravity = {}}};
+        World2D world{{.gravity = {}}};
         std::vector<Shape> posts;
         Shape leftMirror;
         Shape rightMirror;

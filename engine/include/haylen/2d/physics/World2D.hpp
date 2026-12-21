@@ -37,7 +37,7 @@ namespace haylen::physics2d {
 class StepTasks2D;
 
 // Box2D world in world units. Events collected during `step` stay available until the next step.
-class PhysicsWorld2D final {
+class World2D final {
   public:
     // The most sub-steps of one step, far more than any simulation needs.
     static constexpr int kMaxSubSteps = 64;
@@ -104,11 +104,11 @@ class PhysicsWorld2D final {
     using StepHook = std::function<void(float deltaSeconds)>;
 
     // Throws `std::invalid_argument` when the scale is not positive, there is no sub-step or thread, or more than one thread has no job system, and `std::runtime_error` when Box2D holds too many worlds already.
-    explicit PhysicsWorld2D(const Settings& settings = kDefaultSettings, core::JobSystem* jobSystem = nullptr);
-    ~PhysicsWorld2D();
+    explicit World2D(const Settings& settings = kDefaultSettings, core::JobSystem* jobSystem = nullptr);
+    ~World2D();
 
-    PhysicsWorld2D(const PhysicsWorld2D&) = delete;
-    PhysicsWorld2D& operator=(const PhysicsWorld2D&) = delete;
+    World2D(const World2D&) = delete;
+    World2D& operator=(const World2D&) = delete;
 
     // Destroys the Box2D world at once with its bodies, shapes, joints and step hooks, before the last owner lets the object go. Every handle of the world turns invalid, and every later call that needs the Box2D world throws `std::logic_error`. Destroying a destroyed world does nothing.
     void destroy();
@@ -367,7 +367,7 @@ class PhysicsWorld2D final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::physics2d::PhysicsWorld2D::StepPhase> : EnumTable<haylen::physics2d::PhysicsWorld2D::StepPhase> {
+template <> struct EnumNames<haylen::physics2d::World2D::StepPhase> : EnumTable<haylen::physics2d::World2D::StepPhase> {
     static constexpr std::array<Entry, 2> kNames{{{"before", Value::Before}, {"after", Value::After}}};
 };
 

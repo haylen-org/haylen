@@ -4,12 +4,12 @@
 #include <stdexcept>
 #include <string>
 
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Raycaster.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
-PathPredictor2D::Path PathPredictor2D::predict(const PhysicsWorld2D& world, math::Vec2 position, math::Vec2 velocity, const Options& options) {
+PathPredictor2D::Path PathPredictor2D::predict(const World2D& world, math::Vec2 position, math::Vec2 velocity, const Options& options) {
     if (!(options.step > 0.0F) || options.steps < 1 || options.steps > kMaxSteps || !(options.radius >= 0.0F) || !(options.linearDamping >= 0.0F)) {
         throw std::invalid_argument("A path prediction needs a positive step, from 1 to " + std::to_string(kMaxSteps) + " steps, and a radius and damping of zero or more.");
     }

@@ -38,7 +38,7 @@ haylen::physics2d::ForceField2D& ForceFieldBinding::check(lua_State* L) {
 
 // Creates a field with `newForceField(world, {kind, x, y, radius, width, height, points, strength, direction, falloff, minDistance, acceleration, density, linearDrag, angularDrag, airDrag, lift, flow, category, mask, group, enabled})`. Its user value is the world object.
 int ForceFieldBinding::newForceField(lua_State* L) {
-    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     lua::Table::checkFields(L, 2, {kFieldFields});
     haylen::physics2d::ForceField2D::Options options;

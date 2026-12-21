@@ -9,7 +9,7 @@
 
 namespace haylen::physics2d {
 
-class PhysicsWorld2D;
+class World2D;
 
 // Predicts the flight of a thrown body the way the solver of the world integrates it, sub-step by sub-step with gravity, gravity scale and linear damping, and sweeps it through the world to the first shape it would hit, which draws the aim of a slingshot that matches the real throw.
 class PathPredictor2D final {
@@ -32,7 +32,7 @@ class PathPredictor2D final {
     };
 
     // Throws `std::invalid_argument` for a step that is not positive, fewer than one step, or a negative radius or damping.
-    [[nodiscard]] static Path predict(const PhysicsWorld2D& world, math::Vec2 position, math::Vec2 velocity, const Options& options);
+    [[nodiscard]] static Path predict(const World2D& world, math::Vec2 position, math::Vec2 velocity, const Options& options);
 };
 
 } // namespace haylen::physics2d

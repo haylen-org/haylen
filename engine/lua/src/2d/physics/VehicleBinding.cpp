@@ -53,7 +53,7 @@ haylen::physics2d::TopDownVehicle2D& VehicleBinding::checkTopDown(lua_State* L) 
 
 // Builds a car with `newVehicle(world, {x, y, chassisWidth, chassisHeight, wheelRadius, rearWheel, frontWheel, acceleration, topSpeed, brakeAcceleration, centerOfMass, airControl, antiRoll, drive, ...})`. Its user value is the world object.
 int VehicleBinding::newVehicle(lua_State* L) {
-    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::Vehicle2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
@@ -163,7 +163,7 @@ int VehicleBinding::vehicleValid(lua_State* L) {
 
 // Builds a car seen from above with `newTopDownVehicle(world, {x, y, rotation, length, width, acceleration, topSpeed, grip, steeringLock, drive, ...})`. Its user value is the world object.
 int VehicleBinding::newTopDownVehicle(lua_State* L) {
-    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::TopDownVehicle2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);

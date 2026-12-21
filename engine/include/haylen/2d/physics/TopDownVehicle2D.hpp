@@ -9,7 +9,7 @@
 
 namespace haylen::physics2d {
 
-class PhysicsWorld2D;
+class World2D;
 
 // A car seen from above on a world without gravity: a box body with a front and a rear axle whose tires grip sideways up to a limit, so it steers, drifts when a turn asks for more grip than the tires have, skids on the handbrake and slows down by rolling drag. It faces its positive x axis at rotation 0. The vehicle owns its body and acts on it every step of its world, so it must go before its world.
 class TopDownVehicle2D final {
@@ -42,7 +42,7 @@ class TopDownVehicle2D final {
     };
 
     // Throws `std::invalid_argument` for a car without size, an acceleration, speed, brake or grip that is not positive, a handbrake grip or high speed lock outside 0 to 1, a front axle that is not ahead of the rear one or an invalid material, and then leaves no body behind.
-    TopDownVehicle2D(PhysicsWorld2D& owner, const Options& settings);
+    TopDownVehicle2D(World2D& owner, const Options& settings);
     ~TopDownVehicle2D();
 
     TopDownVehicle2D(const TopDownVehicle2D&) = delete;
@@ -95,7 +95,7 @@ class TopDownVehicle2D final {
     bool updateAxle(float distance, float angle, float grip, bool driven, float deltaSeconds);
     void update(float deltaSeconds);
 
-    PhysicsWorld2D& world;
+    World2D& world;
     Options options;
     Body2D body;
     float throttle = 0.0F;

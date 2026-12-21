@@ -11,7 +11,7 @@
 
 namespace haylen::physics2d {
 
-class PhysicsWorld2D;
+class World2D;
 
 // A kinematic character: an upright capsule that moves by the displacements an app asks for and slides along what it hits, without the solver pushing it around. It stands still on slopes up to its slope limit, keeps its speed along them, steps onto ledges up to its step height, stays on the ground over crests and down slopes, rides the bodies it stands on, stops at ceilings and walls, passes one-way platforms from their closed side and pushes dynamic bodies. The capsule that collides covers the mover above its step height, and a ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that capsule follows the mover, so other bodies collide with it too. The mover owns that body and must go before its world.
 class Mover final {
@@ -29,7 +29,7 @@ class Mover final {
     };
 
     // Throws `std::invalid_argument` for a radius of 0.01 meters or less, a height that leaves less than twice the radius above the step height, a slope limit that is negative or not below half pi radians, or a negative step height, snap distance or push force.
-    Mover(PhysicsWorld2D& owner, const Options& settings);
+    Mover(World2D& owner, const Options& settings);
     ~Mover();
 
     Mover(const Mover&) = delete;
@@ -120,7 +120,7 @@ class Mover final {
     void push(math::Vec2 delta);
     void moveBody();
 
-    PhysicsWorld2D& world;
+    World2D& world;
     Options options;
     Body2D body;
     math::Vec2 position{};

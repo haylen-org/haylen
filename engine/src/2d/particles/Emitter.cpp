@@ -390,7 +390,7 @@ void Emitter::setShapePoints(std::vector<math::Vec2> points) {
     prepareShape();
 }
 
-void Emitter::setCollisionWorld(std::shared_ptr<const physics2d::PhysicsWorld2D> world, const physics2d::CollisionFilter2D& filter) {
+void Emitter::setCollisionWorld(std::shared_ptr<const physics2d::World2D> world, const physics2d::CollisionFilter2D& filter) {
     collisionWorld = std::move(world);
     collisionFilter = filter;
 }

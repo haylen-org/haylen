@@ -8,7 +8,7 @@
 #include <utility>
 
 #include "2d/physics/Box2DConverter.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/MarchingSquares.hpp"
 #include "haylen/math/Math.hpp"
@@ -16,7 +16,7 @@
 
 namespace haylen::physics2d {
 
-Terrain2D::Terrain2D(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings) {
+Terrain2D::Terrain2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
     if (settings.columns < 2 || settings.rows < 2 || settings.cellSize <= 0.0F || settings.chunkSize < 1 || settings.simplifyTolerance < 0.0F) {
         throw std::invalid_argument("A terrain needs at least 2 by 2 samples, a positive cell size and chunk size, and a tolerance of at least zero.");
     }

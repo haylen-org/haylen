@@ -13,7 +13,7 @@
 namespace haylen::physics2d {
 
 class Body2D;
-class PhysicsWorld2D;
+class World2D;
 
 // Handle to a joint between two bodies, valid until either the joint or one of its bodies is destroyed. Every setting a joint type has at creation can change while it runs, and the members a joint type does not have throw `std::logic_error` with the joint types that have them.
 class Joint2D final {
@@ -55,7 +55,7 @@ class Joint2D final {
 
     Joint2D() = default;
     // A handle remembers the generation of its world, so it turns invalid once that world is destroyed, even after a new world reuses its slot.
-    Joint2D(PhysicsWorld2D* owner, std::uint64_t handle) noexcept;
+    Joint2D(World2D* owner, std::uint64_t handle) noexcept;
 
     [[nodiscard]] bool isValid() const noexcept;
     void destroy();
@@ -146,7 +146,7 @@ class Joint2D final {
     [[nodiscard]] std::uint64_t getId() const noexcept {
         return id;
     }
-    [[nodiscard]] PhysicsWorld2D* getWorld() const noexcept {
+    [[nodiscard]] World2D* getWorld() const noexcept {
         return world;
     }
     [[nodiscard]] bool operator==(const Joint2D& other) const noexcept {
@@ -159,7 +159,7 @@ class Joint2D final {
     [[nodiscard]] std::uint64_t checkedId(std::initializer_list<Type> types, const char* message) const;
     [[nodiscard]] float getScale() const noexcept;
 
-    PhysicsWorld2D* world = nullptr;
+    World2D* world = nullptr;
     std::uint32_t worldHandle = 0;
     std::uint64_t id = 0;
 };

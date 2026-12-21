@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "haylen/2d/physics/PathPredictor2D.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -14,14 +14,14 @@ namespace haylen::physics2d {
 
 class WorldTuningTest : public ::testing::Test {
   protected:
-    static void simulate(PhysicsWorld2D& world, float seconds) {
+    static void simulate(World2D& world, float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
             world.step(1.0F / 60.0F);
         }
     }
 
     // Builds a column of boxes on a floor and returns them from the bottom up.
-    static std::vector<Body2D> stack(PhysicsWorld2D& world, int count) {
+    static std::vector<Body2D> stack(World2D& world, int count) {
         Body2D floor = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 20.0F}});
         floor.addBox({1000.0F, 40.0F});
         std::vector<Body2D> boxes;
@@ -38,7 +38,7 @@ class WorldTuningTest : public ::testing::Test {
 TEST_F(WorldTuningTest, StopsFastBodiesAtThinWalls) {
     // Continuous collision stops a fast body at a thin static wall and only a bullet at a thin dynamic wall.
     for (const bool continuous : {true, false}) {
-        PhysicsWorld2D world({.gravity = {}, .continuous = continuous});
+        World2D world({.gravity = {}, .continuous = continuous});
         EXPECT_EQ(world.isContinuousEnabled(), continuous);
         Body2D wall = world.createBody({.type = Body2D::Type::Static, .position = {100.0F, 0.0F}});
         wall.addSegment({0.0F, -100.0F}, {0.0F, 100.0F});
@@ -49,7 +49,7 @@ TEST_F(WorldTuningTest, StopsFastBodiesAtThinWalls) {
     }
 
     for (const bool bullet : {false, true}) {
-        PhysicsWorld2D world({.gravity = {}});
+        World2D world({.gravity = {}});
         Body2D anchor = world.createBody({.type = Body2D::Type::Static, .position = {300.0F, -200.0F}});
         Body2D plate = world.createBody({.position = {300.0F, 0.0F}});
         plate.addBox({4.0F, 200.0F}, {.density = 20.0F});
@@ -62,7 +62,7 @@ TEST_F(WorldTuningTest, StopsFastBodiesAtThinWalls) {
 }
 
 TEST_F(WorldTuningTest, ClampsSpeedsToTheWorldLimit) {
-    PhysicsWorld2D world({.gravity = {}});
+    World2D world({.gravity = {}});
     EXPECT_NEAR(world.getMaxSpeed(), 400.0F * 64.0F, 1.0F);
     Body2D ball = world.createBody({.velocity = {40000.0F, 0.0F}});
     ball.addCircle(4.0F);
@@ -76,7 +76,7 @@ TEST_F(WorldTuningTest, ClampsSpeedsToTheWorldLimit) {
 }
 
 TEST_F(WorldTuningTest, StacksSettleAndSleep) {
-    PhysicsWorld2D world;
+    World2D world;
     const std::vector<Body2D> boxes = stack(world, 10);
     simulate(world, 1.0F);
     const math::Vec2 settled = boxes.back().getPosition();
@@ -91,7 +91,7 @@ TEST_F(WorldTuningTest, StacksSettleAndSleep) {
     EXPECT_LT(boxes.back().getPosition().y, settled.y);
 
     // Without sleeping the pile stays awake, and more sub-steps cost more and hold more.
-    PhysicsWorld2D restless({.subSteps = 8, .sleepEnabled = false});
+    World2D restless({.subSteps = 8, .sleepEnabled = false});
     (void)stack(restless, 5);
     simulate(restless, 4.0F);
     EXPECT_EQ(restless.getAwakeBodyCount(), 5U);
@@ -99,7 +99,7 @@ TEST_F(WorldTuningTest, StacksSettleAndSleep) {
     restless.setSubSteps(2);
     EXPECT_EQ(restless.getSubSteps(), 2);
     EXPECT_THROW(restless.setSubSteps(0), std::invalid_argument);
-    const PhysicsWorld2D::Stats stats = restless.getStats();
+    const World2D::Stats stats = restless.getStats();
     EXPECT_EQ(stats.bodies, 6);
     EXPECT_EQ(stats.awakeBodies, 5);
     EXPECT_GE(stats.contacts, 5);
@@ -108,7 +108,7 @@ TEST_F(WorldTuningTest, StacksSettleAndSleep) {
 TEST_F(WorldTuningTest, RestitutionAndHitThresholdsDecideSlowImpacts) {
     // A slow ball with full restitution stops dead under the threshold and bounces once the threshold is lowered.
     for (const float threshold : {64.0F, 1.0F}) {
-        PhysicsWorld2D world({.gravity = {}, .restitutionThreshold = threshold, .hitThreshold = threshold});
+        World2D world({.gravity = {}, .restitutionThreshold = threshold, .hitThreshold = threshold});
         EXPECT_NEAR(world.getRestitutionThreshold(), threshold, 1e-3F);
         Body2D wall = world.createBody({.type = Body2D::Type::Static, .position = {100.0F, 0.0F}});
         wall.addBox({20.0F, 200.0F});
@@ -126,7 +126,7 @@ TEST_F(WorldTuningTest, RestitutionAndHitThresholdsDecideSlowImpacts) {
 }
 
 TEST_F(WorldTuningTest, ShapesReportOnlyTheEventsTheyAskFor) {
-    PhysicsWorld2D world;
+    World2D world;
     Body2D floor = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 100.0F}});
     floor.addBox({1000.0F, 20.0F}, {.contactEvents = false, .hitEvents = false});
     Body2D quiet = world.createBody({.position = {-100.0F, 0.0F}});
@@ -151,7 +151,7 @@ TEST_F(WorldTuningTest, ShapesReportOnlyTheEventsTheyAskFor) {
 }
 
 TEST_F(WorldTuningTest, InterpolatesBodiesBetweenSteps) {
-    PhysicsWorld2D world({.gravity = {}, .interpolate = true});
+    World2D world({.gravity = {}, .interpolate = true});
     EXPECT_TRUE(world.isInterpolating());
     Body2D body = world.createBody({.velocity = {60.0F, 0.0F}});
     body.addCircle(4.0F);
@@ -167,7 +167,7 @@ TEST_F(WorldTuningTest, InterpolatesBodiesBetweenSteps) {
     // A teleported body draws where it is, without a blend from where it was.
     body.setTransform({500.0F, 0.0F}, 0.0F);
     EXPECT_NEAR(world.getInterpolatedTransform(body, 0.5F).position.x, 500.0F, 1e-3F);
-    PhysicsWorld2D plain;
+    World2D plain;
     Body2D other = plain.createBody();
     EXPECT_THROW((void)plain.getInterpolatedTransform(other, 0.5F), std::logic_error);
 }
@@ -177,12 +177,12 @@ TEST_F(WorldTuningTest, ThreadedStepsMatchSingleThreadedSteps) {
     test::EngineFixture fixture;
     std::vector<std::uint64_t> hashes;
     for (const int threads : {1, 4}) {
-        PhysicsWorld2D world({.threads = threads}, &fixture.engine().getJobs());
+        World2D world({.threads = threads}, &fixture.engine().getJobs());
         EXPECT_EQ(world.getThreads(), threads);
         Body2D floor = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 400.0F}});
         floor.addBox({3000.0F, 40.0F});
         std::vector<Body2D> boxes;
-        for (int index = 0; index < PhysicsWorld2D::kParallelBodies + 200; ++index) {
+        for (int index = 0; index < World2D::kParallelBodies + 200; ++index) {
             Body2D box = world.createBody({.position = {static_cast<float>(index % 40) * 30.0F - 600.0F, 360.0F - static_cast<float>(index / 40) * 22.0F}, .rotation = static_cast<float>(index) * 0.1F});
             box.addBox({20.0F, 20.0F});
             boxes.push_back(box);
@@ -193,13 +193,13 @@ TEST_F(WorldTuningTest, ThreadedStepsMatchSingleThreadedSteps) {
     }
 
     EXPECT_EQ(hashes[0], hashes[1]);
-    EXPECT_THROW(PhysicsWorld2D({.threads = 2}), std::invalid_argument);
-    EXPECT_THROW(PhysicsWorld2D({.threads = 0}), std::invalid_argument);
+    EXPECT_THROW(World2D({.threads = 2}), std::invalid_argument);
+    EXPECT_THROW(World2D({.threads = 0}), std::invalid_argument);
 }
 
 TEST_F(WorldTuningTest, PredictsTheFlightOfABody) {
     // The predicted points match the positions of a body thrown with the same speed, gravity scale and damping.
-    PhysicsWorld2D world;
+    World2D world;
     Body2D thrown = world.createBody({.position = {0.0F, 0.0F}, .velocity = {400.0F, -600.0F}, .linearDamping = 0.2F, .gravityScale = 0.8F});
     thrown.addCircle(4.0F, {.filter = {.category = 2, .mask = 0}});
     const PathPredictor2D::Path path = PathPredictor2D::predict(world, {0.0F, 0.0F}, {400.0F, -600.0F}, {.steps = 60, .gravityScale = 0.8F, .linearDamping = 0.2F});
@@ -222,7 +222,7 @@ TEST_F(WorldTuningTest, PredictsTheFlightOfABody) {
 }
 
 TEST_F(WorldTuningTest, PicksTheNearestShapesWithinARadius) {
-    PhysicsWorld2D world({.gravity = {}});
+    World2D world({.gravity = {}});
     Body2D rod = world.createBody({.position = {10.0F, 0.0F}});
     rod.addBox({4.0F, 100.0F});
     Body2D coin = world.createBody({.position = {-20.0F, 0.0F}});

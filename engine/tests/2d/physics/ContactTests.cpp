@@ -5,7 +5,7 @@
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -34,7 +34,7 @@ class ContactTest : public ::testing::Test {
         return {};
     }
 
-    PhysicsWorld2D world{{.gravity = {}, .pixelsPerMeter = 64.0F}};
+    World2D world{{.gravity = {}, .pixelsPerMeter = 64.0F}};
     Body2D crate = world.createBody({.position = {0.0F, 0.0F}, .velocity = {0.0F, kSpeed}});
 };
 
@@ -69,7 +69,7 @@ TEST_F(ContactTest, ReportsTheContactOfAHit) {
 
 // A crate at rest on the floor pushes it with its weight, so the force of its contact is its mass times the gravity, and it closes in on nothing.
 TEST(ContactRestTest, ReportsTheWeightOfABodyAtRest) {
-    PhysicsWorld2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F});
+    World2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F});
     Body2D floor = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 100.0F}});
     floor.addBox({400.0F, 20.0F});
     Body2D crate = world.createBody({.position = {0.0F, 70.0F}});

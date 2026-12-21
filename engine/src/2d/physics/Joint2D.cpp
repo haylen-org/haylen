@@ -9,11 +9,11 @@
 
 #include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
-Joint2D::Joint2D(PhysicsWorld2D* owner, std::uint64_t handle) noexcept : world(owner), worldHandle(owner != nullptr ? owner->handle : 0), id(handle) {}
+Joint2D::Joint2D(World2D* owner, std::uint64_t handle) noexcept : world(owner), worldHandle(owner != nullptr ? owner->handle : 0), id(handle) {}
 
 std::uint64_t Joint2D::checkedId() const {
     if (world != nullptr && !b2World_IsValid(b2LoadWorldId(worldHandle))) {
@@ -258,7 +258,7 @@ void Joint2D::setLimits(float lower, float upper) {
 
     switch (getType()) {
     case Type::Revolute:
-        if (lower < -PhysicsWorld2D::kRevoluteLimit || upper > PhysicsWorld2D::kRevoluteLimit) {
+        if (lower < -World2D::kRevoluteLimit || upper > World2D::kRevoluteLimit) {
             throw std::invalid_argument("A revolute joint needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.");
         }
 
@@ -376,7 +376,7 @@ void Joint2D::setMaxMotorForce(float value) {
         break;
     case Type::Mouse:
         b2MotorJoint_SetMaxSpringForce(joint, force);
-        b2MotorJoint_SetMaxVelocityTorque(joint, PhysicsWorld2D::getMouseTurnFriction(b2StoreBodyId(b2Joint_GetBodyB(joint)), force));
+        b2MotorJoint_SetMaxVelocityTorque(joint, World2D::getMouseTurnFriction(b2StoreBodyId(b2Joint_GetBodyB(joint)), force));
         break;
     default:
         b2MotorJoint_SetMaxSpringForce(joint, force);

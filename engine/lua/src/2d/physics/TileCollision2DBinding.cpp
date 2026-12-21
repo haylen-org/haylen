@@ -30,7 +30,7 @@ bool TileCollision2DBinding::OwnerLink::isConnected() const noexcept {
 }
 
 int TileCollision2DBinding::addTileCollision(lua_State* L) {
-    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     const std::shared_ptr<haylen::tiled::Map2D>& map = lua::Userdata::checkShared<haylen::tiled::Map2D>(L, 2);
     int owner = 0;
     if (!lua_isnoneornil(L, 3)) {

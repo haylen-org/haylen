@@ -16,7 +16,7 @@
 namespace haylen::physics2d {
 
 class Body2D;
-class PhysicsWorld2D;
+class World2D;
 
 // An area of a world that pushes the dynamic bodies inside it every step, in C++ without a call per body: radial fields pull toward their center, like magnets, attractors and the gravity of planets, or push away with a negative strength, directional fields push one way like wind and conveyors of air, vortex fields swirl, buoyancy fields are water that floats bodies by the area they have under the surface and drags them toward its flow, and wind fields are air that pushes each shape by the size it shows the wind and by how fast the air passes it. Applying a field never wakes a body, so floating and resting bodies fall asleep, and changing the field wakes the bodies in it. The field acts every step of its world until it is destroyed, so it must go before its world.
 class ForceField2D final {
@@ -59,7 +59,7 @@ class ForceField2D final {
     };
 
     // Throws `std::invalid_argument` for an area without size, a polygon with fewer than three points, a buoyancy area that is not convex, a zero direction, negative drags, density or minimum distance, a lift that is not finite, or an inverse square falloff without a minimum distance.
-    ForceField2D(PhysicsWorld2D& owner, const Options& settings);
+    ForceField2D(World2D& owner, const Options& settings);
     ~ForceField2D();
 
     ForceField2D(const ForceField2D&) = delete;
@@ -116,7 +116,7 @@ class ForceField2D final {
     // Clips a polygon against the convex area of the field.
     [[nodiscard]] std::vector<math::Vec2> clip(std::vector<math::Vec2> polygon) const;
 
-    PhysicsWorld2D& world;
+    World2D& world;
     Options options;
     std::vector<math::Vec2> area;
     std::vector<Target> targets;

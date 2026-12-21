@@ -8,13 +8,13 @@
 #include <stdexcept>
 
 #include "2d/physics/Box2DConverter.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Polygon.hpp"
 
 namespace haylen::physics2d {
 
-Body2D::Body2D(PhysicsWorld2D* owner, std::uint64_t handle) noexcept : world(owner), worldHandle(owner != nullptr ? owner->handle : 0), id(handle) {}
+Body2D::Body2D(World2D* owner, std::uint64_t handle) noexcept : world(owner), worldHandle(owner != nullptr ? owner->handle : 0), id(handle) {}
 
 std::uint64_t Body2D::checkedId() const {
     if (world != nullptr && !b2World_IsValid(b2LoadWorldId(worldHandle))) {
@@ -562,7 +562,7 @@ void Body2D::copyShapesTo(Body2D& target) const {
     }
 }
 
-Body2D Body2D::moveToWorld(PhysicsWorld2D& target) {
+Body2D Body2D::moveToWorld(World2D& target) {
     (void)checkedId();
 
     if (&target == world) {

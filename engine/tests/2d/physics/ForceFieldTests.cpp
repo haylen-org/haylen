@@ -4,19 +4,19 @@
 #include <stdexcept>
 
 #include "haylen/2d/physics/ForceField2D.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
 class ForceFieldTest : public ::testing::Test {
   protected:
-    void simulate(PhysicsWorld2D& world, float seconds) {
+    void simulate(World2D& world, float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
             world.step(1.0F / 60.0F);
         }
     }
 
-    Body2D ball(PhysicsWorld2D& world, math::Vec2 position, std::uint64_t category = 1) {
+    Body2D ball(World2D& world, math::Vec2 position, std::uint64_t category = 1) {
         Body2D body = world.createBody({.position = position});
         body.addCircle(10.0F, {.filter = {.category = category}});
         return body;
@@ -24,7 +24,7 @@ class ForceFieldTest : public ::testing::Test {
 };
 
 TEST_F(ForceFieldTest, RadialFieldsPullWhatTheirMaskSees) {
-    PhysicsWorld2D space({.gravity = {}});
+    World2D space({.gravity = {}});
     ForceField2D magnet(space, {.kind = ForceField2D::Kind::Radial, .radius = 500.0F, .strength = 2000.0F, .linearDrag = 2.0F, .filter = {.mask = 1}});
     Body2D metal = ball(space, {300.0F, 0.0F});
     Body2D wood = ball(space, {-300.0F, 0.0F}, 2);
@@ -49,7 +49,7 @@ TEST_F(ForceFieldTest, RadialFieldsPullWhatTheirMaskSees) {
 TEST_F(ForceFieldTest, GroupsDecideLikeCollisions) {
     // A field leaves out the bodies of its own negative group even inside its mask and pulls those of its positive group even outside its mask, as shapes collide.
     for (const int group : {-1, 1}) {
-        PhysicsWorld2D space({.gravity = {}});
+        World2D space({.gravity = {}});
         ForceField2D magnet(space, {.kind = ForceField2D::Kind::Radial, .radius = 500.0F, .strength = 2000.0F, .filter = {.mask = group > 0 ? std::uint64_t{2} : ~std::uint64_t{0}, .group = group}});
         Body2D member = space.createBody({.position = {300.0F, 0.0F}});
         member.addCircle(10.0F, {.filter = {.group = group}});
@@ -60,7 +60,7 @@ TEST_F(ForceFieldTest, GroupsDecideLikeCollisions) {
 
 TEST_F(ForceFieldTest, CircularOrbitsKeepTheirRadius) {
     // A body launched at the circular speed of an inverse square field stays near its radius for a whole orbit, like a moon around a planet.
-    PhysicsWorld2D space({.gravity = {}, .subSteps = 8});
+    World2D space({.gravity = {}, .subSteps = 8});
     const float surface = 100.0F;
     const float gravity = 800.0F;
     ForceField2D planet(space, {.kind = ForceField2D::Kind::Radial, .radius = 2000.0F, .strength = gravity, .falloff = ForceField2D::Falloff::InverseSquare, .minDistance = surface});
@@ -77,7 +77,7 @@ TEST_F(ForceFieldTest, CircularOrbitsKeepTheirRadius) {
 
 TEST_F(ForceFieldTest, WindPushesLightBodiesHarder) {
     // A force field pushes every body with the same force, so the lighter body moves further, and an acceleration field moves both alike.
-    PhysicsWorld2D space({.gravity = {}});
+    World2D space({.gravity = {}});
     ForceField2D wind(space, {.kind = ForceField2D::Kind::Directional, .size = {4000.0F, 400.0F}, .strength = 40.0F, .direction = {1.0F, 0.0F}, .acceleration = false});
     Body2D light = space.createBody({.position = {0.0F, -100.0F}});
     light.addBox({20.0F, 20.0F}, {.density = 0.5F});
@@ -94,7 +94,7 @@ TEST_F(ForceFieldTest, WindPushesLightBodiesHarder) {
 
 TEST_F(ForceFieldTest, WindFieldsCarryLightBodiesUpToTheWindSpeed) {
     // The air resists a body by the speed between them, so a plate drifts at about the speed of the wind and never faster, a heavy ball of the same size barely moves, and lift turns the push of a tilted plate across the wind.
-    PhysicsWorld2D space({.gravity = {}});
+    World2D space({.gravity = {}});
     ForceField2D wind(space, {.kind = ForceField2D::Kind::Wind, .size = {4000.0F, 4000.0F}, .strength = 300.0F});
     Body2D plate = space.createBody({.position = {-1000.0F, 0.0F}, .rotation = 1.5707963F});
     plate.addBox({60.0F, 6.0F}, {.density = 2.5F});
@@ -106,7 +106,7 @@ TEST_F(ForceFieldTest, WindFieldsCarryLightBodiesUpToTheWindSpeed) {
     EXPECT_LT(boulder.getVelocity().x, plate.getVelocity().x * 0.5F);
     EXPECT_EQ(wind.getBodyCount(), 2U);
 
-    PhysicsWorld2D tilted({.gravity = {}});
+    World2D tilted({.gravity = {}});
     ForceField2D sail(tilted, {.kind = ForceField2D::Kind::Wind, .size = {4000.0F, 4000.0F}, .strength = 300.0F, .lift = 1.0F});
     Body2D leaf = tilted.createBody({.rotation = 0.4F, .locks = {.rotation = true}});
     leaf.addBox({60.0F, 6.0F}, {.density = 2.5F});
@@ -121,7 +121,7 @@ TEST_F(ForceFieldTest, WindFieldsCarryLightBodiesUpToTheWindSpeed) {
 
 TEST_F(ForceFieldTest, BuoyancyFloatsBodiesAtTheirDensity) {
     // In water of density 1, a box of density 0.5 floats with half its height under the surface, and a box of density 2 sinks.
-    PhysicsWorld2D world({.subSteps = 8});
+    World2D world({.subSteps = 8});
     Body2D bottom = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 520.0F}});
     bottom.addBox({2000.0F, 40.0F});
     ForceField2D water(world, {.kind = ForceField2D::Kind::Buoyancy, .position = {0.0F, 250.0F}, .size = {2000.0F, 500.0F}, .density = 1.0F, .linearDrag = 2.0F, .angularDrag = 2.0F});

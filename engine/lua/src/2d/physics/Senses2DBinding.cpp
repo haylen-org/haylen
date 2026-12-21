@@ -50,7 +50,7 @@ std::shared_ptr<ScriptedSenses2D> Senses2DBinding::pushSenses(lua_State* L, int 
     }
 
     lua_pop(L, 1);
-    auto senses = std::make_shared<ScriptedSenses2D>(lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, world));
+    auto senses = std::make_shared<ScriptedSenses2D>(lua::Userdata::checkShared<haylen::physics2d::World2D>(L, world));
     lua::Userdata::emplace<ScriptedSenses2D>(L, senses);
 
     // The perceptions of the senses by their address, which the dispatch after a step reads, with weak values, so a perception goes with its last sense.
@@ -83,7 +83,7 @@ std::shared_ptr<haylen::ai::Perception> Senses2DBinding::pushPerception(lua_Stat
 
 int Senses2DBinding::resolve(lua_State* L) {
     if (lua_isinteger(L, 1)) {
-        haylen::physics2d::PhysicsWorld2D& world = lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, lua_upvalueindex(1));
+        haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, lua_upvalueindex(1));
         const Body2D body{&world, static_cast<std::uint64_t>(lua_tointeger(L, 1))};
         if (world.isDestroyed() || !body.isValid()) {
             lua_pushnil(L);
@@ -192,7 +192,7 @@ int Senses2DBinding::newHearing(lua_State* L) {
 
 // Reports a noise with `world:reportNoise(x, y, {range = 300, loudness = 1, source, team})`, which the hearings of the world hear in its next step.
 int Senses2DBinding::reportNoise(lua_State* L) {
-    static_cast<void>(lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, 1));
+    static_cast<void>(lua::Userdata::check<haylen::physics2d::World2D>(L, 1));
     haylen::physics2d::Senses2D::Noise noise;
     noise.position = {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
     if (!lua_isnoneornil(L, 4)) {

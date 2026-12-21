@@ -9,7 +9,7 @@
 #include <stdexcept>
 
 #include "2d/physics/Box2DConverter.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Raycast.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -20,7 +20,7 @@ const Raycaster::Filter& Raycaster::kDefaultFilter = *new const Filter();
 
 // Collects the hits of one cast from inside Box2D, either the closest one alone or all of them.
 struct Raycaster::Gather {
-    PhysicsWorld2D* world = nullptr;
+    World2D* world = nullptr;
     float scale = 1.0F;
     CollisionFilter2D filter{};
     float length = 0.0F;
@@ -84,7 +84,7 @@ template <typename Cast> std::optional<RaycastHit2D> Raycaster::firstAccepted(co
 }
 
 void Raycaster::castRayInto(math::Vec2 from, math::Vec2 to, Gather& gather) const {
-    gather.world = const_cast<PhysicsWorld2D*>(&world);
+    gather.world = const_cast<World2D*>(&world);
     gather.scale = world.getPixelsPerMeter();
     gather.length = math::Vec2::distance(from, to);
     b2World_CastRay(b2LoadWorldId(world.getHandle()), Box2DConverter::toMeters(from, gather.scale), Box2DConverter::toMeters(to - from, gather.scale), gather.getQueryFilter(), &Gather::report, &gather);
@@ -122,7 +122,7 @@ std::optional<RaycastHit2D> Raycaster::castShape(std::span<const math::Vec2> poi
 
     // clang-format off
     return firstAccepted(filter, [&](Gather& gather) {
-        gather.world = const_cast<PhysicsWorld2D*>(&world);
+        gather.world = const_cast<World2D*>(&world);
         gather.scale = scale;
         gather.length = translation.getLength();
         gather.skipOverlap = false;

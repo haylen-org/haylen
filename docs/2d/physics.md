@@ -340,7 +340,7 @@ local function step(dt)
 end
 ```
 
-The C++ API reads the same lists without a copy: `PhysicsWorld2D::getContactBegins`, `getContactEnds`, `getContactHits`, `getSensorBegins` and `getSensorEnds` return the events of the last step in lists that the world reuses from step to step. The Lua benchmark of `haylen engine bench --suite lua` steps a pile of 4000 boxes with hits heard through `onHit` and then read with `readHits`, and prints the time of a step with its events in each way. The test `STR-002` of the test project counts the hits of its toys this way.
+The C++ API reads the same lists without a copy: `World2D::getContactBegins`, `getContactEnds`, `getContactHits`, `getSensorBegins` and `getSensorEnds` return the events of the last step in lists that the world reuses from step to step. The Lua benchmark of `haylen engine bench --suite lua` steps a pile of 4000 boxes with hits heard through `onHit` and then read with `readHits`, and prints the time of a step with its events in each way. The test `STR-002` of the test project counts the hits of its toys this way.
 
 ### What a contact tells
 
@@ -915,14 +915,14 @@ What follows from it:
 
 The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 
-- A `PhysicsWorld2D` takes its `PhysicsWorld2D::Settings` and, for more than one thread, the job system of the engine, as in `physics2d::PhysicsWorld2D world({.threads = 4}, &engine.getJobs())`. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
+- A `World2D` takes its `World2D::Settings` and, for more than one thread, the job system of the engine, as in `physics2d::World2D world({.threads = 4}, &engine.getJobs())`. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
 - `Body2D`, `Shape` and `Joint2D` are handles. A handle turns invalid when what it refers to goes, or when its world goes.
 - `Rope2D`, `Ragdoll2D`, `Vehicle2D`, `TopDownVehicle2D`, `Mover`, `Grabber2D`, `ForceField2D`, `Fluid2D`, `Terrain2D`, `Explosion2D`, `Fracture2D`, `PathPredictor2D`, `Raycaster` and `RayBatch2D` are the helpers that the Lua module wraps, with the same options and errors.
-- Code that acts on a world in every step adds a function with `PhysicsWorld2D::addStepHook(PhysicsWorld2D::StepPhase::Before, hook)`, which runs before Box2D advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
-- `PhysicsWorld2D::getInterpolatedTransform` blends one body, `PhysicsWorld2D::computeStateHash` hashes a list of bodies and `PhysicsWorld2D::getStats` returns the counts and times of the last step.
+- Code that acts on a world in every step adds a function with `World2D::addStepHook(World2D::StepPhase::Before, hook)`, which runs before Box2D advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
+- `World2D::getInterpolatedTransform` blends one body, `World2D::computeStateHash` hashes a list of bodies and `World2D::getStats` returns the counts and times of the last step.
 
 Code that moves through a world by queries, as the mover does, follows the rules of one-way platforms with three members:
 
-- `PhysicsWorld2D::kOneWayThreshold` is the least lean toward the open side of a platform at which a contact holds.
-- `PhysicsWorld2D::kOneWayDepth` is how deep in meters a body may be inside a platform and still land on it.
-- `PhysicsWorld2D::isDroppingThrough(body)` tells whether `Body2D::dropThrough` lets a body pass every platform.
+- `World2D::kOneWayThreshold` is the least lean toward the open side of a platform at which a contact holds.
+- `World2D::kOneWayDepth` is how deep in meters a body may be inside a platform and still land on it.
+- `World2D::isDroppingThrough(body)` tells whether `Body2D::dropThrough` lets a body pass every platform.

@@ -4,11 +4,11 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
-TopDownVehicle2D::TopDownVehicle2D(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings) {
+TopDownVehicle2D::TopDownVehicle2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
     const bool sized = options.size.x > 0.0F && options.size.y > 0.0F && options.frontAxle > options.rearAxle;
     const bool driven = options.acceleration > 0.0F && options.reverseAcceleration > 0.0F && options.topSpeed > 0.0F && options.reverseSpeed > 0.0F && options.brakeAcceleration > 0.0F && options.grip > 0.0F;
     const bool shares = options.handbrakeGrip >= 0.0F && options.handbrakeGrip <= 1.0F && options.highSpeedLock >= 0.0F && options.highSpeedLock <= 1.0F;
@@ -24,7 +24,7 @@ TopDownVehicle2D::TopDownVehicle2D(PhysicsWorld2D& owner, const Options& setting
         throw;
     }
 
-    hook = world.addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    hook = world.addStepHook(World2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
 }
 
 TopDownVehicle2D::~TopDownVehicle2D() {

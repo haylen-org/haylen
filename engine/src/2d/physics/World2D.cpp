@@ -1,4 +1,4 @@
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 #include <box2d/box2d.h>
 
@@ -22,16 +22,16 @@
 
 namespace haylen::physics2d {
 
-const PhysicsWorld2D::Settings PhysicsWorld2D::kDefaultSettings{};
-const float PhysicsWorld2D::kRevoluteLimit = 0.99F * math::Math::kPi;
-debug::ObjectCounter& PhysicsWorld2D::bodyCounter = *new debug::ObjectCounter("PhysicsBody2D", debug::ObjectCounter::Kind::Native);
-debug::ObjectCounter& PhysicsWorld2D::contactCounter = *new debug::ObjectCounter("PhysicsContact2D", debug::ObjectCounter::Kind::Native);
+const World2D::Settings World2D::kDefaultSettings{};
+const float World2D::kRevoluteLimit = 0.99F * math::Math::kPi;
+debug::ObjectCounter& World2D::bodyCounter = *new debug::ObjectCounter("PhysicsBody2D", debug::ObjectCounter::Kind::Native);
+debug::ObjectCounter& World2D::contactCounter = *new debug::ObjectCounter("PhysicsContact2D", debug::ObjectCounter::Kind::Native);
 
 // Decides in the pre-solve callback of Box2D whether a contact with a one-way platform holds, and in its pre-continuous callback whether a fast body stops on one. They may run on several threads at once, so they only read the platforms, the dropping bodies and the standing contacts, which change between steps, and the bodies, which stay still while Box2D collides.
 // The shapes that an overlap query of Box2D finds, which it lists through the callback of the query.
-class PhysicsWorld2D::OverlapQuery final {
+class World2D::OverlapQuery final {
   public:
-    PhysicsWorld2D* world = nullptr;
+    World2D* world = nullptr;
     std::vector<Shape> shapes;
 
     static bool add(b2ShapeId shape, void* context) {
@@ -45,13 +45,13 @@ class PhysicsWorld2D::OverlapQuery final {
     }
 };
 
-class PhysicsWorld2D::OneWayFilter final {
+class World2D::OneWayFilter final {
   public:
     // The manifold normal points from the first shape to the second, and a contact that does not hold loses its points.
     static void preSolve(b2ShapeId shapeA, b2ShapeId shapeB, b2Manifold* manifold, void* context) {
         // clang-format off
         platform::BoundaryGuard::run(__func__, [&] {
-            const auto& world = *static_cast<const PhysicsWorld2D*>(context);
+            const auto& world = *static_cast<const World2D*>(context);
             const math::Vec2 normal{manifold->normal.x, manifold->normal.y};
             const Touch touch = deepest(shapeA, *manifold);
             if (!holds(world, shapeA, shapeB, normal, touch) || !holds(world, shapeB, shapeA, -normal, touch)) {
@@ -65,7 +65,7 @@ class PhysicsWorld2D::OneWayFilter final {
     static bool preContinuous(b2ShapeId shapeA, b2ShapeId shapeB, b2Pos point, b2Vec2 normal, void* context) {
         // clang-format off
         return platform::BoundaryGuard::run(__func__, true, [&]() -> bool {
-            const auto& world = *static_cast<const PhysicsWorld2D*>(context);
+            const auto& world = *static_cast<const World2D*>(context);
             const Touch touch{.point = point, .separation = 0.0F};
             return holds(world, shapeA, shapeB, {normal.x, normal.y}, touch) && holds(world, shapeB, shapeA, {-normal.x, -normal.y}, touch);
         });
@@ -73,7 +73,7 @@ class PhysicsWorld2D::OneWayFilter final {
     }
 
     // Lists the shapes that touch a one-way platform after a step, which only those the platform held do, sorted for the lookups of the next step.
-    void collectStanding(const PhysicsWorld2D& world) {
+    void collectStanding(const World2D& world) {
         standing.clear();
         bodies.clear();
         for (const auto& [shape, platform] : world.oneWayShapes) {
@@ -125,7 +125,7 @@ class PhysicsWorld2D::OneWayFilter final {
     }
 
     // Returns whether a contact whose normal points from the platform to the other shape holds. It holds when the normal leans toward the open side of the platform and the other shape stood on the platform in the last step or was outside it at the start of this one, which the separation and the speed between them tell.
-    static bool holds(const PhysicsWorld2D& world, b2ShapeId platform, b2ShapeId other, math::Vec2 normal, const Touch& touch) {
+    static bool holds(const World2D& world, b2ShapeId platform, b2ShapeId other, math::Vec2 normal, const Touch& touch) {
         const auto found = world.oneWayShapes.find(b2StoreShapeId(platform));
         if (found == world.oneWayShapes.end()) {
             return true;
@@ -154,7 +154,7 @@ class PhysicsWorld2D::OneWayFilter final {
     std::vector<b2ContactData> contacts;
 };
 
-PhysicsWorld2D::PhysicsWorld2D(const Settings& settings, core::JobSystem* jobSystem) : pixelsPerMeter(settings.pixelsPerMeter), subSteps(settings.subSteps), threads(settings.threads), interpolate(settings.interpolate), jobs(jobSystem), oneWayFilter(std::make_unique<OneWayFilter>()) {
+World2D::World2D(const Settings& settings, core::JobSystem* jobSystem) : pixelsPerMeter(settings.pixelsPerMeter), subSteps(settings.subSteps), threads(settings.threads), interpolate(settings.interpolate), jobs(jobSystem), oneWayFilter(std::make_unique<OneWayFilter>()) {
     if (settings.pixelsPerMeter <= 0.0F || settings.subSteps < 1 || settings.subSteps > kMaxSubSteps || settings.threads < 1) {
         throw std::invalid_argument("A physics world needs positive pixels per meter, from 1 to " + std::to_string(kMaxSubSteps) + " sub-steps and at least one thread.");
     }
@@ -213,11 +213,11 @@ PhysicsWorld2D::PhysicsWorld2D(const Settings& settings, core::JobSystem* jobSys
     b2World_SetPreSolveCallback(world, &OneWayFilter::preSolve, &OneWayFilter::preContinuous, this);
 }
 
-PhysicsWorld2D::~PhysicsWorld2D() {
+World2D::~World2D() {
     destroy();
 }
 
-void PhysicsWorld2D::destroy() {
+void World2D::destroy() {
     if (isDestroyed()) {
         return;
     }
@@ -243,18 +243,18 @@ void PhysicsWorld2D::destroy() {
     liveContacts.set(0);
 }
 
-std::uint32_t PhysicsWorld2D::getHandle() const {
+std::uint32_t World2D::getHandle() const {
     checkLive();
     return handle;
 }
 
-void PhysicsWorld2D::checkLive() const {
+void World2D::checkLive() const {
     if (isDestroyed()) {
         throw std::logic_error("The physics world was destroyed.");
     }
 }
 
-Body2D PhysicsWorld2D::createBody(const Body2D::Options& options) {
+Body2D World2D::createBody(const Body2D::Options& options) {
     b2BodyDef def = b2DefaultBodyDef();
     def.type = Box2DConverter::toBodyType(options.type);
     def.position = Box2DConverter::toMeters(options.position, pixelsPerMeter);
@@ -282,13 +282,13 @@ Body2D PhysicsWorld2D::createBody(const Body2D::Options& options) {
     return body;
 }
 
-void PhysicsWorld2D::countObjects() {
+void World2D::countObjects() {
     const b2Counters counters = b2World_GetCounters(b2LoadWorldId(getHandle()));
     liveBodies.set(static_cast<std::size_t>(counters.bodyCount));
     liveContacts.set(static_cast<std::size_t>(counters.contactCount));
 }
 
-Joint2D PhysicsWorld2D::createJoint(Joint2D::Type type, Body2D first, Body2D second, const Joint2D::Options& options) {
+Joint2D World2D::createJoint(Joint2D::Type type, Body2D first, Body2D second, const Joint2D::Options& options) {
     if (!first.isValid() || !second.isValid() || first.getWorld() != this || second.getWorld() != this) {
         throw std::invalid_argument("A joint needs two bodies of this world.");
     }
@@ -438,13 +438,13 @@ Joint2D PhysicsWorld2D::createJoint(Joint2D::Type type, Body2D first, Body2D sec
 }
 
 // Returns the most torque, in Box2D units, with which a mouse joint keeps its body from spinning around the grabbed point: a share of its pull at the radius of gyration of the body, the distance at which the mass of the body turns as it does.
-float PhysicsWorld2D::getMouseTurnFriction(std::uint64_t body, float force) {
+float World2D::getMouseTurnFriction(std::uint64_t body, float force) {
     const b2MassData mass = b2Body_GetMassData(b2LoadBodyId(body));
     return mass.mass > 0.0F ? kMouseTurnFriction * std::sqrt(mass.rotationalInertia / mass.mass) * force : 0.0F;
 }
 
 // Box2D rejects limits it cannot hold even while they are disabled.
-void PhysicsWorld2D::checkLimits(Joint2D::Type type, const Joint2D::Options& options) {
+void World2D::checkLimits(Joint2D::Type type, const Joint2D::Options& options) {
     const bool ordered = options.lower <= options.upper;
     if (type == Joint2D::Type::Revolute && (!ordered || options.lower < -kRevoluteLimit || options.upper > kRevoluteLimit)) {
         throw std::invalid_argument("A revolute joint needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.");
@@ -463,14 +463,14 @@ void PhysicsWorld2D::checkLimits(Joint2D::Type type, const Joint2D::Options& opt
     }
 }
 
-std::uint64_t PhysicsWorld2D::addStepHook(StepPhase phase, StepHook hook) {
+std::uint64_t World2D::addStepHook(StepPhase phase, StepHook hook) {
     checkLive();
     const std::uint64_t id = nextHook++;
     hooks.push_back(std::make_shared<Hook>(Hook{.id = id, .phase = phase, .function = std::move(hook)}));
     return id;
 }
 
-void PhysicsWorld2D::removeStepHook(std::uint64_t id) {
+void World2D::removeStepHook(std::uint64_t id) {
     const auto found = std::ranges::find_if(hooks, [id](const std::shared_ptr<Hook>& hook) { return hook->id == id; });
     if (found == hooks.end()) {
         return;
@@ -480,7 +480,7 @@ void PhysicsWorld2D::removeStepHook(std::uint64_t id) {
     hooks.erase(found);
 }
 
-void PhysicsWorld2D::tieToChain(const Joint2D& joint, std::span<const Joint2D> chain) {
+void World2D::tieToChain(const Joint2D& joint, std::span<const Joint2D> chain) {
     ChainTie& tie = chainTies.emplace_back();
     tie.joint = joint.getId();
     for (const Joint2D& link : chain) {
@@ -489,7 +489,7 @@ void PhysicsWorld2D::tieToChain(const Joint2D& joint, std::span<const Joint2D> c
 }
 
 // Destroys the joints whose chains lost a link since the last step, so the pieces of a cut rope fall apart.
-void PhysicsWorld2D::releaseBrokenChains() {
+void World2D::releaseBrokenChains() {
     // clang-format off
     std::erase_if(chainTies, [](const ChainTie& tie) {
         const b2JointId joint = b2LoadJointId(tie.joint);
@@ -508,7 +508,7 @@ void PhysicsWorld2D::releaseBrokenChains() {
 }
 
 // A hook may add, remove or run hooks, so the phase runs a snapshot of them, holding each one while it runs.
-void PhysicsWorld2D::runHooks(StepPhase phase, float deltaSeconds) {
+void World2D::runHooks(StepPhase phase, float deltaSeconds) {
     const std::size_t base = runningHooks.size();
     const RunningScope scope(runningHooks, base);
     runningHooks.insert(runningHooks.end(), hooks.begin(), hooks.end());
@@ -523,7 +523,7 @@ void PhysicsWorld2D::runHooks(StepPhase phase, float deltaSeconds) {
 }
 
 // Turns the direction of every one-way platform with its body before the step, so the pre-solve callback reads it without touching Box2D, lists the shapes that stand on the platforms and counts down the bodies that drop through platforms.
-void PhysicsWorld2D::prepareOneWayPlatforms(float deltaSeconds) {
+void World2D::prepareOneWayPlatforms(float deltaSeconds) {
     for (auto platform = oneWayShapes.begin(); platform != oneWayShapes.end();) {
         const b2ShapeId shape = b2LoadShapeId(platform->first);
         if (!b2Shape_IsValid(shape)) {
@@ -544,11 +544,11 @@ void PhysicsWorld2D::prepareOneWayPlatforms(float deltaSeconds) {
     }
 }
 
-bool PhysicsWorld2D::isDroppingThrough(const Body2D& body) const {
+bool World2D::isDroppingThrough(const Body2D& body) const {
     return droppingBodies.contains(body.getId());
 }
 
-void PhysicsWorld2D::step(float deltaSeconds) {
+void World2D::step(float deltaSeconds) {
     const b2WorldId world = b2LoadWorldId(getHandle());
     releaseBrokenChains();
     const auto hooksStart = std::chrono::steady_clock::now();
@@ -587,7 +587,7 @@ void PhysicsWorld2D::step(float deltaSeconds) {
 }
 
 // Destroys the joints whose force or torque passed their break limits in a sub-step of this step, which Box2D reports in the order of their ids, and forgets the mouse joints that are gone.
-void PhysicsWorld2D::breakJoints() {
+void World2D::breakJoints() {
     const b2JointEvents loaded = b2World_GetJointEvents(b2LoadWorldId(getHandle()));
     for (int index = 0; index < loaded.count; ++index) {
         const b2JointId joint = loaded.jointEvents[index].jointId;
@@ -609,7 +609,7 @@ void PhysicsWorld2D::breakJoints() {
 }
 
 // Keeps the transforms of the last two steps of every body that moved, indexed by the slot of the body.
-void PhysicsWorld2D::recordMotion() {
+void World2D::recordMotion() {
     ++motionStep;
     const b2BodyEvents moves = b2World_GetBodyEvents(b2LoadWorldId(getHandle()));
     for (int index = 0; index < moves.moveCount; ++index) {
@@ -629,7 +629,7 @@ void PhysicsWorld2D::recordMotion() {
     }
 }
 
-PhysicsWorld2D::Transform PhysicsWorld2D::blendMotion(const Body2D& body, float blend) const {
+World2D::Transform World2D::blendMotion(const Body2D& body, float blend) const {
     const b2Transform transform = b2Body_GetTransform(b2LoadBodyId(body.getId()));
     const Transform actual{Box2DConverter::toPixels(transform.p, pixelsPerMeter), b2Rot_GetAngle(transform.q)};
     const auto slot = static_cast<std::size_t>(b2LoadBodyId(body.getId()).index1 - 1);
@@ -646,7 +646,7 @@ PhysicsWorld2D::Transform PhysicsWorld2D::blendMotion(const Body2D& body, float 
     return {math::Vec2::lerp(motion.previous.position, motion.current.position, blend), motion.previous.rotation + turn * blend};
 }
 
-PhysicsWorld2D::Transform PhysicsWorld2D::getInterpolatedTransform(const Body2D& body, float blend) const {
+World2D::Transform World2D::getInterpolatedTransform(const Body2D& body, float blend) const {
     if (!interpolate) {
         throw std::logic_error("Only a world created with interpolation blends the transforms of its bodies.");
     }
@@ -658,7 +658,7 @@ PhysicsWorld2D::Transform PhysicsWorld2D::getInterpolatedTransform(const Body2D&
     return blendMotion(body, std::clamp(blend, 0.0F, 1.0F));
 }
 
-void PhysicsWorld2D::readContactEvents() const {
+void World2D::readContactEvents() const {
     if (events.contactsRead) {
         return;
     }
@@ -668,7 +668,7 @@ void PhysicsWorld2D::readContactEvents() const {
     events.contactEnds.clear();
     events.contactHits.clear();
 
-    auto* self = const_cast<PhysicsWorld2D*>(this);
+    auto* self = const_cast<World2D*>(this);
     const b2ContactEvents contacts = b2World_GetContactEvents(b2LoadWorldId(getHandle()));
     const float subStep = lastStep / static_cast<float>(subSteps);
     for (int index = 0; index < contacts.beginCount; ++index) {
@@ -696,7 +696,7 @@ void PhysicsWorld2D::readContactEvents() const {
     }
 }
 
-void PhysicsWorld2D::readSensorEvents() const {
+void World2D::readSensorEvents() const {
     if (events.sensorsRead) {
         return;
     }
@@ -705,7 +705,7 @@ void PhysicsWorld2D::readSensorEvents() const {
     events.sensorBegins.clear();
     events.sensorEnds.clear();
 
-    auto* self = const_cast<PhysicsWorld2D*>(this);
+    auto* self = const_cast<World2D*>(this);
     const b2SensorEvents sensors = b2World_GetSensorEvents(b2LoadWorldId(getHandle()));
     for (int index = 0; index < sensors.beginCount; ++index) {
         events.sensorBegins.push_back({.sensor = {self, b2StoreShapeId(sensors.beginEvents[index].sensorShapeId)}, .visitor = {self, b2StoreShapeId(sensors.beginEvents[index].visitorShapeId)}});
@@ -716,43 +716,43 @@ void PhysicsWorld2D::readSensorEvents() const {
     }
 }
 
-const std::vector<ContactEvent2D>& PhysicsWorld2D::getContactBegins() const {
+const std::vector<ContactEvent2D>& World2D::getContactBegins() const {
     readContactEvents();
     return events.contactBegins;
 }
 
-const std::vector<ContactEvent2D>& PhysicsWorld2D::getContactEnds() const {
+const std::vector<ContactEvent2D>& World2D::getContactEnds() const {
     readContactEvents();
     return events.contactEnds;
 }
 
-const std::vector<ContactEvent2D>& PhysicsWorld2D::getContactHits() const {
+const std::vector<ContactEvent2D>& World2D::getContactHits() const {
     readContactEvents();
     return events.contactHits;
 }
 
-const std::vector<SensorEvent2D>& PhysicsWorld2D::getSensorBegins() const {
+const std::vector<SensorEvent2D>& World2D::getSensorBegins() const {
     readSensorEvents();
     return events.sensorBegins;
 }
 
-const std::vector<SensorEvent2D>& PhysicsWorld2D::getSensorEnds() const {
+const std::vector<SensorEvent2D>& World2D::getSensorEnds() const {
     readSensorEvents();
     return events.sensorEnds;
 }
 
-void PhysicsWorld2D::takeDestroyedBodies(std::vector<std::uint64_t>& ids) {
+void World2D::takeDestroyedBodies(std::vector<std::uint64_t>& ids) {
     ids.insert(ids.end(), destroyedBodies.begin(), destroyedBodies.end());
     destroyedBodies.clear();
 }
 
-void PhysicsWorld2D::forgetBody(std::uint64_t id) {
+void World2D::forgetBody(std::uint64_t id) {
     destroyedBodies.push_back(id);
     droppingBodies.erase(id);
     fastBodies.erase(id);
 }
 
-void PhysicsWorld2D::checkTransforms(std::span<const Body2D> bodies, std::size_t valueCount) const {
+void World2D::checkTransforms(std::span<const Body2D> bodies, std::size_t valueCount) const {
     if (valueCount < bodies.size() * 3) {
         throw std::invalid_argument("Body transforms take three floats for each body.");
     }
@@ -764,7 +764,7 @@ void PhysicsWorld2D::checkTransforms(std::span<const Body2D> bodies, std::size_t
     }
 }
 
-void PhysicsWorld2D::readTransforms(std::span<const Body2D> bodies, std::span<float> values, std::optional<float> blend) const {
+void World2D::readTransforms(std::span<const Body2D> bodies, std::span<float> values, std::optional<float> blend) const {
     checkTransforms(bodies, values.size());
 
     if (blend && !interpolate) {
@@ -786,7 +786,7 @@ void PhysicsWorld2D::readTransforms(std::span<const Body2D> bodies, std::span<fl
     }
 }
 
-void PhysicsWorld2D::writeTransforms(std::span<const Body2D> bodies, std::span<const float> values) {
+void World2D::writeTransforms(std::span<const Body2D> bodies, std::span<const float> values) {
     checkTransforms(bodies, values.size());
 
     for (std::size_t index = 0; index < bodies.size(); ++index) {
@@ -795,17 +795,17 @@ void PhysicsWorld2D::writeTransforms(std::span<const Body2D> bodies, std::span<c
     }
 }
 
-void PhysicsWorld2D::setGravity(math::Vec2 value) {
+void World2D::setGravity(math::Vec2 value) {
     b2World_SetGravity(b2LoadWorldId(getHandle()), Box2DConverter::toMeters(value, pixelsPerMeter));
     wakeAll();
 }
 
-math::Vec2 PhysicsWorld2D::getGravity() const {
+math::Vec2 World2D::getGravity() const {
     return Box2DConverter::toPixels(b2World_GetGravity(b2LoadWorldId(getHandle())), pixelsPerMeter);
 }
 
 // Box2D wakes every sleeping island when sleeping turns off.
-void PhysicsWorld2D::wakeAll() {
+void World2D::wakeAll() {
     const b2WorldId world = b2LoadWorldId(getHandle());
     if (b2World_IsSleepingEnabled(world)) {
         b2World_EnableSleeping(world, false);
@@ -813,7 +813,7 @@ void PhysicsWorld2D::wakeAll() {
     }
 }
 
-void PhysicsWorld2D::setSubSteps(int value) {
+void World2D::setSubSteps(int value) {
     if (value < 1 || value > kMaxSubSteps) {
         throw std::invalid_argument("A physics world takes from 1 to " + std::to_string(kMaxSubSteps) + " sub-steps.");
     }
@@ -821,78 +821,78 @@ void PhysicsWorld2D::setSubSteps(int value) {
     subSteps = value;
 }
 
-void PhysicsWorld2D::setContinuousEnabled(bool value) {
+void World2D::setContinuousEnabled(bool value) {
     b2World_EnableContinuous(b2LoadWorldId(getHandle()), value);
 }
 
-bool PhysicsWorld2D::isContinuousEnabled() const {
+bool World2D::isContinuousEnabled() const {
     return b2World_IsContinuousEnabled(b2LoadWorldId(getHandle()));
 }
 
-void PhysicsWorld2D::setSleepEnabled(bool value) {
+void World2D::setSleepEnabled(bool value) {
     b2World_EnableSleeping(b2LoadWorldId(getHandle()), value);
 }
 
-bool PhysicsWorld2D::isSleepEnabled() const {
+bool World2D::isSleepEnabled() const {
     return b2World_IsSleepingEnabled(b2LoadWorldId(getHandle()));
 }
 
-void PhysicsWorld2D::setMaxSpeed(float value) {
+void World2D::setMaxSpeed(float value) {
     b2World_SetMaxLinearSpeed(b2LoadWorldId(getHandle()), Box2DConverter::toSpeed(value, pixelsPerMeter));
 }
 
-float PhysicsWorld2D::getMaxSpeed() const {
+float World2D::getMaxSpeed() const {
     return b2World_GetMaxLinearSpeed(b2LoadWorldId(getHandle())) * pixelsPerMeter;
 }
 
-void PhysicsWorld2D::applyContactTuning() {
+void World2D::applyContactTuning() {
     b2World_SetContactTuning(b2LoadWorldId(getHandle()), contactHertz, contactDampingRatio, contactPushSpeed / pixelsPerMeter);
 }
 
-void PhysicsWorld2D::setContactHertz(float value) {
+void World2D::setContactHertz(float value) {
     contactHertz = Box2DConverter::toPositive(value, "A physics world needs a positive contact stiffness.");
     applyContactTuning();
 }
 
-void PhysicsWorld2D::setContactDampingRatio(float value) {
+void World2D::setContactDampingRatio(float value) {
     contactDampingRatio = Box2DConverter::toPositive(value, "A physics world needs a positive contact damping ratio.");
     applyContactTuning();
 }
 
-void PhysicsWorld2D::setContactPushSpeed(float value) {
+void World2D::setContactPushSpeed(float value) {
     contactPushSpeed = Box2DConverter::toSpeed(value, pixelsPerMeter) * pixelsPerMeter;
     applyContactTuning();
 }
 
-void PhysicsWorld2D::setRestitutionThreshold(float value) {
+void World2D::setRestitutionThreshold(float value) {
     b2World_SetRestitutionThreshold(b2LoadWorldId(getHandle()), Box2DConverter::toSpeed(value, pixelsPerMeter));
 }
 
-float PhysicsWorld2D::getRestitutionThreshold() const {
+float World2D::getRestitutionThreshold() const {
     return b2World_GetRestitutionThreshold(b2LoadWorldId(getHandle())) * pixelsPerMeter;
 }
 
-void PhysicsWorld2D::setHitThreshold(float value) {
+void World2D::setHitThreshold(float value) {
     b2World_SetHitEventThreshold(b2LoadWorldId(getHandle()), Box2DConverter::toSpeed(value, pixelsPerMeter));
 }
 
-float PhysicsWorld2D::getHitThreshold() const {
+float World2D::getHitThreshold() const {
     return b2World_GetHitEventThreshold(b2LoadWorldId(getHandle())) * pixelsPerMeter;
 }
 
-std::optional<RaycastHit2D> PhysicsWorld2D::raycast(math::Vec2 from, math::Vec2 to, const CollisionFilter2D& filter) const {
+std::optional<RaycastHit2D> World2D::raycast(math::Vec2 from, math::Vec2 to, const CollisionFilter2D& filter) const {
     return Raycaster(*this).castRay(from, to, {.collision = filter});
 }
 
-std::vector<Shape> PhysicsWorld2D::overlapBounds(const math::Rect& area, const CollisionFilter2D& filter) const {
-    OverlapQuery query{.world = const_cast<PhysicsWorld2D*>(this), .shapes = {}};
+std::vector<Shape> World2D::overlapBounds(const math::Rect& area, const CollisionFilter2D& filter) const {
+    OverlapQuery query{.world = const_cast<World2D*>(this), .shapes = {}};
 
     const b2AABB box{Box2DConverter::toMeters(area.getMin(), pixelsPerMeter), Box2DConverter::toMeters(area.getMax(), pixelsPerMeter)};
     b2World_OverlapAABB(b2LoadWorldId(getHandle()), b2Pos_zero, box, Box2DConverter::toQueryFilter(filter), &OverlapQuery::add, &query);
     return std::move(query.shapes);
 }
 
-std::vector<Shape> PhysicsWorld2D::queryRect(const math::Rect& area, const CollisionFilter2D& filter) const {
+std::vector<Shape> World2D::queryRect(const math::Rect& area, const CollisionFilter2D& filter) const {
     if (!(area.width >= 0.0F) || !(area.height >= 0.0F)) {
         throw std::invalid_argument("A rectangle query needs a width and height of zero or more.");
     }
@@ -900,25 +900,25 @@ std::vector<Shape> PhysicsWorld2D::queryRect(const math::Rect& area, const Colli
     return overlapBounds(area, filter);
 }
 
-std::vector<Shape> PhysicsWorld2D::queryCircle(math::Vec2 center, float radius, const CollisionFilter2D& filter) const {
+std::vector<Shape> World2D::queryCircle(math::Vec2 center, float radius, const CollisionFilter2D& filter) const {
     const b2Vec2 middle = Box2DConverter::toMeters(center, pixelsPerMeter);
     const float reach = radius / pixelsPerMeter;
     const b2ShapeProxy proxy = b2MakeProxy(&middle, 1, reach);
 
-    OverlapQuery query{.world = const_cast<PhysicsWorld2D*>(this), .shapes = {}};
+    OverlapQuery query{.world = const_cast<World2D*>(this), .shapes = {}};
 
     b2World_OverlapShape(b2LoadWorldId(getHandle()), b2Pos_zero, &proxy, Box2DConverter::toQueryFilter(filter), &OverlapQuery::add, &query);
     return std::move(query.shapes);
 }
 
-std::vector<Shape> PhysicsWorld2D::queryPoint(math::Vec2 point, const CollisionFilter2D& filter) const {
+std::vector<Shape> World2D::queryPoint(math::Vec2 point, const CollisionFilter2D& filter) const {
     const b2Vec2 location = Box2DConverter::toMeters(point, pixelsPerMeter);
     std::vector<Shape> shapes = overlapBounds({point.x, point.y, 0.0F, 0.0F}, filter);
     std::erase_if(shapes, [location](const Shape& shape) { return !b2Shape_TestPoint(b2LoadShapeId(shape.getId()), location); });
     return shapes;
 }
 
-std::vector<Shape> PhysicsWorld2D::pick(math::Vec2 point, float radius, const CollisionFilter2D& filter) const {
+std::vector<Shape> World2D::pick(math::Vec2 point, float radius, const CollisionFilter2D& filter) const {
     const b2Vec2 location = Box2DConverter::toMeters(point, pixelsPerMeter);
     std::vector<std::pair<float, Shape>> found;
     for (const Shape& shape : queryCircle(point, std::max(radius, 0.0F), filter)) {
@@ -938,7 +938,7 @@ std::vector<Shape> PhysicsWorld2D::pick(math::Vec2 point, float radius, const Co
     return shapes;
 }
 
-std::uint64_t PhysicsWorld2D::computeStateHash(std::span<const Body2D> bodies) const {
+std::uint64_t World2D::computeStateHash(std::span<const Body2D> bodies) const {
     core::Fnv1a<std::uint64_t> hash;
     for (const Body2D& body : bodies) {
         if (body.getWorld() != this || !body.isValid()) {
@@ -957,19 +957,19 @@ std::uint64_t PhysicsWorld2D::computeStateHash(std::span<const Body2D> bodies) c
     return hash.getValue();
 }
 
-void PhysicsWorld2D::debugDraw(const debug::DebugDrawClient& target) const {
+void World2D::debugDraw(const debug::DebugDrawClient& target) const {
     PhysicsDebugDraw2D(target, pixelsPerMeter).draw(b2LoadWorldId(getHandle()));
 }
 
-std::size_t PhysicsWorld2D::getBodyCount() const {
+std::size_t World2D::getBodyCount() const {
     return static_cast<std::size_t>(b2World_GetCounters(b2LoadWorldId(getHandle())).bodyCount);
 }
 
-std::size_t PhysicsWorld2D::getAwakeBodyCount() const {
+std::size_t World2D::getAwakeBodyCount() const {
     return static_cast<std::size_t>(b2World_GetAwakeBodyCount(b2LoadWorldId(getHandle())));
 }
 
-PhysicsWorld2D::Stats PhysicsWorld2D::getStats() const {
+World2D::Stats World2D::getStats() const {
     const b2WorldId world = b2LoadWorldId(getHandle());
     const b2Counters counters = b2World_GetCounters(world);
     const b2Profile profile = b2World_GetProfile(world);

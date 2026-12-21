@@ -37,7 +37,7 @@ haylen::physics2d::Mover& MoverBinding::check(lua_State* L) {
 
 // Creates a mover with `newMover(world, {x, y, radius, height, maxSlope, stepHeight, snapDistance, pushForce, category, mask, group})`. Its user value is the world object.
 int MoverBinding::newMover(lua_State* L) {
-    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::Mover::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);

@@ -8,12 +8,12 @@
 #include <vector>
 
 #include "2d/physics/Box2DConverter.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
 
-Grabber2D::Grabber2D(PhysicsWorld2D& owner, const Options& settings) : world(owner) {
+Grabber2D::Grabber2D(World2D& owner, const Options& settings) : world(owner) {
     setPickRadius(settings.pickRadius);
     setStrength(settings.strength);
     setHertz(settings.hertz);

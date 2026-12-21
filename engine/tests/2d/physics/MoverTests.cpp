@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "haylen/2d/physics/Mover.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -28,7 +28,7 @@ class MoverTest : public ::testing::Test {
         return body;
     }
 
-    PhysicsWorld2D world;
+    World2D world;
     math::Vec2 velocity{};
 };
 

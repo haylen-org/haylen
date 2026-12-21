@@ -3,20 +3,20 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
 class BodyTransferTest : public ::testing::Test {
   protected:
-    static void simulate(PhysicsWorld2D& world, float seconds) {
+    static void simulate(World2D& world, float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
             world.step(1.0F / 60.0F);
         }
     }
 
-    PhysicsWorld2D ground{{.gravity = {0.0F, 980.0F}}};
-    PhysicsWorld2D space{{.gravity = {0.0F, 0.0F}}};
+    World2D ground{{.gravity = {0.0F, 980.0F}}};
+    World2D space{{.gravity = {0.0F, 0.0F}}};
 };
 
 TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
@@ -109,7 +109,7 @@ TEST_F(BodyTransferTest, EveryKindOfShapeGoesAcrossWithItsMaterialFilterAndBehav
 }
 
 TEST_F(BodyTransferTest, KeepsSizeSpeedAndHandSetMassInAWorldOfAnotherScale) {
-    PhysicsWorld2D fine({.gravity = {}, .pixelsPerMeter = 16.0F});
+    World2D fine({.gravity = {}, .pixelsPerMeter = 16.0F});
     Body2D block = ground.createBody({.velocity = {200.0F, 0.0F}});
     block.addBox({64.0F, 32.0F});
     block.setMassData({.mass = 5.0F, .center = {10.0F, 0.0F}, .inertia = 9000.0F});

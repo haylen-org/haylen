@@ -94,7 +94,7 @@ class Emitter final {
     void setShapePoints(std::vector<math::Vec2> points);
 
     // Gives world collision the shapes of a physics world that the filter lets through, or none, and keeps the world alive while it uses it.
-    void setCollisionWorld(std::shared_ptr<const physics2d::PhysicsWorld2D> world, const physics2d::CollisionFilter2D& filter = {});
+    void setCollisionWorld(std::shared_ptr<const physics2d::World2D> world, const physics2d::CollisionFilter2D& filter = {});
 
     // The position, scale and rotation apply to particles as they are born: the scale multiplies the spawn area, speeds, sizes, gravity and accelerations, and the rotation turns the direction, the spawn area and the particles.
     math::Vec2 position{};
@@ -235,7 +235,7 @@ class Emitter final {
     // The positions before the step, which world collision casts rays from, and then the positions where the particles of the step were born.
     std::vector<math::Vec2> previousPositions;
     physics2d::RayBatch2D rays;
-    std::shared_ptr<const physics2d::PhysicsWorld2D> collisionWorld;
+    std::shared_ptr<const physics2d::World2D> collisionWorld;
     physics2d::CollisionFilter2D collisionFilter{};
 
     bool usesTints = false;

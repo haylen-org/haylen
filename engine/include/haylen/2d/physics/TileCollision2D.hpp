@@ -18,13 +18,13 @@
 namespace haylen::physics2d {
 
 class TileLayerCollision2D;
-class PhysicsWorld2D;
+class World2D;
 
 // The static bodies of the collision of a Tiled map in a world: one for each tile layer whose `collision` property is not `false` and one for each object layer with collision objects. Tile layers take the collision shapes of their tiles, and on orthogonal maps the solid closed shapes of touching tiles merge into chain loops around each solid region. Object layers or objects whose class is `collision` become shapes, with tile objects covering their image. Objects whose `sensor` property is `true` become sensors, and objects whose `oneWay` property is `true` become platforms that only block bodies from above. Before each step of its world it catches up with the edits of the map, tracing again only around the cells an edit changed, until it is removed, which also happens when it is destroyed, so it must go before its world.
 class TileCollision2D final {
   public:
     // Throws `std::invalid_argument` when a layer gives its `category` or `mask` property a value that is no integer of at least 0.
-    TileCollision2D(PhysicsWorld2D& owner, std::shared_ptr<const tiled::Map2D> source);
+    TileCollision2D(World2D& owner, std::shared_ptr<const tiled::Map2D> source);
     ~TileCollision2D();
 
     TileCollision2D(const TileCollision2D&) = delete;
@@ -74,7 +74,7 @@ class TileCollision2D final {
     // Places the collision shapes of the tile in a cell: the solid closed shapes of orthogonal maps as outlines that merge, and the others as shapes of the body.
     void fillCell(TileLayerCollision2D& tiles, int column, int row, std::uint32_t gid) const;
 
-    PhysicsWorld2D& world;
+    World2D& world;
     std::shared_ptr<const tiled::Map2D> map;
     std::map<std::uint32_t, Entry> entries;
     std::uint64_t revision = 0;

@@ -18,7 +18,7 @@
 #include "haylen/2d/navigation/NavMesh.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/2d/physics/Raycaster.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/spatial/AabbTree.hpp"
 #include "haylen/2d/spatial/KdTree.hpp"
 #include "haylen/2d/spatial/Neighbor.hpp"
@@ -520,7 +520,7 @@ class AlgorithmBenchmark final {
     }
 
     static void measureRaycasts(core::JobSystem& jobs) {
-        physics2d::PhysicsWorld2D world({.gravity = {}});
+        physics2d::World2D world({.gravity = {}});
         math::Random random(15);
         for (int box = 0; box < 2000; ++box) {
             physics2d::Body2D body = world.createBody({.type = physics2d::Body2D::Type::Static, .position = {random.range(0.0F, 4000.0F), random.range(0.0F, 4000.0F)}});

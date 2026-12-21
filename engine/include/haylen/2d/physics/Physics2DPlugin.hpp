@@ -13,7 +13,7 @@
 #include "haylen/debug/DrawingsClient.hpp"
 
 namespace haylen::physics2d {
-class PhysicsWorld2D;
+class World2D;
 }
 
 namespace haylen::physics2d {
@@ -26,7 +26,7 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     // A world that the debug drawing shows until it is destroyed, gone or its link ends, which the owner of the world ends when it ends, so the world of a scene that unloaded or a world that `destroy` ended never draws again, even before the collector frees it. A blocked world skips the drawing.
     class TrackedWorld final : public core::Connection::Link {
       public:
-        explicit TrackedWorld(const std::shared_ptr<PhysicsWorld2D>& tracked);
+        explicit TrackedWorld(const std::shared_ptr<World2D>& tracked);
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override;
@@ -34,10 +34,10 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
         [[nodiscard]] bool isBlocked() const noexcept override;
 
         // Returns the world while it lives, is not destroyed and its link holds, or null.
-        [[nodiscard]] std::shared_ptr<PhysicsWorld2D> lock() const;
+        [[nodiscard]] std::shared_ptr<World2D> lock() const;
 
       private:
-        std::weak_ptr<PhysicsWorld2D> world;
+        std::weak_ptr<World2D> world;
         bool connected = true;
         bool blocked = false;
     };
@@ -52,7 +52,7 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Keeps a world for the debug drawing, and for the frames of an app that redraws on change while its bodies are awake, for as long as it lives and the returned link holds, which the owner of the world ends.
-    [[nodiscard]] std::shared_ptr<TrackedWorld> track(const std::shared_ptr<PhysicsWorld2D>& world);
+    [[nodiscard]] std::shared_ptr<TrackedWorld> track(const std::shared_ptr<World2D>& world);
 
   private:
     // Whether a world that its owner does not hold has awake bodies, which move at its next step.

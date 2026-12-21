@@ -14,7 +14,7 @@
 
 namespace haylen::physics2d {
 
-class PhysicsWorld2D;
+class World2D;
 
 // Destructible ground stored as a grid of samples from 0 (empty) to 255 (solid), which bitmaps and polygons fill and which shapes and explosions carve. The solid areas become chain loops on one static body per chunk, traced with marching squares, and the points between hard samples relax within half a cell, so ground of hard samples follows its slopes instead of the steps of its cells, and `update` rebuilds only the chunks that changed. The terrain owns its bodies and must go before its world.
 class Terrain2D final {
@@ -33,7 +33,7 @@ class Terrain2D final {
     };
 
     // Starts empty. Throws `std::invalid_argument` for fewer than 2 samples on a side, a cell size or chunk size that is not positive, a negative tolerance or invalid shape options.
-    Terrain2D(PhysicsWorld2D& owner, const Options& settings);
+    Terrain2D(World2D& owner, const Options& settings);
     ~Terrain2D();
 
     Terrain2D(const Terrain2D&) = delete;
@@ -113,7 +113,7 @@ class Terrain2D final {
     [[nodiscard]] std::vector<math::Vec2> smooth(const std::vector<math::Vec2>& outline, const math::Rect& area, std::span<const float> field, int width) const;
     [[nodiscard]] float getFreedom(math::Vec2 point, const math::Rect& area, std::span<const float> field, int width) const noexcept;
 
-    PhysicsWorld2D& world;
+    World2D& world;
     Options options;
     int chunkColumns = 1;
     int chunkRows = 1;

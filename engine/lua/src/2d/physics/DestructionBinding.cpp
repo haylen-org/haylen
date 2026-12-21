@@ -64,7 +64,7 @@ void DestructionBinding::pushHits(lua_State* L, int worldIndex, const std::vecto
 
 // Creates a terrain with `newTerrain(world, {columns, rows, cellSize, x, y, chunkSize, simplifyTolerance, friction, restitution, category, mask, group})`. Its user value is the world object, which its bodies belong to.
 int DestructionBinding::newTerrain(lua_State* L) {
-    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::Terrain2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
@@ -223,7 +223,7 @@ int DestructionBinding::terrainDirtyChunkCount(lua_State* L) {
 
 // Pushes bodies away with `explode(world, {x, y, radius, impulse, falloff, occlusion, category, mask})` and returns the hits.
 int DestructionBinding::explode(lua_State* L) {
-    haylen::physics2d::PhysicsWorld2D& world = lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
     pushHits(L, 1, haylen::physics2d::Explosion2D::apply(world, readExplosion(L, 2, {})));
     return 1;
 }

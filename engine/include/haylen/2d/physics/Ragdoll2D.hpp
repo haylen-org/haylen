@@ -15,7 +15,7 @@
 
 namespace haylen::physics2d {
 
-class PhysicsWorld2D;
+class World2D;
 
 // A human figure seen from the side, made of eleven capsules joined by revolute joints with the angle limits of real joints. Its parts share a negative collision group, so they never collide with each other, and collide with the rest of the world through its category and mask.
 class Ragdoll2D final {
@@ -48,7 +48,7 @@ class Ragdoll2D final {
     };
 
     // Throws `std::invalid_argument` when the height is not positive, the group is not negative, the stiffness is outside 0 to 1 or the material is invalid, and then leaves no bodies behind.
-    [[nodiscard]] static Ragdoll2D create(PhysicsWorld2D& world, const Options& options);
+    [[nodiscard]] static Ragdoll2D create(World2D& world, const Options& options);
 
     [[nodiscard]] Body2D getBody(Part part) const noexcept {
         return bodies[static_cast<std::size_t>(part)];
@@ -84,7 +84,7 @@ class Ragdoll2D final {
     static const std::array<Bone, kPartCount> kBones;
     static const std::array<Link, kPartCount - 1> kLinks;
 
-    void build(PhysicsWorld2D& world, const Options& options);
+    void build(World2D& world, const Options& options);
     // Adds the mass of the part and of every part below it, and returns how far below the joint at `at` they reach, in heights.
     float measureLimb(Part part, float at, float& mass) const;
 

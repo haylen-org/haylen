@@ -15,7 +15,7 @@
 
 namespace haylen::physics2d {
 
-class PhysicsWorld2D;
+class World2D;
 
 // Handle to a rigid body. Every length is in world units and every mass in kilograms, so forces and impulses scale with world units and torques, inertias and angular impulses with squared world units, and the world converts them all to meters for the solver.
 class Body2D final {
@@ -67,7 +67,7 @@ class Body2D final {
 
     Body2D() = default;
     // A handle remembers the generation of its world, so it turns invalid once that world is destroyed, even after a new world reuses its slot.
-    Body2D(PhysicsWorld2D* owner, std::uint64_t handle) noexcept;
+    Body2D(World2D* owner, std::uint64_t handle) noexcept;
 
     [[nodiscard]] bool isValid() const noexcept;
     [[nodiscard]] Type getType() const;
@@ -153,12 +153,12 @@ class Body2D final {
     void destroy();
 
     // Moves the body to another world, where it obeys that world from then on. It keeps its type, place, velocities, damping, gravity scale, flags, mass and shapes with their materials, filters, sensors, events, conveyor speeds and one-way sides, in world units, so worlds of different scales keep its size and speed. The body of this world is destroyed with its joints, which cannot cross worlds. Returns the body in the other world. Throws `std::invalid_argument` when the world is the one the body is in.
-    Body2D moveToWorld(PhysicsWorld2D& target);
+    Body2D moveToWorld(World2D& target);
 
     [[nodiscard]] std::uint64_t getId() const noexcept {
         return id;
     }
-    [[nodiscard]] PhysicsWorld2D* getWorld() const noexcept {
+    [[nodiscard]] World2D* getWorld() const noexcept {
         return world;
     }
     [[nodiscard]] bool operator==(const Body2D& other) const noexcept {
@@ -175,7 +175,7 @@ class Body2D final {
     [[nodiscard]] static Shape::Options readShapeOptions(const Shape& shape);
     void copyShapesTo(Body2D& target) const;
 
-    PhysicsWorld2D* world = nullptr;
+    World2D* world = nullptr;
     std::uint32_t worldHandle = 0;
     std::uint64_t id = 0;
 };

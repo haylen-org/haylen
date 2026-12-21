@@ -182,7 +182,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/PathPredictor2D.cpp
   src/2d/physics/Physics2DPlugin.cpp
   src/2d/physics/PhysicsDebugDraw2D.cpp
-  src/2d/physics/PhysicsWorld2D.cpp
   src/2d/physics/Ragdoll2D.cpp
   src/2d/physics/RayBatch2D.cpp
   src/2d/physics/RayDebugDraw2D.cpp
@@ -198,6 +197,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/TileLayerCollision2D.cpp
   src/2d/physics/TopDownVehicle2D.cpp
   src/2d/physics/Vehicle2D.cpp
+  src/2d/physics/World2D.cpp
   src/2d/procedural/Autotile.cpp
   src/2d/procedural/CellularAutomaton.cpp
   src/2d/procedural/DrunkardWalk.cpp

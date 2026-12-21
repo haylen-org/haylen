@@ -4,7 +4,7 @@
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ShapeBinding.hpp"
 #include "haylen/2d/physics/BodyOccluders2D.hpp"
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -417,7 +417,7 @@ int BodyBinding::contacts(lua_State* L) {
 // Returns the `x`, `y` and `rotation` to draw the body at in this frame: blended between the last two steps by the interpolation of the frame clock when its world interpolates, and where the body is otherwise.
 int BodyBinding::renderTransform(lua_State* L) {
     const haylen::physics2d::Body2D& body = check(L);
-    haylen::physics2d::PhysicsWorld2D::Transform transform{body.getPosition(), body.getRotation()};
+    haylen::physics2d::World2D::Transform transform{body.getPosition(), body.getRotation()};
     if (body.getWorld()->isInterpolating()) {
         transform = body.getWorld()->getInterpolatedTransform(body, static_cast<float>(lua::Runtime::getEngine(L).getClock().getInterpolation()));
     }
@@ -470,7 +470,7 @@ int BodyBinding::outlines(lua_State* L) {
 // Returns the occluders of the shapes of the body with `occluders()`, in the space of the body as it stands now.
 int BodyBinding::occluders(lua_State* L) {
     const haylen::physics2d::Body2D& body = check(L);
-    const haylen::physics2d::PhysicsWorld2D& world = *lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 1).world;
+    const haylen::physics2d::World2D& world = *lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 1).world;
     lua::lighting2d::OccluderBinding::pushList(L, haylen::physics2d::BodyOccluders2D::build(world, body));
     return 1;
 }
@@ -492,7 +492,7 @@ int BodyBinding::destroy(lua_State* L) {
 // Moves the body to the world at index 2 and returns the body there, carrying its `data` from the table of this world to the table of that one.
 int BodyBinding::moveToWorld(lua_State* L) {
     haylen::physics2d::Body2D& body = check(L);
-    haylen::physics2d::PhysicsWorld2D& target = lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, 2);
+    haylen::physics2d::World2D& target = lua::Userdata::check<haylen::physics2d::World2D>(L, 2);
     const std::uint64_t from = body.getId();
     const haylen::physics2d::Body2D moved = body.moveToWorld(target);
 

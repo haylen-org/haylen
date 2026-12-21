@@ -3,7 +3,7 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -21,12 +21,12 @@ class JointRuntimeTest : public ::testing::Test {
         return body;
     }
 
-    PhysicsWorld2D world;
+    World2D world;
     Body2D anchor = world.createBody({.type = Body2D::Type::Static});
 };
 
 TEST_F(JointRuntimeTest, RevoluteJointsReportTheirAngleAndChangeWhileRunning) {
-    PhysicsWorld2D space({.gravity = {}});
+    World2D space({.gravity = {}});
     const Body2D pin = space.createBody({.type = Body2D::Type::Static});
     Body2D lever = space.createBody({.position = {50.0F, 0.0F}});
     lever.addBox({100.0F, 10.0F});

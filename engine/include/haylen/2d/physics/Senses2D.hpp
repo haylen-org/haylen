@@ -13,7 +13,7 @@ namespace haylen::physics2d {
 
 class Hearing2D;
 class Sight2D;
-class PhysicsWorld2D;
+class World2D;
 
 // The senses of the agents of one 2D world, which look and listen after every step of the world in C++ and publish what they find into the perception of each agent, in world units. Every sight finds the bodies in reach of its eye with the broad phase and casts its rays of line of sight, and the sights of a step spread over the job system of the world. Every hearing hears the noises reported since the step before within its range and theirs. Then each perception that a sense publishes into updates once with the time of the step, so its events are ready when the step returns. Positions reach the perceptions with a z of 0. The senses act every step of their world until they are destroyed, so they must go before their world, and their sights and hearings before them.
 class Senses2D final {
@@ -28,7 +28,7 @@ class Senses2D final {
     };
 
     // Throws `std::logic_error` for a destroyed world.
-    explicit Senses2D(PhysicsWorld2D& owner);
+    explicit Senses2D(World2D& owner);
     ~Senses2D();
 
     Senses2D(const Senses2D&) = delete;
@@ -43,7 +43,7 @@ class Senses2D final {
     // Takes a noise that the hearings hear in the next step. Throws `std::invalid_argument` for a position that is not finite, a range that is not a finite number above zero, a loudness out of 0 to 1 and a source that is not a live body of the world.
     void reportNoise(const Noise& noise);
 
-    [[nodiscard]] PhysicsWorld2D& getWorld() const noexcept {
+    [[nodiscard]] World2D& getWorld() const noexcept {
         return world;
     }
     [[nodiscard]] std::size_t getSightCount() const noexcept {
@@ -83,7 +83,7 @@ class Senses2D final {
     void listen();
     void addPerception(ai::Perception& perception);
 
-    PhysicsWorld2D& world;
+    World2D& world;
     std::uint64_t hook = 0;
     std::vector<Sight2D*> sights;
     std::vector<Hearing2D*> hearings;

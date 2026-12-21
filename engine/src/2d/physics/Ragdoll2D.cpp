@@ -4,7 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
@@ -38,7 +38,7 @@ const std::array<Ragdoll2D::Link, Ragdoll2D::kPartCount - 1> Ragdoll2D::kLinks{{
     {Part::UpperLegRight, Part::LowerLegRight, 0.255F, 0.0F, 2.4F},
 }};
 
-Ragdoll2D Ragdoll2D::create(PhysicsWorld2D& world, const Options& options) {
+Ragdoll2D Ragdoll2D::create(World2D& world, const Options& options) {
     if (options.height <= 0.0F || options.filter.group >= 0 || !(options.stiffness >= 0.0F && options.stiffness <= 1.0F)) {
         throw std::invalid_argument("A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1.");
     }
@@ -55,7 +55,7 @@ Ragdoll2D Ragdoll2D::create(PhysicsWorld2D& world, const Options& options) {
     return ragdoll;
 }
 
-void Ragdoll2D::build(PhysicsWorld2D& world, const Options& options) {
+void Ragdoll2D::build(World2D& world, const Options& options) {
     const float scale = options.height;
     const Shape::Options shape{.density = options.density, .friction = options.friction, .filter = options.filter};
     for (std::size_t part = 0; part < kPartCount; ++part) {
