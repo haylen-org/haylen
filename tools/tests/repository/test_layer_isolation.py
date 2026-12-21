@@ -126,10 +126,10 @@ class LayerIsolationTest:
         including = sorted(name for name, text in EngineSources.read().items() if name.startswith("engine/include/haylen/xr/") and framework.search(text))
         assert including == [], f"These public headers of XR include a framework of a platform: {including}."
 
-    # Each subsystem adds the section of its settings to the settings store, so the storage reaches only the core, the paths of files and the store files of the content that its files live in.
+    # Each subsystem adds the section of its settings to the settings store, so the storage reaches only the core, the paths of files, the store files of the content that its files live in and the services of other contexts through the clients of the contract.
     STORAGE = re.compile(r"engine/(?:include/haylen|src)/storage/")
     STORAGE_HEADER = re.compile(r'#\s*include\s*"((?:haylen/)?[\w/]+\.hpp)"')
-    STORAGE_REACH = re.compile(r"(?:haylen/)?(?:core|io|storage|content)/")
+    STORAGE_REACH = re.compile(r"(?:haylen/)?(?:(?:core|io|storage|content)/|\w+/\w+Client\.hpp$)")
 
     @staticmethod
     def reaches_another_subsystem(name: str, text: str) -> list[str]:
@@ -147,3 +147,4 @@ class LayerIsolationTest:
         assert LayerIsolationTest.reaches_another_subsystem("engine/include/haylen/storage/Preferences.hpp", '#include "haylen/platform/Window.hpp"') == ["haylen/platform/Window.hpp"]
         assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/UserStorage.cpp", '#include "content/StoreFile.hpp"\n#include "haylen/core/Json.hpp"') == []
         assert LayerIsolationTest.reaches_another_subsystem("engine/src/plugins/AudioPlugin.cpp", '#include "haylen/audio/Mixer.hpp"') == []
+        assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/StoragePlugin.cpp", '#include "haylen/platform/BackgroundHoldsClient.hpp"') == []
