@@ -14,7 +14,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::TileCollision2D>> {
-    static constexpr const char* name = "haylen.TileCollision2D";
+    static constexpr const char* kName = "haylen.TileCollision2D";
     using Storage = std::shared_ptr<lua::physics2d::ScriptedOwner<haylen::physics2d::TileCollision2D>>;
 };
 

@@ -20,7 +20,7 @@ template <> struct Type<haylen::graphics::Video> {
 };
 
 template <> struct Type<haylen::graphics::VideoFile> {
-    static constexpr const char* name = "haylen.VideoFile";
+    static constexpr const char* kName = "haylen.VideoFile";
     using Storage = std::shared_ptr<haylen::graphics::VideoFile>;
 };
 
