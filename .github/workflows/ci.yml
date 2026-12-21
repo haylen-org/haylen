@@ -16,10 +16,10 @@ on:
         options: [all, linux, windows, macos, web]
         default: all
 
-# A newer push to the same branch or pull request supersedes the run in progress. A run started by hand has a group of its own, so no push cancels it and it cancels nothing.
+# A run in progress always finishes, and of the pushes that arrive meanwhile only the newest runs after it, so every run tests the commits that landed before it. A run started by hand has a group of its own and waits for nothing.
 concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'changes' }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
