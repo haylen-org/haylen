@@ -200,7 +200,7 @@ TEST_F(TileCollision2DTest, PlacesTileObjectCollisionLikeTheirImagesAndReadsLaye
     EXPECT_TRUE(tree.empty());
     EXPECT_EQ(bodies[0].getFilter().category, 1U);
 
-    // Collision bits are integers of at least 0, which a negative mask is not.
+    // Collision bits are whole numbers of 32 bits, which a negative mask is not.
     document["layers"][4]["properties"][1]["value"] = -1;
     const auto negative = std::make_shared<tiled::Map2D>(tiled::Map2D::parse(document, "maps/island.tmj", test::TiledMaps::reader()));
     World2D other({.gravity = {}}, backend);
@@ -208,7 +208,7 @@ TEST_F(TileCollision2DTest, PlacesTileObjectCollisionLikeTheirImagesAndReadsLaye
         const TileCollision2D refused(other, negative);
         FAIL() << "The negative mask was accepted.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_EQ(std::string(error.what()), "The collision property \"mask\" of the Tiled layer \"things\" needs an integer of at least 0.");
+        EXPECT_EQ(std::string(error.what()), "The collision property \"mask\" of the Tiled layer \"things\" needs a whole number of 32 bits, from 0 to 4294967295.");
     }
 
     // The bodies of the layers before the one that refused its collision leave the world with it.

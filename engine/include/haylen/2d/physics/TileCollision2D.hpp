@@ -23,7 +23,7 @@ class World2D;
 // The static bodies of the collision of a Tiled map in a world: one for each tile layer whose `collision` property is not `false` and one for each object layer with collision objects. Tile layers take the collision shapes of their tiles, and on orthogonal maps the solid closed shapes of touching tiles merge into chain loops around each solid region. Object layers or objects whose class is `collision` become shapes, with tile objects covering their image. Objects whose `sensor` property is `true` become sensors, and objects whose `oneWay` property is `true` become platforms that only block bodies from above. Before each step of its world it catches up with the edits of the map, tracing again only around the cells an edit changed, until it is removed, which also happens when it is destroyed, so it must go before its world.
 class TileCollision2D final {
   public:
-    // Throws `std::invalid_argument` when a layer gives its `category` or `mask` property a value that is no integer of at least 0.
+    // Throws `std::invalid_argument` when a layer gives its `category` or `mask` property a value that is no whole number of 32 bits.
     TileCollision2D(World2D& owner, std::shared_ptr<const tiled::Map2D> source);
     ~TileCollision2D();
 
@@ -56,9 +56,9 @@ class TileCollision2D final {
     static void addOutline(const tiled::Object& object, std::span<const math::Vec2> points, std::vector<CollisionShape2D::Child>& children);
     // Reads the `sensor` and `oneWay` properties of a collision object into the settings of its children.
     [[nodiscard]] static CollisionShape2D::Child readChild(const tiled::Object& object);
-    // Reads the `category` and `mask` properties of a layer, which hold collision bits as integers of at least 0.
+    // Reads the `category` and `mask` properties of a layer, which hold collision bits as whole numbers of 32 bits.
     [[nodiscard]] static CollisionFilter2D layerFilter(const tiled::Layer& layer);
-    [[nodiscard]] static std::uint64_t readCollisionBits(const tiled::Layer& layer, std::string_view name, std::uint64_t fallback);
+    [[nodiscard]] static std::uint32_t readCollisionBits(const tiled::Layer& layer, std::string_view name, std::uint32_t fallback);
     [[nodiscard]] static bool isFullCell(const tiled::Object& object, math::Vec2 imageSize) noexcept;
 
     // Calls `visit(layer, origin)` for every layer of the map in map order, with the offsets of its groups and its own in the origin.

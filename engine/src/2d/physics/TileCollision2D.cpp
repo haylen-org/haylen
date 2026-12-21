@@ -1,5 +1,6 @@
 #include "haylen/2d/physics/TileCollision2D.hpp"
 
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -71,17 +72,17 @@ CollisionFilter2D TileCollision2D::layerFilter(const tiled::Layer& layer) {
     return filter;
 }
 
-std::uint64_t TileCollision2D::readCollisionBits(const tiled::Layer& layer, std::string_view name, std::uint64_t fallback) {
+std::uint32_t TileCollision2D::readCollisionBits(const tiled::Layer& layer, std::string_view name, std::uint32_t fallback) {
     const tiled::Property* property = layer.properties.find(name);
     if (property == nullptr) {
         return fallback;
     }
 
-    if (!property->value.is_number_integer() || property->value < 0) {
-        throw std::invalid_argument("The collision property \"" + std::string(name) + "\" of the Tiled layer \"" + layer.name + "\" needs an integer of at least 0.");
+    if (!property->value.is_number_integer() || property->value < 0 || property->value > std::numeric_limits<std::uint32_t>::max()) {
+        throw std::invalid_argument("The collision property \"" + std::string(name) + "\" of the Tiled layer \"" + layer.name + "\" needs a whole number of 32 bits, from 0 to 4294967295.");
     }
 
-    return property->value.get<std::uint64_t>();
+    return property->value.get<std::uint32_t>();
 }
 
 bool TileCollision2D::isFullCell(const tiled::Object& object, math::Vec2 imageSize) noexcept {
