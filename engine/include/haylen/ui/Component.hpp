@@ -14,6 +14,7 @@
 #include <imgui.h>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -862,7 +863,6 @@ class Component {
     };
 
     static constexpr std::size_t kPaintLayerCount = 4;
-    static constexpr std::uint64_t kSignaturePrime = 1099511628211U;
 
     // What the node paints and its layers, which the frame that replays them keeps alive, so a node that goes away before the frame renders, such as one whose GUI a script unmounts while it draws, leaves its paint to that frame.
     struct PaintStore {
@@ -881,8 +881,8 @@ class Component {
     math::Vec2 drawnScale{1.0F, 1.0F};
     math::Vec2 paintedScale{1.0F, 1.0F};
     bool paintReadsScale = false;
-    std::uint64_t partSignature = 0;
-    std::uint64_t pendingPartSignature = 0;
+    std::uint64_t partSignature = core::Fnv1a<std::uint64_t>::kOffsetBasis;
+    core::Fnv1a<std::uint64_t> pendingPartSignature;
     std::optional<FocusRing> focusRing;
     std::optional<FocusRing> pendingFocusRing;
     bool paintDirty = true;

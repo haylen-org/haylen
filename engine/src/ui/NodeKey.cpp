@@ -1,32 +1,27 @@
 #include "haylen/ui/NodeKey.hpp"
 
+#include "haylen/core/Fnv1a.hpp"
+
 namespace haylen::ui {
 
 NodeKey NodeKey::forId(std::string_view id) noexcept {
-    return NodeKey(mix(kOffsetBasis, id));
+    core::Fnv1a<std::uint32_t> hash;
+    mixName(hash, id);
+    return NodeKey(hash.getValue());
 }
 
 NodeKey NodeKey::forPlace(NodeKey parent, std::string_view kind, std::size_t siblingIndex) noexcept {
-    const std::uint32_t hash = mix(mix(parent.value, kind), static_cast<std::uint32_t>(siblingIndex));
-    return NodeKey(hash);
+    core::Fnv1a<std::uint32_t> hash(parent.value);
+    mixName(hash, kind);
+    hash.mix(static_cast<std::uint32_t>(siblingIndex));
+    return NodeKey(hash.getValue());
 }
 
-// The hash of FNV-1a, which spreads ids and places well and costs a multiplication for each byte.
-std::uint32_t NodeKey::mix(std::uint32_t hash, std::string_view bytes) noexcept {
-    for (const char byte : bytes) {
-        hash = (hash ^ static_cast<unsigned char>(byte)) * kPrime;
-    }
+void NodeKey::mixName(core::Fnv1a<std::uint32_t>& hash, std::string_view name) noexcept {
+    hash.mix(name);
 
-    // A separator ends the name, so the kind "ab" at a place differs from the kind "a" at a place whose bytes start with "b".
-    return (hash ^ 0xFFU) * kPrime;
-}
-
-std::uint32_t NodeKey::mix(std::uint32_t hash, std::uint32_t number) noexcept {
-    for (unsigned shift = 0; shift < 32; shift += 8) {
-        hash = (hash ^ ((number >> shift) & 0xFFU)) * kPrime;
-    }
-
-    return hash;
+    // A separator ends the name, so a name and the number after it never hash as a longer name.
+    hash.mix(kNameEnd);
 }
 
 } // namespace haylen::ui

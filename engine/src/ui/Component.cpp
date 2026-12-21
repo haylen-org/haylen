@@ -514,14 +514,14 @@ void Component::commitInteraction(Context& context, std::size_t firstTarget) {
         highlightDirty = true;
     }
 
-    if (pendingPartSignature != partSignature) {
-        partSignature = pendingPartSignature;
+    if (pendingPartSignature.getValue() != partSignature) {
+        partSignature = pendingPartSignature.getValue();
         highlightDirty = true;
         paintDirty = paintDirty || isPaintInteractive();
     }
 
     pendingInteraction.clear();
-    pendingPartSignature = 0;
+    pendingPartSignature = {};
 }
 
 InteractionState Component::getSteadyState(InteractionState state) noexcept {
@@ -537,7 +537,7 @@ void Component::addPartState(ImGuiID item, const InteractionState& state) noexce
     using State = InteractionState::State;
     const std::uint64_t pressed = state.has(State::Pressed) ? 2U : 0U;
     const std::uint64_t value = (std::uint64_t{item} << 2U) | pressed | (state.has(State::Hovered) ? 1U : 0U);
-    pendingPartSignature = (pendingPartSignature ^ value) * kSignaturePrime;
+    pendingPartSignature.mix(value);
 }
 
 void Component::setFocusRing(const math::Rect& ring, float radius, bool clipped) noexcept {

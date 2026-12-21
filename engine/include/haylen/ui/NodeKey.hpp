@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "haylen/core/Fnv1a.hpp"
+
 namespace haylen::ui {
 
 // Names a node by what it is in its GUI rather than by the object that draws it, so a node that its GUI builds again, through a replacement of children or a hot reload, has the key of the node it replaces. A node with an id of the app is named by that id wherever it moves, and any other node by its kind and its place among its siblings under the key of its parent.
@@ -28,13 +30,11 @@ class NodeKey final {
     };
 
   private:
-    static constexpr std::uint32_t kOffsetBasis = 2166136261U;
-    static constexpr std::uint32_t kPrime = 16777619U;
+    static constexpr std::uint32_t kNameEnd = 0xFFU;
 
     explicit NodeKey(std::uint32_t hash) noexcept : value(hash) {}
 
-    [[nodiscard]] static std::uint32_t mix(std::uint32_t hash, std::string_view bytes) noexcept;
-    [[nodiscard]] static std::uint32_t mix(std::uint32_t hash, std::uint32_t number) noexcept;
+    static void mixName(core::Fnv1a<std::uint32_t>& hash, std::string_view name) noexcept;
 
     std::uint32_t value = 0;
 };
