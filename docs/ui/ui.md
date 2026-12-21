@@ -1499,6 +1499,17 @@ The test `GUI-027` of the test project is such a GUI. It has buttons, a check bo
 
 C++ code reaches the same system through `haylen::ui::UiPlugin` (`haylen/ui/UiPlugin.hpp`), which `engine.getService<ui::UiPlugin>()` returns. The [architecture guide](../core/architecture.md) explains plugins, and the [Lua guide](../core/lua.md) explains the scripting model.
 
+A plugin of any language reaches the GUIs, the themes and the navigation through the services `haylen.ui.Guis`, `haylen.ui.Themes` and `haylen.ui.Navigation` of the [plugin contract](../tools/contract.md), whose C++ clients are `haylen::ui::GuisClient`, `ThemesClient` and `NavigationClient`. A GUI mounts from a tree of nodes as a variant map, as a GUI file holds it, and its handle goes stale once it unmounts. The [reference of the contract](../reference/contract.md) lists every function.
+
+```cpp
+#include "haylen/core/Names.hpp"
+#include "haylen/ui/GuisClient.hpp"
+
+haylen::ui::GuisClient guis(engine.findObject(haylen::core::Names::intern(haylen::ui::GuisClient::kName)));
+const HaylenHandle hud = guis.mount(tree, {.placement = haylen::ui::Placement::Screen, .layer = 1, .owner = owner});
+guis.set(hud, "score", scoreProperties);
+```
+
 - GUIs: `createGui` builds a `haylen::ui::Gui` from JSON, and `mount` shows it and publishes `guiMounted` on the event bus of the engine. The method `unmount` publishes `guiUnmounted`. The plugin publishes every event of a GUI through its `events` signal as a `haylen::ui::NodeEvent`.
 - Themes: the plugin loads and switches themes, `haylen::ui::Theme` in `haylen/ui/Theme.hpp`. The plugin follows the families of `haylen::text::FontLibrary`, whose TrueType faces and fallbacks reach the backend as `Backend::FontFiles` when a name starts answering, another family covers it or its fonts reload.
 - Components: `UiPlugin::getComponents()` returns the `haylen::ui::ComponentRegistry`, where a C++ plugin registers its own component kinds once the UI started. A kind is a subclass of `haylen::ui::Component` that describes itself, runs its items through the `haylen::ui::Context` it receives and records what it paints through a `haylen::ui::Painter`, as [Properties and events in C++](#properties-and-events-in-c) and [how the GUI paints](#how-the-gui-paints) show. Lua then builds it with `ui.<kind>{...}`, like the built-in kinds.

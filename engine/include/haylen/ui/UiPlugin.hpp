@@ -57,12 +57,15 @@ namespace haylen::ui {
 class DebugLayer;
 class GuiHost;
 class GuiLayer;
+class GuisService;
 class ImageLibrary;
 class MessageView;
+class NavigationService;
 class PresentationView;
 class SoundLibrary;
 class TextEditMenuView;
 class TextHandlesView;
+class ThemesService;
 
 // Runs the app UI: the layer stack with the GUIs the app mounts in the layer of the GUIs, the layers of plugins and the debug tools on top, the input router that hands them the input of the player, the themes and the component kinds.
 class UiPlugin final : public core::Plugin {
@@ -158,6 +161,7 @@ class UiPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<ui::Gui> findMounted(const ui::Gui* gui) const;
     // Writes the mounted GUIs in the order they mounted into storage that the caller reuses.
     void collectMounted(std::vector<std::shared_ptr<ui::Gui>>& out) const;
+    [[nodiscard]] std::size_t countMounted() const noexcept;
 
     // Hands out the events of every mounted GUI once per frame, before the app updates, to the listeners of the GUIs and then to the handlers of its nodes, which listen with the lowest priority.
     core::Signal<ui::Gui&, const ui::NodeEvent&> events;
@@ -343,6 +347,11 @@ class UiPlugin final : public core::Plugin {
     std::unique_ptr<ui::TextHandlesView> textHandlesView;
     std::unique_ptr<ui::TextEditMenuView> textEditMenuView;
     std::unique_ptr<ui::MessageView> messageView;
+
+    // The providers of the services of the contract, which reach the UI through the plugin.
+    std::unique_ptr<ui::GuisService> guisService;
+    std::unique_ptr<ui::ThemesService> themesService;
+    std::unique_ptr<ui::NavigationService> navigationService;
     ui::LayerStack layers;
     ui::InputRouter router{layers};
     std::shared_ptr<ui::GuiLayer> guiLayer;

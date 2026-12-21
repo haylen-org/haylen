@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Audio.hpp"
@@ -19,6 +20,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/SceneView.hpp"
@@ -49,9 +51,12 @@
 #include "haylen/text/TextPlugin.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
+#include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/ItemStack.hpp"
+#include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/Screen.hpp"
+#include "haylen/ui/ThemesClient.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/style/BorderSide.hpp"
 #include "haylen/ui/style/BoxStyle.hpp"
@@ -62,9 +67,12 @@
 #include "haylen/ui/style/Shadow.hpp"
 #include "haylen/ui/style/TextStyle.hpp"
 #include "ui/GuiHost.hpp"
+#include "ui/GuisService.hpp"
 #include "ui/MessageView.hpp"
+#include "ui/NavigationService.hpp"
 #include "ui/PresentationView.hpp"
 #include "ui/SoundLibrary.hpp"
+#include "ui/ThemesService.hpp"
 #include "ui/components/BuiltInComponents.hpp"
 #include "ui/editing/TextEditMenuView.hpp"
 #include "ui/editing/TextHandlesView.hpp"
@@ -77,6 +85,9 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.ui");
     definition.setName("UI");
     definition.provide(*this);
+    definition.provide(ui::GuisClient::kName, guisService->getObject());
+    definition.provide(ui::ThemesClient::kName, themesService->getObject());
+    definition.provide(ui::NavigationClient::kName, navigationService->getObject());
     definition.hook<&UiPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&UiPlugin::handleInput>(core::Stages::kInput);
     definition.hook<&UiPlugin::beginFrame>(core::Stages::kPreUpdate);
@@ -86,7 +97,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&UiPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
-UiPlugin::UiPlugin() {
+UiPlugin::UiPlugin() : guisService(std::make_unique<ui::GuisService>(*this)), themesService(std::make_unique<ui::ThemesService>(*this)), navigationService(std::make_unique<ui::NavigationService>(*this)) {
     for (ui::Theme theme : {ui::Theme::dark(), ui::Theme::light(), ui::Theme::darkHighContrast(), ui::Theme::lightHighContrast(), ui::Theme::debug()}) {
         const std::string name = theme.getName();
         themes.emplace(name, std::move(theme));
@@ -104,6 +115,7 @@ ui::ComponentRegistry& UiPlugin::getComponents() const {
 }
 
 void UiPlugin::start(core::Engine& engine) {
+    guisService->start(engine.getKernel().getLifetimes());
     engine.getTypes().add<GuiMounted>();
     engine.getTypes().add<GuiUnmounted>();
     engine.getTypes().add<ui::Edges>();
@@ -203,6 +215,7 @@ void UiPlugin::start(core::Engine& engine) {
 
 void UiPlugin::stop(core::Engine& engine) {
     listeners.clear();
+    guisService->clear();
     if (context) {
         context->releaseControls(engine.getService<input::VirtualInput>());
     }
@@ -759,6 +772,10 @@ bool UiPlugin::isMounted(const ui::Gui& gui) const {
 
 std::shared_ptr<ui::Gui> UiPlugin::findMounted(const ui::Gui* gui) const {
     return host ? host->findMounted(gui) : nullptr;
+}
+
+std::size_t UiPlugin::countMounted() const noexcept {
+    return host ? host->getGuis().size() : 0;
 }
 
 void UiPlugin::collectMounted(std::vector<std::shared_ptr<ui::Gui>>& out) const {

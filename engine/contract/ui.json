@@ -1,0 +1,273 @@
+{
+  "context": "ui",
+  "documentation": "The interface of the engine, which the built-in plugin `haylen.ui` provides: the GUIs that the app mounts from trees of nodes, the themes that draw them and the navigation between the screens of the app.",
+  "enums": [
+    {
+      "name": "Placement",
+      "documentation": "Where a GUI lays out its root: inside the safe area, over the whole visible screen, or inside the area of a node of another GUI, such as the middle between the bars of an app.",
+      "values": [
+        {
+          "name": "safe",
+          "documentation": "Inside the safe area of the screen."
+        },
+        {
+          "name": "screen",
+          "documentation": "Over the whole visible screen."
+        },
+        {
+          "name": "region",
+          "documentation": "Inside the area of a node of another GUI, such as the middle between the bars of an app, where only the navigation mounts the GUI of a screen."
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Guis",
+      "kind": "singleton",
+      "documentation": "The GUIs of the app, each a tree of nodes that the UI lays out, draws and hands the input of the player.",
+      "structs": [
+        {
+          "name": "Mount",
+          "documentation": "How a GUI mounts.",
+          "fields": [
+            {
+              "name": "placement",
+              "type": "enum<Placement>",
+              "documentation": "Where the GUI lays out its root, which is `safe` or `screen`."
+            },
+            {
+              "name": "layer",
+              "type": "i32",
+              "documentation": "The layer of the GUI. GUIs draw in layer order, and GUIs on the same layer in the order they mounted."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end unmounts the GUI at the start of the next update, or 0 for a GUI that stays until it unmounts."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "mount",
+          "documentation": "Builds a GUI from a tree of nodes and mounts it. The tree is a map with the `kind` of its root, its properties and its `children`, as the GUI files of the UI hold it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "variant",
+              "documentation": "The tree of nodes."
+            },
+            {
+              "name": "options",
+              "type": "struct<Mount>",
+              "documentation": "How the GUI mounts."
+            }
+          ],
+          "returns": {
+            "type": "handle<Gui>",
+            "documentation": "The handle of the GUI, which goes stale once the GUI unmounted."
+          }
+        },
+        {
+          "name": "unmount",
+          "documentation": "Unmounts a GUI, whose handle then goes stale. A GUI whose collections bind cells refuses to unmount.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI."
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "documentation": "Sets properties of a node of a GUI by the id of the node, which the GUI applies before it next lays out.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI."
+            },
+            {
+              "name": "node",
+              "type": "string",
+              "documentation": "The id of the node."
+            },
+            {
+              "name": "properties",
+              "type": "variant",
+              "documentation": "A map of the properties by their names."
+            }
+          ]
+        },
+        {
+          "name": "getBounds",
+          "documentation": "Returns the box of a node in design units, as the last layout placed it.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI."
+            },
+            {
+              "name": "node",
+              "type": "string",
+              "documentation": "The id of the node."
+            }
+          ],
+          "returns": {
+            "type": "rect",
+            "documentation": "The box of the node."
+          }
+        },
+        {
+          "name": "getCount",
+          "documentation": "Counts the mounted GUIs, those that the app mounts in any language and those of the screens of the navigation.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "u32",
+            "documentation": "The number of mounted GUIs."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Themes",
+      "kind": "singleton",
+      "documentation": "The themes that the GUIs draw with, among which the app picks the theme on screen by name.",
+      "structs": [
+        {
+          "name": "Change",
+          "documentation": "How a change of theme reaches the screen.",
+          "fields": [
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "How long the change moves every value of the theme on screen to the new theme, or 0 to change at once. Reduced motion of the system changes at once."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "setActive",
+          "documentation": "Puts the theme of a name on screen, as the default dark and light themes or a theme that the app added.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the theme."
+            },
+            {
+              "name": "options",
+              "type": "struct<Change>",
+              "documentation": "How the change reaches the screen."
+            }
+          ]
+        },
+        {
+          "name": "getActive",
+          "documentation": "Returns the name of the theme that the app chose.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "string",
+            "documentation": "The name of the theme."
+          }
+        },
+        {
+          "name": "isMoving",
+          "documentation": "Tells whether a change between two themes still moves.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the change moves."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Navigation",
+      "kind": "singleton",
+      "documentation": "The navigation between the screens of the app: its stacks, tabs, splits, presentations and messages.",
+      "functions": [
+        {
+          "name": "canGoBack",
+          "documentation": "Tells whether a back of the system would act inside the app, such as popping a stack or dismissing a presentation, instead of leaving it.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the app goes back inside itself."
+          }
+        },
+        {
+          "name": "goBack",
+          "documentation": "Goes back through the layers from the top, as the back of the system does. A failure of the `back` hook of a screen fails the call.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the navigation went back, which is false when the back would leave the app."
+          }
+        },
+        {
+          "name": "showMessage",
+          "documentation": "Shows a toast, a snackbar or a banner above every GUI, from a map of the properties of the message, such as `text` and `style`.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "properties",
+              "type": "variant",
+              "documentation": "The properties of the message."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -487,6 +487,7 @@ set(HAYLEN_TEST_SOURCES
   ui/tools/PropertyEditorsTests.cpp
   ui/tools/UndoStackTests.cpp
   ui/UiRedrawTests.cpp
+  ui/UiServicesTests.cpp
   ui/WheelTests.cpp
   viewport/ViewportTests.cpp
 )

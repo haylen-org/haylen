@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 74 of the contract.
+The engine follows version 79 of the contract.
 
 ## The context content
 
@@ -3203,6 +3203,70 @@ A registry service. The easing curves that plugins add by name, which tweens and
 | --- | --- | --- | --- | --- |
 | `add(name: string, easing: object<Easing>, owner: owner)` | `handle<Easing>` | `frame` | `invalid`, `stale` | Adds an easing curve under an owner, whose end removes it. The name must differ from the standard curves and from every other curve. |
 | `remove(easing: handle<Easing>)` | Nothing | `frame` | `stale` | Removes an easing curve. The tweens that ease with it keep easing with it until they end. |
+
+## The context ui
+
+The interface of the engine, which the built-in plugin `haylen.ui` provides: the GUIs that the app mounts from trees of nodes, the themes that draw them and the navigation between the screens of the app.
+
+#### The enum `Placement` of ui
+
+Where a GUI lays out its root: inside the safe area, over the whole visible screen, or inside the area of a node of another GUI, such as the middle between the bars of an app.
+
+| Value | Description |
+| --- | --- |
+| `safe` | Inside the safe area of the screen. |
+| `screen` | Over the whole visible screen. |
+| `region` | Inside the area of a node of another GUI, such as the middle between the bars of an app, where only the navigation mounts the GUI of a screen. |
+
+### `haylen.ui.Guis`
+
+A singleton service. The GUIs of the app, each a tree of nodes that the UI lays out, draws and hands the input of the player. The C++ layer calls it through `ui::GuisClient` and implements it through `ui::GuisProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `mount(tree: variant, options: struct<Mount>)` | `handle<Gui>` | `frame` | `invalid`, `stale`, `unsupported` | Builds a GUI from a tree of nodes and mounts it. The tree is a map with the `kind` of its root, its properties and its `children`, as the GUI files of the UI hold it. |
+| `unmount(gui: handle<Gui>)` | Nothing | `frame` | `stale`, `failed` | Unmounts a GUI, whose handle then goes stale. A GUI whose collections bind cells refuses to unmount. |
+| `set(gui: handle<Gui>, node: string, properties: variant)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Sets properties of a node of a GUI by the id of the node, which the GUI applies before it next lays out. |
+| `getBounds(gui: handle<Gui>, node: string)` | `rect` | `frame` | `notFound`, `stale` | Returns the box of a node in design units, as the last layout placed it. |
+| `getCount()` | `u32` | `frame` | None | Counts the mounted GUIs, those that the app mounts in any language and those of the screens of the navigation. |
+
+#### The struct `Guis.Mount` of ui
+
+How a GUI mounts.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `placement` | `enum<Placement>` | Where the GUI lays out its root, which is `safe` or `screen`. |
+| `layer` | `i32` | The layer of the GUI. GUIs draw in layer order, and GUIs on the same layer in the order they mounted. |
+| `owner` | `owner` | The owner whose end unmounts the GUI at the start of the next update, or 0 for a GUI that stays until it unmounts. |
+
+### `haylen.ui.Themes`
+
+A singleton service. The themes that the GUIs draw with, among which the app picks the theme on screen by name. The C++ layer calls it through `ui::ThemesClient` and implements it through `ui::ThemesProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setActive(name: string, options: struct<Change>)` | Nothing | `frame` | `invalid`, `notFound`, `unsupported` | Puts the theme of a name on screen, as the default dark and light themes or a theme that the app added. |
+| `getActive()` | `string` | `frame` | None | Returns the name of the theme that the app chose. |
+| `isMoving()` | `bool` | `frame` | None | Tells whether a change between two themes still moves. |
+
+#### The struct `Themes.Change` of ui
+
+How a change of theme reaches the screen.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `seconds` | `f32` | How long the change moves every value of the theme on screen to the new theme, or 0 to change at once. Reduced motion of the system changes at once. |
+
+### `haylen.ui.Navigation`
+
+A singleton service. The navigation between the screens of the app: its stacks, tabs, splits, presentations and messages. The C++ layer calls it through `ui::NavigationClient` and implements it through `ui::NavigationProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `canGoBack()` | `bool` | `frame` | `failed` | Tells whether a back of the system would act inside the app, such as popping a stack or dismissing a presentation, instead of leaving it. |
+| `goBack()` | `bool` | `frame` | `failed` | Goes back through the layers from the top, as the back of the system does. A failure of the `back` hook of a screen fails the call. |
+| `showMessage(properties: variant)` | Nothing | `frame` | `invalid` | Shows a toast, a snackbar or a banner above every GUI, from a map of the properties of the message, such as `text` and `style`. |
 
 ## The context viewport
 

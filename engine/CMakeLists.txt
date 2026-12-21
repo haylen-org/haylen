@@ -1085,6 +1085,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Gui.cpp
   src/ui/GuiHandover.cpp
   src/ui/GuiHost.cpp
+  src/ui/GuisService.cpp
   src/ui/ImageLibrary.cpp
   src/ui/input/GestureArena.cpp
   src/ui/input/InputRouter.cpp
@@ -1113,6 +1114,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Navigation.cpp
   src/ui/NavigationInput.cpp
   src/ui/NavigationLink.cpp
+  src/ui/NavigationService.cpp
   src/ui/NavigationSplit.cpp
   src/ui/NavigationStack.cpp
   src/ui/NavigationTabs.cpp
@@ -1155,6 +1157,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/style/TextStyle.cpp
   src/ui/Surfaces.cpp
   src/ui/Theme.cpp
+  src/ui/ThemesService.cpp
   src/ui/tools/BuiltInEditors.cpp
   src/ui/tools/EditorValue.cpp
   src/ui/tools/FuzzyMatch.cpp
