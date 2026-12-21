@@ -43,6 +43,7 @@ class Task final : public Work, public std::enable_shared_from_this<Task> {
     static constexpr lua_KContext kAwaited = 1;
 
     static int body(lua_State* L);
+    static int handleMessage(lua_State* L);
     static int continueBody(lua_State* L, int status, lua_KContext context);
     static int collectHolder(lua_State* L);
 

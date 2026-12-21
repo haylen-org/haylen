@@ -71,10 +71,20 @@ void Task::run(lua_State* L, int function, int arguments) {
 
 int Task::body(lua_State* L) {
     const int arguments = lua_gettop(L) - 1;
-    lua_pushcfunction(L, &Runtime::handleMessage);
+    lua_pushcfunction(L, &handleMessage);
     lua_insert(L, 1);
     const int status = lua_pcallk(L, arguments, LUA_MULTRET, 1, kCalled, &continueBody);
     return continueBody(L, status, kCalled);
+}
+
+// A cancellation that the code of the task raises stays the table it is, so the task stops as cancelled, while every other error is captured with its stack.
+int Task::handleMessage(lua_State* L) {
+    if (Cancellation::isFailure(L, 1)) {
+        lua_settop(L, 1);
+        return 1;
+    }
+
+    return Runtime::handleMessage(L);
 }
 
 // Runs when the function returned or failed, possibly after waiting, and again once a promise it returned settled.
