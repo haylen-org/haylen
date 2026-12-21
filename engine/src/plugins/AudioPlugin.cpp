@@ -246,7 +246,7 @@ void AudioPlugin::enterBackground(const core::Engine& engine) {
     background = true;
     backgroundPlaying = engine.isBackgroundAudio();
     if (!backgroundPlaying) {
-        mixer->suspend();
+        mixer->suspendOutput();
     }
 }
 
@@ -256,7 +256,7 @@ void AudioPlugin::leaveBackground() {
     }
 
     backgroundPlaying = false;
-    mixer->resume();
+    mixer->resumeOutput();
 }
 
 // A voice that starts again in the background, such as from the controls of the lock screen, brings the output back, and an app that stops playing in the background stops it at once.
@@ -272,11 +272,11 @@ void AudioPlugin::followBackground(const core::Engine& engine) {
 
     backgroundPlaying = playing;
     if (playing) {
-        mixer->resume();
+        mixer->resumeOutput();
         return;
     }
 
-    mixer->suspend();
+    mixer->suspendOutput();
 }
 
 // Covered content never plays under native UI, whatever the lifecycle options say, and the option `muteOnFocusLoss` also silences an app that is not active.

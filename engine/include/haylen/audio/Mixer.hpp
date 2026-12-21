@@ -270,8 +270,8 @@ class Mixer final {
     [[nodiscard]] const std::shared_ptr<Spatializer>& getSpatializer() const noexcept;
 
     // Stops the output while the app is in the background, unless the app plays in the background, and then whenever no voice plays there.
-    void suspend();
-    void resume();
+    void suspendOutput();
+    void resumeOutput();
 
     // Queues an event from any thread for the next update, which emits it through `deviceEventReceived`. The device of the mixer reports its own events, and platform code reports what the device cannot see.
     void reportDeviceEvent(DeviceEvent event);

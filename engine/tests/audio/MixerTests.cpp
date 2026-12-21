@@ -460,8 +460,8 @@ TEST_F(MixerTest, ManagesBusesAndRejectsInvalidUse) {
     EXPECT_THROW(Mixer({.device = false, .sampleRate = 0}, jobs), std::invalid_argument);
     EXPECT_THROW(Mixer({.device = false, .maxVoices = 0}, jobs), std::invalid_argument);
 
-    mixer.suspend();
-    mixer.resume();
+    mixer.suspendOutput();
+    mixer.resumeOutput();
 }
 
 } // namespace haylen::audio

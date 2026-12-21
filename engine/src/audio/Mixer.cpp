@@ -603,11 +603,11 @@ const std::shared_ptr<Spatializer>& Mixer::getSpatializer() const noexcept {
     return state->spatializer;
 }
 
-void Mixer::suspend() {
+void Mixer::suspendOutput() {
     state->output.suspend();
 }
 
-void Mixer::resume() {
+void Mixer::resumeOutput() {
     state->output.resume();
 }
 

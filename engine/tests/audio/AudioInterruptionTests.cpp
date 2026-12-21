@@ -42,11 +42,11 @@ TEST_F(AudioInterruptionTest, InterruptionsStopTheOutputUntilTheyEnd) {
     EXPECT_EQ(buses[3].paused, 2U);
 
     // The output stays stopped while the app is in the background, even after the interruption ends.
-    mixer.suspend();
+    mixer.suspendOutput();
     mixer.endInterruption();
     EXPECT_FALSE(mixer.isInterrupted());
     EXPECT_EQ(peak(256), 0.0F);
-    mixer.resume();
+    mixer.resumeOutput();
     EXPECT_NEAR(settledPeak(256), 0.25F, 0.01F);
     EXPECT_TRUE(mixer.isPaused(paused));
     mixer.endInterruption();

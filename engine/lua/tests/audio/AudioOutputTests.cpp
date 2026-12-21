@@ -211,9 +211,9 @@ TEST_F(AudioOutputTest, KeepsTimeWithoutSoundWhileTheSystemRefusesTheOutput) {
 
     // No time passes while the app is in the background or an interruption holds the audio, and an interruption that ends while the system still refuses the audio ends all the same.
     const float cursor = refused.getCursor(night);
-    refused.suspend();
+    refused.suspendOutput();
     play(refused, 0.5F);
-    refused.resume();
+    refused.resumeOutput();
     refused.beginInterruption();
     play(refused, 0.5F);
     EXPECT_FLOAT_EQ(refused.getCursor(night), cursor);
@@ -259,9 +259,9 @@ TEST_F(AudioOutputTest, ReportsTheStateAndTheLatencyOfTheOutput) {
     EXPECT_NEAR(output.getOutputLatency(), 512.0F / static_cast<float>(kRate), 1e-6F);
     locked = false;
     EXPECT_EQ(output.getOutputState(), haylen::audio::Mixer::OutputState::Running);
-    output.suspend();
+    output.suspendOutput();
     EXPECT_EQ(output.getOutputState(), haylen::audio::Mixer::OutputState::Suspended);
-    output.resume();
+    output.resumeOutput();
     EXPECT_EQ(haylen::audio::Mixer::outputStateName(output.getOutputState()), "running");
     EXPECT_EQ(mixer.getOutputState(), haylen::audio::Mixer::OutputState::Unavailable);
     EXPECT_EQ(mixer.getOutputLatency(), 0.0F);
