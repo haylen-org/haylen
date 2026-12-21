@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <iterator>
 #include <utility>
 
 #include "2d/graphics/FrameStorage.hpp"
@@ -82,7 +84,7 @@ void TextPainter::addColorGlyph(const text::Layout::Glyph& glyph, SpriteInstance
 }
 
 // Plain text turns as one piece around the position, so every glyph turns around its baseline at a turned place. It draws in layers: shadows, the same glyphs moved by the offset on the screen in the shadow color with the blur as softness, where the shadow of a bitmap or color glyph is its silhouette, then the outlines of every glyph, and the fills over them, so no outline covers a neighbouring letter.
-void TextPainter::paintText(const text::Layout& layout, math::Vec2 position, const text::Style& style, const Target& canvas, const std::optional<PixelGrid>& grid) {
+void TextPainter::paintText(const text::Layout& layout, math::Vec2 position, const text::Style& style, std::span<const text::ColorRun> colors, const Target& canvas, const std::optional<PixelGrid>& grid) {
     clear();
     target = canvas;
     blockPosition = position;
@@ -93,19 +95,35 @@ void TextPainter::paintText(const text::Layout& layout, math::Vec2 position, con
     pixels = style.rotation == 0.0F ? grid : std::nullopt;
 
     if (style.shadowColor.a > 0.0F) {
-        paintPlainGlyphs(layout, style, Layer::Shadow);
+        paintPlainGlyphs(layout, style, colors, Layer::Shadow);
     }
 
     if (style.outlineWidth > 0.0F) {
-        paintPlainGlyphs(layout, style, Layer::Outline);
+        paintPlainGlyphs(layout, style, colors, Layer::Outline);
     }
 
-    paintPlainGlyphs(layout, style, Layer::Fill);
+    paintPlainGlyphs(layout, style, colors, Layer::Fill);
     paintBoxes(layout, false, style.color);
 }
 
+// The runs follow each other in the order of the text, so the run of a character is the last one that starts at or before it.
+math::Color TextPainter::getFillColor(const text::Layout& layout, const text::Layout::Glyph& glyph, const text::Style& style, std::span<const text::ColorRun> colors) noexcept {
+    if (colors.empty() || glyph.character >= layout.characters.size()) {
+        return style.color;
+    }
+
+    const std::size_t position = layout.characters[glyph.character].begin;
+    const auto after = std::ranges::upper_bound(colors, position, std::less{}, &text::ColorRun::begin);
+    if (after == colors.begin()) {
+        return style.color;
+    }
+
+    const text::ColorRun& run = *std::prev(after);
+    return position < run.end ? run.color : style.color;
+}
+
 // A synthetic bold bitmap glyph draws a second copy a native pixel to the right. Only distance field glyphs have outlines, and color glyphs fill with their own colors in the alpha of the text.
-void TextPainter::paintPlainGlyphs(const text::Layout& layout, const text::Style& style, Layer layer) {
+void TextPainter::paintPlainGlyphs(const text::Layout& layout, const text::Style& style, std::span<const text::ColorRun> colors, Layer layer) {
     std::size_t line = 0;
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
         // Every line lands on a pixel column of its own, since a centered or right-aligned line may start half a pixel from the others.
@@ -129,14 +147,14 @@ void TextPainter::paintPlainGlyphs(const text::Layout& layout, const text::Style
         const math::Vec2 moved = layer == Layer::Shadow ? style.shadowOffset : math::Vec2{};
         if (colored) {
             const bool shadow = layer == Layer::Shadow;
-            const math::Color color = shadow ? style.shadowColor : math::Color::white().withAlpha(style.color.a);
+            const math::Color color = shadow ? style.shadowColor : math::Color::white().withAlpha(getFillColor(layout, glyph, style, colors).a);
             SpriteInstance instance = placeGlyph(glyph, {}, color, shadow ? color.withAlpha(1.0F) : math::Color::transparent());
             instance.position += moved;
             addColorGlyph(glyph, instance);
             continue;
         }
 
-        math::Color color = style.color;
+        math::Color color = getFillColor(layout, glyph, style, colors);
         math::Color flash = math::Color::transparent();
         GpuInstance::TextParameters parameters = getParameters(look, glyph);
         if (layer == Layer::Shadow) {

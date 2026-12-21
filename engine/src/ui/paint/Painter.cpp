@@ -100,7 +100,7 @@ void Painter::drawOutline(const math::Rect2D& bounds, float radius, float width,
     }
 }
 
-void Painter::drawText(std::shared_ptr<const text::Layout> layout, std::shared_ptr<text::FontFamily> family, std::string_view content, math::Vec2 position, const text::Style& style) {
+void Painter::drawText(std::shared_ptr<const text::Layout> layout, std::shared_ptr<text::FontFamily> family, std::string_view content, math::Vec2 position, const text::Style& style, std::span<const text::ColorRun> colors) {
     DrawList::Text& recorded = list.add<DrawList::Text>();
     recorded.layout = std::move(layout);
     recorded.family = std::move(family);
@@ -109,6 +109,10 @@ void Painter::drawText(std::shared_ptr<const text::Layout> layout, std::shared_p
     recorded.style = style;
     recorded.style.color = applyOpacity(style.color);
     recorded.style.outlineColor = applyOpacity(style.outlineColor);
+    recorded.colors.assign(colors.begin(), colors.end());
+    for (text::ColorRun& run : recorded.colors) {
+        run.color = applyOpacity(run.color);
+    }
 }
 
 void Painter::drawRichText(std::shared_ptr<text::RichText> richText, math::Vec2 position, math::Color tint) {

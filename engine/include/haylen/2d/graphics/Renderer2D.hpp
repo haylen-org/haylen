@@ -41,6 +41,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Style.hpp"
 
 namespace haylen::core {
@@ -217,8 +218,8 @@ class Renderer2D final : public graphics::FrameSource {
     void drawText(text::Font& font, std::string_view content, math::Vec2 position, const text::Style& style = {}, const DrawOrder& order = {});
     void drawText(text::FontFamily& family, std::string_view content, math::Vec2 position, const text::Style& style = {}, const DrawOrder& order = {});
 
-    // Draws text that a font or a family laid out with the style, turned and stretched by the style around the position, where its anchor lands, so text laid out once draws every frame without shaping it again. The fonts of the layout must live through the call.
-    void drawText(const text::Layout& layout, math::Vec2 position, const text::Style& style = {}, const DrawOrder& order = {});
+    // Draws text that a font or a family laid out with the style, turned and stretched by the style around the position, where its anchor lands, so text laid out once draws every frame without shaping it again. The runs of colors, in the order of the text and apart from each other, fill the characters they cover in their colors instead of the color of the style, as the syntax colors of code do. The fonts of the layout must live through the call. Throws `std::invalid_argument` for runs that end before they begin, overlap or go out of order.
+    void drawText(const text::Layout& layout, math::Vec2 position, const text::Style& style = {}, std::span<const text::ColorRun> colors = {}, const DrawOrder& order = {});
 
     // Draws rich text with the top-left of its block at the position, scaled from that corner and with its colors multiplied by the tint. A y-sorted canvas sorts it by the bottom of the block.
     void drawRichText(text::RichText& richText, math::Vec2 position, const DrawOrder& order = {}, math::Vec2 scale = {1.0F, 1.0F}, math::Color tint = math::Color::white());

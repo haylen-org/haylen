@@ -17,6 +17,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
@@ -68,6 +69,7 @@ class DrawList final {
         std::string content;
         math::Vec2 position;
         text::Style style;
+        std::vector<text::ColorRun> colors;
     };
 
     struct RichText {

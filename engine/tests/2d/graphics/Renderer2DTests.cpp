@@ -38,9 +38,11 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Spline2D.hpp"
+#include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Gradient.hpp"
+#include "haylen/text/Layout.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -139,6 +141,23 @@ TEST(Renderer2DTest, DrawsPrimitivesMeshesTextAndNineSlices) {
 }
 
 // The canvas of the screen that the parts of the engine without a dimension draw on opens screen canvases of the 2D renderer at their order and draws into them.
+// Runs of colors that overlap or go back in the text have no one color for a character, so the draw refuses them before it records anything.
+TEST(Renderer2DTest, RefusesColorsOfATextThatOverlapOrGoBack) {
+    test::EngineFixture fixture;
+    text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
+    const text::Style style{.size = 16.0F};
+    const std::shared_ptr<const text::Layout> layout = font.layout("local x", style);
+    const std::array<text::ColorRun, 2> overlapping{{{.begin = 0, .end = 4}, {.begin = 3, .end = 6}}};
+    const std::array<text::ColorRun, 1> backward{{{.begin = 5, .end = 2}}};
+    const std::array<text::ColorRun, 2> ordered{{{.begin = 0, .end = 5}, {.begin = 6, .end = 7}}};
+
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+    renderer.beginScreen();
+    EXPECT_THROW(renderer.drawText(*layout, {}, style, overlapping), std::invalid_argument);
+    EXPECT_THROW(renderer.drawText(*layout, {}, style, backward), std::invalid_argument);
+    EXPECT_NO_THROW(renderer.drawText(*layout, {}, style, ordered));
+}
+
 TEST(Renderer2DTest, DrawsTheScreenCanvasOfTheEngine) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));

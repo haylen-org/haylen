@@ -12,6 +12,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 
@@ -53,6 +54,7 @@ class DrawListPlayer final {
         std::string content;
         math::Vec2 origin;
         text::Style style;
+        std::vector<text::ColorRun> colors;
 
         // The direction of the axes of the text on the screen, -1 along an axis that its segment mirrors, so its lines run from the origin toward the left or upward there.
         math::Vec2 axes{1.0F, 1.0F};

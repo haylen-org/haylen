@@ -126,7 +126,7 @@ void DrawListPlayer::playCommand(Replay& replay, const DrawList::Command& comman
         } else if constexpr (std::is_same_v<Kind, DrawList::Polyline>) {
             renderer.drawStroke(drawn.points, {.width = drawn.width, .color = drawn.color, .join = drawn.join, .cap = drawn.cap, .closed = drawn.closed});
         } else if constexpr (std::is_same_v<Kind, DrawList::Text>) {
-            renderer.drawText(*drawn.layout, drawn.position, drawn.style);
+            renderer.drawText(*drawn.layout, drawn.position, drawn.style, drawn.colors);
         } else if constexpr (std::is_same_v<Kind, DrawList::RichText>) {
             renderer.drawRichText(*drawn.richText, drawn.position, {}, drawn.scale, drawn.tint);
         } else if constexpr (std::is_same_v<Kind, DrawList::NineSlice>) {
@@ -255,7 +255,10 @@ void DrawListPlayer::collect(const Segment& segment, const DrawList& list, Range
             text::Style style = text->style;
             style.size *= getMagnitude(segment.transform);
             style.color = style.color * segment.tint;
-            drawn.texts.push_back({.family = text->family, .content = text->content, .origin = segment.transform.apply(text->position), .style = style, .axes = {std::copysign(1.0F, segment.transform.a), std::copysign(1.0F, segment.transform.d)}});
+            DrawnText& placed = drawn.texts.emplace_back(DrawnText{.family = text->family, .content = text->content, .origin = segment.transform.apply(text->position), .style = style, .colors = text->colors, .axes = {std::copysign(1.0F, segment.transform.a), std::copysign(1.0F, segment.transform.d)}});
+            for (text::ColorRun& run : placed.colors) {
+                run.color = run.color * segment.tint;
+            }
         } else if (const auto* image = std::get_if<DrawList::Image>(&command)) {
             drawn.images.push_back({.texture = image->texture, .area = transformRect(segment.transform, image->area), .source = image->source, .tint = image->tint * segment.tint});
         } else if (const auto* slice = std::get_if<DrawList::NineSlice>(&command)) {

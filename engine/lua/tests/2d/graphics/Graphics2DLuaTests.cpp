@@ -121,6 +121,19 @@ TEST_F(Graphics2DLuaTest, FillsTextWithAGradient) {
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawText(nil, 'Hi', 0, 0, {gradient = '#FF000000'})").find("A text gradient is a table with \"stops\" or \"colors\""), std::string::npos);
 }
 
+// Colors by range draw every glyph once in its own color, from text and from a layout alike, and a range that is no table or overlaps another says so.
+TEST_F(Graphics2DLuaTest, ColorsTheRangesOfAText) {
+    EXPECT_EQ(render("graphics2d.beginScreen() graphics2d.drawText(nil, 'local x', 100, 100, {size = 24})"), "nil");
+    const int plain = std::stoi(lua("return graphics2d.stats().sprites"));
+    EXPECT_EQ(render("graphics2d.beginScreen() graphics2d.drawText(nil, 'local x', 100, 100, {size = 24, colors = {{from = 0, to = 5, color = '#FFC8861E'}, {from = 6, to = 7, color = '#FF4C9AF2'}}})"), "nil");
+    EXPECT_EQ(std::stoi(lua("return graphics2d.stats().sprites")), plain);
+    EXPECT_EQ(render("local laid = require('haylen.text').layout(nil, 'local x', {size = 24}) graphics2d.beginScreen() graphics2d.drawText(laid, 0, 0, {colors = {{from = 0, to = 5, color = '#FFC8861E'}}, layer = 1})"), "nil");
+
+    EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawText(nil, 'Hi', 0, 0, {colors = '#FF000000'})").find("The option \"colors\" of \"drawText\" is a list of ranges"), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawText(nil, 'Hi', 0, 0, {colors = {{from = 0, to = 2, colour = '#FF000000'}}})").find("Unknown option \"colour\"."), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawText(nil, 'Hi', 0, 0, {colors = {{from = 0, to = 2}, {from = 1, to = 2}}})").find("The colors of a text are ranges"), std::string::npos);
+}
+
 TEST_F(Graphics2DLuaTest, CreatesAndEditsSprites) {
     lua("sprite = graphics2d.newSprite(hero, {x = 10, y = 20, layer = 2, flipHorizontal = true, color = '#80FF0000', blend = 'additive'})");
     EXPECT_EQ(lua("return sprite.x .. ',' .. sprite.y .. ' ' .. sprite.layer .. ' ' .. tostring(sprite.flipHorizontal) .. ' ' .. tostring(sprite.flipVertical)"), "10.0,20.0 2 true false");

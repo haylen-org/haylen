@@ -17,6 +17,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
@@ -84,8 +85,8 @@ class Painter final {
     // Draws a border of the width inside a rectangle whose corners round by the radius.
     void drawOutline(const math::Rect2D& bounds, float radius, float width, math::Color color);
 
-    // Draws a text that a family laid out in the style, with the top left of its block at the position.
-    void drawText(std::shared_ptr<const text::Layout> layout, std::shared_ptr<text::FontFamily> family, std::string_view content, math::Vec2 position, const text::Style& style);
+    // Draws a text that a family laid out in the style, with the top left of its block at the position, and the characters that the runs of colors cover in their colors, as the syntax colors of code.
+    void drawText(std::shared_ptr<const text::Layout> layout, std::shared_ptr<text::FontFamily> family, std::string_view content, math::Vec2 position, const text::Style& style, std::span<const text::ColorRun> colors = {});
     void drawRichText(std::shared_ptr<text::RichText> richText, math::Vec2 position, math::Color tint = math::Color::white());
 
     // Draws a part of a texture, the source in its pixels or the whole texture when empty, over the area, with corners that round by the radius.

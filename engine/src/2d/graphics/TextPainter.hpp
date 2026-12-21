@@ -13,6 +13,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
 
@@ -44,8 +45,8 @@ class TextPainter final {
 
     TextPainter(graphics::Texture whiteTexture, VectorAtlas& vectorAtlas);
 
-    // Paints a layout of plain text in the color, outline and shadow of the style, stretched and turned by the style as one piece around the position, where its anchor lands. With a grid, text that does not turn puts the left edge and the baseline of every line on whole pixels.
-    void paintText(const text::Layout& layout, math::Vec2 position, const text::Style& style, const Target& canvas, const std::optional<PixelGrid>& grid = std::nullopt);
+    // Paints a layout of plain text in the color, outline and shadow of the style, stretched and turned by the style as one piece around the position, where its anchor lands, with the characters that the runs of colors cover in their colors. With a grid, text that does not turn puts the left edge and the baseline of every line on whole pixels.
+    void paintText(const text::Layout& layout, math::Vec2 position, const text::Style& style, std::span<const text::ColorRun> colors, const Target& canvas, const std::optional<PixelGrid>& grid = std::nullopt);
 
     // Paints rich text with the top-left of its block at the position, scaled from that corner and with every color multiplied by the tint.
     void paintRichText(const text::Layout& layout, math::Vec2 position, const Target& canvas, math::Vec2 scale = {1.0F, 1.0F}, math::Color tint = math::Color::white());
@@ -76,7 +77,10 @@ class TextPainter final {
     void addGradientGlyph(const graphics::Texture& page, const GpuInstance& glyph, const GpuInstance& gradient);
     [[nodiscard]] GpuInstance makeGradient(const text::Layout& layout, const text::Layout::Glyph& glyph, const text::Gradient& gradient) const noexcept;
     void addColorGlyph(const text::Layout::Glyph& glyph, SpriteInstance instance);
-    void paintPlainGlyphs(const text::Layout& layout, const text::Style& style, Layer layer);
+    void paintPlainGlyphs(const text::Layout& layout, const text::Style& style, std::span<const text::ColorRun> colors, Layer layer);
+
+    // The color of the run that covers the character of a glyph, or the color of the style where no run does.
+    [[nodiscard]] static math::Color getFillColor(const text::Layout& layout, const text::Layout::Glyph& glyph, const text::Style& style, std::span<const text::ColorRun> colors) noexcept;
     void paintBoxes(const text::Layout& layout, bool underText, math::Color tint);
     void paintGlows(const text::Layout& layout);
     void paintShadows(const text::Layout& layout);

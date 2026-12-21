@@ -484,18 +484,25 @@ void Renderer2D::drawVector(const graphics::VectorImage& image, const Sprite& sp
 
 void Renderer2D::drawText(text::Font& font, std::string_view content, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
     if (state->accepts(order)) {
-        drawText(*font.layout(content, style), position, style, order);
+        drawText(*font.layout(content, style), position, style, {}, order);
     }
 }
 
 void Renderer2D::drawText(text::FontFamily& family, std::string_view content, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
     if (state->accepts(order)) {
-        drawText(*family.layout(content, style), position, style, order);
+        drawText(*family.layout(content, style), position, style, {}, order);
     }
 }
 
 // The fonts of the layout upload the glyphs it added before its instances draw.
-void Renderer2D::drawText(const text::Layout& layout, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
+void Renderer2D::drawText(const text::Layout& layout, math::Vec2 position, const text::Style& style, std::span<const text::ColorRun> colors, const DrawOrder& order) {
+    for (std::size_t index = 0; index < colors.size(); ++index) {
+        const bool ordered = colors[index].begin <= colors[index].end && (index == 0 || colors[index - 1].end <= colors[index].begin);
+        if (!ordered) {
+            throw std::invalid_argument("The colors of a text are ranges that each end after they begin and follow each other in the order of the text without overlapping.");
+        }
+    }
+
     if (!state->accepts(order)) {
         return;
     }
@@ -505,7 +512,7 @@ void Renderer2D::drawText(const text::Layout& layout, math::Vec2 position, const
     }
 
     TextPainter& painter = state->painter;
-    painter.paintText(layout, position, style, {.pixelsPerUnit = state->getPixelsPerUnit(), .frame = state->frame}, style.pixelSnap ? state->getPixelGrid() : std::nullopt);
+    painter.paintText(layout, position, style, colors, {.pixelsPerUnit = state->getPixelsPerUnit(), .frame = state->frame}, style.pixelSnap ? state->getPixelGrid() : std::nullopt);
 
     for (const TextPainter::Batch& batch : painter.getBatches()) {
         state->addInstances(batch.program, order, batch.texture, batch.instances, position.y);

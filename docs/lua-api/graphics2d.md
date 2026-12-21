@@ -1277,6 +1277,8 @@ scene.push({
         -- A name that runs long shrinks to fit its plate, and a long story shrinks until it fits its box.
         graphics2d.drawText(nil, 'Captain Marigold of the Northern Sea', 960, 560, {size = 48, maxWidth = 360, wrap = false, minScale = 0.5, anchor = {0.5, 0.5}})
         graphics2d.drawText(nil, 'The tide rose over the reef while the crew counted the coins of the old wreck.', 960, 640, {size = 40, maxWidth = 420, maxHeight = 120, minScale = 0.4, anchor = {0.5, 0}})
+        -- The keyword and the number of a line of code take the colors of their tokens.
+        graphics2d.drawText(nil, 'local tide = 12', 960, 800, {size = 32, code = true, colors = {{from = 0, to = 5, color = '#FFC678DD'}, {from = 13, to = 15, color = '#FFD19A66'}}})
     end,
 })
 ```
@@ -1306,7 +1308,7 @@ scene.push({
 
 #### graphics2d.drawText(layout, x, y, style)
 
-Draws a `TextLayout` that [`text.layout`](text.md#textlayoutfont-text-style) shaped, without shaping it again. The anchor point of the text block sits at `x`, `y`. The table `style` is optional and takes the [text style](#text-style) and the keys of the [draw order](#draw-order). The style of the layout gave its size, wrap and alignment, so the style of the draw gives only the paint: `color`, `outlineWidth`, `outlineColor`, `shadowOffset`, `shadowColor`, `shadowBlur`, `gradient`, `anchor`, `scale`, `rotation` and `pixelSnap`. A frame that draws the same layouts as the frame before it allocates nothing.
+Draws a `TextLayout` that [`text.layout`](text.md#textlayoutfont-text-style) shaped, without shaping it again. The anchor point of the text block sits at `x`, `y`. The table `style` is optional and takes the [text style](#text-style) and the keys of the [draw order](#draw-order). The style of the layout gave its size, wrap and alignment, so the style of the draw gives only the paint: `color`, `colors`, `outlineWidth`, `outlineColor`, `shadowOffset`, `shadowColor`, `shadowBlur`, `gradient`, `anchor`, `scale`, `rotation` and `pixelSnap`. A frame that draws the same layouts as the frame before it allocates nothing.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1354,6 +1356,7 @@ scene.push({
 | `pixelSnap` | boolean | `false` | Moves every line so its left edge lands on a whole pixel of the destination, centered and right-aligned lines included, and puts its baseline on a whole pixel row. This keeps small text crisp and stops it from shimmering as it moves. It applies when neither the text nor the view of its canvas turns, and it never changes the layout. |
 | `ligatures` | boolean | `true` | Joins letters such as f and i into one glyph where the font has a ligature for them, which suits prose. The value `false` keeps a glyph for every letter, which code, file names and the names of functions need. |
 | `code` | boolean | `false` | Lays the text out as code, which keeps a glyph for every letter and breaks lines only between tokens, never inside a string that fits on a line or after the indentation of a line, as [code](../graphics/text.md#code) explains. |
+| `colors` | table | none | Fills ranges of the text in colors of their own instead of `color`, as the syntax colors of code do. Each range is a table `{from, to, color}`, where `from` and `to` count code points from 0 and the range covers `from` up to `to`. The ranges follow each other in the order of the text without overlapping. The outline and the shadow keep their own colors, and the alpha of a range fades its characters. |
 
 A wrong `gradient` raises one of these errors:
 
@@ -1368,6 +1371,8 @@ A wrong `gradient` raises one of these errors:
 | `The angle of a text gradient must be a finite number of radians.` | The angle is infinite or not a number. |
 | `A text with a gradient does not take a material.` | The draw also has a `material`. |
 | `Unknown option "<key>".` | The table has another key. |
+
+A `colors` that is not a list of tables raises `The option "colors" of "drawText" is a list of ranges such as "{from = 0, to = 5, color = '#FFC8861E'}".`, a range that is not a table raises `Every range of the option "colors" of "drawText" is a table such as "{from = 0, to = 5, color = '#FFC8861E'}".`, and ranges that end before they begin, overlap or go out of order raise `The colors of a text are ranges that each end after they begin and follow each other in the order of the text without overlapping.`.
 
 A `size`, `maxWidth`, `maxHeight`, `minScale` or `lineSpacing` that is not a finite number raises `Text needs a finite size, maximum width, maximum height, minimum scale and line spacing.`. A `minScale` out of range raises `The "minScale" of a text style is a share of its size above 0 and at most 1.`.
 

@@ -17,6 +17,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/text/BitmapFont.hpp"
+#include "haylen/text/ColorRun.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Gradient.hpp"
@@ -119,12 +120,29 @@ TEST_F(TextPainterTest, PacksSyntheticStylesIntoTheGlyphParameters) {
     EXPECT_FLOAT_EQ(outline.position[0], outlined.position[0]);
 }
 
+// The syntax colors of code fill the letters of each run in its color, and the letters between the runs in the color of the style.
+TEST_F(TextPainterTest, FillsTheCharactersOfEachRunInItsColor) {
+    text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
+    const text::Style style{.size = 24.0F, .color = math::Color::white()};
+    const std::array<text::ColorRun, 2> runs{{{.begin = 0, .end = 2, .color = math::Color::fromHex(0xFF0000FFU)}, {.begin = 3, .end = 5, .color = math::Color::fromHex(0x0000FFFFU)}}};
+    TextPainter painter = makePainter();
+    painter.paintText(*font.layout("ifxend", style), {}, style, runs, {});
+    ASSERT_EQ(painter.getBatches().size(), 1U);
+    const std::vector<GpuInstance>& fills = painter.getBatches()[0].instances;
+    ASSERT_EQ(fills.size(), 6U);
+
+    const std::array<std::uint32_t, 6> expected{runs[0].color.toRgba8(), runs[0].color.toRgba8(), math::Color::white().toRgba8(), runs[1].color.toRgba8(), runs[1].color.toRgba8(), math::Color::white().toRgba8()};
+    for (std::size_t index = 0; index < fills.size(); ++index) {
+        EXPECT_EQ(fills[index].color, expected[index]) << "The glyph " << index << " took another color.";
+    }
+}
+
 // An outline that reaches past the side of its glyph would cover the letter next to it if it drew with its own fill, so every outline draws first.
 TEST_F(TextPainterTest, DrawsEveryOutlineUnderEveryFill) {
     text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const text::Style style{.size = 48.0F, .color = math::Color::white(), .outlineWidth = 4.0F, .outlineColor = math::Color::black()};
     TextPainter painter = makePainter();
-    painter.paintText(*font.layout("WAVE", style), {}, style, {});
+    painter.paintText(*font.layout("WAVE", style), {}, style, {}, {});
     ASSERT_EQ(painter.getBatches().size(), 2U);
     EXPECT_EQ(painter.getBatches()[1].program, Program::PlainText);
     const std::vector<GpuInstance>& outlines = painter.getBatches()[0].instances;
@@ -218,14 +236,14 @@ TEST_F(TextPainterTest, DrawsBitmapGlyphsAsSprites) {
 
     TextPainter plain = makePainter();
     const text::Style style{.size = 16.0F, .shadowOffset = {1.0F, 1.0F}, .shadowColor = math::Color::black(), .shadowBlur = 4.0F};
-    plain.paintText(*grid->layout("AB", style), {}, style, {});
+    plain.paintText(*grid->layout("AB", style), {}, style, {}, {});
     ASSERT_EQ(plain.getBatches().size(), 1U);
     EXPECT_EQ(plain.getBatches()[0].program, Program::Sprite);
     EXPECT_EQ(plain.getBatches()[0].instances[0].parameters[3], 0U);
 
     text::Font& field = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     TextPainter smooth = makePainter();
-    smooth.paintText(*field.layout("AB", style), {}, style, {});
+    smooth.paintText(*field.layout("AB", style), {}, style, {}, {});
     ASSERT_EQ(smooth.getBatches().size(), 2U);
     EXPECT_EQ(smooth.getBatches()[0].program, Program::Text);
     EXPECT_GT(smooth.getBatches()[0].instances[0].parameters[3], 0U);
@@ -250,7 +268,7 @@ TEST_F(TextPainterTest, DrawsColorGlyphsAsRastersInTheirOwnColors) {
     const text::Style style{.size = 32.0F, .outlineWidth = 2.0F, .outlineColor = math::Color::black(), .shadowOffset = {2.0F, 2.0F}, .shadowColor = math::Color{0.0F, 0.0F, 0.5F, 0.5F}};
     const std::shared_ptr<const text::Layout> face = family->layout("\U0001F602", style);
     TextPainter painter = makePainter();
-    painter.paintText(*face, {}, style, {.pixelsPerUnit = 3.0F, .frame = 1});
+    painter.paintText(*face, {}, style, {}, {.pixelsPerUnit = 3.0F, .frame = 1});
     ASSERT_EQ(painter.getBatches().size(), 1U);
     const std::vector<GpuInstance>& instances = painter.getBatches()[0].instances;
     ASSERT_EQ(instances.size(), 2U);
@@ -271,9 +289,9 @@ TEST_F(TextPainterTest, StretchesPlainTextByTheScaleOfItsStyle) {
     const text::Style style{.size = 8.0F};
     const text::Style stretched{.size = 8.0F, .scale = {2.0F, 3.0F}};
     TextPainter plain = makePainter();
-    plain.paintText(*grid->layout("AB", style), {10.0F, 20.0F}, style, {});
+    plain.paintText(*grid->layout("AB", style), {10.0F, 20.0F}, style, {}, {});
     TextPainter wide = makePainter();
-    wide.paintText(*grid->layout("AB", stretched), {10.0F, 20.0F}, stretched, {});
+    wide.paintText(*grid->layout("AB", stretched), {10.0F, 20.0F}, stretched, {}, {});
 
     // Every glyph grows by the scale and moves away from the position, where the anchor stays.
     const std::vector<GpuInstance>& before = plain.getBatches()[0].instances;
@@ -295,7 +313,7 @@ TEST_F(TextPainterTest, DrawsTheLinesOfPlainTextInTheColorOfTheStyle) {
     for (const math::Color color : {math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}}) {
         const text::Style style{.size = 16.0F, .color = color, .underline = true};
         TextPainter painter = makePainter();
-        painter.paintText(*font.layout("Line", style), {}, style, {});
+        painter.paintText(*font.layout("Line", style), {}, style, {}, {});
         const TextPainter::Batch& line = painter.getBatches().back();
         ASSERT_EQ(line.texture, white);
         ASSERT_EQ(line.instances.size(), 1U);
@@ -310,9 +328,9 @@ TEST_F(TextPainterTest, SnapsSmallTextToWholePixels) {
     const std::shared_ptr<const text::Layout> layout = font.layout("Snap\nGrid", style);
     const TextPainter::PixelGrid grid{.scale = {2.0F, 2.0F}};
     TextPainter snapped = makePainter();
-    snapped.paintText(*layout, {10.3F, 20.6F}, style, {}, grid);
+    snapped.paintText(*layout, {10.3F, 20.6F}, style, {}, {}, grid);
     TextPainter loose = makePainter();
-    loose.paintText(*layout, {10.3F, 20.6F}, style, {});
+    loose.paintText(*layout, {10.3F, 20.6F}, style, {}, {});
 
     const std::vector<GpuInstance>& after = snapped.getBatches()[0].instances;
     const std::vector<GpuInstance>& before = loose.getBatches()[0].instances;
@@ -327,9 +345,9 @@ TEST_F(TextPainterTest, SnapsSmallTextToWholePixels) {
     const text::Style centered{.size = 11.0F, .align = text::Alignment::Center, .pixelSnap = true};
     const std::shared_ptr<const text::Layout> lines = font.layout("Snap the grid\nGrid\ni", centered);
     TextPainter middle = makePainter();
-    middle.paintText(*lines, {10.3F, 20.6F}, centered, {}, grid);
+    middle.paintText(*lines, {10.3F, 20.6F}, centered, {}, {}, grid);
     TextPainter unsnapped = makePainter();
-    unsnapped.paintText(*lines, {10.3F, 20.6F}, centered, {});
+    unsnapped.paintText(*lines, {10.3F, 20.6F}, centered, {}, {});
     std::size_t line = 0;
     for (std::size_t index = 0; index < lines->glyphs.size(); ++index) {
         while (line < lines->lines.size() && lines->glyphs[index].character >= lines->lines[line].endCharacter) {
@@ -344,9 +362,9 @@ TEST_F(TextPainterTest, SnapsSmallTextToWholePixels) {
     // Turned text keeps its place, since no pixel row runs along its baselines.
     const text::Style turned{.size = 11.0F, .rotation = 0.5F, .pixelSnap = true};
     TextPainter rotated = makePainter();
-    rotated.paintText(*layout, {10.3F, 20.6F}, turned, {}, grid);
+    rotated.paintText(*layout, {10.3F, 20.6F}, turned, {}, {}, grid);
     TextPainter free = makePainter();
-    free.paintText(*layout, {10.3F, 20.6F}, turned, {});
+    free.paintText(*layout, {10.3F, 20.6F}, turned, {}, {});
     EXPECT_FLOAT_EQ(rotated.getBatches()[0].instances[0].position[0], free.getBatches()[0].instances[0].position[0]);
     EXPECT_FLOAT_EQ(rotated.getBatches()[0].instances[0].position[1], free.getBatches()[0].instances[0].position[1]);
 }
@@ -358,7 +376,7 @@ TEST_F(TextPainterTest, FillsGlyphsWithTheGradientOfTheirLine) {
     const text::Style style{.size = 32.0F, .color = math::Color{1.0F, 1.0F, 1.0F, 0.5F}, .gradient = text::Gradient::fromColors(colors)};
     const std::shared_ptr<const text::Layout> layout = font.layout("Ab\nCd", style);
     TextPainter painter = makePainter();
-    painter.paintText(*layout, {100.0F, 50.0F}, style, {});
+    painter.paintText(*layout, {100.0F, 50.0F}, style, {}, {});
     ASSERT_EQ(painter.getBatches().size(), 1U);
     EXPECT_EQ(painter.getBatches()[0].program, Program::GradientText);
     const std::vector<GpuInstance>& instances = painter.getBatches()[0].instances;
@@ -387,7 +405,7 @@ TEST_F(TextPainterTest, TurnsAndStretchesTheGradientWithTheText) {
     const text::Style style{.size = 32.0F, .gradient = text::Gradient::fromColors(colors, 0.0F), .anchor = {0.5F, 0.5F}, .rotation = 0.7F, .scale = {2.0F, 0.5F}};
     const std::shared_ptr<const text::Layout> layout = font.layout("Wide", style);
     TextPainter painter = makePainter();
-    painter.paintText(*layout, {300.0F, 200.0F}, style, {});
+    painter.paintText(*layout, {300.0F, 200.0F}, style, {}, {});
     const GpuInstance& record = painter.getBatches()[0].instances[1];
 
     // clang-format off
@@ -422,7 +440,7 @@ TEST_F(TextPainterTest, FillsTheGlyphsOfAGradientTag) {
     const std::array<math::Color, 2> colors{math::Color::white(), math::Color::black()};
     const text::Style style{.size = 16.0F, .gradient = text::Gradient::fromColors(colors)};
     TextPainter pixel = makePainter();
-    pixel.paintText(*grid->layout("AB", style), {}, style, {});
+    pixel.paintText(*grid->layout("AB", style), {}, style, {}, {});
     ASSERT_EQ(pixel.getBatches().size(), 1U);
     EXPECT_EQ(pixel.getBatches()[0].program, Program::Sprite);
     EXPECT_EQ(pixel.getBatches()[0].instances.size(), 2U);
