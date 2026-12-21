@@ -26,10 +26,11 @@ TEST_F(NetLuaTest, TalksThroughWebSocketsFromLua) {
         log = {}
         local socket = net.connectWebSocket(')" + server.getUrl() + R"(', {protocols = {'chat'}})
         socket:on('connected', function() log[#log + 1] = 'open ' .. socket.protocol socket:send('hi') socket:ping('beat') end)
-        socket:on('pong', function(payload) log[#log + 1] = 'pong ' .. payload socket:sendBinary('\0\1') end)
+        socket:on('pong', function(payload) log[#log + 1] = 'pong ' .. payload trip = socket.roundTrip socket:sendBinary('\0\1') end)
         socket:on('message', function(data, binary) log[#log + 1] = (binary and 'binary ' .. #data or 'text ' .. data) if binary then socket:close(4000, 'thanks') end end)
         socket:on('closed', function(code, reason) log[#log + 1] = 'close ' .. code end)
         state = socket.state
+        before = tostring(socket.roundTrip)
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return state .. ' ' .. net.openSocketCount()"), "connecting 1");
@@ -42,6 +43,7 @@ TEST_F(NetLuaTest, TalksThroughWebSocketsFromLua) {
 
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "open chat, text hi, pong beat, binary 2, close 1000");
     EXPECT_EQ(fixture.lua("return net.openSocketCount()"), "0");
+    EXPECT_EQ(fixture.lua("return before .. ' ' .. tostring(trip >= 0)"), "nil true");
     EXPECT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 
     EXPECT_NE(fixture.lua("net.connectWebSocket('" + server.getUrl() + "'):on('data', print)").find("The WebSocket has no event \"data\"."), std::string::npos);

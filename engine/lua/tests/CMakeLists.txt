@@ -113,6 +113,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   content/ReleaseStreamingTests.cpp
   content/UpdaterTests.cpp
   conversation/ConversationTests.cpp
+  core/BytesLuaTests.cpp
   core/CollectionsLuaTests.cpp
   core/CoreLuaTests.cpp
   core/EngineTests.cpp

@@ -232,6 +232,11 @@ int NetBinding::getBufferedAmount(lua_State* L) {
     return 1;
 }
 
+int NetBinding::getRoundTrip(lua_State* L) {
+    lua::Stack::push(L, check(L).getRoundTrip());
+    return 1;
+}
+
 int NetBinding::openSocketCount(lua_State* L) {
     lua::Stack::push(L, lua::Runtime::getEngine(L).getClient<haylen::net::SocketsClient>().getOpenSocketCount());
     return 1;
@@ -250,7 +255,7 @@ int NetBinding::open(lua_State* L) {
 }
 
 void NetBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::WebSocket>(L).function("send", &lua::Binding::native<&send>).function("sendBinary", &lua::Binding::native<&sendBinary>).function("ping", &lua::Binding::native<&ping>).function("close", &lua::Binding::native<&close>).function("on", &lua::Binding::native<&on>).property("state", &getState).property("url", &getUrl).property("protocol", &getProtocol).property("attempt", &getAttempt).property("bufferedAmount", &getBufferedAmount).install();
+    lua::ClassBuilder<haylen::net::WebSocket>(L).function("send", &lua::Binding::native<&send>).function("sendBinary", &lua::Binding::native<&sendBinary>).function("ping", &lua::Binding::native<&ping>).function("close", &lua::Binding::native<&close>).function("on", &lua::Binding::native<&on>).property("state", &getState).property("url", &getUrl).property("protocol", &getProtocol).property("attempt", &getAttempt).property("bufferedAmount", &getBufferedAmount).property("roundTrip", &getRoundTrip).install();
     PeerBinding::install(L);
     lua::Binding::preload(L, "haylen.net", &open);
 }

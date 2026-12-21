@@ -4,6 +4,7 @@
 
 #include <cstdint>
 
+#include "core/BytesBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -340,10 +341,7 @@ int CollectionsBinding::bufferFull(lua_State* L) {
 
 int CollectionsBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newPool", &lua::Binding::native<&newPool>},
-        {"newRingBuffer", &lua::Binding::native<&newRingBuffer>},
-        {"newFloatBuffer", &lua::Binding::native<&FloatBufferBinding::create>},
-        {nullptr, nullptr},
+        {"newPool", &lua::Binding::native<&newPool>}, {"newRingBuffer", &lua::Binding::native<&newRingBuffer>}, {"newFloatBuffer", &lua::Binding::native<&FloatBufferBinding::create>}, {"newByteWriter", &lua::Binding::native<&BytesBinding::newByteWriter>}, {"newByteReader", &lua::Binding::native<&BytesBinding::newByteReader>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -353,6 +351,7 @@ void CollectionsBinding::install(lua_State* L) {
     lua::ClassBuilder<Pool>(L).function("acquire", &lua::Binding::native<&poolAcquire>).function("release", &lua::Binding::native<&poolRelease>).function("releaseAll", &lua::Binding::native<&poolReleaseAll>).function("each", &lua::Binding::native<&poolEach>).function("prewarm", &lua::Binding::native<&poolPrewarm>).property("active", &poolActive).property("idle", &poolIdle).property("capacity", &poolCapacity).install();
     lua::ClassBuilder<ValueBuffer>(L).function("push", &lua::Binding::native<&bufferPush>).function("pop", &lua::Binding::native<&bufferPop>).function("front", &lua::Binding::native<&bufferFront>).function("back", &lua::Binding::native<&bufferBack>).function("get", &lua::Binding::native<&bufferGet>).function("values", &lua::Binding::native<&bufferValues>).function("clear", &lua::Binding::native<&bufferClear>).property("size", &bufferSize).property("capacity", &bufferCapacity).property("full", &bufferFull).install();
     FloatBufferBinding::install(L);
+    BytesBinding::install(L);
     lua::Binding::preload(L, "haylen.collections", &open);
 }
 

@@ -294,6 +294,22 @@ scene.push({
 })
 ```
 
+### socket.roundTrip
+
+Read-only number with the seconds between the last [`socket:ping`](#socketpingpayload) and the pong that answered its payload, or `nil` before a pong answered a ping. A pong that the server sends on its own changes nothing, and the browser build, which cannot ping, always reads `nil`.
+
+```lua
+local net = require('haylen.net')
+
+local socket = net.connectWebSocket('wss://game.example.com/match')
+socket:on('pong', function()
+    print(string.format('Ping %.0f ms.', socket.roundTrip * 1000))
+end)
+socket:on('connected', function()
+    socket:ping()
+end)
+```
+
 ### socket.protocol
 
 Read-only string with the subprotocol that the server picked from `protocols`. It is empty until the socket opens, and when the server picked none.

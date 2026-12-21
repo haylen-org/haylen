@@ -9,7 +9,7 @@
 
 namespace haylen::lua::core {
 
-// Installs `haylen.collections` with object pools that recycle Lua values, such as sprites and projectiles, ring buffers of Lua values over `core::RingBuffer` and float buffers shared with C++ over `core::FloatBuffer`.
+// Installs `haylen.collections` with object pools that recycle Lua values, such as sprites and projectiles, ring buffers of Lua values over `core::RingBuffer`, float buffers shared with C++ over `core::FloatBuffer`, and the writers and readers of binary messages over `core::ByteWriter` and `core::ByteReader`.
 class CollectionsBinding final {
   public:
     static constexpr std::size_t kMaxRingCapacity = std::size_t{1} << 24;

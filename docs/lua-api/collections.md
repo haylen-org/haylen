@@ -1,6 +1,6 @@
 # 📖 `haylen.collections`
 
-The module `haylen.collections` holds three containers for code that runs every frame. Pools recycle Lua values, such as sprites, bullets and particles, so hot code stops making garbage. Ring buffers keep the newest values of a history, such as the recent positions of a trail or the times of the last frames. Float buffers hold numbers that Lua and C++ share, so thousands of sprites or bodies change without a table for each one. The [performance section](../core/lua.md#performance) of the Lua guide shows when each one pays off.
+The module `haylen.collections` holds three containers for code that runs every frame. Pools recycle Lua values, such as sprites, bullets and particles, so hot code stops making garbage. Ring buffers keep the newest values of a history, such as the recent positions of a trail or the times of the last frames. Float buffers hold numbers that Lua and C++ share, so thousands of sprites or bodies change without a table for each one. Byte writers and readers build and read binary messages field by field, such as the messages of a game server, without a string for each field. The [performance section](../core/lua.md#performance) of the Lua guide shows when each one pays off.
 
 ```lua
 local collections = require('haylen.collections')
@@ -397,6 +397,111 @@ alphas:fill(0, 51, 50)
 print(alphas[50], alphas[51]) -- 1.0 0.0
 ```
 
+## Byte writers and readers
+
+A byte writer builds a binary message field by field in one buffer, and a byte reader reads the fields of a string of bytes in order without copying it. They suit the binary messages of a game server, a file format or a protocol of a device, where `string.pack` would make a string for each part. Both use one byte order, `'little'` by default, which the option `order` sets to `'big'`.
+
+| Field | Writer | Reader | Bytes |
+| --- | --- | --- | --- |
+| Unsigned integer | `writeU8`, `writeU16`, `writeU32`, `writeU64` | `readU8`, `readU16`, `readU32`, `readU64` | 1, 2, 4 or 8 |
+| Signed integer | `writeI8`, `writeI16`, `writeI32`, `writeI64` | `readI8`, `readI16`, `readI32`, `readI64` | 1, 2, 4 or 8 |
+| Float | `writeF32`, `writeF64` | `readF32`, `readF64` | 4 or 8 |
+| Unsigned integer of variable length, in LEB128 | `writeVarint` | `readVarint` | 1 to 10 |
+| Signed integer of variable length, in zigzag | `writeSignedVarint` | `readSignedVarint` | 1 to 10 |
+| Raw bytes of a string | `writeBytes(text)` | `readBytes(count)` | The length |
+
+An integer of variable length takes one byte for each 7 bits, so small numbers take one byte, and the zigzag form keeps small negative numbers small too. A value that does not fit in its width raises `The value <value> does not fit in an unsigned integer of <bits> bits.` or `... a signed integer ...`. The 64-bit fields carry every Lua integer as its 64 bits, so an unsigned value above `math.maxinteger` reads back as the negative integer that holds the same bits.
+
+### collections.newByteWriter(options)
+
+Creates a [`ByteWriter`](#bytewriter) with the option `order`, `'little'` or `'big'`, and returns it.
+
+```lua
+local collections = require('haylen.collections')
+
+local writer = collections.newByteWriter({order = 'big'})
+writer:writeU8(3)
+writer:writeF32(12.5)
+writer:writeVarint(300)
+local message = writer:toString()
+```
+
+### collections.newByteReader(data, options)
+
+Creates a [`ByteReader`](#bytereader) of the string `data` with the option `order`, `'little'` or `'big'`, and returns it. The reader keeps the string alive while it lives.
+
+```lua
+local collections = require('haylen.collections')
+
+local reader = collections.newByteReader(message, {order = 'big'})
+local kind = reader:readU8()
+local speed = reader:readF32()
+local tick = reader:readVarint()
+```
+
+## ByteWriter
+
+A `ByteWriter`, named `haylen.ByteWriter` in messages, is the value that [`collections.newByteWriter`](#collectionsnewbytewriteroptions) returns. Each `write` method of the [table of fields](#byte-writers-and-readers) adds one field at the end and returns nothing.
+
+### writer:toString()
+
+Returns the message as a string of bytes.
+
+```lua
+socket:sendBinary(writer:toString())
+```
+
+### writer:clear()
+
+Empties the message and keeps its buffer, so the next message of the same size allocates nothing for its fields.
+
+```lua
+writer:clear()
+writer:writeU8(4)
+```
+
+### writer.size
+
+Read-only integer with the bytes of the message.
+
+```lua
+print(writer.size)
+```
+
+## ByteReader
+
+A `ByteReader`, named `haylen.ByteReader` in messages, is the value that [`collections.newByteReader`](#collectionsnewbytereaderdata-options) returns. Each `read` method of the [table of fields](#byte-writers-and-readers) reads the next field. A read that passes the end raises `The read of <count> bytes at byte <position> passes the end of the message of <size> bytes.` and leaves the position where it was. An integer of variable length that the message cuts raises `The message ends inside the integer of variable length at byte <position>.`, and one longer than 64 bits raises `The integer of variable length at byte <position> holds more than 64 bits.`.
+
+### reader:skip(count)
+
+Moves past `count` bytes.
+
+```lua
+reader:skip(4)
+```
+
+### reader:seek(position)
+
+Moves to the byte at `position`, counted from `0` up to the size of the message. A position past the end raises `The position <position> lies past the end of the message of <size> bytes.`.
+
+```lua
+reader:seek(0)
+```
+
+### ByteReader properties
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `position` | integer | The byte that the next read starts at, counted from `0`. |
+| `remaining` | integer | The bytes after the position. |
+| `size` | integer | The bytes of the message. |
+
+```lua
+while reader.remaining > 0 do
+    print(reader:readVarint())
+end
+```
+
 ## Errors
 
 | Message | Cause |
@@ -414,5 +519,11 @@ print(alphas[50], alphas[51]) -- 1.0 0.0
 | `Float buffer positions <first> to <last> fall outside its size of <size>.` | A read or a write of a float buffer reaches outside it. |
 | `Float buffer values are numbers, and entry <n> of the list is not.` | The list of `buffer:set` holds something other than a number. |
 | `bad argument #<n> to '<function>' (<reason>)` | An argument has the wrong type or range, such as a negative count of `pool:prewarm` or `buffer:get`, a position of `ring:get` that is not an integer or a value of `buffer:set` that is not a number. |
-| `The type "<type>" has no member "<name>".` | The code read a member that a `haylen.Pool`, `haylen.RingBuffer` or `haylen.FloatBuffer` does not have. |
-| `The type "<type>" has no writable property "<name>".` | The code wrote a named property of a pool, a ring buffer or a float buffer, which have no writable properties. |
+| `The value <value> does not fit in an unsigned integer of <bits> bits.` | A value of `writeU8`, `writeU16` or `writeU32` is out of its range. |
+| `The value <value> does not fit in a signed integer of <bits> bits.` | A value of `writeI8`, `writeI16` or `writeI32` is out of its range. |
+| `The read of <count> bytes at byte <position> passes the end of the message of <size> bytes.` | A read or `reader:skip` of a byte reader passes the end of its message. |
+| `The message ends inside the integer of variable length at byte <position>.` | The message ends before the last byte of an integer of variable length. |
+| `The integer of variable length at byte <position> holds more than 64 bits.` | An integer of variable length runs longer than 64 bits. |
+| `The position <position> lies past the end of the message of <size> bytes.` | The position of `reader:seek` is past the end. |
+| `The type "<type>" has no member "<name>".` | The code read a member that a `haylen.Pool`, `haylen.RingBuffer`, `haylen.FloatBuffer`, `haylen.ByteWriter` or `haylen.ByteReader` does not have. |
+| `The type "<type>" has no writable property "<name>".` | The code wrote a named property of a pool, a ring buffer, a float buffer, a byte writer or a byte reader, which have no writable properties. |

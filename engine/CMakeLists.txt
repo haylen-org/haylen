@@ -542,6 +542,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/AppError.cpp
   src/core/Base64.cpp
   src/core/Application.cpp
+  src/core/ByteReader.cpp
+  src/core/ByteWriter.cpp
   src/core/ConnectionScope.cpp
   src/core/ContractChain.cpp
   src/core/EasingRegistry.cpp
@@ -1693,9 +1695,10 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   set_target_properties(haylen-text-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-text-benchmark)
 
-  # The network benchmark times the steps of sessions of players on the local network and counts their allocations on the CPU, so it is a plain executable too.
+  # The network benchmark times the steps of sessions of players on the local network and counts their allocations, and times how long Lua takes to decode the state of a match on the headless platform.
   add_executable(haylen-net-benchmark bench/NetBenchmark.cpp)
-  target_link_libraries(haylen-net-benchmark PRIVATE haylen::engine)
+  target_include_directories(haylen-net-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
+  target_link_libraries(haylen-net-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app)
   set_target_properties(haylen-net-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-net-benchmark)
 

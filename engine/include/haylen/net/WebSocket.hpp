@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -112,6 +113,11 @@ class WebSocket final {
         return transport ? bufferedAmount : 0;
     }
 
+    // The seconds between the last ping and the pong that answered its payload, or none before a pong answered a ping.
+    [[nodiscard]] std::optional<double> getRoundTrip() const noexcept {
+        return roundTrip;
+    }
+
     core::Signal<> opened;
     core::Signal<std::string_view, bool> received;
     core::Signal<std::string_view> failed;
@@ -165,6 +171,9 @@ class WebSocket final {
     std::unique_ptr<WebSocketTransport> transport;
     double nextAttemptAt = 0.0;
     double attemptStartedAt = 0.0;
+    std::optional<std::string> pendingPing;
+    double pingSentAt = 0.0;
+    std::optional<double> roundTrip;
     std::size_t bufferedAmount = 0;
     int attempt = 0;
     bool connected = false;

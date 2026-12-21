@@ -330,6 +330,28 @@ end)
 
 A large message decodes off the frame thread with `net.decodeMessagePackAsync(bytes)`, which returns a promise.
 
+The protocol of a game server often has binary messages of its own. A byte writer of [`haylen.collections`](../lua-api/collections.md#byte-writers-and-readers) builds one field by field, and a byte reader reads one without a string for each field, with integers of fixed and of variable length in either byte order. The benchmark of the [network architecture guide](architecture.md#performance-goals) measures how long Lua takes to decode the state of a match each way.
+
+```lua
+local collections = require('haylen.collections')
+local net = require('haylen.net')
+
+local socket = net.connectWebSocket('wss://game.example.com/match')
+local writer = collections.newByteWriter()
+
+socket:on('message', function(data, binary)
+    if not binary then
+        return
+    end
+
+    local reader = collections.newByteReader(data)
+    local tick = reader:readVarint()
+    writer:clear()
+    writer:writeVarint(tick)
+    socket:sendBinary(writer:toString())
+end)
+```
+
 ### Events of the event bus
 
 Every socket also publishes `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` on [`haylen.events`](../lua-api/events.md#engine-events), so one listener can follow every connection of the app, such as a status icon in the corner of the screen. Plugins of every language hear the same events through the service `haylen.net.Sockets` of the plugin contract, which the [contract reference](../reference/contract.md#haylennetsockets) lists with their fields and with `getOpenSocketCount`, the count of the sockets that have not closed yet. In C++ they are the types `SocketsClient::WebSocketConnected`, `WebSocketDisconnected` and `WebSocketReconnecting` of `haylen/net/SocketsClient.hpp`.

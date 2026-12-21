@@ -127,7 +127,7 @@ The peers keep these goals, which the tests and the benchmark of the network che
 - A step reads the events of a peer in one call, so a model of a match crosses the plugin contract once for each peer in a step, never once for each message or object.
 - The events of a step reach Lua as one list for each peer, so a script never pays a call across the Lua boundary for each message.
 
-The command `haylen engine bench --suite net` builds `haylen-net-benchmark` and prints the average microseconds and the allocations of each measurement: the step of a server with 64 clients that send their input unreliably and receive their state reliably, the step of 8 members that send their input to each other, and 10 thousand messages of one step between two peers.
+The command `haylen engine bench --suite net` builds `haylen-net-benchmark` and prints the average microseconds and the allocations of each measurement: the step of a server with 64 clients that send their input unreliably and receive their state reliably, the step of 8 members that send their input to each other, 10 thousand messages of one step between two peers, and the time that Lua takes to decode 100 states of a match of 64 players with `string.unpack`, with a byte reader and from MessagePack.
 
 ```bash
 ./haylen engine bench --suite net

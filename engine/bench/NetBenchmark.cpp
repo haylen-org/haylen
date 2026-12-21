@@ -5,17 +5,27 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <new>
+#include <string>
+#include <string_view>
 #include <vector>
 
+#include "haylen/core/Engine.hpp"
+#include "haylen/io/MemoryPackage.hpp"
+#include "haylen/lua/Application.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/Peer.hpp"
+#include "support/BenchmarkApp.hpp"
 
 namespace haylen::bench {
 
-// Times the steps of the network of a session on the local network, which carries every message through the plugin contract like every transport, with the allocations of each step, so the goals of the network guide, no allocation for each send or step once warm, show in the numbers.
+// Times the steps of the network of a session on the local network, which carries every message through the plugin contract like every transport, with the allocations of each step, so the goals of the network guide, no allocation for each send or step once warm, show in the numbers. It also times how long Lua takes to decode the state of a match of 64 players that a game server sends, with `string.unpack`, a byte reader and MessagePack.
 class NetBenchmark final {
   public:
     // Counts the allocations of the whole process while a measurement runs, which the replaced global allocation functions report.
@@ -48,7 +58,7 @@ class NetBenchmark final {
             return 1;
         }
 
-        return 0;
+        return measureLuaDecoding();
     }
 
   private:
@@ -57,6 +67,64 @@ class NetBenchmark final {
     static constexpr std::size_t kMessages = 10000;
     static constexpr double kStepSeconds = 1.0 / 60.0;
     static constexpr int kWarmRuns = 8;
+
+    // The Lua that builds the state of 64 players in binary and in MessagePack, and the functions that decode it, each 100 times for one run.
+    static constexpr std::string_view kDecoding = R"(
+        local collections = require('haylen.collections')
+        local net = require('haylen.net')
+
+        local writer = collections.newByteWriter()
+        local players = {}
+        writer:writeVarint(64)
+        for id = 1, 64 do
+            local player = {id = id, x = id * 1.5, y = 2.0, z = -id * 0.5, health = 100 - id, flags = id % 4, name = string.format('Player %05d', id)}
+            players[id] = player
+            writer:writeU32(player.id)
+            writer:writeF32(player.x)
+            writer:writeF32(player.y)
+            writer:writeF32(player.z)
+            writer:writeU8(player.health)
+            writer:writeU8(player.flags)
+            writer:writeVarint(#player.name)
+            writer:writeBytes(player.name)
+        end
+
+        binaryState = writer:toString()
+        packedState = net.encodeMessagePack(players)
+
+        function decodeWithUnpack()
+            for _ = 1, 100 do
+                local count, position = string.unpack('<I1', binaryState)
+                local decoded = {}
+                for index = 1, count do
+                    local id, x, y, z, health, flags, length
+                    id, x, y, z, health, flags, length, position = string.unpack('<I4fffI1I1I1', binaryState, position)
+                    local name = binaryState:sub(position, position + length - 1)
+                    position = position + length
+                    decoded[index] = {id = id, x = x, y = y, z = z, health = health, flags = flags, name = name}
+                end
+            end
+        end
+
+        function decodeWithReader()
+            for _ = 1, 100 do
+                local reader = collections.newByteReader(binaryState)
+                local count = reader:readVarint()
+                local decoded = {}
+                for index = 1, count do
+                    local player = {id = reader:readU32(), x = reader:readF32(), y = reader:readF32(), z = reader:readF32(), health = reader:readU8(), flags = reader:readU8()}
+                    player.name = reader:readBytes(reader:readVarint())
+                    decoded[index] = player
+                end
+            end
+        end
+
+        function decodeWithMessagePack()
+            for _ = 1, 100 do
+                local decoded = net.decodeMessagePack(packedState)
+            end
+        end
+    )";
 
     // Runs the work once for each warm run, then times its runs and counts their allocations.
     static void measure(const char* name, int runs, const std::function<void()>& work) {
@@ -73,6 +141,43 @@ class NetBenchmark final {
         const double elapsed = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
         const double allocations = static_cast<double>(AllocationMeter::getCount()) / runs;
         std::printf("%-64s %12.3f %12.2f %8d\n", name, elapsed / runs, allocations, runs);
+    }
+
+    static void runLua(core::Engine& engine, std::string_view source) {
+        lua::Runtime::runChunk(engine.getService<lua::ScriptPlugin>().getState(), std::string(source), "=benchmark");
+    }
+
+    // Plays a Lua app on the headless platform and times its decoding of the state of a match, 100 states for each run.
+    static int measureLuaDecoding() {
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-net-benchmark");
+        std::map<std::string, std::vector<std::uint8_t>> files;
+        const std::string_view manifest = R"({"name": "Net Benchmark", "identifier": "com.haylen.app.netbenchmark"})";
+        files.insert_or_assign("haylen.json", std::vector<std::uint8_t>(manifest.begin(), manifest.end()));
+        files.insert_or_assign("source/main.lua", std::vector<std::uint8_t>());
+        const auto package = std::make_shared<io::MemoryPackage>("net-benchmark", std::move(files));
+        core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
+
+        std::string failure;
+        try {
+            runLua(engine, kDecoding);
+            measure("100 states of 64 players decoded in Lua with string.unpack", 20, [&engine] { runLua(engine, "decodeWithUnpack()"); });
+            measure("100 states of 64 players decoded in Lua with a byte reader", 20, [&engine] { runLua(engine, "decodeWithReader()"); });
+            measure("100 states of 64 players decoded from MessagePack", 20, [&engine] { runLua(engine, "decodeWithMessagePack()"); });
+        } catch (const std::exception& error) {
+            failure = error.what();
+        }
+
+        if (failure.empty() && engine.getError() != nullptr) {
+            failure = engine.getError()->what();
+        }
+
+        engine.stop();
+        if (!failure.empty()) {
+            std::fprintf(stderr, "The benchmark failed: %s\n", failure.c_str());
+            return 1;
+        }
+
+        return 0;
     }
 
     [[nodiscard]] static std::shared_ptr<net::LocalNetwork> makeNetwork() {

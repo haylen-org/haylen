@@ -115,6 +115,8 @@ void WebSocket::ping(std::string_view payload) {
     }
 
     transport->ping(std::string(payload));
+    pendingPing = std::string(payload);
+    pingSentAt = clock();
 }
 
 void WebSocket::close(int code, std::string_view reason) {
@@ -182,6 +184,7 @@ bool WebSocket::pump() {
             protocol = event.text;
             attempt = 0;
             connected = true;
+            pendingPing.reset();
             state = State::Open;
             opened.emit();
             break;
@@ -189,6 +192,11 @@ bool WebSocket::pump() {
             received.emit(event.text, event.binary);
             break;
         case WebSocketTransport::Event::Kind::Ponged:
+            if (pendingPing == event.text) {
+                roundTrip = clock() - pingSentAt;
+                pendingPing.reset();
+            }
+
             ponged.emit(event.text);
             break;
         case WebSocketTransport::Event::Kind::Failed:
