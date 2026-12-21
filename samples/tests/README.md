@@ -499,6 +499,42 @@ Render worlds of meshes and lights drawn through 3D cameras into views among the
 | `G3D-043` | Effect masks | A ball, a crate and a ring on the plinth under soft scanlines or a posterize that a mask of the post chain of the camera limits to the instances of a layer or a stencil, or with the mask inverted to every other pixel, with the effect and the mask to pick. |  |
 | `G3D-044` | Depth transitions | A ball, a crate and a column on the plinth of the test and a ring, a cone and a tall block on the plinth of a scene of their own, pushed and popped through a transition of 3D, a depth blend, a depth wipe with a glowing edge or a depth dissolve, so the nearest surfaces of each set come in first and the backdrop last, with the transition and the color of the wipe to pick. |  |
 
+#### 3D materials (M3D)
+
+The standard material of 3D in detail, `Material3D` of `haylen.graphics3d`: handles that share one material and the properties of its surface, and alpha masks on surfaces seen from both sides. Every test is a small demo on the base `harness/stage3d.lua`, where the person turns and moves the camera, acts with a tap or the action button and changes the material live with the controls beside the play area, by mouse, touch, keyboard, gamepad or TV remote, while the code card follows the values on screen. The tests are in `source/categories/materials-3d/`.
+
+| Code | Test | What it shows | Unsupported on |
+| --- | --- | --- | --- |
+| `M3D-001` | Shared materials | A ball and a knot that draw with one material and a teapot with a material of its own, where a tap picks a material, an outline marks every solid that draws with it, and its color, metallic share, roughness, glow and model change on every solid that shares it at once. |  |
+| `M3D-002` | Alpha masks and both sides | Two wooden screens of round holes that draw with one material, one with its front and one with its back toward the camera, with the alpha mode, the cutoff that sizes the holes in the screens and in their shadows, and both sides to set. |  |
+
+- `M3D-001` adds the ball and the knot with one material in their `materials` and the teapot with another, and a tap picks a material through `world:raycast` of pickable meshes, comparing the material of the hit instance with `==`. Each control writes one property of the picked material, `baseColor` with the same `emissiveColor`, `metallic`, `roughness`, `emissiveStrength` or `model`, and the `outline` of every instance that draws with it marks the pick. The status reads that the ball and the knot hold the same material and the teapot another.
+- `M3D-002` draws both screens as quads of `graphics3d.primitives.quad` with one material, whose `baseColorTexture` the test paints: wood whose alpha grows from 0 in the middle of each cell to 1 at its corners, so the `alphaCutoff` of the mask sets the size of every hole. The right screen turns half a turn, so its back faces the camera and draws only with `doubleSided`. The stepper sets the `alphaMode`, and the masked screens cut the shadows of the sun of the stage too.
+
+#### 3D lighting (L3D)
+
+The lights of a render world in detail, `LightInstance3D` of `haylen.graphics3d`: the cones and the ranges of spot and point lights and the biases that keep their shadows clean. Every test is a small demo on the base `harness/stage3d.lua`, where the person turns and moves the camera and drags the markers of the handles through the world, by mouse, touch, keyboard, gamepad or TV remote, while the code card follows the values on screen. The tests are in `source/categories/lighting-3d/`.
+
+| Code | Test | What it shows | Unsupported on |
+| --- | --- | --- | --- |
+| `L3D-001` | Spot cones and ranges | A spot light and a lamp over the plinth at dusk, which the person drags, with the inner and the outer angle of the cone of the spot and the range of both lights to set, and rings on the plinth where the cone starts to fade, where it ends and where the reach of the lamp meets the plinth. |  |
+| `L3D-002` | Shadow bias | A slanted roof, a crate and a thin plank under a low sun that the person drags, with the depth bias and the normal bias of its shadows from none, which fills the lit faces with the stripes of shadow acne, to so much that the shadows come loose from what casts them, and a button that brings the defaults back. |  |
+
+- `L3D-001` takes the rig of the stage, hides its sun and dims its sky, and sets `innerConeAngle`, `outerConeAngle` and `range` of the spot and `range` of the lamp from the sliders. An inner angle past the outer one pushes the outer one out first, and an outer angle inside the inner one pulls the inner one in first, so every write keeps the cone valid. The rings lie where the cone meets the plinth, at the height of the spot times the tangent of each angle, and where the sphere of the range of the lamp meets the plinth, and a ring hides while its light falls short of the plinth.
+- `L3D-002` takes the sun of the rig with one cascade over 8 meters, so each texel of its shadow map stays small, and sets its `shadowBias` and `shadowNormalBias` from the sliders, while its handle moves it across the sky around the middle of the scene. The button brings both back to 1, the values that a light starts with.
+
+#### 3D effects (E3D)
+
+The particles of 3D in detail, `Emitter3D` of `haylen.particles3d`: the shapes and the spaces that emitters emit from and the forces that move the particles. Every test is a small demo on the base `harness/stage3d.lua`, where the person turns and moves the camera and drags the markers of the handles through the world, by mouse, touch, keyboard, gamepad or TV remote, while the code card follows the values on screen. The particles of both tests share `glow.lua`, a soft round dot of the particle surface shader whose light adds to what lies behind it. The tests are in `source/categories/effects-3d/`.
+
+| Code | Test | What it shows | Unsupported on |
+| --- | --- | --- | --- |
+| `E3D-001` | Emitter shapes and spaces | An orb that circles over the plinth and emits slow glowing particles from a point, a sphere, a hemisphere, a box, a cone or a ring of the size and the angle that the person sets, which stay where they were born in the space of the world or travel with the orb in its own space. |  |
+| `E3D-002` | Forces on particles | A nozzle that the person drags across the plinth, which sprays glowing particles up in a cone under the gravity, the wind, the drag, the lifetime and the share of its velocity that the person sets, with a burst on top of the stream. |  |
+
+- `E3D-001` gives one emitter its `shape`, `radius`, `size`, `angle` and `space` with `emitter:setOptions`, moves its `position` with the orb in every frame and writes its particles with `emitter:writeTo` into the batch of one quad. The particles move slowly and live briefly, so the cloud of fresh particles draws the shape, and the toggle holds the orb still, where both spaces look alike.
+- `E3D-002` sets the `gravity` of the emitter with the wind along `x`, its `drag`, its `lifetime` and its `inheritVelocity` with `emitter:setOptions`, so the particles that live keep what they picked and the new ones take the new values. The button calls `emitter:burst`, and the handle drags the nozzle, whose motion the emitter passes on to its particles by the share that the person sets.
+
 #### 3D animation (A3D)
 
 Clips and their players, clip editing, skins bent on the CPU with matrices and with dual quaternions, morph targets, animators on 3D nodes, bone attachments and crowds of pose batches. Each test shows its scene in 3D through the 3D renderer, with a camera in perspective that the person turns by dragging or with the right stick and moves closer with the wheel, a pinch, Z and X or the triggers, and the controls beside the play area change the clips, the poses and the weights live, which the code card follows. The tests are in `source/categories/animation-3d/`, with the character `buddy.glb` in `content/animation-3d/`, which the tool `tools/animation-3d/write-buddy.py` writes with its skeleton, skin, vertex colors and the clips `idle`, `walk` and `wave`.
