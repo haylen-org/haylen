@@ -143,6 +143,8 @@ platform::NativeViewClient::Frame NativeViewCompositor::makeFrame(const Placemen
     frame.linear = {scale.x, 0.0F, 0.0F, scale.y};
     frame.translation = {mapping.origin.x * (1.0F - scale.x) + mapping.scale.x * offset.x, mapping.origin.y * (1.0F - scale.y) + mapping.scale.y * offset.y};
     frame.opacity = placement.reshape.color.a;
+    frame.dragsHorizontally = placement.dragsHorizontally;
+    frame.dragsVertically = placement.dragsVertically;
     const float pixels = std::min(mapping.scale.x, mapping.scale.y);
     frame.radii = {placement.radii[0] * pixels, placement.radii[1] * pixels, placement.radii[2] * pixels, placement.radii[3] * pixels};
     if (!placement.clip) {

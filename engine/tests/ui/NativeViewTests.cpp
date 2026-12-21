@@ -98,10 +98,20 @@ TEST_F(NativeViewTest, PlacesTheViewWhereItsNodeLiesInEveryFrame) {
     EXPECT_EQ(frame.linear, math::Vec4(1.0F, 0.0F, 0.0F, 1.0F));
     EXPECT_FLOAT_EQ(frame.opacity, 1.0F);
     EXPECT_TRUE(frame.touchRegions.empty());
+    EXPECT_FALSE(frame.dragsHorizontally);
+    EXPECT_FALSE(frame.dragsVertically);
 
     const std::size_t placed = view.getFrameCount();
     frames(3);
     EXPECT_EQ(view.getFrameCount(), placed + 3);
+}
+
+TEST_F(NativeViewTest, TellsTheViewTheAxesThatTheAreasAroundItDrag) {
+    auto gui = mount(std::string(R"({"kind": "scroll", "width": 300, "height": 150, "children": [{"kind": "column", "children": [)") + kMap + R"(, {"kind": "label", "text": "Below", "height": 400}]}]})");
+    frames(2);
+    const platform::NativeViewClient::Frame& frame = getViews().getLast().getFrame();
+    EXPECT_TRUE(frame.dragsVertically);
+    EXPECT_FALSE(frame.dragsHorizontally);
 }
 
 TEST(NativeViewPlaceholderTest, ShowsThePlaceholderWhereThePlatformHasNoViews) {

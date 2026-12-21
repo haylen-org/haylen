@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8eb0d15af2150fafcabc1e750c9215dd56eee52a85c316abaf15742fb6a60801`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7895a47d60b23a5aacfc844a042d25dfc34b4002b9f58a409ac28b60eb531a38`.
 #pragma once
 
 #include <array>
@@ -155,6 +155,8 @@ class NativeViewClient final {
         bool visible{};
         std::uint32_t layer{};
         std::span<const HaylenRect> touchRegions{};
+        bool dragsHorizontally{};
+        bool dragsVertically{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformNativeViewFrame toC(const Frame& value) noexcept {
@@ -171,6 +173,8 @@ class NativeViewClient final {
             result.layer = value.layer;
             result.touchRegions = value.touchRegions.data();
             result.touchRegionsCount = value.touchRegions.size();
+            result.dragsHorizontally = value.dragsHorizontally;
+            result.dragsVertically = value.dragsVertically;
             return result;
         }
         [[nodiscard]] static Frame fromC(const HaylenPlatformNativeViewFrame& value) noexcept {
@@ -184,6 +188,8 @@ class NativeViewClient final {
             result.visible = value.visible;
             result.layer = value.layer;
             result.touchRegions = value.touchRegionsCount == 0 ? std::span<const HaylenRect>() : std::span<const HaylenRect>(value.touchRegions, value.touchRegionsCount);
+            result.dragsHorizontally = value.dragsHorizontally;
+            result.dragsVertically = value.dragsVertically;
             result.next = value.header.next;
             return result;
         }

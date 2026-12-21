@@ -48,7 +48,7 @@ class NativeViewCompositor final {
         math::Vec2 scale{1.0F, 1.0F};
     };
 
-    // Where a node drew its view in the frame: the rectangle of the node before its transform, the transforms around it, the clip of its pane in the units of the node, the entry of the node in the display list that it drew into, whether the node draws the view as a picture and the radii of its corners from the top left clockwise.
+    // Where a node drew its view in the frame: the rectangle of the node before its transform, the transforms around it, the clip of its pane in the units of the node, the entry of the node in the display list that it drew into, whether the node draws the view as a picture, the radii of its corners from the top left clockwise and the axes along which an area around the node moves its content with a drag.
     struct Placement {
         math::Rect2D bounds;
         Context::Reshape reshape;
@@ -57,6 +57,8 @@ class NativeViewCompositor final {
         bool exclusive = false;
         bool picture = false;
         std::array<float, 4> radii{};
+        bool dragsHorizontally = false;
+        bool dragsVertically = false;
         Backend::Cut cut;
     };
 

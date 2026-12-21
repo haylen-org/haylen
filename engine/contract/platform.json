@@ -326,7 +326,9 @@
             {"name": "opacity", "type": "f32", "documentation": "The opacity of the view from 0 to 1."},
             {"name": "visible", "type": "bool", "documentation": "Whether the view shows, which a node that scrolled out of sight or whose GUI hides turns off."},
             {"name": "layer", "type": "u32", "documentation": "The place of the view among the views and the overlays of the window, from 0 at the bottom. With the `overlays` stacking the view lies over everything of lower layers and under the overlay of its own layer."},
-            {"name": "touchRegions", "type": "list<rect>", "documentation": "The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view."}
+            {"name": "touchRegions", "type": "list<rect>", "documentation": "The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view."},
+            {"name": "dragsHorizontally", "type": "bool", "documentation": "Whether an area of the GUI around the view moves its content with a horizontal drag, such as a list that scrolls sideways, so a `cooperative` view hands such a drag that starts on it to the GUI once it passes the slop."},
+            {"name": "dragsVertically", "type": "bool", "documentation": "Whether an area of the GUI around the view moves its content with a vertical drag, such as a page that scrolls or a sheet, so a `cooperative` view hands such a drag that starts on it to the GUI once it passes the slop."}
           ]
         }
       ],

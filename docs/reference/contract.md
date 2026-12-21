@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 103 of the contract.
+The engine follows version 104 of the contract.
 
 ## The context content
 
@@ -1846,6 +1846,8 @@ Where a view lies in one frame, in framebuffer pixels of the window.
 | `visible` | `bool` | Whether the view shows, which a node that scrolled out of sight or whose GUI hides turns off. |
 | `layer` | `u32` | The place of the view among the views and the overlays of the window, from 0 at the bottom. With the `overlays` stacking the view lies over everything of lower layers and under the overlay of its own layer. |
 | `touchRegions` | `list<rect>` | The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view. |
+| `dragsHorizontally` | `bool` | Whether an area of the GUI around the view moves its content with a horizontal drag, such as a list that scrolls sideways, so a `cooperative` view hands such a drag that starts on it to the GUI once it passes the slop. |
+| `dragsVertically` | `bool` | Whether an area of the GUI around the view moves its content with a vertical drag, such as a page that scrolls or a sheet, so a `cooperative` view hands such a drag that starts on it to the GUI once it passes the slop. |
 
 ### `haylen.platform.NativeOverlay`
 

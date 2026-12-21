@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d2633e8686a13c76b72689e6d27e64e5ef6755ed740c7719566c9e5bbdb88748`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cb59b52510bd2db0c6a7f3c2cabd6d461dfdbc454d8caa1c34f5692b8d099825`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -149,6 +149,8 @@ typedef struct HaylenPlatformNativeViewFrame {
     uint32_t layer;
     const HaylenRect* touchRegions;
     size_t touchRegionsCount;
+    bool dragsHorizontally;
+    bool dragsVertically;
 } HaylenPlatformNativeViewFrame;
 
 // The id of the type of `HaylenPlatformNativeViewFrame`, the hash of `haylen.platform.NativeView.Frame`.

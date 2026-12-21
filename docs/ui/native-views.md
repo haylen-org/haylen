@@ -77,7 +77,7 @@ The property `interaction` says who takes the pointer over the view:
 
 | Value | Who takes the pointer |
 | --- | --- |
-| `cooperative` | The view takes taps and clicks, and a drag that scrolls an area of the GUI around it goes to the GUI. This is the default. |
+| `cooperative` | The view takes taps and clicks, and a drag that starts on it along an axis that an area of the GUI around it moves, such as a list that scrolls or a sheet, goes to the GUI once it passes the slop. Every frame tells the platform those axes. This is the default. |
 | `nativeFirst` | The view takes every pointer that lands on it. |
 | `none` | The view takes no pointer, so the GUI under it does. |
 

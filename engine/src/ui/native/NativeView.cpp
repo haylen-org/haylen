@@ -310,7 +310,16 @@ void NativeView::place(Context& context) {
     }
 
     const math::Rect2D& bounds = getBounds();
-    const NativeViewCompositor::Placement placement{.bounds = bounds, .reshape = context.getReshape(), .clip = context.getClip(), .entry = list->getEntries().size() - 1, .exclusive = exclusive, .picture = mode != platform::NativeViewsClient::Mode::Layered, .radii = getCornerRadii(bounds, context.isRightToLeft()), .cut = context.getBackend().getCut()};
+    NativeViewCompositor::Placement placement{.bounds = bounds, .reshape = context.getReshape(), .clip = context.getClip(), .entry = list->getEntries().size() - 1, .exclusive = exclusive, .picture = mode != platform::NativeViewsClient::Mode::Layered, .radii = getCornerRadii(bounds, context.isRightToLeft()), .cut = context.getBackend().getCut()};
+
+    // The areas around the node that a finger drags, such as a list that scrolls or a sheet, take a drag along their axes from a view that cooperates with them.
+    const PointerEvent down{.kind = PointerEvent::Kind::Down, .device = PointerEvent::Device::Touch};
+    for (const Component* around = getParent(); around != nullptr; around = around->getParent()) {
+        const GestureInterest interest = around->getGestureInterest(down);
+        placement.dragsHorizontally = placement.dragsHorizontally || interest.scrollsHorizontally || interest.pansHorizontally;
+        placement.dragsVertically = placement.dragsVertically || interest.scrollsVertically || interest.pansVertically;
+    }
+
     views->place(platformView, *this, *list, placement);
 }
 
