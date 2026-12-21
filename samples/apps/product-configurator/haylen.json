@@ -1,0 +1,30 @@
+{
+    "name": "Haylen Configurator",
+    "identifier": "com.haylen.app.configurator",
+    "version": "1.0.0",
+    "category": "productivity",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Configurator",
+        "width": 1280,
+        "height": 820,
+        "resizable": true,
+        "maxPixelDensity": 0,
+        "statusBar": "dark"
+    },
+    "design": {
+        "width": 1280,
+        "height": 820,
+        "scaling": "none"
+    },
+    "ui": {
+        "scaleMode": "physical"
+    },
+    "splash": {
+        "background": "#FFF1EDE6"
+    },
+    "clearColor": "#FFF1EDE6",
+    "graphics3d": {
+        "features": ["shadows", "screenEffects"]
+    }
+}

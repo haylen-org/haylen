@@ -1,0 +1,167 @@
+-- The frame of the app: the chair fills the screen as a play area that the camera turns over, a bar at the top holds the name of the chair, its price and the review of the order, and a card holds the options in a stack of their own, beside the chair on a wide window and under it on a narrow one. The frame mounts once in the scene of the app, so going to the options of a part changes only the inside of the card, and the review of the order opens over everything as a sheet.
+local events = require('haylen.events')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+local ui = require('haylen.ui')
+local viewport = require('haylen.viewport')
+
+local Product = require('product')
+local Showroom = require('showroom')
+local Style = require('style')
+
+local Shell = {}
+
+-- The scene of the app, which owns the showroom, the frame and the stack of the options.
+Shell.scene = {}
+
+-- The least change of the free part of the view, as a share of the view, that frames the chair again.
+Shell.tolerance = 1.0e-4
+
+function Shell.start()
+    scene.push(Shell.scene)
+end
+
+function Shell.scene:enter()
+    Shell.showroom = Showroom(self)
+    Shell.gui = ui.mount(Shell.frame(), {owner = self, placement = 'screen', sharedFocus = true})
+    Shell.stack = ui.navigationStack{gui = Shell.gui, id = 'options', root = require('screens.overview')(), owner = self}
+    Shell.area = {x = 0, y = 0, width = 0, height = 0}
+    Shell.adaptFrame()
+    -- The toasts keep to the part of the view that the chair shows in, clear of the bar and the options.
+    ui.setMessageArea{gui = Shell.gui, id = 'view'}
+    Shell.showTotal()
+
+    events.on('configurationChanged', function()
+        Shell.showTotal()
+    end, {owner = self})
+end
+
+function Shell.scene:update(dt)
+    Shell.adaptFrame()
+    Shell.frameChair()
+    Shell.followWheel()
+    Shell.showroom:update(dt, Shell.isSteering())
+end
+
+function Shell.scene:render()
+    Shell.showroom:render()
+end
+
+function Shell.frame()
+    local space = Style.space
+    return ui.stack{id = 'frame', align = 'stretch',
+        ui.playArea{id = 'stage', anchor = 'stretch', anchorTo = 'screen', autofocus = true, accessibilityLabel = 'The chair in 3D, which a drag turns around.'},
+        ui.column{id = 'view', anchor = 'stretch'},
+        ui.card{id = 'bar', anchor = 'stretchTop', height = Style.size.bar, margin = {space.s, space.s, 0, space.s}, padding = {0, space.m, 0, space.l},
+            ui.row{gap = space.s, grow = 1, alignItems = 'center',
+                ui.image{image = 'images/logo.svg', width = 40, height = 40, accessibilityHidden = true},
+                ui.label{text = Product.name, font = 'heading', grow = 1, wrap = false},
+                ui.label{id = 'total', text = '', font = 'heading', wrap = false},
+                ui.button{id = 'review', text = 'Review', variant = 'primary', onClick = function()
+                    Shell.review()
+                end},
+            },
+        },
+        ui.card{id = 'panel', padding = 0, ui.column{id = 'options', grow = 1, gap = 0, align = 'stretch'}},
+    }
+end
+
+-- Puts the options beside the chair on a wide window and under it on a narrow one, with the share of the height of the safe area that `Style.compactShare` gives, and keeps the node "view" on the part of the screen that the bar and the options leave to the chair.
+function Shell.adaptFrame()
+    local _, unit = ui.scale()
+    local safe = viewport.safeRect()
+    local wide = safe.width / unit >= Style.wideWidth
+    local height = wide and 0 or math.floor(safe.height / unit * Style.compactShare)
+    if wide == Shell.wide and height == Shell.panelHeight then
+        return
+    end
+    Shell.wide = wide
+    Shell.panelHeight = height
+
+    local space = Style.space
+    local top = Style.size.bar + space.s * 2
+    if wide then
+        Shell.gui:set('panel', {anchor = 'stretchRight', width = Style.size.panel, height = 'auto', margin = {top, space.s, space.s, 0}})
+        Shell.gui:set('view', {margin = {top, Style.size.panel + space.s * 2, space.s, space.s}})
+        return
+    end
+    Shell.gui:set('panel', {anchor = 'stretchBottom', width = 'auto', height = height, margin = {0, space.s, space.s, space.s}})
+    Shell.gui:set('view', {margin = {top, space.s, height + space.s * 2, space.s}})
+end
+
+-- Frames the chair again whenever the part of the view that the bar and the options leave changes, such as when the window resizes or a phone turns.
+function Shell.frameChair()
+    local view = Shell.gui:bounds('view')
+    if not view or view.width <= 0 or view.height <= 0 then
+        return
+    end
+
+    local visible = viewport.visibleRect()
+    local aspect = visible.width / visible.height
+    local x = (view.x - visible.x) / visible.width
+    local y = (view.y - visible.y) / visible.height
+    local width = view.width / visible.width
+    local height = view.height / visible.height
+    local area = Shell.area
+    local same = math.abs(area.x - x) < Shell.tolerance and math.abs(area.y - y) < Shell.tolerance and math.abs(area.width - width) < Shell.tolerance and math.abs(area.height - height) < Shell.tolerance
+    if same and Shell.aspect == aspect then
+        return
+    end
+
+    area.x, area.y, area.width, area.height = x, y, width, height
+    Shell.aspect = aspect
+    Shell.showroom:frame(area, aspect)
+end
+
+-- A wheel over the chair gives the stage the focus, so the camera comes closer even while a control of the options held the focus.
+function Shell.followWheel()
+    if not input.mouseInside() or ui.usingPointer() then
+        return
+    end
+    local scrollX, scrollY = input.mouseScroll()
+    if scrollX == 0 and scrollY == 0 then
+        return
+    end
+    Shell.gui:command('stage', 'focus')
+end
+
+-- Whether the camera reads the devices: while the stage or nothing holds the focus, so the arrows and the sticks never move the camera while they move between the options.
+function Shell.isSteering()
+    local focus = ui.focused()
+    return focus == nil or focus.id == 'stage'
+end
+
+function Shell.showTotal()
+    Shell.gui:set('total', {text = Product.money(Product.total())})
+end
+
+-- Confirms what the person just did in a toast under the chair.
+function Shell.notify(text, tone)
+    ui.showMessage{text = text, tone = tone or 'neutral', indicator = 'icon', owner = Shell.scene}
+end
+
+-- Opens the review of the order as a sheet as tall as it measures, which tells once the chair went to the cart.
+function Shell.review()
+    if Shell.reviewSheet and not Shell.reviewSheet.dismissed then
+        return
+    end
+    Shell.reviewSheet = ui.present(require('screens.review')(), {detents = {'fit'}, owner = Shell.scene, onDismiss = function(event)
+        if event.result == 'cart' then
+            Shell.notify('The ' .. Product.name .. ' is in your cart, at ' .. Product.money(Product.total()) .. '.', 'success')
+        end
+    end})
+end
+
+-- Asks before the choices go back to the chair as it comes.
+function Shell.confirmReset()
+    Shell.resetAlert = ui.presentAlert{title = 'Start over?', message = 'The chair goes back to its fabric, legs and arms as it comes.', owner = Shell.scene,
+        actions = {{id = 'keep', text = 'Keep my choices', role = 'cancel'}, {id = 'reset', text = 'Start over', role = 'destructive'}},
+        onDismiss = function(event)
+            if event.result == 'reset' then
+                Product.reset()
+                Shell.notify('The chair is as it comes.')
+            end
+        end}
+end
+
+return Shell
