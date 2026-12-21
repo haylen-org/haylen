@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `d248377ceaf1bdc118d3c92d25de1f276a26bd86f855fc338c8a8181d629e159`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `f318eae8473ec542ff9aaac25f36b25416f7aa234d6151159297aa096dc5c02a`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,11 @@ class TimersProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] TimersClient getClient() noexcept {
         return TimersClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static TimersProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<TimersProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

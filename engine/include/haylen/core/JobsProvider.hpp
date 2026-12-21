@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8606942b2cc197c5de597ada9b69fd50f44fd915f4ed8cefb01ab3b56935fd25`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d00ab4454ac40dfd864d31d3285549413092af534ecfacfda069aa9260ba0e72`.
 #pragma once
 
 #include <cstdint>
@@ -29,6 +29,11 @@ class JobsProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] JobsClient getClient() noexcept {
         return JobsClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static JobsProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<JobsProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

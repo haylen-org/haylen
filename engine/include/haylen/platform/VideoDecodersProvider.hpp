@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a6469ba7a2aa3694f96b6e378020ee02122d35894b8315bf0165d3dbed5d1d06`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `488f7c6e063d11916a6eef6507a7937c4dd5dd8279bad479ce865aecc9197e9b`.
 #pragma once
 
 #include <cstdint>
@@ -29,6 +29,11 @@ class VideoDecodersProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] VideoDecodersClient getClient() noexcept {
         return VideoDecodersClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static VideoDecodersProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<VideoDecodersProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

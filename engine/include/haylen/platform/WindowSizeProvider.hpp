@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5b26f845602136903a1b8a77cb02571b164ded68bf6946c09429ab9dc9770f5e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8fe8a424765370c2b9173ad4e4d0b42016c6e1252ffc0b53cb9b703bf3300b0e`.
 #pragma once
 
 #include <cstdint>
@@ -28,6 +28,11 @@ class WindowSizeProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] WindowSizeClient getClient() noexcept {
         return WindowSizeClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static WindowSizeProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<WindowSizeProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

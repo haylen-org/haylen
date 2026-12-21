@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8735e0d5c8319b744bc9ae5cb4543556ae83875dfc7c0aceb27718b9aa0edf7e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `214374753418ae88f0d32b075d69239dfdf75093fe3c713c12f788506dc4827f`.
 #pragma once
 
 #include <cstddef>
@@ -29,6 +29,11 @@ class PeerConnectionProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] PeerConnectionClient getClient() noexcept {
         return PeerConnectionClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static PeerConnectionProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<PeerConnectionProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

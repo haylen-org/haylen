@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3092b87d54bb5c3e2e21d5206889b18cfc41afdad580cd818ae85a856e6ab323`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `481fc533b4f3ac0ecf667fbfaa66ba5453d286d0d307c6bd8a3b8493a6d0ba06`.
 #pragma once
 
 #include <cstdint>
@@ -28,6 +28,11 @@ class SystemProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] SystemClient getClient() noexcept {
         return SystemClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static SystemProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<SystemProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

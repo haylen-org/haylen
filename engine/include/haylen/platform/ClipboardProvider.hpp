@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4133ebd3d0b8bfcb66cb4d722549ebfcad3340359f361f5d7c6556b3f27e5ed8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4521935b0948df03cadc99f28a32e35d09c8ce86c83f8d5a48dd7d25f6c17417`.
 #pragma once
 
 #include <cstdint>
@@ -28,6 +28,11 @@ class ClipboardProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] ClipboardClient getClient() noexcept {
         return ClipboardClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static ClipboardProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<ClipboardProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

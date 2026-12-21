@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `5bb31bfc6cf15c9ad2aac40fdbbea472887f443b6853909072addc51a4212d84`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6f8287c1aac793be2959c6468cdbfd52ef86fe30c3ff5c488e52aa734f2c4a8f`.
 #pragma once
 
 #include <cstdint>
@@ -29,6 +29,11 @@ class MatchmakersProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] MatchmakersClient getClient() noexcept {
         return MatchmakersClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static MatchmakersProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<MatchmakersProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `28907e4eeaed366459abf13268aed68ddbec16aa1d523346b928ce4e31ea9af3`.
+// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `9fb1ac99dcf9bffa576aeee0da0e120f9f87ed6004a8334fd09b7bbcecc84803`.
 #pragma once
 
 #include <cstdint>
@@ -29,6 +29,11 @@ class ViewportProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] ViewportClient getClient() noexcept {
         return ViewportClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static ViewportProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<ViewportProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

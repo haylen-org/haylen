@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1c296420143a1f045434da22ce1855a7cd18410d8826f9790e8bc737278806c4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7fb89ff6fd68d3836bfe626822465401975a87c6f85eac44eab4226a18daabf6`.
 #pragma once
 
 #include <cstdint>
@@ -28,6 +28,11 @@ class BridgeHandlerProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] BridgeHandlerClient getClient() noexcept {
         return BridgeHandlerClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static BridgeHandlerProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<BridgeHandlerProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

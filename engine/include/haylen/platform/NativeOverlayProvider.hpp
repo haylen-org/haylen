@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7b6bdcb09aaf3c6f705cd6552e9f72b1535c5fd58fa7cab4e63e042d78a88de9`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `635c19de06ba2f73a4f61aba8b8fb3f964069cd1df7634692afce4ec06d85af3`.
 #pragma once
 
 #include <cstdint>
@@ -28,6 +28,11 @@ class NativeOverlayProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] NativeOverlayClient getClient() noexcept {
         return NativeOverlayClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static NativeOverlayProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<NativeOverlayProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

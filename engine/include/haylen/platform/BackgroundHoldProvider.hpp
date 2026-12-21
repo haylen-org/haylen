@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d009b0a3daec3f87d3852a3a52b359b7dca9f4fe4839739a5e8cd7595ba41a0d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9c64025f56c6de729477fcf8f6312af9a7b70816841b91a0f1a99dffb52c7053`.
 #pragma once
 
 #include <cstdint>
@@ -25,6 +25,11 @@ class BackgroundHoldProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] BackgroundHoldClient getClient() noexcept {
         return BackgroundHoldClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static BackgroundHoldProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<BackgroundHoldProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

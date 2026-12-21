@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `749efdfd6f504092e2c9efc11996b6105ccf563a0f4481b24165fac1447be4d6`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `fd5b7ba2623efc373a38c391f8ffd80e1763b55bfdd45eb710610508a72058d7`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,11 @@ class StartHoldsProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] StartHoldsClient getClient() noexcept {
         return StartHoldsClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static StartHoldsProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<StartHoldsProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

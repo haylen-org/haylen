@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `83c829ad633ca3f9f0f2ee39d8b21adc9d3db952fb18b1faee3424f295575c66`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `454c8f20fd3334ea05c65cad5d07685af87939fdd8bdb19732fa408efdd37a71`.
 #pragma once
 
 #include <cstdint>
@@ -32,6 +32,11 @@ class DrawingsProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] DrawingsClient getClient() noexcept {
         return DrawingsClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static DrawingsProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<DrawingsProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

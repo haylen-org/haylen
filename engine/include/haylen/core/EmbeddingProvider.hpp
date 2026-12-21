@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `65d96ea144cc864be718bf0404a742a7fc365821254988862a5aff1441a338d3`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `decdc2245c2e797eabfd875f04a3eb1eae7f91c05fac0b70811be165a00cea90`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,11 @@ class EmbeddingProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] EmbeddingClient getClient() noexcept {
         return EmbeddingClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static EmbeddingProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<EmbeddingProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

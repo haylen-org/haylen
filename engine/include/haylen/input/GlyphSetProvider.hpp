@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `9f29bf612fb79c56d7ef713c38b80f6de4e3d2143604eb9704293dd5605855bc`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `6ce933bb5d2d0afec91aae633223a6a3266f2ab948bd4e068c7e4696770f55e7`.
 #pragma once
 
 #include <cstdint>
@@ -29,6 +29,11 @@ class GlyphSetProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] GlyphSetClient getClient() noexcept {
         return GlyphSetClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static GlyphSetProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<GlyphSetProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

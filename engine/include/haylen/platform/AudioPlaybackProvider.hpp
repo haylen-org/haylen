@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5361b906a2a31d773c72a1ee7e96f96aefca9901e71399ecee989c629e4eead5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c231f9ef001e66f4da202b5eaaa44b773069bc4023af8a434c4386bc08d85ea4`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,11 @@ class AudioPlaybackProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] AudioPlaybackClient getClient() noexcept {
         return AudioPlaybackClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static AudioPlaybackProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<AudioPlaybackProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

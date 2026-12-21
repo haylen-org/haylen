@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6a7ea32ad923557bf121a957be3ff4202ee20636e32a941b7c2c37eae420d237`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `0e3847c5774d17860f8e681439d1473f857055b992eca1c6878a48b5e26967a9`.
 #pragma once
 
 #include <cstdint>
@@ -28,6 +28,11 @@ class TextInputSessionProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] TextInputSessionClient getClient() noexcept {
         return TextInputSessionClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static TextInputSessionProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<TextInputSessionProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

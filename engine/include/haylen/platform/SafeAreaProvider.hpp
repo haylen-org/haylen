@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0067b56bd5adc848ef1a9d1ded516d9f4314c999fb114758962d5a7be5b8febe`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d1c0d130878e2febbffae1aed5a657c5007410844e118cae9e2db53e6e663c62`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,11 @@ class SafeAreaProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] SafeAreaClient getClient() noexcept {
         return SafeAreaClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static SafeAreaProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<SafeAreaProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

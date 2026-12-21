@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `28381a586ff3c34e4caadc04750b1e22dd990669d32a387addc626d821d6132b`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6d389811d9e973c8ea249c11e5ede8052dedc1bcb092764881c28a2d8b71190b`.
 #pragma once
 
 #include <cstdint>
@@ -29,6 +29,11 @@ class SnapshotsProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] SnapshotsClient getClient() noexcept {
         return SnapshotsClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static SnapshotsProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<SnapshotsProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `584fe45d1f325c7a97da1f02720aed7c8500f163b248158d0228b6543f626644`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `11029e3f54920998d7278fc6edb00c1d8946e0e793f8d978af13de6e21b653b6`.
 #pragma once
 
 #include <cstddef>
@@ -29,6 +29,11 @@ class SystemFontsProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] SystemFontsClient getClient() noexcept {
         return SystemFontsClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static SystemFontsProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<SystemFontsProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6b286c31b23b6fdc60dbaccfba41c1b7f1e3667d9cbe3b4dea1089a865378ad8`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `95c547674d8efea3ec7e20d64b006b9104dc968b23ee7f8bdbef946d39488d77`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,11 @@ class LayersProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] LayersClient getClient() noexcept {
         return LayersClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static LayersProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<LayersProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4389f38803acb6cc912ebf127180790fbe5d7578fc706f8839a94dcedab7ef6f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `31938ffbaa11abe38a92557c1d8e408f1695d1f6f0f63c580c03ae48e22d3b1a`.
 #pragma once
 
 #include <cstddef>
@@ -28,6 +28,11 @@ class WebTransportConnectionProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] WebTransportConnectionClient getClient() noexcept {
         return WebTransportConnectionClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static WebTransportConnectionProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<WebTransportConnectionProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

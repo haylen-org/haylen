@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `ea4f585d2ef56f21bcf36ae1c7b008ea35934345855ec87c876e1eaac3cdeed0`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `ec70df28341a4dab31b8d268524aa2d4d4887059d49c5cf46e174912b7155292`.
 #pragma once
 
 #include <cstdint>
@@ -28,6 +28,11 @@ class ResumeStoreProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] ResumeStoreClient getClient() noexcept {
         return ResumeStoreClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static ResumeStoreProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<ResumeStoreProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

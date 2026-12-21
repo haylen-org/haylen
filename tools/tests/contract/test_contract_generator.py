@@ -201,6 +201,8 @@ class ContractGeneratorTest:
         )
         assert "    [[nodiscard]] virtual const haylen::core::Variant& getValue() = 0;" in provider
         assert "    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {" in provider
+        assert "    [[nodiscard]] static ShapesProvider* findProvider(HaylenObject object) noexcept {" in provider
+        assert "        return object.table == &getTable() ? static_cast<ShapesProvider*>(object.self) : nullptr;" in provider
         assert 'haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ShapesProvider*>(self)->getKnownChains(), ShapesClient::kName, "createShape");' in provider
         assert "template <> struct EnumNames<haylen::test::ShapesClient::Mode> : EnumTable<haylen::test::ShapesClient::Mode> {" in client
         assert '    static constexpr std::array<Entry, 2> kNames{{{"fill", Value::Fill}, {"stroke", Value::Stroke}}};' in client

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `441c0517c0791e845edf742d52d37d1c00403004a5c960b6fdf6d8f6a9298f74`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `67c0527720cb5ae7aae8f5ceebb6a74ac3ea2817f30106840b54f765900a5021`.
 #pragma once
 
 #include <cstdint>
@@ -26,6 +26,11 @@ class SessionProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] SessionClient getClient() noexcept {
         return SessionClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static SessionProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<SessionProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

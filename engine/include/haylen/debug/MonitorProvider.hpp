@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `82de77a23ee17046445eb27a3e0f836e2bee1a419a9f088b724ffd10541152f8`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `17012b8a28e245ea3182f11dd270cb12dd6262d3dfc1f3a4241a57787cb0718e`.
 #pragma once
 
 #include <cstdint>
@@ -26,6 +26,11 @@ class MonitorProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] MonitorClient getClient() noexcept {
         return MonitorClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static MonitorProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<MonitorProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

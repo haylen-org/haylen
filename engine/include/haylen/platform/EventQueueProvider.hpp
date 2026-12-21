@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0aa7b8c5cb7435e08050ecce5f03b2aa5f717d514263581b781a1ed54ac1c8eb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3625d7dd097ed113369edc6e0fb78f22391d06ba54dc5b5ede79a2a6f527c997`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,11 @@ class EventQueueProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] EventQueueClient getClient() noexcept {
         return EventQueueClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static EventQueueProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<EventQueueProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

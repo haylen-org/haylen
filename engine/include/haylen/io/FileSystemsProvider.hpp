@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `fbabedda7b6c5bc5c358312136da90043655d5daf011d1025fd29ce550bd7ec9`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `2eb0f91609e9242c449fbc038434d3212b27f4a340722cea910ce7fc79d30b30`.
 #pragma once
 
 #include <cstdint>
@@ -29,6 +29,11 @@ class FileSystemsProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] FileSystemsClient getClient() noexcept {
         return FileSystemsClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static FileSystemsProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<FileSystemsProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

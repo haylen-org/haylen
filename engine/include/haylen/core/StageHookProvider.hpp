@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `73915ab077fc2eb5bbcabfe9811896c428bce0239890f48f0db9de7c4b2bd279`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `266ce0b2723511fb727f0337ad303db4f37b11e73469d17833187441bb115e5b`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,11 @@ class StageHookProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] StageHookClient getClient() noexcept {
         return StageHookClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static StageHookProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<StageHookProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

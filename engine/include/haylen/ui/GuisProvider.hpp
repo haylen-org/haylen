@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ec002f83de777b86d22ea58c9093e73d16d462e89709ba369a4c6a119c3f97eb`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `97ca2ad9b51519798396bfe46f1b23c7e0702c8897ea7ed9fdbc76b2b82ca20e`.
 #pragma once
 
 #include <cstdint>
@@ -31,6 +31,11 @@ class GuisProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] GuisClient getClient() noexcept {
         return GuisClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static GuisProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<GuisProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

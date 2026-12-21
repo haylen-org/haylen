@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `aa8c371d54bde5f418ab1ba641662d0e2c769314eafc23d0af67b179c445f669`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2051cea75b55b6450e13d8202032986fd0b7027e741b82dfee660919d14bfa28`.
 #pragma once
 
 #include <cstdint>
@@ -30,6 +30,11 @@ class RecognizersProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] RecognizersClient getClient() noexcept {
         return RecognizersClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static RecognizersProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<RecognizersProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

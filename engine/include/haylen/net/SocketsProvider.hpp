@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `5451d221403ea922925fa4b8ca17c9ad7c1b2463e4e1b4e54b203f9cae5e5e8b`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6b930de9f46ca2b9bdbe080befd8096d0a04e1e255550d76482abec26b8cbc21`.
 #pragma once
 
 #include <cstdint>
@@ -26,6 +26,11 @@ class SocketsProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] SocketsClient getClient() noexcept {
         return SocketsClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static SocketsProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<SocketsProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

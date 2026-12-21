@@ -158,7 +158,7 @@ try {
 }
 ```
 
-The provider of the C++ layer is a base class whose virtual functions a plugin implements. Its table runs every function through `core::ContractGuard`, so no C++ exception crosses the boundary: a `core::ContractError` keeps its result and code, any other exception becomes `failed` with its sentence, and a function without errors is `noexcept`. A provider returns a variant as a reference to a value that it keeps until its next call, so the text of the value stays valid while the caller reads it.
+The provider of the C++ layer is a base class whose virtual functions a plugin implements. Its table runs every function through `core::ContractGuard`, so no C++ exception crosses the boundary: a `core::ContractError` keeps its result and code, any other exception becomes `failed` with its sentence, and a function without errors is `noexcept`. A provider returns a variant as a reference to a value that it keeps until its next call, so the text of the value stays valid while the caller reads it. The static `findProvider` returns the provider of C++ behind an object whose table is the table of its class, or null for an object that another implementation made, so a service takes its own objects back without a call through their table, such as the mixer that plays a sound of the engine from its memory and a sound of a plugin through its stream.
 
 ```cpp
 class Memory final : public haylen::core::MemoryProvider {

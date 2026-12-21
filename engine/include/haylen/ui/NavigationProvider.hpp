@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `af0ad3c1c36e0035931ffdd87b57b48600ddbfb3de159decd48ed9601fc2fed3`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ca3d68e65fccbbbb7578d7bbbc9095ff5c819cac61b1b00636078cb786924afe`.
 #pragma once
 
 #include <cstdint>
@@ -28,6 +28,11 @@ class NavigationProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] NavigationClient getClient() noexcept {
         return NavigationClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static NavigationProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<NavigationProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

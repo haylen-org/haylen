@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `389d2b05279b33a3d41b36114bf76049db1fa14ac616c7311474b7c881dff1eb`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `84b73f2d30a6065f36f90dd4afc122cd62fc64c8cc47b964a70a0983ddc61f22`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,11 @@ class RuntimesProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] RuntimesClient getClient() noexcept {
         return RuntimesClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static RuntimesProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<RuntimesProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

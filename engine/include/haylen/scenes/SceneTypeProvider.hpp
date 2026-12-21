@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `96c892235511de7ce730456dcc153ee8c7f2064c1fb9c356a7462c47c9ca7497`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `77cf7f410a4b8ed952c245b54e8dc7cce0536bcf14c0f1a59c8491804ba69705`.
 #pragma once
 
 #include <cstdint>
@@ -28,6 +28,11 @@ class SceneTypeProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] SceneTypeClient getClient() noexcept {
         return SceneTypeClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static SceneTypeProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<SceneTypeProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

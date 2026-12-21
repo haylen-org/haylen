@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `72f7c88bb7e17f3be0d33578f675d715c639ae08bcc26dec53e8729caaf04d3c`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e737dbe2ebe754886daaa2fae47c1f0aadde5e30ef61e31c9592ab11bc6630dc`.
 #pragma once
 
 #include <cstdint>
@@ -28,6 +28,11 @@ class AuthenticatorProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] AuthenticatorClient getClient() noexcept {
         return AuthenticatorClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static AuthenticatorProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<AuthenticatorProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

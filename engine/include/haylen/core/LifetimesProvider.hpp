@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `15fc3ee557f51f87f204522bc4e5003398c83332fe0e19da76763d433edb9574`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `3b13547a353d2146054b8c2638b764baea1835a6a26b261aff117124160130b7`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,11 @@ class LifetimesProvider {
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
     [[nodiscard]] LifetimesClient getClient() noexcept {
         return LifetimesClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static LifetimesProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<LifetimesProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
