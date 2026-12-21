@@ -4,7 +4,7 @@ import shutil
 import tarfile
 import threading
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TextIO
 
@@ -85,8 +85,8 @@ class AndroidGpuTests:
         self.context.terminal.success("The GPU tests of Android passed.")
         return {"tree": str(tree.folder), "abi": abi, "graphicsApi": api, "output": str(output)}
 
-    def package(self, folder: Path, abi: str) -> Path:
-        """Packages the library of the tests without its debug information, which the build strips, the reference images and the shader packages of 3D of the tree into the APK of the test app, aligned and signed with a key that the tree keeps."""
+    def package(self, folder: Path, abi: str, library: str | None = LIBRARY) -> Path:
+        """Packages the library of the program of the test app, the GPU tests or a benchmark that draws, without its debug information, which the build strips, the reference images and the shader packages of 3D of the tree into the APK of the test app, aligned and signed with a key that the tree keeps. The manifest names the library of the GPU tests, so the library of another program goes into the APK under that name, and an APK without a library, which installs and never starts, stands for the app of a run that only pushes programs, as Device Farm asks for one."""
         apk = folder / "apk"
         assets = apk / "assets"
         Folders.remove(assets)
@@ -96,8 +96,9 @@ class AndroidGpuTests:
         unsigned = apk / "unsigned.apk"
         link = [self.sdk.build_tool("aapt2"), "link", "--manifest", AndroidGpuTests.MANIFEST, "-I", jar, "--min-sdk-version", str(AndroidNdk.MINIMUM_API), "--target-sdk-version", str(level)]
         self.context.process.run([*link, "-A", assets, "-o", unsigned])
-        with zipfile.ZipFile(unsigned, "a", compression=zipfile.ZIP_DEFLATED) as archive:
-            archive.write(folder / "bin" / "stripped" / AndroidGpuTests.LIBRARY, f"lib/{abi}/{AndroidGpuTests.LIBRARY}")
+        if library:
+            with zipfile.ZipFile(unsigned, "a", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.write(folder / "bin" / "stripped" / library, f"lib/{abi}/{AndroidGpuTests.LIBRARY}")
         aligned = apk / "aligned.apk"
         self.context.process.run([self.sdk.build_tool("zipalign"), "-f", "-p", "4", unsigned, aligned])
 
@@ -115,14 +116,20 @@ class AndroidGpuTests:
         self.context.process.run([self.sdk.build_tool("apksigner"), "sign", "--ks", key, "--ks-pass", "env:HAYLEN_KEY_PASSWORD", "--out", signed, aligned], env=environment)
         return signed
 
-    def launch_command(self, serial: str, api: str | None, environment: Mapping[str, str]) -> list[object]:
-        """The command that stops the test app if it runs, starts it again and waits for its activity, with the variables of the tests as the string array extra `environment`, whose items `am` splits at the commas they do not escape."""
+    def launch_command(self, serial: str, api: str | None, environment: Mapping[str, str], arguments: Sequence[str] = ()) -> list[object]:
+        """The command that stops the test app if it runs, starts it again and waits for its activity, with the variables of the tests as the string array extra `environment` and the arguments of its program as the string array extra `arguments`, whose items `am` splits at the commas they do not escape."""
         variables = GpuTestResults.variables(environment)
         if api:
             variables[DesktopGpuTests.API_VARIABLE] = api
-        items = ",".join(f"{name}={value}".replace(",", "\\,") for name, value in sorted(variables.items()))
-        extra = ["--esa", "environment", shlex.quote(items)] if items else []
-        return self.bridge.command(serial, "shell", "am", "start", "-S", "-W", "-n", f"{AndroidGpuTests.APP}/android.app.NativeActivity", *extra)
+        items = [f"{name}={value}" for name, value in sorted(variables.items())]
+        extras = [*AndroidGpuTests.string_array("environment", items), *AndroidGpuTests.string_array("arguments", arguments)]
+        return self.bridge.command(serial, "shell", "am", "start", "-S", "-W", "-n", f"{AndroidGpuTests.APP}/android.app.NativeActivity", *extras)
+
+    @staticmethod
+    def string_array(name: str, items: Sequence[str]) -> list[str]:
+        """The option of `am` that hands the items as a string array extra, or none without items."""
+        joined = ",".join(item.replace(",", "\\,") for item in items)
+        return ["--esa", name, shlex.quote(joined)] if joined else []
 
     def process_id(self, serial: str) -> str:
         """The id of the process of the test app on the device, or an empty text when it does not run."""

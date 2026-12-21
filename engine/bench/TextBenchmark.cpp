@@ -11,6 +11,7 @@
 #include "haylen/text/LineHeights.hpp"
 #include "haylen/text/RuleHighlighter.hpp"
 #include "haylen/text/Search.hpp"
+#include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
@@ -145,8 +146,8 @@ class TextBenchmark final {
     }
 };
 
-} // namespace haylen::bench
-
-int main() {
-    return haylen::bench::TextBenchmark::run();
+int BenchmarkProgram::run(int, char**) {
+    return TextBenchmark::run();
 }
+
+} // namespace haylen::bench

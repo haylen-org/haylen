@@ -66,6 +66,26 @@ The `physics` benchmark steps the 3D pile of 4000 boxes once more in a world wit
 
 The `render` benchmark also counts the allocations of the frame thread per frame. On a real device they include what the device and the driver of its API allocate through the allocation functions of C++. The Metal driver of Apple, for example, allocates two small blocks for every command buffer, which no device of the engine can avoid, so a scene that allocates nothing on the null device shows two allocations per frame on Metal.
 
+## Phones
+
+The benchmarks run on phones too, so the numbers of a modest phone show what a frame costs where it matters most. The option `--target` builds the benchmark for the phone in Release, runs it there and shows the same report as on a machine:
+
+```sh
+haylen engine bench --suite nodes --target android --gpu
+haylen engine bench --suite core --target ios-simulator
+haylen engine bench --suite render --target ios --device <udid>
+```
+
+On Android, a benchmark that draws runs inside the test app of the GPU tests, whose APK carries the library of the benchmark, since some devices give the Vulkan driver only to apps. The other benchmarks run as programs that adb pushes into a folder of their own on the device, which the run removes afterwards. On the iOS simulator every benchmark is a program that the simulator starts. On an iOS device every benchmark runs inside the test app, which Xcode signs for the team of `HAYLEN_APPLE_TEAM`, and the `lua` suite does not run there, since the app cannot reach the package of the benchmark on this machine. The test app writes the rows and the exit status of the benchmark into its files, and the run copies them back and uninstalls the app.
+
+The Android phones of AWS Device Farm run the benchmarks without a phone at hand. The option `--device-farm` names them by the names that Device Farm gives them:
+
+```sh
+haylen engine bench --suite physics --target android --device-farm "Google Pixel 9,Samsung Galaxy S25"
+```
+
+The run creates a project of Device Farm, uploads the test app, a test package with the program of a benchmark that draws nothing and a test specification, whose commands run on the host of each phone. They start the benchmark once for each graphics API through adb and keep its rows and its exit status with the files of the job, which the run downloads into the tree and shows as one report for each phone. Whatever the run ends with, it deletes the project and checks that it is gone. The [hardware testing guide](hardware-testing.md#real-devices-on-device-farm) gives the cost and the credentials.
+
 ## Software rasterizers
 
 Machines without a GPU, such as containers and the runners of continuous integration, draw through software rasterizers: Mesa lavapipe for Vulkan and Mesa llvmpipe for OpenGL on Linux, WARP for Direct3D on Windows, and SwiftShader for WebGPU in a headless Chrome. They draw the same pixels as a GPU, but on the processor. So their numbers measure the processor and the rasterizer, not a GPU, and they only compare runs on the same machine. A report of such numbers names the rasterizer, which the first line of the output gives. The timer queries of OpenGL on llvmpipe measure only how long the commands take to reach the rasterizer, which draws them later on its own threads, and the first query of a context reports a time far longer than the run. So on llvmpipe the `GPU ms` of OpenGL means little, and `Frame ms` shows the cost of the frame.

@@ -1,0 +1,46 @@
+import json
+import zipfile
+from typing import ClassVar
+
+import pytest
+
+from haylen.core.errors.build_error import BuildError
+from haylen.engine.device_farm_benchmarks import DeviceFarmBenchmarks
+from tests.support.recorded_commands import RecordedCommands
+
+
+class DeviceFarmBenchmarksTest:
+    ROW: ClassVar[dict[str, object]] = {"name": "Mixed 10000 nodes", "average": 4.0, "p50": 3.5, "p95": 6.0, "p99": 7.0, "runs": 60}
+
+    @staticmethod
+    def keep(folder, files: dict[str, str]) -> None:
+        """Writes the archive of the files that Device Farm keeps of a job."""
+        folder.mkdir(parents=True)
+        with zipfile.ZipFile(folder / DeviceFarmBenchmarks.KEPT, "w") as archive:
+            for name, text in files.items():
+                archive.writestr(f"Host_Machine_Files/$DEVICEFARM_LOG_DIR/{name}", text)
+
+    def test_the_report_of_a_phone_reads_the_rows_and_status_of_each_api_from_the_kept_files(self, tmp_path):
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path)})
+        files = {"vulkan/benchmark-status": "0\n", "vulkan/benchmark-results.jsonl": json.dumps(DeviceFarmBenchmarksTest.ROW) + "\n", "openGlEs/benchmark-status": "3\n"}
+        DeviceFarmBenchmarksTest.keep(tmp_path / "jobs" / "google-pixel-9", files)
+
+        report = DeviceFarmBenchmarks(recorded.context).report("Google Pixel 9", tmp_path / "jobs", "nodes", ["vulkan", "openGlEs"])
+
+        assert report["device"] == "Google Pixel 9"
+        assert report["graphicsApis"] == ["vulkan"]
+        assert report["results"] == [{"graphicsApi": "vulkan", "rows": [DeviceFarmBenchmarksTest.ROW]}]
+
+    def test_a_phone_whose_benchmark_failed_names_its_exit_code(self, tmp_path):
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path)})
+        DeviceFarmBenchmarksTest.keep(tmp_path / "jobs" / "google-pixel-9", {"Default/benchmark-status": "1\n"})
+
+        with pytest.raises(BuildError, match='failed with exit code 1 on "Google Pixel 9"'):
+            DeviceFarmBenchmarks(recorded.context).report("Google Pixel 9", tmp_path / "jobs", "core", [None])
+
+    def test_the_specification_runs_each_api_and_keeps_its_files(self):
+        specification = DeviceFarmBenchmarks.specification("nodes", "haylen-node-benchmark", ["vulkan", "openGlEs"], drawing=True)
+
+        assert '"mkdir -p $DEVICEFARM_LOG_DIR/vulkan"' in specification
+        assert "--esa arguments --graphics-api,openGlEs" in specification
+        assert specification.endswith("artifacts:\n  - $DEVICEFARM_LOG_DIR\n")

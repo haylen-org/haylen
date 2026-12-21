@@ -19,6 +19,8 @@ class EngineTree:
     SANITIZERS = ("address", "thread")
     # The options that leave out what a tree for one purpose does not build.
     ONLY_TESTS = ("-DHAYLEN_BUILD_TESTS=ON", "-DHAYLEN_BUILD_PLAYER=OFF", "-DHAYLEN_BUILD_SDK=OFF", "-DHAYLEN_BUILD_TOOLS=OFF", "-DHAYLEN_BUILD_BENCHMARKS=OFF")
+    # The options of a tree of a phone or a simulator that builds the benchmarks alone.
+    ONLY_BENCHMARKS = ("-DHAYLEN_BUILD_BENCHMARKS=ON", "-DHAYLEN_BUILD_TESTS=OFF", "-DHAYLEN_BUILD_PLAYER=OFF", "-DHAYLEN_BUILD_SDK=OFF", "-DHAYLEN_BUILD_TOOLS=OFF")
 
     def __init__(self, context: ToolingContext, name: str) -> None:
         self.context = context

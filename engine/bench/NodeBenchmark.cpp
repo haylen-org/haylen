@@ -31,6 +31,7 @@
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 #include "support/BenchmarkTable.hpp"
+#include "support/BenchmarkProgram.hpp"
 
 namespace haylen::bench {
 
@@ -172,8 +173,8 @@ class NodeBenchmark final {
     }
 };
 
-} // namespace haylen::bench
-
-int main(int argc, char** argv) {
-    return haylen::bench::BenchmarkGpu::run(argc, argv, &haylen::bench::NodeBenchmark::run);
+int BenchmarkProgram::run(int argc, char** argv) {
+    return BenchmarkGpu::run(argc, argv, &NodeBenchmark::run);
 }
+
+} // namespace haylen::bench

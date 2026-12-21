@@ -11,6 +11,7 @@
 #include "haylen/3d/terrain/TerrainScatter3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
@@ -94,8 +95,8 @@ class TerrainBenchmark final {
 
 };
 
-} // namespace haylen::bench
-
-int main() {
-    return haylen::bench::TerrainBenchmark::run();
+int BenchmarkProgram::run(int, char**) {
+    return TerrainBenchmark::run();
 }
+
+} // namespace haylen::bench

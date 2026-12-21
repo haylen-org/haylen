@@ -629,20 +629,31 @@ Result: the build tree with what ran, which depends on what the command ran:
 ### engine bench
 
 ```sh
-haylen engine bench [--suite <suite>] [--graphics-api <api>] [--gpu]
+haylen engine bench [--suite <suite>] [--graphics-api <api>] [--gpu] [--target <target>] [--device <device>] [--device-farm <devices>]
 ```
 
-Builds a benchmark in Release and runs it on this machine. The [benchmarks guide](../tools/benchmarks.md) lists the suites and what they measure. Each run prints the table of the benchmark, and the command ends with the results of every graphics API, where an API whose device cannot start on this machine shows a hollow dot.
+Builds a benchmark in Release and runs it, on this machine by default. The [benchmarks guide](../tools/benchmarks.md) lists the suites and what they measure.
+
+| Option | Meaning |
+| --- | --- |
+| `--suite` | The benchmark, `sprites` by default. The `sprites` and `content` suites run only on a desktop. |
+| `--graphics-api` | The graphics API that a benchmark that draws draws through. |
+| `--gpu` | Runs a benchmark that draws once on every graphics API of the build. |
+| `--target` | Where the benchmark runs: this machine by default, `android`, `ios-simulator` or `ios`. |
+| `--device` | The Android device, the simulator or the iOS device, which `haylen devices` lists. |
+| `--device-farm` | The names of the Android phones of AWS Device Farm, separated by commas, with `--target android`. |
+
+Each run prints the rows of the benchmark with their percentiles, and the command ends with the result of every graphics API, where an API whose device cannot start there shows a hollow dot.
 
 ```text
-Results of the "sprites" benchmark  3
+Results of the "render" benchmark on this machine  3
   Graphics API  Result
   metal         ✓ Ran
-  vulkan        ○ Cannot start on this machine
+  vulkan        ○ Cannot start here
   openGl        ✓ Ran
 ```
 
-Result: `suite` and `graphicsApis`, the APIs that the benchmark ran on.
+Result: `suite`, `graphicsApis`, the APIs that the benchmark ran on, `results`, the rows of each API, and `target`, with `device` on a phone. A run on Device Farm gives `suite`, `target`, `devices`, the result of each phone, and `output`, the folder of the files of its jobs.
 
 ### engine fuzz
 

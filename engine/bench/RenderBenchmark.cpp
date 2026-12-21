@@ -75,6 +75,8 @@
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 #include "support/BenchmarkTable.hpp"
+#include "support/BenchmarkProgram.hpp"
+#include "support/BenchmarkShaders.hpp"
 
 namespace haylen::bench {
 
@@ -87,10 +89,10 @@ class RenderBenchmark final {
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Render Benchmark", "identifier": "com.haylen.app.renderbenchmark", "design": {"width": 1920, "height": 1080}})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
-        // The benchmark plays its package as the players of an SDK do, with the shader packages of 3D that the build keeps next to its folder `bin`, since rows of 3D without them would time frames that draw nothing.
-        const std::optional<std::filesystem::path> shaders = platform::SdkShaders::find();
+        // The benchmark plays its package as the players of an SDK do, with the shader packages of 3D of the build, since rows of 3D without them would time frames that draw nothing.
+        const std::optional<std::filesystem::path> shaders = BenchmarkShaders::find();
         if (!shaders) {
-            std::fprintf(stderr, "The render benchmark found no shader packages of 3D in \"share/haylen/shaders\" next to its folder \"bin\". Run it with \"haylen engine bench\", which builds them with it.\n");
+            std::fprintf(stderr, "The render benchmark found no shader packages of 3D of the build. Run it with \"haylen engine bench\", which builds them with it.\n");
             return 1;
         }
 
@@ -1005,6 +1007,10 @@ thread_local bool RenderBenchmark::Allocations::counting = false;
 thread_local std::uint64_t RenderBenchmark::Allocations::count = 0;
 thread_local std::uint64_t RenderBenchmark::Allocations::total = 0;
 
+int BenchmarkProgram::run(int argc, char** argv) {
+    return BenchmarkGpu::run(argc, argv, &RenderBenchmark::run);
+}
+
 } // namespace haylen::bench
 
 // The standard names the replaceable allocation functions, so the benchmark replaces them here, and they only forward to the counter and to `malloc` and `free`. The array and nothrow forms are replaced too, since a sanitizer that replaces the forms a program leaves out would free its own allocations with the `free` of these, while the aligned forms keep their own pair.
@@ -1053,8 +1059,4 @@ void operator delete(void* memory, const std::nothrow_t&) noexcept {
 
 void operator delete[](void* memory, const std::nothrow_t&) noexcept {
     std::free(memory);
-}
-
-int main(int argc, char** argv) {
-    return haylen::bench::BenchmarkGpu::run(argc, argv, &haylen::bench::RenderBenchmark::run);
 }

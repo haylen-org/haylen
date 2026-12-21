@@ -47,6 +47,22 @@ class Arguments:
         parser.add_argument("--device", help='The identifier of the simulator, emulator or device, which "haylen devices" lists. The default device of the target otherwise.')
 
     @staticmethod
+    def add_device_farm(parser: argparse.ArgumentParser, subject: str, targets: str) -> None:
+        """Adds the devices of AWS Device Farm that a command runs what it names on, instead of a device of this machine."""
+        parser.add_argument(
+            "--device-farm",
+            metavar="devices",
+            type=Arguments.farm_devices,
+            default=(),
+            help=f'Run {subject} on the devices of AWS Device Farm that this list names, separated by commas, such as "Google Pixel 9,Samsung Galaxy S24", with {targets}, instead of a device of this machine. The AWS command line takes its credentials from the environment.',
+        )
+
+    @staticmethod
+    def farm_devices(value: str) -> tuple[str, ...]:
+        """The names of the devices of Device Farm in a list separated by commas."""
+        return tuple(name.strip() for name in value.split(",") if name.strip())
+
+    @staticmethod
     def add_previous_release(parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "--previous-release",

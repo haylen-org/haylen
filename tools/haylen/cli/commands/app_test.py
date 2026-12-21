@@ -23,18 +23,7 @@ class AppTestCommand(Command):
             default=[],
             help='A class of the UI tests to run alone, which repeats, such as "CameraTests", so a device runs only the tests that need its hardware. Every class by default.',
         )
-        parser.add_argument(
-            "--device-farm",
-            metavar="devices",
-            type=AppTestCommand.farm_devices,
-            default=(),
-            help='Run the UI tests on the devices of AWS Device Farm that this list names, separated by commas, such as "Google Pixel 9,Samsung Galaxy S24", with "--target android" or "ios", instead of a device of this machine. The AWS command line takes its credentials from the environment.',
-        )
-
-    @staticmethod
-    def farm_devices(value: str) -> tuple[str, ...]:
-        """The names of the devices of Device Farm in a list separated by commas."""
-        return tuple(name.strip() for name in value.split(",") if name.strip())
+        Arguments.add_device_farm(parser, "the UI tests", '"--target android" or "ios"')
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         if arguments.device_farm and arguments.ui_tests:

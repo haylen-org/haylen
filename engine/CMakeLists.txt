@@ -1648,8 +1648,15 @@ elseif(HAYLEN_BUILD_SDK)
   include(haylen-install)
 endif()
 
-# The headless runtime plays apps through the player on a device without a screen, whose window draws through the null GPU device, which checks every call of the engine against the contract of the device and draws nothing, and the GPU tests of the platforms that build them alone run the engine on it with a real device.
-if(HAYLEN_DESKTOP OR (HAYLEN_GPU_TESTS_ALONE AND HAYLEN_BUILD_TESTS))
+# The benchmarks build on the desktops, on Android and on iOS, whose devices, emulators and simulators `haylen engine bench` runs them on.
+if(HAYLEN_BUILD_BENCHMARKS AND (HAYLEN_DESKTOP OR ANDROID OR (HAYLEN_PLATFORM STREQUAL "ios" AND NOT HAYLEN_CATALYST)))
+  set(haylen_benchmarks ON)
+else()
+  set(haylen_benchmarks OFF)
+endif()
+
+# The headless runtime plays apps through the player on a device without a screen, whose window draws through the null GPU device, which checks every call of the engine against the contract of the device and draws nothing, and the GPU tests of the platforms that build them alone and the benchmarks of phones run the engine on it with a real device.
+if(HAYLEN_DESKTOP OR (HAYLEN_GPU_TESTS_ALONE AND HAYLEN_BUILD_TESTS) OR haylen_benchmarks)
   add_library(haylen-headless-runtime OBJECT
     src/runtime/headless/Device.cpp
     src/runtime/headless/WindowService.cpp
@@ -1716,13 +1723,22 @@ if(HAYLEN_BUILD_FRAMEWORK)
   include(haylen-framework)
 endif()
 
-# The sprite benchmark runs on the real GPU of the desktop, so it is an app like any other.
+# The sprite benchmark runs on the real GPU of the desktop, so it is an app like any other, and the content benchmark builds releases with the writing side of the content tool, which only desktops build.
 if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   haylen_add_app(haylen-sprite-benchmark CPP
     SOURCES bench/SpriteBenchmark.cpp
     CONTENT "${CMAKE_CURRENT_LIST_DIR}/bench/sprite-benchmark"
   )
 
+  # The content benchmark times building, opening and reading a protected release, catalog lookups, the planning of update ranges and the local store, with the largest allocation of each.
+  add_executable(haylen-content-benchmark bench/ContentBenchmark.cpp bench/support/BenchmarkMain.cpp)
+  target_include_directories(haylen-content-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src" "${CMAKE_CURRENT_LIST_DIR}/lua/src")
+  target_link_libraries(haylen-content-benchmark PRIVATE haylen-benchmark-table haylen-content-writer haylen::lua haylen::headless)
+  set_target_properties(haylen-content-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  haylen_enable_warnings(haylen-content-benchmark)
+endif()
+
+if(haylen_benchmarks)
   # Every benchmark prints its measurements through one table with the percentiles of its runs, which also writes them into the file of results that the tooling reads.
   add_library(haylen-benchmark-table STATIC bench/support/BenchmarkTable.cpp tests/support/Environment.cpp)
   target_include_directories(haylen-benchmark-table PUBLIC "${CMAKE_CURRENT_LIST_DIR}/bench" PRIVATE "${CMAKE_CURRENT_LIST_DIR}/tests")
@@ -1751,111 +1767,110 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   target_link_libraries(haylen-benchmark-gpu PUBLIC haylen::engine haylen::gpu haylen-benchmark-table ${HAYLEN_GPU_OFFSCREEN_LIBRARIES})
   haylen_enable_warnings(haylen-benchmark-gpu)
 
+  # Adds a benchmark from its source in `bench`, which defines `bench::BenchmarkProgram::run`, with the libraries it links. It is a program on a machine, on a simulator and for `adb shell`, the library of the test app of Android for a benchmark that DRAWS, since a program that adb starts reaches the Vulkan driver of some devices only from an app, and the test app of an iOS device for every benchmark, since a device starts no plain executable. Its program, library or app sits in the folder `bin` of the tree.
+  function(haylen_add_benchmark target source)
+    cmake_parse_arguments(PARSE_ARGV 2 benchmark "DRAWS" "" "LIBRARIES")
+    set(bench_dir "${HAYLEN_ENGINE_DIR}/bench")
+    set(tests_dir "${HAYLEN_ENGINE_DIR}/tests")
+    if(ANDROID AND benchmark_DRAWS)
+      add_library(${target} SHARED
+        "${bench_dir}/${source}"
+        "${bench_dir}/support/BenchmarkShell.cpp"
+        "${bench_dir}/support/android/BenchmarkMain.cpp"
+        "${bench_dir}/support/app/BenchmarkShaders.cpp"
+        "${tests_dir}/gpu/android/GpuTestActivity.cpp"
+        "${tests_dir}/gpu/android/GpuTestFiles.cpp"
+        "${tests_dir}/gpu/android/TestShaders.cpp"
+        "${tests_dir}/support/TestFiles.cpp"
+      )
+      target_link_libraries(${target} PRIVATE android log)
+      set_target_properties(${target} PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+      # The APK carries the library without its debug information, as the GPU test app does.
+      add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/bin/stripped"
+        COMMAND "${CMAKE_STRIP}" --strip-debug "$<TARGET_FILE:${target}>" -o "${CMAKE_BINARY_DIR}/bin/stripped/lib${target}.so"
+        VERBATIM
+      )
+    elseif(HAYLEN_PLATFORM STREQUAL "ios" AND NOT CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
+      # The app carries the shader packages of 3D of the build, which the benchmarks of 3D play with.
+      get_target_property(shaders haylen-engine HAYLEN_SHADER_FILES)
+      add_executable(${target}
+        "${bench_dir}/${source}"
+        "${bench_dir}/support/BenchmarkShell.cpp"
+        "${bench_dir}/support/apple/BenchmarkMain.cpp"
+        "${bench_dir}/support/app/BenchmarkShaders.cpp"
+        "${tests_dir}/gpu/apple/GpuTestApp.mm"
+        "${tests_dir}/gpu/apple/GpuTestFiles.mm"
+        "${tests_dir}/gpu/apple/HaylenGpuTestSceneDelegate.mm"
+        "${tests_dir}/gpu/apple/TestShaders.mm"
+        ${shaders}
+      )
+      set_source_files_properties(${shaders} PROPERTIES GENERATED ON MACOSX_PACKAGE_LOCATION "Resources/shaders/haylen-shaders")
+      set_target_properties(${target} PROPERTIES
+        MACOSX_BUNDLE ON
+        MACOSX_BUNDLE_INFO_PLIST "${tests_dir}/gpu/apple/Info.plist.in"
+        MACOSX_BUNDLE_BUNDLE_NAME "Haylen GPU Tests"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "com.haylen.app.gputests"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0"
+        MACOSX_BUNDLE_BUNDLE_VERSION "1"
+        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.haylen.app.gputests"
+        XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Automatic"
+      )
+      target_link_libraries(${target} PRIVATE "-framework UIKit")
+    else()
+      add_executable(${target} "${bench_dir}/${source}" "${bench_dir}/support/BenchmarkMain.cpp" "${bench_dir}/support/BenchmarkShaders.cpp")
+      set_target_properties(${target} PROPERTIES MACOSX_BUNDLE OFF)
+    endif()
+    target_include_directories(${target} PRIVATE "${HAYLEN_ENGINE_DIR}/src" "${tests_dir}" "${bench_dir}")
+    target_link_libraries(${target} PRIVATE ${benchmark_LIBRARIES})
+    set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+    haylen_enable_warnings(${target})
+  endfunction()
+
   # The procedural benchmark times the heavy generation, geometry and destruction algorithms on the CPU, so it is a plain executable on the headless platform.
-  add_executable(haylen-procedural-benchmark bench/ProceduralBenchmark.cpp)
-  target_link_libraries(haylen-procedural-benchmark PRIVATE haylen-benchmark-table haylen::headless)
-  set_target_properties(haylen-procedural-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-procedural-benchmark)
+  haylen_add_benchmark(haylen-procedural-benchmark ProceduralBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::headless)
 
   # The model benchmark times each step of reading a large glTF file on the CPU, with the pass of the rules of its data on its own.
-  add_executable(haylen-model-benchmark bench/ModelBenchmark.cpp)
-  target_link_libraries(haylen-model-benchmark PRIVATE haylen-benchmark-table haylen::engine)
-  set_target_properties(haylen-model-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-model-benchmark)
+  haylen_add_benchmark(haylen-model-benchmark ModelBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::engine)
 
   # The 3D animation benchmark times clips, poses, crowds of characters and skinning on the CPU.
-  add_executable(haylen-animation3d-benchmark bench/Animation3DBenchmark.cpp)
-  target_link_libraries(haylen-animation3d-benchmark PRIVATE haylen-benchmark-table haylen::engine)
-  set_target_properties(haylen-animation3d-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-animation3d-benchmark)
+  haylen_add_benchmark(haylen-animation3d-benchmark Animation3DBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::engine)
 
   # The terrain benchmark times the chunks of a large terrain, the meshes of its chunks, brushes, queries, rays and scattering on the CPU.
-  add_executable(haylen-terrain-benchmark bench/TerrainBenchmark.cpp)
-  target_link_libraries(haylen-terrain-benchmark PRIVATE haylen-benchmark-table haylen::engine)
-  set_target_properties(haylen-terrain-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-terrain-benchmark)
+  haylen_add_benchmark(haylen-terrain-benchmark TerrainBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::engine)
 
   # The text benchmark times documents, undo history, highlighting, search and the line heights of views on the CPU.
-  add_executable(haylen-text-benchmark bench/TextBenchmark.cpp)
-  target_link_libraries(haylen-text-benchmark PRIVATE haylen-benchmark-table haylen::engine)
-  set_target_properties(haylen-text-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-text-benchmark)
+  haylen_add_benchmark(haylen-text-benchmark TextBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::engine)
 
   # The network benchmark times the steps of sessions of players on the local network and counts their allocations, and times how long Lua takes to decode the state of a match on the headless platform.
-  add_executable(haylen-net-benchmark bench/NetBenchmark.cpp)
-  target_include_directories(haylen-net-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-net-benchmark PRIVATE haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app)
-  set_target_properties(haylen-net-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-net-benchmark)
+  haylen_add_benchmark(haylen-net-benchmark NetBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app)
 
-  # The algorithm benchmark times path finding, crowds, spatial queries, ray casts and batch math on the CPU, so it is a plain executable too. The physics world links the debug drawing of the renderer, whose GPU calls the null GPU device of the headless platform satisfies.
-  add_executable(haylen-algorithm-benchmark bench/AlgorithmBenchmark.cpp)
-  target_link_libraries(haylen-algorithm-benchmark PRIVATE haylen-benchmark-table haylen::engine haylen::headless)
-  set_target_properties(haylen-algorithm-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-algorithm-benchmark)
+  # The algorithm benchmark times path finding, crowds, spatial queries, ray casts and batch math on the CPU. The physics world links the debug drawing of the renderer, whose GPU calls the null GPU device of the headless platform satisfies.
+  haylen_add_benchmark(haylen-algorithm-benchmark AlgorithmBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::engine haylen::headless)
 
   # The physics benchmark times the steps, fluids, queries, transform sync, debug drawing and Lua events of physics worlds on the CPU, inside an engine on the headless platform.
-  add_executable(haylen-physics-benchmark bench/PhysicsBenchmark.cpp)
-  target_include_directories(haylen-physics-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-physics-benchmark PRIVATE haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
-  set_target_properties(haylen-physics-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-physics-benchmark)
+  haylen_add_benchmark(haylen-physics-benchmark PhysicsBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
   # The UI benchmark flings collections of a hundred thousand items on the headless platform, which times what the frame thread spends on long lists and counts their binds and cells.
-  add_executable(haylen-ui-benchmark bench/UiBenchmark.cpp)
-  target_include_directories(haylen-ui-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-ui-benchmark PRIVATE haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
-  set_target_properties(haylen-ui-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-ui-benchmark)
+  haylen_add_benchmark(haylen-ui-benchmark UiBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
   # The render benchmark times whole frames of sprites, shapes, text, rich text and interface components on the headless platform, with the draw calls, uploads and allocations of each frame.
-  add_executable(haylen-render-benchmark bench/RenderBenchmark.cpp)
-  target_include_directories(haylen-render-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-render-benchmark PRIVATE haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
-  set_target_properties(haylen-render-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-render-benchmark)
+  haylen_add_benchmark(haylen-render-benchmark RenderBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
   # The particle benchmark times the simulation and the drawing of emitters on the CPU, inside an engine on the headless platform.
-  add_executable(haylen-particle-benchmark bench/ParticleBenchmark.cpp)
-  target_include_directories(haylen-particle-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-particle-benchmark PRIVATE haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
-  set_target_properties(haylen-particle-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-particle-benchmark)
+  haylen_add_benchmark(haylen-particle-benchmark ParticleBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
   # The node benchmark times the update and the draw of large node trees on the CPU, inside an engine on the headless platform.
-  add_executable(haylen-node-benchmark bench/NodeBenchmark.cpp)
-  target_include_directories(haylen-node-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-node-benchmark PRIVATE haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
-  set_target_properties(haylen-node-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-node-benchmark)
+  haylen_add_benchmark(haylen-node-benchmark NodeBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
   # The animation benchmark times animated batches and crowds animated from Lua on the CPU, inside an engine on the headless platform.
-  add_executable(haylen-animation-benchmark bench/AnimationBenchmark.cpp)
-  target_include_directories(haylen-animation-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-animation-benchmark PRIVATE haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
-  set_target_properties(haylen-animation-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-animation-benchmark)
+  haylen_add_benchmark(haylen-animation-benchmark AnimationBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
   # The Lua benchmark runs the sprite package in bench/lua-benchmark on the headless platform, which times what Lua costs to update and draw many sprites through tables and through float buffers.
-  add_executable(haylen-lua-benchmark bench/LuaBenchmark.cpp)
-  target_include_directories(haylen-lua-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-lua-benchmark PRIVATE haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app)
-  set_target_properties(haylen-lua-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-lua-benchmark)
+  haylen_add_benchmark(haylen-lua-benchmark LuaBenchmark.cpp LIBRARIES haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app)
 
   # The core benchmark times the frame loop, events, owners, timers, tweens, jobs and asset loading on the headless platform.
-  add_executable(haylen-core-benchmark bench/CoreBenchmark.cpp)
-  target_include_directories(haylen-core-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-core-benchmark PRIVATE haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app)
-  set_target_properties(haylen-core-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-core-benchmark)
-
-  # The content benchmark times building, opening and reading a protected release, catalog lookups, the planning of update ranges and the local store, with the largest allocation of each.
-  add_executable(haylen-content-benchmark bench/ContentBenchmark.cpp)
-  target_include_directories(haylen-content-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src" "${CMAKE_CURRENT_LIST_DIR}/lua/src")
-  target_link_libraries(haylen-content-benchmark PRIVATE haylen-benchmark-table haylen-content-writer haylen::lua haylen::headless)
-  set_target_properties(haylen-content-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-content-benchmark)
+  haylen_add_benchmark(haylen-core-benchmark CoreBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app)
 endif()
 
 if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)

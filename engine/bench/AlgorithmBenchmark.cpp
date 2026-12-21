@@ -46,6 +46,7 @@
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
@@ -569,8 +570,8 @@ class AlgorithmBenchmark final {
     }
 };
 
-} // namespace haylen::bench
-
-int main() {
-    return haylen::bench::AlgorithmBenchmark::run();
+int BenchmarkProgram::run(int, char**) {
+    return AlgorithmBenchmark::run();
 }
+
+} // namespace haylen::bench

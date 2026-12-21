@@ -46,6 +46,7 @@
 #include "support/BenchmarkGpu.hpp"
 #include "support/BenchmarkTable.hpp"
 #include "support/BenchmarkLua.hpp"
+#include "support/BenchmarkProgram.hpp"
 
 namespace haylen::bench {
 
@@ -621,8 +622,8 @@ class PhysicsBenchmark final {
     }
 };
 
-} // namespace haylen::bench
-
-int main(int argc, char** argv) {
-    return haylen::bench::BenchmarkGpu::run(argc, argv, &haylen::bench::PhysicsBenchmark::run);
+int BenchmarkProgram::run(int argc, char** argv) {
+    return BenchmarkGpu::run(argc, argv, &PhysicsBenchmark::run);
 }
+
+} // namespace haylen::bench

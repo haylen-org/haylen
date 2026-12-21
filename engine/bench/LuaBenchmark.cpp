@@ -11,6 +11,7 @@
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkModule.hpp"
+#include "support/BenchmarkProgram.hpp"
 
 namespace haylen::bench {
 
@@ -53,13 +54,13 @@ class LuaBenchmark final {
     }
 };
 
-} // namespace haylen::bench
-
-int main(int argc, char** argv) {
+int BenchmarkProgram::run(int argc, char** argv) {
     if (argc != 2) {
         std::fprintf(stderr, "Usage: \"haylen-lua-benchmark <package folder>\".\n");
         return 2;
     }
 
-    return haylen::bench::LuaBenchmark::run(argv[1]);
+    return LuaBenchmark::run(argv[1]);
 }
+
+} // namespace haylen::bench

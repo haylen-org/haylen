@@ -11,6 +11,7 @@
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Quat.hpp"
+#include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
@@ -148,8 +149,8 @@ class Animation3DBenchmark final {
     }
 };
 
-} // namespace haylen::bench
-
-int main() {
-    return haylen::bench::Animation3DBenchmark::run();
+int BenchmarkProgram::run(int, char**) {
+    return Animation3DBenchmark::run();
 }
+
+} // namespace haylen::bench

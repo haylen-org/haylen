@@ -39,6 +39,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
+#include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
@@ -422,11 +423,11 @@ class ContentBenchmark final {
     }
 };
 
-} // namespace haylen::bench
-
-int main() {
-    return haylen::bench::ContentBenchmark::run();
+int BenchmarkProgram::run(int, char**) {
+    return ContentBenchmark::run();
 }
+
+} // namespace haylen::bench
 
 // The standard names the replaceable allocation functions, so the benchmark replaces them here, and they only forward to the meter and to `malloc` and `free`. The array and nothrow forms are replaced too, since a sanitizer that replaces the forms a program leaves out would free its own allocations with the `free` of these, while the aligned forms keep their own pair.
 void* operator new(std::size_t size) {

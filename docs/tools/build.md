@@ -474,11 +474,17 @@ haylen engine bench --suite physics
 haylen engine bench --suite lua --jobs 4
 haylen engine bench --suite render --graphics-api vulkan
 haylen engine bench --suite render --gpu
+haylen engine bench --suite nodes --target android --gpu
+haylen engine bench --suite core --target ios-simulator
+haylen engine bench --suite render --target ios --device <udid>
+haylen engine bench --suite physics --target android --device-farm "Google Pixel 9,Samsung Galaxy S25"
 ```
 
-Builds a benchmark in the Release configuration for this machine and runs it. The option `--suite` picks it, `sprites` by default, and `--jobs` sets the jobs of the build. Every benchmark is a target of the engine, which `HAYLEN_BUILD_BENCHMARKS` adds. The guide of each subject shows the recorded results.
+Builds a benchmark in the Release configuration and runs it, on this machine by default. The option `--suite` picks it, `sprites` by default, and `--jobs` sets the jobs of the build. Every benchmark is a target of the engine, which `HAYLEN_BUILD_BENCHMARKS` adds. The guide of each subject shows the recorded results.
 
 The benchmarks that draw, `sprites`, `render`, `ui`, `particles`, `nodes`, `animation` and `physics`, take `--graphics-api` with a name of `core::EnumNames<gpu::Device::Api>` to draw through the device of that API, and `--gpu` to run once on every API that the build compiled, skipping the ones that cannot start on the machine. The [benchmarks guide](benchmarks.md) explains how they draw on a GPU and what their numbers mean.
+
+The option `--target` runs the benchmark on a phone instead, in a tree of its own: `android` on the device of `--device`, the only one connected or an emulator that it starts, `ios-simulator` in the simulator of `--device` or a booted one, and `ios` on the device of `--device`, signed for the team of `HAYLEN_APPLE_TEAM`. The option `--device-farm` runs it on the Android phones of AWS Device Farm that its list names. The `sprites` and `content` suites run only on a desktop, and the `lua` suite does not run on an iOS device, whose app cannot reach the package of the benchmark on this machine. Every place prints the same report, the rows of each run and the result of each graphics API, which the [benchmarks guide](benchmarks.md#phones) describes.
 
 | Suite | Target | What it measures | Results |
 | --- | --- | --- | --- |
@@ -539,7 +545,7 @@ The tooling sets these cache variables for you. A project that adds the engine i
 | `HAYLEN_PORT_DIR` | empty | The folder of a [port](../platform/ports.md) of the engine to a platform that the repository does not hold, outside the repository. Its `port.cmake` describes the platform, the runtime that replaces the platform layer and the services, and the GPU device of the API `port` with its shader tool. The engine then builds for the platform of the port, and `HAYLEN_GRAPHICS_APIS` defaults to `port` and the APIs of the engine that the port names. |
 | `HAYLEN_BUILD_PLAYER` | on when the engine is the top-level project | Builds the `haylen` player, the executable on desktop, on the web and on the platform of a port, and the `haylen-headless` player on desktop. |
 | `HAYLEN_BUILD_TESTS` | on when the engine is the top-level project | Builds the tests on desktop, and the GPU tests alone on the web, Android, iOS and tvOS. |
-| `HAYLEN_BUILD_BENCHMARKS` | on when the engine is the top-level project | Builds every benchmark of [`engine bench`](#engine-bench) on desktop. |
+| `HAYLEN_BUILD_BENCHMARKS` | on when the engine is the top-level project | Builds the benchmarks of [`engine bench`](#engine-bench) on the desktops, on Android and on iOS, where the sprite and content benchmarks build on the desktops alone. |
 | `HAYLEN_CPP_TEMPLATE` | empty, and `templates/cpp/src/App.cpp` in the root project | The source of a starter C++ app, which the tests build as the program `haylen-cpp-template` of the headless player with the compile settings and the pool of links of the engine, so a change of the public API that breaks the app fails the build of the tests. |
 | `HAYLEN_BUILD_TOOLS` | on when the engine is the top-level project | On desktop hosts, builds the content tool `haylen-content` and its library `haylen-content-tool`. The tests link that library, so they build it too. |
 | `HAYLEN_BUILD_SDK` | off | Merges the engine into the SDK that `cmake --install --component haylen-sdk` installs, which the engine ports turn on. |

@@ -10,6 +10,7 @@
 #include "haylen/math/Noise2D.hpp"
 #include "haylen/math/PoissonDisk2D.hpp"
 #include "haylen/math/Random.hpp"
+#include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
@@ -115,8 +116,8 @@ class ProceduralBenchmark final {
     }
 };
 
-} // namespace haylen::bench
-
-int main() {
-    return haylen::bench::ProceduralBenchmark::run();
+int BenchmarkProgram::run(int, char**) {
+    return ProceduralBenchmark::run();
 }
+
+} // namespace haylen::bench

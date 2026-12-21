@@ -34,6 +34,7 @@
 #include "varn/runtime/Runtime.h"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkTable.hpp"
+#include "support/BenchmarkProgram.hpp"
 
 namespace haylen::bench {
 
@@ -330,8 +331,8 @@ class CoreBenchmark final {
     }
 };
 
-} // namespace haylen::bench
-
-int main() {
-    return haylen::bench::CoreBenchmark::run();
+int BenchmarkProgram::run(int, char**) {
+    return CoreBenchmark::run();
 }
+
+} // namespace haylen::bench

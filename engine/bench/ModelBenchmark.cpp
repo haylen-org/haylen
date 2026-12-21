@@ -11,6 +11,7 @@
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/core/Json.hpp"
+#include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
@@ -177,8 +178,8 @@ class ModelBenchmark final {
     }
 };
 
-} // namespace haylen::bench
-
-int main() {
-    return haylen::bench::ModelBenchmark::run();
+int BenchmarkProgram::run(int, char**) {
+    return ModelBenchmark::run();
 }
+
+} // namespace haylen::bench
