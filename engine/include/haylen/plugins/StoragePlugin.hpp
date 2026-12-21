@@ -56,9 +56,14 @@ class StoragePlugin final : public core::Plugin {
         [[nodiscard]] std::vector<core::TaskHandle> getTasks() const;
 
       private:
+        struct Write {
+            std::string_view name;
+            core::TaskHandle task;
+        };
+
         mutable std::mutex mutex;
         platform::BackgroundHoldClient held;
-        std::vector<std::pair<std::string_view, core::TaskHandle>> writes;
+        std::vector<Write> writes;
     };
 
     static constexpr std::string_view kHoldReason = "The storage writes the preferences and the resume state of the app.";

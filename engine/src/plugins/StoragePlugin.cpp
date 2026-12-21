@@ -180,7 +180,7 @@ void StoragePlugin::AwayWrites::hold(platform::BackgroundHoldsClient holds, Hayl
 
 void StoragePlugin::AwayWrites::add(std::string_view name, core::TaskHandle task) {
     const std::scoped_lock lock(mutex);
-    writes.emplace_back(name, std::move(task));
+    writes.push_back({.name = name, .task = std::move(task)});
 }
 
 std::vector<core::TaskHandle> StoragePlugin::AwayWrites::getTasks() const {
