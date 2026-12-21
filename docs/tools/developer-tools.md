@@ -68,6 +68,34 @@ end
 scene.push(Level)
 ```
 
+A plugin of any language adds its monitors through the service `haylen.debug.Monitors` of the plugin contract, which the [contract reference](../reference/contract.md#haylendebugmonitors) lists. Its monitor is a `haylen.debug.Monitor`, which answers the value of each frame, and it leaves with the owner that it names. In C++ a plugin implements `debug::MonitorProvider` and requires the service.
+
+```cpp
+class QueuePlugin final : public core::Plugin, public debug::MonitorProvider {
+  public:
+    void define(core::PluginDefinition& definition) override {
+        definition.setId("queue");
+        definition.require(debug::MonitorsClient::kName, monitorsObject, core::PluginDefinition::Need::Optional);
+    }
+
+    void start(core::Engine&) override {
+        const debug::MonitorsClient monitors(monitorsObject);
+        if (monitors.isPresent()) {
+            monitor = monitors.add("Queued jobs", getClient(), 0);
+        }
+    }
+
+  private:
+    double sample() override {
+        return static_cast<double>(jobs.size());
+    }
+
+    HaylenObject monitorsObject{};
+    HaylenHandle monitor = 0;
+    std::vector<int> jobs;
+};
+```
+
 The same numbers reach Lua through [`debug.stats`](../lua-api/debug.md#debugstats), so a test or a benchmark reads them, and an app draws its own readout with them.
 
 ## The profiler and traces
@@ -209,6 +237,14 @@ scene.push(Play)
 
 The console reaches the same values as text, which suits a device without a pointer: `inspect watched.player` lists them, and `set watched.player.speed 300` changes one.
 
+A plugin of any language reaches them through the service `haylen.debug.Inspector` of the plugin contract, which the [contract reference](../reference/contract.md#haylendebuginspector) lists: `list` answers the entries of a path as a JSON array of `{key, type, value, editable, expandable}`, `set` changes a value from text and `setVisible` shows the window. Where the inspector is off, outside development and without `debug.console`, each call fails with `unsupported`, and a path that leads nowhere or a value that its setter refuses fails with `invalid`.
+
+```cpp
+const auto inspector = engine.getClient<debug::InspectorClient>();
+const core::Json entries = core::Json::parse(inspector.list("watched.player"));
+inspector.set("watched.player.speed", "300");
+```
+
 ### Picking on the screen
 
 The inspector also picks what the app draws. With its box `Pick on the screen` on, a tap or a click selects the sprite or the node on top under it instead of reaching the app, and the inspector shows its properties under the root `selected`. The transform gizmo of the engine appears on the selection, with arrows that move it, a ring that turns it and handles that scale it, and a bar at the top of the screen or the keys W, E and R switch between them. Each drag sets the property through its setter, like any edit of the inspector, so a level is laid out by hand while it runs. The pick works only in development, as [picking on the screen](../lua-api/debug.md#picking-on-the-screen) describes with the draws it reaches.
@@ -287,6 +323,37 @@ function Shop:enter()
 end
 
 scene.push(Shop)
+```
+
+A plugin of any language adds its commands through the service `haylen.debug.ConsoleCommands` of the plugin contract and runs lines through `haylen.debug.Console`, which the [contract reference](../reference/contract.md#haylendebugconsolecommands) lists. Each kind of argument is a name, `integer`, `number`, `string`, `boolean` or `text`, with a question mark after it for an argument that the line may leave out, and the command receives its arguments as the text of a JSON array. In C++ a plugin implements `debug::ConsoleCommandProvider`.
+
+```cpp
+class WavesPlugin final : public core::Plugin, public debug::ConsoleCommandProvider {
+  public:
+    void define(core::PluginDefinition& definition) override {
+        definition.setId("waves");
+        definition.require(debug::ConsoleCommandsClient::kName, commandsObject, core::PluginDefinition::Need::Optional);
+    }
+
+    void start(core::Engine&) override {
+        const debug::ConsoleCommandsClient commands(commandsObject);
+        if (commands.isPresent()) {
+            const std::array parameters{core::ContractValues::toC("integer")};
+            command = commands.add("wave", "Starts the wave of the number.", parameters, getClient(), 0);
+        }
+    }
+
+  private:
+    std::string_view run(std::string_view arguments) override {
+        const int wave = core::Json::parse(arguments).at(0).get<int>();
+        output = "The wave " + std::to_string(wave) + " started.";
+        return output;
+    }
+
+    HaylenObject commandsObject{};
+    HaylenHandle command = 0;
+    std::string output;
+};
 ```
 
 The app runs the same commands itself with [`debug.runCommand`](../lua-api/debug.md#debugruncommandline), whether the console takes lines from outside or not. So a cheat menu of the app for testers shares its commands with the console.

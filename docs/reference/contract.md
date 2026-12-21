@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 63 of the contract.
+The engine follows version 64 of the contract.
 
 ## The context core
 
@@ -516,7 +516,7 @@ How a listener hears the reports.
 
 ## The context debug
 
-The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands, the inspector of values and the windows of the debug tools.
+The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands and the inspector of values.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.debug`.
 
@@ -553,6 +553,22 @@ An interface. A part of a debug drawing, such as the shapes of the physics world
 | --- | --- | --- | --- | --- |
 | `draw(target: object<DebugDraw>)` | Nothing | `frame` | `failed` | Draws into the debug drawing of the canvas or view that is about to close. |
 
+### `haylen.debug.Monitor`
+
+An interface. A value that the statistics sample once per frame and show with a graph of its recent history, such as the number of enemies or the size of a queue. The C++ layer calls it through `debug::MonitorClient` and implements it through `debug::MonitorProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `sample()` | `f64` | `frame` | `failed` | Returns the value of this frame. |
+
+### `haylen.debug.ConsoleCommand`
+
+An interface. The handler of a command of the developer console. The C++ layer calls it through `debug::ConsoleCommandClient` and implements it through `debug::ConsoleCommandProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `run(arguments: string)` | `string` | `frame` | `invalid`, `failed` | Runs the command with the arguments that the console checked and converted, and returns the text that the console prints. A failure fails the command with its message. |
+
 ### `haylen.debug.Drawings`
 
 A registry service. The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds and `bounds2d` for the outlines of the sprites. A drawing is on or off by its name, and the drawers that plugins add draw it. The C++ layer calls it through `debug::DrawingsClient` and implements it through `debug::DrawingsProvider`.
@@ -565,6 +581,52 @@ A registry service. The debug drawings, which draw over every canvas and view of
 | `disable(name: string)` | Nothing | `frame` | None | Turns a drawing off by its name. |
 | `isEnabled(name: string)` | `bool` | `frame` | None | Returns whether a drawing is on. |
 | `toggle()` | Nothing | `frame` | None | Turns every drawing off while any is on, and otherwise turns on every drawing that has a drawer, as the key of the drawings does. |
+
+### `haylen.debug.Monitors`
+
+A registry service. The monitors that the statistics sample once per frame, at the end of the frame, and show by name with their history. The C++ layer calls it through `debug::MonitorsClient` and implements it through `debug::MonitorsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, monitor: object<Monitor>, owner: owner)` | `handle<Monitor>` | `frame` | `invalid`, `stale` | Adds a monitor under a name, replacing the monitor of the same name, under an owner whose end removes it. |
+| `remove(monitor: handle<Monitor>)` | Nothing | `frame` | `stale` | Removes a monitor. |
+
+### `haylen.debug.ConsoleCommands`
+
+A registry service. The commands of the developer console, which the console checks and converts the arguments of before their handlers run. The C++ layer calls it through `debug::ConsoleCommandsClient` and implements it through `debug::ConsoleCommandsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, help: string, parameters: list<string>, command: object<ConsoleCommand>, owner: owner)` | `handle<ConsoleCommand>` | `frame` | `invalid`, `stale` | Adds a command, replacing the command of the same name, under an owner whose end removes it. |
+| `remove(command: handle<ConsoleCommand>)` | Nothing | `frame` | `stale` | Removes a command. |
+
+### `haylen.debug.Console`
+
+A singleton service. The developer console, which runs the commands of the engine, the plugins and the app from a line of text, such as `gold 50` or `say "Hello there"`, for the terminal of the development server, the web page and the app. The C++ layer calls it through `debug::ConsoleClient` and implements it through `debug::ConsoleProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `run(line: string)` | `struct<Result>` | `frame` | None | Runs one line and returns whether it worked and what it printed. |
+
+#### The struct `Console.Result` of debug
+
+What a line of the console did.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `ok` | `bool` | Whether the command ran without failing. |
+| `output` | `string` | The text that the command printed, or the sentence of its failure. |
+
+### `haylen.debug.Inspector`
+
+A singleton service. The inspector, which lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects of the app by path, such as `scenes.1`, and shows them in its window, in development runs and wherever the setting `debug.console` of `haylen.json` turns it on. The C++ layer calls it through `debug::InspectorClient` and implements it through `debug::InspectorProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setVisible(visible: bool)` | Nothing | `frame` | `unsupported` | Shows or hides the window of the inspector, which only development runs and the setting `debug.console` of `haylen.json` allow. |
+| `isVisible()` | `bool` | `frame` | None | Returns whether the window of the inspector shows. |
+| `list(path: string)` | `string` | `frame` | `invalid`, `unsupported` | Lists the values at a path, or the roots for an empty path. |
+| `set(path: string, value: string)` | Nothing | `frame` | `invalid`, `unsupported` | Sets a number, a boolean or a string at a path, through the same setter as the scripts, which may refuse it. |
 
 ## The context input
 

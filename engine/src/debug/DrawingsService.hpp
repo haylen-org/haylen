@@ -1,10 +1,9 @@
 #pragma once
 
-#include <map>
 #include <string_view>
 
+#include "debug/ConnectionHandles.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/Connection.hpp"
 #include "haylen/debug/DrawerClient.hpp"
 #include "haylen/debug/DrawingsProvider.hpp"
 
@@ -36,8 +35,7 @@ class DrawingsService final : public DrawingsProvider {
   private:
     DebugPlugin& plugin;
     core::Engine* engine = nullptr;
-    std::map<HaylenHandle, core::Connection> added;
-    HaylenHandle next = 1;
+    ConnectionHandles handles;
 };
 
 } // namespace haylen::debug

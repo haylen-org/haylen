@@ -52,8 +52,12 @@ class DevelopmentSession;
 
 namespace haylen::debug {
 
+class ConsoleCommandsService;
+class ConsoleService;
 class DrawingsService;
+class InspectorService;
 class InspectorWindow;
+class MonitorsService;
 class OverlayWindow;
 class SelectionOverlay;
 
@@ -354,6 +358,10 @@ class DebugPlugin final : public core::Plugin {
     debug::StatsDisplay statsDisplay;
     debug::Console console;
     std::unique_ptr<DrawingsService> drawingsService;
+    std::unique_ptr<MonitorsService> monitorsService;
+    std::unique_ptr<ConsoleCommandsService> consoleCommandsService;
+    std::unique_ptr<ConsoleService> consoleService;
+    std::unique_ptr<InspectorService> inspectorService;
     std::unique_ptr<debug::InspectorWindow> inspectorWindow;
     std::unique_ptr<debug::OverlayWindow> overlayWindow;
     std::unique_ptr<debug::SelectionOverlay> selectionOverlay;

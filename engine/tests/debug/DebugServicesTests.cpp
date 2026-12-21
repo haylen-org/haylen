@@ -1,20 +1,33 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <memory>
+#include <optional>
 #include <set>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/debug/ConsoleClient.hpp"
+#include "haylen/debug/ConsoleCommandProvider.hpp"
+#include "haylen/debug/ConsoleCommandsClient.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/DrawingDestination.hpp"
 #include "haylen/debug/DrawingsClient.hpp"
+#include "haylen/debug/InspectorClient.hpp"
+#include "haylen/debug/Monitor.hpp"
+#include "haylen/debug/MonitorProvider.hpp"
+#include "haylen/debug/MonitorsClient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/DrawingScene.hpp"
@@ -35,6 +48,42 @@ class DebugServicesTest : public ::testing::Test {
 
         std::vector<DrawingDestination> destinations;
     };
+
+    // The monitor of a plugin, which answers the value it holds.
+    class Counter final : public MonitorProvider {
+      public:
+        [[nodiscard]] double sample() override {
+            return value;
+        }
+
+        double value = 0.0;
+    };
+
+    // The console command of a plugin, which keeps the arguments it ran with.
+    class Command final : public ConsoleCommandProvider {
+      public:
+        [[nodiscard]] std::string_view run(std::string_view arguments) override {
+            received = arguments;
+            output = "Spawned " + received + ".";
+            return output;
+        }
+
+        std::string received;
+        std::string output;
+    };
+
+    // The value that the monitor of the name showed in the last frame, or nothing for a monitor that is gone.
+    [[nodiscard]] std::optional<double> readMonitor(std::string_view name) {
+        std::vector<std::shared_ptr<Monitor>> registered;
+        fixture.engine().getService<DebugPlugin>().readMonitors(registered);
+        for (const std::shared_ptr<Monitor>& monitor : registered) {
+            if (monitor->getName() == name) {
+                return monitor->getValue();
+            }
+        }
+
+        return std::nullopt;
+    }
 
     // Draws a circle in a world canvas and another in a screen canvas.
     void drawFrame() {
@@ -96,6 +145,73 @@ TEST_F(DebugServicesTest, RefusesADrawerWithoutTheNameOfItsDrawing) {
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
     }
+}
+
+// A monitor of a plugin shows its value in the statistics every frame, and leaves with its owner.
+TEST_F(DebugServicesTest, SamplesTheMonitorOfAPluginEveryFrameUntilItsOwnerEnds) {
+    fixture.frames(1);
+    const auto lifetimes = fixture.engine().getClient<core::LifetimesClient>();
+    const auto monitors = fixture.engine().getClient<MonitorsClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    Counter counter;
+    const HaylenHandle monitor = monitors.add("enemies", counter.getClient(), owner);
+
+    counter.value = 12.0;
+    fixture.frames(1);
+    EXPECT_EQ(readMonitor("enemies"), 12.0);
+
+    lifetimes.end(owner);
+    fixture.frames(1);
+    EXPECT_FALSE(readMonitor("enemies"));
+    EXPECT_THROW(monitors.remove(monitor), core::ContractError);
+}
+
+// A console command of a plugin runs from the lines of the console with its arguments as JSON, and leaves once it is removed.
+TEST_F(DebugServicesTest, RunsTheConsoleCommandOfAPluginFromALine) {
+    fixture.frames(1);
+    const auto commands = fixture.engine().getClient<ConsoleCommandsClient>();
+    const auto console = fixture.engine().getClient<ConsoleClient>();
+    Command command;
+    const std::array parameters{core::ContractValues::toC("integer"), core::ContractValues::toC("string?")};
+    const HaylenHandle added = commands.add("spawn", "Spawns enemies.", parameters, command.getClient(), 0);
+
+    const ConsoleClient::Result spawned = console.run("spawn 3 bat");
+    EXPECT_TRUE(spawned.ok) << spawned.output;
+    EXPECT_EQ(spawned.output, "Spawned [3,\"bat\"].");
+    EXPECT_EQ(console.run("spawn 4").output, "Spawned [4].");
+    EXPECT_FALSE(console.run("spawn many").ok);
+
+    commands.remove(added);
+    EXPECT_FALSE(console.run("spawn 3").ok);
+    EXPECT_THROW(commands.remove(added), core::ContractError);
+}
+
+TEST_F(DebugServicesTest, RefusesAConsoleCommandWithAnUnknownKindOfArgument) {
+    fixture.frames(1);
+    const auto commands = fixture.engine().getClient<ConsoleCommandsClient>();
+    Command command;
+    const std::array parameters{core::ContractValues::toC("vector")};
+    try {
+        (void)commands.add("spawn", "Spawns enemies.", parameters, command.getClient(), 0);
+        FAIL() << "A command with an unknown kind of argument must be refused.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+    }
+}
+
+// Outside development and without the setting of the console, the inspector answers that it is off.
+TEST_F(DebugServicesTest, RefusesTheInspectorWhileItIsOff) {
+    fixture.frames(1);
+    const auto inspector = fixture.engine().getClient<InspectorClient>();
+    try {
+        (void)inspector.list("");
+        FAIL() << "The inspector must be off.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);
+    }
+
+    EXPECT_THROW(inspector.setVisible(true), core::ContractError);
+    EXPECT_FALSE(inspector.isVisible());
 }
 
 } // namespace haylen::debug

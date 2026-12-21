@@ -582,14 +582,19 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/TypeRegistry.cpp
   src/core/Utf8.cpp
   src/core/Variant.cpp
+  src/debug/ConnectionHandles.cpp
   src/debug/Console.cpp
+  src/debug/ConsoleCommandsService.cpp
+  src/debug/ConsoleService.cpp
   src/debug/Counters.cpp
   src/debug/DebugPlugin.cpp
   src/debug/DebugWindow.cpp
   src/debug/DrawingsService.cpp
   src/debug/Inspector.cpp
+  src/debug/InspectorService.cpp
   src/debug/InspectorWindow.cpp
   src/debug/Monitor.cpp
+  src/debug/MonitorsService.cpp
   src/debug/ObjectCounter.cpp
   src/debug/OverlayWindow.cpp
   src/debug/Picking.cpp

@@ -1,6 +1,6 @@
 {
   "context": "debug",
-  "documentation": "The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands, the inspector of values and the windows of the debug tools.",
+  "documentation": "The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands and the inspector of values.",
   "luaModules": ["haylen.debug"],
   "enums": [
     {
@@ -121,6 +121,36 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Monitor",
+      "documentation": "A value that the statistics sample once per frame and show with a graph of its recent history, such as the number of enemies or the size of a queue.",
+      "functions": [
+        {
+          "name": "sample",
+          "documentation": "Returns the value of this frame.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "f64", "documentation": "The value."}
+        }
+      ]
+    },
+    {
+      "name": "ConsoleCommand",
+      "documentation": "The handler of a command of the developer console.",
+      "functions": [
+        {
+          "name": "run",
+          "documentation": "Runs the command with the arguments that the console checked and converted, and returns the text that the console prints. A failure fails the command with its message.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "arguments", "type": "string", "documentation": "The JSON text of the array of the arguments, integers, numbers, strings and booleans, without the optional arguments that the line left out."}
+          ],
+          "returns": {"type": "string", "documentation": "The text to print, which stays valid until the next call."}
+        }
+      ]
     }
   ],
   "services": [
@@ -184,6 +214,135 @@
           "thread": "frame",
           "errors": [],
           "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "Monitors",
+      "kind": "registry",
+      "documentation": "The monitors that the statistics sample once per frame, at the end of the frame, and show by name with their history.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a monitor under a name, replacing the monitor of the same name, under an owner whose end removes it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the monitor, which the statistics show."},
+            {"name": "monitor", "type": "object<Monitor>", "documentation": "The monitor."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the monitor, or 0 for a monitor that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<Monitor>", "documentation": "The handle of the monitor, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a monitor.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "monitor", "type": "handle<Monitor>", "documentation": "The handle of the monitor."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ConsoleCommands",
+      "kind": "registry",
+      "documentation": "The commands of the developer console, which the console checks and converts the arguments of before their handlers run.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a command, replacing the command of the same name, under an owner whose end removes it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the command, a word such as `gold`."},
+            {"name": "help", "type": "string", "documentation": "What the command does, which the command `help` prints."},
+            {"name": "parameters", "type": "list<string>", "documentation": "The kinds of the arguments in order, `integer`, `number`, `string`, `boolean` or `text`, each with `?` after it when the argument is optional, where a `text` argument takes the rest of the line and comes last."},
+            {"name": "command", "type": "object<ConsoleCommand>", "documentation": "The handler of the command."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the command, or 0 for a command that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<ConsoleCommand>", "documentation": "The handle of the command, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a command.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "command", "type": "handle<ConsoleCommand>", "documentation": "The handle of the command."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Console",
+      "kind": "singleton",
+      "documentation": "The developer console, which runs the commands of the engine, the plugins and the app from a line of text, such as `gold 50` or `say \"Hello there\"`, for the terminal of the development server, the web page and the app.",
+      "functions": [
+        {
+          "name": "run",
+          "documentation": "Runs one line and returns whether it worked and what it printed.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "line", "type": "string", "documentation": "The line, such as `gold 50`."}
+          ],
+          "returns": {"type": "struct<Result>", "documentation": "Whether the line worked and its text, which stays valid until the next call."}
+        }
+      ],
+      "structs": [
+        {
+          "name": "Result",
+          "documentation": "What a line of the console did.",
+          "fields": [
+            {"name": "ok", "type": "bool", "documentation": "Whether the command ran without failing."},
+            {"name": "output", "type": "string", "documentation": "The text that the command printed, or the sentence of its failure."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Inspector",
+      "kind": "singleton",
+      "documentation": "The inspector, which lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects of the app by path, such as `scenes.1`, and shows them in its window, in development runs and wherever the setting `debug.console` of `haylen.json` turns it on.",
+      "functions": [
+        {
+          "name": "setVisible",
+          "documentation": "Shows or hides the window of the inspector, which only development runs and the setting `debug.console` of `haylen.json` allow.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "visible", "type": "bool", "documentation": "Whether the window shows."}
+          ]
+        },
+        {
+          "name": "isVisible",
+          "documentation": "Returns whether the window of the inspector shows.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the window shows."}
+        },
+        {
+          "name": "list",
+          "documentation": "Lists the values at a path, or the roots for an empty path.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path, such as `scenes.1`."}
+          ],
+          "returns": {"type": "string", "documentation": "The JSON text of the array of the entries, each with its `key`, `type`, `value` and whether it is `editable` and `expandable`, which stays valid until the next call."}
+        },
+        {
+          "name": "set",
+          "documentation": "Sets a number, a boolean or a string at a path, through the same setter as the scripts, which may refuse it.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path, such as `watched.player.speed`."},
+            {"name": "value", "type": "string", "documentation": "The value as the console types it, such as `300`."}
+          ]
         }
       ]
     }

@@ -9,8 +9,12 @@
 #include <stdexcept>
 #include <utility>
 
+#include "debug/ConsoleCommandsService.hpp"
+#include "debug/ConsoleService.hpp"
 #include "debug/DrawingsService.hpp"
+#include "debug/InspectorService.hpp"
 #include "debug/InspectorWindow.hpp"
+#include "debug/MonitorsService.hpp"
 #include "debug/OverlayWindow.hpp"
 #include "debug/SelectionOverlay.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
@@ -44,6 +48,10 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Debug");
     definition.provide(*this);
     definition.provide(DrawingsClient::kName, drawingsService->getObject());
+    definition.provide(MonitorsClient::kName, monitorsService->getObject());
+    definition.provide(ConsoleCommandsClient::kName, consoleCommandsService->getObject());
+    definition.provide(ConsoleClient::kName, consoleService->getObject());
+    definition.provide(InspectorClient::kName, inspectorService->getObject());
     definition.require(platform::CrashReportsClient::kName, crashReportsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&DebugPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&DebugPlugin::beginFrame>(core::Stages::kPreUpdate);
@@ -52,7 +60,7 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&DebugPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
-DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession) : session(developmentSession), drawingsService(std::make_unique<DrawingsService>(*this)), inspectorWindow(std::make_unique<debug::InspectorWindow>()), overlayWindow(std::make_unique<debug::OverlayWindow>()), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
+DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession) : session(developmentSession), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), inspectorWindow(std::make_unique<debug::InspectorWindow>()), overlayWindow(std::make_unique<debug::OverlayWindow>()), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
 
 DebugPlugin::~DebugPlugin() = default;
 
@@ -63,6 +71,8 @@ void DebugPlugin::start(core::Engine& engine) {
     types.add<ObjectDestroyed>();
     owner = &engine;
     drawingsService->start(engine);
+    monitorsService->start(engine);
+    consoleCommandsService->start(engine);
     consoleEnabled = development || engine.getConfig().debug.console;
     addBuiltInCommands(engine);
 

@@ -24,20 +24,11 @@ HaylenHandle DrawingsService::add(std::string_view name, DrawerClient drawer, Ha
     }, engine->getKernel().getLifetimes().toLifetime(owner));
     // clang-format on
 
-    std::erase_if(added, [](const auto& entry) { return !entry.second.isConnected(); });
-    const HaylenHandle id = next++;
-    added.emplace(id, std::move(connection));
-    return id;
+    return handles.add(std::move(connection));
 }
 
 void DrawingsService::remove(HaylenHandle drawer) {
-    const auto found = added.find(drawer);
-    if (found == added.end() || !found->second.isConnected()) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The drawer {} of the debug drawings was removed or its owner ended.", drawer));
-    }
-
-    found->second.disconnect();
-    added.erase(found);
+    handles.remove(drawer, std::format("The drawer {} of the debug drawings", drawer));
 }
 
 void DrawingsService::enable(std::string_view name) noexcept {

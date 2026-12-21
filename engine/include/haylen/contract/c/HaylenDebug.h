@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `8db19844e02731dba634b095fc3aa7118e9bbdad3f3c324881641e6402ebd9e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `0fa529d87a9ebaebb2143223956170cb5cc935b8c0dcad6ac24069eca789efb7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,10 +8,20 @@
 extern "C" {
 #endif
 
-// The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands, the inspector of values and the windows of the debug tools.
+// The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands and the inspector of values.
 
 // The kind of the canvas or view that a debug drawing draws into, which a drawer reads to draw only where it belongs, such as the shapes of a world never on the screen.
 enum HaylenDebugDrawingDestination { HAYLEN_DEBUG_DRAWING_DESTINATION_WORLD = 0, HAYLEN_DEBUG_DRAWING_DESTINATION_SCREEN = 1, HAYLEN_DEBUG_DRAWING_DESTINATION_TARGET = 2 };
+
+// What a line of the console did.
+typedef struct HaylenDebugConsoleResult {
+    HaylenStruct header;
+    bool ok;
+    HaylenString output;
+} HaylenDebugConsoleResult;
+
+// The id of the type of `HaylenDebugConsoleResult`, the hash of `haylen.debug.Console.Result`.
+static const uint64_t HAYLEN_DEBUG_CONSOLE_RESULT_TYPE = 0xDBC703925B8164A1ULL;
 
 // Where a debug drawing draws, which knows no dimension: the canvas or view that is open, in its own coordinates, where a renderer of 2D reads `x` and `y` and a renderer of 3D reads every axis. Each renderer implements it for what it draws into, and the drawings hand it to every drawer of a drawing that is on.
 typedef struct HaylenDebugDebugDrawTable {
@@ -39,6 +49,18 @@ typedef struct HaylenDebugDrawerTable {
     HaylenResult (*draw)(void* self, HaylenObject target, HaylenError* error);
 } HaylenDebugDrawerTable;
 
+// A value that the statistics sample once per frame and show with a graph of its recent history, such as the number of enemies or the size of a queue.
+typedef struct HaylenDebugMonitorTable {
+    // Returns the value of this frame.
+    HaylenResult (*sample)(void* self, double* result, HaylenError* error);
+} HaylenDebugMonitorTable;
+
+// The handler of a command of the developer console.
+typedef struct HaylenDebugConsoleCommandTable {
+    // Runs the command with the arguments that the console checked and converted, and returns the text that the console prints. A failure fails the command with its message.
+    HaylenResult (*run)(void* self, HaylenString arguments, HaylenString* result, HaylenError* error);
+} HaylenDebugConsoleCommandTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenDebugDrawingsTable`.
 static const char HAYLEN_DEBUG_DRAWINGS_SERVICE[] = "haylen.debug.Drawings";
 
@@ -57,6 +79,52 @@ typedef struct HaylenDebugDrawingsTable {
     // Turns every drawing off while any is on, and otherwise turns on every drawing that has a drawer, as the key of the drawings does.
     void (*toggle)(void* self);
 } HaylenDebugDrawingsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenDebugMonitorsTable`.
+static const char HAYLEN_DEBUG_MONITORS_SERVICE[] = "haylen.debug.Monitors";
+
+// The monitors that the statistics sample once per frame, at the end of the frame, and show by name with their history.
+typedef struct HaylenDebugMonitorsTable {
+    // Adds a monitor under a name, replacing the monitor of the same name, under an owner whose end removes it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject monitor, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a monitor.
+    HaylenResult (*remove)(void* self, HaylenHandle monitor, HaylenError* error);
+} HaylenDebugMonitorsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenDebugConsoleCommandsTable`.
+static const char HAYLEN_DEBUG_CONSOLE_COMMANDS_SERVICE[] = "haylen.debug.ConsoleCommands";
+
+// The commands of the developer console, which the console checks and converts the arguments of before their handlers run.
+typedef struct HaylenDebugConsoleCommandsTable {
+    // Adds a command, replacing the command of the same name, under an owner whose end removes it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenString help, const HaylenString* parameters, size_t parametersCount, HaylenObject command, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a command.
+    HaylenResult (*remove)(void* self, HaylenHandle command, HaylenError* error);
+} HaylenDebugConsoleCommandsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenDebugConsoleTable`.
+static const char HAYLEN_DEBUG_CONSOLE_SERVICE[] = "haylen.debug.Console";
+
+// The developer console, which runs the commands of the engine, the plugins and the app from a line of text, such as `gold 50` or `say "Hello there"`, for the terminal of the development server, the web page and the app.
+typedef struct HaylenDebugConsoleTable {
+    // Runs one line and returns whether it worked and what it printed.
+    void (*run)(void* self, HaylenString line, HaylenDebugConsoleResult* result);
+} HaylenDebugConsoleTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenDebugInspectorTable`.
+static const char HAYLEN_DEBUG_INSPECTOR_SERVICE[] = "haylen.debug.Inspector";
+
+// The inspector, which lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects of the app by path, such as `scenes.1`, and shows them in its window, in development runs and wherever the setting `debug.console` of `haylen.json` turns it on.
+typedef struct HaylenDebugInspectorTable {
+    // Shows or hides the window of the inspector, which only development runs and the setting `debug.console` of `haylen.json` allow.
+    HaylenResult (*setVisible)(void* self, bool visible, HaylenError* error);
+    // Returns whether the window of the inspector shows.
+    bool (*isVisible)(void* self);
+    // Lists the values at a path, or the roots for an empty path.
+    HaylenResult (*list)(void* self, HaylenString path, HaylenString* result, HaylenError* error);
+    // Sets a number, a boolean or a string at a path, through the same setter as the scripts, which may refuse it.
+    HaylenResult (*set)(void* self, HaylenString path, HaylenString value, HaylenError* error);
+} HaylenDebugInspectorTable;
 
 #ifdef __cplusplus
 }
