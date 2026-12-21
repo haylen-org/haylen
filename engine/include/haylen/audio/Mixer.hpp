@@ -326,7 +326,7 @@ class Mixer final {
     void setProcessPaused(bool value);
     [[nodiscard]] bool isProcessPaused() const noexcept;
 
-    // Places the listener, which hears from the next update. Throws `std::invalid_argument` for a position or a velocity that is not finite, or a forward and an up that are not finite, have no length or run along each other.
+    // Places the listener, which places every positional voice for it at once, so a listener that an app moves to the predicted pose of the head of XR, as the frame of the session tells it before the app updates, hears with that pose in the same frame. Throws `std::invalid_argument` for a position or a velocity that is not finite, or a forward and an up that are not finite, have no length or run along each other.
     void setListener(const Listener& value);
     [[nodiscard]] const Listener& getListener() const noexcept;
 
@@ -345,7 +345,7 @@ class Mixer final {
     // Queues an event from any thread for the next update, which emits it through `deviceEventReceived`. The device of the mixer reports its own events, and platform code reports what the device cannot see.
     void reportDeviceEvent(DeviceEvent event);
 
-    // Stops the output and pauses every voice for the interruption. Ending it resumes the voices and opens the device again, which reactivates the iOS audio session and restarts the output unless the app is in the background. When the system refuses the audio, the interruption ends all the same and the output stays unavailable, with one warning in the log. Ending an interruption while the output is unavailable, even without one in progress, tries to open the device again.
+    // Stops the output and pauses every voice for the interruption, also the voices that start while it lasts. Ending it resumes the voices and opens the device again, which reactivates the iOS audio session and restarts the output unless the app is in the background. When the system refuses the audio, the interruption ends all the same and the output stays unavailable, with one warning in the log. Ending an interruption while the output is unavailable, even without one in progress, tries to open the device again.
     void beginInterruption();
     void endInterruption();
     [[nodiscard]] bool isInterrupted() const noexcept;

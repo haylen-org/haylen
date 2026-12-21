@@ -649,6 +649,7 @@ void Mixer::setListener(const Listener& value) {
     }
 
     state->listener = value;
+    state->placeAll();
 }
 
 const Listener& Mixer::getListener() const noexcept {

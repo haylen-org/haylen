@@ -178,6 +178,7 @@ std::unique_ptr<MixerState::Voice> MixerState::createVoice(const Mixer::PlayOpti
     voice->pitch = options.pitchVariation > 0.0F ? random.range(options.pitch - options.pitchVariation, options.pitch + options.pitchVariation) : options.pitch;
     voice->emitter = options.emitter;
     voice->lastPosition = options.emitter ? options.emitter->position : math::Vec3{};
+    voice->setHold(Voice::kInterruptionHold, output.isInterrupted());
     return voice;
 }
 

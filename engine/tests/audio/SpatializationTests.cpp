@@ -184,9 +184,8 @@ TEST_F(SpatializationTest, EachEarHearsTheVoicesOnItsSide) {
     EXPECT_NEAR(ears[0], 0.25F, 0.01F);
     EXPECT_NEAR(ears[1], 0.25F, 0.01F);
 
-    // A listener that turns to face `+x` has the voice in front of it on its left.
+    // A listener that turns to face `+x` has the voice in front of it on its left at once, before the next update, as a listener that follows the predicted head of XR needs.
     mixer.setListener({.forward = math::Vec3::right()});
-    mixer.update(1.0F / 60.0F);
     ears = settledEars(256);
     EXPECT_NEAR(ears[0], 0.25F, 0.01F);
     EXPECT_NEAR(ears[1], 0.0F, 1e-4F);

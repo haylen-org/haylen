@@ -541,7 +541,7 @@ Places the listener, the point that hears, from the table `listener`:
 | `up` | `Vec3` | `(0, 1, 0)` | The up axis of the listener, which with `forward` gives its right, along which voices pan. |
 | `velocity` | `Vec3` | `(0, 0, 0)` | How fast the listener moves, in units of the world per second, which the Doppler effect reads. |
 
-The keys that the table leaves out take their defaults, so `audio.setListener({})` puts the listener back where it starts. The method [`camera:audioListener()`](graphics2d.md#cameraaudiolistener) of a 2D camera gives the listener that hears what its view shows, and the method [`camera:audioListener()`](graphics3d.md#cameraaudiolistener) of a 3D camera gives the listener at the camera that faces where it looks. An unknown key raises `Unknown option "<key>".`, and a listener that cannot hear raises `The listener of audio needs a finite position and velocity, and a forward and an up that are finite, not zero and not along each other.`
+The voices hear from the new place at once. The keys that the table leaves out take their defaults, so `audio.setListener({})` puts the listener back where it starts. The method [`camera:audioListener()`](graphics2d.md#cameraaudiolistener) of a 2D camera gives the listener that hears what its view shows, and the method [`camera:audioListener()`](graphics3d.md#cameraaudiolistener) of a 3D camera gives the listener at the camera that faces where it looks. An unknown key raises `Unknown option "<key>".`, and a listener that cannot hear raises `The listener of audio needs a finite position and velocity, and a forward and an up that are finite, not zero and not along each other.`
 
 ```lua
 local audio = require('haylen.audio')
@@ -643,6 +643,8 @@ The `sound3d` component of a [3D node](nodes3d.md#components-of-a-node) plays a 
 | `playing` | boolean | `true` | Whether the sound plays while its node is on. |
 | `innerAngle`, `outerAngle`, `outerGain`, `outerHighGain` | number | every direction | The cone of the voice, as [cones](#cones) describes. |
 | `doppler` | boolean | `true` | Whether the mixer measures the speed of the node for the Doppler effect. |
+
+A sound that begins while an [interruption](#audiointerrupted) holds the audio waits for its end, as every voice does, and a sound whose node or component goes away stops with the short fade that keeps a stop from clicking.
 
 A bus that does not exist raises `The audio bus "<bus>" of a "sound3d" component does not exist. Add the bus first or name another one.`, and values that a play or a cone refuses raise the errors of [`audio.play`](#audioplaysound-options) and of the [emitter](#voiceemitter).
 
@@ -914,7 +916,7 @@ print(audio.background() and 'The music plays on in the background.' or 'The mus
 
 #### audio.interrupted()
 
-Returns `true` while the system holds the audio, such as during a phone call, an alarm or Siri, or while another Android app has the audio focus. The engine pauses every voice meanwhile and publishes the [events](#events). An interruption that ends while the system still refuses the audio ends all the same, and the app goes on without an output, as `audio.outputAvailable()` tells.
+Returns `true` while the system holds the audio, such as during a phone call, an alarm or Siri, or while another Android app has the audio focus. The engine pauses every voice meanwhile, also the voices that start while it lasts, and publishes the [events](#events). An interruption that ends while the system still refuses the audio ends all the same, and the app goes on without an output, as `audio.outputAvailable()` tells.
 
 ```lua
 local audio = require('haylen.audio')

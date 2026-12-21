@@ -65,6 +65,33 @@ A runtime knows when each frame reaches the eyes of the person, and it predicts 
 
 Each view has a pose, a field of view as four angles in radians from the direction it looks along, a size in pixels and a scale. A headset has a view for each eye, and a phone or a window has one.
 
+The listener of the audio follows the head the same way. A listener that the app places in `update` from the views of the frame, or the `listener3d` component of a node that the app moves there, places every positional voice for the new pose at once, so the mix takes the pose in the frame that shows it and the person hears each sound from where it is in that frame.
+
+```lua
+local audio = require('haylen.audio')
+local m = require('haylen.math')
+
+local Head = {}
+
+-- Places the listener between the eyes of the views that the runtime predicts for this frame.
+function Head.follow(session)
+    local views = session.views
+    if #views == 0 then
+        return
+    end
+
+    local position = m.vec3(0, 0, 0)
+    for _, view in ipairs(views) do
+        position = position + view.position
+    end
+
+    local turn = views[1].orientation
+    audio.setListener({position = position / #views, forward = turn:rotate(m.forward()), up = turn:rotate(m.up())})
+end
+
+return Head
+```
+
 ```lua
 local events = require('haylen.events')
 

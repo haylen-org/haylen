@@ -458,7 +458,7 @@ The mix takes the layout once the output opens, which happens on a thread of its
 
 ## Positional audio
 
-A voice becomes positional when `audio.play` receives a place, or when the `position` or the `emitter` of the voice gives it one. The place of a voice, its emitter, lives in one of two spaces. The plane is the plane of a 2D scene, in the units of its world, where `x` and `y` place a voice. The world is the world of a 3D scene, in meters, where `position` places a voice. Each space keeps its own settings, so a 2D scene and a 3D scene that play at once each sound right. The listener is the point in the world that hears. It has a `position`, a `forward` and an `up` that give its right, along which voices pan, and a `velocity` that the Doppler effect reads, and it stays at the origin, facing `-z` with `+y` up, until `audio.setListener(listener)` places it. A 2D world keeps it at `z` 0 with those directions, so its right is `+x`. The engine updates every positional voice once per frame, after the scenes update. So it is enough to place the listener and move the voices in `update`.
+A voice becomes positional when `audio.play` receives a place, or when the `position` or the `emitter` of the voice gives it one. The place of a voice, its emitter, lives in one of two spaces. The plane is the plane of a 2D scene, in the units of its world, where `x` and `y` place a voice. The world is the world of a 3D scene, in meters, where `position` places a voice. Each space keeps its own settings, so a 2D scene and a 3D scene that play at once each sound right. The listener is the point in the world that hears. It has a `position`, a `forward` and an `up` that give its right, along which voices pan, and a `velocity` that the Doppler effect reads, and it stays at the origin, facing `-z` with `+y` up, until `audio.setListener(listener)` places it. A 2D world keeps it at `z` 0 with those directions, so its right is `+x`. The engine updates every positional voice once per frame, after the scenes update. So it is enough to place the listener and move the voices in `update`. A listener that moves places every positional voice for its new place at once, so a listener that follows the head in [XR](../xr/xr.md#the-frame) hears from the pose that the runtime predicts for the frame.
 
 ```lua
 local assets = require('haylen.assets')
@@ -658,7 +658,7 @@ On Android the device plays through AAudio with the usage `game` and the content
 
 The system can take the audio away, for a phone call, an alarm, Siri or another app. An interruption goes through these steps:
 
-1. The engine stops the output and pauses every voice, for a reason of its own.
+1. The engine stops the output and pauses every voice, for a reason of its own. A voice that starts while the interruption lasts, such as a sound of a node that comes on, waits with the others.
 2. It publishes the event `audioInterrupted`, and `audio.interrupted()` returns `true` until the interruption ends.
 3. When the interruption ends, the engine opens the audio device again. On iOS this makes the audio session active again with its category.
 4. The engine starts the output again unless the app is in the background, resumes the voices and publishes `audioResumed`.
