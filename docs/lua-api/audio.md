@@ -103,7 +103,7 @@ Starts a voice for `sound` and returns its id. The table `options` is optional.
 A call that raises an error stops no voice, even when every voice is busy. These errors can happen:
 
 - An unknown key raises `Unknown option "<key>".`.
-- An unknown bus raises `The audio bus "<name>" does not exist.`.
+- An unknown bus raises `The audio bus "<name>" does not exist. Create it with "audio.createBus" first.`.
 - A `volume`, `pan`, `startAt`, `x`, `y`, `position` or `velocity` that is not a finite number, such as `0 / 0` or `math.huge`, raises `Audio needs a finite volume.`, `Audio needs a finite pan.`, `Audio needs a finite start time.`, `Audio needs a finite position.` or `Audio needs a finite velocity.`.
 - Both `x` or `y` and `position` raise `A voice takes "x" and "y" on the plane of a 2D scene or "position" in a 3D world, not both.`.
 - A `velocity`, `direction` or `cone` without a place raises `The options "velocity", "direction" and "cone" need the place of the voice in "x" and "y" or in "position".`.
@@ -493,7 +493,7 @@ A bus is a group of voices with one volume, one mute, one process mode and one c
 
 ### audio.createBus(name, parent)
 
-Creates a bus under `parent`, which is `'master'` by default. A name that is empty or that another bus uses raises `An audio bus needs a non-empty name that no other bus uses, not "<name>".`. An unknown parent raises `The audio bus "<parent>" does not exist.`.
+Creates a bus under `parent`, which is `'master'` by default. A name that is empty or that another bus uses raises `An audio bus needs a non-empty name that no other bus uses, not "<name>".`. An unknown parent raises `The audio bus "<parent>" does not exist. Create it with "audio.createBus" first.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -570,7 +570,7 @@ print(audio.busProcessMode('music'), audio.busProcessMode('sfx'), audio.busProce
 
 ### audio.buses()
 
-Returns the names of every bus in alphabetical order.
+Returns the names of every bus in the order they were created, starting with `master`, `music`, `sfx`, `ui` and `ambience`.
 
 ```lua
 local audio = require('haylen.audio')
@@ -582,7 +582,7 @@ end
 
 ### audio.busStats()
 
-Returns one table per bus, in alphabetical order, for debug overlays and tests. Each table counts the voices that play through the bus itself.
+Returns one table per bus, in the order of `audio.buses()`, for debug overlays and tests. Each table counts the voices that play through the bus itself.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -1291,7 +1291,7 @@ end)
 | `Only raw samples take a sample rate and channels, together with their format.` | The function `audio.newSound` got `sampleRate` or `channels` for a file. |
 | `Raw samples are decoded already, so they cannot stream.` | The function `audio.newSound` got raw samples with `stream = true`. |
 | `The Ogg Vorbis file holds a packet larger than 1 MiB, the most that a streamed sound reads at once.` | A voice of a streamed Ogg Vorbis sound reached such a packet. The voice ends, and the engine reports the error. |
-| `The audio bus "<name>" does not exist.` | A call names a bus that does not exist. |
+| `The audio bus "<name>" does not exist. Create it with "audio.createBus" first.` | A call names a bus that does not exist. |
 | `An audio bus needs a non-empty name that no other bus uses, not "<name>".` | The function `audio.createBus` got an empty name or the name of another bus. |
 | `The priority of a voice runs from 0 to 255.` | The function `audio.play` got a `priority` out of range. |
 | `A pitch variation must be at least 0 and smaller than the pitch.` | The function `audio.play` got a bad `pitchVariation`. |

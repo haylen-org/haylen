@@ -1,5 +1,6 @@
 #include "ui/SoundLibrary.hpp"
 
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -34,8 +35,14 @@ void SoundLibrary::play(Theme::Sound role, const Theme::Cue& cue, double now) {
         return;
     }
 
+    // A theme names its bus, which the app may create after the theme loads.
+    const std::optional<audio::Mixer::BusId> bus = mixer.findBus(cue.bus);
+    if (!bus) {
+        throw std::invalid_argument("The UI sound \"" + cue.sound + "\" plays through the audio bus \"" + cue.bus + "\", which does not exist. Create it with \"audio.createBus\" first.");
+    }
+
     mixer.stop(channel.voice, kCutSeconds);
-    channel.voice = mixer.play(file.sound, {.bus = cue.bus, .volume = cue.volume});
+    channel.voice = mixer.play(file.sound, {.bus = *bus, .volume = cue.volume});
     channel.time = now;
 }
 

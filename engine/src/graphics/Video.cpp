@@ -64,10 +64,9 @@ Video::Video(core::JobSystem& jobSystem, Device& graphics, ExternalTextures& ext
         throw std::invalid_argument("The volume of a video must be zero or positive.");
     }
 
-    // The sound starts once the video opened, so a bus that does not exist is refused here, where the app asks for it.
-    const std::vector<std::string> buses = mixer.getBuses();
-    if (std::ranges::find(buses, bus) == buses.end()) {
-        throw std::invalid_argument("The audio bus \"" + bus + "\" does not exist.");
+    // The sound starts once the video opened, so a bus that the mixer does not have is refused here, where the app asks for it.
+    if (!mixer.hasBus(bus)) {
+        throw std::invalid_argument("The audio bus of a video must be a bus of the mixer that plays it.");
     }
 
     pictureEntry = core::ScopedConnection(externalTextures.add(picture, {}));

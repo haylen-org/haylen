@@ -123,17 +123,17 @@ TEST_F(AudioEffectTest, FilterGainsStayInTheRangeTheirCoefficientsHold) {
 TEST_F(AudioEffectTest, EffectsChainInOrderOnBusesAndVoices) {
     const auto cut = std::make_shared<Filter>(Filter::Kind::Peak, Filter::Settings{.cutoff = 1000.0F, .q = 1.0F, .gain = -20.0F});
     const auto boost = std::make_shared<Filter>(Filter::Kind::Peak, Filter::Settings{.cutoff = 1000.0F, .q = 1.0F, .gain = 6.0206F});
-    mixer.addBusEffect("sfx", cut);
-    mixer.addBusEffect("sfx", boost);
-    EXPECT_EQ(mixer.getBusEffects("sfx"), (std::vector<std::shared_ptr<Effect>>{cut, boost}));
+    mixer.addBusEffect(Mixer::kSfx, cut);
+    mixer.addBusEffect(Mixer::kSfx, boost);
+    EXPECT_EQ(mixer.getBusEffects(Mixer::kSfx), (std::vector<std::shared_ptr<Effect>>{cut, boost}));
     EXPECT_TRUE(cut->isAttached());
 
     const Mixer::VoiceId voice = mixer.play(makeSine(1000.0F, 0.2F), {.loop = true});
     peak(toFrames(0.05F));
     EXPECT_NEAR(amplitudeOf(renderLeft(toFrames(0.05F))), 0.04F, 0.005F);
 
-    mixer.removeBusEffect("sfx", *cut);
-    mixer.removeBusEffect("sfx", *cut);
+    mixer.removeBusEffect(Mixer::kSfx, *cut);
+    mixer.removeBusEffect(Mixer::kSfx, *cut);
     EXPECT_FALSE(cut->isAttached());
     peak(toFrames(0.05F));
     EXPECT_NEAR(amplitudeOf(renderLeft(toFrames(0.05F))), 0.4F, 0.02F);
@@ -144,27 +144,27 @@ TEST_F(AudioEffectTest, EffectsChainInOrderOnBusesAndVoices) {
     peak(toFrames(0.05F));
     EXPECT_NEAR(amplitudeOf(renderLeft(toFrames(0.05F))), 0.04F, 0.005F);
     mixer.removeEffect(voice, *cut);
-    mixer.removeBusEffect("sfx", *boost);
+    mixer.removeBusEffect(Mixer::kSfx, *boost);
     EXPECT_TRUE(mixer.getEffects(voice).empty());
     peak(toFrames(0.05F));
     EXPECT_NEAR(amplitudeOf(renderLeft(toFrames(0.05F))), 0.2F, 0.01F);
 
-    mixer.addBusEffect("master", boost);
-    EXPECT_THROW(mixer.addBusEffect("music", boost), std::invalid_argument);
+    mixer.addBusEffect(Mixer::kMaster, boost);
+    EXPECT_THROW(mixer.addBusEffect(Mixer::kMusic, boost), std::invalid_argument);
     EXPECT_THROW(mixer.addEffect(voice, boost), std::invalid_argument);
-    EXPECT_THROW(mixer.addBusEffect("sfx", nullptr), std::invalid_argument);
-    EXPECT_THROW(mixer.addBusEffect("missing", cut), std::invalid_argument);
+    EXPECT_THROW(mixer.addBusEffect(Mixer::kSfx, nullptr), std::invalid_argument);
+    EXPECT_THROW(mixer.addBusEffect(Mixer::BusId{99}, cut), std::invalid_argument);
     mixer.addEffect(9999, cut);
     mixer.removeEffect(9999, *cut);
     EXPECT_TRUE(mixer.getEffects(9999).empty());
 
     Mixer other({.device = false, .sampleRate = kRate}, jobs);
-    EXPECT_THROW(other.addBusEffect("sfx", cut), std::invalid_argument);
+    EXPECT_THROW(other.addBusEffect(Mixer::kSfx, cut), std::invalid_argument);
 }
 
 TEST_F(AudioEffectTest, DelayRepeatsTheInputAfterItsTime) {
     const auto echo = std::make_shared<Delay>(Delay::Settings{.time = 0.01F, .feedback = 0.5F, .wet = 1.0F, .dry = 0.0F});
-    mixer.addBusEffect("sfx", echo);
+    mixer.addBusEffect(Mixer::kSfx, echo);
     mixer.play(makeImpulse(256, 0.8F));
     const std::vector<float> left = renderLeft(toFrames(0.05F));
 
@@ -202,7 +202,7 @@ TEST_F(AudioEffectTest, LimiterKeepsPeaksUnderTheThreshold) {
     EXPECT_GT(settledPeak(1024), 1.5F);
 
     const auto limiter = std::make_shared<Limiter>(Limiter::Settings{.threshold = 0.8F, .release = 0.05F});
-    mixer.addBusEffect("master", limiter);
+    mixer.addBusEffect(Mixer::kMaster, limiter);
     EXPECT_LE(settledPeak(toFrames(0.2F)), 0.8F + 1e-5F);
     EXPECT_GT(limiter->getReduction(), 0.5F);
     EXPECT_THROW(Limiter({.threshold = 0.0F}), std::invalid_argument);
@@ -211,13 +211,13 @@ TEST_F(AudioEffectTest, LimiterKeepsPeaksUnderTheThreshold) {
 
 TEST_F(AudioEffectTest, MovedEffectsForgetTheirEarlierInput) {
     const auto echo = std::make_shared<Delay>(Delay::Settings{.time = 0.5F, .feedback = 0.0F, .wet = 1.0F, .dry = 0.0F});
-    mixer.addBusEffect("sfx", echo);
+    mixer.addBusEffect(Mixer::kSfx, echo);
     mixer.play(makeImpulse(64, 0.8F));
     EXPECT_EQ(peak(toFrames(0.05F)), 0.0F) << "The repeat is still ahead.";
 
     // The impulse went into the delay on `sfx`, and on `ambience`, where nothing plays, its repeat never comes out.
-    mixer.removeBusEffect("sfx", *echo);
-    mixer.addBusEffect("ambience", echo);
+    mixer.removeBusEffect(Mixer::kSfx, *echo);
+    mixer.addBusEffect(Mixer::kAmbience, echo);
     EXPECT_EQ(peak(toFrames(0.8F)), 0.0F);
 }
 
@@ -236,8 +236,8 @@ TEST_F(AudioEffectTest, VoiceEffectsRingOutAfterTheVoiceEnds) {
 
 TEST_F(AudioEffectTest, ReverbRingsOnABus) {
     const auto hall = std::make_shared<Reverb>(Reverb::Settings{.roomSize = 0.8F, .wet = 1.0F, .dry = 0.0F});
-    mixer.addBusEffect("ambience", hall);
-    mixer.play(makeImpulse(64, 0.8F), {.bus = "ambience"});
+    mixer.addBusEffect(Mixer::kAmbience, hall);
+    mixer.play(makeImpulse(64, 0.8F), {.bus = Mixer::kAmbience});
     const std::vector<float> left = renderLeft(toFrames(0.3F));
     EXPECT_GT(firstLoud(left, 1e-4F), 1200U);
     EXPECT_LT(firstLoud(left, 1e-4F), left.size());
@@ -259,8 +259,8 @@ TEST_F(AudioEffectTest, ReverbRingsOnABus) {
 
     // A reverb that moves to another bus keeps its settings and starts without its old tail.
     hall->setDry(0.0F);
-    mixer.removeBusEffect("ambience", *hall);
-    mixer.addBusEffect("sfx", hall);
+    mixer.removeBusEffect(Mixer::kAmbience, *hall);
+    mixer.addBusEffect(Mixer::kSfx, hall);
     peak(2048);
     mixer.play(makeImpulse(64, 0.8F));
     const std::vector<float> moved = renderLeft(toFrames(0.3F));

@@ -44,7 +44,7 @@ Returns a [`Video`](#video) of `file`, a [`VideoFile`](#videofile) that [`assets
 | `processMode` | string | `'inherit'` | Whether the pause of the game holds the video, its picture and its sound. The modes `'inherit'` and `'pausable'` hold it, `'whenPaused'` plays only while the game is paused, `'always'` never holds it and `'disabled'` always does. |
 | `owner` | table or userdata | the default owner | Releases the video when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. |
 
-A path that no asset loads raises the error of the asset, such as `The package file "<package>/content/<path>" was not found.`, an unknown option raises `Unknown option "<key>".`, and a bus that the mixer does not have raises `The audio bus "<bus>" does not exist.`. A rate out of range raises `The rate of a video must be from 0.25 to 4.`, and a negative volume raises `The volume of a video must be zero or positive.`.
+A path that no asset loads raises the error of the asset, such as `The package file "<package>/content/<path>" was not found.`, an unknown option raises `Unknown option "<key>".`, and a bus that the mixer does not have raises `The audio bus "<bus>" does not exist. Create it with "audio.createBus" first.`. A rate out of range raises `The rate of a video must be from 0.25 to 4.`, and a negative volume raises `The volume of a video must be zero or positive.`.
 
 ```lua
 local video = require('haylen.video')
@@ -250,7 +250,7 @@ end)
 | `The rate of a video must be from 0.25 to 4.` | The option or property `rate` is out of range. |
 | `The volume of a video must be zero or positive.` | The option or property `volume` is negative. |
 | `A video seeks to a finite number of seconds.` | The time of `clip:seek` or of the property `time` is not finite. |
-| `The audio bus "<bus>" does not exist.` | The option `bus` of `video.load` or `video.loadAsync` names a bus that the mixer does not have. |
+| `The audio bus "<bus>" does not exist. Create it with "audio.createBus" first.` | The option `bus` of `video.load` or `video.loadAsync` names a bus that the mixer does not have. |
 | `The video was released, so it no longer plays.` | The method `clip:play` or `clip:seek` ran after `clip:release`. |
 | `Unknown video event "<event>". Videos report "ready", "ended" and "error".` | The method `clip:on` names another event. |
 

@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "audio/BusConverter.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"

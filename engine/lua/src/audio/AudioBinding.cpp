@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "audio/BusConverter.hpp"
 #include "audio/EffectBinding.hpp"
 #include "audio/TapBinding.hpp"
 #include "haylen/audio/Decoders.hpp"
@@ -504,52 +505,53 @@ int AudioBinding::music(lua_State* L) {
 }
 
 int AudioBinding::createBus(lua_State* L) {
-    getMixer(L).createBus(lua::Stack::read<std::string>(L, 1), lua_isnoneornil(L, 2) ? std::string_view("master") : lua::Stack::read<std::string_view>(L, 2));
+    const haylen::audio::Mixer::BusId parent = lua_isnoneornil(L, 2) ? haylen::audio::Mixer::kMaster : lua::Stack::read<haylen::audio::Mixer::BusId>(L, 2);
+    getMixer(L).createBus(lua::Stack::read<std::string>(L, 1), parent);
     return 0;
 }
 
 int AudioBinding::setBusVolume(lua_State* L) {
-    getMixer(L).setBusVolume(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<float>(L, 2), lua::Converter<float>::readOr(L, 3, 0.0));
+    getMixer(L).setBusVolume(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1), lua::Stack::read<float>(L, 2), lua::Converter<float>::readOr(L, 3, 0.0));
     return 0;
 }
 
 int AudioBinding::busVolume(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getBusVolume(lua::Stack::read<std::string_view>(L, 1)));
+    lua::Stack::push(L, getMixer(L).getBusVolume(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1)));
     return 1;
 }
 
 int AudioBinding::setBusMuted(lua_State* L) {
-    getMixer(L).setBusMuted(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<bool>(L, 2));
+    getMixer(L).setBusMuted(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1), lua::Stack::read<bool>(L, 2));
     return 0;
 }
 
 int AudioBinding::busMuted(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).isBusMuted(lua::Stack::read<std::string_view>(L, 1)));
+    lua::Stack::push(L, getMixer(L).isBusMuted(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1)));
     return 1;
 }
 
 int AudioBinding::setBusProcessMode(lua_State* L) {
-    getMixer(L).setBusProcessMode(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<haylen::core::ProcessMode>(L, 2));
+    getMixer(L).setBusProcessMode(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1), lua::Stack::read<haylen::core::ProcessMode>(L, 2));
     return 0;
 }
 
 int AudioBinding::busProcessMode(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getBusProcessMode(lua::Stack::read<std::string_view>(L, 1)));
+    lua::Stack::push(L, getMixer(L).getBusProcessMode(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1)));
     return 1;
 }
 
 int AudioBinding::addBusEffect(lua_State* L) {
-    getMixer(L).addBusEffect(lua::Stack::read<std::string_view>(L, 1), EffectBinding::check(L, 2));
+    getMixer(L).addBusEffect(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1), EffectBinding::check(L, 2));
     return 0;
 }
 
 int AudioBinding::removeBusEffect(lua_State* L) {
-    getMixer(L).removeBusEffect(lua::Stack::read<std::string_view>(L, 1), *EffectBinding::check(L, 2));
+    getMixer(L).removeBusEffect(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1), *EffectBinding::check(L, 2));
     return 0;
 }
 
 int AudioBinding::busEffects(lua_State* L) {
-    pushEffects(L, getMixer(L).getBusEffects(lua::Stack::read<std::string_view>(L, 1)));
+    pushEffects(L, getMixer(L).getBusEffects(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1)));
     return 1;
 }
 
@@ -558,7 +560,7 @@ int AudioBinding::buses(lua_State* L) {
     return 1;
 }
 
-// Lists every bus in alphabetical order as `{name, voices, playing, paused, processing}`.
+// Lists every bus in the order the mixer made them as `{name, voices, playing, paused, processing}`.
 int AudioBinding::busStats(lua_State* L) {
     std::vector<haylen::audio::Mixer::BusStats> stats;
     getMixer(L).readBusStats(stats);

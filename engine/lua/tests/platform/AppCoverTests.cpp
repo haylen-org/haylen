@@ -69,17 +69,17 @@ TEST_F(AppCoverTest, MakesTheAppInactiveHaltedAndMutedWhileCovered) {
     EXPECT_EQ(log, (std::vector<std::string>{"appInactive", "appActive"}));
 
     // The mute the player chose survives a cover, which keeps the app silent whatever the app unmutes meanwhile, and the app reads its own mute all along.
-    mixer.setBusMuted("master", true);
+    mixer.setBusMuted(haylen::audio::Mixer::kMaster, true);
     views.coverApp();
     fixture.frames(1);
     EXPECT_TRUE(mixer.isOutputMuted());
-    mixer.setBusMuted("master", false);
-    EXPECT_FALSE(mixer.isBusMuted("master"));
+    mixer.setBusMuted(haylen::audio::Mixer::kMaster, false);
+    EXPECT_FALSE(mixer.isBusMuted(haylen::audio::Mixer::kMaster));
     EXPECT_TRUE(mixer.isOutputMuted());
-    mixer.setBusMuted("master", true);
+    mixer.setBusMuted(haylen::audio::Mixer::kMaster, true);
     views.uncoverApp();
     fixture.frames(1);
-    EXPECT_TRUE(mixer.isBusMuted("master"));
+    EXPECT_TRUE(mixer.isBusMuted(haylen::audio::Mixer::kMaster));
     EXPECT_FALSE(mixer.isOutputMuted());
 }
 

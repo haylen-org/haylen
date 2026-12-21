@@ -41,7 +41,7 @@ namespace haylen::audio {
 
 struct MixerState;
 
-// Mixes sounds through named buses. The `master` bus feeds the output, and `music`, `sfx`, `ui` and `ambience` exist from the start. Every call runs on the frame thread, and calls with a voice that already finished do nothing. Volumes, pans, positions and spatialization settings must be finite, pitches finite and above 0 and fades from 0 to `kMaxFadeSeconds`, or the call throws `std::invalid_argument`.
+// Mixes sounds through buses. The `master` bus feeds the output, and `music`, `sfx`, `ui` and `ambience` exist from the start. Every call runs on the frame thread, and calls with a voice that already finished do nothing. Volumes, pans, positions and spatialization settings must be finite, pitches finite and above 0 and fades from 0 to `kMaxFadeSeconds`, or the call throws `std::invalid_argument`.
 class Mixer final {
   public:
     // The events of the audio output, which the audio plugin publishes and registers when it starts: an interruption of the system began or ended, the route of the output changed, and a browser let the output play after the first gesture of the person.
@@ -67,6 +67,20 @@ class Mixer final {
     };
 
     using VoiceId = std::uint64_t;
+
+    // A bus of the mixer, which `createBus` and `findBus` return and which callers keep, so no call finds a bus by its name. The names of buses belong to scripts and files.
+    struct BusId {
+        std::uint32_t index = 0;
+
+        friend bool operator==(BusId, BusId) = default;
+    };
+
+    // The buses that every mixer starts with.
+    static constexpr BusId kMaster{0};
+    static constexpr BusId kMusic{1};
+    static constexpr BusId kSfx{2};
+    static constexpr BusId kUi{3};
+    static constexpr BusId kAmbience{4};
 
     static constexpr float kMaxFadeSeconds = 86400.0F;
     static constexpr std::uint8_t kDefaultPriority = 128;
@@ -112,7 +126,7 @@ class Mixer final {
 
     // A looping voice repeats the part of its sound between the loop start and the loop end in seconds, the whole sound by default, after it played from its start to the loop end once. An emitter makes the voice positional. A pitch variation picks the pitch of each play at random within pitch plus or minus the variation, so repeated sounds never sound exactly alike. The process mode decides whether the voice plays while the engine is paused, where `Inherit` takes the mode of its bus, and the effects process the voice in order before its bus. When every voice plays, a new one stops the voice of the lowest priority, the quietest among them and then the oldest.
     struct PlayOptions {
-        std::string bus = "sfx";
+        BusId bus = kSfx;
         float volume = 1.0F;
         float pitch = 1.0F;
         float pitchVariation = 0.0F;
@@ -145,7 +159,7 @@ class Mixer final {
 
     // A looping track plays from its start to the loop end and repeats from the loop start, so one file holds an intro and a loop without a gap.
     struct MusicOptions {
-        std::string bus = "music";
+        BusId bus = kMusic;
         float volume = 1.0F;
         float fade = 1.0F;
         bool loop = true;
@@ -156,6 +170,7 @@ class Mixer final {
 
     // What a bus plays right now, for debug statistics. The counts cover the voices that play through the bus itself, and `processing` tells whether its process mode runs in the current pause state.
     struct BusStats {
+        BusId bus;
         std::string name;
         std::size_t voices = 0;
         std::size_t playing = 0;
@@ -170,7 +185,7 @@ class Mixer final {
     Mixer(const Mixer&) = delete;
     Mixer& operator=(const Mixer&) = delete;
 
-    // Starts a voice. When every voice is busy, the voice that is not music with the lowest priority stops to make room, the quietest of them and then the oldest, and the limit of the sound may steal one of its own voices or start nothing. Throws `std::invalid_argument` for an empty sound, an unknown bus, a pitch variation below 0 or not below the pitch, or a fade-in or start time that is not finite, and a call that throws stops no voice.
+    // Starts a voice. When every voice is busy, the voice that is not music with the lowest priority stops to make room, the quietest of them and then the oldest, and the limit of the sound may steal one of its own voices or start nothing. Throws `std::invalid_argument` for an empty sound, a bus that the mixer does not have, a pitch variation below 0 or not below the pitch, or a fade-in or start time that is not finite, and a call that throws stops no voice.
     VoiceId play(const Sound& sound, const PlayOptions& options = kDefaultPlayOptions);
 
     // Starts a voice that plays the audio stream as its samples arrive, resampled to the mixer, and silent where they have not arrived. Once it started, it takes the stream over from the voice that played it before, so a call that throws leaves the stream with that voice, and it never ends by itself. A pitch other than 1 reads the stream faster or slower, which suits a producer that keeps ahead of the voice, such as the sound of a video. Throws `std::invalid_argument` for an empty stream and for options with a loop, a start time or a pitch variation, which a live stream cannot take.
@@ -224,9 +239,9 @@ class Mixer final {
     void addEffect(VoiceId voice, std::shared_ptr<Effect> effect);
     void removeEffect(VoiceId voice, const Effect& effect);
     [[nodiscard]] std::vector<std::shared_ptr<Effect>> getEffects(VoiceId voice) const;
-    void addBusEffect(std::string_view bus, std::shared_ptr<Effect> effect);
-    void removeBusEffect(std::string_view bus, const Effect& effect);
-    [[nodiscard]] std::vector<std::shared_ptr<Effect>> getBusEffects(std::string_view bus) const;
+    void addBusEffect(BusId bus, std::shared_ptr<Effect> effect);
+    void removeBusEffect(BusId bus, const Effect& effect);
+    [[nodiscard]] std::vector<std::shared_ptr<Effect>> getBusEffects(BusId bus) const;
 
     // Plays one music track at a time from its start time, crossfading from the previous track over the fade time, and returns the voice of the track, which pauses, stops, moves its cursor and takes volume and effects like any voice. Asking for the track that is already playing keeps its voice, paused or not, and only changes its volume. A track that cannot play throws and leaves the current track playing, and a track that the limit of its sound refuses returns the id of a voice that already ended and leaves it playing too.
     VoiceId playMusic(const Sound& sound, const MusicOptions& options = kDefaultMusicOptions);
@@ -235,22 +250,30 @@ class Mixer final {
     // Returns the track that plays or is paused, or an empty sound once its voice stops or finishes.
     [[nodiscard]] Sound getMusic() const;
 
-    void createBus(const std::string& name, std::string_view parent = "master");
-    void setBusVolume(std::string_view bus, float volume, float fadeSeconds = 0.0F);
-    [[nodiscard]] float getBusVolume(std::string_view bus) const;
-    void setBusMuted(std::string_view bus, bool muted);
-    [[nodiscard]] bool isBusMuted(std::string_view bus) const;
+    // Creates a bus under its parent and returns it. Throws `std::invalid_argument` for an empty name or a name that another bus has. Every call that takes a bus throws `std::invalid_argument` for a bus that the mixer does not have.
+    BusId createBus(const std::string& name, BusId parent = kMaster);
+
+    // Returns the bus of a name, or nothing when no bus has it.
+    [[nodiscard]] std::optional<BusId> findBus(std::string_view name) const;
+    [[nodiscard]] bool hasBus(BusId bus) const noexcept;
+    [[nodiscard]] const std::string& getBusName(BusId bus) const;
+    void setBusVolume(BusId bus, float volume, float fadeSeconds = 0.0F);
+    [[nodiscard]] float getBusVolume(BusId bus) const;
+    void setBusMuted(BusId bus, bool muted);
+    [[nodiscard]] bool isBusMuted(BusId bus) const;
 
     // Silences the output after every bus, which the engine does while the app state or a cover asks for it, without touching the mutes of the buses that the app sets.
     void setOutputMuted(bool value);
     [[nodiscard]] bool isOutputMuted() const noexcept;
 
     // Sets the process mode that the voices of a bus inherit. The mode `Inherit` takes the mode of the parent bus, and `master` resolves it to `Pausable`. The buses `music` and `ui` start as `Always`, `sfx` and `ambience` as `Pausable`.
-    void setBusProcessMode(std::string_view bus, core::ProcessMode mode);
-    [[nodiscard]] core::ProcessMode getBusProcessMode(std::string_view bus) const;
-    [[nodiscard]] std::vector<std::string> getBuses() const;
+    void setBusProcessMode(BusId bus, core::ProcessMode mode);
+    [[nodiscard]] core::ProcessMode getBusProcessMode(BusId bus) const;
 
-    // Fills `stats` with the statistics of every bus in the storage it holds, so a reader that keeps the vector allocates nothing once it grew.
+    // Returns every bus in the order the mixer made them, the buses it starts with first.
+    [[nodiscard]] std::vector<BusId> getBuses() const;
+
+    // Fills `stats` with the statistics of every bus, in the order of `getBuses`, in the storage it holds, so a reader that keeps the vector allocates nothing once it grew.
     void readBusStats(std::vector<BusStats>& stats) const;
 
     // Applies the pause of the engine to every voice by its process mode. The engine calls it whenever its pause changes.

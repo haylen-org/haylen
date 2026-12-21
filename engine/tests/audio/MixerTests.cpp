@@ -28,21 +28,21 @@ TEST_F(MixerTest, MixesVoicesThroughBuses) {
     EXPECT_TRUE(mixer.isActive(voice));
     EXPECT_NEAR(peak(256), 0.5F, 0.01F);
 
-    mixer.setBusVolume("sfx", 0.0F);
+    mixer.setBusVolume(Mixer::kSfx, 0.0F);
     EXPECT_EQ(settledPeak(256), 0.0F);
-    EXPECT_EQ(mixer.getBusVolume("sfx"), 0.0F);
-    mixer.setBusVolume("sfx", 1.0F);
-    mixer.setBusMuted("master", true);
-    EXPECT_TRUE(mixer.isBusMuted("master"));
+    EXPECT_EQ(mixer.getBusVolume(Mixer::kSfx), 0.0F);
+    mixer.setBusVolume(Mixer::kSfx, 1.0F);
+    mixer.setBusMuted(Mixer::kMaster, true);
+    EXPECT_TRUE(mixer.isBusMuted(Mixer::kMaster));
     EXPECT_EQ(settledPeak(256), 0.0F);
-    mixer.setBusMuted("master", false);
+    mixer.setBusMuted(Mixer::kMaster, false);
     mixer.setVolume(voice, 0.5F);
     EXPECT_NEAR(settledPeak(256), 0.25F, 0.01F);
 
     // The output mute silences everything after the buses and leaves their mutes alone.
     mixer.setOutputMuted(true);
     EXPECT_TRUE(mixer.isOutputMuted());
-    EXPECT_FALSE(mixer.isBusMuted("master"));
+    EXPECT_FALSE(mixer.isBusMuted(Mixer::kMaster));
     EXPECT_EQ(settledPeak(256), 0.0F);
     mixer.setOutputMuted(false);
     EXPECT_NEAR(settledPeak(256), 0.25F, 0.01F);
@@ -50,7 +50,9 @@ TEST_F(MixerTest, MixesVoicesThroughBuses) {
     EXPECT_EQ(mixer.getSampleRate(), kRate);
     EXPECT_EQ(mixer.getChannels(), 2U);
     EXPECT_FALSE(mixer.hasDevice());
-    EXPECT_EQ(mixer.getBuses(), (std::vector<std::string>{"ambience", "master", "music", "sfx", "ui"}));
+    EXPECT_EQ(mixer.getBuses(), (std::vector<Mixer::BusId>{Mixer::kMaster, Mixer::kMusic, Mixer::kSfx, Mixer::kUi, Mixer::kAmbience}));
+    EXPECT_EQ(mixer.findBus("ambience"), Mixer::kAmbience);
+    EXPECT_EQ(mixer.getBusName(Mixer::kUi), "ui");
 }
 
 TEST_F(MixerTest, DeliversEveryDeviceEventWhenAListenerFails) {
@@ -173,7 +175,7 @@ TEST_F(MixerTest, RejectsValuesThatAreNotFinite) {
     EXPECT_THROW(mixer.setPan(voice, nan), std::invalid_argument);
     EXPECT_THROW(mixer.setPosition(voice, math::Vec2{0.0F, infinity}), std::invalid_argument);
     EXPECT_THROW(mixer.setListener({.position = {nan, 0.0F, 0.0F}}), std::invalid_argument);
-    EXPECT_THROW(mixer.setBusVolume("sfx", infinity), std::invalid_argument);
+    EXPECT_THROW(mixer.setBusVolume(Mixer::kSfx, infinity), std::invalid_argument);
     EXPECT_THROW(mixer.setSpatialization(Emitter::Space::Plane, {.doppler = 1.0F, .speedOfSound = infinity}), std::invalid_argument);
 
     // Nothing reached the mix, so the voice still plays as it did.
@@ -329,7 +331,7 @@ TEST_F(MixerTest, FailedPlaysLeaveEveryVoicePlaying) {
     const Sound track = makeTone(toFrames(1.0F));
     const Mixer::VoiceId music = mixer.playMusic(track, {.fade = 0.0F});
     EXPECT_THROW(mixer.playMusic(Sound{}), std::invalid_argument);
-    EXPECT_THROW(mixer.playMusic(makeTone(10), {.bus = "missing"}), std::invalid_argument);
+    EXPECT_THROW(mixer.playMusic(makeTone(10), {.bus = Mixer::BusId{99}}), std::invalid_argument);
     EXPECT_EQ(mixer.getMusic(), track);
     EXPECT_TRUE(mixer.isActive(music));
 
@@ -340,7 +342,7 @@ TEST_F(MixerTest, FailedPlaysLeaveEveryVoicePlaying) {
     }
 
     const auto busy = std::make_shared<Filter>(Filter::Kind::Lowpass, Filter::Settings{});
-    mixer.addBusEffect("ui", busy);
+    mixer.addBusEffect(Mixer::kUi, busy);
     EXPECT_THROW((void)mixer.play(track, {.effects = {busy}}), std::invalid_argument);
     EXPECT_EQ(mixer.getVoiceCount(), 8U);
     EXPECT_TRUE(mixer.isActive(voices.front()));
@@ -444,19 +446,20 @@ TEST_F(MixerTest, StopsAndPausesWithoutDiscontinuities) {
 }
 
 TEST_F(MixerTest, ManagesBusesAndRejectsInvalidUse) {
-    mixer.createBus("footsteps", "sfx");
-    const std::vector<std::string> buses = mixer.getBuses();
-    EXPECT_NE(std::ranges::find(buses, "footsteps"), buses.end());
-    mixer.play(makeTone(toFrames(1.0F)), {.bus = "footsteps"});
-    mixer.setBusVolume("sfx", 0.5F, 0.0F);
+    const Mixer::BusId footsteps = mixer.createBus("footsteps", Mixer::kSfx);
+    EXPECT_EQ(mixer.getBuses().back(), footsteps);
+    EXPECT_EQ(mixer.findBus("footsteps"), footsteps);
+    EXPECT_FALSE(mixer.findBus("missing"));
+    mixer.play(makeTone(toFrames(1.0F)), {.bus = footsteps});
+    mixer.setBusVolume(Mixer::kSfx, 0.5F, 0.0F);
     EXPECT_NEAR(settledPeak(256), 0.25F, 0.01F);
 
     EXPECT_THROW(mixer.createBus("footsteps"), std::invalid_argument);
     EXPECT_THROW(mixer.createBus(""), std::invalid_argument);
-    EXPECT_THROW(mixer.createBus("steps", "missing"), std::invalid_argument);
-    EXPECT_THROW(mixer.play(makeTone(10), {.bus = "missing"}), std::invalid_argument);
+    EXPECT_THROW(mixer.createBus("steps", Mixer::BusId{99}), std::invalid_argument);
+    EXPECT_THROW(mixer.play(makeTone(10), {.bus = Mixer::BusId{99}}), std::invalid_argument);
     EXPECT_THROW(mixer.play(Sound{}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.getBusVolume("missing"), std::invalid_argument);
+    EXPECT_THROW((void)mixer.getBusVolume(Mixer::BusId{99}), std::invalid_argument);
     EXPECT_THROW(Mixer({.device = false, .sampleRate = 0}, jobs), std::invalid_argument);
     EXPECT_THROW(Mixer({.device = false, .maxVoices = 0}, jobs), std::invalid_argument);
 

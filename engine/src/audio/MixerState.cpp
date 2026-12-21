@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "haylen/core/FrameClock.hpp"
@@ -21,10 +22,9 @@ MixerState::~MixerState() {
     voices.clear();
     tails.clear();
 
-    for (auto name = busOrder.rbegin(); name != busOrder.rend(); ++name) {
-        Bus& bus = *buses.at(*name);
-        bus.effects.reset();
-        ma_sound_group_uninit(&bus.group);
+    for (auto bus = buses.rbegin(); bus != buses.rend(); ++bus) {
+        (*bus)->effects.reset();
+        ma_sound_group_uninit(&(*bus)->group);
     }
 
     if (engineReady) {
@@ -40,13 +40,12 @@ std::uint8_t MixerState::toHold(Mixer::PauseReason reason) noexcept {
     return reason == Mixer::PauseReason::App ? Voice::kAppHold : Voice::kInterruptionHold;
 }
 
-MixerState::Bus& MixerState::getBus(std::string_view name) const {
-    const auto found = buses.find(name);
-    if (found == buses.end()) {
-        throw std::invalid_argument("The audio bus \"" + std::string(name) + "\" does not exist.");
+MixerState::Bus& MixerState::getBus(Mixer::BusId id) const {
+    if (id.index >= buses.size()) {
+        throw std::invalid_argument("The audio bus " + std::to_string(id.index) + " does not exist in this mixer.");
     }
 
-    return *found->second;
+    return *buses[id.index];
 }
 
 MixerState::Voice* MixerState::findVoice(Mixer::VoiceId id) const noexcept {
@@ -54,7 +53,7 @@ MixerState::Voice* MixerState::findVoice(Mixer::VoiceId id) const noexcept {
     return found == voices.end() ? nullptr : found->get();
 }
 
-void MixerState::addBus(const std::string& name, Bus* parent) {
+Mixer::BusId MixerState::addBus(const std::string& name, Bus* parent) {
     auto created = std::make_unique<Bus>();
     created->name = name;
     created->parent = parent;
@@ -63,8 +62,8 @@ void MixerState::addBus(const std::string& name, Bus* parent) {
     }
 
     created->effects = std::make_unique<EffectChain>(engine, &created->group, parent != nullptr ? &parent->group : ma_engine_get_endpoint(&engine));
-    buses.emplace(name, std::move(created));
-    busOrder.push_back(name);
+    buses.push_back(std::move(created));
+    return {static_cast<std::uint32_t>(buses.size() - 1)};
 }
 
 std::unique_ptr<MixerState::Voice> MixerState::createVoice(const Mixer::PlayOptions& options) {

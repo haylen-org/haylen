@@ -66,7 +66,7 @@ void AudioPlugin::start(core::Engine& engine) {
     mixer = std::make_unique<audio::Mixer>(appSetup, engine.getJobs());
     audio::Mixer& output = *mixer;
     if (engine.getConfig().audioOutput.limiter) {
-        output.addBusEffect("master", std::make_shared<audio::Limiter>(audio::Limiter::Settings{}));
+        output.addBusEffect(audio::Mixer::kMaster, std::make_shared<audio::Limiter>(audio::Limiter::Settings{}));
     }
 
     output.setProcessPaused(engine.isPaused());
@@ -131,9 +131,10 @@ core::Json AudioPlugin::captureBuses(const audio::Mixer& source, core::Json stor
         muted = core::Json::object();
     }
 
-    for (const std::string& bus : source.getBuses()) {
-        volumes[bus] = core::JsonNumber::fromFloat(source.getBusVolume(bus));
-        muted[bus] = source.isBusMuted(bus);
+    for (const audio::Mixer::BusId bus : source.getBuses()) {
+        const std::string& name = source.getBusName(bus);
+        volumes[name] = core::JsonNumber::fromFloat(source.getBusVolume(bus));
+        muted[name] = source.isBusMuted(bus);
     }
 
     stored["volume"] = std::move(volumes);
@@ -144,13 +145,14 @@ core::Json AudioPlugin::captureBuses(const audio::Mixer& source, core::Json stor
 void AudioPlugin::applyBuses(audio::Mixer& target, const core::Json& stored) {
     const core::Json volumes = storage::JsonSettingsSection::readField(stored, "audio", "volume", core::Json::value_t::object);
     const core::Json muted = storage::JsonSettingsSection::readField(stored, "audio", "muted", core::Json::value_t::object);
-    for (const std::string& bus : target.getBuses()) {
-        const core::Json volume = volumes.is_null() ? core::Json() : storage::JsonSettingsSection::readField(volumes, "audio.volume", bus, core::Json::value_t::number_float);
+    for (const audio::Mixer::BusId bus : target.getBuses()) {
+        const std::string& name = target.getBusName(bus);
+        const core::Json volume = volumes.is_null() ? core::Json() : storage::JsonSettingsSection::readField(volumes, "audio.volume", name, core::Json::value_t::number_float);
         if (!volume.is_null()) {
             target.setBusVolume(bus, core::JsonNumber::toFloat(volume));
         }
 
-        const core::Json mute = muted.is_null() ? core::Json() : storage::JsonSettingsSection::readField(muted, "audio.muted", bus, core::Json::value_t::boolean);
+        const core::Json mute = muted.is_null() ? core::Json() : storage::JsonSettingsSection::readField(muted, "audio.muted", name, core::Json::value_t::boolean);
         if (!mute.is_null()) {
             target.setBusMuted(bus, mute.get<bool>());
         }

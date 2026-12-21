@@ -43,16 +43,17 @@ Mixer::Mixer(const Setup& setup, core::JobSystem& jobs) {
     state->engineReady = true;
     state->maxVoices = setup.maxVoices;
 
+    // The buses take their ids in the order they are made, which the constants of the mixer name.
     state->addBus("master", nullptr);
-    MixerState::Bus& master = state->getBus("master");
+    MixerState::Bus& master = state->getBus(kMaster);
     for (const char* name : {"music", "sfx", "ui", "ambience"}) {
         state->addBus(name, &master);
     }
 
-    state->getBus("music").processMode = core::ProcessMode::Always;
-    state->getBus("ui").processMode = core::ProcessMode::Always;
-    state->getBus("sfx").processMode = core::ProcessMode::Pausable;
-    state->getBus("ambience").processMode = core::ProcessMode::Pausable;
+    state->getBus(kMusic).processMode = core::ProcessMode::Always;
+    state->getBus(kUi).processMode = core::ProcessMode::Always;
+    state->getBus(kSfx).processMode = core::ProcessMode::Pausable;
+    state->getBus(kAmbience).processMode = core::ProcessMode::Pausable;
     state->output.start(state->engine, state->taps);
 }
 
@@ -408,15 +409,15 @@ std::vector<std::shared_ptr<Effect>> Mixer::getEffects(VoiceId id) const {
     return voice != nullptr && voice->effects ? voice->effects->getEffects() : std::vector<std::shared_ptr<Effect>>{};
 }
 
-void Mixer::addBusEffect(std::string_view bus, std::shared_ptr<Effect> effect) {
+void Mixer::addBusEffect(BusId bus, std::shared_ptr<Effect> effect) {
     state->getBus(bus).effects->add(std::move(effect));
 }
 
-void Mixer::removeBusEffect(std::string_view bus, const Effect& effect) {
+void Mixer::removeBusEffect(BusId bus, const Effect& effect) {
     state->getBus(bus).effects->remove(effect);
 }
 
-std::vector<std::shared_ptr<Effect>> Mixer::getBusEffects(std::string_view bus) const {
+std::vector<std::shared_ptr<Effect>> Mixer::getBusEffects(BusId bus) const {
     return state->getBus(bus).effects->getEffects();
 }
 
@@ -449,34 +450,52 @@ Sound Mixer::getMusic() const {
     return isActive(state->musicVoice) ? state->findVoice(state->musicVoice)->sound : Sound{};
 }
 
-void Mixer::createBus(const std::string& name, std::string_view parent) {
-    if (name.empty() || state->buses.contains(name)) {
+Mixer::BusId Mixer::createBus(const std::string& name, BusId parent) {
+    if (name.empty() || findBus(name)) {
         throw std::invalid_argument("An audio bus needs a non-empty name that no other bus uses, not \"" + name + "\".");
     }
 
-    state->addBus(name, &state->getBus(parent));
+    return state->addBus(name, &state->getBus(parent));
 }
 
-void Mixer::setBusVolume(std::string_view name, float volume, float fadeSeconds) {
+std::optional<Mixer::BusId> Mixer::findBus(std::string_view name) const {
+    for (std::size_t index = 0; index < state->buses.size(); ++index) {
+        if (state->buses[index]->name == name) {
+            return BusId{static_cast<std::uint32_t>(index)};
+        }
+    }
+
+    return std::nullopt;
+}
+
+bool Mixer::hasBus(BusId bus) const noexcept {
+    return bus.index < state->buses.size();
+}
+
+const std::string& Mixer::getBusName(BusId bus) const {
+    return state->getBus(bus).name;
+}
+
+void Mixer::setBusVolume(BusId id, float volume, float fadeSeconds) {
     requireFinite(volume, "bus volume");
     requireFade(fadeSeconds);
-    MixerState::Bus& bus = state->getBus(name);
+    MixerState::Bus& bus = state->getBus(id);
     bus.volume = std::max(0.0F, volume);
     ma_sound_group_set_fade_in_milliseconds(&bus.group, -1.0F, bus.volume, MixerState::toMilliseconds(fadeSeconds));
 }
 
-float Mixer::getBusVolume(std::string_view name) const {
-    return state->getBus(name).volume;
+float Mixer::getBusVolume(BusId bus) const {
+    return state->getBus(bus).volume;
 }
 
-void Mixer::setBusMuted(std::string_view name, bool muted) {
-    MixerState::Bus& bus = state->getBus(name);
+void Mixer::setBusMuted(BusId id, bool muted) {
+    MixerState::Bus& bus = state->getBus(id);
     bus.muted = muted;
     ma_sound_group_set_volume(&bus.group, muted ? 0.0F : 1.0F);
 }
 
-bool Mixer::isBusMuted(std::string_view name) const {
-    return state->getBus(name).muted;
+bool Mixer::isBusMuted(BusId bus) const {
+    return state->getBus(bus).muted;
 }
 
 void Mixer::setOutputMuted(bool value) {
@@ -488,31 +507,31 @@ bool Mixer::isOutputMuted() const noexcept {
     return state->outputMuted;
 }
 
-void Mixer::setBusProcessMode(std::string_view name, core::ProcessMode mode) {
-    state->getBus(name).processMode = mode;
+void Mixer::setBusProcessMode(BusId bus, core::ProcessMode mode) {
+    state->getBus(bus).processMode = mode;
     state->refreshAll();
 }
 
-core::ProcessMode Mixer::getBusProcessMode(std::string_view name) const {
-    return state->getBus(name).processMode;
+core::ProcessMode Mixer::getBusProcessMode(BusId bus) const {
+    return state->getBus(bus).processMode;
 }
 
-std::vector<std::string> Mixer::getBuses() const {
-    std::vector<std::string> names;
-    names.reserve(state->buses.size());
-    for (const auto& [name, bus] : state->buses) {
-        names.push_back(name);
+std::vector<Mixer::BusId> Mixer::getBuses() const {
+    std::vector<BusId> ids(state->buses.size());
+    for (std::size_t index = 0; index < ids.size(); ++index) {
+        ids[index] = {static_cast<std::uint32_t>(index)};
     }
 
-    return names;
+    return ids;
 }
 
 void Mixer::readBusStats(std::vector<BusStats>& stats) const {
     stats.resize(state->buses.size());
-    std::size_t index = 0;
-    for (const auto& [name, bus] : state->buses) {
-        BusStats& entry = stats[index++];
-        entry.name = name;
+    for (std::size_t index = 0; index < stats.size(); ++index) {
+        const std::unique_ptr<MixerState::Bus>& bus = state->buses[index];
+        BusStats& entry = stats[index];
+        entry.bus = {static_cast<std::uint32_t>(index)};
+        entry.name = bus->name;
         entry.voices = 0;
         entry.playing = 0;
         entry.paused = 0;

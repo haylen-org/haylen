@@ -441,7 +441,7 @@ TEST_F(EngineTest, HaltsUpdatesByTheLifecycleOptions) {
     engine.handleEvent({.type = haylen::platform::Event::Type::FocusLost});
     EXPECT_TRUE(engine.isHalted());
     EXPECT_TRUE(engine.getService<haylen::plugins::AudioPlugin>().getMixer().isOutputMuted());
-    EXPECT_FALSE(engine.getService<haylen::plugins::AudioPlugin>().getMixer().isBusMuted("master")) << "What the app saves of its mute stays its own choice.";
+    EXPECT_FALSE(engine.getService<haylen::plugins::AudioPlugin>().getMixer().isBusMuted(haylen::audio::Mixer::kMaster)) << "What the app saves of its mute stays its own choice.";
     EXPECT_EQ(fixture.lua("return tostring(require('haylen.audio').outputMuted()) .. ' ' .. tostring(require('haylen.audio').busMuted('master'))"), "true false");
     fixture.frames(5);
     EXPECT_EQ(ticks, 0);

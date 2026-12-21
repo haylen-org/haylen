@@ -24,14 +24,14 @@ class AudioPauseTest : public MixerFixture {
 };
 
 TEST_F(AudioPauseTest, BusesFollowTheEnginePauseByProcessMode) {
-    EXPECT_EQ(mixer.getBusProcessMode("master"), core::ProcessMode::Inherit);
-    EXPECT_EQ(mixer.getBusProcessMode("music"), core::ProcessMode::Always);
-    EXPECT_EQ(mixer.getBusProcessMode("ui"), core::ProcessMode::Always);
-    EXPECT_EQ(mixer.getBusProcessMode("sfx"), core::ProcessMode::Pausable);
-    EXPECT_EQ(mixer.getBusProcessMode("ambience"), core::ProcessMode::Pausable);
+    EXPECT_EQ(mixer.getBusProcessMode(Mixer::kMaster), core::ProcessMode::Inherit);
+    EXPECT_EQ(mixer.getBusProcessMode(Mixer::kMusic), core::ProcessMode::Always);
+    EXPECT_EQ(mixer.getBusProcessMode(Mixer::kUi), core::ProcessMode::Always);
+    EXPECT_EQ(mixer.getBusProcessMode(Mixer::kSfx), core::ProcessMode::Pausable);
+    EXPECT_EQ(mixer.getBusProcessMode(Mixer::kAmbience), core::ProcessMode::Pausable);
 
     const Mixer::VoiceId effect = mixer.play(makeTone(toFrames(1.0F), 0.5F), {.loop = true});
-    const Mixer::VoiceId music = mixer.play(makeTone(toFrames(1.0F), 0.25F), {.bus = "music", .loop = true});
+    const Mixer::VoiceId music = mixer.play(makeTone(toFrames(1.0F), 0.25F), {.bus = Mixer::kMusic, .loop = true});
     mixer.setProcessPaused(true);
     EXPECT_TRUE(mixer.isProcessPaused());
     EXPECT_NEAR(settledPeak(256), 0.25F, 0.01F);
@@ -48,21 +48,21 @@ TEST_F(AudioPauseTest, BusesFollowTheEnginePauseByProcessMode) {
     mixer.setProcessPaused(false);
     EXPECT_NEAR(settledPeak(256), 0.75F, 0.01F);
 
-    mixer.setBusProcessMode("music", core::ProcessMode::Pausable);
+    mixer.setBusProcessMode(Mixer::kMusic, core::ProcessMode::Pausable);
     mixer.setProcessPaused(true);
     EXPECT_EQ(settledPeak(256), 0.0F);
     EXPECT_TRUE(mixer.isActive(music));
 }
 
 TEST_F(AudioPauseTest, VoicesOverrideTheModeOfTheirBus) {
-    mixer.createBus("steps", "sfx");
-    mixer.createBus("menu", "ui");
+    const Mixer::BusId steps = mixer.createBus("steps", Mixer::kSfx);
+    const Mixer::BusId menu = mixer.createBus("menu", Mixer::kUi);
     const Sound tone = makeTone(toFrames(1.0F), 0.1F);
     const Mixer::VoiceId always = mixer.play(tone, {.loop = true, .processMode = core::ProcessMode::Always});
     mixer.play(tone, {.loop = true, .processMode = core::ProcessMode::WhenPaused});
     mixer.play(tone, {.loop = true, .processMode = core::ProcessMode::Disabled});
-    mixer.play(tone, {.bus = "steps", .loop = true});
-    mixer.play(tone, {.bus = "menu", .loop = true});
+    mixer.play(tone, {.bus = steps, .loop = true});
+    mixer.play(tone, {.bus = menu, .loop = true});
     EXPECT_EQ(mixer.getProcessMode(always), core::ProcessMode::Always);
     EXPECT_EQ(mixer.getProcessMode(9999), core::ProcessMode::Inherit);
 
@@ -75,10 +75,10 @@ TEST_F(AudioPauseTest, VoicesOverrideTheModeOfTheirBus) {
     EXPECT_FALSE(statsOf("steps").processing);
     EXPECT_TRUE(statsOf("menu").processing);
 
-    mixer.setBusProcessMode("master", core::ProcessMode::Disabled);
-    mixer.setBusProcessMode("ui", core::ProcessMode::Inherit);
+    mixer.setBusProcessMode(Mixer::kMaster, core::ProcessMode::Disabled);
+    mixer.setBusProcessMode(Mixer::kUi, core::ProcessMode::Inherit);
     EXPECT_NEAR(settledPeak(256), 0.2F, 0.01F);
-    EXPECT_THROW(mixer.setBusProcessMode("missing", core::ProcessMode::Always), std::invalid_argument);
+    EXPECT_THROW(mixer.setBusProcessMode(Mixer::BusId{99}, core::ProcessMode::Always), std::invalid_argument);
 }
 
 TEST_F(AudioPauseTest, PausingEveryVoiceKeepsTheVoicesTheAppPaused) {

@@ -3207,7 +3207,7 @@ These errors can happen:
 - `The bus of the theme sound "<name>" must be the name of an audio bus.`
 - `The volume of the theme sound "<name>" must be a non-negative number.` and the same for `interval`.
 - `The theme "<theme>" plays the sound file "<path>", which the package does not hold.`, when `ui.loadTheme` or `ui.addTheme` registers the theme.
-- A sound file that cannot be decoded raises `The UI sound "<path>" could not be loaded.` with the reason when its interaction plays, and a bus that the mixer does not have raises `The audio bus "<bus>" does not exist.` then.
+- A sound file that cannot be decoded raises `The UI sound "<path>" could not be loaded.` with the reason when its interaction plays, and a bus that the mixer does not have raises `The UI sound "<path>" plays through the audio bus "<bus>", which does not exist. Create it with "audio.createBus" first.` then.
 
 ```lua
 local audio = require('haylen.audio')

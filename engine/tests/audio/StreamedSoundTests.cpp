@@ -151,7 +151,7 @@ TEST_F(StreamedSoundTest, PlaysSeeksAndLoopsAFileOfSeveralMegabytesInBoundedMemo
 
     // This thread mixes, as the audio thread does, and never reads the package.
     package->watch(std::this_thread::get_id());
-    const Mixer::VoiceId voice = mixer.play(sound, {.bus = "music", .loop = true});
+    const Mixer::VoiceId voice = mixer.play(sound, {.bus = Mixer::kMusic, .loop = true});
     const std::vector<std::uint64_t> start = listen(voice, kRate / 2);
     ASSERT_EQ(start.size(), kRate / 2);
     EXPECT_EQ(start.front(), 0U);

@@ -35,7 +35,7 @@ class Video final {
     };
 
     struct Options {
-        std::string bus = "music";
+        audio::Mixer::BusId bus = audio::Mixer::kMusic;
         float volume = 1.0F;
         bool muted = false;
         bool loop = false;
@@ -57,7 +57,7 @@ class Video final {
     // How many frames the decoding keeps ready ahead of the playback, which a paused video decodes besides the frame it shows and then stops.
     static constexpr std::size_t kFramesAhead = 4;
 
-    // Throws `std::invalid_argument` for a rate outside `kMinimumRate` to `kMaximumRate` or a volume that is negative. The video loads once `load` hands it the opener of its decoder.
+    // Throws `std::invalid_argument` for a rate outside `kMinimumRate` to `kMaximumRate`, a volume that is negative or a bus that the mixer does not have. The video loads once `load` hands it the opener of its decoder.
     Video(core::JobSystem& jobs, Device& device, ExternalTextures& externalTextures, audio::Mixer& mixer, const Options& options);
 
     // Stops the sound. Decoding that still runs finishes on its worker and lets go of the decoder there.
@@ -198,7 +198,7 @@ class Video final {
     std::shared_ptr<VideoFile> file;
     std::shared_ptr<ExternalTexture> picture;
     core::ScopedConnection pictureEntry;
-    std::string bus;
+    audio::Mixer::BusId bus;
     std::string error;
     State state = State::Loading;
     double time = 0.0;

@@ -58,7 +58,7 @@ TEST_F(AudioStreamTest, ReadsFasterAtAHigherPitch) {
 TEST_F(AudioStreamTest, HandsTheStreamToTheNewestVoice) {
     auto stream = std::make_shared<platform::AudioStream>(kRate, 2, platform::AudioStream::Format::Int16, kRate);
     stream->push(std::vector<std::int16_t>(toFrames(1.0F) * 2, 16384));
-    const Mixer::VoiceId first = mixer.play(stream, {.bus = "music"});
+    const Mixer::VoiceId first = mixer.play(stream, {.bus = Mixer::kMusic});
     EXPECT_NEAR(settledPeak(512), 0.5F, 0.01F);
 
     // The newer voice takes the stream over, so the older one plays silence instead of the samples meant for it.
@@ -76,7 +76,7 @@ TEST_F(AudioStreamTest, LeavesTheStreamWithItsVoiceWhenANewVoiceFailsToStart) {
     EXPECT_NEAR(settledPeak(512), 0.5F, 0.01F);
 
     const auto attached = std::make_shared<Filter>(Filter::Kind::Lowpass, Filter::Settings{.cutoff = 500.0F});
-    mixer.addBusEffect("ui", attached);
+    mixer.addBusEffect(Mixer::kUi, attached);
     EXPECT_THROW(mixer.play(stream, {.effects = {attached}}), std::invalid_argument);
     EXPECT_NEAR(settledPeak(512), 0.5F, 0.01F);
     EXPECT_TRUE(mixer.isActive(first));

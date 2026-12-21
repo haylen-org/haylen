@@ -6,11 +6,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -122,9 +120,9 @@ struct MixerState {
     [[nodiscard]] static ma_uint64 toMilliseconds(float seconds);
     [[nodiscard]] static std::uint8_t toHold(Mixer::PauseReason reason) noexcept;
 
-    [[nodiscard]] Bus& getBus(std::string_view name) const;
+    [[nodiscard]] Bus& getBus(Mixer::BusId id) const;
     [[nodiscard]] Voice* findVoice(Mixer::VoiceId id) const noexcept;
-    void addBus(const std::string& name, Bus* parent);
+    Mixer::BusId addBus(const std::string& name, Bus* parent);
 
     // Creates a voice on the bus of the options with their volume, pan, pitch, emitter and process mode, which `start` gives a source.
     [[nodiscard]] std::unique_ptr<Voice> createVoice(const Mixer::PlayOptions& options);
@@ -193,8 +191,8 @@ struct MixerState {
     ma_engine engine{};
     bool engineReady = false;
     std::size_t maxVoices = 0;
-    std::map<std::string, std::unique_ptr<Bus>, std::less<>> buses;
-    std::vector<std::string> busOrder;
+    // The buses by their ids, where every bus comes after its parent.
+    std::vector<std::unique_ptr<Bus>> buses;
     std::vector<std::unique_ptr<Voice>> voices;
     std::vector<Tail> tails;
     std::unordered_map<const SoundData*, Limited> limits;
