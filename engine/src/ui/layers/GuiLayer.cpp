@@ -14,7 +14,7 @@
 
 namespace haylen::ui {
 
-GuiLayer::GuiLayer(ImGuiLayer& imguiLayer, const FocusNavigator& focusNavigator) : below(imguiLayer), focus(focusNavigator) {
+GuiLayer::GuiLayer(ImGuiLayer& imguiLayer, FocusNavigator& focusNavigator) : below(imguiLayer), focus(focusNavigator) {
     decisions.reserve(kKeptDecisions);
 }
 
@@ -275,10 +275,11 @@ bool GuiLayer::handlePointer(const PointerEvent& event) {
     return false;
 }
 
-// What the GUIs and regions show lies from the bottom, so the topmost one that a point reaches in the window under it is the one the person saw there. A GUI without input, such as one under a presentation, lets the pointer through, and a region that a GUI lies on, such as the surface of a sheet, takes the points where no node of that GUI takes the pointer. Only the nodes in the window under the point hold it, so the nodes around a control whose popup the point lies on, such as the list that holds a combo box, never take the pointer from the popup.
+// What the GUIs and regions show lies from the bottom, so the topmost one that a point reaches in the window under it is the one the person saw there. A GUI without input, such as one under a presentation, lets the pointer through, and a region that a GUI lies on, such as the surface of a sheet, takes the points where no node of that GUI takes the pointer. Only the nodes in the window under the point hold it, so the nodes around a control whose popup the point lies on, such as the list that holds a combo box, never take the pointer from the popup, and while an overlay is open no window but an overlay takes it.
 std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const {
     const std::uint32_t window = below.findPointerWindow(point);
-    if (window == 0) {
+    const OverlayCollector& overlays = focus.getOverlays();
+    if (window == 0 || (!overlays.isEmpty() && !overlays.isOverlayWindow(window))) {
         return 0;
     }
 
@@ -403,8 +404,14 @@ bool GuiLayer::press(const PointerEvent& event) {
         return passOn(event);
     }
 
+    // A press outside every open overlay closes them and presses nothing under them, and a press on an overlay closes the overlays that opened above it.
     Press& record = *found;
     record = Press{.active = true, .device = event.device, .id = event.id, .position = event.position, .time = event.time};
+    if (focus.getOverlays().dismissAt(event.position)) {
+        record.taken = true;
+        return true;
+    }
+
     if (holdFocused(record, event)) {
         return true;
     }

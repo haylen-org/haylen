@@ -1643,9 +1643,9 @@ std::shared_ptr<text::FontFamily> UiPlugin::getFontFamily(core::Engine& engine, 
     return family;
 }
 
-// Back closes an open popup or dialog, which the UI does itself, and goes back in the navigation of the app while it can.
+// Back closes the overlay on top or a dialog, which the UI does itself, and goes back in the navigation of the app while it can.
 bool UiPlugin::isTakingBack() const {
-    return backend->getImGuiContext()->OpenPopupStack.Size > 0 || navigation->canGoBack();
+    return !focus.getOverlays().isEmpty() || navigation->canGoBack();
 }
 
 void UiPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {

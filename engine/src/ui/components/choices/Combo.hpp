@@ -52,7 +52,7 @@ class Combo final : public Component {
     std::vector<ChoiceItem> items;
     std::string selected;
     TextValue placeholder;
-    Popup popup;
+    Popup popup{"##list"};
     bool listOpen = false;
 };
 

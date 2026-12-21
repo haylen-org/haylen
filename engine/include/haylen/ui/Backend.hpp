@@ -28,6 +28,7 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/NavigationInput.hpp"
+#include "haylen/ui/PopupPlacement.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
@@ -145,8 +146,8 @@ class Backend final {
     // Whether the pointer stands inside an area in UI units and inside the clip of the window being built, which hides what a scroll area scrolled out of sight.
     [[nodiscard]] bool isPointerIn(const math::Rect& area) const;
 
-    // Places the next tooltip, of the size that its window takes, by the pointer of the UI, which Dear ImGui sees away from the GUIs, where Dear ImGui places its own tooltips: above a finger where it fits, otherwise after the pointer on the first side with room, keeping the side of the frame before.
-    void placeTooltip(math::Vec2 size);
+    // Returns the frame of a tooltip of a size by the pointer of the UI inside the popup area: above a finger, and below and after a mouse or a pen, or on the other side where the room is short, keeping the side of the frame before. Without a pointer there is no frame.
+    [[nodiscard]] std::optional<math::Rect> placeTooltip(math::Vec2 size);
 
     // Places the next tooltip of a drag by the pointer of the UI, after a mouse or a pen and above a finger, where Dear ImGui places the tooltips of its drags, even past the edge of the display.
     void placeDragTooltip() const;
@@ -299,6 +300,9 @@ class Backend final {
     [[nodiscard]] math::Rect getLiftedDisplayRect() const noexcept;
     [[nodiscard]] math::Rect getLiftedSafeRect() const noexcept;
 
+    // The area that popups, menus and tooltips stay inside: the lifted safe area above the top of the on-screen keyboard, inside the margin that the UI keeps around popups.
+    [[nodiscard]] math::Rect getPopupArea() const noexcept;
+
   private:
     struct Recovery;
 
@@ -327,13 +331,11 @@ class Backend final {
     // The farthest in pixels of the screen that ImGui lets the segments of a curve stray from the true curve.
     static constexpr float kCurveTolerance = 0.2F;
 
-    // How far a tooltip keeps from a mouse and above a finger, and the area around a mouse that it keeps clear of, which reaches after the mouse in points of the cursor, as Dear ImGui keeps its tooltips.
+    // How far a tooltip keeps after and below a mouse in points of the cursor and above a finger, and how far above the tip of a mouse it keeps clear when it lies above the mouse.
     static constexpr float kTooltipMouseGapX = 16.0F;
     static constexpr float kTooltipMouseGapY = 10.0F;
     static constexpr float kTooltipFingerGap = 20.0F;
-    static constexpr float kTooltipClearBeforeX = 16.0F;
     static constexpr float kTooltipClearBeforeY = 8.0F;
-    static constexpr float kTooltipClearAfter = 24.0F;
     static constexpr float kTooltipHoverShift = 1.0F;
 
     [[nodiscard]] std::optional<ImVec2> getTooltipReference() const;
@@ -458,7 +460,7 @@ class Backend final {
     platform::Window::Cursor cursor = platform::Window::Cursor::Default;
     std::optional<platform::Window::Cursor> requestedCursor;
     bool frameActive = false;
-    ImGuiDir tooltipSide = ImGuiDir_None;
+    std::optional<PopupPlacement::Side> tooltipSide;
     int tooltipFrame = -1;
 
     // Ends with the backend, so a read of the clipboard that the system answers later pastes into no field of a UI that is gone.

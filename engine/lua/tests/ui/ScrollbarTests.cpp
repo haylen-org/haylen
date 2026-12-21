@@ -6,6 +6,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -26,7 +27,9 @@
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionItems.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/OverlayCollector.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -534,9 +537,9 @@ TEST_F(ScrollbarTest, ScrollsTheRowsOfALongComboWithoutABar) {
     auto gui = mount(marked(R"({"kind": "combo", "id": "pick", "width": 300, "selected": "i1", "items": [)" + items + "]}"));
     click(getBounds(*gui, "pick").getCenter());
     frames(3);
-    ASSERT_EQ(GImGui->OpenPopupStack.Size, 1);
-    const ImGuiWindow& window = *GImGui->OpenPopupStack[0].Window;
-    const haylen::math::Rect popup{window.Pos.x, window.Pos.y, window.Size.x, window.Size.y};
+    const std::span<const haylen::ui::OverlayCollector::Entry> open = getUi().getFocus().getOverlays().getEntries();
+    ASSERT_EQ(open.size(), 1U);
+    const haylen::math::Rect popup = open.front().frame;
     const std::optional<haylen::math::Rect> row = findDrawn(kRowColor, popup);
     ASSERT_TRUE(row.has_value());
     EXPECT_NEAR(row->width, popup.width - getUi().getTheme().getMetric(haylen::ui::Theme::Metric::MenuPadding) * 2.0F, 1.0F);
@@ -557,7 +560,7 @@ TEST_F(ScrollbarTest, ScrollsTheRowsOfALongComboWithoutABar) {
     // A finger that drags the rows scrolls them and picks none of them.
     clearEvents();
     swipe(popup.getCenter(), popup.getCenter() - haylen::math::Vec2{0.0F, 200.0F});
-    ASSERT_EQ(GImGui->OpenPopupStack.Size, 1);
+    ASSERT_EQ(getUi().getFocus().getOverlays().getEntries().size(), 1U);
     EXPECT_GT(scrolled(), wheeled + 150.0F);
     EXPECT_TRUE(getEventNames().empty());
 
@@ -585,9 +588,9 @@ TEST_F(ScrollbarTest, KeepsALongPopupInsideTheDisplayOnTheSideOfItsAnchorWithMor
         const haylen::math::Rect anchor = getBounds(*gui, id);
         click(anchor.getCenter());
         frames(3);
-        ASSERT_EQ(GImGui->OpenPopupStack.Size, 1);
-        const ImGuiWindow& window = *GImGui->OpenPopupStack[0].Window;
-        const haylen::math::Rect popup{window.Pos.x, window.Pos.y, window.Size.x, window.Size.y};
+        const std::span<const haylen::ui::OverlayCollector::Entry> open = getUi().getFocus().getOverlays().getEntries();
+        ASSERT_EQ(open.size(), 1U);
+        const haylen::math::Rect popup = open.front().frame;
         EXPECT_TRUE(display.contains(popup));
         EXPECT_TRUE(std::string(id) == "top" ? popup.y >= anchor.getBottom() : popup.getBottom() <= anchor.y);
         EXPECT_FALSE(findDrawn(kBarColor, popup).has_value());

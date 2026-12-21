@@ -45,6 +45,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/MountLink.hpp"
+#include "haylen/ui/PopupPlacement.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
@@ -1324,6 +1325,40 @@ int UiBinding::focusRingVisible(lua_State* L) {
     return 1;
 }
 
+// Returns the area that popups stay inside, in design units: the safe area above the on-screen keyboard, inside the margin of popups.
+int UiBinding::popupArea(lua_State* L) {
+    haylen::plugins::UiPlugin& plugin = getPlugin(L);
+    lua::Stack::push(L, plugin.getContext().toDesign(plugin.getBackend().getPopupArea()));
+    return 1;
+}
+
+// Places a popup of a size next to an anchor inside an area with `placePopup(anchor, size, area, {side, align, gap})`, and returns its `frame`, the `side` it took and where its `arrow` points along that side.
+int UiBinding::placePopup(lua_State* L) {
+    haylen::ui::PopupPlacement::Request request{
+        .anchor = lua::Stack::read<haylen::math::Rect>(L, 1),
+        .size = lua::Stack::read<haylen::math::Vec2>(L, 2),
+        .area = lua::Stack::read<haylen::math::Rect>(L, 3),
+    };
+
+    if (!lua_isnoneornil(L, 4)) {
+        luaL_checktype(L, 4, LUA_TTABLE);
+        lua::Table::checkFields(L, 4, {kPopupFields});
+        lua::Table::readField(L, 4, "side", request.side);
+        lua::Table::readField(L, 4, "align", request.align);
+        lua::Table::readField(L, 4, "gap", request.gap);
+    }
+
+    const haylen::ui::PopupPlacement::Placement placement = haylen::ui::PopupPlacement::place(request);
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, placement.frame);
+    lua_setfield(L, -2, "frame");
+    lua::Stack::push(L, placement.side);
+    lua_setfield(L, -2, "side");
+    lua::Stack::push(L, placement.arrow);
+    lua_setfield(L, -2, "arrow");
+    return 1;
+}
+
 int UiBinding::safeAreaVisible(lua_State* L) {
     lua::Stack::push(L, getPlugin(L).isSafeAreaVisible());
     return 1;
@@ -1478,6 +1513,8 @@ int UiBinding::open(lua_State* L) {
         {"focusOwner", &lua::Binding::native<&focusOwner>},
         {"clearFocus", &lua::Binding::native<&clearFocus>},
         {"focusRingVisible", &lua::Binding::native<&focusRingVisible>},
+        {"popupArea", &lua::Binding::native<&popupArea>},
+        {"placePopup", &lua::Binding::native<&placePopup>},
         {"safeAreaVisible", &lua::Binding::native<&safeAreaVisible>},
         {"setSafeAreaVisible", &lua::Binding::native<&setSafeAreaVisible>},
         {"setDirection", &lua::Binding::native<&setDirection>},

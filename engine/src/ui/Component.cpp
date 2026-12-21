@@ -28,6 +28,7 @@
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "ui/OverlayWindow.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/motion/MotionSet.hpp"
@@ -1290,39 +1291,26 @@ void Component::drawTooltip(Context& context) {
         return;
     }
 
-    // The tooltip window takes the size of the text, and the theme paints the tooltip surface behind it, keeping the text inside the padding of a surface image.
+    // The tooltip takes the size of the text, and the theme paints the tooltip surface behind it, keeping the text inside the padding of a surface image. It takes no input, so the pointer reaches what lies under it.
     const math::Insets padding = Surfaces::getPadding(context, Theme::Surface::Tooltip);
     const ImVec2 spacing = ImGui::GetStyle().WindowPadding;
-    const ImVec2 windowPadding{spacing.x + std::max(padding.left, padding.right), spacing.y + std::max(padding.top, padding.bottom)};
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.0F, 0.0F, 0.0F, 0.0F));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0F);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, windowPadding);
-
+    const math::Vec2 inset{spacing.x + std::max(padding.left, padding.right), spacing.y + std::max(padding.top, padding.bottom)};
     const std::string_view text = context.getText(common.tooltip);
     const math::Vec2 measured = Typography::measureParagraph(context, Theme::Font::Caption, text, context.getMetric(Theme::Metric::TooltipWidth));
-    context.getBackend().placeTooltip({measured.x + windowPadding.x * 2.0F, measured.y + windowPadding.y * 2.0F});
-    if (ImGui::BeginTooltip()) {
-        context.pushPlainReshape();
-
-        const ImVec2 position = ImGui::GetWindowPos();
-        const ImVec2 size = ImGui::GetWindowSize();
-        const math::Rect frame{position.x, position.y, size.x, size.y};
-        DrawList& list = context.getFrameDrawList();
-        Painter painter(list);
-        Surfaces::drawShadow(painter, context, frame, context.getMetric(Theme::Metric::ControlRadius));
-        Surfaces::draw(painter, context, Theme::Surface::Tooltip, frame, context.getColor(Theme::Color::Tooltip));
-
-        const ImVec2 cursor = ImGui::GetCursorScreenPos();
-        Typography::drawParagraph(painter, context, Theme::Font::Caption, {cursor.x, cursor.y, measured.x, measured.y}, context.getColor(Theme::Color::OnTooltip), text, Alignment::Start);
-        context.play(list);
-        ImGui::Dummy(ImGuiConverter::toImVec2(measured));
-
-        context.popReshape();
-        ImGui::EndTooltip();
+    const std::optional<math::Rect> placed = context.getBackend().placeTooltip({measured.x + inset.x * 2.0F, measured.y + inset.y * 2.0F});
+    if (!placed) {
+        return;
     }
 
-    ImGui::PopStyleVar(2);
-    ImGui::PopStyleColor();
+    const math::Rect& frame = *placed;
+    OverlayWindow::begin(context, ImGui::GetID("##tooltip"), frame, false);
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
+    Surfaces::drawShadow(painter, context, frame, context.getMetric(Theme::Metric::ControlRadius));
+    Surfaces::draw(painter, context, Theme::Surface::Tooltip, frame, context.getColor(Theme::Color::Tooltip));
+    Typography::drawParagraph(painter, context, Theme::Font::Caption, {frame.x + inset.x, frame.y + inset.y, measured.x, measured.y}, context.getColor(Theme::Color::OnTooltip), text, Alignment::Start);
+    context.play(list);
+    OverlayWindow::end(context);
 }
 
 void Component::command(Context& context, std::string_view name, const core::Json& arguments) {

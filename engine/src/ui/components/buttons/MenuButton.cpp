@@ -3,8 +3,6 @@
 #include <optional>
 #include <string>
 
-#include <imgui.h>
-
 #include "haylen/ui/Context.hpp"
 #include "ui/components/ChoiceItem.hpp"
 #include "ui/components/PopupList.hpp"
@@ -27,10 +25,10 @@ core::Json MenuButton::writeItems(std::string_view) const {
 
 void MenuButton::render(Context& context, const math::Rect&) {
     if (pressButton(context)) {
-        ImGui::OpenPopup("##menu");
+        popup.open(context);
     }
 
-    if (const std::optional<std::string> picked = PopupList::draw(context, popup, "##menu", items, {}, getBounds(), getBounds().width)) {
+    if (const std::optional<std::string> picked = PopupList::draw(context, popup, items, {}, getBounds(), getBounds().width)) {
         context.playSound(Theme::Sound::Press);
         context.emit(*this, Selected{.item = *picked});
     }

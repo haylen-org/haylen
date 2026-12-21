@@ -52,18 +52,18 @@ void ColorField::render(Context& context, const math::Rect&) {
     }
 
     if (state.clicked) {
-        ImGui::OpenPopup("##picker");
+        popup.open(context);
         writeColor(entry, value, alpha);
     }
 
-    if (!ImGui::IsPopupOpen("##picker")) {
+    if (!popup.isOpen(context)) {
         channelItems.fill(0);
         return;
     }
 
     const float padding = context.getMetric(Theme::Metric::PanelPadding);
     const float height = measureSquare(context) + context.getMetric(Theme::Metric::ItemSpacing) + context.getMetric(Theme::Metric::ControlHeight);
-    const std::optional<math::Rect> box = popup.begin(context, "##picker", padding, {kPickerWidth, height}, field, kPickerWidth);
+    const std::optional<math::Rect> box = popup.begin(context, padding, {kPickerWidth, height}, field, kPickerWidth);
     if (!box) {
         channelItems.fill(0);
         return;

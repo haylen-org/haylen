@@ -57,7 +57,7 @@ class ContextMenu final : public Component {
     std::vector<ChoiceItem> items;
     bool openRequested = false;
     math::Vec2 openedAt;
-    Popup popup;
+    Popup popup{"##context"};
 };
 
 } // namespace haylen::ui

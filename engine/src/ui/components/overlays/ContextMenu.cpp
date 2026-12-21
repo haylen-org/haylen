@@ -66,11 +66,11 @@ void ContextMenu::render(Context& context, const math::Rect&) {
     drawChildren(context);
 
     if (const std::optional<math::Vec2> opening = findOpening(context, getBounds())) {
-        ImGui::OpenPopup("##context");
+        popup.open(context);
         openedAt = *opening;
     }
 
-    if (const std::optional<std::string> picked = PopupList::draw(context, popup, "##context", items, {}, {openedAt.x, openedAt.y, 0.0F, 0.0F}, 0.0F)) {
+    if (const std::optional<std::string> picked = PopupList::draw(context, popup, items, {}, {openedAt.x, openedAt.y, 0.0F, 0.0F}, 0.0F)) {
         context.playSound(Theme::Sound::Press);
         context.emit(*this, Selected{.item = *picked});
     }

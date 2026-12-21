@@ -116,7 +116,7 @@ class DataGrid final : public GridCollection {
     bool editFocus = false;
     bool editActive = false;
     bool editInvalid = false;
-    Popup choicePopup;
+    Popup choicePopup{"##choice"};
     std::vector<ChoiceItem> choices;
 };
 

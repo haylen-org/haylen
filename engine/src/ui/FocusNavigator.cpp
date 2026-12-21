@@ -29,10 +29,10 @@ bool FocusNavigator::wrapsAlong(FocusWrap wrap, FocusDirection direction) noexce
     return wrap == FocusWrap::Both || wrap == (horizontal ? FocusWrap::Horizontal : FocusWrap::Vertical);
 }
 
-// Focus that moves into a draggable window brings it to the front, like a click would, and the areas that scroll around the item bring it into view as they draw, through `revealIn`.
+// Focus that moves into a draggable window brings it to the front, like a click would, and the areas that scroll around the item bring it into view as they draw, through `revealIn`. An overlay lies over every window already.
 void FocusNavigator::setFocus(TargetId item, ImGuiWindow* window) {
     const ImGuiWindow* current = GImGui->NavWindow;
-    if ((window->RootWindow->Flags & ImGuiWindowFlags_Popup) == 0 && (current == nullptr || current->RootWindow != window->RootWindow)) {
+    if (!overlays.isOverlayWindow(window->RootWindow->ID) && (current == nullptr || current->RootWindow != window->RootWindow)) {
         ImGui::FocusWindow(window);
     }
 
@@ -104,8 +104,12 @@ void FocusNavigator::update(const NavigationInput& navigation, const std::bitset
         cancelPressed = false;
     }
 
-    // ImGui closes the popups the UI opens, and dialogs and windows take cancel themselves, so GUIs only hear it while no popup was open.
-    if (cancelPressed && popupsAtEnd == 0 && g.OpenPopupStack.Size == 0) {
+    // Cancel closes the overlay on top, and dialogs and windows take it themselves, so GUIs only hear it while no overlay is open.
+    if (cancelPressed && overlays.closeTop()) {
+        return;
+    }
+
+    if (cancelPressed) {
         cancel(current);
     }
 
@@ -183,8 +187,17 @@ void FocusNavigator::beginDraw() {
     building.guis.clear();
     levels.clear();
     cancelWindows.clear();
+    drawingOverlays.clear();
     currentGui = nullptr;
     cellOwner = nullptr;
+}
+
+void FocusNavigator::beginOverlay(TargetId key) {
+    drawingOverlays.push_back(key);
+}
+
+void FocusNavigator::endOverlay() {
+    drawingOverlays.pop_back();
 }
 
 void FocusNavigator::beginGui(const Gui& gui) {
@@ -247,7 +260,7 @@ void FocusNavigator::addItem(TargetId item, const math::Rect& bounds, bool play,
     }
 
     const bool inputable = GImGui->LastItemData.ID == item && (GImGui->LastItemData.ItemFlags & ImGuiItemFlags_Inputable) != 0;
-    building.targets.push_back({.id = item, .window = ImGui::GetCurrentWindow(), .bounds = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .navigable = level.navigable});
+    building.targets.push_back({.id = item, .window = ImGui::GetCurrentWindow(), .bounds = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .navigable = level.navigable, .overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back()});
 }
 
 // The nodes of a frame take the slots of the frame before the last one, so their names reuse the storage those names had.
@@ -364,9 +377,17 @@ void FocusNavigator::endDraw() {
     std::swap(drawn, building);
     levels.clear();
     notices.clear();
-    popupsAtEnd = g.OpenPopupStack.Size;
-    popupAtEnd = popupsAtEnd > 0 ? g.OpenPopupStack.back().Window : nullptr;
     arrival = 0;
+
+    // An overlay that closed, or stopped drawing, hands the focus back to where it was before it opened.
+    overlays.endFrame();
+    if (const std::optional<TargetId> back = overlays.takeReturnFocus()) {
+        const Target* returned = find(drawn, *back);
+        const Target* focused = find(drawn, focusId);
+        if (returned != nullptr || focused == nullptr) {
+            focusId = returned != nullptr ? *back : 0;
+        }
+    }
 
     // A target that starts to edit takes the focus, such as a text field that a press or a script started to edit.
     if (g.ActiveId != 0 && g.ActiveId != editedAtEnd && find(drawn, g.ActiveId) != nullptr) {
@@ -385,7 +406,7 @@ void FocusNavigator::endDraw() {
         restore();
     }
 
-    focusPopup();
+    focusOverlay();
     unpark();
 
     const Target* focused = find(drawn, focusId);
@@ -416,8 +437,7 @@ void FocusNavigator::endDraw() {
     focusedBounds = focused != nullptr ? focused->bounds : math::Rect{};
 
     editing = heldId != 0 || (g.ActiveId != 0 && (g.ActiveIdWindow == nullptr || g.ActiveId != g.ActiveIdWindow->MoveId));
-    const ImGuiWindow* answering = popupAtEnd != nullptr ? popupAtEnd : focusedRoot;
-    cancelAnswered = editing || focusedItem != 0 || popupsAtEnd > 0 || carried.has_value() || std::ranges::find(cancelWindows, answering) != cancelWindows.end();
+    cancelAnswered = editing || focusedItem != 0 || !overlays.isEmpty() || carried.has_value() || std::ranges::find(cancelWindows, focusedRoot) != cancelWindows.end();
     acceptAnswered = editing || (focusedItem != 0 && !focusedPlay);
     focusAnswered = focusedItem != 0 || std::ranges::any_of(drawn.targets, &Target::play);
 }
@@ -515,11 +535,7 @@ bool FocusNavigator::answerCancel(const ImGuiWindow* window) {
 
     cancelWindows.push_back(window->RootWindow);
 
-    if (!cancelPressed) {
-        return false;
-    }
-
-    return popupAtEnd != nullptr ? popupAtEnd == window : focusedRoot == window->RootWindow;
+    return cancelPressed && overlays.isEmpty() && focusedRoot == window->RootWindow;
 }
 
 std::optional<math::Rect> FocusNavigator::findFocusIn(const math::Rect& area) const {
@@ -647,13 +663,11 @@ bool FocusNavigator::isSameSpace(const Gui* first, const Gui* second) noexcept {
     return first == second || (first->hasSharedFocus() && second->hasSharedFocus());
 }
 
-// Peers share the navigation space and the innermost focus scope, so the focus never enters a scope it is not in, and a popup keeps the focus inside it.
+// Peers share the navigation space, the innermost focus scope and the overlay they lie in, so the focus never enters a scope it is not in, and an overlay keeps the focus inside it.
 bool FocusNavigator::isPeer(const Target& source, const Target& target) const noexcept {
     const Node& origin = drawn.nodes[source.node];
     const Node& node = drawn.nodes[target.node];
-    const bool popup = ((source.window->RootWindow->Flags | target.window->RootWindow->Flags) & ImGuiWindowFlags_Popup) != 0;
-    const bool sameWindow = target.window->RootWindow == source.window->RootWindow;
-    return isSameSpace(node.gui, origin.gui) && (sameWindow || !popup) && findTrap(node.scope) == findTrap(origin.scope);
+    return isSameSpace(node.gui, origin.gui) && source.overlay == target.overlay && findTrap(node.scope) == findTrap(origin.scope);
 }
 
 const FocusNavigator::Target* FocusNavigator::search(const Target& source, const math::Rect& from, std::optional<std::size_t> scope, FocusDirection direction) const {
@@ -1025,20 +1039,19 @@ void FocusNavigator::unpark() {
     }
 }
 
-// A popup the UI draws takes the focus when it opens, on its first control.
-void FocusNavigator::focusPopup() {
-    ImGuiContext& g = *GImGui;
-    if (g.OpenPopupStack.Size == 0) {
+// The overlay on top takes the focus when it opens, on its first control that the directions reach, unless a control of its own took it as it drew.
+void FocusNavigator::focusOverlay() {
+    const std::optional<TargetId> top = overlays.getTop();
+    if (!top) {
         return;
     }
 
-    ImGuiWindow* popup = g.OpenPopupStack.back().Window;
     const Target* focused = find(drawn, focusId);
-    if (!isManaged(popup) || (focused != nullptr && focused->window->RootWindow == popup)) {
+    if (focused != nullptr && focused->overlay == *top) {
         return;
     }
 
-    const auto first = std::ranges::find_if(drawn.targets, [popup](const Target& target) { return target.window->RootWindow == popup; });
+    const auto first = std::ranges::find_if(drawn.targets, [&top](const Target& target) { return target.overlay == *top && target.navigable; });
     if (first != drawn.targets.end()) {
         remember(drawn, *first);
         focusId = first->id;

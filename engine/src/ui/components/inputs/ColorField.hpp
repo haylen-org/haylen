@@ -116,7 +116,7 @@ class ColorField final : public Component {
 
     math::Color value = math::Color::white();
     bool alpha = true;
-    Popup popup;
+    Popup popup{"##picker"};
     math::Color::Hsv picked{};
     std::array<ImGuiID, kChannelCount> channelItems{};
     math::Color pickedColor = math::Color::white();

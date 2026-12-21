@@ -37,7 +37,7 @@ class MenuButton final : public ButtonBase {
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
 
     std::vector<ChoiceItem> items;
-    Popup popup;
+    Popup popup{"##menu"};
 };
 
 } // namespace haylen::ui

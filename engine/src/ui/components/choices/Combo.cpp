@@ -57,7 +57,7 @@ void Combo::render(Context& context, const math::Rect&) {
         Widgets::focusItem(context, state.id, state.bounds);
     }
 
-    const bool open = ImGui::IsPopupOpen("##list");
+    const bool open = popup.isOpen(context);
     if (open != listOpen) {
         listOpen = open;
         invalidateHighlight();
@@ -65,10 +65,10 @@ void Combo::render(Context& context, const math::Rect&) {
 
     if (state.clicked) {
         context.playSound(Theme::Sound::Press);
-        ImGui::OpenPopup("##list");
+        popup.open(context);
     }
 
-    if (const std::optional<std::string> picked = PopupList::draw(context, popup, "##list", items, selected, box, box.width); picked && *picked != selected) {
+    if (const std::optional<std::string> picked = PopupList::draw(context, popup, items, selected, box, box.width); picked && *picked != selected) {
         selected = *picked;
         invalidatePaint();
         context.playSound(Theme::Sound::Toggle);

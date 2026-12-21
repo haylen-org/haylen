@@ -250,7 +250,8 @@ TEST_F(ComponentTest, RunsDialogsAndPopups) {
     EXPECT_EQ(getLastEvent().value, (haylen::core::Json{{"button", "yes"}}));
 
     const float padding = getUi().getTheme().getMetric(haylen::ui::Theme::Metric::MenuPadding);
-    const float item = getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ListRowHeight) * 0.75F;
+    const haylen::ui::Theme& theme = getUi().getTheme();
+    const float item = std::max(theme.getMetric(haylen::ui::Theme::Metric::ListRowHeight) * 0.75F, theme.getMetric(haylen::ui::Theme::Metric::ControlHeight));
     const haylen::math::Rect size = getBounds(*gui, "size");
     click(size.getCenter());
     click({size.x + padding + 20.0F, size.getBottom() + 4.0F + padding + item * 0.5F});

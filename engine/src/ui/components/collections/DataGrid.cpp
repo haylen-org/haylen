@@ -227,17 +227,17 @@ void DataGrid::drawEditor(Context& context) {
 // The list of options hangs from the cell, and closing it without a pick ends the edit without a value.
 void DataGrid::drawChoices(Context& context, std::size_t index, const math::Rect& anchor) {
     if (std::exchange(editFocus, false)) {
-        ImGui::OpenPopup("##choice");
+        choicePopup.open(context);
     }
 
-    const std::optional<std::string> picked = PopupList::draw(context, choicePopup, "##choice", choices, edited->original, anchor, anchor.width);
+    const std::optional<std::string> picked = PopupList::draw(context, choicePopup, choices, edited->original, anchor, anchor.width);
     if (picked) {
         editText = *picked;
         finishEditing(context, index, true);
         return;
     }
 
-    if (!ImGui::IsPopupOpen("##choice")) {
+    if (!choicePopup.isOpen(context)) {
         edited.reset();
     }
 }

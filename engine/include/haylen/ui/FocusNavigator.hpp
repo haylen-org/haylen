@@ -20,6 +20,7 @@
 #include "haylen/ui/FocusWrap.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/NodeHandle.hpp"
+#include "haylen/ui/OverlayCollector.hpp"
 #include "haylen/ui/TargetId.hpp"
 
 struct ImGuiWindow;
@@ -31,7 +32,7 @@ class Gui;
 class NavigationInput;
 class PointerFrame;
 
-// Moves the keyboard, gamepad and remote focus between the controls of mounted GUIs. Controls register as targets while they draw, and at the start of the next frame the navigation actions move the focus among them, press the focused control or go back, following explicit neighbors, focus scopes and wrap options. The focus stays inside the GUI that holds it and inside a popup, such as a dialog, that holds it, and a GUI that stops drawing, such as the GUI of a covered scene, gets its focus back once it draws again. A play area is a target that stands for the game: while it holds the focus the directions, accept and menu belong to the app, and Tab or `uiFocus` move the focus to the controls of its GUI and back.
+// Moves the keyboard, gamepad and remote focus between the controls of mounted GUIs. Controls register as targets while they draw, and at the start of the next frame the navigation actions move the focus among them, press the focused control or go back, following explicit neighbors, focus scopes and wrap options. The focus stays inside the GUI that holds it, inside the focus scope that traps it, such as a dialog, and inside the overlay on top, such as a menu, and a GUI that stops drawing, such as the GUI of a covered scene, gets its focus back once it draws again. A play area is a target that stands for the game: while it holds the focus the directions, accept and menu belong to the app, and Tab or `uiFocus` move the focus to the controls of its GUI and back.
 class FocusNavigator final {
   public:
     // What a node hears of the focus: that it came, that it left, or that the player cancelled inside the focus scope or GUI of the node.
@@ -83,6 +84,21 @@ class FocusNavigator final {
     void addTarget(TargetId item, const math::Rect& bounds);
     void addPlayArea(TargetId item, const math::Rect& bounds);
     void endDraw();
+
+    // The overlays that float over the GUIs, which keep the focus inside the one on top and close with cancel.
+    [[nodiscard]] OverlayCollector& getOverlays() noexcept {
+        return overlays;
+    }
+    [[nodiscard]] const OverlayCollector& getOverlays() const noexcept {
+        return overlays;
+    }
+
+    // Names the targets registered between these calls after an open overlay, which the focus moves among apart from the GUIs under it.
+    void beginOverlay(TargetId key);
+    void endOverlay();
+    [[nodiscard]] bool isDrawingOverlay() const noexcept {
+        return !drawingOverlays.empty();
+    }
 
     // Makes the component being drawn a collection that scrolls itself: its targets form a scope that answers paging and the wraps along its axis, and a move that enters it from outside lands on `preferred` when that target is registered.
     void beginCollection(const math::Rect& bounds, bool horizontal, TargetId preferred);
@@ -162,7 +178,7 @@ class FocusNavigator final {
     }
     [[nodiscard]] bool isRingShown(TargetId item) const;
 
-    // Whether the player pressed `uiCancel` this frame for a window that closes with it, such as a dismissible dialog or a closable window: the topmost popup, or the window with the focus while no popup is open. The window being asked answers cancel, so the app actions leave the next press to it.
+    // Whether the player pressed `uiCancel` this frame for a window that closes with it, such as a dismissible dialog or a closable window: the window with the focus while no overlay is open, since cancel closes the overlay on top first. The window being asked answers cancel, so the app actions leave the next press to it.
     [[nodiscard]] bool answerCancel(const ImGuiWindow* window);
 
     // Takes a cancel that no focus scope answers before the root of the GUI hears it, while the handler returns true, such as the system back that the navigation of the app answers.
@@ -272,6 +288,7 @@ class FocusNavigator final {
         bool play = false;
         bool shown = true;
         bool navigable = true;
+        TargetId overlay = 0;
     };
 
     struct GuiEntry {
@@ -346,7 +363,7 @@ class FocusNavigator final {
     void keepControl(const Target& next);
     void restore();
     void unpark();
-    void focusPopup();
+    void focusOverlay();
     void notify(TargetId node, Notice notice);
 
     Frame drawn;
@@ -377,6 +394,8 @@ class FocusNavigator final {
     std::string_view cellItem;
     std::optional<Carry> carried;
     std::vector<const ImGuiWindow*> cancelWindows;
+    OverlayCollector overlays;
+    std::vector<TargetId> drawingOverlays;
 
     // The target with the focus, the target that accept pressed in this frame and the one it holds until it goes up, and the item that ImGui edited when the last frame ended.
     TargetId focusId = 0;
@@ -393,8 +412,6 @@ class FocusNavigator final {
     std::string focusedPart;
     ImGuiWindow* focusedRoot = nullptr;
     math::Rect focusedBounds;
-    int popupsAtEnd = 0;
-    ImGuiWindow* popupAtEnd = nullptr;
     TargetId activeAtEnd = 0;
     input::InputDevice lastInput = input::InputDevice::KeyboardMouse;
     bool pointerAvailable = true;

@@ -1054,4 +1054,13 @@ TEST_F(UiLuaTest, ReadsTheSidesOfAPaddingBackInTheirForm) {
     EXPECT_NE(fixture.lua("page:set('logical', {padding = {left = 1, start = 2}})").find("The property \"padding\" of a \"column\" takes either \"left\" and \"right\" or \"start\" and \"end\", never both."), std::string::npos);
 }
 
+// A popup that has no room below its anchor opens above it, and the area of popups lies inside the display.
+TEST_F(UiLuaTest, PlacesAPopupInsideAnArea) {
+    fixture.runLua("ui = require('haylen.ui')");
+    EXPECT_EQ(fixture.lua("local placed = ui.placePopup({x = 100, y = 600, width = 200, height = 40}, {x = 240, y = 300}, {0, 0, 1000, 800}, {gap = 4}) return placed.side .. ' ' .. placed.frame.y .. ' ' .. placed.arrow"), "top 296 100");
+    EXPECT_EQ(fixture.lua("local placed = ui.placePopup({850, 100, 100, 40}, {200, 100}, {0, 0, 1000, 800}, {side = 'right', align = 'center', gap = 4}) return placed.side .. ' ' .. placed.frame.x"), "left 646");
+    EXPECT_NE(fixture.lua("return ui.placePopup({0, 0, 10, 10}, {10, 10}, {0, 0, 100, 100}, {edge = 'top'})").find("Unknown option \"edge\""), std::string::npos);
+    EXPECT_EQ(fixture.lua("local area = ui.popupArea() return tostring(area.width > 0 and area.height > 0)"), "true");
+}
+
 } // namespace haylen::lua::ui

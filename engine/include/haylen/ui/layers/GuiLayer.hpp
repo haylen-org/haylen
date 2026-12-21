@@ -48,7 +48,7 @@ class GuiLayer final : public Layer {
         Component* node = nullptr;
     };
 
-    GuiLayer(ImGuiLayer& imguiLayer, const FocusNavigator& focusNavigator);
+    GuiLayer(ImGuiLayer& imguiLayer, FocusNavigator& focusNavigator);
 
     [[nodiscard]] int getOrder() const noexcept override {
         return kGuiOrder;
@@ -216,7 +216,7 @@ class GuiLayer final : public Layer {
     void collectDecisions(double time);
 
     ImGuiLayer& below;
-    const FocusNavigator& focus;
+    FocusNavigator& focus;
     GestureArena arena;
     std::vector<Shown> shown;
     std::array<Press, GestureArena::kMaxPointers> presses{};

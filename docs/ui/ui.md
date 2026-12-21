@@ -445,6 +445,18 @@ marker:anchorTo(goal)
 
 GUIs draw in the order of their `layer` option, and GUIs on the same layer in the order you mounted them. So a later GUI covers an earlier one, with everything it holds. Inside a GUI, nodes draw in the order of the tree, and the [`zIndex`](#absolute-position-and-stacking-order) of a node moves it above or below its siblings. A scroll draws its content at the place of its node, so the nodes after it cover what scrolls, such as a sheet anchored to the bottom.
 
+### Popups float over every GUI
+
+The list of a combo box, a menu, a context menu, a picker and a tooltip are popups. A popup draws over every GUI, whatever the layer of the GUI that opened it, and stays inside the safe area above the on-screen keyboard. It hangs below its control, or above it when only the room above fits it, and its content scrolls when it is taller than the room. A press outside the popups closes them and presses nothing under them, so a tap that closes a menu never also presses the button under it. The action `uiCancel` and the system back close the popup on top, and the focus goes back to the control that opened it. The rows of lists and menus are at least as tall as a button, so they are easy to tap. The function [`ui.placePopup`](../lua-api/ui.md#uiplacepopupanchor-size-area-options) places what an app draws itself the same way.
+
+```lua
+local ui = require('haylen.ui')
+
+local hud = ui.mount(ui.button{id = 'map', text = 'Map'})
+local placed = ui.placePopup(hud:bounds('map'), {x = 320, y = 240}, ui.popupArea(), {side = 'top', gap = 8})
+print(placed.side, placed.frame.y)
+```
+
 ### Testing the safe area on a desktop
 
 A desktop window has no notch, so Haylen can simulate one. Set `debug.safeArea` in `haylen.json`, or call [`viewport.setSafeAreaSimulation`](../lua-api/viewport.md#viewportsetsafeareasimulationvalue) while the app runs. It takes a device, such as `'iphoneNotch'`, `'iphoneDynamicIsland'`, `'ipad'`, `'androidGestureBar'` or `'television'`, whose insets follow the window as it turns between landscape and portrait. It also takes insets in window points. The option `debug.showSafeArea`, or [`ui.setSafeAreaVisible`](../lua-api/ui.md#uisetsafeareavisiblevisible), shades what lies outside the safe area and prints its insets where they cover no interface.

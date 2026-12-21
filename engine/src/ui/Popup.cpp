@@ -1,7 +1,6 @@
 #include "ui/Popup.hpp"
 
 #include <algorithm>
-#include <cfloat>
 #include <cmath>
 #include <optional>
 
@@ -12,54 +11,64 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
+#include "haylen/ui/OverlayCollector.hpp"
+#include "haylen/ui/PopupPlacement.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "ui/OverlayWindow.hpp"
 #include "ui/ScrollFade.hpp"
 
 namespace haylen::ui {
 
-std::optional<math::Rect> Popup::begin(Context& context, const char* name, float contentPadding, math::Vec2 content, const math::Rect& anchor, float minimumWidth) {
-    // A popup is as tall as its content up to the room on its side of the anchor, inside the margins ImGui keeps around popups and above the on-screen keyboard, and the content of a taller one scrolls, which is known before the popup opens, so its size never changes back and forth.
-    const bool rightToLeft = context.isRightToLeft();
-    const Backend& backend = context.getBackend();
-    const math::Rect display = backend.getLiftedDisplayRect();
-    const float margin = ImGui::GetStyle().DisplaySafeAreaPadding.y;
-    padding = contentPadding;
-    const float needed = content.y + padding * 2.0F;
-    const float bottom = std::min(display.getBottom(), backend.getKeyboardTop().value_or(display.getBottom()));
-    const float roomBelow = bottom - margin - anchor.getBottom() - kAnchorGap;
-    const float roomAbove = anchor.y - kAnchorGap - display.y - margin;
-    const bool below = needed <= roomBelow || roomBelow >= roomAbove;
-    const float limit = std::max(0.0F, below ? roomBelow : roomAbove);
+TargetId Popup::getKey() const {
+    return ImGui::GetID(name);
+}
 
-    overflowing = needed > limit;
+void Popup::open(Context& context) {
+    FocusNavigator& focus = context.getFocus();
+    focus.getOverlays().open(getKey(), focus.getFocusedTarget());
+    shown = false;
+}
 
-    const ImVec2 position{rightToLeft ? anchor.getRight() : anchor.x, below ? anchor.getBottom() + kAnchorGap : anchor.y - kAnchorGap};
-    const ImVec2 pivot{rightToLeft ? 1.0F : 0.0F, below ? 0.0F : 1.0F};
-    ImGui::SetNextWindowPos(position, ImGuiCond_Always, pivot);
-    ImGui::SetNextWindowSizeConstraints({std::max(minimumWidth, anchor.width), 0.0F}, {FLT_MAX, limit});
-    ImGui::SetNextWindowContentSize({std::ceil(content.x), content.y});
+void Popup::close(Context& context) {
+    static_cast<void>(context.getFocus().getOverlays().close(getKey()));
+}
 
-    // The window takes the size of its content, which the popup scrolls itself, so Dear ImGui never scrolls the window.
-    ImGui::SetNextWindowScroll({0.0F, 0.0F});
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.0F, 0.0F, 0.0F, 0.0F));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0F);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {padding, padding});
-    const bool open = ImGui::BeginPopup(name, ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    ImGui::PopStyleVar(2);
-    ImGui::PopStyleColor();
+bool Popup::isOpen(Context& context) const {
+    return context.getFocus().getOverlays().isOpen(getKey());
+}
 
-    if (!open) {
+std::optional<math::Rect> Popup::begin(Context& context, float contentPadding, math::Vec2 content, const math::Rect& anchor, float minimumWidth) {
+    key = getKey();
+    FocusNavigator& focus = context.getFocus();
+    if (!focus.getOverlays().isOpen(key)) {
+        shown = false;
         return std::nullopt;
     }
 
-    context.pushPlainReshape();
+    appearing = !shown;
+    shown = true;
 
-    const ImGuiWindow& window = *ImGui::GetCurrentWindow();
-    frame = {window.Pos.x, window.Pos.y, window.Size.x, window.Size.y};
+    // The popup is as tall as its content up to the room on its side of the anchor, and the content of a taller one scrolls, which is known before the popup draws, so its size never changes back and forth.
+    padding = contentPadding;
+    const math::Vec2 needed{std::max({minimumWidth, anchor.width, std::ceil(content.x) + padding * 2.0F}), content.y + padding * 2.0F};
+    const PopupPlacement::Request request{
+        .anchor = anchor,
+        .size = needed,
+        .area = context.getBackend().getPopupArea(),
+        .side = PopupPlacement::Side::Bottom,
+        .align = context.isRightToLeft() ? PopupPlacement::Align::End : PopupPlacement::Align::Start,
+        .gap = kAnchorGap,
+    };
+    frame = PopupPlacement::place(request).frame;
+    overflowing = needed.y > frame.height;
+
+    OverlayWindow::begin(context, key, frame, true);
+    focus.getOverlays().cover(key, frame, context.getPointerWindow());
+    focus.beginOverlay(key);
+
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
@@ -68,14 +77,12 @@ std::optional<math::Rect> Popup::begin(Context& context, const char* name, float
     context.play(list);
 
     // The content draws moved by the offset of the popup inside its frame, and fades out along the edges of the frame where more of it continues, as the content of the other areas that scroll does.
-    const double shown = overflowing ? std::clamp(scroll.getOffset(), 0.0, scroll.getMaximum()) : 0.0;
-    const ImVec2 start = ImGui::GetCursorScreenPos();
+    const double offset = overflowing ? std::clamp(scroll.getOffset(), 0.0, scroll.getMaximum()) : 0.0;
     const LayoutContext layout(context);
-    contentStart = {start.x, start.y};
-    box = {start.x, start.y - layout.roundY(static_cast<float>(shown)), content.x, content.y};
-    firstTarget = context.getFocus().getTargetCount();
+    box = {frame.x + padding, frame.y + padding - layout.roundY(static_cast<float>(offset)), content.x, content.y};
+    firstTarget = focus.getTargetCount();
     context.pushClip(frame);
-    faded = overflowing && ScrollFade::begin(context, frame.inset(Surfaces::getFrame(context, Theme::Surface::Menu)), false, shown, scroll.getMaximum() - shown);
+    faded = overflowing && ScrollFade::begin(context, frame.inset(Surfaces::getFrame(context, Theme::Surface::Menu)), false, offset, scroll.getMaximum() - offset);
     return box;
 }
 
@@ -98,10 +105,8 @@ void Popup::end(Context& context) {
         }
     }
 
-    ImGui::SetCursorScreenPos(ImGuiConverter::toImVec2(contentStart));
-    ImGui::Dummy(ImGuiConverter::toImVec2(box.getSize()));
-    context.popReshape();
-    ImGui::EndPopup();
+    context.getFocus().endOverlay();
+    OverlayWindow::end(context);
 }
 
 } // namespace haylen::ui

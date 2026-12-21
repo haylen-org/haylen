@@ -358,6 +358,15 @@ math::Rect Backend::getLiftedSafeRect() const noexcept {
     return safeRect.translated({0.0F, -getKeyboardOffset()});
 }
 
+math::Rect Backend::getPopupArea() const noexcept {
+    const math::Rect safe = getLiftedSafeRect();
+    const float bottom = std::min(safe.getBottom(), getKeyboardTop().value_or(safe.getBottom()));
+    const ImVec2 margin = imguiContext->Style.DisplaySafeAreaPadding;
+    const math::Vec2 minimum{safe.x + margin.x, safe.y + margin.y};
+    const math::Vec2 maximum{std::max(minimum.x, safe.getRight() - margin.x), std::max(minimum.y, bottom - margin.y)};
+    return math::Rect::fromMinMax(minimum, maximum);
+}
+
 // ImGui only reads a font when it first draws with it, so broken data is caught here while the caller can still hear about it. The height divides the scale of the em square by the scale of the height, as ImGui sizes a face.
 float Backend::readHeight(const std::string& name, std::span<const std::uint8_t> data) {
     const std::optional<text::FontFile> file = text::FontFile::read(data);
@@ -930,37 +939,36 @@ bool Backend::isPointerIn(const math::Rect& area) const {
     return shown.contains(*place);
 }
 
-void Backend::placeTooltip(math::Vec2 size) {
+std::optional<math::Rect> Backend::placeTooltip(math::Vec2 size) {
     const std::optional<ImVec2> pointed = getTooltipReference();
     if (!pointed) {
-        return;
+        return std::nullopt;
     }
 
-    // A tooltip of a hover measures from one point after the pointer, as Dear ImGui measures its own.
-    const ImVec2 reference{pointed->x + kTooltipHoverShift, pointed->y};
-
-    // A tooltip that showed in the frame before tries its side first, so it never flips back and forth by an edge of the display.
+    // A tooltip of a hover measures from one point after the pointer, and one that showed in the frame before tries its side first, so it never flips back and forth by an edge of the display.
+    const math::Vec2 reference{pointed->x + kTooltipHoverShift, pointed->y};
     const int frame = imguiContext->FrameCount;
     if (tooltipFrame != frame - 1) {
-        tooltipSide = ImGuiDir_None;
+        tooltipSide.reset();
     }
     tooltipFrame = frame;
 
+    // A finger hides what lies under it, so its tooltip hangs above it, and a tooltip of a mouse or a pen lies below and after the arrow of the cursor.
     const float cursorScale = imguiContext->Style.MouseCursorScale;
-    const ImRect allowed = ImGui::GetPopupAllowedExtentRect(imguiContext->CurrentWindow);
-    const ImVec2 extent{size.x, size.y};
+    PopupPlacement::Request request{.size = size, .area = getPopupArea()};
     if (pointer.isTouch()) {
-        const ImVec2 above{reference.x - size.x * 0.5F, reference.y - kTooltipFingerGap * cursorScale - size.y};
-        if (allowed.Contains(ImRect(above, above + extent))) {
-            ImGui::SetNextWindowPos(above);
-            return;
-        }
+        request.anchor = {reference.x, reference.y, 0.0F, 0.0F};
+        request.side = tooltipSide.value_or(PopupPlacement::Side::Top);
+        request.align = PopupPlacement::Align::Center;
+        request.gap = kTooltipFingerGap * cursorScale;
+    } else {
+        request.anchor = {reference.x + kTooltipMouseGapX * cursorScale, reference.y - kTooltipClearBeforeY, 0.0F, kTooltipClearBeforeY + kTooltipMouseGapY * cursorScale};
+        request.side = tooltipSide.value_or(PopupPlacement::Side::Bottom);
     }
 
-    const ImVec2 after{reference.x + kTooltipMouseGapX * cursorScale, reference.y + kTooltipMouseGapY * cursorScale};
-    const ImRect clear{reference.x - kTooltipClearBeforeX, reference.y - kTooltipClearBeforeY, reference.x + kTooltipClearAfter * cursorScale, reference.y + kTooltipClearAfter * cursorScale};
-    const ImVec2 position = ImGui::FindBestWindowPosForPopupEx(after, extent, &tooltipSide, allowed, clear, ImGuiPopupPositionPolicy_Tooltip);
-    ImGui::SetNextWindowPos(position);
+    const PopupPlacement::Placement placement = PopupPlacement::place(request);
+    tooltipSide = placement.side;
+    return placement.frame;
 }
 
 void Backend::placeDragTooltip() const {

@@ -1964,6 +1964,47 @@ local slots = ui.mount(ui.contextMenu{
 slots:command('slotMenu', 'open')
 ```
 
+### Popups
+
+The list of a `combo`, the menu of a `menuButton`, a `contextMenu`, the picker of a `colorField`, the choices of a cell of a `dataGrid` and the tooltips are popups. A popup floats over every GUI, next to what opened it.
+
+- It stays inside the popup area: the safe area above the on-screen keyboard, inside a small margin. The function [`ui.popupArea`](#uipopuparea) returns it.
+- It hangs below its control, or above it when the room below is too short and the room above is larger. It moves along that side to stay inside the area, and content taller than the room scrolls inside the popup.
+- A press outside every open popup closes them and presses nothing under them. The action `uiCancel` and the system back close the popup on top. The focus then goes back to where it was before the popup opened.
+- While a popup is open, the focus moves only among its rows and controls, and the rest of the UI takes no pointer.
+- The rows of lists and menus are at least as tall as the theme `controlHeight`, the height of a button, so a finger picks one as surely as it presses a control.
+
+The function [`ui.placePopup`](#uiplacepopupanchor-size-area-options) runs the same placement for what an app draws itself.
+
+### ui.placePopup(anchor, size, area, options)
+
+Places a popup of a size next to an anchor inside an area, and returns a table with the `frame` of the popup as a `Rect`, the `side` it took and the `arrow`, the distance along that side from the start of the frame to the middle of the anchor. The anchor and the area are rectangles and the size is a vector, in any units, as long as they are the same. The popup keeps its `side` when the content fits there, takes the opposite side when the content fits there, and otherwise takes the side with more room. It then moves along that side to stay inside the area and shrinks to it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `side` | string | `'bottom'` | The side of the anchor the popup prefers: `'bottom'`, `'top'`, `'right'` or `'left'`. |
+| `align` | string | `'start'` | Where the popup lines up along its side: with the left or top edge of the anchor (`'start'`), its middle (`'center'`) or its right or bottom edge (`'end'`). |
+| `gap` | number | `0` | The space between the anchor and the popup. |
+
+```lua
+local ui = require('haylen.ui')
+
+local hud = ui.mount(ui.button{id = 'map', text = 'Map'})
+local placed = ui.placePopup(hud:bounds('map'), {x = 320, y = 240}, ui.popupArea(), {side = 'top', align = 'center', gap = 8})
+print(placed.side, placed.frame.x, placed.frame.y, placed.arrow)
+```
+
+### ui.popupArea()
+
+Returns the popup area as a `Rect` in design units: the safe area above the on-screen keyboard, inside the margin that popups keep from its edges.
+
+```lua
+local ui = require('haylen.ui')
+
+local area = ui.popupArea()
+print(area.width, area.height)
+```
+
 ## Touch controls
 
 Touch controls are on-screen controls that drive the virtual buttons and sticks of the action map. Actions of [`haylen.input`](input.md) read them through the bindings `virtual:<name>` and `virtualStick:<name>`. The [UI guide](../ui/ui.md#touch-controls) shows how to place them.

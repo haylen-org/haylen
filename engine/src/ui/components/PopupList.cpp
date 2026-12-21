@@ -18,16 +18,11 @@
 namespace haylen::ui {
 
 // The menu keeps the theme menu padding around its rows, so with the width of its anchor it lines up with it, and the rows round their corners in parallel with the corners of the menu.
-std::optional<std::string> PopupList::draw(Context& context, Popup& popup, std::string_view name, const std::vector<ChoiceItem>& items, std::string_view current, const math::Rect& anchor, float minimumWidth) {
-    const std::string id(name);
-    if (!ImGui::IsPopupOpen(id.c_str())) {
-        return std::nullopt;
-    }
-
+std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const std::vector<ChoiceItem>& items, std::string_view current, const math::Rect& anchor, float minimumWidth) {
     const float padding = context.getMetric(Theme::Metric::MenuPadding);
-    const float height = context.getMetric(Theme::Metric::ListRowHeight) * 0.75F;
+    const float height = getRowHeight(context);
     const float width = std::max(minimumWidth - padding * 2.0F, measureWidth(context, items));
-    const std::optional<math::Rect> box = popup.begin(context, id.c_str(), padding, {width, height * static_cast<float>(items.size())}, anchor, minimumWidth);
+    const std::optional<math::Rect> box = popup.begin(context, padding, {width, height * static_cast<float>(items.size())}, anchor, minimumWidth);
     if (!box) {
         return std::nullopt;
     }
@@ -53,7 +48,7 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, std::
         const Widgets::Interaction state = ListRow::interact(context, row, rowRadius);
         accessibility.addPart(context, state.id, row, platform::AccessibilityElement::Role::MenuItem, context.getText(item.text), (item.id == current ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
 
-        if (item.id == current && ImGui::IsWindowAppearing()) {
+        if (item.id == current && popup.isAppearing()) {
             Widgets::focusItem(context, state.id, state.bounds);
         }
 
@@ -79,12 +74,17 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, std::
     accessibility.endGroup();
     context.play(list);
 
+    popup.end(context);
     if (picked) {
-        ImGui::CloseCurrentPopup();
+        popup.close(context);
     }
 
-    popup.end(context);
     return picked;
+}
+
+// A row is a touch target as tall as a button at least, so a finger picks one as surely as it presses a control.
+float PopupList::getRowHeight(Context& context) {
+    return std::max(context.getMetric(Theme::Metric::ListRowHeight) * 0.75F, context.getMetric(Theme::Metric::ControlHeight));
 }
 
 float PopupList::measureWidth(Context& context, const std::vector<ChoiceItem>& items) {

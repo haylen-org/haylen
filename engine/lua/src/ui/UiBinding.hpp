@@ -56,6 +56,7 @@ class UiBinding final {
     // The longest transition between two themes, in seconds.
     static constexpr float kMaximumTransition = 10.0F;
     static constexpr std::array<std::string_view, 1> kEventFields{"owner"};
+    static constexpr std::array<std::string_view, 3> kPopupFields{"side", "align", "gap"};
     static constexpr float kMinimumTextScale = 0.5F;
     static constexpr float kMaximumTextScale = 4.0F;
 
@@ -142,6 +143,8 @@ class UiBinding final {
     static int focusOwner(lua_State* L);
     static int clearFocus(lua_State* L);
     static int focusRingVisible(lua_State* L);
+    static int popupArea(lua_State* L);
+    static int placePopup(lua_State* L);
     static int safeAreaVisible(lua_State* L);
     static int setSafeAreaVisible(lua_State* L);
     static int setDirection(lua_State* L);
