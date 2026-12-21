@@ -2,6 +2,7 @@
 
 #include <format>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -20,23 +21,17 @@ HaylenHandle LayersService::add(LayerClient layer, std::int32_t order, HaylenOwn
     }
 
     // The handles of layers whose owners ended leave with the next layer that comes.
-    std::erase_if(added, [](const auto& entry) { return entry.second.expired(); });
+    added.removeIf([](const std::weak_ptr<ContractLayer>& entry) { return entry.expired(); });
 
     auto contractLayer = std::make_shared<ContractLayer>(layer, order, ui.getContext());
     ui.addLayer(contractLayer, engine->getKernel().getLifetimes().toLifetime(owner));
 
-    const HaylenHandle handle = next++;
-    added.emplace(handle, contractLayer);
-    return handle;
+    return added.add(contractLayer);
 }
 
 void LayersService::remove(HaylenHandle layer) {
-    const auto found = added.find(layer);
-    const std::shared_ptr<ContractLayer> held = found == added.end() ? nullptr : found->second.lock();
-    if (found != added.end()) {
-        added.erase(found);
-    }
-
+    const std::optional<std::weak_ptr<ContractLayer>> removed = added.remove(layer);
+    const std::shared_ptr<ContractLayer> held = removed ? removed->lock() : nullptr;
     if (held == nullptr || !ui.removeLayer(*held)) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The layer {} of the UI left already, since it was removed or its owner ended.", layer));
     }

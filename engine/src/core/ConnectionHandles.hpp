@@ -1,10 +1,10 @@
 #pragma once
 
-#include <map>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/SlotMap.hpp"
 
 namespace haylen::core {
 
@@ -17,8 +17,7 @@ class ConnectionHandles final {
     void remove(HaylenHandle handle, std::string_view subject);
 
   private:
-    std::map<HaylenHandle, core::Connection> added;
-    HaylenHandle next = 1;
+    SlotMap<core::Connection> added;
 };
 
 } // namespace haylen::core

@@ -2,7 +2,7 @@
 
 #include <format>
 #include <functional>
-#include <map>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -10,6 +10,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/SlotMap.hpp"
 
 namespace haylen::core {
 
@@ -19,10 +20,12 @@ template <typename Value> class OwnedEntries final {
     explicit OwnedEntries(std::function<void(const Value&)> leaveAction) : leave(std::move(leaveAction)) {}
 
     ~OwnedEntries() {
-        for (auto& entry : entries) {
-            entry.second.ending.disconnect();
-            leave(entry.second.value);
-        }
+        // clang-format off
+        entries.removeAll([this](Entry entry) {
+            entry.ending.disconnect();
+            leave(entry.value);
+        });
+        // clang-format on
     }
 
     OwnedEntries(const OwnedEntries&) = delete;
@@ -30,8 +33,7 @@ template <typename Value> class OwnedEntries final {
 
     // Keeps an entry that just joined under an owner, whose end makes it leave.
     [[nodiscard]] HaylenHandle add(Value value, const Lifetime& owner) {
-        const HaylenHandle handle = next++;
-        entries.emplace(handle, Entry{.value = std::move(value), .ending = {}});
+        const HaylenHandle handle = entries.add(Entry{.value = std::move(value), .ending = {}});
 
         // clang-format off
         Connection ending = owner.onEnd([this, handle] {
@@ -40,9 +42,9 @@ template <typename Value> class OwnedEntries final {
         // clang-format on
 
         // An owner that ended already made the entry leave at once.
-        const auto added = entries.find(handle);
-        if (added != entries.end()) {
-            added->second.ending = std::move(ending);
+        Entry* added = entries.find(handle);
+        if (added != nullptr) {
+            added->ending = std::move(ending);
         }
 
         return handle;
@@ -50,12 +52,12 @@ template <typename Value> class OwnedEntries final {
 
     // Makes the entry of the handle leave. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an entry that left, with a sentence that starts with `subject`, such as `The mount 3 of a package`.
     void remove(HaylenHandle handle, std::string_view subject) {
-        const auto found = entries.find(handle);
-        if (found == entries.end()) {
+        Entry* found = entries.find(handle);
+        if (found == nullptr) {
             throw ContractError(HAYLEN_RESULT_STALE, std::format("{} was removed or its owner ended.", subject));
         }
 
-        found->second.ending.disconnect();
+        found->ending.disconnect();
         end(handle);
     }
 
@@ -66,18 +68,14 @@ template <typename Value> class OwnedEntries final {
     };
 
     void end(HaylenHandle handle) {
-        const auto found = entries.find(handle);
-        if (found == entries.end()) {
-            return;
+        const std::optional<Entry> left = entries.remove(handle);
+        if (left) {
+            leave(left->value);
         }
-
-        leave(found->second.value);
-        entries.erase(found);
     }
 
     std::function<void(const Value&)> leave;
-    std::map<HaylenHandle, Entry> entries;
-    HaylenHandle next = 1;
+    SlotMap<Entry> entries;
 };
 
 } // namespace haylen::core

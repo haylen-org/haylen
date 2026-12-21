@@ -25,9 +25,14 @@ HaylenHandle GuisService::mount(const core::Variant& tree, const GuisClient::Mou
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
-    const HaylenHandle handle = next++;
-    made.emplace(handle, gui);
-    return handle;
+    // The handles of GUIs that unmounted in other ways leave with the next GUI that mounts.
+    // clang-format off
+    made.removeIf([this](const std::weak_ptr<Gui>& entry) {
+        const std::shared_ptr<Gui> held = entry.lock();
+        return held == nullptr || !ui.isMounted(*held);
+    });
+    // clang-format on
+    return made.add(gui);
 }
 
 void GuisService::unmount(HaylenHandle gui) {
@@ -36,7 +41,7 @@ void GuisService::unmount(HaylenHandle gui) {
         throw core::ContractError(HAYLEN_RESULT_FAILED, "The GUI still binds the cells of a collection, so it cannot unmount. Let the collection go first.");
     }
 
-    made.erase(gui);
+    made.remove(gui);
 }
 
 void GuisService::set(HaylenHandle gui, std::string_view node, const core::Variant& properties) {
@@ -69,8 +74,8 @@ std::uint32_t GuisService::getCount() noexcept {
 
 // A GUI that unmounted in any way, by its owner, by a script or by this service, leaves its handle stale.
 std::shared_ptr<Gui> GuisService::find(HaylenHandle gui) const {
-    const auto found = made.find(gui);
-    std::shared_ptr<Gui> mounted = found != made.end() ? found->second.lock() : nullptr;
+    const std::weak_ptr<Gui>* found = made.find(gui);
+    std::shared_ptr<Gui> mounted = found != nullptr ? found->lock() : nullptr;
     if (!mounted || !ui.isMounted(*mounted)) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The GUI {} is no longer mounted.", gui));
     }

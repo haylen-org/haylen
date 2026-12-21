@@ -1,10 +1,10 @@
 #pragma once
 
 #include <cstdint>
-#include <map>
 #include <memory>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/SlotMap.hpp"
 #include "haylen/ui/LayerClient.hpp"
 #include "haylen/ui/LayersProvider.hpp"
 
@@ -35,8 +35,7 @@ class LayersService final : public LayersProvider {
     core::Engine* engine = nullptr;
 
     // The stack owns each layer, so a handle reaches only a layer that the stack still holds.
-    std::map<HaylenHandle, std::weak_ptr<ContractLayer>> added;
-    HaylenHandle next = 1;
+    core::SlotMap<std::weak_ptr<ContractLayer>> added;
 };
 
 } // namespace haylen::ui

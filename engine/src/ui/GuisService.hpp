@@ -3,10 +3,10 @@
 #include <cstdint>
 #include <memory>
 #include <string_view>
-#include <unordered_map>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/SlotMap.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/GuisClient.hpp"
@@ -30,7 +30,7 @@ class GuisService final : public GuisProvider {
     void start(core::LifetimesService& owners) noexcept {
         lifetimes = &owners;
     }
-    void clear() noexcept {
+    void clear() {
         made.clear();
     }
 
@@ -46,8 +46,7 @@ class GuisService final : public GuisProvider {
 
     Ui& ui;
     core::LifetimesService* lifetimes = nullptr;
-    std::unordered_map<HaylenHandle, std::weak_ptr<Gui>> made;
-    HaylenHandle next = 1;
+    core::SlotMap<std::weak_ptr<Gui>> made;
 };
 
 } // namespace haylen::ui
