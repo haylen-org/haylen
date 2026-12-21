@@ -36,14 +36,12 @@ Context::PaintScale::~PaintScale() {
     context.paintScale = previous;
 }
 
-Context::EventRedirect::EventRedirect(Context& drawing, Collection& collection, CollectionCell& cell) noexcept : context(drawing), previousCollection(drawing.redirectCollection), previousCell(drawing.redirectCell) {
-    context.redirectCollection = &collection;
-    context.redirectCell = &cell;
+Context::EventRedirect::EventRedirect(Context& drawing, Collection& drawnCollection, CollectionCell& drawnCell) noexcept : context(drawing), collection(drawnCollection), cell(drawnCell), previous(drawing.redirect) {
+    context.redirect = this;
 }
 
 Context::EventRedirect::~EventRedirect() {
-    context.redirectCollection = previousCollection;
-    context.redirectCell = previousCell;
+    context.redirect = previous;
 }
 
 Context::Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, const localization::Catalog& textCatalog, const input::Input& devices, core::JobSystem& jobSystem, Sources contextSources, std::shared_ptr<text::RichTextRegistry> registry) : backend(uiBackend), focus(focusNavigator), drag(dragSession), items(itemStack), catalog(textCatalog), input(devices), jobs(jobSystem), sources(std::move(contextSources)), textRegistry(std::move(registry)) {}
@@ -549,12 +547,22 @@ EventQueue& Context::requireEventQueue() const {
     return *events;
 }
 
-const std::string& Context::getRedirectId() const {
-    return redirectCollection->getId();
+// A collection emits its own events while its cells draw, such as the press of a cell, which belong to it and not to a node of the cell.
+const Context::EventRedirect* Context::findRedirect(const Component& component) const noexcept {
+    const EventRedirect* into = redirect;
+    while (into != nullptr && &into->collection == &component) {
+        into = into->previous;
+    }
+
+    return into;
 }
 
-const NodeEvent::Cell& Context::describeCell(const Component& component, bool notice) const {
-    return redirectCollection->describeCell(*redirectCell, component, notice);
+const std::string& Context::getRedirectId(const EventRedirect& into) {
+    return into.collection.getId();
+}
+
+const NodeEvent::Cell& Context::describeCell(const EventRedirect& into, const Component& component, bool notice) {
+    return into.collection.describeCell(into.cell, component, notice);
 }
 
 void Context::blockPointer(const math::Rect2D& area) {

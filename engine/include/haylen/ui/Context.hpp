@@ -122,19 +122,22 @@ class Context final {
         bool lifted = false;
     };
 
-    // Turns the events of the components of a collection cell into events of the collection while the cell draws.
+    // Turns the events of the components of a collection cell into events of the collection while the cell draws. The events of the collection itself stay its own, or reach the collection whose cell it draws in.
     class EventRedirect final {
       public:
-        EventRedirect(Context& drawing, Collection& collection, CollectionCell& cell) noexcept;
+        EventRedirect(Context& drawing, Collection& drawnCollection, CollectionCell& drawnCell) noexcept;
         ~EventRedirect();
 
         EventRedirect(const EventRedirect&) = delete;
         EventRedirect& operator=(const EventRedirect&) = delete;
 
       private:
+        friend class Context;
+
         Context& context;
-        Collection* previousCollection;
-        CollectionCell* previousCell;
+        Collection& collection;
+        CollectionCell& cell;
+        const EventRedirect* previous;
     };
 
     // Sets the scale of the transforms that a node draws at while it records its paint, which the pictures it records rasterize for, and tells whether a picture read it, so the node records again only once that scale changes.
@@ -532,13 +535,14 @@ class Context final {
     // Reports an event of the node, such as `Button::Clicked`, which reaches the collection whose cell the node draws in as an event of the collection with the cell it came from.
     template <typename T> void emit(const Component& component, const T& event) {
         EventQueue& queue = requireEventQueue();
-        if (redirectCell == nullptr) {
+        const EventRedirect* into = findRedirect(component);
+        if (into == nullptr) {
             queue.push(component.getId(), event);
         } else {
             // The focus and a cancel change nothing of the item that the cell shows, so they reach the collection without writing the node back into it.
             constexpr bool notice = T::kName == "focus" || T::kName == "blur" || T::kName == "cancel";
-            const NodeEvent::Cell& cell = describeCell(component, notice);
-            queue.push(getRedirectId(), event, &cell);
+            const NodeEvent::Cell& cell = describeCell(*into, component, notice);
+            queue.push(getRedirectId(*into), event, &cell);
         }
 
         if (inspector.isInspecting()) {
@@ -721,8 +725,9 @@ class Context final {
 
   private:
     [[nodiscard]] EventQueue& requireEventQueue() const;
-    [[nodiscard]] const std::string& getRedirectId() const;
-    [[nodiscard]] const NodeEvent::Cell& describeCell(const Component& component, bool notice) const;
+    [[nodiscard]] const EventRedirect* findRedirect(const Component& component) const noexcept;
+    [[nodiscard]] static const std::string& getRedirectId(const EventRedirect& into);
+    [[nodiscard]] static const NodeEvent::Cell& describeCell(const EventRedirect& into, const Component& component, bool notice);
 
     // A theme or a style that a node pushed, of which the values of the style come first.
     struct Layer {
@@ -794,8 +799,7 @@ class Context final {
     NativeViewCompositor* nativeViews = nullptr;
     int ignoringPointer = 0;
     Component* drawingNode = nullptr;
-    Collection* redirectCollection = nullptr;
-    CollectionCell* redirectCell = nullptr;
+    const EventRedirect* redirect = nullptr;
     // The virtual buttons and sticks of on-screen controls, with whether the frame held each button and the value it gave each stick.
     std::map<std::string, bool, std::less<>> heldButtons;
     std::map<std::string, std::optional<math::Vec2>, std::less<>> sticks;
