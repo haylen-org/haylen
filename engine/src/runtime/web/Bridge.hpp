@@ -16,7 +16,7 @@ namespace haylen::platform::web {
 class Bridge final {
   public:
     // The plugins with a web part, which are the ones whose context the page created.
-    [[nodiscard]] static std::vector<std::string> getNativePlugins();
+    [[nodiscard]] static std::vector<std::string> getNativeParts();
 
     // The page acquires its own reference to every view while the dispatch runs, since the bridge holds the views until it returns.
     static void dispatch(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);

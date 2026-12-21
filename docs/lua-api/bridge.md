@@ -205,7 +205,7 @@ end
 
 #### bridge.plugin(id)
 
-Returns the [`AppPlugin`](#appplugin) handle of the plugin `id` that `haylen.json` lists. The Lua modules of a plugin use it to reach its native part. An id that `haylen.json` does not list raises `The plugin "<id>" is not among the plugins of "haylen.json".`.
+Returns the [`NativePlugin`](#nativeplugin) handle of the plugin `id` that `haylen.json` lists. The Lua modules of a plugin use it to reach its native part. An id that `haylen.json` does not list raises `The plugin "<id>" is not among the plugins of "haylen.json".`.
 
 ```lua
 local bridge = require('haylen.bridge')
@@ -290,9 +290,9 @@ end)
 
 A screen may open right in the answer of other native UI, such as a message box that a plugin shows. That answer arrives while the app is still `'inactive'` on some platforms, so the screen then waits until the app is `'active'`.
 
-## AppPlugin
+## NativePlugin
 
-An `AppPlugin`, named `haylen.AppPlugin` in messages, is the handle of a plugin that [`bridge.plugin(id)`](#bridgepluginid) returns. The Lua API of a plugin talks to its native part through it on every platform. Its methods put the id of the plugin and a dot in front of the names they take, which is how the native parts of plugins register them. The [plugin guide](../platform/plugins.md#the-lua-api-of-a-plugin) shows the Lua API of a whole plugin.
+A `NativePlugin`, named `haylen.NativePlugin` in messages, is the handle of a plugin that [`bridge.plugin(id)`](#bridgepluginid) returns. The Lua API of a plugin talks to its native part through it on every platform. Its methods put the id of the plugin and a dot in front of the names they take, which is how the native parts of plugins register them. The [plugin guide](../platform/plugins.md#the-lua-api-of-a-plugin) shows the Lua API of a whole plugin.
 
 A platform without the native part of the plugin answers its calls with the code `noHandler`. So a plugin checks `handle.native` when it can do without its native part. An empty method or event name raises `A method or event of the plugin "<id>" needs a name.`.
 

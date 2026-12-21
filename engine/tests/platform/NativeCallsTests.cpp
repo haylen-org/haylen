@@ -47,7 +47,7 @@ TEST_F(NativeCallsTest, AnswersTheCallsAndScreensOfAPlatformWithoutNativeParts) 
     ASSERT_TRUE(screen);
     EXPECT_EQ(screen->error.code, "noHandler");
     EXPECT_EQ(screen->error.message, "No native screen is registered for \"shop.paywall\".");
-    EXPECT_TRUE(fixture.engine().getNativePlugins().empty());
+    EXPECT_TRUE(fixture.engine().getNativeParts().empty());
 }
 
 // A call crosses the contract with its bytes copied and its data views shared, so the native part reads the same memory that the app gave.
@@ -68,7 +68,7 @@ TEST_F(NativeCallsTest, HandsACallToTheNativePartsWithItsBuffersAndViews) {
     EXPECT_EQ(received.buffers.front(), header);
     ASSERT_EQ(received.views.size(), 1U);
     EXPECT_EQ(received.views.front().data(), frame.data());
-    EXPECT_EQ(fixture.engine().getNativePlugins(), std::vector<std::string>{"camera"});
+    EXPECT_EQ(fixture.engine().getNativeParts(), std::vector<std::string>{"camera"});
 }
 
 // A script error may quote bytes that are not UTF-8, which reach the native parts replaced instead of failing the report.

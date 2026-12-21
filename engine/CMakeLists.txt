@@ -847,7 +847,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/AccessibilityText.cpp
   src/platform/SystemService.cpp
   src/platform/AccessibilityRelay.cpp
-  src/platform/AppPlugin.cpp
+  src/platform/plugins/NativePlugin.cpp
   src/platform/AudioStream.cpp
   src/platform/Battery.cpp
   src/platform/Bridge.cpp

@@ -322,7 +322,7 @@ TEST(BridgeLuaTest, HandsPluginModulesTheHandlesOfTheirPlugins) {
         ads:send('track', {name = 'opened'})
     )");
     // clang-format on
-    EXPECT_EQ(fixture.lua("return table.concat({ads.id, ads.version, tostring(ads.native), getmetatable(ads)}, ' ')"), "ads-kit 1.2.0 true haylen.AppPlugin");
+    EXPECT_EQ(fixture.lua("return table.concat({ads.id, ads.version, tostring(ads.native), getmetatable(ads)}, ' ')"), "ads-kit 1.2.0 true haylen.NativePlugin");
     EXPECT_EQ(fixture.lua("return table.concat({tostring(ads.parameters.testMode), ads.parameters.placement, tostring(ads.parameters.appId)}, ' ')"), "true bottom nil");
     EXPECT_EQ(fixture.lua("local all = bridge.plugins() return table.concat({#all, all[1].id, all[1].version, tostring(all[1].native), all[2].id, all[2].version, tostring(all[2].native)}, ' ')"), "2 ads-kit 1.2.0 true sign-in 2.0 false");
     EXPECT_EQ(fixture.lua("return tostring(bridge.plugin('sign-in').native)"), "false");

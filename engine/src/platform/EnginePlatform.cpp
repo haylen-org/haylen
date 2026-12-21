@@ -660,17 +660,17 @@ SafeAreaService& EnginePlatform::getSafeArea() noexcept {
     return safeArea;
 }
 
-std::vector<AppPlugin> EnginePlatform::getAppPlugins() const {
-    const std::vector<std::string> loaded = getNativePlugins();
-    std::vector<AppPlugin> all = AppPlugin::readAll(state.package, state.config.plugins);
-    for (AppPlugin& plugin : all) {
+std::vector<NativePlugin> EnginePlatform::getNativePlugins() const {
+    const std::vector<std::string> loaded = getNativeParts();
+    std::vector<NativePlugin> all = NativePlugin::readAll(state.package, state.config.plugins);
+    for (NativePlugin& plugin : all) {
         plugin.native = std::ranges::binary_search(loaded, plugin.id);
     }
 
     return all;
 }
 
-std::vector<std::string> EnginePlatform::getNativePlugins() const {
+std::vector<std::string> EnginePlatform::getNativeParts() const {
     std::vector<std::string> ids = state.nativeApi.getPlugins();
     if (nativeCalls.isPresent()) {
         for (const HaylenString id : nativeCalls.getPlugins().ids) {

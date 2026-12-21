@@ -17,7 +17,6 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "haylen/platform/AppPlugin.hpp"
 #include "haylen/platform/BackgroundAudioClient.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/DeviceScreenClient.hpp"
@@ -29,6 +28,7 @@
 #include "haylen/platform/OutputsClient.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
 #include "haylen/platform/WindowClient.hpp"
+#include "haylen/platform/plugins/NativePlugin.hpp"
 #include "platform/SafeAreaService.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -118,8 +118,8 @@ class EnginePlatform final {
     [[nodiscard]] const math::Insets& getReservedInsets() const noexcept;
 
     // The plugins that `haylen.json` lists with whether their native part runs, and the ids of the plugins whose native part runs, as `core::Engine` describes them.
-    [[nodiscard]] std::vector<AppPlugin> getAppPlugins() const;
-    [[nodiscard]] std::vector<std::string> getNativePlugins() const;
+    [[nodiscard]] std::vector<NativePlugin> getNativePlugins() const;
+    [[nodiscard]] std::vector<std::string> getNativeParts() const;
 
     // Takes the screen edges that native views reserve, which the viewport reads before it maps the screen again.
     void refreshReservedInsets();

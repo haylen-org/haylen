@@ -175,7 +175,7 @@ int BridgeBinding::getBytesSize(lua_State* L) {
 
 // Lists the plugins of `haylen.json` as tables with `id`, `version` and `native`.
 int BridgeBinding::plugins(lua_State* L) {
-    const std::vector<haylen::platform::AppPlugin> all = lua::Runtime::getEngine(L).getAppPlugins();
+    const std::vector<haylen::platform::NativePlugin> all = lua::Runtime::getEngine(L).getNativePlugins();
     lua_createtable(L, static_cast<int>(all.size()), 0);
     for (std::size_t index = 0; index < all.size(); ++index) {
         lua_createtable(L, 0, 3);
@@ -194,9 +194,9 @@ int BridgeBinding::plugins(lua_State* L) {
 // Returns the handle of a plugin of `haylen.json` with `plugin(id)`, which the Lua modules of the plugin use to reach its native part.
 int BridgeBinding::plugin(lua_State* L) {
     const std::string id = lua::Stack::read<std::string>(L, 1);
-    for (haylen::platform::AppPlugin& found : lua::Runtime::getEngine(L).getAppPlugins()) {
+    for (haylen::platform::NativePlugin& found : lua::Runtime::getEngine(L).getNativePlugins()) {
         if (found.id == id) {
-            lua::Userdata::emplace<haylen::platform::AppPlugin>(L, std::move(found));
+            lua::Userdata::emplace<haylen::platform::NativePlugin>(L, std::move(found));
             return 1;
         }
     }
@@ -210,31 +210,31 @@ int BridgeBinding::screenShowing(lua_State* L) {
 }
 
 int BridgeBinding::getPluginId(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::platform::AppPlugin>(L, 1).id);
+    lua::Stack::push(L, lua::Userdata::check<haylen::platform::NativePlugin>(L, 1).id);
     return 1;
 }
 
 int BridgeBinding::getPluginVersion(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::platform::AppPlugin>(L, 1).version);
+    lua::Stack::push(L, lua::Userdata::check<haylen::platform::NativePlugin>(L, 1).version);
     return 1;
 }
 
 // The values of `haylen.json` over the defaults of `plugin.json`.
 int BridgeBinding::getPluginParameters(lua_State* L) {
-    lua::JsonConverter::push(L, lua::Userdata::check<haylen::platform::AppPlugin>(L, 1).parameters);
+    lua::JsonConverter::push(L, lua::Userdata::check<haylen::platform::NativePlugin>(L, 1).parameters);
     return 1;
 }
 
 // A native library may declare the native part of the plugin after the handle was made, so the handle asks every time.
 int BridgeBinding::isPluginNative(lua_State* L) {
-    const std::vector<std::string> loaded = lua::Runtime::getEngine(L).getNativePlugins();
-    lua::Stack::push(L, std::ranges::binary_search(loaded, lua::Userdata::check<haylen::platform::AppPlugin>(L, 1).id));
+    const std::vector<std::string> loaded = lua::Runtime::getEngine(L).getNativeParts();
+    lua::Stack::push(L, std::ranges::binary_search(loaded, lua::Userdata::check<haylen::platform::NativePlugin>(L, 1).id));
     return 1;
 }
 
 // Plugins name their methods and events after their id, so the handle puts the id in front of the name that its method receives.
 std::string BridgeBinding::getPluginName(lua_State* L) {
-    const std::string& id = lua::Userdata::check<haylen::platform::AppPlugin>(L, 1).id;
+    const std::string& id = lua::Userdata::check<haylen::platform::NativePlugin>(L, 1).id;
     const std::string name = lua::Stack::read<std::string>(L, 2);
     if (name.empty()) {
         throw std::invalid_argument("A method or event of the plugin \"" + id + "\" needs a name.");
@@ -261,19 +261,19 @@ int BridgeBinding::onPlugin(lua_State* L) {
 
 // Returns the video stream `name` of the plugin with `handle:videoStream(name)`, or `nil` while its native part has not opened it.
 int BridgeBinding::videoStreamOfPlugin(lua_State* L) {
-    StreamsBinding::pushVideoStream(L, lua::Userdata::check<haylen::platform::AppPlugin>(L, 1).id, lua::Stack::read<std::string>(L, 2));
+    StreamsBinding::pushVideoStream(L, lua::Userdata::check<haylen::platform::NativePlugin>(L, 1).id, lua::Stack::read<std::string>(L, 2));
     return 1;
 }
 
 int BridgeBinding::audioStreamOfPlugin(lua_State* L) {
-    StreamsBinding::pushAudioStream(L, lua::Userdata::check<haylen::platform::AppPlugin>(L, 1).id, lua::Stack::read<std::string>(L, 2));
+    StreamsBinding::pushAudioStream(L, lua::Userdata::check<haylen::platform::NativePlugin>(L, 1).id, lua::Stack::read<std::string>(L, 2));
     return 1;
 }
 
 // Opens a screen of the plugin with `handle:openScreenAsync(name, input, {state, opaque, owner, cancel, timeout})` and returns the promise of its result.
 int BridgeBinding::openScreenOfPluginAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    std::string id = lua::Userdata::check<haylen::platform::AppPlugin>(L, 1).id;
+    std::string id = lua::Userdata::check<haylen::platform::NativePlugin>(L, 1).id;
     std::string screen = lua::Stack::read<std::string>(L, 2);
     if (screen.empty()) {
         throw std::invalid_argument("A screen of the plugin \"" + id + "\" needs a name.");
@@ -317,7 +317,7 @@ haylen::platform::Screens::Options BridgeBinding::readScreenOptions(lua_State* L
 }
 
 int BridgeBinding::open(lua_State* L) {
-    lua::ClassBuilder<haylen::platform::AppPlugin>(L).property("id", &getPluginId).property("version", &getPluginVersion).property("parameters", &getPluginParameters).property("native", &lua::Binding::native<&isPluginNative>).function("callAsync", &lua::Binding::native<&callPluginAsync>).function("send", &lua::Binding::native<&sendToPlugin>).function("on", &lua::Binding::native<&onPlugin>).function("videoStream", &lua::Binding::native<&videoStreamOfPlugin>).function("audioStream", &lua::Binding::native<&audioStreamOfPlugin>).function("openScreenAsync", &lua::Binding::native<&openScreenOfPluginAsync>).install();
+    lua::ClassBuilder<haylen::platform::NativePlugin>(L).property("id", &getPluginId).property("version", &getPluginVersion).property("parameters", &getPluginParameters).property("native", &lua::Binding::native<&isPluginNative>).function("callAsync", &lua::Binding::native<&callPluginAsync>).function("send", &lua::Binding::native<&sendToPlugin>).function("on", &lua::Binding::native<&onPlugin>).function("videoStream", &lua::Binding::native<&videoStreamOfPlugin>).function("audioStream", &lua::Binding::native<&audioStreamOfPlugin>).function("openScreenAsync", &lua::Binding::native<&openScreenOfPluginAsync>).install();
 
     const luaL_Reg functions[] = {
         {"callAsync", &lua::Binding::native<&callAsync>}, {"send", &lua::Binding::native<&send>}, {"on", &lua::Binding::native<&on>}, {"bytes", &lua::Binding::native<&bytes>}, {"plugins", &lua::Binding::native<&plugins>}, {"plugin", &lua::Binding::native<&plugin>}, {"screenShowing", &screenShowing}, {nullptr, nullptr},

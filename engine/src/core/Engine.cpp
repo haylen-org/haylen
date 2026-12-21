@@ -518,12 +518,12 @@ const math::Insets& Engine::getReservedInsets() const noexcept {
     return state->platform->getReservedInsets();
 }
 
-std::vector<platform::AppPlugin> Engine::getAppPlugins() const {
-    return state->platform->getAppPlugins();
+std::vector<platform::NativePlugin> Engine::getNativePlugins() const {
+    return state->platform->getNativePlugins();
 }
 
-std::vector<std::string> Engine::getNativePlugins() const {
-    return state->platform->getNativePlugins();
+std::vector<std::string> Engine::getNativeParts() const {
+    return state->platform->getNativeParts();
 }
 
 void Engine::setStatusBarColor(std::optional<math::Color> value) noexcept {

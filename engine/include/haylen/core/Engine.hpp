@@ -25,12 +25,12 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
-#include "haylen/platform/AppPlugin.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/ReturnHoldGestures.hpp"
 #include "haylen/platform/ReturnOverlayStyle.hpp"
+#include "haylen/platform/plugins/NativePlugin.hpp"
 
 namespace haylen::platform {
 class Accessibility;
@@ -630,10 +630,10 @@ class Engine final {
     [[nodiscard]] const math::Insets& getReservedInsets() const noexcept;
 
     // The plugins that haylen.json lists, in the order of their ids, with the version and the parameter defaults of their plugin.json and whether their native part runs on this platform. Throws std::runtime_error when a plugin.json of the package cannot be read.
-    [[nodiscard]] std::vector<platform::AppPlugin> getAppPlugins() const;
+    [[nodiscard]] std::vector<platform::NativePlugin> getNativePlugins() const;
 
     // The ids of the plugins whose native part runs, which the platform loaded or a native library of the app declared, in order.
-    [[nodiscard]] std::vector<std::string> getNativePlugins() const;
+    [[nodiscard]] std::vector<std::string> getNativeParts() const;
 
     // Whether the back button of the platform, the Menu button of the Apple TV remote and the Back button of Android, leaves the app, which is right on the root screen. Otherwise the app keeps the press, which reaches it as uiCancel, and an open UI popup always keeps it.
     void setBackLeavesApp(bool value) noexcept;

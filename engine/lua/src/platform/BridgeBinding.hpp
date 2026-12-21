@@ -13,9 +13,9 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Type.hpp"
-#include "haylen/platform/AppPlugin.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/Screens.hpp"
+#include "haylen/platform/plugins/NativePlugin.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -83,9 +83,9 @@ class BridgeBinding final {
 
 namespace haylen::lua {
 
-template <> struct Type<haylen::platform::AppPlugin> {
-    static constexpr const char* kName = "haylen.AppPlugin";
-    using Storage = haylen::platform::AppPlugin;
+template <> struct Type<haylen::platform::NativePlugin> {
+    static constexpr const char* kName = "haylen.NativePlugin";
+    using Storage = haylen::platform::NativePlugin;
 };
 
 } // namespace haylen::lua

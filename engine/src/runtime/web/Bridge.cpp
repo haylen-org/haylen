@@ -40,7 +40,7 @@ EM_JS(char*, haylen_js_native_plugins, (), {
 
 namespace haylen::platform::web {
 
-std::vector<std::string> Bridge::getNativePlugins() {
+std::vector<std::string> Bridge::getNativeParts() {
     char* json = haylen_js_native_plugins();
     const core::Json ids = core::Json::parse(json);
     std::free(json);
