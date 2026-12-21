@@ -4,6 +4,9 @@ import re
 class NamespaceScope:
     """Reads the declarations that a C, C++ or Objective-C++ source makes at namespace scope, outside every class and function, and names the ones that the code rules forbid there: anonymous namespaces, functions and variables."""
 
+    TOKEN = re.compile(
+        r"""(?P<raw>(?:u8|[uUL])?R"(?P<delimiter>[^(\s"]*)\([\s\S]*?\)(?P=delimiter)")|(?P<line>//[^\n]*)|(?P<block>/\*[\s\S]*?(?:\*/|\Z))|(?P<string>"(?:\\[\s\S]|[^"\\])*")|(?P<number>\b\d[\w']*)|(?P<character>'(?:\\.|[^'\\])*')"""
+    )
     DIRECTIVE = re.compile(r"^\s*#\s*(\w*)")
     OBJECTIVE_C_SECTION = re.compile(r"@(?:interface|implementation|protocol)\s+\w[^;{\n]*|@end\b")
     ATTRIBUTE = re.compile(r"\[\[.*?\]\]|\b__attribute__\s*\(\(.*?\)\)|\b__declspec\s*\([^)]*\)|\balignas\s*\([^)]*\)", re.DOTALL)
@@ -26,36 +29,24 @@ class NamespaceScope:
     @staticmethod
     def stripped(text: str) -> str:
         """The code of a source without its comments, the contents of its literals and its preprocessor lines, with each Objective-C section opened and closed as a statement, so only the code that declares remains."""
-        code = []
-        index = 0
-        length = len(text)
-        while index < length:
-            character = text[index]
-            following = text[index + 1] if index + 1 < length else ""
-            if character == "/" and following == "/":
-                end = text.find("\n", index)
-                index = length if end < 0 else end
-                continue
-            if character == "/" and following == "*":
-                end = text.find("*/", index + 2)
-                code.append(" ")
-                index = length if end < 0 else end + 2
-                continue
-            if character == '"':
-                index = NamespaceScope.skip_string(text, index, code)
-                continue
-            if character == "'" and not NamespaceScope.is_digit_separator(text, index):
-                end = index + 1
-                while end < length and text[end] != "'":
-                    end += 2 if text[end] == "\\" else 1
-                code.append("' '")
-                index = end + 1
-                continue
-            code.append(character)
-            index += 1
-        lines = iter("".join(code).replace("\\\n", " ").splitlines())
+        code = NamespaceScope.TOKEN.sub(NamespaceScope.token_code, text)
+        lines = iter(code.replace("\\\n", " ").splitlines())
         without_preprocessor, _ = NamespaceScope.branch(lines)
         return NamespaceScope.OBJECTIVE_C_SECTION.sub(";", without_preprocessor)
+
+    @staticmethod
+    def token_code(token: re.Match) -> str:
+        """What a comment or a literal leaves in the code: nothing for a line comment, a space for a block comment, an empty literal for a string or a character, and the string of a language linkage, so the scan still tells `extern "C"` apart. A number keeps its digit separators, such as the one of `1'000`."""
+        kind = token.lastgroup
+        if kind == "number":
+            return token.group(0)
+        if kind == "line":
+            return ""
+        if kind == "block":
+            return " "
+        if kind == "character":
+            return "' '"
+        return '"C"' if token.group(0) == '"C"' else '""'
 
     @staticmethod
     def branch(lines) -> tuple[str, str | None]:
@@ -84,30 +75,6 @@ class NamespaceScope:
                 break
         balanced = all(code.count("{") == code.count("}") for code in branches)
         return "\n".join(branches) if balanced else branches[0]
-
-    @staticmethod
-    def skip_string(text: str, index: int, code: list[str]) -> int:
-        """Skips a string literal, raw ones included, and keeps only the string of a language linkage, so the scan still tells `extern "C"` apart."""
-        prefix = re.search(r"(?:u8|[uUL])?R$", text[max(0, index - 3) : index])
-        if prefix:
-            delimiter = text[index + 1 : text.index("(", index)]
-            end = text.index(f'){delimiter}"', index) + len(delimiter) + 2
-            code.append('""')
-            return end
-        end = index + 1
-        while end < len(text) and text[end] != '"':
-            end += 2 if text[end] == "\\" else 1
-        content = text[index + 1 : end]
-        code.append('"C"' if content == "C" else '""')
-        return end + 1
-
-    @staticmethod
-    def is_digit_separator(text: str, index: int) -> bool:
-        """Whether an apostrophe separates the digits of a number, such as the one of `1'000`, rather than opening a character literal."""
-        start = index
-        while start > 0 and (text[start - 1].isalnum() or text[start - 1] in "._"):
-            start -= 1
-        return start < index and text[start].isdigit()
 
     @staticmethod
     def matching_brace(code: str, index: int) -> int:
