@@ -116,6 +116,12 @@ class WebChecks:
         "the stick keeps its finger past its circle while a second finger turns the camera",
         "a drag that starts on a button scrolls the list and presses no button",
     ]
+    # The clipboard check: a browser that lets a page write the clipboard only while an input of the person is fresh, as Safari and Firefox do, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, on the page and in the Worker mode.
+    CLIPBOARD_STEPS: ClassVar[dict[str, list[str]]] = {
+        "touch": ["ready", "refused without an input of the person", "found the button", "copied by a tap"],
+        "mouse": ["ready", "refused without an input of the person", "found the button", "copied by a click"],
+    }
+    CLIPBOARD_BROWSERS: ClassVar[dict[str, str]] = {"touch": "emulates a tablet with a touch screen", "mouse": "clicks with the mouse of a desktop"}
     # The gamepads check: two gamepads of the Gamepad API that press different buttons take a slot each, the second one keeps its slot while the first one is gone, and the first one takes its slot again once it connects again, with the runtime on the page and in the Worker mode.
     GAMEPADS_STEPS: ClassVar[list[str]] = ["ready", "connected two gamepads", "told two gamepads apart", "kept the other in its slot", "reconnected in its place", "pressed again in its place"]
     GAMEPADS_MODES: ClassVar[dict[str, str]] = {"page": "runs the app on the page", "worker": "runs the app in the Worker mode"}
@@ -257,6 +263,7 @@ class WebChecks:
             "canvas": self.canvas,
             "textInput": self.text_input,
             "gestures": self.gestures,
+            "clipboard": self.clipboard,
             "gamepads": self.gamepads,
             "loading": self.loading,
             "contextLoss": self.context_loss,
@@ -481,6 +488,21 @@ class WebChecks:
                     WebChecks.check_steps(report, WebChecks.GESTURES_STEPS, f'The page of the gestures check on "{each}"{place}')
         self.context.terminal.success(
             "The fingers of a touch screen reached the gesture arena: a tap pressed a button, a drag that started on a tile or a button scrolled its shelf or its list and pressed nothing, a slider in the list kept its finger, and the finger of the touch stick stayed with the stick past its circle while a second finger turned the camera of the app, on the page and in the Worker mode."
+        )
+
+    def clipboard(self, api: str | None) -> None:
+        """Opens the page in browsers that write the clipboard of a page only while an input of the person is fresh, with a finger and with a mouse, on the page and in the Worker mode, whose page writes the clipboard once the worker asks."""
+        site = self.site(WebChecks.DATA / "web-clipboard")
+        with ServedSite(site) as served:
+            for mode, browser in WebChecks.CLIPBOARD_BROWSERS.items():
+                for hosting in ("page", "worker"):
+                    query = WebChecks.query(api, *([WebChecks.WORKER_HOSTING] if hosting == "worker" else []))
+                    place = " in the Worker mode" if hosting == "worker" else ""
+                    self.context.terminal.step(f"Running the clipboard check of the web{place} in a headless browser that {browser} and writes the clipboard only after an input of the person")
+                    report = self.drive("clipboard-check.mjs", (), "the clipboard check of the web", served.page(query), mode)
+                    WebChecks.check_steps(report, WebChecks.CLIPBOARD_STEPS[mode], f"The page of the clipboard check{place} in a browser that {browser}")
+        self.context.terminal.success(
+            "A browser that writes the clipboard of a page only after an input of the person refused the write that the app asked for on its own and took the one that a tap of a finger and a click of the mouse on a button of the app asked for, on the page and in the Worker mode."
         )
 
     def gamepads(self, api: str | None) -> None:

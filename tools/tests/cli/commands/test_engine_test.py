@@ -99,8 +99,40 @@ class EngineTestCommandTest:
 
     def test_the_shards_of_the_checks_of_the_web_run_each_check_once(self, tmp_path, monkeypatch):
         ran = []
-        for name in ("error_screen", "wake_lock", "fullscreen", "orientation", "plugins", "editor", "memory", "screens", "canvas", "text_input", "gestures", "gamepads", "loading", "context_loss"):
+        for name in (
+            "error_screen",
+            "wake_lock",
+            "fullscreen",
+            "orientation",
+            "plugins",
+            "editor",
+            "memory",
+            "screens",
+            "canvas",
+            "text_input",
+            "gestures",
+            "clipboard",
+            "gamepads",
+            "loading",
+            "context_loss",
+        ):
             monkeypatch.setattr(WebChecks, name, lambda self, api, name=name: ran.append(name) or {})
         for index in (1, 2):
             EngineTestCommandTest.run(tmp_path, "--target", "web", "--shard", f"{index}/2")
-        assert ran == ["error_screen", "fullscreen", "plugins", "memory", "canvas", "gestures", "loading", "wake_lock", "orientation", "editor", "screens", "text_input", "gamepads", "context_loss"]
+        assert ran == [
+            "error_screen",
+            "fullscreen",
+            "plugins",
+            "memory",
+            "canvas",
+            "gestures",
+            "gamepads",
+            "context_loss",
+            "wake_lock",
+            "orientation",
+            "editor",
+            "screens",
+            "text_input",
+            "clipboard",
+            "loading",
+        ]

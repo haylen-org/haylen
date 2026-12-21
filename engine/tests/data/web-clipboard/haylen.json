@@ -1,0 +1,9 @@
+{
+    "name": "Haylen Web Clipboard",
+    "identifier": "com.haylen.app.webclipboard",
+    "version": "1.0.0",
+    "category": "developer",
+    "ui": {
+        "scaleMode": "physical"
+    }
+}
