@@ -15,6 +15,7 @@
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Pen.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/platform/TouchPoint.hpp"
 
@@ -88,6 +89,9 @@ struct Event {
     input::MouseButton mouseButton = input::MouseButton::Left;
     // Whether a finger drives the mouse event through `input.touchAsMouse`, which reaches the app while the UI follows the finger itself.
     bool fromTouch = false;
+    // Whether a pen that hovers above the screen without touching it moves the pointer, enters or leaves, with what it reports in `pen`. A pen that touches the screen is a touch whose point is from the pen.
+    bool fromPen = false;
+    Pen pen{};
     math::Vec2 position{};
     math::Vec2 delta{};
     // A scroll moves by the points of the screen that a precise device, such as a trackpad, reports when `preciseScroll` is set, and by steps of a wheel otherwise, with positive values for scrolling up and to the left.

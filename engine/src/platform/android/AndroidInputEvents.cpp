@@ -4,6 +4,7 @@
 #include <android/keycodes.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 #include "platform/NativeWindow.hpp"
@@ -35,15 +36,44 @@ void AndroidInputEvents::dispatchKey(const GameActivityKeyEvent& event) {
     }
 }
 
+void AndroidInputEvents::enableAxes() {
+    GameActivityPointerAxes_enableAxis(AMOTION_EVENT_AXIS_PRESSURE);
+    GameActivityPointerAxes_enableAxis(AMOTION_EVENT_AXIS_TILT);
+    GameActivityPointerAxes_enableAxis(AMOTION_EVENT_AXIS_ORIENTATION);
+}
+
 void AndroidInputEvents::dispatchMotion(const GameActivityMotionEvent& event) {
-    if (AndroidGamepads::handleMotion(event) || AndroidMouseWheel::handleEvent(event)) {
+    if (AndroidGamepads::handleMotion(event) || AndroidMouseWheel::handleEvent(event) || dispatchHover(event)) {
         return;
     }
 
     dispatchTouches(event);
 }
 
-// Fingers, pens and the buttons of mice all reach the app as touches, at positions that the scale of the window turns into framebuffer pixels. A finger that goes down or up while others stay is the only one that changed.
+// A pen that comes near the screen enters, moves the pointer while it hovers and leaves, which the activity hands over from the hover events of its surface.
+bool AndroidInputEvents::dispatchHover(const GameActivityMotionEvent& event) {
+    const std::int32_t action = event.action & AMOTION_EVENT_ACTION_MASK;
+    Event::Type type = Event::Type::MouseMove;
+    if (action == AMOTION_EVENT_ACTION_HOVER_ENTER) {
+        type = Event::Type::MouseEnter;
+    } else if (action == AMOTION_EVENT_ACTION_HOVER_EXIT) {
+        type = Event::Type::MouseLeave;
+    } else if (action != AMOTION_EVENT_ACTION_HOVER_MOVE) {
+        return false;
+    }
+
+    if (event.pointerCount < 1 || !isPen(event.pointers[0])) {
+        return false;
+    }
+
+    const GameActivityPointerAxes& pointer = event.pointers[0];
+    const float scale = NativeWindow::getScale();
+    const math::Vec2 position{GameActivityPointerAxes_getX(&pointer) * scale, GameActivityPointerAxes_getY(&pointer) * scale};
+    Player::handleEvent({.type = type, .modifiers = toModifiers(event.metaState), .fromPen = true, .pen = readPen(pointer), .position = position});
+    return true;
+}
+
+// Fingers, pens and the buttons of mice all reach the app as touches, at positions that the scale of the window turns into framebuffer pixels, and a pen with what it reports. A finger that goes down or up while others stay is the only one that changed.
 void AndroidInputEvents::dispatchTouches(const GameActivityMotionEvent& event) {
     const std::int32_t action = event.action & AMOTION_EVENT_ACTION_MASK;
     const std::optional<Event::Type> type = toTouchType(action);
@@ -59,10 +89,25 @@ void AndroidInputEvents::dispatchTouches(const GameActivityMotionEvent& event) {
     for (std::size_t index = 0; index < touches.touchCount; ++index) {
         const GameActivityPointerAxes& pointer = event.pointers[index];
         const math::Vec2 position{GameActivityPointerAxes_getX(&pointer) * scale, GameActivityPointerAxes_getY(&pointer) * scale};
-        touches.touches[index] = {.id = static_cast<std::uint64_t>(pointer.id), .position = position, .changed = !single || index == changedIndex};
+        const bool pen = isPen(pointer);
+        touches.touches[index] = {.id = static_cast<std::uint64_t>(pointer.id), .position = position, .changed = !single || index == changedIndex, .fromPen = pen, .pen = pen ? readPen(pointer) : Pen{}};
     }
 
     Player::handleEvent(touches);
+}
+
+bool AndroidInputEvents::isPen(const GameActivityPointerAxes& pointer) noexcept {
+    return pointer.toolType == AMOTION_EVENT_TOOL_TYPE_STYLUS || pointer.toolType == AMOTION_EVENT_TOOL_TYPE_ERASER;
+}
+
+// Android reports how far a pen leans from upright and the direction its tip points to, clockwise from the top of the screen, which the engine turns into the lean of its top toward the right and toward the bottom. Android reports no turn of the barrel.
+Pen AndroidInputEvents::readPen(const GameActivityPointerAxes& pointer) noexcept {
+    const float lean = GameActivityPointerAxes_getAxisValue(&pointer, AMOTION_EVENT_AXIS_TILT);
+    const float direction = GameActivityPointerAxes_getAxisValue(&pointer, AMOTION_EVENT_AXIS_ORIENTATION);
+    const float across = std::sin(lean);
+    const float upright = std::cos(lean);
+    const math::Vec2 tilt{std::atan2(-std::sin(direction) * across, upright), std::atan2(std::cos(direction) * across, upright)};
+    return {.pressure = GameActivityPointerAxes_getAxisValue(&pointer, AMOTION_EVENT_AXIS_PRESSURE), .tilt = tilt};
 }
 
 bool AndroidInputEvents::typesCharacter(const GameActivityKeyEvent& event) noexcept {

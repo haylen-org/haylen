@@ -8,6 +8,7 @@
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/Pen.hpp"
 
 namespace haylen::platform {
 
@@ -21,13 +22,14 @@ class Touches final {
         Cancelled,
     };
 
-    // Returns the event of the change of a finger at a position in framebuffer pixels, or nothing for a finger that is not down or that begins while the engine follows as many fingers as it holds.
-    [[nodiscard]] std::optional<Event> change(std::uint64_t id, Phase phase, math::Vec2 position, input::KeyModifiers modifiers);
+    // Returns the event of the change of a finger at a position in framebuffer pixels, or of a pen that touches the screen with what it reports, or nothing for a finger that is not down or that begins while the engine follows as many fingers as it holds.
+    [[nodiscard]] std::optional<Event> change(std::uint64_t id, Phase phase, math::Vec2 position, input::KeyModifiers modifiers, const std::optional<Pen>& pen);
 
   private:
     struct Finger {
         std::uint64_t id = 0;
         math::Vec2 position;
+        std::optional<Pen> pen{};
     };
 
     std::array<Finger, Event::kMaxTouchPoints> fingers{};

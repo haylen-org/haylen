@@ -320,6 +320,31 @@ An app can treat one device as the other:
 - With `input.setMouseAsTouch(true)`, or `"input": {"mouseAsTouch": true}` in `haylen.json`, the left mouse button becomes a finger for the whole engine. So touch controls, gestures and touch code run on a desktop as on a phone.
 - With `input.setTouchAsMouse(true)`, or `"touchAsMouse": true`, the first finger down also drives the mouse. So code that reads `input.mousePressed` and `input.mousePosition` runs on a touch screen, while the touches keep working. That mouse reaches the app alone: the UI follows the finger, so a drag scrolls the area under it and a tap presses a button once.
 
+### Pens
+
+A pen that touches the screen is a finger of `input.touches()` to the engine, and a pen that hovers above the screen without touching it moves the mouse, enters and leaves. The [input events](../lua-api/input.md#events) of a pen carry what it reports in the field `pen`: `pressure` from `0` to `1`, `tiltX` and `tiltY`, how far the top of the pen leans from upright toward the right and toward the bottom of the screen, and `rotation`, how far its barrel turns clockwise from its rest, from `-pi` to `pi`, all in radians. A value that a platform or a pen does not report stays at `0`.
+
+```lua
+local input = require('haylen.input')
+
+-- Draws a line that grows wider as the pen presses harder.
+input.on('touchMoved', function(event)
+    for _, point in ipairs(event.touches) do
+        if point.changed and point.pen then
+            print(string.format('Stroke at %.0f, %.0f, %.1f wide.', point.x, point.y, 1 + point.pen.pressure * 8))
+        end
+    end
+end)
+```
+
+Each platform reports what its pens tell it:
+
+- Windows, macOS and Linux, on X11 and Wayland, report the pressure, the tilts, the turn of the barrel and the hover of graphics tablets and pens of touch screens, as far as the pen measures them.
+- iOS and iPadOS report the pressure and the tilts of the Apple Pencil, the turn of the barrel of the Apple Pencil Pro from iPadOS 17.5, and the hover of the pencils and iPads that detect it.
+- Android reports the pressure, the tilts and the hover of a stylus, and has no turn of the barrel.
+- The web reports what the pointer events of the browser give for a pen: its pressure, tilts, twist and hover.
+- Mac Catalyst, tvOS and visionOS report no pens.
+
 ### Gestures
 
 The function `input.gestures()` returns the gestures recognized in this frame: `'tap'`, `'doubleTap'`, `'longPress'`, `'swipe'` and `'pinch'`. Each gesture has a position. A swipe has its movement. A pinch has its scale, its rotation and the movement of its center, which zoom, turn and pan with two fingers. While no finger is down, the left mouse button acts as a finger, so gestures also work with a mouse. The function `input.setGestureSettings` changes the limits, such as `longPressDuration` or `swipeMinDistance`, and `mouse = false` stops the mouse from acting as a finger. Recognizers of the app and of plugins add gestures of their own, such as a shake or a stroke, to the same list: `input.addRecognizer(types, fn)` runs `fn` in every frame, which emits gestures with `input.emitGesture`, and plugins add theirs through `haylen.input.Recognizers` of the contract with the fingers of each frame.

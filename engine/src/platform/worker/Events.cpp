@@ -1,5 +1,6 @@
 #include "platform/worker/Events.hpp"
 
+#include "haylen/math/Math.hpp"
 #include "platform/web/PageModifiers.hpp"
 #include "platform/worker/Keys.hpp"
 
@@ -34,8 +35,25 @@ Event Events::translateScroll(math::Vec2 value, bool precise, int modifiers) noe
     return {.type = Event::Type::MouseScroll, .modifiers = PageModifiers::read(modifiers), .scroll = value, .preciseScroll = precise};
 }
 
-std::optional<Event> Events::translateTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 position, int modifiers, float density) {
-    return touches.change(id, phase, {position.x * density, position.y * density}, PageModifiers::read(modifiers));
+std::optional<Event> Events::translateTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 position, int modifiers, float density, const std::optional<Pen>& pen) {
+    return touches.change(id, phase, {position.x * density, position.y * density}, PageModifiers::read(modifiers), pen);
+}
+
+Event Events::translateHover(Hover change, math::Vec2 position, int modifiers, float density, const Pen& pen) noexcept {
+    Event::Type type = Event::Type::MouseMove;
+    if (change == Hover::Enter) {
+        type = Event::Type::MouseEnter;
+    } else if (change == Hover::Leave) {
+        type = Event::Type::MouseLeave;
+    }
+
+    return {.type = type, .modifiers = PageModifiers::read(modifiers), .fromPen = true, .pen = pen, .position = {position.x * density, position.y * density}};
+}
+
+// A turn past half a circle is a turn the other way.
+Pen Events::readPen(float pressure, math::Vec2 tilt, float twist) noexcept {
+    const float turn = twist > 180.0F ? twist - 360.0F : twist;
+    return {.pressure = pressure, .tilt = {math::Math::radians(tilt.x), math::Math::radians(tilt.y)}, .rotation = math::Math::radians(turn)};
 }
 
 std::optional<input::MouseButton> Events::toMouseButton(int button) noexcept {

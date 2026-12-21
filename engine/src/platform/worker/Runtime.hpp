@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Pen.hpp"
 #include "platform/FrameRateGate.hpp"
 #include "platform/FrameTimer.hpp"
 #include "platform/Player.hpp"
@@ -59,7 +60,8 @@ class Runtime final {
     // What the page posts of the canvas and of itself, which reaches the runtime while its window lives and goes nowhere before or after.
     static void receiveKey(std::string_view code, bool down, bool repeat, int modifiers);
     static void receiveMouse(Events::Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers);
-    static void receiveTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 position, int modifiers);
+    static void receiveTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 position, int modifiers, const std::optional<Pen>& pen);
+    static void receiveHover(Events::Hover change, math::Vec2 position, int modifiers, const Pen& pen);
     static void receiveScroll(math::Vec2 value, bool precise, int modifiers);
     static void receiveChange(Change change);
 

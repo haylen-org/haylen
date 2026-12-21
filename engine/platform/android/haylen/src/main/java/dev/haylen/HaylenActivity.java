@@ -696,10 +696,15 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
             setDefaultFocusHighlightEnabled(false);
         }
 
-        // Screen readers that explore by touch hover over the elements of the UI.
+        // Screen readers that explore by touch hover over the elements of the UI, and a pen that hovers above the screen reaches the app, since the views hand hover events to no listener of motion events.
         @Override
         public boolean dispatchHoverEvent(MotionEvent event) {
-            return accessibilityTree.dispatchHoverEvent(event) || super.dispatchHoverEvent(event);
+            return accessibilityTree.dispatchHoverEvent(event) || (isPen(event) && processMotionEvent(event)) || super.dispatchHoverEvent(event);
+        }
+
+        private boolean isPen(MotionEvent event) {
+            int tool = event.getToolType(0);
+            return tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER;
         }
 
         @Override

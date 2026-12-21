@@ -7,9 +7,11 @@
 #include <vector>
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_pen.h>
 
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/Pen.hpp"
 #include "platform/Touches.hpp"
 
 #if defined(__APPLE__)
@@ -18,7 +20,7 @@
 
 namespace haylen::platform::sdl {
 
-// Turns the events of SDL into the events of the engine, with positions in framebuffer pixels. It follows the fingers on the screen, which SDL reports each on its own, whether the window is minimized and the state of the app.
+// Turns the events of SDL into the events of the engine, with positions in framebuffer pixels. It follows the fingers on the screen, which SDL reports each on its own, what each pen reports, whether the window is minimized and the state of the app.
 class Events final {
   public:
     // What the translation reads from the window and the keyboard: the framebuffer pixels per unit of the coordinates of the window, the size of the framebuffer, which the positions of fingers are fractions of, the modifier keys held, which only the events of keys carry, and whether a window of the app, its own or the window of one of its outputs, holds the keyboard.
@@ -69,10 +71,23 @@ class Events final {
     [[nodiscard]] std::optional<platform::Event> translateWindow(const SDL_Event& source, const Context& context) noexcept;
     [[nodiscard]] std::optional<platform::Event> translateFocus(bool gained, const Context& context) noexcept;
     [[nodiscard]] std::optional<platform::Event> translateApp(const SDL_Event& source) noexcept;
+    [[nodiscard]] std::optional<platform::Event> translatePen(const SDL_Event& source, const Context& context);
+    [[nodiscard]] Pen& findPen(SDL_PenID id);
+    void readPenAxis(const SDL_PenAxisEvent& source);
     static void appendText(const char* text, const Context& context, std::vector<platform::Event>& events);
     void appendTouch(const SDL_TouchFingerEvent& source, const Context& context, std::vector<platform::Event>& events);
 
+    // What a pen reported last, which SDL reports only as it changes.
+    struct PenReading {
+        SDL_PenID id = 0;
+        Pen pen{};
+    };
+
     Touches touches;
+    std::vector<PenReading> pens;
+
+    // The pen that touched the screen last, whose touch SDL reports as a finger of a touch device of its own.
+    SDL_PenID touchingPen = 0;
     bool minimized = false;
     std::bitset<SDL_SCANCODE_COUNT> held;
 

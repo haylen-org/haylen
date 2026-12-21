@@ -464,7 +464,7 @@ void Runtime::quit() noexcept {
     running = nullptr;
 }
 
-// The keys that reach the native field that edits a text field of the UI belong to that field, except the release of a key that the app heard go down before the field took the keyboard. Fingers count only on the screen itself, not on the trackpads that SDL also reports.
+// The keys that reach the native field that edits a text field of the UI belong to that field, except the release of a key that the app heard go down before the field took the keyboard. Fingers count only on the screen itself, not on the trackpads that SDL also reports, and a pen hovers only over the window of the app.
 bool Runtime::takes(const SDL_Event& event) const {
     switch (event.type) {
     case SDL_EVENT_MOUSE_WHEEL:
@@ -480,6 +480,10 @@ bool Runtime::takes(const SDL_Event& event) const {
     case SDL_EVENT_FINGER_UP:
     case SDL_EVENT_FINGER_CANCELED:
         return event.tfinger.touchID == SDL_PEN_TOUCHID || SDL_GetTouchDeviceType(event.tfinger.touchID) == SDL_TOUCH_DEVICE_DIRECT;
+    case SDL_EVENT_PEN_PROXIMITY_IN:
+    case SDL_EVENT_PEN_PROXIMITY_OUT:
+    case SDL_EVENT_PEN_MOTION:
+        return Events::getWindowId(event) == SDL_GetWindowID(window.get());
     default:
         return true;
     }

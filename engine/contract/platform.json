@@ -1377,12 +1377,23 @@
       ],
       "structs": [
         {
+          "name": "Pen",
+          "documentation": "What a pen reports besides its place, which a platform or a pen that does not report a value leaves at rest.",
+          "fields": [
+            {"name": "pressure", "type": "f32", "documentation": "How hard the pen presses, from 0 to 1."},
+            {"name": "tilt", "type": "vec2", "documentation": "How far the top of the pen leans from upright toward the right and toward the bottom of the screen, in radians."},
+            {"name": "rotation", "type": "f32", "documentation": "How far the barrel of the pen turns clockwise from its rest, in radians from -pi to pi."}
+          ]
+        },
+        {
           "name": "TouchPoint",
-          "documentation": "A finger on the screen.",
+          "documentation": "A finger on the screen, or a pen that touches it.",
           "fields": [
             {"name": "id", "type": "u64", "documentation": "The id of the finger, the same while it touches."},
             {"name": "position", "type": "vec2", "documentation": "Where the finger is."},
-            {"name": "changed", "type": "bool", "documentation": "Whether the event is about this finger."}
+            {"name": "changed", "type": "bool", "documentation": "Whether the event is about this finger."},
+            {"name": "fromPen", "type": "bool", "documentation": "Whether a pen touches the screen instead of a finger."},
+            {"name": "pen", "type": "struct<Pen>", "documentation": "What the pen reports."}
           ]
         },
         {
@@ -1401,6 +1412,8 @@
             {"name": "character", "type": "u32", "documentation": "The code point that a `character` event typed."},
             {"name": "mouseButton", "type": "enum<MouseButton>", "documentation": "The button of a mouse button event."},
             {"name": "fromTouch", "type": "bool", "documentation": "Whether a finger drives the mouse event."},
+            {"name": "fromPen", "type": "bool", "documentation": "Whether a pen that hovers above the screen without touching it drives the mouse event."},
+            {"name": "pen", "type": "struct<Pen>", "documentation": "What the pen of the mouse event reports."},
             {"name": "position", "type": "vec2", "documentation": "Where the pointer is."},
             {"name": "delta", "type": "vec2", "documentation": "How far the pointer moved."},
             {"name": "scroll", "type": "vec2", "documentation": "How far a scroll moves, with positive values for scrolling up and to the left, in points of the screen while `preciseScroll` is set and in steps of a wheel otherwise."},

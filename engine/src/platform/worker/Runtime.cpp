@@ -96,13 +96,19 @@ void Runtime::receiveMouse(Events::Mouse change, int button, math::Vec2 position
     }
 }
 
-void Runtime::receiveTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 position, int modifiers) {
+void Runtime::receiveTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 position, int modifiers, const std::optional<Pen>& pen) {
     if (running == nullptr) {
         return;
     }
 
-    if (const std::optional<Event> touch = running->events.translateTouch(id, phase, position, modifiers, running->window.getPixelDensity())) {
+    if (const std::optional<Event> touch = running->events.translateTouch(id, phase, position, modifiers, running->window.getPixelDensity(), pen)) {
         running->deliver(*touch);
+    }
+}
+
+void Runtime::receiveHover(Events::Hover change, math::Vec2 position, int modifiers, const Pen& pen) {
+    if (running != nullptr) {
+        running->deliver(Events::translateHover(change, position, modifiers, running->window.getPixelDensity(), pen));
     }
 }
 
@@ -289,7 +295,7 @@ void Runtime::quit() noexcept {
 
 extern "C" {
 
-// The input that the page reads over the canvas: a key by its `code`, a change of the mouse with the button that changed, a change of a finger, as began, moved, ended and cancelled, and a scroll, with positions and movements in CSS pixels of the canvas box and the modifiers as the bits of shift, control, alt and the super key.
+// The input that the page reads over the canvas: a key by its `code`, a change of the mouse with the button that changed, a change of a finger or of a pen that touches, as began, moved, ended and cancelled, a change of a pen that hovers, as entered, moved and left, and a scroll, with positions and movements in CSS pixels of the canvas box and the modifiers as the bits of shift, control, alt and the super key. A pen comes with its pressure, its tilts and the turn of its barrel as pointer events report them.
 EMSCRIPTEN_KEEPALIVE void haylen_worker_key(const char* code, int down, int repeat, int modifiers) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::worker::Runtime::receiveKey(code, down != 0, repeat != 0, modifiers); });
 }
@@ -298,8 +304,12 @@ EMSCRIPTEN_KEEPALIVE void haylen_worker_mouse(int change, int button, float x, f
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::worker::Runtime::receiveMouse(static_cast<haylen::platform::worker::Events::Mouse>(change), button, {x, y}, {movementX, movementY}, modifiers); });
 }
 
-EMSCRIPTEN_KEEPALIVE void haylen_worker_touch(double id, int phase, float x, float y, int modifiers) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::worker::Runtime::receiveTouch(static_cast<std::uint64_t>(id), static_cast<haylen::platform::Touches::Phase>(phase), {x, y}, modifiers); });
+EMSCRIPTEN_KEEPALIVE void haylen_worker_touch(double id, int phase, float x, float y, int modifiers, int pen, float pressure, float tiltX, float tiltY, float twist) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::worker::Runtime::receiveTouch(static_cast<std::uint64_t>(id), static_cast<haylen::platform::Touches::Phase>(phase), {x, y}, modifiers, pen != 0 ? std::optional(haylen::platform::worker::Events::readPen(pressure, {tiltX, tiltY}, twist)) : std::nullopt); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_worker_hover(int change, float x, float y, int modifiers, float pressure, float tiltX, float tiltY, float twist) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::worker::Runtime::receiveHover(static_cast<haylen::platform::worker::Events::Hover>(change), {x, y}, modifiers, haylen::platform::worker::Events::readPen(pressure, {tiltX, tiltY}, twist)); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_worker_scroll(float x, float y, int precise, int modifiers) {

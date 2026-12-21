@@ -56,6 +56,20 @@ TEST_F(EventQueueServiceTest, CarriesEveryFieldOfAnEventThroughTheContract) {
     EXPECT_EQ(touch.output, 2U);
     EXPECT_EQ(touch.display, "maps.car");
 
+    const std::array<HaylenPlatformEventQueueTouchPoint, 1> tips{EventQueueClient::TouchPoint::toC({.id = 5, .changed = true, .fromPen = true, .pen = {.pressure = 0.5F, .tilt = {0.25F, -0.5F}, .rotation = 1.0F}})};
+    const Event stroke = EventQueueService::fromContract({.type = EventQueueClient::Type::TouchBegan, .touches = tips});
+    ASSERT_EQ(stroke.touchCount, 1U);
+    EXPECT_TRUE(stroke.touches[0].fromPen);
+    EXPECT_EQ(stroke.touches[0].pen.pressure, 0.5F);
+    EXPECT_EQ(stroke.touches[0].pen.tilt, (math::Vec2{0.25F, -0.5F}));
+    EXPECT_EQ(stroke.touches[0].pen.rotation, 1.0F);
+    EXPECT_FALSE(touch.touches[0].fromPen);
+
+    const Event hover = EventQueueService::fromContract({.type = EventQueueClient::Type::MouseMove, .fromPen = true, .pen = {.tilt = {0.5F, 0.0F}, .rotation = -1.0F}});
+    EXPECT_TRUE(hover.fromPen);
+    EXPECT_EQ(hover.pen.tilt, (math::Vec2{0.5F, 0.0F}));
+    EXPECT_EQ(hover.pen.rotation, -1.0F);
+
     const Event edit = EventQueueService::fromContract({.type = EventQueueClient::Type::TextEdited, .field = 9, .revision = 5, .text = "Ilha", .selectionStart = 4, .selectionEnd = 4, .compositionStart = 2, .compositionEnd = 4});
     EXPECT_EQ(edit.textEdit.field, 9U);
     EXPECT_EQ(edit.textEdit.revision, 5U);
