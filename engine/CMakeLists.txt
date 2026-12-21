@@ -628,6 +628,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/GizmoView.cpp
   src/graphics/GpuObject.cpp
   src/graphics/Gradient.cpp
+  src/graphics/GraphicsPlugin.cpp
   src/graphics/ImageFilters.cpp
   src/graphics/ImagePalette.cpp
   src/graphics/ImagePlaceholder.cpp
@@ -857,7 +858,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/GltfPlugin.cpp
   src/plugins/Graphics2DPlugin.cpp
   src/plugins/Graphics3DPlugin.cpp
-  src/plugins/GraphicsPlugin.cpp
   src/plugins/Navigation3DPlugin.cpp
   src/plugins/Nodes2DPlugin.cpp
   src/plugins/Nodes3DPlugin.cpp

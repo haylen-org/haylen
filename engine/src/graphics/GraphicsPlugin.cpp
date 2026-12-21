@@ -1,4 +1,4 @@
-#include "plugins/GraphicsPlugin.hpp"
+#include "graphics/GraphicsPlugin.hpp"
 
 #include <array>
 #include <cstddef>
@@ -24,7 +24,7 @@
 #include "haylen/graphics/VideoFile.hpp"
 #include "haylen/io/Path.hpp"
 
-namespace haylen::plugins {
+namespace haylen::graphics {
 
 void GraphicsPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics");
@@ -36,7 +36,7 @@ void GraphicsPlugin::define(core::PluginDefinition& definition) {
 
 void GraphicsPlugin::start(core::Engine& engine) {
     assets::Manager& assets = engine.getAssets();
-    graphics::Device& device = engine.getGraphics();
+    Device& device = engine.getGraphics();
     addTextures(assets, device);
     addImages(assets);
     addColorLuts(assets, device);
@@ -59,24 +59,24 @@ void GraphicsPlugin::uploadExternalTextures(core::Engine& engine, const core::Pl
     externalTextures.update(engine.getGraphics());
 }
 
-void GraphicsPlugin::addTextures(assets::Manager& assets, graphics::Device& device) {
+void GraphicsPlugin::addTextures(assets::Manager& assets, Device& device) {
     // clang-format off
-    assets.addType<graphics::Texture, graphics::TextureImage, graphics::TextureResource>({
+    assets.addType<Texture, TextureImage, TextureResource>({
         .name = "texture",
         .extensions = {".png", ".jpg", ".jpeg", ".webp", ".tga", ".bmp", ".gif"},
-        .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
-        .normalize = [](const core::Json& options) { return graphics::TextureAssetOptions::write(graphics::TextureAssetOptions::read(options)); },
+        .options = {TextureAssetOptions::kKeys.begin(), TextureAssetOptions::kKeys.end()},
+        .normalize = [](const core::Json& options) { return TextureAssetOptions::write(TextureAssetOptions::read(options)); },
         .decode = [](assets::Manager::Request& request) {
-            return graphics::TextureImage::decode(request.bytes, graphics::TextureAssetOptions::read(request.options), request.path);
+            return TextureImage::decode(request.bytes, TextureAssetOptions::read(request.options), request.path);
         },
-        .finalize = [&device](graphics::TextureImage image, const assets::Manager::Request& request) {
-            const graphics::Texture texture = device.createTexture(image, graphics::TextureAssetOptions::read(request.options));
+        .finalize = [&device](TextureImage image, const assets::Manager::Request& request) {
+            const Texture texture = device.createTexture(image, TextureAssetOptions::read(request.options));
             device.setTextureLabel(texture, request.path);
             return texture.getResource();
         },
-        .view = [](std::shared_ptr<graphics::TextureResource> resource) { return graphics::Texture(std::move(resource)); },
-        .reload = [&device](const std::shared_ptr<graphics::TextureResource>& resource, assets::Manager::Request& request) {
-            device.replaceTexture(graphics::Texture(resource), graphics::TextureImage::decode(request.bytes, graphics::TextureAssetOptions::read(request.options), request.path));
+        .view = [](std::shared_ptr<TextureResource> resource) { return Texture(std::move(resource)); },
+        .reload = [&device](const std::shared_ptr<TextureResource>& resource, assets::Manager::Request& request) {
+            device.replaceTexture(Texture(resource), TextureImage::decode(request.bytes, TextureAssetOptions::read(request.options), request.path));
         },
     }, getLifetime());
     // clang-format on
@@ -85,49 +85,49 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, graphics::Device& devi
 // An image file read into pixels on the CPU, decoded on the worker pool, which the app composes and packs before it becomes a texture.
 void GraphicsPlugin::addImages(assets::Manager& assets) {
     // clang-format off
-    assets.addType<std::shared_ptr<graphics::Image>, graphics::Image, graphics::Image>({
+    assets.addType<std::shared_ptr<Image>, Image, Image>({
         .name = "image",
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [](assets::Manager::Request& request) { return graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path); },
-        .finalize = [](graphics::Image image, const assets::Manager::Request&) { return std::make_shared<graphics::Image>(std::move(image)); },
+        .decode = [](assets::Manager::Request& request) { return Image::decode(request.bytes, Image::kMaxSide, request.path); },
+        .finalize = [](Image image, const assets::Manager::Request&) { return std::make_shared<Image>(std::move(image)); },
     }, getLifetime());
     // clang-format on
 }
 
 // A table of colors that grades the colors of a screen, from a `.cube` or `.3dl` file or a strip of tiles in an image, which becomes a volume texture of half floats that blends between its steps.
-void GraphicsPlugin::addColorLuts(assets::Manager& assets, graphics::Device& device) {
+void GraphicsPlugin::addColorLuts(assets::Manager& assets, Device& device) {
     // clang-format off
-    assets.addType<graphics::Texture, graphics::ColorLut, graphics::TextureResource>({
+    assets.addType<Texture, ColorLut, TextureResource>({
         .name = "colorLut",
         .extensions = {".cube", ".3dl"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) { return decodeColorLut(request); },
-        .finalize = [&device](graphics::ColorLut lut, const assets::Manager::Request& request) {
-            const graphics::Texture texture = makeColorLutTexture(device, lut);
+        .finalize = [&device](ColorLut lut, const assets::Manager::Request& request) {
+            const Texture texture = makeColorLutTexture(device, lut);
             device.setTextureLabel(texture, request.path);
             return texture.getResource();
         },
-        .view = [](std::shared_ptr<graphics::TextureResource> resource) { return graphics::Texture(std::move(resource)); },
+        .view = [](std::shared_ptr<TextureResource> resource) { return Texture(std::move(resource)); },
     }, getLifetime());
     // clang-format on
 }
 
 // A `.shader` file that `haylen app shaders` compiled, which reloads in place when the file changes.
-void GraphicsPlugin::addShaders(assets::Manager& assets, graphics::Device& device) {
+void GraphicsPlugin::addShaders(assets::Manager& assets, Device& device) {
     // clang-format off
-    assets.addType<graphics::Shader, std::shared_ptr<graphics::ShaderResource>, graphics::ShaderResource>({
+    assets.addType<Shader, std::shared_ptr<ShaderResource>, ShaderResource>({
         .name = "shader",
         .extensions = {".shader"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [](assets::Manager::Request& request) { return graphics::Shader::parse(std::move(request.bytes), request.path).getResource(); },
-        .finalize = [&device](std::shared_ptr<graphics::ShaderResource> resource, const assets::Manager::Request&) {
-            graphics::Shader(resource).prepare(device);
+        .decode = [](assets::Manager::Request& request) { return Shader::parse(std::move(request.bytes), request.path).getResource(); },
+        .finalize = [&device](std::shared_ptr<ShaderResource> resource, const assets::Manager::Request&) {
+            Shader(resource).prepare(device);
             return resource;
         },
-        .view = [](std::shared_ptr<graphics::ShaderResource> resource) { return graphics::Shader(std::move(resource)); },
-        .reload = [&device](const std::shared_ptr<graphics::ShaderResource>& resource, assets::Manager::Request& request) {
-            graphics::Shader live(resource);
-            live.replace(graphics::Shader::parse(std::move(request.bytes), request.path));
+        .view = [](std::shared_ptr<ShaderResource> resource) { return Shader(std::move(resource)); },
+        .reload = [&device](const std::shared_ptr<ShaderResource>& resource, assets::Manager::Request& request) {
+            Shader live(resource);
+            live.replace(Shader::parse(std::move(request.bytes), request.path));
             live.prepare(device);
         },
     }, getLifetime());
@@ -136,51 +136,51 @@ void GraphicsPlugin::addShaders(assets::Manager& assets, graphics::Device& devic
 
 void GraphicsPlugin::addVectorImages(assets::Manager& assets) {
     // clang-format off
-    assets.addType<graphics::VectorImage, std::shared_ptr<graphics::VectorImageResource>, graphics::VectorImageResource>({
+    assets.addType<VectorImage, std::shared_ptr<VectorImageResource>, VectorImageResource>({
         .name = "vectorImage",
         .extensions = {".svg"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [](assets::Manager::Request& request) { return graphics::VectorImage::parse(request.bytes).getResource(); },
-        .finalize = [](std::shared_ptr<graphics::VectorImageResource> resource, const assets::Manager::Request&) { return resource; },
-        .view = [](std::shared_ptr<graphics::VectorImageResource> resource) { return graphics::VectorImage(std::move(resource)); },
+        .decode = [](assets::Manager::Request& request) { return VectorImage::parse(request.bytes).getResource(); },
+        .finalize = [](std::shared_ptr<VectorImageResource> resource, const assets::Manager::Request&) { return resource; },
+        .view = [](std::shared_ptr<VectorImageResource> resource) { return VectorImage(std::move(resource)); },
     }, getLifetime());
     // clang-format on
 }
 
-graphics::ColorLut GraphicsPlugin::decodeColorLut(const assets::Manager::Request& request) {
+ColorLut GraphicsPlugin::decodeColorLut(const assets::Manager::Request& request) {
     const std::string extension = io::Path::lowercaseExtension(request.path);
     if (extension == ".cube") {
-        return graphics::ColorLut::parseCube(request.bytes, request.path);
+        return ColorLut::parseCube(request.bytes, request.path);
     }
 
     if (extension == ".3dl") {
-        return graphics::ColorLut::parse3dl(request.bytes, request.path);
+        return ColorLut::parse3dl(request.bytes, request.path);
     }
 
-    return graphics::ColorLut::fromStrip(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path), request.path);
+    return ColorLut::fromStrip(Image::decode(request.bytes, Image::kMaxSide, request.path), request.path);
 }
 
-graphics::Texture GraphicsPlugin::makeColorLutTexture(graphics::Device& device, const graphics::ColorLut& lut) {
+Texture GraphicsPlugin::makeColorLutTexture(Device& device, const ColorLut& lut) {
     const std::vector<std::byte> texels = lut.toHalfTexels();
     const std::array<std::span<const std::byte>, 1> levels{std::span<const std::byte>(texels)};
     const int side = lut.getSize();
-    const graphics::Device::TextureData data{.type = gpu::Device::TextureType::Volume, .width = side, .height = side, .depth = side, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = levels};
-    return device.createTexture(data, {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    const Device::TextureData data{.type = gpu::Device::TextureType::Volume, .width = side, .height = side, .depth = side, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = levels};
+    return device.createTexture(data, {.filter = Texture::Filter::Linear, .mipmaps = false});
 }
 
 // A video file plays as it streams from the package, so its asset only brings the file onto the device and keeps it there while a video holds it. A change of the file keeps the asset, and the video plugin opens the videos of the file again.
 void GraphicsPlugin::addVideos(assets::Manager& assets) {
     // clang-format off
-    assets.addType<std::shared_ptr<graphics::VideoFile>, std::string, graphics::VideoFile>({
+    assets.addType<std::shared_ptr<VideoFile>, std::string, VideoFile>({
         .name = "video",
         .extensions = {".mp4", ".m4v", ".mov", ".webm"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) { return request.path; },
-        .finalize = [](std::string path, const assets::Manager::Request&) { return std::make_shared<graphics::VideoFile>(std::move(path)); },
+        .finalize = [](std::string path, const assets::Manager::Request&) { return std::make_shared<VideoFile>(std::move(path)); },
         .streams = [](const core::Json&) { return true; },
-        .reload = [](const std::shared_ptr<graphics::VideoFile>&, assets::Manager::Request&) {},
+        .reload = [](const std::shared_ptr<VideoFile>&, assets::Manager::Request&) {},
     }, getLifetime());
     // clang-format on
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::graphics

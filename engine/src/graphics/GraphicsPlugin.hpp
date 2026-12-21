@@ -11,7 +11,7 @@ class ColorLut;
 class Device;
 } // namespace haylen::graphics
 
-namespace haylen::plugins {
+namespace haylen::graphics {
 
 // The built-in plugin `haylen.graphics`, which owns the asset types of the graphics that both dimensions draw: `texture`, `image`, `colorLut`, `shader`, `vectorImage` and `video`, whose typed loads hand out a `graphics::Texture`, a `graphics::Image`, a `graphics::Texture`, a `graphics::Shader`, a `graphics::VectorImage` and a `graphics::VideoFile`. It provides the external textures of the engine, which it uploads at the start of every frame before the update.
 class GraphicsPlugin final : public core::Plugin {
@@ -24,17 +24,17 @@ class GraphicsPlugin final : public core::Plugin {
 
   private:
     // The table of a color table asset by the extension of its file: a `.cube` file, a `.3dl` file, or an image that holds a strip of tiles.
-    [[nodiscard]] static graphics::ColorLut decodeColorLut(const assets::Manager::Request& request);
-    [[nodiscard]] static graphics::Texture makeColorLutTexture(graphics::Device& device, const graphics::ColorLut& lut);
+    [[nodiscard]] static ColorLut decodeColorLut(const assets::Manager::Request& request);
+    [[nodiscard]] static Texture makeColorLutTexture(Device& device, const ColorLut& lut);
 
-    void addTextures(assets::Manager& assets, graphics::Device& device);
+    void addTextures(assets::Manager& assets, Device& device);
     void addImages(assets::Manager& assets);
-    void addColorLuts(assets::Manager& assets, graphics::Device& device);
-    void addShaders(assets::Manager& assets, graphics::Device& device);
+    void addColorLuts(assets::Manager& assets, Device& device);
+    void addShaders(assets::Manager& assets, Device& device);
     void addVectorImages(assets::Manager& assets);
     void addVideos(assets::Manager& assets);
 
-    graphics::ExternalTextures externalTextures;
+    ExternalTextures externalTextures;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::graphics

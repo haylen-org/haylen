@@ -5,6 +5,7 @@
 #include "content/ContentPlugin.hpp"
 #include "content/HttpTransportPlugin.hpp"
 #include "conversation/ConversationPlugin.hpp"
+#include "graphics/GraphicsPlugin.hpp"
 #include "haylen/audio/AudioPlugin.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -32,7 +33,6 @@
 #include "platform/LaunchStack.hpp"
 #include "platform/ReturnHoldPlugin.hpp"
 #include "platform/RuntimeServices.hpp"
-#include "plugins/GraphicsPlugin.hpp"
 #include "plugins/TiledPlugin.hpp"
 #include "scenes/ScenesPlugin.hpp"
 #include "timers/TimersPlugin.hpp"
@@ -47,7 +47,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<input::InputPlugin>(setup.window.getTextInput()));
     set.addBuiltIn(std::make_unique<timers::TimersPlugin>());
     set.addBuiltIn(std::make_unique<tweens::TweensPlugin>());
-    set.addBuiltIn(std::make_unique<GraphicsPlugin>());
+    set.addBuiltIn(std::make_unique<graphics::GraphicsPlugin>());
     set.addBuiltIn(std::make_unique<Graphics2DPlugin>());
     set.addBuiltIn(std::make_unique<Graphics3DPlugin>());
     set.addBuiltIn(std::make_unique<content::HttpTransportPlugin>());
