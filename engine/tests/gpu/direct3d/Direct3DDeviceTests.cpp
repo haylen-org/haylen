@@ -151,7 +151,7 @@ float4 main() : SV_Target0 { return color; }
 
     [[nodiscard]] Pipeline makePipeline(bool swapchain) {
         const Device::Attribute attribute{.location = 0, .name = "position"};
-        const std::array<Device::BlockBinding, 2> blocks{{{.slot = 0, .stage = Device::Stage::Vertex, .size = 16, .binding = 0}, {.slot = 1, .stage = Device::Stage::Fragment, .size = 16, .binding = 0}}};
+        const std::array<Device::BlockBinding, 2> blocks{{{.slot = 0, .stages = {.vertex = true}, .size = 16, .binding = 0}, {.slot = 1, .stages = {.fragment = true}, .size = 16, .binding = 0}}};
         programs.push_back(device->makeProgram({.vertex = {.source = kVertexSource, .entry = "main", .profile = "vs_5_0"}, .fragment = {.source = kFragmentSource, .entry = "main", .profile = "ps_5_0"}, .attributes = std::span(&attribute, 1), .blocks = blocks, .label = "haylen-test-solid"}));
         const Device::VertexBufferLayout layout{.stride = 8};
         const Device::VertexAttribute vertexAttribute{.location = 0, .format = Device::VertexFormat::Float2};

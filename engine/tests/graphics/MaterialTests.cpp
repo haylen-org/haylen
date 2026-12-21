@@ -287,7 +287,7 @@ TEST_F(MaterialTest, RefusesShadersThatReadTheSamplesOfMultisampledTextures) {
 TEST_F(MaterialTest, RefusesShadersThatReadStorageBuffersOfTheirOwn) {
     test::EngineFixture fixture;
     graphics::ShaderPackage::Layout layout;
-    layout.blocks = {{.name = "haylen_vs_params", .stage = 0, .slot = 0, .size = 64, .members = {{.name = "view_projection", .type = "mat4", .count = 1, .offset = 0}}}};
+    layout.blocks = {{.name = "haylen_vs_params", .stages = graphics::ShaderPackage::kVertexStageBit, .slot = 0, .size = 64, .members = {{.name = "view_projection", .type = "mat4", .count = 1, .offset = 0}}}};
     layout.storageBuffers = {{.name = "records", .stage = 1, .slot = 0, .stride = 16}, {.name = "haylen_lights", .stage = 1, .slot = 1, .size = 16}};
     layout.outputs = 1;
     const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::material("stored", layout)));

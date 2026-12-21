@@ -110,6 +110,7 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     result.maxStorageBufferSize = static_cast<std::size_t>(limits.maxStorageBufferBindingSize);
     result.indirectBuffers = true;
     result.maxUniformBlockSize = static_cast<std::size_t>(std::min<std::uint64_t>(limits.maxUniformBufferBindingSize, UploadRing::kMaxBlockSize));
+    result.subgroups = connection.hasFeature(WGPUFeatureName_Subgroups);
 
     const bool floatBlending = connection.hasFeature(WGPUFeatureName_Float32Blendable);
     const bool floatFiltering = connection.hasFeature(WGPUFeatureName_Float32Filterable);
@@ -373,7 +374,8 @@ Device::BlockLayout& Device::getBlockLayout(std::span<const BlockBinding> blocks
     std::ranges::sort(sorted, {}, &BlockBinding::binding);
     std::vector<std::uint64_t> key;
     for (const BlockBinding& block : sorted) {
-        key.push_back((static_cast<std::uint64_t>(block.binding) << 40U) | (static_cast<std::uint64_t>(block.stage) << 32U) | block.size);
+        const std::uint64_t stages = Conversions::toStages(block.stages);
+        key.push_back((static_cast<std::uint64_t>(block.binding) << 40U) | (stages << 32U) | block.size);
     }
 
     const auto found = blockLayouts.find(key);
@@ -386,7 +388,7 @@ Device::BlockLayout& Device::getBlockLayout(std::span<const BlockBinding> blocks
     for (const BlockBinding& block : sorted) {
         WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(block.binding);
-        entry.visibility = Conversions::toStage(block.stage);
+        entry.visibility = Conversions::toStages(block.stages);
         entry.buffer.type = WGPUBufferBindingType_Uniform;
         entry.buffer.hasDynamicOffset = 1U;
         entry.buffer.minBindingSize = block.size;

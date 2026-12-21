@@ -12,7 +12,7 @@
 
 namespace haylen::gpu {
 
-// The check of the code of a program and of the slots that it binds its uniform blocks, storage buffers, textures and samplers at, which every device runs the same way before it reads them. The code comes in the form of the language of the device, each binding names a slot of the contract and a binding number at zero or above, a block holds bytes, a storage buffer holds bytes or an array of whole words and each stage reads at most the storage buffers of the device, a texture slot of cube arrays needs a device with them, a multisampled texture slot is flat and reads no filtered floats on a device with multisampled textures, a pair of a texture and a sampler names slots of the program, no two storage buffers of the program share a slot, and no two other bindings of one kind and one stage share a slot. The binding numbers that the code of a graphics API takes and the sets that its bindings lie in are checks of their own, which the device of that API runs.
+// The check of the code of a program and of the slots that it binds its uniform blocks, storage buffers, textures and samplers at, which every device runs the same way before it reads them. The code comes in the form of the language of the device, each binding names a slot of the contract and a binding number at zero or above, a block holds bytes and at least one stage reads it, a storage buffer holds bytes or an array of whole words and each stage reads at most the storage buffers of the device, a texture slot of cube arrays needs a device with them, a multisampled texture slot is flat and reads no filtered floats on a device with multisampled textures, a pair of a texture and a sampler names slots of the program, no two uniform blocks or storage buffers of the program share a slot, and no two textures or samplers of one stage share a slot. The binding numbers that the code of a graphics API takes and the sets that its bindings lie in are checks of their own, which the device of that API runs.
 class ProgramSlots final {
   public:
     // A texture slot of a stage of a program with what it reads.
@@ -95,10 +95,18 @@ class ProgramSlots final {
         }
     }
 
+    // Whether two bindings of one kind lie in a stage that both reach, which a uniform block does in every stage of its set.
+    [[nodiscard]] static bool shareStage(const Device::BlockBinding& binding, const Device::BlockBinding& other) noexcept {
+        return (binding.stages.vertex && other.stages.vertex) || (binding.stages.fragment && other.stages.fragment);
+    }
+    template <typename Binding> [[nodiscard]] static bool shareStage(const Binding& binding, const Binding& other) noexcept {
+        return binding.stage == other.stage;
+    }
+
     template <typename Binding> [[nodiscard]] static bool shareNumbers(std::span<const Binding> bindings) noexcept {
         for (std::size_t index = 0; index < bindings.size(); ++index) {
             for (std::size_t other = index + 1; other < bindings.size(); ++other) {
-                if (bindings[index].stage == bindings[other].stage && bindings[index].binding == bindings[other].binding) {
+                if (shareStage(bindings[index], bindings[other]) && bindings[index].binding == bindings[other].binding) {
                     return true;
                 }
             }
@@ -124,6 +132,18 @@ class ProgramSlots final {
                 throw ContractError(ContractError::Rule::Program);
             }
         }
+    }
+
+    template <typename Binding> [[nodiscard]] static bool holdSlotTwice(std::span<const Binding> bindings) noexcept {
+        for (std::size_t index = 0; index < bindings.size(); ++index) {
+            for (std::size_t other = index + 1; other < bindings.size(); ++other) {
+                if (bindings[index].slot == bindings[other].slot) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     template <typename Binding> [[nodiscard]] static bool shareSlots(std::span<const Binding> bindings) noexcept {

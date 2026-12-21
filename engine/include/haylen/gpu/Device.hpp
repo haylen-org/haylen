@@ -283,6 +283,18 @@ class Device {
         Fragment,
     };
 
+    // The stages of a render program that read a uniform block, one of them or both where both declare the block the same way.
+    struct Stages {
+        bool vertex = false;
+        bool fragment = false;
+
+        [[nodiscard]] constexpr bool has(Stage stage) const noexcept {
+            return stage == Stage::Vertex ? vertex : fragment;
+        }
+
+        friend constexpr bool operator==(const Stages&, const Stages&) = default;
+    };
+
     // The types of images: a flat image, an array of flat layers, a volume of slices, a cube of six square faces, and an array of cubes, whose layers hold six faces for each cube and which needs `Capabilities::cubeArrays`.
     enum class TextureType : std::uint8_t {
         Flat,
@@ -479,6 +491,12 @@ class Device {
         // Whether buffers serve as the arguments of indirect draws, which OpenGL ES 3.0 and WebGL2 lack.
         bool indirectBuffers = false;
 
+        // Whether programs whose fragment stages require `subgroups` run, with the basic, vote, arithmetic, ballot and shuffle functions of subgroups: Vulkan 1.1 devices that have them in fragment stages, Metal on GPUs of the families Apple 7 and Mac 2 and WebGPU with the feature `subgroups`, while Direct3D 11, Direct3D 12 with the shaders of shader model 5.0, OpenGL, OpenGL ES and WebGL2 lack them.
+        bool subgroups = false;
+
+        // Whether programs whose vertex stages require `multiview` run, in passes that draw two views at once, which no device of the engine draws yet.
+        bool multiview = false;
+
         // The most bytes of one uniform block of a program, which a uniform buffer feeds or `applyUniforms` takes.
         std::size_t maxUniformBlockSize = 0;
 
@@ -559,10 +577,10 @@ class Device {
         std::string_view profile{};
     };
 
-    // A uniform block of a program at its bind slot, with the binding number that the language of the device gives it and its descriptor set or bind group where the language has them. The OpenGL languages find a block by its name, `glslName`, and bind it to the binding point of its slot.
+    // A uniform block of a program at its bind slot, with the stages that read it, at least one, the binding number that the language of the device gives it in each of them and its descriptor set or bind group where the language has them. The OpenGL languages find a block by its name, `glslName`, and bind it to the binding point of its slot.
     struct BlockBinding {
         int slot = 0;
-        Stage stage = Stage::Vertex;
+        Stages stages{.vertex = true};
         std::uint32_t size = 0;
         int binding = 0;
         int set = 0;

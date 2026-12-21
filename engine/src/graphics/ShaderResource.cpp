@@ -36,6 +36,16 @@ gpu::Device::Stage ShaderResource::readStage(std::uint8_t value) {
     return value == 0 ? gpu::Device::Stage::Vertex : gpu::Device::Stage::Fragment;
 }
 
+// A uniform block of a render program is read by its vertex stage, its fragment stage or both.
+gpu::Device::Stages ShaderResource::readStages(std::uint8_t bits) {
+    const std::uint8_t render = ShaderPackage::kVertexStageBit | ShaderPackage::kFragmentStageBit;
+    if (bits == 0 || (bits & ~render) != 0) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Stage);
+    }
+
+    return {.vertex = (bits & ShaderPackage::kVertexStageBit) != 0, .fragment = (bits & ShaderPackage::kFragmentStageBit) != 0};
+}
+
 int ShaderResource::readSlot(int value, std::size_t limit) {
     if (value < 0 || static_cast<std::size_t>(value) >= limit) {
         throw ShaderPackageError(ShaderPackageError::Problem::SlotRange);
@@ -101,7 +111,7 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
     info.blocks.reserve(layout.blocks.size());
     std::bitset<gpu::Device::kMaxBlocks> blockSlots;
     for (const ShaderPackage::Block& block : layout.blocks) {
-        Block read{.name = block.name, .stage = readStage(block.stage), .slot = readSlot(block.slot, gpu::Device::kMaxBlocks), .size = readBlockSize(block.size)};
+        Block read{.name = block.name, .stages = readStages(block.stages), .slot = readSlot(block.slot, gpu::Device::kMaxBlocks), .size = readBlockSize(block.size)};
         if (blockSlots.test(static_cast<std::size_t>(read.slot))) {
             throw ShaderPackageError(ShaderPackageError::Problem::SharedSlot);
         }
@@ -225,7 +235,7 @@ ShaderResource::ProgramInfo ShaderResource::readProgram(const ShaderPackage& rea
         throw ShaderPackageError(ShaderPackageError::Problem::Stage);
     }
 
-    ProgramInfo info{.program = program.program, .key = program.key};
+    ProgramInfo info{.program = program.program, .key = program.key, .requirements = program.requirements};
     for (const ShaderPackage::Code& code : program.codes) {
         const gpu::Device::Language language = getLanguage(code.target);
         const auto [found, added] = places.try_emplace(std::make_tuple(code.layout, code.interface, code.target), interfaces.size());
@@ -472,7 +482,7 @@ void ShaderResource::describe(const ProgramInfo& program, const gpu::Device& dev
 
     for (const Block& block : layout.blocks) {
         const Binding found = findBinding(interface.blockBindings, block.slot);
-        gpu::Device::BlockBinding binding{.slot = block.slot, .stage = block.stage, .size = block.size, .binding = found.binding, .set = found.set};
+        gpu::Device::BlockBinding binding{.slot = block.slot, .stages = block.stages, .size = block.size, .binding = found.binding, .set = found.set};
         if (const auto glsl = std::ranges::find(interface.glslBlocks, block.slot, &GlslBlock::slot); glsl != interface.glslBlocks.end()) {
             binding.glslName = glsl->name;
         }
@@ -555,9 +565,27 @@ void ShaderResource::wait(const Decode& decode) {
     decode.outcome->finished.wait(lock, [&decode] { return decode.outcome->done; });
 }
 
+bool ShaderResource::hasRequirements(const ProgramInfo& program, const gpu::Device::Capabilities& capabilities) noexcept {
+    const bool subgroups = (program.requirements & ShaderPackage::kSubgroupsRequirement) == 0 || capabilities.subgroups;
+    const bool multiview = (program.requirements & ShaderPackage::kMultiviewRequirement) == 0 || capabilities.multiview;
+    return subgroups && multiview;
+}
+
+void ShaderResource::checkRequirements(const ProgramInfo& program, const gpu::Device& device, std::string_view label) const {
+    const gpu::Device::Capabilities& capabilities = device.getCapabilities();
+    const std::string_view api = core::EnumNames<gpu::Device::Api>::name(device.getApi());
+    if ((program.requirements & ShaderPackage::kSubgroupsRequirement) != 0 && !capabilities.subgroups) {
+        throw std::runtime_error(std::format("The shader \"{}\" calls the subgroup functions of the program \"{}\", which the graphics API \"{}\" of this device lacks. Check \"subgroups\" of \"graphics.capabilities()\" before drawing with it.", name, label, api));
+    }
+
+    if ((program.requirements & ShaderPackage::kMultiviewRequirement) != 0 && !capabilities.multiview) {
+        throw std::runtime_error(std::format("The shader \"{}\" reads the view index of a pass of two views in the program \"{}\", which the graphics API \"{}\" of this device lacks. Check \"multiview\" of \"graphics.capabilities()\" before drawing with it.", name, label, api));
+    }
+}
+
 void ShaderResource::prepare(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) const {
     const ProgramInfo& info = getInfo(program);
-    if (!info.targets[static_cast<std::size_t>(device.getLanguage())]) {
+    if (!hasRequirements(info, device.getCapabilities()) || !info.targets[static_cast<std::size_t>(device.getLanguage())]) {
         return;
     }
 
@@ -570,6 +598,9 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
     if (const auto found = compiled.find(program); found != compiled.end()) {
         return found->second;
     }
+
+    // A program that requires what the device lacks holds no code of its language, so the sentence names the capability before the code is looked for.
+    checkRequirements(getInfo(program), device, program);
 
     // The frame thread never decodes the code itself: it waits for the decode that the queue of preparations runs, which a worker takes at once unless every worker is busy.
     const Decode decoded = request(device, preparations, program);

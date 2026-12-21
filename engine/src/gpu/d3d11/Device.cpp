@@ -486,7 +486,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
     ProgramRecord record{.slots = direct3d::ShaderRegisters::check(desc, capabilities, {.blocks = D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT, .samplers = static_cast<int>(kMaxSamplers)})};
     for (const BlockBinding& block : desc.blocks) {
-        record.blocks[static_cast<std::size_t>(block.slot)] = Register{.slot = block.slot, .stage = block.stage == Stage::Vertex ? 0U : 1U, .number = static_cast<UINT>(block.binding), .size = block.size};
+        record.blocks[static_cast<std::size_t>(block.slot)] = BlockRegister{.slot = block.slot, .stages = block.stages, .number = static_cast<UINT>(block.binding), .size = block.size};
     }
 
     record.storageBuffers = readRegisters(desc.storageBuffers);
@@ -1217,7 +1217,7 @@ void Device::applyBindings(const Bindings& bindings) {
 // A block reads the range of the uniform buffer that the bindings name at its slot, which `applyUniforms` never fed since the pipeline, and the ring of uniforms feeds the other blocks.
 void Device::bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& bindings) {
     for (std::size_t slot = 0; slot < kMaxBlocks; ++slot) {
-        const std::optional<Register>& block = pipeline.blocks[slot];
+        const std::optional<BlockRegister>& block = pipeline.blocks[slot];
         const BufferRange& range = bindings.uniformBuffers[slot];
         if (!block || !range.buffer.isValid()) {
             continue;
@@ -1307,12 +1307,13 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
 }
 
 // Direct3D 11.1 binds a window of a constant buffer by its offset in constants of 16 bytes, a multiple of 16 constants.
-void Device::bindBlock(const Register& block, ID3D11Buffer* buffer, UINT offset) {
+void Device::bindBlock(const BlockRegister& block, ID3D11Buffer* buffer, UINT offset) {
     const UINT first = offset / 16;
     const UINT count = (block.size + kUniformAlignment - 1) / kUniformAlignment * (kUniformAlignment / 16);
-    if (block.stage == 0) {
+    if (block.stages.vertex) {
         context->VSSetConstantBuffers1(block.number, 1, &buffer, &first, &count);
-    } else {
+    }
+    if (block.stages.fragment) {
         context->PSSetConstantBuffers1(block.number, 1, &buffer, &first, &count);
     }
 }

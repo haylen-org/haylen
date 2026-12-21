@@ -399,6 +399,12 @@ VkShaderStageFlags Conversions::toStage(Device::Stage stage) noexcept {
     return stage == Device::Stage::Vertex ? VK_SHADER_STAGE_VERTEX_BIT : VK_SHADER_STAGE_FRAGMENT_BIT;
 }
 
+VkShaderStageFlags Conversions::toStages(Device::Stages stages) noexcept {
+    const VkShaderStageFlags vertex = stages.vertex ? VK_SHADER_STAGE_VERTEX_BIT : 0U;
+    const VkShaderStageFlags fragment = stages.fragment ? VK_SHADER_STAGE_FRAGMENT_BIT : 0U;
+    return vertex | fragment;
+}
+
 VkImageViewType Conversions::toViewType(Device::TextureType type) noexcept {
     switch (type) {
     case Device::TextureType::Flat:

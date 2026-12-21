@@ -82,7 +82,7 @@ struct Device::Native {
 
     struct BlockSlot {
         bool used = false;
-        Stage stage = Stage::Vertex;
+        Stages stages{};
         std::uint32_t size = 0;
         NSUInteger binding = 0;
     };
@@ -179,6 +179,7 @@ struct Device::Native {
     [[nodiscard]] NSUInteger getRegionOffset(const BufferEntry& entry) const noexcept;
     void upload(id<MTLBuffer> target, std::span<const std::byte> data);
     void bindUniformBuffers(const ProgramEntry& program, const Bindings& bound);
+    void bindBlock(const BlockSlot& block, id<MTLBuffer> buffer, NSUInteger offset);
     [[nodiscard]] MTLTextureDescriptor* describeImage(const ImageDesc& desc) const;
     void releaseLibraries(const ProgramEntry& entry);
 
@@ -315,6 +316,9 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     made.maxStorageBufferSize = static_cast<std::size_t>(metal.maxBufferLength);
     made.indirectBuffers = [metal supportsFamily:MTLGPUFamilyApple3] || !apple;
     made.maxUniformBlockSize = static_cast<std::size_t>(metal.maxBufferLength);
+
+    // The reductions and scans of SIMD groups that the subgroup functions become run on the GPUs of the families Apple 7 and Mac 2.
+    made.subgroups = [metal supportsFamily:MTLGPUFamilyApple7] || [metal supportsFamily:MTLGPUFamilyMac2];
 
     bool bc = false;
     if (@available(macOS 11.0, iOS 16.4, tvOS 16.4, *)) {
@@ -541,8 +545,18 @@ void Device::Native::bindUniformBuffers(const ProgramEntry& program, const Bindi
         const BufferRange& range = bound.uniformBuffers[slot];
         if (block.used && range.buffer.isValid()) {
             const BufferEntry& buffer = requireBuffer(range.buffer);
-            encoder.setBuffer(block.stage, buffer.buffer, getRegionOffset(buffer) + range.offset, block.binding);
+            bindBlock(block, buffer.buffer, getRegionOffset(buffer) + range.offset);
         }
+    }
+}
+
+// A block that both stages read takes one buffer index in both.
+void Device::Native::bindBlock(const BlockSlot& block, id<MTLBuffer> buffer, NSUInteger offset) {
+    if (block.stages.vertex) {
+        encoder.setBuffer(Stage::Vertex, buffer, offset, block.binding);
+    }
+    if (block.stages.fragment) {
+        encoder.setBuffer(Stage::Fragment, buffer, offset, block.binding);
     }
 }
 
@@ -907,7 +921,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     Native::ProgramEntry entry;
     entry.slots = slots;
     for (const BlockBinding& block : desc.blocks) {
-        entry.blocks[static_cast<std::size_t>(block.slot)] = {.used = true, .stage = block.stage, .size = block.size, .binding = static_cast<NSUInteger>(block.binding)};
+        entry.blocks[static_cast<std::size_t>(block.slot)] = {.used = true, .stages = block.stages, .size = block.size, .binding = static_cast<NSUInteger>(block.binding)};
     }
 
     for (const StorageBinding& storage : desc.storageBuffers) {
@@ -1473,13 +1487,18 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
     const Native::BlockSlot& block = native->requireProgram(native->applied.program).blocks[static_cast<std::size_t>(slot)];
 
     if (data.size() <= EncoderState::kMaxBytes) {
-        native->encoder.setBytes(block.stage, data, block.binding);
+        if (block.stages.vertex) {
+            native->encoder.setBytes(Stage::Vertex, data, block.binding);
+        }
+        if (block.stages.fragment) {
+            native->encoder.setBytes(Stage::Fragment, data, block.binding);
+        }
         return;
     }
 
     const UploadMemory::Arena::Allocation uploaded = native->uploads.allocate(data.size(), native->uniformAlignment);
     std::memcpy(uploaded.data, data.data(), data.size());
-    native->encoder.setBuffer(block.stage, uploaded.memory->buffer, uploaded.offset, block.binding);
+    native->bindBlock(block, uploaded.memory->buffer, uploaded.offset);
 }
 
 void Device::applyStencilReference(std::uint8_t value) {

@@ -223,7 +223,11 @@ ShaderPackage::Layout ShaderPackage::readLayout(Cursor& index) {
     const std::uint8_t blocks = index.readByte();
     layout.blocks.reserve(blocks);
     for (std::uint8_t block = 0; block < blocks; ++block) {
-        Block read{.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .size = index.readWord()};
+        Block read{.name = index.readString(), .stages = index.readByte(), .slot = index.readByte(), .size = index.readWord()};
+        if (read.stages == 0 || (read.stages & ~(kVertexStageBit | kFragmentStageBit | kComputeStageBit)) != 0) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+        }
+
         read.members = readMembers(index);
         layout.blocks.push_back(std::move(read));
     }
@@ -338,15 +342,16 @@ ShaderPackage::Interface ShaderPackage::readInterface(Cursor& index) {
     return interface;
 }
 
-// A render program holds the code of every target of the package and a compute program the code of some of them, in the order of the targets, and each code names the sources and the interface of the stages of its kind.
+// A program holds the code of some of the targets of the package, those that run its kind and have its requirements, in the order of the targets, and each code names the sources and the interface of the stages of its kind.
 ShaderPackage::Program ShaderPackage::readProgram(Cursor& index) const {
-    Program program{.name = index.readString(), .program = index.readString(), .key = index.readLong(), .kind = index.readByte()};
-    if (program.name.empty() || program.kind > kComputeKind || (features.size() < kMaxFeatures && (program.key >> features.size()) != 0)) {
+    Program program{.name = index.readString(), .program = index.readString(), .key = index.readLong(), .kind = index.readByte(), .requirements = index.readByte()};
+    const bool knownRequirements = (program.requirements & ~(kSubgroupsRequirement | kMultiviewRequirement)) == 0;
+    if (program.name.empty() || program.kind > kComputeKind || !knownRequirements || (features.size() < kMaxFeatures && (program.key >> features.size()) != 0)) {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
     const std::uint8_t codeCount = index.readByte();
-    if (codeCount == 0 || codeCount > targets.size() || (program.kind == kRenderKind && codeCount != targets.size())) {
+    if (codeCount == 0 || codeCount > targets.size()) {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 

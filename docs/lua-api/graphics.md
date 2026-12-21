@@ -88,6 +88,8 @@ Returns a table of what the GPU device of this app can do, as the [RHI guide](..
 | `maxFragmentStorageBuffers` | integer | The most storage buffers that a fragment shader reads, at most 8, with none on the same devices. |
 | `maxStorageBufferSize` | integer | The most bytes of one storage buffer, 0 on a device without storage buffers. |
 | `indirectBuffers` | boolean | Whether buffers take the usage `'indirect'`. OpenGL ES 3.0 and WebGL2 have none. |
+| `subgroups` | boolean | Whether shaders whose stages declare `@requires subgroups` draw, with the [subgroup functions](../graphics/shaders.md#requirements) of their fragment stages. Vulkan devices with them, Metal on Apple GPUs from the A14 and on the Macs of the family Mac 2 and WebGPU with the feature have them, while Direct3D, OpenGL, OpenGL ES and WebGL2 have none. |
+| `multiview` | boolean | Whether shaders whose vertex stages declare `@requires multiview` draw, in passes of two views at once. No device draws such passes yet, so it is `false` everywhere. |
 | `maxUniformBlockSize` | integer | The most bytes of one uniform block of a shader. |
 | `uniformBufferAlignment` | integer | The multiple of bytes, 256, at which the uniform blocks of shaders read a uniform buffer. |
 

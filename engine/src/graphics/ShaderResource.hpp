@@ -69,7 +69,7 @@ struct ShaderResource {
 
     struct Block {
         std::string_view name{};
-        gpu::Device::Stage stage = gpu::Device::Stage::Vertex;
+        gpu::Device::Stages stages{};
         int slot = 0;
         std::uint32_t size = 0;
     };
@@ -147,6 +147,7 @@ struct ShaderResource {
     struct ProgramInfo {
         std::string_view program{};
         std::uint64_t key = 0;
+        std::uint8_t requirements = 0;
         std::array<std::optional<Target>, 11> targets{};
     };
 
@@ -212,6 +213,9 @@ struct ShaderResource {
     // Returns the GPU program, creating it on first use from the code that its decode on the queue of preparations gave, which it waits for without decoding on the frame thread, except on a platform without threads besides the frame thread, where the wait runs the decode. Throws `std::invalid_argument` when the package has no such program or no code of it for the language of the device, and `std::runtime_error` when the device rejects it.
     [[nodiscard]] const Shader::Program& getProgram(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
     [[nodiscard]] const ProgramInfo& getInfo(std::string_view program) const;
+    // Throws `std::runtime_error` with a sentence for a program that requires what the device lacks, the subgroup functions or the view index of a pass of two views.
+    void checkRequirements(const ProgramInfo& program, const gpu::Device& device, std::string_view label) const;
+    [[nodiscard]] static bool hasRequirements(const ProgramInfo& program, const gpu::Device::Capabilities& capabilities) noexcept;
 
     // The reflection of a program on a device: the one of the code of its language, or for the device of the headless platform, which runs no language, the one of a code whose language reads storage buffers exactly when the device does. Throws `std::invalid_argument` when the package has no such code.
     [[nodiscard]] const LayoutInfo& getLayout(std::string_view program, const gpu::Device& device) const;
@@ -246,6 +250,7 @@ struct ShaderResource {
     // Whether the code of the language comes as bytes, such as a SPIR-V module, rather than as source text.
     [[nodiscard]] static bool isBinary(gpu::Device::Language language) noexcept;
     [[nodiscard]] static gpu::Device::Stage readStage(std::uint8_t value);
+    [[nodiscard]] static gpu::Device::Stages readStages(std::uint8_t bits);
     [[nodiscard]] static int readSlot(int value, std::size_t limit);
     [[nodiscard]] static std::uint32_t readBlockSize(std::uint32_t value);
     [[nodiscard]] static gpu::Device::TextureType readTextureType(std::uint8_t value);

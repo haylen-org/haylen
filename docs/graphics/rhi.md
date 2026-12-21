@@ -116,6 +116,8 @@ The renderer writes the vertices of its draws into stream buffers every frame an
 
 `copyBuffer(source, sourceOffset, destination, destinationOffset, size)` copies a range of a copy source into a copy destination between passes, at offsets and of a size that are multiples of four bytes. Each device records the writes into dynamic buffers and the copies at their place among the passes of the frame, so a write or a copy between two swapchain passes ends what the device keeps open of the first one, as an offscreen pass does.
 
+The `BlockBinding` of a uniform block names the stages that read it in its `stages`, a `Stages` with `vertex` and `fragment`, and a block that both stages read holds one slot and one binding of its language for both, so `applyUniforms` and the uniform buffers of the bindings feed both stages at once. No two blocks of a program share a slot.
+
 A uniform block of a program reads either the bytes that `applyUniforms` gives its slot or a range of a uniform buffer, which the field `uniformBuffers` of the `Bindings` names at that slot as a `BufferRange` of a buffer and an offset. The offset is a multiple of `kUniformBufferAlignment`, 256 bytes, the strictest alignment of the graphics APIs, and the buffer holds the whole block from there. So many draws share one buffer of their uniforms, each at its own offset, and data that stays the same across frames never travels again.
 
 ```cpp
@@ -401,6 +403,8 @@ The shader compiler compiles each stage that reads storage buffers twice: once w
 | `maxFragmentStorageBuffers` | The most storage buffers that a fragment stage reads, at most `kMaxStorageBuffers`. |
 | `maxStorageBufferSize` | The most bytes of one storage buffer. |
 | `indirectBuffers` | Whether buffers take the usage `indirect`, the arguments of indirect draws. |
+| `subgroups` | Whether fragment and compute stages call the subgroup functions of GLSL, the basic, vote, ballot, shuffle and arithmetic ones, which programs that `@requires subgroups` need. Metal has them from the Apple7 and Mac2 families, Vulkan where the GPU reports them for the fragment stage, WebGPU where the adapter has the feature `subgroups`, and Direct3D 11, Direct3D 12, OpenGL and OpenGL ES lack them. |
+| `multiview` | Whether a pass draws two views in one draw, whose vertex stage reads the view index, which programs that `@requires multiview` need. No device of the engine draws such passes yet, so every device reports `false`. |
 | `maxUniformBlockSize` | The most bytes of one uniform block of a program, whether a uniform buffer feeds it or `applyUniforms` takes it. |
 | `formats` | What the device does with each pixel format, a `FormatSupport` for each value of `PixelFormat`, which `getFormat(format)` returns. |
 

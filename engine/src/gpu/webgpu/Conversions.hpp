@@ -34,6 +34,7 @@ class Conversions final {
     [[nodiscard]] static WGPUMipmapFilterMode toMipmapFilter(Device::Filter filter) noexcept;
     [[nodiscard]] static WGPUAddressMode toAddressMode(Device::Wrap wrap) noexcept;
     [[nodiscard]] static WGPUShaderStage toStage(Device::Stage stage) noexcept;
+    [[nodiscard]] static WGPUShaderStage toStages(Device::Stages stages) noexcept;
     [[nodiscard]] static WGPUTextureDimension toDimension(Device::TextureType type) noexcept;
     [[nodiscard]] static WGPUTextureViewDimension toViewDimension(Device::TextureType type) noexcept;
     [[nodiscard]] static WGPUTextureSampleType toSampleType(Device::SampleType type) noexcept;

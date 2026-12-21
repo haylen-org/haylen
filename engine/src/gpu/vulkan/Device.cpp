@@ -160,6 +160,7 @@ void Device::fillCapabilities() {
     capabilities.maxStorageBufferSize = limits.maxStorageBufferRange;
     capabilities.indirectBuffers = true;
     capabilities.maxUniformBlockSize = limits.maxUniformBufferRange;
+    capabilities.subgroups = context->hasSubgroups();
     for (std::size_t index = 0; index < capabilities.formats.size(); ++index) {
         const auto format = static_cast<PixelFormat>(index);
         const VkFormat vulkanFormat = resolveFormat(format);
@@ -1253,7 +1254,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
     std::vector<LayoutCache::Binding> uniformBindings;
     for (const BlockBinding& block : desc.blocks) {
-        uniformBindings.push_back({.binding = static_cast<std::uint32_t>(block.binding), .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, .stages = Conversions::toStage(block.stage)});
+        uniformBindings.push_back({.binding = static_cast<std::uint32_t>(block.binding), .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, .stages = Conversions::toStages(block.stages)});
         record.uniformBlocks.push_back({.binding = static_cast<std::uint32_t>(block.binding), .size = block.size});
     }
 

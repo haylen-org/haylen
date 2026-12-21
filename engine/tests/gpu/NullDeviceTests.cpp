@@ -565,7 +565,7 @@ TEST_F(NullDeviceTest, WritesCopiesAndReadsDynamicBuffersInWholeWords) {
 // A uniform block reads a uniform buffer at an aligned offset with room for the block, or the bytes of its slot, never both since the pipeline was applied.
 TEST_F(NullDeviceTest, FeedsEachUniformBlockFromABufferOrFromItsUniforms) {
     NullDevice device;
-    const std::array<Device::BlockBinding, 1> blocks{{{.slot = 1, .stage = Device::Stage::Fragment, .size = 32}}};
+    const std::array<Device::BlockBinding, 1> blocks{{{.slot = 1, .stages = {.fragment = true}, .size = 32}}};
     const Device::Program program = device.makeProgram({.blocks = blocks, .label = "tinted"});
     const std::array<Device::ColorTarget, 1> targets{};
     const Device::Pipeline pipeline = device.makePipeline({.program = program, .colors = targets, .swapchain = true, .label = "tinted"});

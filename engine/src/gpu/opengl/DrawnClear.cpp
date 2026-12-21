@@ -3,7 +3,7 @@
 namespace haylen::gpu::opengl {
 
 const std::array<Device::BlockBinding, 1> DrawnClear::kBlocks{{
-    {.slot = 0, .stage = Device::Stage::Fragment, .size = 32, .glslName = "clear_values"},
+    {.slot = 0, .stages = {.vertex = true, .fragment = true}, .size = 32, .glslName = "clear_values"},
 }};
 
 // One triangle covers the viewport at the depth of the block, and its one output takes the color.

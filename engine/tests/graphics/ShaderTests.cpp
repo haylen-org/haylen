@@ -162,7 +162,9 @@ class ShaderTest : public ::testing::Test {
         std::array<std::size_t, 2> blocks{};
         std::array<std::size_t, 2> textures{};
         for (const graphics::ShaderPackage::Block& block : reflection.blocks) {
-            ++blocks.at(block.stage);
+            for (std::size_t stage = 0; stage < blocks.size(); ++stage) {
+                blocks.at(stage) += (block.stages >> stage) & 1U;
+            }
             if (block.size > kGuaranteedBlockSize) {
                 return std::format("its uniform block \"{}\" holds {} bytes, past {}", block.name, block.size, kGuaranteedBlockSize);
             }
@@ -374,7 +376,7 @@ TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
     EXPECT_FALSE(changeError([](Contents& contents) { layout(contents).outputs = 0; }).has_value());
 
     // Values outside the ones the shader compiler writes fail instead of taking a default.
-    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].stage = 2; }), Problem::Stage);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].stages = graphics::ShaderPackage::kComputeStageBit; }), Problem::Stage);
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).textures[0].type = 6; }), Problem::TextureType);
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).textures[0].sampleType = 5; }), Problem::SampleType);
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).samplers[0].type = 3; }), Problem::SamplerType);
@@ -695,6 +697,31 @@ TEST_F(ShaderTest, FindsProgramsOfLongNamesWithoutAllocating) {
     shader.request(graphics, kName);
     static_cast<void>(shader.getResource()->getProgram(metal, graphics.getPreparations(), kName));
     EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// A program that requires the subgroup functions draws only on a device with them, names the capability that a device without them lacks and starts compiling ahead only where it draws, while a requirement that the format does not know damages the package.
+TEST_F(ShaderTest, MakesAProgramThatRequiresSubgroupsOnlyOnADeviceWithThem) {
+    Contents contents = test::ShaderPackages::small();
+    sprite(contents).requirements = graphics::ShaderPackage::kSubgroupsRequirement;
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(contents));
+    test::EngineFixture fixture;
+    core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
+    gpu::NullDevice lacking(gpu::Device::Language::MetalMacos, gpu::NullDevice::getDefaultCapabilities(), gpu::Device::Api::Metal);
+    try {
+        (void)shader.getResource()->getProgram(lacking, preparations, "sprite");
+        ADD_FAILURE() << "A program that requires subgroups was made on a device without them.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_STREQ(error.what(), "The shader \"small\" calls the subgroup functions of the program \"sprite\", which the graphics API \"metal\" of this device lacks. Check \"subgroups\" of \"graphics.capabilities()\" before drawing with it.");
+    }
+
+    shader.getResource()->prepare(lacking, preparations, "sprite");
+    EXPECT_EQ(lacking.getPreparedPrograms(), 0);
+    gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+    capabilities.subgroups = true;
+    gpu::NullDevice having(gpu::Device::Language::MetalMacos, capabilities, gpu::Device::Api::Metal);
+    EXPECT_NO_THROW((void)shader.getResource()->getProgram(having, preparations, "sprite"));
+
+    EXPECT_EQ(changeError([](Contents& changed) { sprite(changed).requirements = 4; }), Problem::Structure);
 }
 
 // A package compiled without the language of the device names the program and the command that compiles it again, and only the programs with code in the language of the device start compiling ahead.

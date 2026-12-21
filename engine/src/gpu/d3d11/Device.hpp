@@ -164,10 +164,17 @@ class Device final : public gpu::Device {
         std::vector<std::uint64_t> views{};
     };
 
-    // Where a uniform block, a storage buffer, a texture or a sampler of a program binds: its stage, its register and, for a block, its bytes.
+    // Where a storage buffer, a texture or a sampler of a program binds: its stage and its register.
     struct Register {
         int slot = 0;
         std::size_t stage = 0;
+        UINT number = 0;
+    };
+
+    // Where a uniform block of a program binds: the stages that read it, its register, one number in both, and its bytes.
+    struct BlockRegister {
+        int slot = 0;
+        Stages stages{};
         UINT number = 0;
         UINT size = 0;
     };
@@ -181,7 +188,7 @@ class Device final : public gpu::Device {
         Microsoft::WRL::ComPtr<ID3D11VertexShader> vertex{};
         Microsoft::WRL::ComPtr<ID3D11PixelShader> fragment{};
         Microsoft::WRL::ComPtr<ID3DBlob> vertexCode{};
-        std::array<std::optional<Register>, kMaxBlocks> blocks{};
+        std::array<std::optional<BlockRegister>, kMaxBlocks> blocks{};
         std::vector<Register> storageBuffers{};
         std::vector<Register> textures{};
         std::vector<Register> samplers{};
@@ -199,7 +206,7 @@ class Device final : public gpu::Device {
         D3D11_PRIMITIVE_TOPOLOGY topology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
         std::array<UINT, kMaxVertexBuffers> strides{};
         DXGI_FORMAT indexFormat = DXGI_FORMAT_UNKNOWN;
-        std::array<std::optional<Register>, kMaxBlocks> blocks{};
+        std::array<std::optional<BlockRegister>, kMaxBlocks> blocks{};
         std::vector<Register> storageBuffers{};
         std::vector<Register> textures{};
         std::vector<Register> samplers{};
@@ -293,7 +300,7 @@ class Device final : public gpu::Device {
     void writeMapped(BufferRecord& record, std::size_t offset, std::span<const std::byte> data);
     void writeCopied(const BufferRecord& record, std::size_t offset, std::span<const std::byte> data);
     void bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
-    void bindBlock(const Register& block, ID3D11Buffer* buffer, UINT offset);
+    void bindBlock(const BlockRegister& block, ID3D11Buffer* buffer, UINT offset);
     void rewriteBlocks(const PipelineRecord& pipeline, std::size_t written);
     void applyTextures(const PipelineRecord& pipeline, const Bindings& bindings);
     void applyStorageBuffers(const PipelineRecord& pipeline, const Bindings& bindings);

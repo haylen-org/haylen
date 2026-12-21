@@ -21,12 +21,13 @@ RootSignatures::Layout RootSignatures::make(const Device::ProgramDesc& desc) {
     layout.storageParameters.fill(-1);
     std::vector<D3D12_ROOT_PARAMETER1> parameters;
 
-    // A uniform buffer that a view points at takes new bytes between passes while the view stays set, so the data of the views is volatile.
+    // A uniform buffer that a view points at takes new bytes between passes while the view stays set, so the data of the views is volatile. A block that both stages read takes one register in both, which the parameter shows every stage.
     for (const Device::BlockBinding& block : desc.blocks) {
         D3D12_ROOT_PARAMETER1 parameter{};
         parameter.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
         parameter.Descriptor = {.ShaderRegister = static_cast<UINT>(block.binding), .RegisterSpace = 0, .Flags = D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE};
-        parameter.ShaderVisibility = toVisibility(block.stage == Device::Stage::Vertex ? 0 : 1);
+        const bool both = block.stages.vertex && block.stages.fragment;
+        parameter.ShaderVisibility = both ? D3D12_SHADER_VISIBILITY_ALL : toVisibility(block.stages.vertex ? 0 : 1);
         layout.blockParameters[static_cast<std::size_t>(block.slot)] = static_cast<int>(parameters.size());
         parameters.push_back(parameter);
     }

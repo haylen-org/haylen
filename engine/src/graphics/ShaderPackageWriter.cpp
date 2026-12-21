@@ -162,10 +162,10 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
     return std::move(file.get());
 }
 
-// A render program holds the code of every target of the package and a compute program the code of some of them, each in the order of the targets.
+// A program holds the code of some of the targets of the package, each in the order of the targets.
 void ShaderPackageWriter::writeProgram(Bytes& index, const ShaderPackage::Program& program, const Contents& contents) {
     const bool render = program.kind == ShaderPackage::kRenderKind;
-    if (program.kind > ShaderPackage::kComputeKind || program.codes.empty() || (render && program.codes.size() != contents.targets.size())) {
+    if (program.kind > ShaderPackage::kComputeKind || program.codes.empty() || program.codes.size() > contents.targets.size()) {
         throw std::invalid_argument(std::format("The program \"{}\" holds the code of a number of targets that the package does not hold.", program.name));
     }
 
@@ -173,6 +173,7 @@ void ShaderPackageWriter::writeProgram(Bytes& index, const ShaderPackage::Progra
     index.writeString(program.program);
     index.writeLong(program.key);
     index.writeByte(program.kind);
+    index.writeByte(program.requirements);
     index.writeCount(program.codes.size(), 1);
     auto next = contents.targets.begin();
     for (const ShaderPackage::Code& code : program.codes) {
@@ -209,7 +210,7 @@ void ShaderPackageWriter::writeLayout(Bytes& index, const ShaderPackage::Layout&
     index.writeCount(layout.blocks.size(), 1);
     for (const ShaderPackage::Block& block : layout.blocks) {
         index.writeString(block.name);
-        index.writeByte(block.stage);
+        index.writeByte(block.stages);
         index.writeCount(static_cast<std::size_t>(block.slot), 1);
         index.writeCount(block.size, 4);
         writeMembers(index, block.members);

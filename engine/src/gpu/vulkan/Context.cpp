@@ -133,6 +133,14 @@ void Context::createDevice() {
         extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
     }
 
+    // The subgroups of Vulkan 1.1 serve the programs that require them where the fragment stage runs every kind of function that the shader language offers.
+    VkPhysicalDeviceSubgroupProperties subgroupProperties{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES, .pNext = nullptr, .subgroupSize = 0, .supportedStages = 0, .supportedOperations = 0, .quadOperationsInAllStages = VK_FALSE};
+    VkPhysicalDeviceProperties2 subgroupDescription{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &subgroupProperties, .properties = {}};
+    vkGetPhysicalDeviceProperties2(physicalDevice, &subgroupDescription);
+    const VkSubgroupFeatureFlags operations = VK_SUBGROUP_FEATURE_BASIC_BIT | VK_SUBGROUP_FEATURE_VOTE_BIT | VK_SUBGROUP_FEATURE_ARITHMETIC_BIT | VK_SUBGROUP_FEATURE_BALLOT_BIT | VK_SUBGROUP_FEATURE_SHUFFLE_BIT;
+    const bool fragment = (subgroupProperties.supportedStages & VK_SHADER_STAGE_FRAGMENT_BIT) != 0;
+    subgroups = fragment && (subgroupProperties.supportedOperations & operations) == operations;
+
     // The resolves of depth and the second version of render passes that they need are part of Vulkan 1.2, and extensions before it.
     const bool before12 = apiVersion < VK_API_VERSION_1_2;
     const bool resolveExtensions = before12 && has(VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME) && has(VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME);

@@ -14,7 +14,7 @@ namespace haylen::test {
 graphics::ShaderPackageWriter::Contents ShaderPackages::small() {
     graphics::ShaderPackage::Layout layout{
         .attributes = {{.location = 0, .name = "corner", .type = "vec2"}},
-        .blocks = {{.name = "params", .stage = 1, .slot = 1, .size = 16, .members = {{.name = "tint", .type = "vec4", .count = 1, .offset = 0}}}},
+        .blocks = {{.name = "params", .stages = graphics::ShaderPackage::kFragmentStageBit, .slot = 1, .size = 16, .members = {{.name = "tint", .type = "vec4", .count = 1, .offset = 0}}}},
         .textures = {{.name = "mask", .stage = 1, .slot = 1, .type = 0, .sampleType = 0}},
         .samplers = {{.name = "mask_sampler", .stage = 1, .slot = 1, .type = 0}},
         .pairs = {{.stage = 1, .texture = 1, .sampler = 1, .name = "mask_mask_sampler"}},

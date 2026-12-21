@@ -51,7 +51,7 @@ class ShaderProgramTest : public OpenGlTest {
     std::string vertex;
     std::string fragment;
     std::array<Device::Attribute, 1> attributes{{{.location = 0, .name = "position"}}};
-    std::array<Device::BlockBinding, 1> blocks{{{.slot = 2, .stage = Device::Stage::Vertex, .size = 32, .glslName = "tint"}}};
+    std::array<Device::BlockBinding, 1> blocks{{{.slot = 2, .stages = {.vertex = true}, .size = 32, .glslName = "tint"}}};
     std::array<Device::TextureBinding, 1> textures{{{.slot = 0}}};
     std::array<Device::SamplerBinding, 1> samplers{{{.slot = 0}}};
     std::array<Device::TexturePair, 1> pairs{{{.texture = 0, .sampler = 0, .glslName = "picture"}}};
@@ -73,7 +73,7 @@ TEST_P(ShaderProgramTest, LeavesNoProgramInUseForAClear) {
 
 // A block that the program lacks, as a block that the linker removed, takes no binding point and reads nothing, while the others take the binding points of their slots.
 TEST_P(ShaderProgramTest, BindsOnlyTheUniformBlocksThatTheProgramHas) {
-    const std::array<Device::BlockBinding, 2> named{{blocks[0], {.slot = 5, .stage = Device::Stage::Fragment, .size = 16, .glslName = "removed"}}};
+    const std::array<Device::BlockBinding, 2> named{{blocks[0], {.slot = 5, .stages = {.fragment = true}, .size = 16, .glslName = "removed"}}};
     Device::ProgramDesc desc = describe();
     desc.blocks = named;
     GlCallCounter counter(opened.gl);

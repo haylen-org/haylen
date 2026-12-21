@@ -31,6 +31,7 @@ class Conversions final {
     [[nodiscard]] static VkSamplerAddressMode toAddressMode(Device::Wrap wrap) noexcept;
     [[nodiscard]] static VkBorderColor toBorderColor(Device::BorderColor color) noexcept;
     [[nodiscard]] static VkShaderStageFlags toStage(Device::Stage stage) noexcept;
+    [[nodiscard]] static VkShaderStageFlags toStages(Device::Stages stages) noexcept;
     [[nodiscard]] static VkImageViewType toViewType(Device::TextureType type) noexcept;
     [[nodiscard]] static VkAttachmentLoadOp toLoad(Device::Load load) noexcept;
     [[nodiscard]] static VkAttachmentStoreOp toStore(Device::Store store) noexcept;

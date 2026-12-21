@@ -19,7 +19,7 @@ namespace haylen::graphics {
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
-    static constexpr std::uint32_t kVersion = 11;
+    static constexpr std::uint32_t kVersion = 12;
     static constexpr std::size_t kHeaderSize = 20;
 
     // The count of the targets that the format numbers, `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `glsl430`, `glsl300es`, `glsl310es`, `wgsl`, `spirv` and `port`, the last one written by the shader tool of a port.
@@ -32,6 +32,13 @@ class ShaderPackage final {
     static constexpr std::uint8_t kComputeStage = 2;
     static constexpr std::uint8_t kRenderKind = 0;
     static constexpr std::uint8_t kComputeKind = 1;
+
+    // The bits of the stages that read a uniform block, and of the requirements of a program, the subgroup functions and the view index of a pass of two views.
+    static constexpr std::uint8_t kVertexStageBit = 1;
+    static constexpr std::uint8_t kFragmentStageBit = 2;
+    static constexpr std::uint8_t kComputeStageBit = 4;
+    static constexpr std::uint8_t kSubgroupsRequirement = 1;
+    static constexpr std::uint8_t kMultiviewRequirement = 2;
 
     // The highest numbers of how a stage uses a storage buffer or a storage image, read, write and read and write, and of the formats of storage images.
     static constexpr std::uint8_t kMaxAccess = 2;
@@ -77,9 +84,10 @@ class ShaderPackage final {
         bool read = false;
     };
 
+    // A uniform block with the bits of the stages that read it, both stages of a render program where both declare it the same way.
     struct Block {
         std::string_view name{};
-        std::uint8_t stage = 0;
+        std::uint8_t stages = 0;
         int slot = 0;
         std::uint32_t size = 0;
         std::vector<Member> members{};
@@ -174,12 +182,13 @@ class ShaderPackage final {
         std::size_t interface = 0;
     };
 
-    // A program holds the code of the targets that run it in the order of the targets of the package, every target for a render program.
+    // A program holds the code of the targets that run its kind and have its requirements, in the order of the targets of the package.
     struct Program {
         std::string_view name{};
         std::string_view program{};
         std::uint64_t key = 0;
         std::uint8_t kind = kRenderKind;
+        std::uint8_t requirements = 0;
         std::vector<Code> codes{};
     };
 
@@ -275,10 +284,10 @@ class ShaderPackage final {
 
     // The fewest bytes that a member of a block takes in the index: its name and type as empty strings, its count, offset and stride and whether its stage reads it.
     static constexpr std::size_t kMemberSize = 17;
-    // The fewest bytes of a reflection, its counts, its outputs and the size of its workgroups, of an interface, its counts, and of a program, its names as empty strings, its key, its kind and the count of its codes.
+    // The fewest bytes of a reflection, its counts, its outputs and the size of its workgroups, of an interface, its counts, and of a program, its names as empty strings, its key, its kind, its requirements and the count of its codes.
     static constexpr std::size_t kLayoutSize = 14;
     static constexpr std::size_t kInterfaceSize = 7;
-    static constexpr std::size_t kProgramSize = 14;
+    static constexpr std::size_t kProgramSize = 15;
 
     ShaderPackage() = default;
 

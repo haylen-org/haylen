@@ -81,6 +81,11 @@ class Context final {
         return depthResolveModes;
     }
 
+    // Whether the fragment stages of the GPU run the basic, vote, arithmetic, ballot and shuffle functions of subgroups, which Vulkan 1.1 reports.
+    [[nodiscard]] bool hasSubgroups() const noexcept {
+        return subgroups;
+    }
+
     [[nodiscard]] bool hasSwapchain() const noexcept {
         return swapchain;
     }
@@ -160,6 +165,7 @@ class Context final {
     VkResolveModeFlags depthResolveModes = 0;
     bool dynamicRendering = false;
     bool astcHdr = false;
+    bool subgroups = false;
     bool swapchain = false;
     bool presentWait = false;
     bool displayTiming = false;

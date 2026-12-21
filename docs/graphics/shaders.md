@@ -71,10 +71,11 @@ A source is GLSL 4.50 in the dialect that SPIR-V compilers read. It uses separat
 | `@block <name>` | Starts a block of code, closed by `@end`, which stages and other blocks paste in with `@include_block <name>`. |
 | `@include <path>` | Reads the stages, blocks and programs of another file, once however many files include it. |
 | `@program <name> <vertex stage> <fragment stage>` | Pairs a vertex stage and a fragment stage into a program. |
+| `@requires <capability>` | Marks the stage or the block it follows with a capability that only some devices have, `subgroups` or `multiview`, as [requirements](#requirements) explain. |
 | `@sample_type <texture> <type>` | Gives a texture that holds floats the sample type `unfilterable_float` or `depth`. |
 | `@sampler_type <sampler> <type>` | Gives a sampler the type `nonfiltering`. |
 
-The compiler gives inputs and outputs their locations, so a stage declares them without `layout(location=N)`. Every input of the fragment stage reads the output of the vertex stage with the same name. A texture and a sampler combine where the stage samples, such as `texture(sampler2D(sprite_texture, sprite_sampler), uv)`. The repository of the compiler, [haylen-shader-compiler](https://github.com/haylen-org/haylen-shader-compiler), holds the complete reference of the [language](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/language.md), its errors and its command line, and of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md).
+A uniform block that the vertex stage and the fragment stage both declare, with the same binding and the same members, is one block of the program that both stages read, so one value of its uniforms reaches both. The compiler gives inputs and outputs their locations, so a stage declares them without `layout(location=N)`. Every input of the fragment stage reads the output of the vertex stage with the same name. A texture and a sampler combine where the stage samples, such as `texture(sampler2D(sprite_texture, sprite_sampler), uv)`. The repository of the compiler, [haylen-shader-compiler](https://github.com/haylen-org/haylen-shader-compiler), holds the complete reference of the [language](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/language.md), its errors and its command line, and of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md).
 
 Some compilers of OpenGL ES compile a `continue` or a `return` inside a loop wrong, as the [driver issues](rhi.md#driver-issues) describe. So for `glsl300es` and `glsl310es` the compiler rewrites each one into a flag and a `break` with the same meaning, and a shader keeps every form of loop that GLSL has.
 
@@ -100,6 +101,29 @@ vec4 light_record(int index) {
 ```
 
 A stage never asks for the length of a storage buffer, since Metal hands a stage no length, so the count of the records travels in a uniform block. The shader library of the engine and the renderers of plugins bind storage buffers, as the [render hardware interface](rhi.md#storage-buffers) describes, and a material reads only those of the shader library, whose names start with `haylen_`. A shader whose programs read a storage buffer of their own loads and names it in `Shader::getStorageBuffers`, the property `storageBuffers` in Lua, for the renderer that draws it, while a material of it fails with a sentence that names the buffer. The uniforms that a program reads, of its own blocks and of the shader library, are in `Shader::getReadUniforms` and `Shader::readsUniform`, the property `readUniforms` in Lua, so a renderer knows which values a shader depends on, as the 3D renderer holds a view still while the time goes on when no shader of it reads the time.
+
+### Requirements
+
+A stage may call functions that only some GPUs have. The line `@requires subgroups` inside a fragment stage lets it call the subgroup functions of GLSL, such as `subgroupAdd` and `subgroupBallot`, which share values between the invocations that the GPU runs together, and the compiler enables their extensions itself. The line `@requires multiview` inside a vertex stage lets it read `gl_ViewIndex`, the view that a pass of two views draws, such as the two eyes of a headset. A block that holds `@requires` hands the requirement to every stage that pastes it in.
+
+```glsl
+@fs heat_fs
+@requires subgroups
+layout(location=0) out vec4 frag_color;
+void main() {
+    float total = subgroupAdd(1.0);
+    frag_color = vec4(total / 64.0, 0.0, 0.0, 1.0);
+}
+@end
+```
+
+A program with a requirement compiles only for the languages that have it: subgroups for Metal, WGSL and SPIR-V, and multiview for Metal, GLSL and SPIR-V. A device runs such a program only when `getCapabilities()` of its `gpu::Device` reports the capability, the fields `subgroups` and `multiview` of `graphics.capabilities()` in Lua, so an app checks them and draws another shader where they are false. A draw with such a program on a device that lacks the capability fails with a sentence that names the shader, the program and the field to check, and the device never compiles it ahead.
+
+```lua
+local graphics = require("haylen.graphics")
+
+local heat = graphics.capabilities().subgroups and "shaders/heat-subgroups.shader" or "shaders/heat.shader"
+```
 
 ## Compiling
 
@@ -501,17 +525,19 @@ local glow = graphics2d.newMaterial(assets.shader('shaders/inner-glow.shader'), 
 
 ## The .shader file
 
-A `.shader` file is a Haylen shader package: a binary file that `haylen-shaderc` writes and nothing else edits, in version 11 of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md). A header comes first, then an index compressed with zstd that holds the features of the variants, the [properties](#properties-for-inspectors) of its uniforms and textures, each reflection and each interface of a target once, with the members of each uniform block that a stage reads once the compiler left out the code that changes no output, and every program with its key, its reflection, its interfaces and where its code lies, and then the code of every stage for every target, each once, in chunks of at most 16 stages of one target ordered by the features of the variants that use them, each compressed with zstd on its own.
+A `.shader` file is a Haylen shader package: a binary file that `haylen-shaderc` writes and nothing else edits, in version 12 of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md). A header comes first, then an index compressed with zstd that holds the features of the variants, the [properties](#properties-for-inspectors) of its uniforms and textures, each reflection and each interface of a target once, with the members of each uniform block that a stage reads once the compiler left out the code that changes no output, and every program with its key, its reflection, its interfaces and where its code lies, and then the code of every stage for every target, each once, in chunks of at most 16 stages of one target ordered by the features of the variants that use them, each compressed with zstd on its own.
 
 
 The engine reads the header and the index of the file by range on a worker thread and leaves the chunks of code in the file. It keeps the index as it decompressed it and reads every name in place, so opening a package copies no name and allocates a few blocks for each reflection, interface and program, which `ShaderTest.OpensTheLargestPackageOfTheEngineWithAFewAllocationsForEachItem` checks on the largest package of 3D. The first time a draw uses a program, the queue of preparations reads the chunks of its stages for the shader language of the GPU device by range and decodes them, and the engine creates the program on the frame thread from them. It creates the pipelines for each blend mode and kind of target the same way. Once the file is read, the frame thread hands the sources of that language of every program to the GPU device. On Metal the device starts compiling them on its queue of preparations, as [load time](#load-time) explains.
 
-The shaders of the engine are packages of the same format. The engine compiles them when it builds with the shader languages of the graphics APIs of the build, embeds the packages of 2D and installs the packages of 3D with its SDK, of which every app carries the variants that its [features of 3D](../3d/rendering.md#features-of-3d) keep. The shaders of apps carry all nine targets, so one package runs on every platform. Every program of the engine fits what OpenGL ES 3.0 and WebGL2 guarantee every device, so it links on the smallest of them: at most 12 uniform blocks of at most 16,384 bytes in each stage, 16 textures in each stage and 32 in all, and 16 vertex attributes. The language keeps every uniform in a block, so no stage holds loose uniforms, and the test `ShaderTest.EveryProgramOfTheEngineFitsWhatOpenGlEsAndWebGl2Guarantee` checks the reflection of every program against those limits.
+The shaders of the engine are packages of the same format. The engine compiles them when it builds with the shader languages of the graphics APIs of the build, embeds the packages of 2D and installs the packages of 3D with its SDK, of which every app carries the variants that its [features of 3D](../3d/rendering.md#features-of-3d) keep. The shaders of apps carry all nine targets, so one package runs on every platform, except a program with a [requirement](#requirements), which carries the targets that have it. Every program of the engine fits what OpenGL ES 3.0 and WebGL2 guarantee every device, so it links on the smallest of them: at most 12 uniform blocks of at most 16,384 bytes in each stage, 16 textures in each stage and 32 in all, and 16 vertex attributes. The language keeps every uniform in a block, so no stage holds loose uniforms, and the test `ShaderTest.EveryProgramOfTheEngineFitsWhatOpenGlEsAndWebGl2Guarantee` checks the reflection of every program against those limits.
 
 Reading the file also checks it, so a damaged or hand-edited file fails at once instead of when a draw uses it. The file must follow these rules:
 
-- It is a version 11 package, whose index and chunks lie inside the file and decompress to the sizes they declare, and whose every program names a reflection and interfaces that the file holds.
+- It is a version 12 package, whose index and chunks lie inside the file and decompress to the sizes they declare, and whose every program names a reflection and interfaces that the file holds.
 - Every program is a render program of a vertex and a fragment stage, which the engine draws with.
+- Every program names only the requirements `subgroups` and `multiview`, and holds the code of the targets that have its requirements, as [requirements](#requirements) explain.
+- Every uniform block is read by the vertex stage, the fragment stage or both.
 - Every attribute, uniform block, texture and sampler fits the binding slots of every GPU device, and no two uniform blocks, textures or samplers of a program share a slot. Every binding number is in range.
 - Every uniform block takes a multiple of 16 bytes, and every uniform of a block fits inside it.
 - Every storage buffer holds whole words before its array and in each record of its array, takes a slot from 0 to 7 that no other storage buffer of its program takes, and appears only in the code of the languages that read storage buffers, each of which binds it.

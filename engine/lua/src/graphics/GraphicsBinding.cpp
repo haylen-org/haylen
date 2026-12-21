@@ -429,7 +429,7 @@ void GraphicsBinding::setField(lua_State* L, const char* name, bool value) {
 
 int GraphicsBinding::capabilities(lua_State* L) {
     const haylen::gpu::Device::Capabilities& device = lua::Runtime::getEngine(L).getGraphics().getGpu().getCapabilities();
-    lua_createtable(L, 0, 21);
+    lua_createtable(L, 0, 26);
     setField(L, "maxTextureSize", device.maxImageSize);
     setField(L, "maxArrayLayers", device.maxArrayLayers);
     setField(L, "maxVolumeSize", device.maxVolumeSize);
@@ -464,6 +464,8 @@ int GraphicsBinding::capabilities(lua_State* L) {
     lua::Stack::push(L, static_cast<lua_Integer>(device.maxStorageBufferSize));
     lua_setfield(L, -2, "maxStorageBufferSize");
     setField(L, "indirectBuffers", device.indirectBuffers);
+    setField(L, "subgroups", device.subgroups);
+    setField(L, "multiview", device.multiview);
     lua::Stack::push(L, static_cast<lua_Integer>(device.maxUniformBlockSize));
     lua_setfield(L, -2, "maxUniformBlockSize");
     lua::Stack::push(L, static_cast<lua_Integer>(haylen::gpu::Device::kUniformBufferAlignment));

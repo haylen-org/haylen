@@ -295,7 +295,7 @@ class OpenGlDeviceTest : public OpenGlTest {
     // Makes what a frame of sprites needs: a program with a block and a texture, a pipeline with an instanced buffer, a dynamic buffer and image, and a render target.
     void makeScene() {
         const std::array<Device::Attribute, 2> attributes{{{.location = 0, .name = "position"}, {.location = 1, .name = "offset"}}};
-        const std::array<Device::BlockBinding, 1> blocks{{{.slot = 0, .stage = Device::Stage::Vertex, .size = 16, .glslName = "shift"}}};
+        const std::array<Device::BlockBinding, 1> blocks{{{.slot = 0, .stages = {.vertex = true}, .size = 16, .glslName = "shift"}}};
         const std::array<Device::TextureBinding, 1> textures{{{.slot = 0}}};
         const std::array<Device::SamplerBinding, 1> samplers{{{.slot = 0}}};
         const std::array<Device::TexturePair, 1> pairs{{{.texture = 0, .sampler = 0, .glslName = "picture"}}};
@@ -473,7 +473,7 @@ TEST_P(OpenGlDeviceTest, RefusesAUniformBlockLargerThanTheContextReads) {
     opened.gl.getIntegerv(Gl::kMaxUniformBlockSize, &largest);
     EXPECT_EQ(device->getCapabilities().maxUniformBlockSize, static_cast<std::size_t>(largest));
 
-    const std::array<Device::BlockBinding, 1> blocks{{{.slot = 0, .stage = Device::Stage::Vertex, .size = static_cast<std::uint32_t>(largest) + 16, .glslName = "shift"}}};
+    const std::array<Device::BlockBinding, 1> blocks{{{.slot = 0, .stages = {.vertex = true}, .size = static_cast<std::uint32_t>(largest) + 16, .glslName = "shift"}}};
     EXPECT_EQ(test::ContractRule::of([&] { (void)device->makeProgram({.vertex = {.source = vertex}, .fragment = {.source = fragment}, .blocks = blocks, .label = "too-large"}); }), gpu::ContractError::Rule::Program);
 }
 

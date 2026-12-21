@@ -424,6 +424,12 @@ WGPUShaderStage Conversions::toStage(Device::Stage stage) noexcept {
     return stage == Device::Stage::Vertex ? WGPUShaderStage_Vertex : WGPUShaderStage_Fragment;
 }
 
+WGPUShaderStage Conversions::toStages(Device::Stages stages) noexcept {
+    const WGPUShaderStage vertex = stages.vertex ? WGPUShaderStage_Vertex : WGPUShaderStage_None;
+    const WGPUShaderStage fragment = stages.fragment ? WGPUShaderStage_Fragment : WGPUShaderStage_None;
+    return vertex | fragment;
+}
+
 WGPUTextureDimension Conversions::toDimension(Device::TextureType type) noexcept {
     return type == Device::TextureType::Volume ? WGPUTextureDimension_3D : WGPUTextureDimension_2D;
 }
