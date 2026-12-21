@@ -6,7 +6,6 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
-#include "toolkit/StackScope.hpp"
 
 namespace haylen::lua {
 
@@ -16,7 +15,16 @@ void Cancellation::Call::setGiveUp(std::function<void()> value) {
     giveUp = std::move(value);
 }
 
+void Cancellation::Call::setOwner(haylen::core::Lifetime value) {
+    owner = std::move(value);
+}
+
+// A call whose owner ended stays pending, so the end of the frame gives it up and it rejects as cancelled.
 bool Cancellation::Call::finish() noexcept {
+    if (owner.isEnded()) {
+        return false;
+    }
+
     return pending.exchange(false);
 }
 
@@ -48,12 +56,35 @@ void Cancellation::cancel() {
     }
 }
 
-void Cancellation::tie(lua_State* L, int options, const std::shared_ptr<Call>& call) {
+void Cancellation::check(lua_State* L, int options) {
+    if (!lua_istable(L, options)) {
+        return;
+    }
+
     const int table = lua_absindex(L, options);
-    const StackScope scope(L);
+    if (lua_getfield(L, table, "owner") != LUA_TNIL) {
+        Owners::checkOwner(L, -1);
+    }
+
+    lua_pop(L, 1);
+    if (lua_getfield(L, table, "cancel") != LUA_TNIL) {
+        if (luaL_testudata(L, -1, Type<Cancellation>::kName) == nullptr) {
+            luaL_error(L, "The option \"cancel\" takes a \"%s\", which \"haylen.newCancellation\" makes, not a %s.", Type<Cancellation>::kName, luaL_typename(L, -1));
+        }
+
+        static_cast<void>(Userdata::checkShared<Cancellation>(L, -1));
+    }
+
+    lua_pop(L, 1);
+}
+
+// The stack goes back to its top by hand, since a scope that restores it while a Lua error unwinds would drop the error.
+void Cancellation::tie(lua_State* L, int options, const std::shared_ptr<Call>& call) {
+    check(L, options);
+    const int table = lua_absindex(L, options);
+    const int top = lua_gettop(L);
     int owner = 0;
     if (lua_istable(L, table) && lua_getfield(L, table, "owner") != LUA_TNIL) {
-        Owners::checkOwner(L, -1);
         owner = lua_gettop(L);
     }
 
@@ -62,12 +93,15 @@ void Cancellation::tie(lua_State* L, int options, const std::shared_ptr<Call>& c
     }
 
     if (owner != 0) {
+        call->setOwner(Owners::getLifetime(L, owner));
         Owners::add(L, owner, call);
     }
 
     if (lua_istable(L, table) && lua_getfield(L, table, "cancel") != LUA_TNIL) {
         Userdata::checkShared<Cancellation>(L, -1)->add(call);
     }
+
+    lua_settop(L, top);
 }
 
 bool Cancellation::isFailure(lua_State* L, int index) {

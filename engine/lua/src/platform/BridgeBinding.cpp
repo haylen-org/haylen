@@ -52,8 +52,9 @@ std::optional<std::chrono::steady_clock::duration> BridgeBinding::readTimeout(lu
     return std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(*seconds));
 }
 
-// The call settles on the frame thread, and once it settled the end of its owner or its cancellation gives up nothing.
+// The call settles on the frame thread, and once it settled the end of its owner or its cancellation gives up nothing. Its owner and its cancellation are checked before it starts, so a wrong option never leaves a call of the platform running.
 void BridgeBinding::pushCall(lua_State* L, int optionsIndex, const std::function<std::uint64_t(haylen::platform::Bridge::Callback)>& start, std::function<void(std::uint64_t)> giveUp) {
+    lua::Cancellation::check(L, optionsIndex);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     auto id = std::make_shared<std::uint64_t>(0);

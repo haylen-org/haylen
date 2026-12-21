@@ -23,6 +23,7 @@ void Promise::checkOptions(lua_State* L, int index) {
 
     luaL_checktype(L, index, LUA_TTABLE);
     Table::checkFields(L, index, {kTieOptions});
+    Cancellation::check(L, index);
 }
 
 bool Promise::isPromise(lua_State* L, int index) {

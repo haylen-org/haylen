@@ -38,7 +38,7 @@ class Promise final {
 
     explicit Promise(haylen::core::Engine& engine);
 
-    // Checks the options table at index of a function whose options are only the keys of `tie`, which may be left out, and raises `Unknown option "<key>".` for any other key.
+    // Checks the options table at index of a function whose options are only the keys of `tie`, which may be left out: it raises `Unknown option "<key>".` for any other key, and an error for an `owner` that cannot own things or a `cancel` that is no cancellation.
     static void checkOptions(lua_State* L, int index);
 
     // Returns whether the value at index is a promise of Varn, whoever created it.

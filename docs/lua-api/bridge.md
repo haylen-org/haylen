@@ -40,7 +40,7 @@ The table `options` is optional:
 
 A call that gives up fails with the code `cancelled` at the start of the next frame, and the native handler hears that the app gave the call up, so it may stop its work. A call that fails with `cancelled` never stops the app, while a call that fails any other way while nothing awaits its promise stops the app, as an [unobserved rejection](../core/lua.md#asynchronous-code) does.
 
-An empty method name raises `A platform call needs a method name.`. A timeout that is not a positive number raises `The timeout of a bridge call is a positive number of seconds.`, a `cancel` that is no cancellation raises a bad argument error, and an unknown option raises `Unknown option "<key>".`.
+An empty method name raises `A platform call needs a method name.`. A timeout that is not a positive number raises `The timeout of a bridge call is a positive number of seconds.`, a `cancel` that is no cancellation raises `The option "cancel" takes a "haylen.Cancellation", which "haylen.newCancellation" makes, not a <type>.` before the call starts, and an unknown option raises `Unknown option "<key>".`.
 
 ```lua
 local async = require('async')

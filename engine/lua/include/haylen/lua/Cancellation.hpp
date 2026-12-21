@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/lua/Type.hpp"
 
 namespace haylen::lua {
@@ -25,7 +26,10 @@ class Cancellation final {
         // Sets what giving the call up does, on the frame thread before anything can give it up.
         void setGiveUp(std::function<void()> value);
 
-        // Marks the call as settled from any thread, so a later end of its owner or its cancellation gives up nothing, and returns whether the call was still pending, which is false once it was given up or settled before.
+        // Sets the lifetime of the owner that the call belongs to, on the frame thread before the call starts. A collected owner hands its links back only at the end of the frame, so its lifetime, which ends at once, keeps a result that arrives in between from settling the call.
+        void setOwner(haylen::core::Lifetime value);
+
+        // Marks the call as settled from any thread, so a later end of its owner or its cancellation gives up nothing, and returns whether the call was still pending, which is false once it was given up, settled before or its owner ended.
         bool finish() noexcept;
 
         void disconnect() override;
@@ -39,6 +43,7 @@ class Cancellation final {
 
       private:
         std::function<void()> giveUp;
+        haylen::core::Lifetime owner;
         std::atomic<bool> pending = true;
     };
 
@@ -48,6 +53,9 @@ class Cancellation final {
     [[nodiscard]] bool isCancelled() const noexcept {
         return cancelled;
     }
+
+    // Raises a Lua error unless the `owner` of the options table at index can own things and its `cancel` is a cancellation, so a call checks both before its work starts. The index may hold `nil`.
+    static void check(lua_State* L, int options);
 
     // Ties the call to the `owner` and the `cancel` of the options table at index, or to the default owner when the table names no owner, so the end of the owner or the cancellation gives the call up. The index may hold `nil` for a call without options, and the binding checks the other keys of the table.
     static void tie(lua_State* L, int options, const std::shared_ptr<Call>& call);
