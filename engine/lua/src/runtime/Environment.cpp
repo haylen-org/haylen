@@ -132,8 +132,7 @@ int Environment::reportFailure(lua_State* L) {
         frames = readFrames(L, 3);
     }
 
-    // A raised table describes its failure with its message, while any other value describes itself.
-    const std::string message = lua_istable(L, 1) ? readText(L, 5, "message") : Runtime::describeValue(L, 1);
+    const std::string message = describeRaised(L);
     haylen::core::AppError error = ErrorReader::read(message, std::move(frames));
     if (lua_type(L, 4) == LUA_TSTRING && std::string_view(lua_tostring(L, 4)) == "rejection") {
         error = describeRejection(error);
@@ -142,6 +141,22 @@ int Environment::reportFailure(lua_State* L) {
     const haylen::core::Engine::PhaseScope scope(Runtime::getEngine(L), haylen::core::Engine::Phase::Lifecycle);
     Runtime::reportError(L, error);
     return 0;
+}
+
+// A raised table describes its failure with its `message`, or with its `__tostring` when it holds no message, while any other value describes itself.
+std::string Environment::describeRaised(lua_State* L) {
+    if (!lua_istable(L, 1)) {
+        return Runtime::describeValue(L, 1);
+    }
+
+    const bool hasMessage = lua_getfield(L, 1, "message") == LUA_TSTRING;
+    lua_pop(L, 1);
+    if (hasMessage || luaL_getmetafield(L, 1, "__tostring") == LUA_TNIL) {
+        return readText(L, 5, "message");
+    }
+
+    lua_pop(L, 1);
+    return Runtime::describeValue(L, 1);
 }
 
 // The message of an unobserved rejection says that nothing awaited the promise, and the error keeps the file and line that its text or its frames gave.
