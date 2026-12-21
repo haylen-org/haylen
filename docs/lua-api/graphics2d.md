@@ -1971,11 +1971,10 @@ scene.push({
 | `zoom` | Vec2 | `{1, 1}` | The scale of the view on each axis: 2 shows half the area at twice the size. It stays between `minZoom` and `maxZoom`, and an axis that is not a number raises `The camera zoom must be a number.`. |
 | `minZoom`, `maxZoom` | number | `0.05`, `20` | The limits of every zoom change. The smallest zoom must be above 0 and not above the largest, or the assignment raises `The smallest zoom must be above 0 and not above the largest zoom.` or `The largest zoom must not be below the smallest zoom.`. |
 | `rotation` | number | `0` | The rotation of the view in radians. |
-| `ignoreRotation` | boolean | `false` | Keeps the view upright, ignoring `rotation` and the rotation of the shake. |
+| `rotationMode` | string | `'instant'` | How the view takes `rotation`: `'instant'` turns it at once, `'smooth'` eases the drawn rotation toward it at `rotationSmoothingSpeed`, the short way around, and `'upright'` keeps the view upright, ignoring `rotation` and the rotation of the shake. |
 | `viewport` | Rect or nil | `nil` | The part of the screen the camera draws into, in design coordinates, for split screens and minimaps. It may reach past the edges of the screen, and the canvas then draws only the part on the screen with the view of the whole viewport. The value `nil` covers the whole visible area. |
 | `limits` | Rect or nil | `nil` | The world area the view stays inside while a rig follows, a snap or a clamp. A limit smaller than the view centers the view on it. |
-| `rotationSmoothing` | boolean | `false` | Eases the drawn rotation toward `rotation` at `rotationSmoothingSpeed`, the short way around. |
-| `rotationSmoothingSpeed` | number | `5` | The rate of the rotation smoothing per second. |
+| `rotationSmoothingSpeed` | number | `5` | The rate per second of the rotation mode `'smooth'`. |
 | `trauma` | number | `0` | The amount of shake, from 0 to 1, which decays over time. Assigning it sets the trauma directly. |
 | `maxShakeOffset` | number | `24` | The shake offset in world units at full trauma. |
 | `maxShakeAngle` | number | `0.05` | The shake rotation in radians at full trauma. |
@@ -1991,11 +1990,10 @@ local camera = graphics2d.newCamera()
 camera.anchor = 'center'
 camera.offset = {0, -40}
 camera.rotation = 0.05
-camera.ignoreRotation = false
 camera.minZoom = 0.5
 camera.maxZoom = 3
 camera.limits = {0, 0, 3584, 2304}
-camera.rotationSmoothing = true
+camera.rotationMode = 'smooth'
 camera.rotationSmoothingSpeed = 4
 camera.maxShakeAngle = 0.03
 camera.traumaDecay = 2
@@ -2005,7 +2003,7 @@ print(camera.viewSize.x, camera.viewSize.y)
 
 ### camera:update(dt)
 
-Decays the trauma by `traumaDecay` per second, computes the shake of this frame, fades the flash and eases the drawn rotation with rotation smoothing. Call it once per frame. A `dt` that is not finite or is negative raises `A camera moves forward by a number of seconds that is finite and not negative.`.
+Decays the trauma by `traumaDecay` per second, computes the shake of this frame, fades the flash and eases the drawn rotation in the rotation mode `'smooth'`. Call it once per frame. A `dt` that is not finite or is negative raises `A camera moves forward by a number of seconds that is finite and not negative.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2079,7 +2077,7 @@ Puts the drawn rotation on `rotation` at once, without easing it.
 local graphics2d = require('haylen.graphics2d')
 
 local camera = graphics2d.newCamera()
-camera.rotationSmoothing = true
+camera.rotationMode = 'smooth'
 camera.rotation = 1.2
 camera:resetSmoothing()
 print(camera:renderRotation())
@@ -2194,14 +2192,14 @@ print(position.x, position.y)
 
 ### camera:renderRotation()
 
-Returns the rotation the view is drawn with: the rotation, eased by rotation smoothing, plus the rotation of the shake, or 0 with `ignoreRotation`.
+Returns the rotation the view is drawn with: the rotation, eased in the rotation mode `'smooth'`, plus the rotation of the shake, or 0 in the rotation mode `'upright'`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-camera.rotationSmoothing = true
+camera.rotationMode = 'smooth'
 camera.rotation = 0.3
 
 scene.push({

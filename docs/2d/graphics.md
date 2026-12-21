@@ -244,7 +244,7 @@ A camera, `graphics2d::Camera`, decides which part of the world a world or rende
 
 The kind of a rig says what it follows. A rig of the kind `follow` follows one target, or the middle of several targets with a zoom that fits them all. A rig of the kind `zones` follows a target through the zones of a level. A zone is an area that gives the camera its own limits, which default to the area, its own zoom and its own offset while the target is inside it. Where zones overlap, the zone of highest priority wins, and between equal zones the camera stays in the zone the target is already in. The rig eases the limits, zoom and offset into a zone it enters over its blend time, along a smoothstep curve. Limits that arrive from outside every zone ease through the limit smoothing of the rig instead. A rig of the kind `rail` follows the point of its rail nearest the target, where a rail is a line such as the track of a side-scrolling level. One camera takes one rig at a time, and a game hands the camera to another rig to change how it follows, such as from the zones of a level to the rail of a chase.
 
-The method `update` of the camera advances the shake, the flash and the rotation smoothing. The frequency, direction and amount of the shake are settings. Every world canvas of the camera draws the flash over what it holds as it closes.
+The method `update` of the camera advances the shake, the flash and the rotation of the rotation mode `'smooth'`. The frequency, direction and amount of the shake are settings. Every world canvas of the camera draws the flash over what it holds as it closes.
 
 The zoom has two axes and limits. These methods help with common needs:
 

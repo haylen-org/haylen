@@ -1,4 +1,4 @@
--- Rotation: the view turns around its center, rotation smoothing eases the drawn angle the short way around, and `ignoreRotation` keeps the view upright whatever the rotation and the shake.
+-- Rotation: the view turns around its center, the rotation mode `smooth` eases the drawn angle the short way around, and the mode `upright` keeps the view upright whatever the rotation and the shake.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -12,10 +12,10 @@ local actions = require('categories.camera-2d.actions')
 local Rotation = haylen.class('Rotation', CameraTest)
 
 Rotation.code = [[
-camera.rotationSmoothing = true
+camera.rotationMode = 'smooth'
 camera.rotationSmoothingSpeed = 4
 camera.rotation = camera.rotation + math.pi / 2  -- The drawn angle eases there the short way around.
-camera.ignoreRotation = true  -- Keeps the view upright.
+camera.rotationMode = 'upright'  -- Keeps the view upright.
 camera:update(dt)]]
 
 -- Until a player turns the view, it turns a quarter at a time every few seconds.
@@ -26,7 +26,7 @@ function Rotation:init(entry)
     self.world = World()
     self.walker = Walker(World.cottage.x + 60, World.cottage.y + 190, {action = 'move'})
     self.camera = graphics2d.newCamera()
-    self.camera.rotationSmoothing = true
+    self.camera.rotationMode = 'smooth'
     self.camera.rotationSmoothingSpeed = 4
     self.camera.maxShakeAngle = 0.15
     self.camera.rotation = 0.35
@@ -48,11 +48,8 @@ function Rotation:enter()
                 ui.button{id = 'quarter', text = 'Quarter turn', grow = 1, onClick = function() self:turn() end},
                 ui.button{id = 'shake', text = 'Shake', grow = 1, onClick = function() camera:addTrauma(0.8) end},
             },
-            ui.toggle{id = 'smoothing', text = 'Ease the turns', checked = true, onChange = function(event)
-                camera.rotationSmoothing = event.checked
-            end},
-            ui.toggle{id = 'ignore', text = 'Keep the view upright', onChange = function(event)
-                camera.ignoreRotation = event.checked
+            ui.segmentedControl{id = 'mode', items = {{id = 'smooth', text = 'Ease the turns'}, {id = 'instant', text = 'Turn at once'}, {id = 'upright', text = 'Stay upright'}}, selected = camera.rotationMode, onChange = function(event)
+                camera.rotationMode = event.value
             end},
         },
     }
@@ -81,7 +78,7 @@ function Rotation:update(dt)
     self.walker:update(dt, self.world, camera)
     self.rig:update(self.walker.x, self.walker.y - 100, dt)
     camera:update(dt)
-    if camera.ignoreRotation then
+    if camera.rotationMode == 'upright' then
         self:status('The view stays upright whatever its rotation.')
     else
         self:status(string.format('The view is turned by %d degrees.', math.floor(math.deg(camera:renderRotation()) % 360 + 0.5) % 360))

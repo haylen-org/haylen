@@ -131,11 +131,11 @@ TEST_F(CameraTest, AnchorsRotatesAndConvertsThroughViewports) {
     const math::Vec2 rotated = turned.worldToScreen({10.0F, 0.0F}, kScreen);
     EXPECT_NEAR(rotated.x, 100.0F, 1e-4F);
     EXPECT_NEAR(rotated.y, 40.0F, 1e-4F);
-    turned.ignoreRotation = true;
+    turned.rotationMode = Camera::RotationMode::Upright;
     EXPECT_EQ(turned.worldToScreen({10.0F, 0.0F}, kScreen), math::Vec2(110.0F, 50.0F));
 
     Camera smooth;
-    smooth.rotationSmoothing = true;
+    smooth.rotationMode = Camera::RotationMode::Smooth;
     smooth.rotation = 1.0F;
     smooth.update(0.1F);
     EXPECT_NEAR(smooth.getRenderRotation(), 1.0F - std::exp(-0.5F), 1e-4F);

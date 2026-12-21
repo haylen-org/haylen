@@ -225,7 +225,7 @@ TEST_F(Graphics2DLuaTest, ControlsCameras) {
 
     // A screen ray runs in the world from the middle of the view to the point under the screen point.
     EXPECT_EQ(lua("camera.pixelSnap = false camera.zoom = {2, 2} local x1, y1, x2, y2 = camera:screenRay(1060, 540) local ox, oy = camera:screenToWorld(960, 540) return tostring(x1 == ox and y1 == oy) .. ' ' .. (x2 - x1) .. ' ' .. (y2 - y1)"), "true 50.0 0.0");
-    lua("camera.rotationSmoothing = true camera.rotationSmoothingSpeed = 3");
+    lua("camera.rotationMode = 'smooth' camera.rotationSmoothingSpeed = 3");
     lua("camera.maxZoom = 3 camera.minZoom = 0.5 camera.zoom = {10, 0.1}");
     EXPECT_EQ(lua("return camera.zoom.x .. ' ' .. camera.zoom.y .. ' ' .. camera.minZoom .. ' ' .. camera.maxZoom"), "3.0 0.5 0.5 3.0");
     EXPECT_NE(lua("camera.minZoom = 4").find("The smallest zoom must be above 0"), std::string::npos);
@@ -233,11 +233,11 @@ TEST_F(Graphics2DLuaTest, ControlsCameras) {
     EXPECT_NE(lua("camera:zoomAt(0 / 0, 960, 540)").find("The camera zoom must be a number."), std::string::npos);
     lua("camera.zoom = {1, 1} camera:zoomAt(2, 960, 540) camera:resetSmoothing()");
     EXPECT_EQ(lua("return camera.zoom.x"), "2.0");
-    lua("camera.offset = {5, 0} camera.anchor = 'topLeft' camera.ignoreRotation = true camera.viewport = {0, 0, 960, 540}");
-    EXPECT_EQ(lua("return camera.offset.x .. ' ' .. camera.anchor .. ' ' .. tostring(camera.ignoreRotation) .. ' ' .. camera.viewSize.x"), "5.0 topLeft true 960.0");
+    lua("camera.offset = {5, 0} camera.anchor = 'topLeft' camera.rotationMode = 'upright' camera.viewport = {0, 0, 960, 540}");
+    EXPECT_EQ(lua("return camera.offset.x .. ' ' .. camera.anchor .. ' ' .. camera.rotationMode .. ' ' .. camera.viewSize.x"), "5.0 topLeft upright 960.0");
     EXPECT_NE(lua("camera.anchor = 'middle'").find("unknown value 'middle'"), std::string::npos);
 
-    lua("camera.anchor = 'center' camera.viewport = nil camera.maxShakeOffset = 10 camera.maxShakeAngle = 0.1 camera.traumaDecay = 1 camera.shakeFrequency = 30 camera.rotationSmoothing = false camera.ignoreRotation = false camera:addTrauma(0.5)");
+    lua("camera.anchor = 'center' camera.viewport = nil camera.maxShakeOffset = 10 camera.maxShakeAngle = 0.1 camera.traumaDecay = 1 camera.shakeFrequency = 30 camera.rotationMode = 'instant' camera:addTrauma(0.5)");
     EXPECT_EQ(lua("return camera.trauma .. ' ' .. tostring(camera:shakeOffset().x == 0) .. ' ' .. camera:renderRotation() .. ' ' .. camera.shakeFrequency"), "0.5 true 0.0 30.0");
     EXPECT_NE(lua("camera:shake(0.5, 0, 0)").find("The vector has no direction, because its length is zero."), std::string::npos);
     EXPECT_EQ(lua("return camera.trauma"), "0.5");

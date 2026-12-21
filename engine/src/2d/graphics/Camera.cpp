@@ -80,11 +80,11 @@ math::Vec2 Camera::limitPosition(math::Vec2 point, const math::Rect2D& screen) c
 }
 
 float Camera::getViewRotation() const noexcept {
-    return rotationSmoothing ? smoothedRotation : rotation;
+    return rotationMode == RotationMode::Smooth ? smoothedRotation : rotation;
 }
 
 void Camera::update(float deltaSeconds) noexcept {
-    smoothedRotation = rotationSmoothing ? lerpAngle(smoothedRotation, rotation, math::Math::dampFactor(rotationSmoothingSpeed, deltaSeconds)) : rotation;
+    smoothedRotation = rotationMode == RotationMode::Smooth ? lerpAngle(smoothedRotation, rotation, math::Math::dampFactor(rotationSmoothingSpeed, deltaSeconds)) : rotation;
 
     time += deltaSeconds;
     flashLeft = std::max(0.0F, flashLeft - deltaSeconds);
@@ -167,7 +167,7 @@ audio::Listener Camera::getAudioListener() const noexcept {
 }
 
 float Camera::getRenderRotation() const noexcept {
-    return ignoreRotation ? 0.0F : getViewRotation() + shakeAngle;
+    return rotationMode == RotationMode::Upright ? 0.0F : getViewRotation() + shakeAngle;
 }
 
 // A snapped view keeps its center on a whole view pixel too, so a view of an odd size does not put the world half a pixel off.

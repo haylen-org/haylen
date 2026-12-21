@@ -22,7 +22,7 @@ namespace haylen::graphics2d {
 
 class Renderer2D;
 
-// 2D camera whose position is the point of the world it shows. The view covers the camera viewport, or the whole screen without one, divided by the zoom. The screen is the area the camera draws into: the visible design area for world canvases and the whole target for render target canvases, and the viewport is a rectangle in the same coordinates. A `CameraRig2D` moves the position after a target, and updating advances the shake, the flash and the rotation smoothing.
+// 2D camera whose position is the point of the world it shows. The view covers the camera viewport, or the whole screen without one, divided by the zoom. The screen is the area the camera draws into: the visible design area for world canvases and the whole target for render target canvases, and the viewport is a rectangle in the same coordinates. A `CameraRig2D` moves the position after a target, and updating advances the shake, the flash and the smooth rotation.
 class Camera final {
   public:
     enum class Anchor : std::uint8_t {
@@ -32,16 +32,25 @@ class Camera final {
         TopLeft,
     };
 
+    // How the view takes the rotation of the camera.
+    enum class RotationMode : std::uint8_t {
+        // The view stays upright and ignores the rotation and the rotation of the shake.
+        Upright,
+        // The view turns to the rotation at once.
+        Instant,
+        // The view eases toward the rotation at the rotation smoothing speed, the short way around.
+        Smooth,
+    };
+
     math::Vec2 position{};
 
     // Moves the view in world units after the limits, so it can show past them.
     math::Vec2 offset{};
     Anchor anchor = Anchor::Center;
     float rotation = 0.0F;
-    bool ignoreRotation = false;
+    RotationMode rotationMode = RotationMode::Instant;
     std::optional<math::Rect2D> viewport;
     std::optional<math::Rect2D> limits;
-    bool rotationSmoothing = false;
     float rotationSmoothingSpeed = 5.0F;
     float maxShakeOffset = 24.0F;
     float maxShakeAngle = 0.05F;
@@ -69,7 +78,7 @@ class Camera final {
     void setMinZoom(float value);
     void setMaxZoom(float value);
 
-    // Advances the shake, the flash and the rotation smoothing.
+    // Advances the shake, the flash and the smooth rotation.
     void update(float deltaSeconds) noexcept;
 
     void clampToLimits(const math::Rect2D& screen) noexcept;
@@ -159,6 +168,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics2d::Camera::Anchor> : EnumTable<haylen::graphics2d::Camera::Anchor> {
     static constexpr std::array<Entry, 2> kNames{{{"center", Value::Center}, {"topLeft", Value::TopLeft}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::Camera::RotationMode> : EnumTable<haylen::graphics2d::Camera::RotationMode> {
+    static constexpr std::array<Entry, 3> kNames{{{"upright", Value::Upright}, {"instant", Value::Instant}, {"smooth", Value::Smooth}}};
 };
 
 } // namespace haylen::core
