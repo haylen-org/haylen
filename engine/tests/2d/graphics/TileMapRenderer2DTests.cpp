@@ -13,6 +13,7 @@
 #include "haylen/2d/spatial/CellGrid.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/MapWriter.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -74,7 +75,7 @@ TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     EXPECT_THROW(drawing.drawLayer(fixture.engine().getService<plugins::Graphics2DPlugin>().getRenderer(), "missing", {}), std::invalid_argument);
-    EXPECT_THROW((void)assets.load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj", {{"scale", 2}}), std::invalid_argument);
+    EXPECT_THROW((void)assets.load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj", {{"scale", 2}}), haylen::assets::LoadError);
 }
 
 TEST(TileMapRenderer2DTest, DrawsTheSameMapAgainWithoutAllocating) {

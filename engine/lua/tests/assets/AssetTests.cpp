@@ -680,7 +680,7 @@ TEST_F(AssetsManagerTest, KeepsAGroupAsItWasWhenItsPreloadFails) {
     int staleCompletions = 0;
     for (const std::vector<haylen::assets::GroupManifest::Entry>* broken : {&untyped, &misconfigured}) {
         assets.defineGroup("menu", *broken);
-        EXPECT_THROW(assets.preload("menu", [&](float) { ++staleProgress; }, [&](std::vector<std::string>) { ++staleCompletions; }), std::invalid_argument);
+        EXPECT_THROW(assets.preload("menu", [&](float) { ++staleProgress; }, [&](std::vector<std::string>) { ++staleCompletions; }), haylen::assets::LoadError);
         EXPECT_FALSE(assets.isGroupLoaded("menu"));
 
         assets.defineGroup("menu", {{.path = "images/blue.png"}});
