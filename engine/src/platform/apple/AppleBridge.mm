@@ -12,21 +12,24 @@
 
 namespace haylen::platform {
 
+NSMutableDictionary<NSString*, HaylenCancellableHandler>* const AppleBridge::handlers = [NSMutableDictionary dictionary];
+NSMutableDictionary<NSNumber*, id>* const AppleBridge::calls = [NSMutableDictionary dictionary];
+
 void AppleBridge::setHandler(NSString* method, HaylenCancellableHandler handler) {
     @synchronized([HaylenBridge class]) {
-        getHandlers()[method] = [handler copy];
+        handlers[method] = [handler copy];
     }
 }
 
 void AppleBridge::removeHandler(NSString* method) {
     @synchronized([HaylenBridge class]) {
-        [getHandlers() removeObjectForKey:method];
+        [handlers removeObjectForKey:method];
     }
 }
 
 void AppleBridge::clearHandlers() {
     @synchronized([HaylenBridge class]) {
-        [getHandlers() removeAllObjects];
+        [handlers removeAllObjects];
     }
 }
 
@@ -36,9 +39,9 @@ void AppleBridge::dispatch(std::uint64_t call, std::string_view method, std::str
     NSNumber* key = @(call);
     HaylenCancellableHandler handler = nil;
     @synchronized([HaylenBridge class]) {
-        handler = getHandlers()[name];
+        handler = handlers[name];
         if (handler != nil) {
-            getCalls()[key] = NSNull.null;
+            calls[key] = NSNull.null;
         }
     }
 
@@ -51,7 +54,7 @@ void AppleBridge::dispatch(std::uint64_t call, std::string_view method, std::str
     id params = parsed != nil ? parsed : @{};
     dispatch_async(dispatch_get_main_queue(), ^{
       @synchronized([HaylenBridge class]) {
-          if (getCalls()[key] == nil) {
+          if (calls[key] == nil) {
               return;
           }
       }
@@ -62,8 +65,8 @@ void AppleBridge::dispatch(std::uint64_t call, std::string_view method, std::str
       }
 
       @synchronized([HaylenBridge class]) {
-          if (getCalls()[key] != nil) {
-              getCalls()[key] = [cancel copy];
+          if (calls[key] != nil) {
+              calls[key] = [cancel copy];
           }
       }
     });
@@ -72,8 +75,8 @@ void AppleBridge::dispatch(std::uint64_t call, std::string_view method, std::str
 void AppleBridge::cancel(std::uint64_t call) {
     id entry = nil;
     @synchronized([HaylenBridge class]) {
-        entry = getCalls()[@(call)];
-        [getCalls() removeObjectForKey:@(call)];
+        entry = calls[@(call)];
+        [calls removeObjectForKey:@(call)];
     }
 
     if (entry != nil && entry != NSNull.null) {
@@ -90,17 +93,6 @@ void AppleBridge::emit(NSString* event, id payload, const Bridge::EmitOptions& o
     }
 
     BridgeRelay::emitOrKeep({.name = event.UTF8String, .json = std::move(encoded->json), .buffers = std::move(encoded->buffers), .views = std::move(encoded->views), .options = options});
-}
-
-// Native code may register handlers before the engine starts, even before haylen_main, so the table exists from the first registration.
-NSMutableDictionary<NSString*, HaylenCancellableHandler>* AppleBridge::getHandlers() {
-    static NSMutableDictionary<NSString*, HaylenCancellableHandler>* table = [NSMutableDictionary dictionary];
-    return table;
-}
-
-NSMutableDictionary<NSNumber*, id>* AppleBridge::getCalls() {
-    static NSMutableDictionary<NSNumber*, id>* calls = [NSMutableDictionary dictionary];
-    return calls;
 }
 
 std::optional<AppleBridge::Encoded> AppleBridge::encode(id value) {
@@ -227,11 +219,11 @@ void AppleBridge::fail(std::uint64_t call, NSDictionary* failure) {
 // A call answers once, and not after it was cancelled. Failures reach the bridge as an object with a message and the code and data of the handler, and a success value that JSON cannot hold fails the call instead of answering with garbage.
 void AppleBridge::answer(std::uint64_t call, NSString* method, BOOL ok, id result) {
     @synchronized([HaylenBridge class]) {
-        if (getCalls()[@(call)] == nil) {
+        if (calls[@(call)] == nil) {
             return;
         }
 
-        [getCalls() removeObjectForKey:@(call)];
+        [calls removeObjectForKey:@(call)];
     }
 
     if (!ok) {

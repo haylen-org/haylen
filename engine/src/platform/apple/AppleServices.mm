@@ -102,7 +102,9 @@ void AppleServices::provide(RuntimePlugin& runtime) {
     const auto plugins = std::make_shared<ApplePlugins>();
     runtime.addCapability(plugins);
     const auto nativeCalls = std::make_shared<NativeCallsService>([plugins] { return plugins->getIds(); }, &AppleServices::dispatch, &AppleBridge::cancel, &ApplePlugins::reportError);
-    const auto screens = std::make_shared<ScreensService>(&AppleScreens::open, &AppleScreens::cancel);
+    const auto appleScreens = std::make_shared<AppleScreens>();
+    runtime.addCapability(appleScreens);
+    const auto screens = std::make_shared<ScreensService>([appleScreens](const ScreenRequest& request) { appleScreens->open(request); }, [appleScreens](std::uint64_t id) { appleScreens->cancel(id); });
 #if TARGET_OS_OSX
     const auto displays = std::make_shared<SystemDisplaysService>(&AppleDesktop::getDisplays, &AppleDesktop::getWindowDisplayId, &AppleDesktop::getFrame);
 #else

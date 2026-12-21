@@ -14,14 +14,11 @@
 
 namespace haylen::platform {
 
-NSMutableDictionary<NSString*, HaylenScreenHandler>* AppleScreens::handlers = [NSMutableDictionary dictionary];
-NSMutableDictionary<NSNumber*, HaylenScreen*>* AppleScreens::screens = [NSMutableDictionary dictionary];
-
 #if !TARGET_OS_OSX && !TARGET_OS_TV
 NSString* const AppleScreens::kWindowActivity = @"dev.haylen.screen";
 #endif
 
-void AppleScreens::registerScreen(NSString* key, HaylenScreenHandler handler) {
+void AppleScreens::addHandler(NSString* key, HaylenScreenHandler handler) {
     @synchronized(handlers) {
         handlers[key] = [handler copy];
     }
@@ -63,7 +60,7 @@ void AppleScreens::cancel(std::uint64_t id) {
     [find(id) cancel];
 }
 
-HaylenScreen* AppleScreens::find(std::uint64_t id) noexcept {
+HaylenScreen* AppleScreens::find(std::uint64_t id) const noexcept {
     return screens[@(id)];
 }
 

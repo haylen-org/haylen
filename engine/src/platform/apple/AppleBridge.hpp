@@ -47,17 +47,18 @@ class AppleBridge final {
     [[nodiscard]] static id decode(std::string_view json, std::span<const std::vector<std::byte>> buffers);
 
   private:
-    [[nodiscard]] static NSMutableDictionary<NSString*, HaylenCancellableHandler>* getHandlers();
-
-    // The calls that wait for their answer, each with the cancel block its handler returned or NSNull.
-    [[nodiscard]] static NSMutableDictionary<NSNumber*, id>* getCalls();
-
     // Replaces every NSData with a reference to a buffer and every VarnDataView with its token, and every reference and token with its object on the way back.
     [[nodiscard]] static id prepare(id value, Encoded& encoded);
     [[nodiscard]] static id restore(id value, NSArray<NSData*>* buffers);
 
     static void fail(std::uint64_t call, NSDictionary* failure);
     static void answer(std::uint64_t call, NSString* method, BOOL ok, id result);
+
+    // Native code registers its handlers before the process starts, from the main function of the app before it calls `haylen_main`, so the handlers live as long as the program.
+    static NSMutableDictionary<NSString*, HaylenCancellableHandler>* const handlers;
+
+    // The calls that wait for their answer, each with the cancel block its handler returned or NSNull.
+    static NSMutableDictionary<NSNumber*, id>* const calls;
 };
 
 } // namespace haylen::platform

@@ -78,7 +78,7 @@ using haylen::platform::VideoStream;
 }
 
 - (void)registerScreen:(NSString*)name handler:(HaylenScreenHandler)handler {
-    BoundaryGuard::run(__func__, [&] { AppleScreens::registerScreen([self qualify:name], handler); });
+    BoundaryGuard::run(__func__, [&] { Process::getCurrent().getCapabilities().get<AppleScreens>().addHandler([self qualify:name], handler); });
 }
 
 - (HaylenVideoStream*)openVideoStream:(NSString*)name width:(NSInteger)width height:(NSInteger)height format:(HaylenVideoStreamFormat)format {

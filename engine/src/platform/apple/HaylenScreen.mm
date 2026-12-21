@@ -6,6 +6,7 @@
 #include "haylen/core/Log.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/Process.hpp"
 #include "platform/ScreenRelay.hpp"
 #import "platform/apple/AppleBridge.hpp"
 #import "platform/apple/AppleScreens.hpp"
@@ -19,6 +20,7 @@ using haylen::core::Log;
 using haylen::platform::AppleBridge;
 using haylen::platform::AppleScreens;
 using haylen::platform::BoundaryGuard;
+using haylen::platform::Process;
 using haylen::platform::ScreenRelay;
 
 @implementation HaylenScreen {
@@ -171,7 +173,7 @@ using haylen::platform::ScreenRelay;
 
         relayed = YES;
         ScreenRelay::finish(screenId, succeeded == YES, ending->json, std::move(ending->buffers));
-        AppleScreens::forget(screenId);
+        Process::getCurrent().getCapabilities().get<AppleScreens>().forget(screenId);
     });
     // clang-format on
 }

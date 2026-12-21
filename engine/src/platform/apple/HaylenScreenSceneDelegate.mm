@@ -1,10 +1,14 @@
 #import "platform/apple/HaylenScreenSceneDelegate.h"
 
 #if !TARGET_OS_OSX && !TARGET_OS_TV
+#include "platform/BoundaryGuard.hpp"
+#include "platform/Process.hpp"
 #import "platform/apple/AppleScreens.hpp"
 #import "platform/apple/HaylenScreen+Runtime.h"
 
 using haylen::platform::AppleScreens;
+using haylen::platform::BoundaryGuard;
+using haylen::platform::Process;
 
 @implementation HaylenScreenSceneDelegate {
     HaylenScreen* screen;
@@ -13,7 +17,8 @@ using haylen::platform::AppleScreens;
 - (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session options:(UISceneConnectionOptions*)connectionOptions {
     for (NSUserActivity* activity in connectionOptions.userActivities) {
         if ([activity.activityType isEqualToString:AppleScreens::kWindowActivity]) {
-            screen = AppleScreens::find([activity.userInfo[@"screen"] unsignedLongLongValue]);
+            const std::uint64_t named = [activity.userInfo[@"screen"] unsignedLongLongValue];
+            screen = BoundaryGuard::run(__func__, nil, [named] { return Process::getCurrent().getCapabilities().get<AppleScreens>().find(named); });
         }
     }
 
