@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Point
 import android.graphics.Rect
 import android.location.Location
 import android.location.LocationManager
@@ -11,6 +12,8 @@ import android.location.provider.ProviderProperties
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -378,7 +381,19 @@ abstract class HaylenUiTestCase {
 
     // Taps the key of the keyboard of the system whose content description is the name, such as "o", "Space" or "Delete".
     fun pressKey(name: String) {
-        waitFor(keyboardKey().desc(name), "the key \"$name\" of the keyboard").click()
+        tapAtOnce(waitFor(keyboardKey().desc(name), "the key \"$name\" of the keyboard").visibleCenter)
+    }
+
+    // Taps a point with a press and a release that carry the same time and reach the system together, as one queue that the system delivers in order, so a slow emulator never holds the finger down long enough for a long press, which a key of the keyboard reads as its second character.
+    private fun tapAtOnce(point: Point) {
+        val time = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(time, time, action, point.x.toFloat(), point.y.toFloat(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            val injected = instrumentation.uiAutomation.injectInputEvent(event, false)
+            event.recycle()
+            assertTrue("The system refused the tap at ${point.x}, ${point.y}.", injected)
+        }
     }
 
     // The keys of the keyboard of the system. Gboard names the view of each key by its place on the keyboard, such as "D09" for the ninth key of the top row of letters or "key_pos_space", while the suggestions above the keys have no name and take the word they offer as their description, so a suggestion that reads as a key, such as the word "l", never takes a tap.
