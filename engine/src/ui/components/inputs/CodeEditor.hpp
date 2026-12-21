@@ -22,7 +22,7 @@
 
 namespace haylen::ui {
 
-// An editor of code over the text editor: it colors the tokens of a language in the colors of the theme, keeps the indentation as the person types, closes brackets and quotes, marks the bracket that matches the one at the caret and shows the marks of the lines, such as breakpoints and diagnostics, in a lane of its gutter.
+// An editor of code over the text editor: it colors the tokens of a language in the colors of the theme, keeps the indentation as the person types, closes brackets and quotes, marks the bracket that matches the one at the caret, folds blocks by their indentation and the regions of the rules, shows the marks of the lines, such as breakpoints, in a lane of its gutter, and underlines diagnostics with their messages after their lines.
 class CodeEditor final : public TextEditor {
   public:
     // What a mark of a line stands for, which sets how the gutter draws it.
@@ -42,6 +42,25 @@ class CodeEditor final : public TextEditor {
         friend bool operator==(const Mark&, const Mark&) = default;
     };
 
+    // How much a decoration of the text matters, which sets its color: a diagnostic, an error, a warning or an information, underlines its columns and a hint only shows its message.
+    enum class Severity : std::uint8_t {
+        Error,
+        Warning,
+        Information,
+        Hint,
+    };
+
+    // A decoration of a line, counted from one, over its columns from `from` to `to`, counted from one, or over the whole line at zero, with the message that shows after the line.
+    struct Decoration {
+        std::size_t line = 1;
+        std::size_t from = 0;
+        std::size_t to = 0;
+        Severity severity = Severity::Error;
+        std::string message;
+
+        friend bool operator==(const Decoration&, const Decoration&) = default;
+    };
+
     // The person pressed the gutter beside a line, counted from one, as a press that sets a breakpoint does.
     struct GutterPressed {
         static constexpr std::string_view kName = "gutter";
@@ -59,15 +78,23 @@ class CodeEditor final : public TextEditor {
     // The time that highlighting takes from each frame, which a long document spreads over several frames.
     static constexpr std::chrono::microseconds kHighlightBudget{1500};
 
+    // The lines after a line that shows that the gutter reads to tell whether it starts a block that folds.
+    static constexpr std::size_t kFoldLookahead = 64;
+
     static void describe(KindBuilder<CodeEditor>& builder);
 
     CodeEditor();
+
+    // The commands `fold` and `unfold`, which take the number of a line from one, and `foldAll` and `unfoldAll`, besides those of the text editor.
+    void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
     // Reads the language and the marks that a GUI gives the editor, and reads them back.
     void readLanguage(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeLanguage(std::string_view name) const;
     void readMarkers(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeMarkers(std::string_view name) const;
+    void readDecorations(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeDecorations(std::string_view name) const;
 
   protected:
     [[nodiscard]] TextEditing::Result type(Context& context, std::string_view typed) override;
@@ -75,14 +102,21 @@ class CodeEditor final : public TextEditor {
     [[nodiscard]] TextEditing::Result followNative(Context& context, const TextEditing::Result& taken) override;
     void noteEdit(const text::ChangeSet& changes) override;
     void noteReplaced() override;
+    void noteSelection() override;
     void prepareLines(Context& context) override;
     void colorLine(Context& context, const TextEditorView::Line& line, std::vector<text::ColorRun>& colors) override;
     [[nodiscard]] float getMarkWidth(Context& context) const override;
     [[nodiscard]] bool keepMarks(Context& context, const math::Rect2D& lane, math::Vec2 origin) override;
     void paintMarks(Painter& painter, Context& context) const override;
-    [[nodiscard]] bool pressGutter(Context& context, std::size_t line) override;
+    [[nodiscard]] bool pressGutter(Context& context, std::size_t line, math::Vec2 point) override;
     [[nodiscard]] bool keepUnderlay(Context& context, math::Vec2 offset) override;
     void paintUnderlay(Painter& painter, Context& context) const override;
+    [[nodiscard]] bool keepOverlay(Context& context, math::Vec2 offset) override;
+    void paintOverlay(Painter& painter, Context& context) const override;
+    [[nodiscard]] float getSideWidth(Context& context) const override;
+    [[nodiscard]] bool keepSide(Context& context, const math::Rect2D& side, double scroll, float height) override;
+    void paintSide(Painter& painter, Context& context) const override;
+    [[nodiscard]] std::optional<std::size_t> findSideLine(math::Vec2 point) const override;
 
   private:
     // How the rules of a token show: the color of the theme that paints it, or the color of the text, and whether it is quiet, a string, an escape or a comment, whose brackets match nothing.
@@ -95,6 +129,49 @@ class CodeEditor final : public TextEditor {
     struct ShownMark {
         math::Rect2D box;
         Marker kind = Marker::Breakpoint;
+
+        friend bool operator==(const ShownMark&, const ShownMark&) = default;
+    };
+
+    // The arrow of a line that folds, pointing down while its block shows and toward the line while it is folded.
+    struct ShownArrow {
+        math::Vec2 center;
+        bool folded = false;
+
+        friend bool operator==(const ShownArrow&, const ShownArrow&) = default;
+    };
+
+    // A block that hides its lines after the line that starts it, kept as the offsets of the end of that line and of the end of its last line, so it follows the edits around it.
+    struct Fold {
+        std::size_t from = 0;
+        std::size_t to = 0;
+    };
+
+    // The underline of the columns of a diagnostic, as a run of points of a wave in the points that the overlay keeps.
+    struct ShownWave {
+        std::size_t first = 0;
+        std::size_t count = 0;
+        Severity severity = Severity::Error;
+
+        friend bool operator==(const ShownWave&, const ShownWave&) = default;
+    };
+
+    // A run of characters of a line of the minimap, in the color of its token or of the text.
+    struct MiniBlock {
+        math::Rect2D box;
+        std::optional<Theme::Color> color;
+
+        friend bool operator==(const MiniBlock&, const MiniBlock&) = default;
+    };
+
+    // A message after a line, or the mark of the lines that a fold hides after its first line.
+    struct ShownNote {
+        std::string text;
+        math::Rect2D box;
+        Severity severity = Severity::Error;
+        bool folded = false;
+
+        friend bool operator==(const ShownNote&, const ShownNote&) = default;
     };
 
     [[nodiscard]] CodeTyping::Options getTypingOptions() const noexcept;
@@ -108,6 +185,26 @@ class CodeEditor final : public TextEditor {
     [[nodiscard]] std::optional<std::size_t> scanFor(std::size_t from, char bracket, char partner, bool forward);
     void loadLine(std::size_t line);
     [[nodiscard]] bool isQuiet(std::size_t offset) const noexcept;
+    [[nodiscard]] std::optional<Theme::Color> findTokenColor(std::size_t offset) const noexcept;
+
+    // Folds the block that starts at a line, counted from zero, shows the lines that the folds over a line hide, and folds every block.
+    void fold(Context& context, std::size_t line);
+    void unfold(std::size_t line);
+    void foldAll(Context& context);
+    void addFold(std::size_t header, std::size_t last);
+
+    // The line where the block that a line starts ends, reading at most `limit` lines past it, or nothing when it starts none: a region of the rules that opens on the line, or the lines after it that indent deeper.
+    [[nodiscard]] std::optional<std::size_t> findFoldEnd(std::size_t line, std::size_t limit);
+    [[nodiscard]] bool isFolded(std::size_t line) const;
+    [[nodiscard]] std::optional<std::size_t> findIndent(std::size_t line);
+
+    // Hides the lines of the folds, and moves the carets that they hide to the end of the line that folds them.
+    void applyFolds(Context* context);
+    [[nodiscard]] float getFoldWidth(Context& context) const;
+    [[nodiscard]] static bool isReached(const Fold& fold, const text::ChangeSet& changes) noexcept;
+
+    // The color of a severity, for its underline or for its message.
+    [[nodiscard]] static Theme::Color getSeverityColor(Severity severity, bool text) noexcept;
 
     std::optional<core::Json> language;
     std::shared_ptr<const text::HighlightRules> chosenRules;
@@ -117,9 +214,17 @@ class CodeEditor final : public TextEditor {
     std::vector<TokenLook> tokenLooks;
     std::vector<text::RangeSet::Range> lineTokens;
     std::vector<Mark> markers;
+    std::vector<Decoration> decorations;
     int indent = 4;
     bool pairs = true;
     bool brackets = true;
+    bool folding = true;
+    bool minimap = false;
+
+    // The folds, sorted by their first line, and the ranges of lines they hide.
+    std::vector<Fold> folds;
+    std::vector<TextEditorView::Hidden> hidden;
+    std::string lineText;
 
     // The pair of brackets that match around the main caret, whether it must be found again, and the boxes that show it.
     std::optional<std::array<std::size_t, 2>> match;
@@ -136,6 +241,29 @@ class CodeEditor final : public TextEditor {
 
     std::vector<ShownMark> shownMarks;
     std::size_t shownMarkCount = 0;
+    std::vector<ShownArrow> shownArrows;
+    std::size_t shownArrowCount = 0;
+    math::Rect2D foldLane;
+
+    // What the overlay shows, and what it shows in this frame, which replaces it only when it changed.
+    std::vector<math::Vec2> wavePoints;
+    std::vector<ShownWave> waves;
+    std::vector<ShownNote> notes;
+    std::vector<math::Vec2> nextPoints;
+    std::vector<ShownWave> nextWaves;
+    std::vector<ShownNote> nextNotes;
+    std::size_t noteCount = 0;
+    std::size_t nextNoteCount = 0;
+    std::vector<math::Rect2D> columnBoxes;
+
+    // The minimap: its blocks, the box of the lines that show, where it lies in the coordinates the node paints in, its first line and the height of each of its rows, and whether its blocks must be found again.
+    std::vector<MiniBlock> miniBlocks;
+    std::vector<MiniBlock> nextBlocks;
+    math::Rect2D miniShown;
+    math::Rect2D miniArea;
+    std::size_t miniFirst = 0;
+    float miniRow = 0.0F;
+    bool miniStale = true;
 };
 
 } // namespace haylen::ui
@@ -149,6 +277,15 @@ template <> struct EnumNames<haylen::ui::CodeEditor::Marker> : EnumTable<haylen:
         {"error", Value::Error},
         {"warning", Value::Warning},
         {"information", Value::Information},
+    }};
+};
+
+template <> struct EnumNames<haylen::ui::CodeEditor::Severity> : EnumTable<haylen::ui::CodeEditor::Severity> {
+    static constexpr std::array<Entry, 4> kNames{{
+        {"error", Value::Error},
+        {"warning", Value::Warning},
+        {"information", Value::Information},
+        {"hint", Value::Hint},
     }};
 };
 

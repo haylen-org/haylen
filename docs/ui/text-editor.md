@@ -138,7 +138,29 @@ Every caret types the same way. The native text field of a platform types one ch
 
 The property `brackets` outlines the bracket at the caret and the one that matches it. The search for the match skips the brackets inside strings and comments, and goes through at most 2000 lines either way.
 
-The gutter draws the marks of `markers` in a lane before the numbers: a breakpoint as a red dot, a bookmark as a square in the accent color, and the diagnostics `error`, `warning` and `information` as small dots in their colors. A press on the gutter reports the event `gutter` with the line, so a debugger toggles a breakpoint there, and it neither moves the carets nor selects.
+Blocks of code fold. An arrow in the gutter shows beside each line that starts a block, a region of the rules that opens on the line, such as a long comment, or the lines after it that indent deeper, such as the body of a function. A press on the arrow hides the lines of the block after its first line, which then shows `…` after its end, and a second press shows them again. The commands `fold`, `unfold`, `foldAll` and `unfoldAll` do the same from code, such as a menu of the app. The arrows and the carets skip the lines that a fold hides, an edit that reaches them or a caret that lands on them, as a search does, shows them again, and the editor lays out none of them, so a folded block of any length costs nothing.
+
+```lua
+gui:command('code', 'foldAll')
+gui:command('code', 'unfold', {line = 12})
+```
+
+The property `decorations` shows what a checker of the code found. A diagnostic, an error, a warning or an information, underlines its columns with a wave in the color of its severity, and its message follows the end of its line, so the person reads it without moving the pointer. A hint underlines nothing and shows its message in the muted color of the text, such as the type that a line returns.
+
+```lua
+gui:set('code', {decorations = {
+    {line = 3, from = 7, to = 11, severity = 'warning', message = 'Unused value.'},
+    {line = 8, severity = 'hint', message = 'Returns a number.'},
+}})
+```
+
+The property `minimap` shows a lane at the end of the lines with the whole document in small, each word a short bar in the color of its token, and a box over the lines that show. A document taller than the lane shows the part of it around the scroll. A press or a drag in the lane scrolls the line under it to the middle of the area, so the person moves through a long file at a glance.
+
+```lua
+local editor = ui.codeEditor{id = 'code', document = 'main.lua', minimap = true}
+```
+
+The gutter draws the marks of `markers` in a lane before the arrows and the numbers: a breakpoint as a red dot, a bookmark as a square in the accent color, and the diagnostics `error`, `warning` and `information` as small dots in their colors. A press on the gutter outside an arrow reports the event `gutter` with the line, so a debugger toggles a breakpoint there, and it neither moves the carets nor selects.
 
 ## Parts
 

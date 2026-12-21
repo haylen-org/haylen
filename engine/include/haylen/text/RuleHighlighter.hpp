@@ -40,6 +40,9 @@ class RuleHighlighter final {
     bool update(std::chrono::nanoseconds budget);
     [[nodiscard]] bool isDone() const noexcept;
 
+    // Whether a region of the rules, such as a long comment, is open at the end of a line, counted from zero, once the line is highlighted.
+    [[nodiscard]] bool isRegionOpen(std::size_t line) const noexcept;
+
     // Appends the tokens of a line, counted from zero, to the list.
     void findTokens(std::size_t line, std::vector<RangeSet::Range>& found) const;
 

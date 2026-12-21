@@ -133,9 +133,10 @@ class TextEditor : public Component, public LoupeSource {
         return {};
     }
 
-    // Hears the changes of every edit, and a document that replaced the one shown without changes.
+    // Hears the changes of every edit, a document that replaced the one shown without changes, and every edit or move of the carets once the editor took it.
     virtual void noteEdit(const text::ChangeSet&) {}
     virtual void noteReplaced() {}
+    virtual void noteSelection() {}
 
     // Prepares what the lines show before the editor keeps them, once the lines of this frame are laid out.
     virtual void prepareLines(Context&) {}
@@ -152,8 +153,8 @@ class TextEditor : public Component, public LoupeSource {
     }
     virtual void paintMarks(Painter&, Context&) const {}
 
-    // Hears a press on the gutter beside a line, counted from zero, and tells whether it took the press, which then neither moves the carets nor starts a selection.
-    [[nodiscard]] virtual bool pressGutter(Context&, std::size_t) {
+    // Hears a press on the gutter beside a line, counted from zero, at a point in the coordinates the node paints in, and tells whether it took the press, which then neither moves the carets nor starts a selection.
+    [[nodiscard]] virtual bool pressGutter(Context&, std::size_t, math::Vec2) {
         return false;
     }
 
@@ -162,6 +163,29 @@ class TextEditor : public Component, public LoupeSource {
         return false;
     }
     virtual void paintUnderlay(Painter&, Context&) const {}
+
+    // Keeps and paints what lies over the lines, such as the underlines of diagnostics, and tells whether it changed.
+    [[nodiscard]] virtual bool keepOverlay(Context&, math::Vec2) {
+        return false;
+    }
+    virtual void paintOverlay(Painter&, Context&) const {}
+
+    // The width of a lane at the end of the lines, such as a minimap, how the editor keeps what it shows from the scroll and the height of the area of the lines and whether it changed, how it paints it, and the line of the document that a point in the lane, in the coordinates the node paints in, scrolls to the middle of the area.
+    [[nodiscard]] virtual float getSideWidth(Context&) const {
+        return 0.0F;
+    }
+    [[nodiscard]] virtual bool keepSide(Context&, const math::Rect2D&, double, float) {
+        return false;
+    }
+    virtual void paintSide(Painter&, Context&) const {}
+    [[nodiscard]] virtual std::optional<std::size_t> findSideLine(math::Vec2) const {
+        return std::nullopt;
+    }
+
+    // Hides ranges of lines of the document as it is now, as folds do, from the next frame.
+    void hideLines(std::span<const TextEditorView::Hidden> ranges) {
+        view.setHidden(ranges);
+    }
 
     [[nodiscard]] TextEditing& getEditing() noexcept {
         return editing;
@@ -184,6 +208,9 @@ class TextEditor : public Component, public LoupeSource {
     [[nodiscard]] double getNow() const noexcept {
         return now;
     }
+
+    // Takes what an edit or a move of the carets changed: the clipboard, the view, the search and the events of the frame.
+    void note(Context& context, TextEditing::Result result);
 
     // Appends the boxes of the range of the document on the lines that show, in the coordinates the node paints in, and keeps them in the look when they changed.
     void appendBoxes(std::size_t from, std::size_t to, math::Vec2 offset, std::vector<math::Rect2D>& boxes) const;
@@ -268,7 +295,7 @@ class TextEditor : public Component, public LoupeSource {
         math::Vec2 offset;
     };
 
-    // Where the parts of the editor lie inside its bounds: the frame of its surface and the area of its scroll bar, the inner box that leaves the lane of the bar, the gutter, the box of the lines beside it and the area its lines lay out in.
+    // Where the parts of the editor lie inside its bounds: the frame of its surface and the area of its scroll bar, the inner box that leaves the lane of the bar, the gutter, the box of the lines beside it, the area its lines lay out in and the lane of a kind over the editor at the end of the lines.
     struct Geometry {
         math::Insets frame;
         math::Rect2D barArea;
@@ -276,6 +303,7 @@ class TextEditor : public Component, public LoupeSource {
         math::Rect2D gutter;
         math::Rect2D text;
         math::Rect2D area;
+        math::Rect2D side;
     };
 
     [[nodiscard]] Geometry place(Context& context, const math::Rect2D& bounds, Theme::Surface surface, bool barShown) const;
@@ -283,10 +311,12 @@ class TextEditor : public Component, public LoupeSource {
 
     void begin(Context& context, ItemStack::Id id, const math::Rect2D& bounds, bool pressed);
     void end(Context& context);
-    void note(Context& context, TextEditing::Result result);
 
     // Brings the view up to the document after the edits that it did not see, at the scroll of the editor.
     void refresh(Context& context);
+
+    // Scrolls the line that a point of the lane at the end of the lines names to the middle of the area.
+    void scrollSide(Context& context, math::Vec2 point);
 
     // Shows a document that replaced the one shown without changes, as another document or a value from the GUI does.
     void replaceShown();
@@ -384,10 +414,12 @@ class TextEditor : public Component, public LoupeSource {
     bool following = false;
     bool overflowed = false;
 
-    // Where the lines and the gutter lie in this frame in UI coordinates, whether a kind over the editor took the last press on the gutter, which then drags nothing, and how far the lines scroll across and along.
+    // Where the lines, the gutter and the lane at their end lie in this frame in UI coordinates, whether a kind over the editor took the last press on the gutter, which then drags nothing, whether the last press fell on the lane at the end, whose drag scrolls, and how far the lines scroll across and along.
     math::Rect2D area;
     math::Rect2D gutterArea;
     bool gutterHeld = false;
+    math::Rect2D sideArea;
+    bool sideHeld = false;
     text::Style style;
     double scrollX = 0.0;
     double scrollY = 0.0;

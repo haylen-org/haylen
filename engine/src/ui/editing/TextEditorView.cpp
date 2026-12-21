@@ -16,6 +16,55 @@ void TextEditorView::reset() {
     heights = text::LineHeights();
     measured = false;
     count = 0;
+    applied.clear();
+}
+
+void TextEditorView::setHidden(std::span<const Hidden> ranges) {
+    if (!std::ranges::equal(ranges, hidden)) {
+        hidden.assign(ranges.begin(), ranges.end());
+    }
+}
+
+void TextEditorView::applyHidden(float estimate) {
+    if (applied == hidden) {
+        return;
+    }
+
+    for (const Hidden& range : applied) {
+        for (std::size_t line = range.first; line <= range.last && line < heights.size(); ++line) {
+            heights.set(line, estimate);
+        }
+    }
+
+    for (const Hidden& range : hidden) {
+        for (std::size_t line = range.first; line <= range.last && line < heights.size(); ++line) {
+            heights.set(line, 0.0F);
+        }
+    }
+
+    applied.assign(hidden.begin(), hidden.end());
+}
+
+const TextEditorView::Hidden* TextEditorView::findHidden(std::size_t line) const noexcept {
+    const auto found = std::ranges::upper_bound(hidden, line, {}, &Hidden::first);
+    if (found == hidden.begin() || std::prev(found)->last < line) {
+        return nullptr;
+    }
+
+    return &*std::prev(found);
+}
+
+std::size_t TextEditorView::findShown(std::size_t line, bool down) const noexcept {
+    const Hidden* range = findHidden(line);
+    if (range == nullptr) {
+        return line;
+    }
+
+    if (down && range->last + 1 < document.getLineCount()) {
+        return range->last + 1;
+    }
+
+    return range->first > 0 ? range->first - 1 : range->last + 1;
 }
 
 // The lines of a change replace the lines it covers in the document before it, from the last change to the first, so the lines of each change still count from the document before every change.
@@ -24,11 +73,28 @@ void TextEditorView::edit(const text::ChangeSet& changes) {
         return;
     }
 
+    // A hidden range that a change reaches shows again at its estimated height, and the ranges after a change move with their lines.
     const std::vector<text::ChangeSet::Change>& list = changes.getChanges();
     for (auto change = list.rbegin(); change != list.rend(); ++change) {
         const std::size_t first = document.getLineOf(change->from);
         const std::size_t last = document.getLineOf(change->to);
         const auto added = static_cast<std::size_t>(std::ranges::count(change->text, '\n'));
+        for (auto range = applied.begin(); range != applied.end();) {
+            if (range->last < first) {
+                ++range;
+            } else if (range->first > last) {
+                range->first = range->first + added - (last - first);
+                range->last = range->last + added - (last - first);
+                ++range;
+            } else {
+                for (std::size_t line = range->first; line <= range->last; ++line) {
+                    heights.set(line, heights.getEstimate());
+                }
+
+                range = applied.erase(range);
+            }
+        }
+
         heights.splice(first, last - first + 1, added + 1);
     }
 
@@ -46,12 +112,14 @@ void TextEditorView::update(Context& context, const text::Document& shown, Theme
         measuredSize = style.size;
         measuredWidth = width;
         measured = true;
+        applied.clear();
     } else if (heights.size() != shown.getLineCount()) {
         throw std::logic_error(std::format("The editor shows a document of {} lines while it keeps the heights of {} lines.", shown.getLineCount(), heights.size()));
     }
 
     heights.setEstimate(estimate);
     document = shown;
+    applyHidden(estimate);
 
     // The view lays out a page past each edge of the band, so a caret that moves by a line or a page finds its line laid out, and every line takes its measured height before the line after it takes its top.
     const std::size_t lineCount = document.getLineCount();
@@ -63,6 +131,11 @@ void TextEditorView::update(Context& context, const text::Document& shown, Theme
     count = 0;
     widest = 0.0F;
     while (line < lineCount && past <= kMargin) {
+        if (const Hidden* range = findHidden(line)) {
+            line = range->last + 1;
+            continue;
+        }
+
         if (count == lines.size()) {
             lines.emplace_back();
         }
@@ -105,12 +178,11 @@ double TextEditorView::getTop(std::size_t line) const {
     return heights.getTop(line);
 }
 
+// The laid lines skip the hidden ones, so a line is found by its index among them.
 const TextEditorView::Line* TextEditorView::findLaid(std::size_t line) const noexcept {
-    if (count == 0 || line < lines.front().index || line > lines[count - 1].index) {
-        return nullptr;
-    }
-
-    return &lines[line - lines.front().index];
+    const std::span<const Line> laid = getLines();
+    const auto found = std::ranges::lower_bound(laid, line, {}, &Line::index);
+    return found != laid.end() && found->index == line ? &*found : nullptr;
 }
 
 std::size_t TextEditorView::getLineOf(std::size_t position) const {
@@ -174,11 +246,11 @@ std::size_t TextEditorView::moveAcross(std::size_t position, bool right) const {
     }
 
     if (forward && line + 1 < document.getLineCount()) {
-        return getLineStart(line + 1);
+        return getLineStart(findShown(line + 1, true));
     }
 
     if (!forward && line > 0) {
-        return getLineEnd(line - 1);
+        return getLineEnd(findShown(line - 1, false));
     }
 
     return position;
@@ -207,7 +279,7 @@ std::size_t TextEditorView::moveAlong(std::size_t position, bool down) const {
         return 0;
     }
 
-    return findOnLine(down ? line + 1 : line - 1, caret.x, !down);
+    return findOnLine(findShown(down ? line + 1 : line - 1, down), caret.x, !down);
 }
 
 // A line that the view did not lay out, which only a jump of the caret past the pages around the band reaches, takes the caret at its start.

@@ -69,6 +69,10 @@ bool RuleHighlighter::isDone() const noexcept {
     return firstDirty >= endStates.size();
 }
 
+bool RuleHighlighter::isRegionOpen(std::size_t line) const noexcept {
+    return line < endStates.size() && endStates[line] != kRoot && endStates[line] != kUnknown;
+}
+
 void RuleHighlighter::findTokens(std::size_t line, std::vector<RangeSet::Range>& found) const {
     const std::size_t begin = document.getLineStart(line);
     const std::size_t end = line + 1 < document.getLineCount() ? document.getLineStart(line + 1) : document.size() + 1;

@@ -94,6 +94,14 @@ int HighlighterBinding::tokens(lua_State* L) {
     return 1;
 }
 
+// Tells whether a region of the rules, such as a long comment, is open at the end of a line, counted from 1.
+int HighlighterBinding::regionOpen(lua_State* L) {
+    const haylen::text::RuleHighlighter& highlighter = lua::Userdata::check<haylen::text::RuleHighlighter>(L, 1);
+    const haylen::text::Document& document = highlighter.getDocument();
+    lua::Stack::push(L, highlighter.isRegionOpen(DocumentBinding::readLine(L, 2, document, document.getLineCount())));
+    return 1;
+}
+
 void HighlighterBinding::install(lua_State* L) {
     // clang-format off
     lua::ClassBuilder<haylen::text::RuleHighlighter>(L)
@@ -102,6 +110,7 @@ void HighlighterBinding::install(lua_State* L) {
         .property("done", &lua::Binding::native<&done>)
         .function("update", &lua::Binding::native<&update>)
         .function("tokens", &lua::Binding::native<&tokens>)
+        .function("regionOpen", &lua::Binding::native<&regionOpen>)
         .install();
     // clang-format on
 }

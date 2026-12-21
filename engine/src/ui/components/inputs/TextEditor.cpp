@@ -259,10 +259,13 @@ TextEditor::Geometry TextEditor::place(Context& context, const math::Rect2D& bou
     geometry.inner = barShown ? Scrollbar::getContentBox(context, geometry.barArea, padded, false) : padded;
 
     const float gutterWidth = getGutterWidth(context);
+    const float sideWidth = std::min(getSideWidth(context), std::max(0.0F, geometry.inner.width - gutterWidth));
     const math::Rect2D gutter{geometry.inner.x, geometry.inner.y, gutterWidth, geometry.inner.height};
-    const math::Rect2D lines = math::Rect2D::fromMinMax({geometry.inner.x + gutterWidth, geometry.inner.y}, geometry.inner.getMax());
+    const math::Rect2D lines = math::Rect2D::fromMinMax({geometry.inner.x + gutterWidth, geometry.inner.y}, {geometry.inner.getRight() - sideWidth, geometry.inner.getBottom()});
+    const math::Rect2D side{geometry.inner.getRight() - sideWidth, geometry.inner.y, sideWidth, geometry.inner.height};
     geometry.gutter = context.mirror(gutter, geometry.inner);
     geometry.text = context.mirror(lines, geometry.inner);
+    geometry.side = context.mirror(side, geometry.inner);
 
     const float paddingX = context.getMetric(Theme::Metric::ControlPaddingX) * 0.5F;
     const float paddingY = context.getMetric(Theme::Metric::ControlPaddingY);
@@ -322,6 +325,7 @@ void TextEditor::note(Context& context, TextEditing::Result result) {
     changedThisFrame = true;
     blinkStart = now;
     if (!result.textChanged) {
+        noteSelection();
         return;
     }
 
@@ -341,6 +345,22 @@ void TextEditor::note(Context& context, TextEditing::Result result) {
     } else if (result.changes) {
         unseen = std::move(result.changes);
     }
+
+    noteSelection();
+}
+
+// The line goes to the middle of the area, within the reach of the scroll.
+void TextEditor::scrollSide(Context& context, math::Vec2 point) {
+    const std::optional<std::size_t> line = findSideLine(point - look.offset);
+    if (!line) {
+        return;
+    }
+
+    const double reach = std::max(0.0, view.getHeight() - area.height);
+    const double top = std::clamp(view.getTop(*line) - static_cast<double>(area.height) * 0.5, 0.0, reach);
+    scrollY = top;
+    scrolling.lines.jumpTo(top);
+    refresh(context);
 }
 
 void TextEditor::refresh(Context& context) {
@@ -400,7 +420,13 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
 
         const bool word = pressed && pressed->word;
         const math::Vec2 point = pressed ? pressed->position : frame.getLastPosition();
-        gutterHeld = gutterArea.contains(point) && pressGutter(context, view.findLine(point.y - getOrigin().y));
+        sideHeld = sideArea.contains(point);
+        if (sideHeld) {
+            scrollSide(context, point);
+            return;
+        }
+
+        gutterHeld = gutterArea.contains(point) && pressGutter(context, view.findLine(point.y - getOrigin().y), point - look.offset);
         if (gutterHeld) {
             return;
         }
@@ -429,6 +455,11 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
             session.requestEditMenu(std::nullopt);
         }
 
+        return;
+    }
+
+    if (sideHeld && button.down) {
+        scrollSide(context, frame.getLastPosition());
         return;
     }
 
@@ -609,6 +640,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     context.addPointerPart(bounds, id, false);
     area = geometry.area;
     gutterArea = geometry.gutter;
+    sideArea = geometry.side;
     style = Typography::getStyle(context, font, wrap ? std::max(1.0F, area.width) : -1.0F);
     style.balance = text::Balance::None;
 
@@ -784,6 +816,8 @@ bool TextEditor::keepLines(Context& context, const Geometry& geometry, math::Vec
     const float marks = getMarkWidth(context);
     const math::Rect2D lane = context.mirror({geometry.gutter.x, geometry.gutter.y, marks, geometry.gutter.height}, geometry.gutter);
     changed = keepMarks(context, lane.translated(math::Vec2{} - offset), origin) || changed;
+    changed = keepOverlay(context, offset) || changed;
+    changed = keepSide(context, geometry.side.translated(math::Vec2{} - offset), scrollY, area.height) || changed;
     const math::Rect2D numberArea = context.mirror({geometry.gutter.x + marks, geometry.gutter.y, geometry.gutter.width - marks, geometry.gutter.height}, geometry.gutter);
     const float right = numberArea.getRight() - context.getMetric(Theme::Metric::ControlPaddingX) * 0.5F - offset.x;
     std::string& label = context.getFrameText();
@@ -1102,6 +1136,7 @@ void TextEditor::paintEditor(Painter& painter, Context& context, bool alone) con
     }
 
     paintMarks(painter, context);
+    paintSide(painter, context);
 
     painter.pushClip(look.text);
     if (alone) {
@@ -1114,6 +1149,8 @@ void TextEditor::paintEditor(Painter& painter, Context& context, bool alone) con
         const ShownLine& line = look.lines[index];
         Typography::drawLayout(painter, context, look.font, line.text, look.style, line.at, line.colors);
     }
+
+    paintOverlay(painter, context);
 
     if (alone) {
         paintCarets(painter, context);

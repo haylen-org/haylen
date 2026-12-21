@@ -41,6 +41,7 @@ class HighlighterBinding final {
     static int done(lua_State* L);
     static int update(lua_State* L);
     static int tokens(lua_State* L);
+    static int regionOpen(lua_State* L);
 };
 
 } // namespace haylen::lua::text

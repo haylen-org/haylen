@@ -39,6 +39,14 @@ class TextEditorView final : public ShownText {
         std::optional<TextFieldLayout> layout;
     };
 
+    // Lines that the view hides, as a fold does, from `first` to `last`.
+    struct Hidden {
+        std::size_t first = 0;
+        std::size_t last = 0;
+
+        friend bool operator==(const Hidden&, const Hidden&) = default;
+    };
+
     TextEditorView() = default;
     TextEditorView(const TextEditorView&) = delete;
     TextEditorView& operator=(const TextEditorView&) = delete;
@@ -51,6 +59,12 @@ class TextEditorView final : public ShownText {
 
     // Forgets every measured height, as a document that replaces the one shown does.
     void reset();
+
+    // Hides the ranges of lines, sorted and apart, from the next update, which takes them no height and lays none of them out. The ranges count the lines of the document after the changes that `edit` took.
+    void setHidden(std::span<const Hidden> ranges);
+
+    // The line itself when it shows, or the nearest line after it or before it that shows.
+    [[nodiscard]] std::size_t findShown(std::size_t line, bool down) const noexcept;
 
     [[nodiscard]] double getHeight() const noexcept {
         return heights.getTotal();
@@ -82,6 +96,10 @@ class TextEditorView final : public ShownText {
     static constexpr std::size_t kMargin = 8;
 
     [[nodiscard]] const Line* findLaid(std::size_t line) const noexcept;
+    [[nodiscard]] const Hidden* findHidden(std::size_t line) const noexcept;
+
+    // Gives the hidden lines that the heights hold their estimated height and the lines to hide no height.
+    void applyHidden(float estimate);
     [[nodiscard]] std::size_t getLineOf(std::size_t position) const;
     [[nodiscard]] std::size_t getLineStart(std::size_t line) const;
     [[nodiscard]] std::size_t getLineEnd(std::size_t line) const;
@@ -95,6 +113,10 @@ class TextEditorView final : public ShownText {
     std::vector<Line> lines;
     std::size_t count = 0;
     float widest = 0.0F;
+
+    // The lines to hide, and the lines that the heights hide now.
+    std::vector<Hidden> hidden;
+    std::vector<Hidden> applied;
 
     // What the heights were measured with, which another font, size or width estimates again.
     Theme::Font measuredFont = Theme::Font::Body;

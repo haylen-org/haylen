@@ -55,6 +55,7 @@ TEST_F(DocumentLuaTest, HighlightsBuffersAsTheyChange) {
     fixture.runLua("buffer = text.newBuffer('local a = 1\\nreturn a') highlighter = text.newHighlighter('lua', buffer)");
     EXPECT_EQ(lua("local done = highlighter:update(1) local t = highlighter:tokens(1)[1] return tostring(done) .. ' ' .. highlighter.name .. ' ' .. t.from .. ' ' .. t.to .. ' ' .. t.token"), "true lua 0 5 keyword");
     EXPECT_EQ(lua("buffer:replace(0, 0, '--[[\\n') return tostring(highlighter.done) .. ' ' .. tostring(highlighter:update(1)) .. ' ' .. highlighter:tokens(3)[1].token"), "false true comment");
+    EXPECT_EQ(lua("return tostring(highlighter:regionOpen(1)) .. ' ' .. tostring(highlighter:regionOpen(3))"), "true true");
     fixture.runLua("custom = text.newHighlighter({name = 'tiny', keywords = {keyword = {'go'}}, numbers = 'number'}, text.newBuffer('go 42')) custom:update(1)");
     EXPECT_EQ(lua("local t = custom:tokens(1) return #t .. ' ' .. t[2].token .. ' ' .. table.concat(custom.tokenNames, ',')"), "2 number keyword,number");
     EXPECT_NE(lua("text.newHighlighter('cobol', buffer)").find("There are no built-in highlight rules named \"cobol\""), std::string::npos);

@@ -9,12 +9,14 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/text/ColorRun.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "runtime/headless/TextInput.hpp"
 #include "support/AllocationTracker.hpp"
@@ -46,6 +48,15 @@ class CodeEditorTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] math::Color getColor(Theme::Color role) {
         return getUi().getContext().getColor(role);
+    }
+
+    // The box of the minimap over the lines that show.
+    [[nodiscard]] std::optional<math::Rect2D> findShownBox() {
+        const math::Color muted = getColor(Theme::Color::TextMuted);
+        const math::Color shade = muted.withAlpha(muted.a * 0.18F);
+        const DrawListPlayer::Drawn drawn = inspect(getUi());
+        const auto box = std::ranges::find_if(drawn.shapes, [&](const graphics2d::Shape& shape) { return shape.color == shade; });
+        return box == drawn.shapes.end() ? std::nullopt : std::optional<math::Rect2D>(box->bounds);
     }
 
     // The shapes of the last frame that fill in a color, or that only outline in it.
@@ -138,22 +149,108 @@ TEST_F(CodeEditorTest, MarksTheLinesAndReportsPressesOnTheGutter) {
     EXPECT_EQ(getValue(*gui), "a\nb\nc");
 }
 
-// The language and the marks refuse what they cannot read with a sentence that names the property.
-TEST_F(CodeEditorTest, RefusesALanguageItDoesNotKnow) {
+// A block folds by its indentation, the caret moves over the lines it hides, an edit outside it keeps it, and the command `unfold` shows its lines again.
+TEST_F(CodeEditorTest, FoldsABlockByItsIndentation) {
+    auto gui = mountEditor({{"value", "function f()\n    a()\n    b()\nend\nlast"}});
+    run(*gui, "focus");
+    run(*gui, "fold", {{"line", 1}});
+    EXPECT_THROW((void)findDrawnText(getUi(), "    a()"), std::exception);
+    EXPECT_NO_THROW((void)findDrawnText(getUi(), "end"));
+    EXPECT_NO_THROW((void)findDrawnText(getUi(), "\u2026"));
+
+    key(input::Key::Down);
+    type(U"X");
+    EXPECT_EQ(getValue(*gui), "function f()\n    a()\n    b()\nXend\nlast");
+    frames(2);
+    EXPECT_THROW((void)findDrawnText(getUi(), "    b()"), std::exception);
+
+    run(*gui, "unfold", {{"line", 1}});
+    EXPECT_NO_THROW((void)findDrawnText(getUi(), "    b()"));
+}
+
+// A region of the rules folds through the line that closes it, and a caret that lands inside a fold shows its lines again.
+TEST_F(CodeEditorTest, FoldsARegionAndOpensItForTheCaret) {
+    auto gui = mountEditor({{"document", "main.lua"}, {"value", "--[[\none\ntwo\n]]\nx = 1"}});
+    run(*gui, "focus");
+    run(*gui, "fold", {{"line", 1}});
+    EXPECT_THROW((void)findDrawnText(getUi(), "two"), std::exception);
+    EXPECT_THROW((void)findDrawnText(getUi(), "]]"), std::exception);
+    EXPECT_NO_THROW((void)findDrawnText(getUi(), "x = 1"));
+
+    run(*gui, "goToLine", {{"line", 3}});
+    EXPECT_NO_THROW((void)findDrawnText(getUi(), "two"));
+}
+
+// Folding every block keeps the lines at the outermost level, and unfolding every block shows them all.
+TEST_F(CodeEditorTest, FoldsEveryBlock) {
+    auto gui = mountEditor({{"value", "a\n  b\n    c\n  d\ne\n  f"}});
+    run(*gui, "foldAll");
+    for (const std::string_view shown : {"a", "e"}) {
+        EXPECT_NO_THROW((void)findDrawnText(getUi(), shown));
+    }
+
+    for (const std::string_view folded : {"  b", "    c", "  d", "  f"}) {
+        EXPECT_THROW((void)findDrawnText(getUi(), folded), std::exception);
+    }
+
+    run(*gui, "unfoldAll");
+    EXPECT_NO_THROW((void)findDrawnText(getUi(), "    c"));
+}
+
+// A diagnostic underlines its columns with a wave in the color of its severity, and its message follows the end of its line.
+TEST_F(CodeEditorTest, UnderlinesDiagnosticsAndShowsTheirMessages) {
+    const core::Json decorations = core::Json::array({{{"line", 1}, {"from", 7}, {"to", 11}, {"severity", "warning"}, {"message", "Unused value."}}, {{"line", 2}, {"severity", "hint"}, {"message", "Returns 3."}}});
+    auto gui = mountEditor({{"value", "local value = 1\nreturn 3"}, {"decorations", decorations}});
+    frames(2);
+    const DrawListPlayer::Drawn drawn = inspect(getUi());
+    const math::Color warning = getColor(Theme::Color::Warning);
+    const auto waves = std::ranges::count_if(drawn.polylines, [&](const DrawList::Polyline& line) { return line.color == warning; });
+    EXPECT_EQ(waves, 1);
+    EXPECT_EQ(findDrawnText(getUi(), "Unused value.").style.color, getColor(Theme::Color::WarningText));
+    EXPECT_EQ(findDrawnText(getUi(), "Returns 3.").style.color, getColor(Theme::Color::TextMuted));
+    EXPECT_EQ(gui->getProperties("editor")->at("decorations"), decorations);
+}
+
+// The minimap shows every line of a long document in a lane at the end of the lines with a box over the lines that show, and a press in the lane scrolls the line under it to the middle of the area.
+TEST_F(CodeEditorTest, ShowsAMinimapThatScrolls) {
+    std::string source;
+    for (int line = 1; line <= 200; ++line) {
+        source += "local v" + std::to_string(line) + " = " + std::to_string(line) + "\n";
+    }
+
+    auto gui = mountEditor({{"document", "main.lua"}, {"value", source}, {"minimap", true}});
+    frames(3);
+    const std::optional<math::Rect2D> shown = findShownBox();
+    ASSERT_TRUE(shown.has_value());
+    EXPECT_GT(inspect(getUi()).shapes.size(), 200U);
+    EXPECT_NO_THROW((void)findDrawnText(getUi(), "local v1 = 1"));
+
+    click({shown->x + shown->width * 0.5F, shown->y + shown->height * 6.0F});
+    frames(2);
+    const std::optional<math::Rect2D> scrolled = findShownBox();
+    ASSERT_TRUE(scrolled.has_value());
+    EXPECT_GT(scrolled->y, shown->y);
+    EXPECT_THROW((void)findDrawnText(getUi(), "local v1 = 1"), std::exception);
+}
+
+// The language, the marks, the decorations and the folds refuse what they cannot read with a sentence that names the property or the command.
+TEST_F(CodeEditorTest, RefusesWhatItCannotRead) {
     auto gui = mountEditor({});
     EXPECT_THROW(gui->set("editor", {{"language", "cobol"}}), std::invalid_argument);
     EXPECT_THROW(gui->set("editor", {{"markers", core::Json::array({{{"line", 0}}})}}), std::invalid_argument);
     EXPECT_THROW(gui->set("editor", {{"markers", core::Json::array({{{"line", 1}, {"kind", "note"}}})}}), std::invalid_argument);
+    EXPECT_THROW(gui->set("editor", {{"decorations", core::Json::array({{{"line", 1}, {"from", 3}}})}}), std::invalid_argument);
+    EXPECT_THROW(run(*gui, "fold", {{"line", 0}}), std::invalid_argument);
 }
 
-// A frame that draws the colored lines, the marks and the brackets that the frame before drew allocates nothing.
+// A frame that draws the colored lines, the marks, the brackets and the minimap that the frame before drew allocates nothing.
 TEST_F(CodeEditorTest, DrawsHighlightedCodeWithoutAllocating) {
     std::string source;
     for (int line = 0; line < 2000; ++line) {
         source += "(value + call(\"text\", 1)) -- note\n";
     }
 
-    auto gui = mountEditor({{"document", "main.lua"}, {"value", source}, {"markers", core::Json::array({{{"line", 1}}, {{"line", 2}, {"kind", "error"}}})}});
+    auto gui = mountEditor({{"document", "main.lua"}, {"value", source}, {"minimap", true}, {"markers", core::Json::array({{{"line", 1}}, {{"line", 2}, {"kind", "error"}}})}});
     run(*gui, "focus");
     frames(30);
     ASSERT_EQ(countShapes(getColor(Theme::Color::BorderStrong), true), 2U);
@@ -161,6 +258,30 @@ TEST_F(CodeEditorTest, DrawsHighlightedCodeWithoutAllocating) {
     const test::AllocationTracker tracker;
     frames(10);
     EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// The frames after an edit of one line highlight that line again, lay it out and draw it with the minimap without allocating, once the line showed both of its texts before.
+TEST_F(CodeEditorTest, HighlightsAnEditedLineWithoutAllocating) {
+    std::string source;
+    for (int line = 0; line < 200; ++line) {
+        source += "local value = call(\"text\", 1) -- note\n";
+    }
+
+    auto gui = mountEditor({{"document", "main.lua"}, {"value", source}, {"minimap", true}});
+    run(*gui, "focus");
+    frames(5);
+    type(U"x");
+    frames(5);
+    for (const std::string_view name : {"undo", "redo", "undo"}) {
+        run(*gui, name);
+        frames(3);
+    }
+
+    gui->command(getUi().getContext(), "editor", "redo", core::Json::object());
+    const test::AllocationTracker tracker;
+    frames(3);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    EXPECT_EQ(getValue(*gui).front(), 'x');
 }
 
 } // namespace haylen::ui

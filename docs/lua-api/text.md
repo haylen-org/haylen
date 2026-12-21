@@ -309,6 +309,10 @@ Highlights the lines that wait for about `budget` seconds at most and returns `t
 
 Returns the tokens of a line as a list of `{from, to, token}` tables, where `token` is the name of the token.
 
+### highlighter:regionOpen(line)
+
+Returns `true` when a region of the rules, such as a long comment or a long string, is open at the end of the line, counted from 1, which a fold of the region reads. A line that is not highlighted yet returns `false`.
+
 ```lua
 local text = require('haylen.text')
 local scene = require('haylen.scene')

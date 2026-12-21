@@ -1023,12 +1023,25 @@ A code editor is a `textEditor` for code, as the [code editor section of the tex
 | `indent` | integer from 0 to 16 | `4` | The spaces of one level of indentation, which a new line, Tab and the lines that Tab indents take. With `0`, they take a tab. |
 | `pairs` | boolean | `true` | Closes brackets and quotes as they open, types over a closer that follows the caret, wraps a selection in the pair typed over it, and removes an empty pair with one backspace. |
 | `brackets` | boolean | `true` | Outlines the bracket at the caret and the one that matches it. |
+| `folding` | boolean | `true` | Shows an arrow in the gutter beside each line that starts a block, which folds the block or shows it again. A block is a region of the rules that opens on the line, such as a long comment, or the lines after it that indent deeper. |
+| `minimap` | boolean | `false` | Shows a lane at the end of the lines with the whole document in small, in the colors of its tokens, and a box over the lines that show. A press or a drag in the lane scrolls the line under it to the middle of the area. |
+| `decorations` | list of tables | `{}` | Diagnostics and hints of the lines, each `{line = number, from = number, to = number, severity = string, message = string}`. The line and the columns count from 1, and `from` and `to` mark the first and the last column of the range, or both stay out to cover the whole line. The severity is `'error'`, the default, `'warning'`, `'information'` or `'hint'`. A diagnostic underlines its columns with a wave in the color of its severity, a hint underlines nothing, and the messages of a line show after its end. |
 
 Each token takes the color of the theme named after it, such as `codeKeyword` for the token `keyword`, as the [theme colors](#theme-colors) list, and a token without such a color takes the color of the text.
 
 | Event | Fields | When |
 | --- | --- | --- |
-| `gutter` | `line` | The person pressed the gutter beside a line, counted from 1, which neither moves the carets nor selects. |
+| `gutter` | `line` | The person pressed the gutter beside a line, counted from 1, outside the arrow of a block, which neither moves the carets nor selects. |
+
+The editor answers the commands of `textEditor` and these:
+
+| Command | Arguments | What it does |
+| --- | --- | --- |
+| `'fold'` | `{line = number}` | Folds the block that starts at the line, counted from 1, which hides its lines after the first and shows `…` after the first. A line that starts no block folds nothing. |
+| `'unfold'` | `{line = number}` | Shows the lines of the folds that start at the line or hide it. |
+| `'foldAll'` and `'unfoldAll'` | none | Fold every block, the blocks inside other blocks too, or show every line. |
+
+A fold shows its lines again when an edit reaches them, or when a caret lands on them, as `goToLine` or a search puts it.
 
 ```lua
 local ui = require('haylen.ui')

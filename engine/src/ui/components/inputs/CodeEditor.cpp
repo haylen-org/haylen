@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cctype>
 #include <limits>
+#include <span>
+#include <tuple>
 #include <utility>
 
 #include "haylen/core/JsonValidator.hpp"
@@ -12,6 +14,7 @@
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
+#include "ui/Widgets.hpp"
 
 namespace haylen::ui {
 
@@ -25,6 +28,9 @@ void CodeEditor::describe(KindBuilder<CodeEditor>& builder) {
     builder.property<&CodeEditor::indent>("indent", {.minimum = 0, .maximum = 16, .flags = inspected});
     builder.property<&CodeEditor::pairs>("pairs", {.flags = inspected});
     builder.property<&CodeEditor::brackets>("brackets", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.property<&CodeEditor::folding>("folding", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&CodeEditor::minimap>("minimap", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.custom<&CodeEditor::readDecorations, &CodeEditor::writeDecorations>("decorations", {.invalidation = Invalidation::kPaint});
 }
 
 CodeEditor::CodeEditor() : TextEditor(Defaults{.wrap = false, .lineNumbers = true, .font = Theme::Font::Monospace}) {}
@@ -111,6 +117,80 @@ core::Json CodeEditor::writeMarkers(std::string_view) const {
     return list;
 }
 
+// The decorations are a list of tables with the line of each, counted from one, its columns from `from` to `to`, its severity, an error by default, and its message.
+void CodeEditor::readDecorations(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    const std::string_view example = "must be a list of tables such as {line = 4, from = 7, to = 12, severity = 'warning', message = 'Unused value.'}";
+    if (!value->is_null() && !value->is_array()) {
+        reader.fail(name, example);
+    }
+
+    std::vector<Decoration> next;
+    const std::string subject = "\"" + std::string(getKind()) + ".decorations\"";
+    const core::Json empty = core::Json::array();
+    for (const core::Json& item : value->is_array() ? *value : empty) {
+        if (!item.is_object()) {
+            reader.fail(name, example);
+        }
+
+        core::JsonValidator::requireKnownKeys(item, {"line", "from", "to", "severity", "message"}, subject);
+        Decoration decoration;
+        for (const auto& [key, field, least] : {std::tuple{"line", &decoration.line, 1}, std::tuple{"from", &decoration.from, 1}, std::tuple{"to", &decoration.to, 1}}) {
+            const auto found = item.find(key);
+            const bool missing = found == item.end();
+            if ((missing && *field != 0) || (!missing && (!found->is_number_integer() || found->get<std::int64_t>() < least))) {
+                reader.fail(name, std::string("takes a whole number from 1 in \"") + key + "\" of every decoration");
+            }
+
+            *field = missing ? *field : found->get<std::size_t>();
+        }
+
+        if (decoration.to < decoration.from || (decoration.from == 0) != (decoration.to == 0)) {
+            reader.fail(name, "takes both \"from\" and \"to\" of a decoration, with \"to\" from \"from\" on, or neither");
+        }
+
+        const auto severity = item.find("severity");
+        if (severity != item.end()) {
+            const std::optional<Severity> read = severity->is_string() ? core::EnumNames<Severity>::fromName(severity->get_ref<const std::string&>()) : std::nullopt;
+            if (!read) {
+                reader.fail(name, "takes \"error\", \"warning\", \"information\" or \"hint\" in \"severity\" of every decoration");
+            }
+
+            decoration.severity = *read;
+        }
+
+        const auto message = item.find("message");
+        if (message != item.end() && !message->is_string()) {
+            reader.fail(name, "takes a string in \"message\" of every decoration");
+        }
+
+        decoration.message = message != item.end() ? message->get<std::string>() : std::string();
+        next.push_back(std::move(decoration));
+    }
+
+    std::ranges::stable_sort(next, {}, &Decoration::line);
+    decorations = std::move(next);
+}
+
+core::Json CodeEditor::writeDecorations(std::string_view) const {
+    core::Json list = core::Json::array();
+    for (const Decoration& decoration : decorations) {
+        core::Json item{{"line", decoration.line}, {"severity", core::EnumNames<Severity>::name(decoration.severity)}, {"message", decoration.message}};
+        if (decoration.from > 0) {
+            item["from"] = decoration.from;
+            item["to"] = decoration.to;
+        }
+
+        list.push_back(std::move(item));
+    }
+
+    return list;
+}
+
 CodeTyping::Options CodeEditor::getTypingOptions() const noexcept {
     return {.indentWidth = static_cast<std::size_t>(indent), .pairs = pairs};
 }
@@ -185,20 +265,64 @@ TextEditing::Result CodeEditor::followNative(Context&, const TextEditing::Result
     return editing.replace(std::move(edit->changes), edit->after, text::Transaction::Kind::Typing, getNow());
 }
 
+// A fold that an edit reaches shows its lines again, and the others follow the edit.
 void CodeEditor::noteEdit(const text::ChangeSet& changes) {
     if (highlighter) {
         highlighter->edit(changes, getEditing().getDocument());
     }
 
     matchStale = true;
+    miniStale = true;
+    if (folds.empty()) {
+        return;
+    }
+
+    std::size_t kept = 0;
+    for (const Fold& fold : folds) {
+        if (!isReached(fold, changes)) {
+            folds[kept++] = {.from = changes.map(fold.from), .to = changes.map(fold.to)};
+        }
+    }
+
+    folds.resize(kept);
+    applyFolds(nullptr);
+}
+
+bool CodeEditor::isReached(const Fold& fold, const text::ChangeSet& changes) noexcept {
+    for (const text::ChangeSet::Change& change : changes.getChanges()) {
+        if (change.from <= fold.to && change.to >= fold.from) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void CodeEditor::noteReplaced() {
+    folds.clear();
+    applyFolds(nullptr);
     startHighlighter();
+}
+
+// A caret that lands on a line that a fold hides, as a search or a jump to a line puts it, shows the lines of that fold again.
+void CodeEditor::noteSelection() {
+    if (hidden.empty()) {
+        return;
+    }
+
+    const text::Document& document = getEditing().getDocument();
+    for (const text::Selection::Range& range : getEditing().getSelection().getRanges()) {
+        const std::size_t line = document.getLineOf(range.head);
+        const bool inside = std::ranges::any_of(hidden, [&](const TextEditorView::Hidden& lines) { return line >= lines.first && line <= lines.last; });
+        if (inside) {
+            unfold(line);
+        }
+    }
 }
 
 void CodeEditor::startHighlighter() {
     matchStale = true;
+    miniStale = true;
     const std::shared_ptr<const text::HighlightRules> rules = findRules();
     if (!rules) {
         highlighter.reset();
@@ -259,6 +383,7 @@ void CodeEditor::prepareLines(Context& context) {
     }
 
     matchStale = true;
+    miniStale = true;
 }
 
 // The tokens of the line count bytes of the document, and the colors count the code points of the line.
@@ -291,37 +416,57 @@ void CodeEditor::colorLine(Context& context, const TextEditorView::Line& line, s
     }
 }
 
+// The lane holds a square for the marks of each line and, while blocks fold, a narrower column of their arrows.
 float CodeEditor::getMarkWidth(Context& context) const {
-    return Typography::getLineHeight(context, getFont());
+    return Typography::getLineHeight(context, getFont()) + getFoldWidth(context);
 }
 
-// Each mark is a square of the lane beside the first row of its line, which breakpoints fill more of than bookmarks and diagnostics.
-bool CodeEditor::keepMarks(Context&, const math::Rect2D& lane, math::Vec2 origin) {
+float CodeEditor::getFoldWidth(Context& context) const {
+    return folding ? Typography::getLineHeight(context, getFont()) * 0.8F : 0.0F;
+}
+
+// Each mark is a square of the lane beside the first row of its line, which breakpoints fill more of than bookmarks and diagnostics, and each line that starts a block shows its arrow in the column of the folds.
+bool CodeEditor::keepMarks(Context& context, const math::Rect2D& lane, math::Vec2 origin) {
+    const float row = Typography::getLineHeight(context, getFont());
+    const float foldWidth = getFoldWidth(context);
+    const math::Rect2D markLane = context.mirror({lane.x, lane.y, lane.width - foldWidth, lane.height}, lane);
+    foldLane = context.mirror({lane.getRight() - foldWidth, lane.y, foldWidth, lane.height}, lane);
     std::size_t count = 0;
+    std::size_t arrows = 0;
     bool changed = false;
     for (const TextEditorView::Line& line : getView().getLines()) {
+        const float top = origin.y + static_cast<float>(line.top);
         const auto first = std::ranges::lower_bound(markers, line.index + 1, {}, &Mark::line);
         for (auto mark = first; mark != markers.end() && mark->line == line.index + 1; ++mark) {
-            const float side = std::min(lane.width, line.height);
+            const float side = std::min(markLane.width, line.height);
             const float inset = side * (mark->kind == Marker::Breakpoint ? 0.2F : (mark->kind == Marker::Bookmark ? 0.25F : 0.35F));
-            const math::Rect2D square{lane.x + (lane.width - side) * 0.5F, origin.y + static_cast<float>(line.top), side, side};
-            const math::Rect2D box{square.x + inset, square.y + inset, side - inset * 2.0F, side - inset * 2.0F};
+            const math::Rect2D box{markLane.x + (markLane.width - side) * 0.5F + inset, top + inset, side - inset * 2.0F, side - inset * 2.0F};
             if (count == shownMarks.size()) {
                 shownMarks.emplace_back();
             }
 
-            ShownMark& shown = shownMarks[count];
-            if (shown.box != box || shown.kind != mark->kind) {
-                shown = {.box = box, .kind = mark->kind};
-                changed = true;
-            }
-
-            ++count;
+            const ShownMark next{.box = box, .kind = mark->kind};
+            changed = changed || shownMarks[count] != next;
+            shownMarks[count++] = next;
         }
+
+        const bool folded = isFolded(line.index);
+        if (foldWidth == 0.0F || (!folded && !findFoldEnd(line.index, kFoldLookahead))) {
+            continue;
+        }
+
+        if (arrows == shownArrows.size()) {
+            shownArrows.emplace_back();
+        }
+
+        const ShownArrow next{.center = {foldLane.getCenter().x, top + std::min(line.height, row) * 0.5F}, .folded = folded};
+        changed = changed || shownArrows[arrows] != next;
+        shownArrows[arrows++] = next;
     }
 
-    changed = changed || count != shownMarkCount;
+    changed = changed || count != shownMarkCount || arrows != shownArrowCount;
     shownMarkCount = count;
+    shownArrowCount = arrows;
     return changed;
 }
 
@@ -346,11 +491,238 @@ void CodeEditor::paintMarks(Painter& painter, Context& context) const {
             break;
         }
     }
+
+    const math::Color muted = context.getColor(Theme::Color::TextMuted);
+    const float size = foldLane.width * 0.3F;
+    for (std::size_t index = 0; index < shownArrowCount; ++index) {
+        const ShownArrow& arrow = shownArrows[index];
+        Widgets::arrow(painter, context, arrow.center, size, arrow.folded ? Widgets::mirror(context, FocusDirection::Right) : FocusDirection::Down, muted);
+    }
 }
 
-bool CodeEditor::pressGutter(Context& context, std::size_t line) {
+// A press on the arrow of a block folds it or shows it again, and any other press on the gutter reports its line.
+bool CodeEditor::pressGutter(Context& context, std::size_t line, math::Vec2 point) {
+    if (folding && foldLane.contains(point)) {
+        if (isFolded(line)) {
+            unfold(line);
+            return true;
+        }
+
+        if (findFoldEnd(line, getEditing().getDocument().getLineCount())) {
+            fold(context, line);
+            return true;
+        }
+    }
+
     context.emit(*this, GutterPressed{.line = static_cast<int>(line + 1)});
     return true;
+}
+
+void CodeEditor::command(Context& context, std::string_view name, const core::Json& arguments) {
+    if (name == "fold" || name == "unfold") {
+        const auto line = arguments.is_object() ? arguments.find("line") : arguments.end();
+        if (line == arguments.end() || !line->is_number_integer() || line->get<std::int64_t>() < 1 || arguments.size() != 1) {
+            throw std::invalid_argument("The \"" + std::string(name) + "\" command of a \"" + std::string(getKind()) + "\" takes a table with \"line\", the number of a line from 1.");
+        }
+
+        const std::size_t index = std::min(line->get<std::size_t>(), getEditing().getDocument().getLineCount()) - 1;
+        if (name == "unfold") {
+            unfold(index);
+        } else if (!isFolded(index)) {
+            fold(context, index);
+        }
+
+        return;
+    }
+
+    if (name == "foldAll" || name == "unfoldAll") {
+        if (!arguments.is_null() && !(arguments.is_object() && arguments.empty())) {
+            throw std::invalid_argument("The \"" + std::string(name) + "\" command of a \"" + std::string(getKind()) + "\" takes no arguments.");
+        }
+
+        if (name == "foldAll") {
+            foldAll(context);
+        } else {
+            folds.clear();
+            applyFolds(nullptr);
+        }
+
+        return;
+    }
+
+    TextEditor::command(context, name, arguments);
+}
+
+bool CodeEditor::isFolded(std::size_t line) const {
+    const text::Document& document = getEditing().getDocument();
+    return std::ranges::any_of(folds, [&](const Fold& fold) { return document.getLineOf(fold.from) == line; });
+}
+
+// The indentation of a line in columns, where a tab reaches the next stop, or nothing for a line of spaces alone.
+std::optional<std::size_t> CodeEditor::findIndent(std::size_t line) {
+    const text::Document& document = getEditing().getDocument();
+    lineText.clear();
+    document.appendText(document.getLineStart(line), document.getLineEnd(line), lineText);
+    const std::size_t stop = indent > 0 ? static_cast<std::size_t>(indent) : 4;
+    std::size_t columns = 0;
+    for (const char character : lineText) {
+        if (character == ' ') {
+            ++columns;
+        } else if (character == '\t') {
+            columns = (columns / stop + 1) * stop;
+        } else {
+            return columns;
+        }
+    }
+
+    return std::nullopt;
+}
+
+// A region that opens on the line folds through the line that closes it, and otherwise the lines after it that indent deeper fold, up to the last of them that is not blank.
+std::optional<std::size_t> CodeEditor::findFoldEnd(std::size_t line, std::size_t limit) {
+    const std::size_t lineCount = getEditing().getDocument().getLineCount();
+    const std::size_t stop = std::min(lineCount, line + 1 + limit);
+    if (highlighter && highlighter->isRegionOpen(line) && (line == 0 || !highlighter->isRegionOpen(line - 1))) {
+        std::size_t next = line + 1;
+        while (next < stop && highlighter->isRegionOpen(next)) {
+            ++next;
+        }
+
+        return std::min(next, lineCount - 1) > line ? std::optional<std::size_t>(std::min(next, lineCount - 1)) : std::nullopt;
+    }
+
+    const std::optional<std::size_t> base = findIndent(line);
+    if (!base) {
+        return std::nullopt;
+    }
+
+    std::optional<std::size_t> last;
+    for (std::size_t next = line + 1; next < stop; ++next) {
+        const std::optional<std::size_t> deeper = findIndent(next);
+        if (!deeper) {
+            continue;
+        }
+
+        if (*deeper <= *base) {
+            break;
+        }
+
+        last = next;
+    }
+
+    return last;
+}
+
+void CodeEditor::addFold(std::size_t header, std::size_t last) {
+    const text::Document& document = getEditing().getDocument();
+    const Fold added{.from = document.getLineEnd(header), .to = document.getLineEnd(last)};
+    const auto at = std::ranges::lower_bound(folds, added.from, {}, &Fold::from);
+    if (at == folds.end() || at->from != added.from) {
+        folds.insert(at, added);
+    }
+}
+
+void CodeEditor::fold(Context& context, std::size_t line) {
+    const std::optional<std::size_t> last = findFoldEnd(line, getEditing().getDocument().getLineCount());
+    if (!last) {
+        return;
+    }
+
+    addFold(line, *last);
+    applyFolds(&context);
+}
+
+// Unfolds the folds that start at the line or hide it.
+void CodeEditor::unfold(std::size_t line) {
+    const text::Document& document = getEditing().getDocument();
+    std::size_t kept = 0;
+    for (const Fold& fold : folds) {
+        const std::size_t header = document.getLineOf(fold.from);
+        const bool over = header == line || (line > header && line <= document.getLineOf(fold.to));
+        if (!over) {
+            folds[kept++] = fold;
+        }
+    }
+
+    if (kept != folds.size()) {
+        folds.resize(kept);
+        applyFolds(nullptr);
+    }
+}
+
+// One pass keeps a stack of the lines whose blocks are open, which a line that indents no deeper closes, and the regions of the rules fold from the lines that open them.
+void CodeEditor::foldAll(Context& context) {
+    const std::size_t lineCount = getEditing().getDocument().getLineCount();
+    std::vector<std::pair<std::size_t, std::size_t>> open;
+    std::size_t lastSolid = 0;
+    for (std::size_t line = 0; line < lineCount; ++line) {
+        if (highlighter && highlighter->isRegionOpen(line) && (line == 0 || !highlighter->isRegionOpen(line - 1))) {
+            if (const std::optional<std::size_t> last = findFoldEnd(line, lineCount)) {
+                addFold(line, *last);
+            }
+        }
+
+        const std::optional<std::size_t> depth = findIndent(line);
+        if (!depth) {
+            continue;
+        }
+
+        while (!open.empty() && open.back().second >= *depth) {
+            if (lastSolid > open.back().first) {
+                addFold(open.back().first, lastSolid);
+            }
+
+            open.pop_back();
+        }
+
+        open.emplace_back(line, *depth);
+        lastSolid = line;
+    }
+
+    for (auto block = open.rbegin(); block != open.rend(); ++block) {
+        if (lastSolid > block->first) {
+            addFold(block->first, lastSolid);
+        }
+    }
+
+    applyFolds(&context);
+}
+
+// Nested folds hide inside the fold around them, and a caret that a fold hides moves to the end of the line that starts it.
+void CodeEditor::applyFolds(Context* context) {
+    const text::Document& document = getEditing().getDocument();
+    hidden.clear();
+    for (const Fold& fold : folds) {
+        const std::size_t first = document.getLineOf(fold.from) + 1;
+        const std::size_t last = document.getLineOf(fold.to);
+        if (!hidden.empty() && first <= hidden.back().last + 1) {
+            hidden.back().last = std::max(hidden.back().last, last);
+        } else if (first <= last) {
+            hidden.push_back({.first = first, .last = last});
+        }
+    }
+
+    hideLines(hidden);
+    if (context == nullptr || hidden.empty()) {
+        return;
+    }
+
+    std::vector<text::Selection::Range> ranges = getEditing().getSelection().getRanges();
+    bool moved = false;
+    for (text::Selection::Range& range : ranges) {
+        for (std::size_t* end : {&range.anchor, &range.head}) {
+            const std::size_t line = document.getLineOf(*end);
+            const auto inside = std::ranges::find_if(hidden, [&](const TextEditorView::Hidden& lines) { return line >= lines.first && line <= lines.last; });
+            if (inside != hidden.end()) {
+                *end = document.getLineEnd(inside->first - 1);
+                moved = true;
+            }
+        }
+    }
+
+    if (moved) {
+        note(*context, getEditing().select(text::Selection(std::move(ranges), getEditing().getSelection().getMainIndex())));
+    }
 }
 
 // The pair is found again only after an edit, a move of the caret or more highlighting, and its boxes follow the scroll in every frame.
@@ -381,6 +753,229 @@ void CodeEditor::paintUnderlay(Painter& painter, Context& context) const {
     for (const math::Rect2D& box : shownMatch) {
         Surfaces::outline(painter, box, color, 0.0F, width);
     }
+}
+
+// Each decoration of a line that shows underlines its columns with a wave, and the messages of the line follow its end in the color of its most severe decoration, as the mark of a fold does after the line that starts it.
+bool CodeEditor::keepOverlay(Context& context, math::Vec2 offset) {
+    const math::Vec2 origin = getOrigin() - offset;
+    const float gap = context.getMetric(Theme::Metric::ControlPaddingX);
+    const float amplitude = std::max(1.0F, Typography::getLineHeight(context, getFont()) * 0.06F);
+    nextPoints.clear();
+    nextWaves.clear();
+    nextNoteCount = 0;
+    for (const TextEditorView::Line& line : getView().getLines()) {
+        const auto first = std::ranges::lower_bound(decorations, line.index + 1, {}, &Decoration::line);
+        const bool folded = isFolded(line.index);
+        if (!folded && (first == decorations.end() || first->line != line.index + 1)) {
+            continue;
+        }
+
+        const math::Rect2D end = getView().getCaretBox(toView(line.end)).translated(origin);
+        if (nextNoteCount == nextNotes.size()) {
+            nextNotes.emplace_back();
+        }
+
+        ShownNote& note = nextNotes[nextNoteCount++];
+        note.text.clear();
+        note.severity = Severity::Hint;
+        note.folded = folded;
+        if (folded) {
+            note.text.assign("\u2026");
+        }
+
+        for (auto decoration = first; decoration != decorations.end() && decoration->line == line.index + 1; ++decoration) {
+            if (!decoration->message.empty()) {
+                note.text.append(note.text.empty() ? "" : "  ").append(decoration->message);
+                note.severity = std::min(note.severity, decoration->severity);
+            }
+
+            if (decoration->severity == Severity::Hint) {
+                continue;
+            }
+
+            const std::size_t from = decoration->from == 0 ? 0 : core::Utf8::getOffset(line.text, decoration->from - 1);
+            const std::size_t to = decoration->to == 0 ? line.text.size() : core::Utf8::getOffset(line.text, decoration->to);
+            columnBoxes.clear();
+            appendBoxes(line.begin + from, line.begin + to, offset, columnBoxes);
+            for (const math::Rect2D& box : columnBoxes) {
+                const std::size_t start = nextPoints.size();
+                for (float x = box.x; x < box.getRight() + amplitude; x += amplitude * 2.0F) {
+                    const bool up = ((nextPoints.size() - start) % 2) == 1;
+                    nextPoints.push_back({std::min(x, box.getRight()), box.getBottom() - (up ? amplitude * 2.0F : amplitude)});
+                }
+
+                nextWaves.push_back({.first = start, .count = nextPoints.size() - start, .severity = decoration->severity});
+            }
+        }
+
+        note.box = {end.getRight() + gap, end.y, 100000.0F, end.height};
+        if (note.text.empty()) {
+            --nextNoteCount;
+        }
+    }
+
+    const bool notesChanged = nextNoteCount != noteCount || !std::equal(nextNotes.begin(), nextNotes.begin() + static_cast<std::ptrdiff_t>(nextNoteCount), notes.begin());
+    const bool changed = notesChanged || nextPoints != wavePoints || nextWaves != waves;
+    if (!changed) {
+        return false;
+    }
+
+    std::swap(nextPoints, wavePoints);
+    std::swap(nextWaves, waves);
+    if (notes.size() < nextNoteCount) {
+        notes.resize(nextNoteCount);
+    }
+
+    for (std::size_t index = 0; index < nextNoteCount; ++index) {
+        notes[index].text.assign(nextNotes[index].text);
+        notes[index].box = nextNotes[index].box;
+        notes[index].severity = nextNotes[index].severity;
+        notes[index].folded = nextNotes[index].folded;
+    }
+
+    noteCount = nextNoteCount;
+    return true;
+}
+
+void CodeEditor::paintOverlay(Painter& painter, Context& context) const {
+    const float width = std::max(1.0F, context.getMetric(Theme::Metric::BorderWidth));
+    for (const ShownWave& wave : waves) {
+        const std::span<const math::Vec2> points(wavePoints.data() + wave.first, wave.count);
+        painter.drawPolyline(points, {.width = width, .color = context.getColor(getSeverityColor(wave.severity, false))});
+    }
+
+    for (std::size_t index = 0; index < noteCount; ++index) {
+        const ShownNote& note = notes[index];
+        if (note.folded) {
+            const math::Vec2 size = Typography::measure(context, getFont(), "\u2026");
+            Surfaces::fill(painter, {note.box.x, note.box.y, size.x + 4.0F, note.box.height}, context.getColor(Theme::Color::AccentBackground), 3.0F);
+        }
+
+        const math::Color color = context.getColor(note.folded ? Theme::Color::TextMuted : getSeverityColor(note.severity, true));
+        Typography::drawAligned(painter, context, getFont(), note.box.translated({note.folded ? 2.0F : 0.0F, 0.0F}), color, note.text, Alignment::Start);
+    }
+}
+
+Theme::Color CodeEditor::getSeverityColor(Severity severity, bool text) noexcept {
+    switch (severity) {
+    case Severity::Error:
+        return text ? Theme::Color::DangerText : Theme::Color::Danger;
+    case Severity::Warning:
+        return text ? Theme::Color::WarningText : Theme::Color::Warning;
+    case Severity::Information:
+        return text ? Theme::Color::InformationText : Theme::Color::Information;
+    case Severity::Hint:
+        return Theme::Color::TextMuted;
+    }
+
+    return Theme::Color::TextMuted;
+}
+
+// The minimap is a lane as wide as five lines of text are high.
+float CodeEditor::getSideWidth(Context& context) const {
+    return minimap ? Typography::getLineHeight(context, getFont()) * 5.0F : 0.0F;
+}
+
+// Each line of the document is a row of a few points, whose runs of characters take the colors of their tokens, and a document taller than the lane shows the rows around the scroll in proportion, with a box over the lines that show.
+bool CodeEditor::keepSide(Context& context, const math::Rect2D& side, double scroll, float height) {
+    if (!minimap || side.width <= 0.0F) {
+        const bool had = !miniBlocks.empty() || miniShown.height > 0.0F;
+        miniBlocks.clear();
+        miniShown = {};
+        miniStale = true;
+        return had;
+    }
+
+    const text::Document& document = getEditing().getDocument();
+    const std::size_t lineCount = document.getLineCount();
+    const float row = std::max(1.5F, Typography::getLineHeight(context, getFont()) * 0.12F);
+    const auto rows = static_cast<std::size_t>(side.height / row);
+    const double reach = std::max(1.0, getView().getHeight() - static_cast<double>(height));
+    const double share = std::clamp(scroll / reach, 0.0, 1.0);
+    const std::size_t first = lineCount > rows ? static_cast<std::size_t>(share * static_cast<double>(lineCount - rows)) : 0;
+    const std::size_t last = std::min(lineCount, first + rows);
+    const std::size_t top = std::clamp(getView().findLine(scroll), first, last);
+    const std::size_t bottom = std::clamp(getView().findLine(scroll + static_cast<double>(height)) + 1, top, last);
+    const math::Rect2D shown{side.x, side.y + static_cast<float>(top - first) * row, side.width, static_cast<float>(bottom - top) * row};
+    bool changed = shown != miniShown;
+    miniShown = shown;
+    if (!miniStale && first == miniFirst && side == miniArea && row == miniRow) {
+        return changed;
+    }
+
+    miniStale = false;
+    miniFirst = first;
+    miniArea = side;
+    miniRow = row;
+    nextBlocks.clear();
+    const float column = row * 0.6F;
+
+    // The lines load again, since an edit may have changed the line that the last scan kept.
+    scanLine = std::numeric_limits<std::size_t>::max();
+    for (std::size_t line = first; line < last; ++line) {
+        loadLine(line);
+        const float y = side.y + static_cast<float>(line - first) * row;
+        std::size_t start = 0;
+        while (start < scanText.size()) {
+            if (scanText[start] == ' ' || scanText[start] == '\t') {
+                ++start;
+                continue;
+            }
+
+            const std::optional<Theme::Color> color = findTokenColor(scanStart + start);
+            std::size_t end = start + 1;
+            while (end < scanText.size() && scanText[end] != ' ' && scanText[end] != '\t' && findTokenColor(scanStart + end) == color) {
+                ++end;
+            }
+
+            const float x = side.x + static_cast<float>(start) * column;
+            if (x < side.getRight()) {
+                nextBlocks.push_back({.box = {x, y, std::min(static_cast<float>(end - start) * column, side.getRight() - x), row * 0.8F}, .color = color});
+            }
+
+            start = end;
+        }
+    }
+
+    if (nextBlocks != miniBlocks) {
+        std::swap(nextBlocks, miniBlocks);
+        changed = true;
+    }
+
+    return changed;
+}
+
+void CodeEditor::paintSide(Painter& painter, Context& context) const {
+    if (miniBlocks.empty() && miniShown.height <= 0.0F) {
+        return;
+    }
+
+    for (const MiniBlock& block : miniBlocks) {
+        const math::Color color = context.getColor(block.color.value_or(Theme::Color::TextMuted));
+        Surfaces::fill(painter, block.box, color.withAlpha(color.a * 0.7F), 0.0F);
+    }
+
+    const math::Color shade = context.getColor(Theme::Color::TextMuted);
+    Surfaces::fill(painter, miniShown, shade.withAlpha(shade.a * 0.18F), 0.0F);
+}
+
+std::optional<std::size_t> CodeEditor::findSideLine(math::Vec2 point) const {
+    if (!minimap || miniRow <= 0.0F) {
+        return std::nullopt;
+    }
+
+    const auto row = static_cast<std::size_t>(std::max(0.0F, point.y - miniArea.y) / miniRow);
+    return std::min(miniFirst + row, getEditing().getDocument().getLineCount() - 1);
+}
+
+std::optional<Theme::Color> CodeEditor::findTokenColor(std::size_t offset) const noexcept {
+    for (const text::RangeSet::Range& token : scanTokens) {
+        if (offset >= token.from && offset < token.to) {
+            return token.value < tokenLooks.size() ? tokenLooks[token.value].color : std::nullopt;
+        }
+    }
+
+    return std::nullopt;
 }
 
 // The bracket after the caret goes first, then the one before it, as the caret stands between them.
