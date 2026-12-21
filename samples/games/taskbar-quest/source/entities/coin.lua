@@ -44,7 +44,7 @@ function coin:grab()
     if self.flying then
         return
     end
-    tween.killTarget(self)
+    tween.cancelTarget(self)
     self.quest.effects:burst('sparks', self.x, self.y - size / 2, 8)
     self:fly(0)
 end

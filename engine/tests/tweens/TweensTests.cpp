@@ -132,8 +132,8 @@ TEST_F(TweensTest, AnimatesAPropertyAndReleasesItsCallbackOnce) {
     EXPECT_EQ(tweens.getCount(), 0U);
 }
 
-// A paused tween keeps its place, a killed one hears that it did not complete, and its handle goes stale.
-TEST_F(TweensTest, PausesResumesAndKillsATweenByItsHandle) {
+// A paused tween keeps its place, a cancelled one hears that it did not complete, and its handle goes stale.
+TEST_F(TweensTest, PausesResumesAndCancelsATweenByItsHandle) {
     Lamp lamp;
     const HaylenHandle tween = tweens.animate(instanceOf(lamp), "brightness", record(), optionsTo(8.0));
     tweens.pause(tween);
@@ -144,15 +144,15 @@ TEST_F(TweensTest, PausesResumesAndKillsATweenByItsHandle) {
     fixture.frames(2, 0.125);
     EXPECT_DOUBLE_EQ(lamp.brightness, 2.0);
 
-    tweens.kill(tween);
+    tweens.cancel(tween);
     EXPECT_EQ(endings, std::vector<bool>{false});
     fixture.frames(2, 0.125);
     EXPECT_EQ(releases, 1);
     EXPECT_EQ(resultOf([&] { tweens.complete(tween); }), HAYLEN_RESULT_STALE);
 }
 
-// The time scale of a tag slows every tween with the tag, and killing the tag ends them.
-TEST_F(TweensTest, ScalesAndKillsTheTweensOfATag) {
+// The time scale of a tag slows every tween with the tag, and cancelling the tag ends them.
+TEST_F(TweensTest, ScalesAndCancelsTheTweensOfATag) {
     Lamp lamp;
     TweensClient::Options options = optionsTo(8.0);
     options.tag = "lights";
@@ -163,7 +163,7 @@ TEST_F(TweensTest, ScalesAndKillsTheTweensOfATag) {
 
     fixture.frames(4, 0.125);
     EXPECT_DOUBLE_EQ(lamp.brightness, 2.0);
-    tweens.killTag("lights");
+    tweens.cancelTag("lights");
     fixture.frames(4, 0.125);
     EXPECT_DOUBLE_EQ(lamp.brightness, 2.0);
     EXPECT_EQ(tweens.getCount(), 0U);

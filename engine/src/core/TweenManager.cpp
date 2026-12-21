@@ -44,7 +44,7 @@ void TweenManager::add(std::shared_ptr<Tween> tween) {
     }
 
     if (!tween->isAlive() || tween->manager != nullptr || tween->isInTimeline()) {
-        throw std::logic_error("A tween plays in one manager or timeline at a time, and a killed tween cannot play again.");
+        throw std::logic_error("A tween plays in one manager or timeline at a time, and a cancelled tween cannot play again.");
     }
 
     tween->manager = this;
@@ -74,7 +74,7 @@ void TweenManager::advanceAll(const FrameClock& clock, bool fixed) {
         for (std::size_t index = 0; index < count; ++index) {
             Tween& tween = *tweens[index];
             if (tween.manager == this && tween.isAlive() && tween.getOwner().isEnded()) {
-                tween.kill();
+                tween.cancel();
                 continue;
             }
 
@@ -164,12 +164,12 @@ void TweenManager::overwrite(const PropertyTween& tween) {
     }
 }
 
-void TweenManager::killTarget(const Lifetime& target) {
+void TweenManager::cancelTarget(const Lifetime& target) {
     for (const auto* list : {&tweens, &pending}) {
         const std::vector<std::shared_ptr<Tween>> snapshot = *list;
         for (const std::shared_ptr<Tween>& candidate : snapshot) {
             if (candidate->isAlive()) {
-                (void)candidate->killTarget(target);
+                (void)candidate->cancelTarget(target);
             }
         }
     }
@@ -184,9 +184,9 @@ std::vector<std::shared_ptr<Tween>> TweenManager::collectTagged(std::string_view
     return tagged;
 }
 
-void TweenManager::killTag(std::string_view tag) {
+void TweenManager::cancelTag(std::string_view tag) {
     for (const std::shared_ptr<Tween>& tween : collectTagged(tag)) {
-        tween->kill();
+        tween->cancel();
     }
 }
 
@@ -219,14 +219,14 @@ float TweenManager::getTimeScale(std::string_view tag) const noexcept {
     return found != groups.end() ? found->timeScale : 1.0F;
 }
 
-void TweenManager::killAll() {
+void TweenManager::cancelAll() {
     std::vector<std::shared_ptr<Tween>> all;
     for (const auto* list : {&tweens, &pending}) {
         std::copy_if(list->begin(), list->end(), std::back_inserter(all), [this](const std::shared_ptr<Tween>& tween) { return isManaged(*tween); });
     }
 
     for (const std::shared_ptr<Tween>& tween : all) {
-        tween->kill();
+        tween->cancel();
     }
 }
 

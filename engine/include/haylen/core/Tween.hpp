@@ -25,14 +25,14 @@ class TweenManager;
 // Anything that plays over time: a `PropertyTween` that animates values or a `Timeline` that plays other tweens. A tween has a delay, repeats a number of times or forever with restart, yoyo or incremental loops and an optional pause between loops, and can play, pause, reverse, seek and complete. Times exclude the delay. The manager plays root tweens, and a timeline plays the tweens placed in it.
 class Tween : public Connection::Link, public std::enable_shared_from_this<Tween> {
   public:
-    // The callback `start` runs when the tween starts playing forward after its delay, `update` after every render with the progress, `loop` with the number of the loop that begins, `step` with the index of a timeline step that ends, `complete` when the tween reaches its end in the direction it plays and `kill` once when it leaves.
+    // The callback `start` runs when the tween starts playing forward after its delay, `update` after every render with the progress, `loop` with the number of the loop that begins, `step` with the index of a timeline step that ends, `complete` when the tween reaches its end in the direction it plays and `cancel` once when it leaves.
     struct Callbacks {
         std::function<void()> start{};
         std::function<void(float progress)> update{};
         std::function<void(int loop)> loop{};
         std::function<void(int step)> step{};
         std::function<void()> complete;
-        std::function<void()> kill{};
+        std::function<void()> cancel{};
     };
 
     ~Tween() override = default;
@@ -105,21 +105,21 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
         return motionReduction;
     }
 
-    // A root tween that auto-kills leaves the manager when it completes. Turn it off to replay, reverse or seek a finished tween.
-    void setAutoKill(bool value) noexcept {
-        autoKill = value;
+    // A root tween that auto-removes leaves the manager when it completes. Turn it off to replay, reverse or seek a finished tween.
+    void setAutoRemove(bool value) noexcept {
+        autoRemove = value;
     }
-    [[nodiscard]] bool isAutoKill() const noexcept {
-        return autoKill;
+    [[nodiscard]] bool isAutoRemove() const noexcept {
+        return autoRemove;
     }
 
-    // Groups the tween with others for `TweenManager::killTag`, `pauseTag` and `setTimeScale`. It is fixed once the manager plays the tween.
+    // Groups the tween with others for `TweenManager::cancelTag`, `pauseTag` and `setTimeScale`. It is fixed once the manager plays the tween.
     void setTag(std::string value);
     [[nodiscard]] const std::string& getTag() const noexcept {
         return tag;
     }
 
-    // The manager kills a root tween whose owner ended at its next update, before it writes again, and runs its kill callback.
+    // The manager cancels a root tween whose owner ended at its next update, before it writes again, and runs its cancel callback.
     void setOwner(Lifetime value) noexcept {
         owner = std::move(value);
     }
@@ -127,7 +127,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
         return owner;
     }
 
-    // A tween lets go of its callbacks once it is killed, so what they hold, such as a function that refers back to the tween, goes with it.
+    // A tween lets go of its callbacks once it is cancelled, so what they hold, such as a function that refers back to the tween, goes with it.
     void setCallbacks(Callbacks value) {
         callbacks = std::make_shared<Callbacks>(std::move(value));
     }
@@ -153,11 +153,11 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     // Jumps to the end in the direction the tween plays, with or without the callbacks on the way. It has no effect on a tween that repeats forever.
     void complete(bool withCallbacks = true);
 
-    // Stops the tween for good. It runs the `kill` callback, emits `finished` with `false`, and a tween in a timeline leaves it. The automatic kill of a tween that just completed emits nothing more.
-    void kill();
+    // Stops the tween for good. It runs the `cancel` callback, emits `finished` with `false`, and a tween in a timeline leaves it. The cancel that removes a tween that just completed emits nothing more.
+    void cancel();
 
     [[nodiscard]] bool isPlaying() const noexcept {
-        return !killed && !paused && !completed;
+        return !cancelled && !paused && !completed;
     }
     [[nodiscard]] bool isPaused() const noexcept {
         return paused;
@@ -169,7 +169,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
         return completed;
     }
     [[nodiscard]] bool isAlive() const noexcept {
-        return !killed;
+        return !cancelled;
     }
 
     [[nodiscard]] float getTime() const noexcept {
@@ -189,12 +189,12 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
         return Connection(std::weak_ptr<Connection::Link>(shared_from_this()));
     }
 
-    // Kills the tween, which is how a connection scope ends it. Blocking pauses it.
+    // Cancels the tween, which is how a connection scope ends it. Blocking pauses it.
     void disconnect() override {
-        kill();
+        cancel();
     }
     [[nodiscard]] bool isConnected() const noexcept override {
-        return !killed;
+        return !cancelled;
     }
     void setBlocked(bool value) override {
         paused = value;
@@ -203,7 +203,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
         return paused;
     }
 
-    // Emits `true` every time the tween completes and `false` when it is killed before completing, which is what waiting on a tween resumes on.
+    // Emits `true` every time the tween completes and `false` when it is cancelled before completing, which is what waiting on a tween resumes on.
     Signal<bool> finished;
 
   protected:
@@ -218,8 +218,8 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     // Returns the progress to report to the `update` callback.
     [[nodiscard]] virtual float getRenderedProgress() const noexcept;
 
-    // Kills the tweens a timeline holds.
-    virtual void killChildren();
+    // Cancels the tweens a timeline holds.
+    virtual void cancelChildren();
 
     // Drops the tween without running any callback and lets go of everything it holds, which is what shutdown needs before the Lua state closes.
     virtual void discard() noexcept;
@@ -227,10 +227,10 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     // Lets go of what only playing needs, once the tween ended for good.
     virtual void releasePlayback() noexcept;
 
-    // Kills the tween when it animates the target, or the tweens of a timeline that do. Returns whether the tween itself was killed.
-    virtual bool killTarget(const Lifetime& target);
+    // Cancels the tween when it animates the target, or the tweens of a timeline that do. Returns whether the tween itself was cancelled.
+    virtual bool cancelTarget(const Lifetime& target);
 
-    // Gives up the fields that a newer tween now animates on the same targets, killing whatever is left with nothing to animate.
+    // Gives up the fields that a newer tween now animates on the same targets, cancelling whatever is left with nothing to animate.
     virtual void yieldTo(const PropertyTween& newer);
 
     [[nodiscard]] bool isInTimeline() const noexcept {
@@ -266,7 +266,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
 
     void end(bool justCompleted);
 
-    // Callers hold the callbacks while they run them, so a callback that kills the tween keeps running while the tween lets go of them.
+    // Callers hold the callbacks while they run them, so a callback that cancels the tween keeps running while the tween lets go of them.
     std::shared_ptr<Callbacks> callbacks;
     std::function<ProcessMode()> parentMode;
     std::string tag;
@@ -287,12 +287,12 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     MotionReduction motionReduction = MotionReduction::Keep;
     bool unscaled = false;
     bool fixedStep = false;
-    bool autoKill = true;
+    bool autoRemove = true;
     bool paused = false;
     bool reversed = false;
     bool started = false;
     bool completed = false;
-    bool killed = false;
+    bool cancelled = false;
     bool rendered = false;
 
     // Set until the playhead leaves the start moving forward, and again when it goes back to the start, so callbacks at time zero run every time the tween plays from its start.

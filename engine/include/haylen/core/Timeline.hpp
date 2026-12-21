@@ -54,8 +54,8 @@ class Timeline final : public Tween {
 
   protected:
     void renderLoop(float loopTime, float previous, int loops, bool silent) override;
-    void killChildren() override;
-    bool killTarget(const Lifetime& target) override;
+    void cancelChildren() override;
+    bool cancelTarget(const Lifetime& target) override;
     void yieldTo(const PropertyTween& newer) override;
     void discard() noexcept override;
 

@@ -141,7 +141,7 @@ end
 function Effects:setSweep(on)
     self.sweeping = on
     if self.sweepTween then
-        self.sweepTween:kill()
+        self.sweepTween:cancel()
         self.sweepTween = nil
     end
     if on then

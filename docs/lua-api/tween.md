@@ -13,7 +13,7 @@ local tween = require('haylen.tween')
 - Its process mode decides whether it plays while the game is paused.
 - A tween first waits for its `delay`. Then it reads its start values, so a delayed tween starts from wherever the fields are at that moment. Only [`tween.from`](#tweenfromtarget-seconds-values-options) sets its values at once.
 - Every frame, the tween writes the new values. It sets fields of tables and objects by plain assignment, and it writes the [native properties](#native-properties) of engine objects in C++ without running any Lua.
-- A tween holds its target weakly. When the garbage collector frees the target, or the engine object behind it is released, the tween kills itself before it writes again.
+- A tween holds its target weakly. When the garbage collector frees the target, or the engine object behind it is released, the tween cancels itself before it writes again.
 - An error raised by a callback, or by a target that refuses an assignment, stops the app and shows the error screen, as [errors](../core/lua.md#errors-and-stack-traces) describes.
 - Updating thousands of tweens allocates nothing.
 
@@ -89,16 +89,16 @@ Every tween and timeline takes an optional `options` table as its last argument.
 | `loopMode` | string | `'restart'` | How each loop plays. The mode `'restart'` plays every loop from the start, `'yoyo'` plays every other loop backwards and `'incremental'` continues every loop from where the one before ended. A text starts over on every loop. |
 | `repeatDelay` | number | `0` | Seconds to wait between loops. A negative value raises `A tween repeat delay cannot be negative.` |
 | `timeScale` | number | `1` | The speed of this tween, which multiplies the time scale of its tag. A negative value or one that is not finite raises `A tween time scale must be a finite number of 0 or more.` |
-| `tag` | string | `''` | A group name for the [tag functions](#groups), such as `tween.killTag` and `tween.setTimeScale`. |
-| `owner` | table or userdata | none | An object, such as a scene, whose end kills the tween, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. An owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.` |
+| `tag` | string | `''` | A group name for the [tag functions](#groups), such as `tween.cancelTag` and `tween.setTimeScale`. |
+| `owner` | table or userdata | none | An object, such as a scene, whose end cancels the tween, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. An owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.` |
 | `processMode` | string | `'inherit'` | When the tween plays while the game is paused: `'inherit'`, `'pausable'`, `'whenPaused'`, `'always'` or `'disabled'`. The default `'inherit'` follows the mode of the owner every frame, and without an owner it counts as `'pausable'`. The [lifecycle guide](../core/lifecycle.md#pause-and-process-modes) explains each mode. |
 | `reducedMotion` | string | `'keep'` | What the tween does while the system asks for [reduced motion](accessibility.md). The value `'keep'` plays it as it is, `'shorten'` plays it four times faster and `'skip'` completes it at once with its callbacks. Under `'skip'`, a tween that repeats forever holds still until the system no longer asks for reduced motion. |
 | `unscaled` | boolean | `false` | Counts real time and ignores the time scale of the app. |
 | `fixedStep` | boolean | `false` | Advances with the fixed steps of physics instead of once per frame. |
-| `autoKill` | boolean | `true` | Makes the tween leave the engine when it completes. Turn it off to replay, reverse or seek a finished tween. |
+| `autoRemove` | boolean | `true` | Makes the tween leave the engine when it completes. Turn it off to replay, reverse or seek a finished tween. |
 | `paused` | boolean | `false` | Creates the tween paused, so it waits for `play`. |
 
-Without an `owner`, a tween that a module creates at its top level in development belongs to that module, so a [reload](hot-reload.md) of the module kills it.
+Without an `owner`, a tween that a module creates at its top level in development belongs to that module, so a [reload](hot-reload.md) of the module cancels it.
 
 The callbacks are options too. Each one is a function, and another value raises `The tween option "<name>" must be a function.`.
 
@@ -109,7 +109,7 @@ The callbacks are options too. Each one is a function, and another value raises 
 | `onLoop` | `loop` (integer) | A new loop begins. The number is `1` when the first repeat begins, then `2`, and so on. An update that crosses more than 256 loops reports only the last 256. |
 | `onStep` | `step` (integer) | Only for timelines. A step of the timeline ends while it plays forward, counted from `1`. |
 | `onComplete` | none | The tween reaches its end in the direction it plays: the end when it plays forward, and the start when it plays backwards. A tween that repeats forever never completes. |
-| `onKill` | none | The tween leaves the engine, once: it was killed, its target or its owner ended, or it completed with `autoKill`. |
+| `onCancel` | none | The tween leaves the engine, once: it was cancelled, its target or its owner ended, or it completed with `autoRemove`. |
 
 A tween lets go of its callbacks and of its easing function once it leaves the engine. So a callback that refers to the handle of its tween never keeps it alive, such as `local t; t = tween.to(box, 1, {x = 5}, {onComplete = function() print(t.time) end})`. A tween with an owner holds its callbacks and its easing function through the owner, so they may refer to the owner without keeping it alive. When the garbage collector frees such an owner, its tweens end at the end of that frame without their callbacks, which went away with the owner.
 
@@ -134,7 +134,7 @@ The tweens of values, which are [`tween.to`](#tweentotarget-seconds-values-optio
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `ease` | curve | `'linear'` | The easing curve, as [Easing](#easing) describes. |
-| `overwrite` | boolean | `false` | Makes this tween the only one that animates its fields. Other tweens, also inside timelines, give up the same fields of the same targets, and a tween left with nothing to animate is killed. |
+| `overwrite` | boolean | `false` | Makes this tween the only one that animates its fields. Other tweens, also inside timelines, give up the same fields of the same targets, and a tween left with nothing to animate is cancelled. |
 | `speedBased` | boolean | `false` | Reads `seconds` as units per second. The tween finds its duration when it starts, from the longest distance that one of its values travels. |
 | `angles`, `integers`, `colorSpace` | | | As [Values](#values) describes. |
 
@@ -472,18 +472,18 @@ end, {origin = 'center', tag = 'board'})
 
 ## Groups
 
-These functions act on many tweens at once. A tag puts tweens in a group, which the tag functions control together. Tags reach only tweens that play on their own, since a tween inside a timeline follows its timeline. Tweens without a tag share the empty tag `''`, so `tween.killTag('')` kills them all.
+These functions act on many tweens at once. A tag puts tweens in a group, which the tag functions control together. Tags reach only tweens that play on their own, since a tween inside a timeline follows its timeline. Tweens without a tag share the empty tag `''`, so `tween.cancelTag('')` cancels them all.
 
-### tween.killTag(tag)
+### tween.cancelTag(tag)
 
-Kills every tween with the tag, which runs their `onKill`. The fields keep their current values.
+Cancels every tween with the tag, which runs their `onCancel`. The fields keep their current values.
 
 ```lua
 local tween = require('haylen.tween')
 
 local clouds = {x = 0}
 tween.to(clouds, 30, {x = 1920}, {repeatCount = -1, tag = 'world'})
-tween.killTag('world')
+tween.cancelTag('world')
 print(tween.size()) -- 0
 ```
 
@@ -552,9 +552,9 @@ tween.setTimeScale('ui', 2)
 print(tween.timeScale('ui'), tween.timeScale('world')) -- 2.0 1.0
 ```
 
-### tween.killTarget(target)
+### tween.cancelTarget(target)
 
-Kills every tween that animates `target`, also tweens inside timelines. A tween that animates other targets too is killed as a whole.
+Cancels every tween that animates `target`, also tweens inside timelines. A tween that animates other targets too is cancelled as a whole.
 
 ```lua
 local tween = require('haylen.tween')
@@ -564,23 +564,23 @@ tween.move(enemy, 2, {300, 200})
 tween.shake(enemy, 2, 4)
 
 local function defeat()
-    tween.killTarget(enemy)
+    tween.cancelTarget(enemy)
 end
 
 defeat()
 print(tween.size()) -- 0
 ```
 
-### tween.killAll()
+### tween.cancelAll()
 
-Kills every tween at once, which runs their `onKill`. A timeline kills the tweens inside it too. The fields keep their current values, and every pending `wait()` promise resolves with `false`.
+Cancels every tween at once, which runs their `onCancel`. A timeline cancels the tweens inside it too. The fields keep their current values, and every pending `waitAsync` promise rejects with the code `cancelled`.
 
 ```lua
 local tween = require('haylen.tween')
 local scene = require('haylen.scene')
 
 local function restartLevel(level)
-    tween.killAll()
+    tween.cancelAll()
     scene.clear()
     scene.push(level)
 end
@@ -590,7 +590,7 @@ restartLevel({})
 
 ### tween.size()
 
-Returns the number of tweens that the engine plays. It counts delayed and paused tweens, and finished tweens without `autoKill`. A timeline counts as one, whatever it holds.
+Returns the number of tweens that the engine plays. It counts delayed and paused tweens, and finished tweens without `autoRemove`. A timeline counts as one, whatever it holds.
 
 ```lua
 local tween = require('haylen.tween')
@@ -652,13 +652,13 @@ timer.after(1, function() sailing:resume() end)
 
 ### handle:restart()
 
-Goes back to the start without running callbacks, waits the delay again and plays forward. It does nothing on a tween that left the engine, so a tween to replay needs `autoKill = false`.
+Goes back to the start without running callbacks, waits the delay again and plays forward. It does nothing on a tween that left the engine, so a tween to replay needs `autoRemove = false`.
 
 ```lua
 local tween = require('haylen.tween')
 
 local flash = {alpha = 0}
-local pulse = tween.to(flash, 0.2, {alpha = 1}, {autoKill = false})
+local pulse = tween.to(flash, 0.2, {alpha = 1}, {autoRemove = false})
 
 local function hit()
     pulse:restart()
@@ -676,7 +676,7 @@ local tween = require('haylen.tween')
 local timer = require('haylen.timer')
 
 local drawer = {y = 0}
-local opening = tween.to(drawer, 0.4, {y = 120}, {autoKill = false})
+local opening = tween.to(drawer, 0.4, {y = 120}, {autoRemove = false})
 
 timer.after(1, function()
     opening:reverse()
@@ -701,7 +701,7 @@ print(bar.width) -- 100.0
 
 ### handle:complete(withCallbacks)
 
-Jumps to the end in the direction the tween plays, which is the start for a tween that plays backwards. The argument `withCallbacks`, `true` when left out, runs the callbacks on the way, such as `onComplete`, and `false` skips them. A tween with `autoKill` then leaves the engine and runs its `onKill` either way. It does nothing on a tween that repeats forever or that left the engine.
+Jumps to the end in the direction the tween plays, which is the start for a tween that plays backwards. The argument `withCallbacks`, `true` when left out, runs the callbacks on the way, such as `onComplete`, and `false` skips them. A tween with `autoRemove` then leaves the engine and runs its `onCancel` either way. It does nothing on a tween that repeats forever or that left the engine.
 
 ```lua
 local tween = require('haylen.tween')
@@ -713,29 +713,29 @@ opening:complete()
 print(door.angle) -- 90.0
 ```
 
-### handle:kill()
+### handle:cancel()
 
-Stops the tween for good and runs its `onKill`. The fields keep their current values. A tween inside a timeline leaves it, and a timeline kills the tweens inside it. Killing a tween that already left the engine does nothing.
+Stops the tween for good and runs its `onCancel`. The fields keep their current values. A tween inside a timeline leaves it, and a timeline cancels the tweens inside it. Cancelling a tween that already left the engine does nothing.
 
 ```lua
 local tween = require('haylen.tween')
 
 local spinner = {rotation = 0}
-local spinning = tween.rotate(spinner, 1, math.pi / 2, {repeatCount = -1, loopMode = 'incremental', onKill = function() print('The spinner stopped.') end})
-spinning:kill()
+local spinning = tween.rotate(spinner, 1, math.pi / 2, {repeatCount = -1, loopMode = 'incremental', onCancel = function() print('The spinner stopped.') end})
+spinning:cancel()
 print(spinning.alive) -- false
 ```
 
 ### handle:waitAsync(options)
 
-Returns a Varn promise that resolves with `true` the next time the tween completes. A tween that its own `onComplete` kills still completes for the code that waits. A tween with `autoKill = false` that already completed waits for its next completion, and a tween that already completed and left the engine resolves at once. Await the promise with `:await()` inside `async.spawn` to write the steps of an animation as straight-line code. The table `options` is optional:
+Returns a Varn promise that resolves with `true` the next time the tween completes. A tween that its own `onComplete` cancels still completes for the code that waits. A tween with `autoRemove = false` that already completed waits for its next completion, and a tween that already completed and left the engine resolves at once. Await the promise with `:await()` inside `async.spawn` to write the steps of an animation as straight-line code. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the wait up when the owner ends first. |
 | `cancel` | `Cancellation` | none | Gives the wait up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first. |
 
-The promise rejects with the code `cancelled` and never stops the app in three cases. A tween that is killed first, or was killed before, gives the message `The tween stopped before it completed.`. An owner or a cancellation that ends the wait first gives `The call "tween:waitAsync" was cancelled.`, and the tween plays on. An unknown option raises `Unknown option "<key>".`.
+The promise rejects with the code `cancelled` and never stops the app in three cases. A tween that is cancelled first, or was cancelled before, gives the message `The tween stopped before it completed.`. An owner or a cancellation that ends the wait first gives `The call "tween:waitAsync" was cancelled.`, and the tween plays on. An unknown option raises `Unknown option "<key>".`.
 
 ```lua
 local tween = require('haylen.tween')
@@ -754,7 +754,7 @@ end)
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `alive` | boolean | read | It is `true` until the tween is killed, or leaves the engine after it completes. |
+| `alive` | boolean | read | It is `true` until the tween is cancelled, or leaves the engine after it completes. |
 | `playing` | boolean | read | It is `true` while the tween is alive, not paused and not completed. |
 | `paused` | boolean | read | It is `true` while the tween is paused. |
 | `reversed` | boolean | read | It is `true` while the tween plays backwards. |
@@ -771,7 +771,7 @@ end)
 local tween = require('haylen.tween')
 
 local ring = {radius = 0}
-local growing = tween.to(ring, 1, {radius = 50}, {delay = 0.25, repeatCount = 1, loopMode = 'yoyo', autoKill = false})
+local growing = tween.to(ring, 1, {radius = 50}, {delay = 0.25, repeatCount = 1, loopMode = 'yoyo', autoRemove = false})
 print(growing.duration, growing.totalDuration, growing.delay) -- 1.0 2.0 0.25
 
 growing.timeScale = 2
@@ -781,13 +781,13 @@ print(growing.time, ring.radius) -- 0.5 25.0
 
 ## Timeline
 
-A `Timeline`, named `haylen.Timeline` in messages, is the handle that [`tween.timeline`](#tweentimelineoptions) and [`tween.stagger`](#tweenstaggertargets-seconds-make-options) return. It is a [`Tween`](#tween) too, so everything that takes a tween takes a timeline. It has the methods `timeline:play()`, `timeline:pause()`, `timeline:resume()`, `timeline:restart()`, `timeline:reverse()`, `timeline:seek(position)`, `timeline:complete(withCallbacks)`, `timeline:kill()` and `timeline:waitAsync(options)`. It has the properties `alive`, `playing`, `paused`, `reversed`, `completed`, `progress`, `time`, `timeScale`, `duration`, `totalDuration`, `delay` and `tag`. They work as they do for a tween, and `duration` is where the last item of the timeline ends. Reading a member that it does not have raises `The type "haylen.Timeline" has no member "<name>".`.
+A `Timeline`, named `haylen.Timeline` in messages, is the handle that [`tween.timeline`](#tweentimelineoptions) and [`tween.stagger`](#tweenstaggertargets-seconds-make-options) return. It is a [`Tween`](#tween) too, so everything that takes a tween takes a timeline. It has the methods `timeline:play()`, `timeline:pause()`, `timeline:resume()`, `timeline:restart()`, `timeline:reverse()`, `timeline:seek(position)`, `timeline:complete(withCallbacks)`, `timeline:cancel()` and `timeline:waitAsync(options)`. It has the properties `alive`, `playing`, `paused`, `reversed`, `completed`, `progress`, `time`, `timeScale`, `duration`, `totalDuration`, `delay` and `tag`. They work as they do for a tween, and `duration` is where the last item of the timeline ends. Reading a member that it does not have raises `The type "haylen.Timeline" has no member "<name>".`.
 
 The methods below place items in the timeline and return it, so calls chain. An item is a tween or timeline handle, a number of seconds to wait or a function to call. Each `append` starts a new step at the end of the timeline, and `join` adds to the last step. The callback `onStep` reports each step that ends.
 
 A tween joins a timeline right after it is created, before it starts and while it is in no other timeline. Otherwise the method raises `Only a tween that has not started and is in no other timeline can join a timeline.`. A tween that joins leaves the engine and plays inside the timeline. Its own `delay` places it later in the timeline, and its `timeScale` stretches or shrinks its place. A timeline that would hold itself, or a timeline that holds it, raises `A timeline cannot hold itself.`.
 
-Inside a timeline, a tween follows the playhead of the timeline. It reads its start values when the playhead first reaches it, so it starts from where the tweens before it left the fields. Its delay, loops, `timeScale`, easing and callbacks still apply. Its `paused`, `processMode`, `unscaled`, `fixedStep`, `reducedMotion`, `autoKill` and `tag` no longer matter. A function item runs each time the playhead passes its time, forward or backward, but not when a seek jumps over it.
+Inside a timeline, a tween follows the playhead of the timeline. It reads its start values when the playhead first reaches it, so it starts from where the tweens before it left the fields. Its delay, loops, `timeScale`, easing and callbacks still apply. Its `paused`, `processMode`, `unscaled`, `fixedStep`, `reducedMotion`, `autoRemove` and `tag` no longer matter. A function item runs each time the playhead passes its time, forward or backward, but not when a seek jumps over it.
 
 The timeline holds a function item through its owner, like its callbacks, so the function may refer to the owner without keeping it alive.
 
@@ -847,7 +847,7 @@ Names a time for `insert` and `seek`. Without `seconds`, the label names the cur
 local tween = require('haylen.tween')
 
 local hero = {x = 0}
-local intro = tween.timeline({autoKill = false, paused = true})
+local intro = tween.timeline({autoRemove = false, paused = true})
     :append(tween.to(hero, 1, {x = 100}))
     :addLabel('fight')
     :append(tween.to(hero, 1, {x = 300}))
@@ -921,7 +921,7 @@ These messages come from the functions and methods when they are called.
 | `A stagger cannot hold the same tween twice.` | The function `make` of `tween.stagger` returned one tween for two targets. |
 | `bad argument #-1 to 'stagger' (haylen.Tween expected, got <type>)` | The function `make` of `tween.stagger` returned something else than a tween. |
 | `bad argument #1 to 'append' (haylen.Tween expected, got <type>)` | An item of `append` or `join` is another type, with the name of that method. The item of `insert` raises the same message with `#2 to 'insert'`. |
-| `Only a tween that has not started and is in no other timeline can join a timeline.` | The tween already started, was killed or is in another timeline. |
+| `Only a tween that has not started and is in no other timeline can join a timeline.` | The tween already started, was cancelled or is in another timeline. |
 | `A timeline cannot hold itself.` | A timeline would hold itself or a timeline that holds it. |
 | `A speed-based tween cannot join a timeline, because its duration is only known when it starts.` | A tween with `speedBased = true` joined a timeline. |
 | `The timeline has no label named "<name>".` | The label of `insert` or `seek` does not exist. |

@@ -802,7 +802,7 @@ Tweens of fields, colors, angles and text, every easing curve, timelines, playba
 | `TWN-008` | Timelines | Append, join, insert, labels, pauses and callbacks placed in time. |  |
 | `TWN-009` | Nested timelines | Timelines inside a timeline that repeats and yoyos as a whole. |  |
 | `TWN-010` | Repeat modes | Restart, yoyo and incremental loops with a delay between them. |  |
-| `TWN-011` | Playback controls | Play, pause, resume, restart, reverse, seek, complete and kill from buttons. |  |
+| `TWN-011` | Playback controls | Play, pause, resume, restart, reverse, seek, complete and cancel from buttons. |  |
 | `TWN-012` | Time scale | The speed of one tween and of a whole group of tweens by tag. |  |
 | `TWN-013` | Ready-made tweens | Move, scale, rotate, fade, tint, jump, path, Bezier, blink, shake and punch on sprites. |  |
 | `TWN-014` | Stagger | One tween on many targets, started from the start, the end or the center. |  |

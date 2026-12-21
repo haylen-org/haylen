@@ -48,7 +48,7 @@ function Stagger:play(origin)
     for _, id in ipairs({'start', 'end', 'center'}) do
         self:set(id, {variant = id == origin and 'primary' or 'default'})
     end
-    tween.killTag('wave')
+    tween.cancelTag('wave')
     tween.stagger(self.dots, 0.05, function(dot)
         return tween.to(dot, 0.35, {lift = 1}, {ease = 'quadOut', loopMode = 'yoyo', repeatCount = 1})
     end, {origin = origin, owner = self, tag = 'wave'})

@@ -48,7 +48,7 @@ end
 function Modes:play()
     local a, b, c, d = table.unpack(self.boxes)
     for _, box in ipairs(self.boxes) do
-        tween.killTarget(box)
+        tween.cancelTarget(box)
     end
     a.x, b.x = 100, 100
     if c.x > 700 then

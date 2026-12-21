@@ -99,7 +99,7 @@ end
 -- A pulse is a tween that takes the strength of the glow down to nothing and back for ever, and stopping it gives the glow the strength of the slider again.
 function CustomEffects:setPulse(on)
     if self.pulse then
-        self.pulse:kill()
+        self.pulse:cancel()
         self.pulse = nil
     end
     self.glow.strength = self.strength

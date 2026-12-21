@@ -14,7 +14,7 @@ return {
         {code = 'TWN-008', dimension = '2d', title = 'Timelines', description = 'Append, join, insert, labels, pauses and callbacks placed in time.', module = 'timelines'},
         {code = 'TWN-009', dimension = '2d', title = 'Nested timelines', description = 'Timelines inside a timeline that repeats and yoyos as a whole.', module = 'nested'},
         {code = 'TWN-010', dimension = '2d', title = 'Repeat modes', description = 'Restart, yoyo and incremental loops with a delay between them.', module = 'repeats'},
-        {code = 'TWN-011', dimension = '2d', title = 'Playback controls', description = 'Play, pause, resume, restart, reverse, seek, complete and kill from buttons.', module = 'controls'},
+        {code = 'TWN-011', dimension = '2d', title = 'Playback controls', description = 'Play, pause, resume, restart, reverse, seek, complete and cancel from buttons.', module = 'controls'},
         {code = 'TWN-012', dimension = '2d', title = 'Time scale', description = 'The speed of one tween and of a whole group of tweens by tag.', module = 'time-scale'},
         {code = 'TWN-013', dimension = '2d', title = 'Ready-made tweens', description = 'Move, scale, rotate, fade, tint, jump, path, Bezier, blink, shake and punch on sprites.', module = 'ready-made'},
         {code = 'TWN-014', dimension = '2d', title = 'Stagger', description = 'One tween on many targets, started from the start, the end or the center.', module = 'stagger'},

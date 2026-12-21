@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `7e47fd5a7f3d007f5a5507de8413ac3abc7614900f9ea13e92059a0fa1b23b2b`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `76276ed1f41ee90a84723f2527c0c1f943fd4312cc48bb5c68345c0985f69fb1`.
 #pragma once
 
 #include <cstdint>
@@ -114,10 +114,10 @@ class TweensClient final {
         return result;
     }
 
-    void kill(HaylenHandle tween) const {
+    void cancel(HaylenHandle tween) const {
         core::ContractGuard::Collector failure;
-        const HaylenResult code = table->kill(self, tween, failure.getError());
-        failure.check(code, kName, "kill");
+        const HaylenResult code = table->cancel(self, tween, failure.getError());
+        failure.check(code, kName, "cancel");
     }
 
     void complete(HaylenHandle tween) const {
@@ -138,10 +138,10 @@ class TweensClient final {
         failure.check(code, kName, "resume");
     }
 
-    void killTag(std::string_view tag) const {
+    void cancelTag(std::string_view tag) const {
         core::ContractGuard::Collector failure;
-        const HaylenResult code = table->killTag(self, core::ContractValues::toC(tag), failure.getError());
-        failure.check(code, kName, "killTag");
+        const HaylenResult code = table->cancelTag(self, core::ContractValues::toC(tag), failure.getError());
+        failure.check(code, kName, "cancelTag");
     }
 
     void setTimeScale(std::string_view tag, float scale) const {

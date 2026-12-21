@@ -40,14 +40,14 @@ class TweenManager final {
         return reducedMotion;
     }
 
-    // Makes the tween the only one animating its fields: every other tween gives up the same fields of the same targets, and tweens left with nothing to animate are killed.
+    // Makes the tween the only one animating its fields: every other tween gives up the same fields of the same targets, and tweens left with nothing to animate are cancelled.
     void overwrite(const PropertyTween& tween);
 
-    // Kills every tween, or tween inside a timeline, that animates the target.
-    void killTarget(const Lifetime& target);
+    // Cancels every tween, or tween inside a timeline, that animates the target.
+    void cancelTarget(const Lifetime& target);
 
     // Acts on every root tween with the tag.
-    void killTag(std::string_view tag);
+    void cancelTag(std::string_view tag);
     void completeTag(std::string_view tag, bool withCallbacks = true);
     void pauseTag(std::string_view tag, bool paused);
 
@@ -55,8 +55,8 @@ class TweenManager final {
     void setTimeScale(std::string_view tag, float value);
     [[nodiscard]] float getTimeScale(std::string_view tag) const noexcept;
 
-    // Kills every root tween, running their kill callbacks.
-    void killAll();
+    // Cancels every root tween, running their cancel callbacks.
+    void cancelAll();
 
     // Drops every tween without running any callback, which is what shutdown needs.
     void clear() noexcept;
@@ -67,7 +67,7 @@ class TweenManager final {
     // Whether a tween plays that the clock advances, by its process mode and the pause, which keeps an app that redraws on change drawing until the tween ends.
     [[nodiscard]] bool isAnimating(const FrameClock& clock) const;
 
-    // Counts the root tweens that are still alive, including delayed, paused and finished ones that do not auto-kill.
+    // Counts the root tweens that are still alive, including delayed, paused and finished ones that do not auto-remove.
     [[nodiscard]] std::size_t size() const noexcept;
 
   private:

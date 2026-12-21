@@ -18,13 +18,13 @@ class TweenTrack {
 
     virtual void render(float progress, int loops) = 0;
 
-    // Returns `false` once the target is gone or no longer takes values, which kills the tween before it writes again.
+    // Returns `false` once the target is gone or no longer takes values, which cancels the tween before it writes again.
     [[nodiscard]] virtual bool isAlive() const = 0;
 
     // Returns the largest distance any value travels, which speed-based tweens divide by their speed.
     [[nodiscard]] virtual float getDistance() const = 0;
 
-    // The lifetime of the target, which identifies it, so tweens can be killed by target and a newer tween can take over its fields.
+    // The lifetime of the target, which identifies it, so tweens can be cancelled by target and a newer tween can take over its fields.
     [[nodiscard]] virtual const Lifetime& getTarget() const noexcept = 0;
     [[nodiscard]] virtual std::vector<std::string> getFields() const = 0;
 

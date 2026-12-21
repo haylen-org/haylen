@@ -34,11 +34,11 @@ class TweensService final : public TweensProvider {
     }
 
     [[nodiscard]] HaylenHandle animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const TweensClient::Options& options) override;
-    void kill(HaylenHandle tween) override;
+    void cancel(HaylenHandle tween) override;
     void complete(HaylenHandle tween) override;
     void pause(HaylenHandle tween) override;
     void resume(HaylenHandle tween) override;
-    void killTag(std::string_view tag) override;
+    void cancelTag(std::string_view tag) override;
     void setTimeScale(std::string_view tag, float scale) override;
     [[nodiscard]] float getTimeScale(std::string_view tag) noexcept override;
     [[nodiscard]] std::uint32_t getCount() noexcept override;

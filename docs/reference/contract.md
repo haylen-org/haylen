@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 70 of the contract.
+The engine follows version 71 of the contract.
 
 ## The context content
 
@@ -2978,11 +2978,11 @@ A singleton service. The tweens of one engine, which advance in the stage `hayle
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `animate(object: instance, property: string, finished: callback<Finished>, options: struct<Options>)` | `handle<Tween>` | `frame` | `invalid`, `stale`, `unsupported` | Plays a tween of a property of an object from the value of `from` to the value of `to`. The callback is released on the frame thread once the tween ended. |
-| `kill(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Kills a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call. |
+| `cancel(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Cancels a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call. |
 | `complete(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call. |
 | `pause(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Pauses a tween where it is. |
 | `resume(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Lets a paused tween run again from where it stood. |
-| `killTag(tag: string)` | Nothing | `frame` | `failed` | Kills every tween with the tag. A callback of a tween that fails as it hears the end fails the call. |
+| `cancelTag(tag: string)` | Nothing | `frame` | `failed` | Cancels every tween with the tag. A callback of a tween that fails as it hears the end fails the call. |
 | `setTimeScale(tag: string, scale: f32)` | Nothing | `frame` | `invalid` | Scales the time of every tween with the tag, including tweens that take the tag later. |
 | `getTimeScale(tag: string)` | `f32` | `frame` | None | Returns the time scale of a tag, which is 1 for a tag that no one scaled. |
 | `getCount()` | `u32` | `frame` | None | Counts the tweens that play or wait to play, which the statistics of the engine show. |
@@ -2994,7 +2994,7 @@ What the callback of a tween receives once the tween ends.
 | Field | Type | Description |
 | --- | --- | --- |
 | `tween` | `handle<Tween>` | The handle of the tween. |
-| `completed` | `bool` | Whether the tween reached its end, which is false for a tween that was killed or whose object or owner ended first. |
+| `completed` | `bool` | Whether the tween reached its end, which is false for a tween that was cancelled or whose object or owner ended first. |
 
 #### The struct `Tweens.Options` of tweens
 
@@ -3007,13 +3007,13 @@ How a tween plays.
 | `duration` | `f32` | The seconds of one loop, which must be finite and not negative. |
 | `delay` | `f32` | The seconds before the tween starts, which must be finite and not negative. |
 | `ease` | `string` | The name of a standard easing curve, such as `quadOut`, or of a curve of the registry `Easings`, or an empty text for `linear`. |
-| `repeatCount` | `i32` | How many times the tween repeats after its first loop, or -1 to repeat until it is killed. |
+| `repeatCount` | `i32` | How many times the tween repeats after its first loop, or -1 to repeat until it is cancelled. |
 | `loopMode` | `enum<LoopMode>` | How the tween plays its repeats. |
 | `processMode` | `enum<core.ProcessMode>` | How the tween behaves while the game is paused, where `inherit` counts as `pausable`. |
 | `unscaled` | `bool` | Whether the tween plays in real time, ignoring the time scale. |
-| `tag` | `string` | The tag that groups the tween with others for `killTag` and `setTimeScale`, or an empty text. |
-| `target` | `owner` | The owner of the object, whose end kills the tween before it writes into the object again. A value other than 0 is required. |
-| `owner` | `owner` | The owner whose end kills the tween, or 0. |
+| `tag` | `string` | The tag that groups the tween with others for `cancelTag` and `setTimeScale`, or an empty text. |
+| `target` | `owner` | The owner of the object, whose end cancels the tween before it writes into the object again. A value other than 0 is required. |
+| `owner` | `owner` | The owner whose end cancels the tween, or 0. |
 
 ### `haylen.tweens.Easings`
 

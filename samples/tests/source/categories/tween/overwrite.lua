@@ -1,4 +1,4 @@
--- Overwrite mode: a gem gets a new target every moment. With overwrite on, the new tween takes the fields over and the old one is killed. With it off, every tween keeps writing and they fight, which the lines to every target still pulling show.
+-- Overwrite mode: a gem gets a new target every moment. With overwrite on, the new tween takes the fields over and the old one is cancelled. With it off, every tween keeps writing and they fight, which the lines to every target still pulling show.
 local collections = require('haylen.collections')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')

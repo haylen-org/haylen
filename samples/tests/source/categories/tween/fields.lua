@@ -40,8 +40,8 @@ end
 
 function Fields:play()
     if self.a then
-        tween.killTarget(self.a)
-        tween.killTarget(self.b)
+        tween.cancelTarget(self.a)
+        tween.cancelTarget(self.b)
     end
     self.a = {position = m.vec2(kStartA[1], kStartA[2]), size = {width = kStartA[3], height = kStartA[4]}, style = {color = m.color('#FF4C7DFF')}}
     self.b = {x = kStartB[1], y = kStartB[2], width = kStartB[3], height = kStartB[4], color = m.color('#FF3DBE7A')}

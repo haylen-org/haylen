@@ -36,8 +36,8 @@ HaylenHandle TweensService::animate(HaylenInstance object, std::string_view prop
     return id;
 }
 
-void TweensService::kill(HaylenHandle tween) {
-    find(tween)->kill();
+void TweensService::cancel(HaylenHandle tween) {
+    find(tween)->cancel();
 }
 
 void TweensService::complete(HaylenHandle tween) {
@@ -52,8 +52,8 @@ void TweensService::resume(HaylenHandle tween) {
     find(tween)->resume();
 }
 
-void TweensService::killTag(std::string_view tag) {
-    tweens.killTag(tag);
+void TweensService::cancelTag(std::string_view tag) {
+    tweens.cancelTag(tag);
 }
 
 void TweensService::setTimeScale(std::string_view tag, float scale) {
@@ -140,7 +140,7 @@ std::shared_ptr<core::PropertyTween> TweensService::makeTween(const core::TypeDe
     }
 }
 
-// The tween is held while the call acts on it, since a tween that is killed may leave the manager inside the call.
+// The tween is held while the call acts on it, since a tween that is cancelled may leave the manager inside the call.
 std::shared_ptr<core::Tween> TweensService::find(HaylenHandle tween) const {
     const auto found = started.find(tween);
     const std::shared_ptr<core::Tween> playing = found != started.end() ? found->second.lock() : nullptr;

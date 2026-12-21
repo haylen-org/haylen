@@ -186,7 +186,7 @@ TEST_F(ObjectCounterTest, CountsEngineResources) {
     const std::uint64_t tweens = counted("Tween").alive;
     fixture.runLua("tweened = require('haylen.tween').to({x = 0}, 1, {x = 1})");
     EXPECT_EQ(counted("Tween").alive, tweens + 1);
-    fixture.runLua("tweened:kill() tweened = nil collectgarbage() collectgarbage()");
+    fixture.runLua("tweened:cancel() tweened = nil collectgarbage() collectgarbage()");
     fixture.frames(1);
     EXPECT_EQ(counted("Tween").alive, tweens);
 }

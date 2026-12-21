@@ -87,12 +87,12 @@ end
 
 function Timelines:play()
     if self.cutscene then
-        self.cutscene:kill()
+        self.cutscene:cancel()
     end
     self.lines = {}
     self.door, self.hero, self.sky = {open = 0}, {x = 60, alpha = 0, hop = 0}, {light = 1}
     self.waved, self.creaked = nil, nil
-    self.cutscene = tween.timeline({owner = self, autoKill = false, onStep = function(step) self:note('step ' .. step .. ' ended.') end, onComplete = function() self:note('the cutscene is complete.') end})
+    self.cutscene = tween.timeline({owner = self, autoRemove = false, onStep = function(step) self:note('step ' .. step .. ' ended.') end, onComplete = function() self:note('the cutscene is complete.') end})
     self.cutscene:append(tween.to(self.door, 0.6, {open = 1}, {ease = 'quadOut'}))
         :append(tween.to(self.hero, 1.2, {x = 700}, {ease = 'sineInOut'}))
         :join(tween.to(self.hero, 0.4, {alpha = 1}))

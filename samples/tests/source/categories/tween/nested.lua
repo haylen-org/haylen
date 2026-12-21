@@ -49,7 +49,7 @@ end
 
 function Nested:play()
     if self.parent then
-        self.parent:kill()
+        self.parent:cancel()
     end
     local a, b, c = {x = 0, y = 0}, {angle = 0, scale = 1}, {color = m.color('#FF4C7DFF')}
     self.a, self.b, self.c = a, b, c

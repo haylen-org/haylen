@@ -70,7 +70,7 @@ function ReadyMade:play()
     for index, entry in ipairs(kKinds) do
         local sprite = self.sprites[index]
         local x, y, _, s = self:cell(index)
-        tween.killTarget(sprite)
+        tween.cancelTarget(sprite)
         local size = 76 * s
         sprite.width, sprite.height = size * (entry.width or 1), size * (entry.height or 1)
         sprite.x, sprite.y, sprite.scaleX, sprite.scaleY, sprite.rotation, sprite.color = x, y, 1, 1, 0, '#FFFFFFFF'

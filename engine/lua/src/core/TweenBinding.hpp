@@ -35,7 +35,7 @@ class TweenBinding final {
     static void install(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 18> kCommonFields{"delay", "repeatCount", "loopMode", "repeatDelay", "timeScale", "tag", "owner", "processMode", "reducedMotion", "unscaled", "fixedStep", "autoKill", "paused", "onStart", "onUpdate", "onLoop", "onComplete", "onKill"};
+    static constexpr std::array<std::string_view, 18> kCommonFields{"delay", "repeatCount", "loopMode", "repeatDelay", "timeScale", "tag", "owner", "processMode", "reducedMotion", "unscaled", "fixedStep", "autoRemove", "paused", "onStart", "onUpdate", "onLoop", "onComplete", "onCancel"};
     static constexpr std::array<std::string_view, 6> kTweenFields{"ease", "overwrite", "speedBased", "angles", "integers", "colorSpace"};
     static constexpr std::array<std::string_view, 1> kTimelineFields{"onStep"};
     static constexpr std::array<std::string_view, 1> kEasingFields{"owner"};
@@ -130,14 +130,14 @@ class TweenBinding final {
     static int punch(lua_State* L);
     static int timeline(lua_State* L);
     static int stagger(lua_State* L);
-    static int killTag(lua_State* L);
+    static int cancelTag(lua_State* L);
     static int completeTag(lua_State* L);
     static int pauseTag(lua_State* L);
     static int resumeTag(lua_State* L);
     static int setTimeScale(lua_State* L);
     static int getTimeScale(lua_State* L);
-    static int killTarget(lua_State* L);
-    static int killAll(lua_State* L);
+    static int cancelTarget(lua_State* L);
+    static int cancelAll(lua_State* L);
     static int size(lua_State* L);
     static int addEasing(lua_State* L);
     static int removeEasing(lua_State* L);
@@ -150,7 +150,7 @@ class TweenBinding final {
     static int handleReverse(lua_State* L);
     static int handleSeek(lua_State* L);
     static int handleComplete(lua_State* L);
-    static int handleKill(lua_State* L);
+    static int handleCancel(lua_State* L);
     static int handleWaitAsync(lua_State* L);
     static int handleAlive(lua_State* L);
     static int handlePlaying(lua_State* L);

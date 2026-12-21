@@ -301,26 +301,26 @@ void Timeline::renderLoop(float loopTime, float previous, int, bool silent) {
     }
 }
 
-void Timeline::killChildren() {
+void Timeline::cancelChildren() {
     const WalkGuard guard(*this);
 
     for (std::size_t index = 0; index < children.size(); ++index) {
         if (children[index].tween && !children[index].removed) {
             const std::shared_ptr<Tween> tween = children[index].tween;
-            tween->kill();
+            tween->cancel();
         }
 
         children[index].removed = true;
     }
 }
 
-bool Timeline::killTarget(const Lifetime& target) {
+bool Timeline::cancelTarget(const Lifetime& target) {
     const WalkGuard guard(*this);
 
     for (std::size_t index = 0; index < children.size(); ++index) {
         if (children[index].tween && !children[index].removed) {
             const std::shared_ptr<Tween> tween = children[index].tween;
-            (void)tween->killTarget(target);
+            (void)tween->cancelTarget(target);
         }
     }
 

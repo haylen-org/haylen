@@ -41,7 +41,7 @@ function Stress:resize(area)
 end
 
 function Stress:build()
-    tween.killTag('stress')
+    tween.cancelTag('stress')
     local area, random = self.area, math.random
     self.sprites = {}
     for index = 1, self.count do

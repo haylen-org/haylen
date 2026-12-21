@@ -42,7 +42,7 @@ class PropertyTween final : public Tween {
     [[nodiscard]] float getRenderedProgress() const noexcept override {
         return easedProgress;
     }
-    bool killTarget(const Lifetime& target) override;
+    bool cancelTarget(const Lifetime& target) override;
     void yieldTo(const PropertyTween& newer) override;
     void discard() noexcept override;
     void releasePlayback() noexcept override;

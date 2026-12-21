@@ -44,7 +44,7 @@ end
 function Repeats:play()
     if self.boxes then
         for _, box in ipairs(self.boxes) do
-            tween.killTarget(box)
+            tween.cancelTarget(box)
         end
     end
     self.boxes = {{x = 100}, {x = 100}, {x = 100}}

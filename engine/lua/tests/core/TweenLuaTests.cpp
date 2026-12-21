@@ -108,7 +108,7 @@ TEST(TweenLuaTest, RunsCallbacksAndControlsHandles) {
             onUpdate = function(p) log[#log + 1] = string.format('%.2f', p) end,
             onLoop = function(loop) log[#log + 1] = 'loop ' .. loop end,
             onComplete = function() log[#log + 1] = 'done' end,
-            onKill = function() log[#log + 1] = 'kill' end,
+            onCancel = function() log[#log + 1] = 'cancel' end,
         })
     )");
     // clang-format on
@@ -118,11 +118,11 @@ TEST(TweenLuaTest, RunsCallbacksAndControlsHandles) {
     fixture.frames(8, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. table.concat(log, ',')"), "50.0 start,0.00,0.12,0.25,0.38,0.50,0.62,0.75,0.88,loop 1,1.00,0.88,0.75,0.62,0.50");
     fixture.frames(4, 0.125);
-    EXPECT_EQ(fixture.lua("return box.x .. ' ' .. log[#log - 1] .. ' ' .. log[#log] .. ' ' .. tostring(handle.alive) .. ' ' .. tostring(handle.completed)"), "0.0 done kill false true");
+    EXPECT_EQ(fixture.lua("return box.x .. ' ' .. log[#log - 1] .. ' ' .. log[#log] .. ' ' .. tostring(handle.alive) .. ' ' .. tostring(handle.completed)"), "0.0 done cancel false true");
 
     // clang-format off
     fixture.runLua(R"(
-        toggle = tween.to(box, 2, {x = 20}, {autoKill = false, paused = true})
+        toggle = tween.to(box, 2, {x = 20}, {autoRemove = false, paused = true})
         results = {}
         require('async').spawn(function() results[#results + 1] = tostring(toggle:waitAsync():await()) end)
     )");
@@ -143,12 +143,12 @@ TEST(TweenLuaTest, RunsCallbacksAndControlsHandles) {
     EXPECT_EQ(fixture.lua("return tostring(toggle.reversed)"), "true");
     fixture.frames(8, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. tostring(toggle.completed)"), "0.0 true");
-    fixture.runLua("toggle:restart():pause() toggle:resume() stopped = toggle:waitAsync() toggle:kill()");
+    fixture.runLua("toggle:restart():pause() toggle:resume() stopped = toggle:waitAsync() toggle:cancel()");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(toggle.alive) .. ' ' .. tween.size()"), "false 0");
 }
 
-TEST(TweenLuaTest, AwaitsCompletionAndKills) {
+TEST(TweenLuaTest, AwaitsCompletionAndCancels) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -163,30 +163,30 @@ TEST(TweenLuaTest, AwaitsCompletionAndKills) {
         end
         async.spawn(function()
             local moved = tween.to(box, 0.5, {x = 5})
-            spin:kill()
+            spin:cancel()
             record(moved:waitAsync())
             local stopped = tween.to(box, 5, {x = 50})
             async.spawn(function() record(stopped:waitAsync()) end)
-            stopped:kill()
+            stopped:cancel()
             record(stopped:waitAsync())
         end)
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #results") == "3"; }));
     EXPECT_EQ(fixture.lua("return table.concat(results, ',')"), "true,cancelled,cancelled");
-    fixture.runLua("stopped = nil local all = tween.to(box, 1, {x = 0}) async.spawn(function() local _, message, failure = all:waitAsync():await() stopped = message .. ' ' .. failure.code end) tween.killAll()");
+    fixture.runLua("stopped = nil local all = tween.to(box, 1, {x = 0}) async.spawn(function() local _, message, failure = all:waitAsync():await() stopped = message .. ' ' .. failure.code end) tween.cancelAll()");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tween.size() .. ' ' .. stopped"), "0 The tween stopped before it completed. cancelled");
 
-    // A kept tween that already completed waits for its next completion, and a kill rejects the wait.
-    fixture.runLua("kept = tween.to(box, 0.1, {x = 1}, {autoKill = false})");
+    // A kept tween that already completed waits for its next completion, and a cancel rejects the wait.
+    fixture.runLua("kept = tween.to(box, 0.1, {x = 1}, {autoRemove = false})");
     fixture.frames(2, 0.125);
-    fixture.runLua("late = nil async.spawn(function() local _, _, failure = kept:waitAsync():await() late = failure.code end) kept:kill()");
+    fixture.runLua("late = nil async.spawn(function() local _, _, failure = kept:waitAsync():await() late = failure.code end) kept:cancel()");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(kept.completed) .. ' ' .. tostring(late)"), "true cancelled");
 
-    // A tween that its own `onComplete` kills still completed for the code that waits on it.
-    fixture.runLua("local ending ending = tween.to(box, 0.1, {x = 2}, {onComplete = function() ending:kill() end}) ended = nil async.spawn(function() ended = ending:waitAsync():await() end)");
+    // A tween that its own `onComplete` cancels still completed for the code that waits on it.
+    fixture.runLua("local ending ending = tween.to(box, 0.1, {x = 2}, {onComplete = function() ending:cancel() end}) ended = nil async.spawn(function() ended = ending:waitAsync():await() end)");
     fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return tostring(ended)"), "true");
 
@@ -248,7 +248,7 @@ TEST(TweenLuaTest, BuildsTimelinesAndStaggers) {
     fixture.runLua("wave:seek(2)");
     EXPECT_EQ(fixture.lua("return rows[1].v .. ' ' .. rows[2].v .. ' ' .. rows[3].v"), "1.0 2.0 3.0");
 
-    fixture.runLua("marked = tween.timeline({autoKill = false}):append(tween.to(box, 1, {x = 4})):addLabel('half', 0.5)");
+    fixture.runLua("marked = tween.timeline({autoRemove = false}):append(tween.to(box, 1, {x = 4})):addLabel('half', 0.5)");
     fixture.runLua("marked:seek('half')");
     EXPECT_EQ(fixture.lua("return box.x"), "2.0");
 
@@ -278,7 +278,7 @@ TEST(TweenLuaTest, AStaggerThatFailsLeavesItsTweensPlaying) {
     EXPECT_EQ(fixture.lua("return tostring(refused) .. ' ' .. message"), "false A stagger cannot hold the same tween twice.");
     fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return box.x"), "5.0");
-    EXPECT_EQ(fixture.lua("shared:kill() return tostring(shared.alive)"), "false");
+    EXPECT_EQ(fixture.lua("shared:cancel() return tostring(shared.alive)"), "false");
 }
 
 // A function that a timeline calls belongs to the owner of the timeline, so it never keeps the owner alive.
@@ -433,9 +433,9 @@ TEST(TweenLuaTest, TiesTweensToTargetsOwnersAndTags) {
     EXPECT_EQ(fixture.lua("return tostring(owned.alive) .. ' ' .. string.format('%.3f', box.x)"), "false 0.375");
 
     // An owner that is collected ends its tweens at the end of the frame, and the callbacks it held went away with it.
-    fixture.runLua("local owner = {} held = tween.to(box, 10, {y = 10}, {owner = owner, onKill = function() killed = true end}) owner = nil collectgarbage() collectgarbage()");
+    fixture.runLua("local owner = {} held = tween.to(box, 10, {y = 10}, {owner = owner, onCancel = function() cancelled = true end}) owner = nil collectgarbage() collectgarbage()");
     fixture.frames(2, 0.125);
-    EXPECT_EQ(fixture.lua("return tostring(killed) .. ' ' .. tostring(held.alive)"), "nil false");
+    EXPECT_EQ(fixture.lua("return tostring(cancelled) .. ' ' .. tostring(held.alive)"), "nil false");
 
     // clang-format off
     fixture.runLua(R"(
@@ -453,7 +453,7 @@ TEST(TweenLuaTest, TiesTweensToTargetsOwnersAndTags) {
     EXPECT_EQ(fixture.lua("return other.v"), "0.5");
     fixture.runLua("tween.resumeTag('hud') tween.completeTag('hud')");
     EXPECT_EQ(fixture.lua("return other.v .. ' ' .. tostring(tagged.alive)"), "1.0 false");
-    fixture.runLua("tween.killTag('none') tween.killTarget(box)");
+    fixture.runLua("tween.cancelTag('none') tween.cancelTarget(box)");
     EXPECT_EQ(fixture.lua("return tostring(first.alive) .. ' ' .. tostring(second.alive) .. ' ' .. tween.size()"), "false false 0");
 }
 
@@ -466,10 +466,10 @@ TEST(TweenLuaTest, EndedTweensLetGoOfCallbacksThatReferToThem) {
         do
             local completed
             completed = tween.to({x = 0}, 0.1, {x = 1}, {onComplete = function() finished = completed.completed end})
-            local killed
-            killed = tween.to({x = 0}, 10, {x = 1}, {onUpdate = function() killed:kill() end, onKill = function() stopped = killed.alive end})
+            local cancelled
+            cancelled = tween.to({x = 0}, 10, {x = 1}, {onUpdate = function() cancelled:cancel() end, onCancel = function() stopped = cancelled.alive end})
             tracker[completed] = true
-            tracker[killed] = true
+            tracker[cancelled] = true
         end
     )");
     // clang-format on
@@ -495,8 +495,8 @@ TEST(TweenLuaTest, EasingFunctionsKeepNoTweenAndNoOwnerAlive) {
             owners[owner] = true
             looping = tween.to(box, 1, {y = 1}, {owner = owner, repeatCount = -1, ease = function(t) return owner and t or 0 end})
         end
-        local killing
-        killing = tween.to(box, 1, {x = 1}, {ease = function(t) killing:kill() return t end})
+        local cancelling
+        cancelling = tween.to(box, 1, {x = 1}, {ease = function(t) cancelling:cancel() return t end})
     )");
     // clang-format on
     fixture.frames(10);
@@ -655,7 +655,7 @@ TEST(LuaThreadTest, CallbacksRegisteredInCoroutinesRunAfterTheCoroutineEnds) {
     EXPECT_EQ(fixture.lua("collectgarbage() return table.concat(fired, ',')"), "timer,tween");
 }
 
-// A target that its owner releases, as a scene table that unloads, stops the tweens of that target, and the tweens it takes after the release are its tweens again for "killTarget".
+// A target that its owner releases, as a scene table that unloads, stops the tweens of that target, and the tweens it takes after the release are its tweens again for "cancelTarget".
 TEST(TweenLuaTest, AReleasedTargetStopsItsTweensAndTakesNewOnes) {
     test::LuaFixture fixture;
     // clang-format off
@@ -675,7 +675,7 @@ TEST(TweenLuaTest, AReleasedTargetStopsItsTweensAndTakesNewOnes) {
     fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return tostring(before.alive) .. ' ' .. tostring(box.x == held and held > 0)"), "false true");
 
-    fixture.runLua("after = tween.to(box, 1, {x = 0}) tween.killTarget(box) tween.killTarget(5)");
+    fixture.runLua("after = tween.to(box, 1, {x = 0}) tween.cancelTarget(box) tween.cancelTarget(5)");
     EXPECT_EQ(fixture.lua("return tostring(after.alive) .. ' ' .. tween.size()"), "false 0");
 }
 

@@ -21,7 +21,7 @@ class PropertyTrack final : public TweenTrack {
     // Returns whether the value reached the target, which answers `false` once the target no longer takes values, such as a handle that was released.
     using Setter = std::function<bool(const Variant&)>;
 
-    // The lifetime of the target identifies it for overwriting and killing by target and kills the tween once it ended, so the tween never writes into an object that is gone. The field names name the value, and a value spread over two fields, such as `x` and `y`, names both. Throws `std::invalid_argument` without a getter, a setter or a target lifetime with an owner.
+    // The lifetime of the target identifies it for overwriting and cancelling by target and cancels the tween once it ended, so the tween never writes into an object that is gone. The field names name the value, and a value spread over two fields, such as `x` and `y`, names both. Throws `std::invalid_argument` without a getter, a setter or a target lifetime with an owner.
     PropertyTrack(Lifetime owner, std::vector<std::string> names, Getter read, Setter write, TweenProperty value);
 
     // Animates the property of an object of a registered type by its name, a property of the type or of a base that the type marks with `animate`. The track stops writing once the lifetime ends or the type tells that the object is no longer usable. Throws `std::invalid_argument` for a property that the type does not have or does not mark with `animate`.

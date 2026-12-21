@@ -39,7 +39,7 @@ void Owners::checkOwner(lua_State* L, int index) {
 int Owners::collectScope(lua_State* L) {
     auto* scope = static_cast<Scope*>(lua_touserdata(L, 1));
 
-    // The collector may run in the middle of any Lua call, so what the owner held ends at the end of the frame instead of here, where kill callbacks and to-be-closed variables could run Lua inside the collector.
+    // The collector may run in the middle of any Lua call, so what the owner held ends at the end of the frame instead of here, where cancel callbacks and to-be-closed variables could run Lua inside the collector.
     if ((!scope->connections.empty() || !scope->links.empty() || !scope->tasks.empty()) && scope->queue != nullptr) {
         auto connections = std::make_shared<haylen::core::ConnectionScope>(std::move(scope->connections));
         // clang-format off

@@ -48,7 +48,7 @@ end
 function CustomEase:play()
     for index, curve in ipairs(kCurves) do
         local ball = self.balls[index]
-        tween.killTarget(ball)
+        tween.cancelTarget(ball)
         ball.x = 0
         tween.to(ball, 2, {x = 1000}, {owner = self, ease = curve.ease, repeatCount = -1, repeatDelay = 0.5})
     end

@@ -267,7 +267,7 @@ TEST(TweenManagerTest, PlaysEasedProgressWithDelayAndCallbacks) {
         .start = [&] { log.emplace_back("start"); },
         .update = [&](float progress) { log.push_back(std::to_string(static_cast<int>(progress * 100.0F))); },
         .complete = [&] { log.emplace_back("complete"); },
-        .kill = [&] { log.emplace_back("kill"); },
+        .cancel = [&] { log.emplace_back("cancel"); },
     });
     bool finished = false;
     tween->finished.connect([&](bool completed) { finished = completed; });
@@ -279,7 +279,7 @@ TEST(TweenManagerTest, PlaysEasedProgressWithDelayAndCallbacks) {
     EXPECT_TRUE(tween->isPlaying());
     rig.step(1.0);
     EXPECT_DOUBLE_EQ(box.x, 10.0);
-    EXPECT_EQ(log, (std::vector<std::string>{"start", "25", "100", "complete", "kill"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"start", "25", "100", "complete", "cancel"}));
     EXPECT_TRUE(finished);
     EXPECT_FALSE(tween->isAlive());
     EXPECT_EQ(rig.tweens.size(), 0U);
@@ -418,7 +418,7 @@ TEST(TweenManagerTest, ControlsPlayback) {
     TweenRig::Box box;
     int completions = 0;
     auto tween = rig.tweenX(box, 2.0F, TweenProperty::to(Variant::fromNumber(20.0)));
-    tween->setAutoKill(false);
+    tween->setAutoRemove(false);
     tween->getCallbacks().complete = [&] { ++completions; };
     std::vector<bool> finished;
     tween->finished.connect([&](bool completed) { finished.push_back(completed); });
@@ -459,43 +459,43 @@ TEST(TweenManagerTest, ControlsPlayback) {
     tween->complete(false);
     EXPECT_DOUBLE_EQ(box.x, 20.0);
     EXPECT_EQ(completions, 2);
-    tween->kill();
+    tween->cancel();
     EXPECT_EQ(finished, (std::vector<bool>{true, true, true, false}));
-    tween->kill();
+    tween->cancel();
     EXPECT_EQ(rig.tweens.size(), 0U);
 
-    // A killed tween never moves its target again.
+    // A cancelled tween never moves its target again.
     tween->restart();
     tween->seek(0.5F);
     EXPECT_DOUBLE_EQ(box.x, 20.0);
     EXPECT_FALSE(tween->isAlive());
 }
 
-TEST(TweenManagerTest, CallbacksThatKillTheTweenStopItWhereItIs) {
+TEST(TweenManagerTest, CallbacksThatCancelTheTweenStopItWhereItIs) {
     TweenRig rig;
 
-    // A loop callback that kills the tween leaves the target where the loop ended, without rewinding it for the next loop.
+    // A loop callback that cancels the tween leaves the target where the loop ended, without rewinding it for the next loop.
     TweenRig::Box looping;
     auto tween = rig.tweenX(looping, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     tween->setRepeatCount(2);
-    tween->getCallbacks().loop = [&tween](int) { tween->kill(); };
+    tween->getCallbacks().loop = [&tween](int) { tween->cancel(); };
 
-    // A call at the end of a loop of a timeline that kills the timeline stops it there, before the next loop begins.
+    // A call at the end of a loop of a timeline that cancels the timeline stops it there, before the next loop begins.
     TweenRig::Box timed;
     int loops = 0;
     auto timeline = std::make_shared<Timeline>();
     timeline->append(rig.tweenX(timed, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false));
-    timeline->appendCall([&timeline] { timeline->kill(); });
+    timeline->appendCall([&timeline] { timeline->cancel(); });
     timeline->setRepeatCount(2);
     timeline->getCallbacks().loop = [&loops](int) { ++loops; };
     rig.tweens.add(timeline);
 
-    // A complete callback that kills the tween ends it once.
+    // A complete callback that cancels the tween ends it once.
     TweenRig::Box finishing;
-    int kills = 0;
+    int cancels = 0;
     auto completing = rig.tweenX(finishing, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
-    completing->getCallbacks().complete = [&completing] { completing->kill(); };
-    completing->getCallbacks().kill = [&kills] { ++kills; };
+    completing->getCallbacks().complete = [&completing] { completing->cancel(); };
+    completing->getCallbacks().cancel = [&cancels] { ++cancels; };
 
     // A loop callback that lets the target go stops the tween before it rewinds the target for the next loop.
     TweenRig::Box abandoned;
@@ -514,22 +514,22 @@ TEST(TweenManagerTest, CallbacksThatKillTheTweenStopItWhereItIs) {
     EXPECT_EQ(loops, 0);
     EXPECT_FALSE(timeline->isAlive());
     EXPECT_DOUBLE_EQ(finishing.x, 10.0);
-    EXPECT_EQ(kills, 1);
+    EXPECT_EQ(cancels, 1);
     EXPECT_FALSE(completing->isAlive());
     EXPECT_EQ(rig.tweens.size(), 0U);
 }
 
-// The finished signal fires and the tween ends even when its kill callback fails, so nothing waits for it forever.
-TEST(TweenManagerTest, EndsEvenWhenTheKillCallbackFails) {
+// The finished signal fires and the tween ends even when its cancel callback fails, so nothing waits for it forever.
+TEST(TweenManagerTest, EndsEvenWhenTheCancelCallbackFails) {
     TweenRig rig;
     TweenRig::Box box;
     auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
-    tween->getCallbacks().kill = [] { throw std::runtime_error("the kill callback failed"); };
+    tween->getCallbacks().cancel = [] { throw std::runtime_error("the cancel callback failed"); };
     std::vector<bool> finished;
     tween->finished.connect([&finished](bool completed) { finished.push_back(completed); });
     rig.step(0.5);
 
-    EXPECT_THROW(tween->kill(), std::runtime_error);
+    EXPECT_THROW(tween->cancel(), std::runtime_error);
     EXPECT_EQ(finished, std::vector<bool>{false});
     EXPECT_FALSE(tween->isAlive());
     rig.step(0.5);
@@ -537,7 +537,7 @@ TEST(TweenManagerTest, EndsEvenWhenTheKillCallbackFails) {
     EXPECT_EQ(rig.tweens.size(), 0U);
 }
 
-// A tween of a project runs in the manager like the tweens of the engine, and kills by target and overwrites leave it alone, since it animates no target the engine knows.
+// A tween of a project runs in the manager like the tweens of the engine, and cancels by target and overwrites leave it alone, since it animates no target the engine knows.
 TEST(TweenManagerTest, PlaysTweensThatProjectsDefine) {
     // A tween of two seconds that only remembers where it played to, the way a project extends the engine with its own kind of tween.
     class PlayheadTween final : public Tween {
@@ -562,7 +562,7 @@ TEST(TweenManagerTest, PlaysTweensThatProjectsDefine) {
     rig.tweens.add(custom);
     rig.step(0.5);
 
-    rig.tweens.killTarget(box.lifetime.getLifetime());
+    rig.tweens.cancelTarget(box.lifetime.getLifetime());
     rig.tweens.overwrite(*rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false));
     rig.step(0.5);
     EXPECT_TRUE(custom->isAlive());
@@ -570,7 +570,7 @@ TEST(TweenManagerTest, PlaysTweensThatProjectsDefine) {
     EXPECT_EQ(progress, (std::vector<float>{0.25F, 0.5F}));
 }
 
-TEST(TweenManagerTest, KillingBeforeTheEndReportsNoCompletion) {
+TEST(TweenManagerTest, CancellingBeforeTheEndReportsNoCompletion) {
     TweenRig rig;
     TweenRig::Box box;
     auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)));
@@ -714,17 +714,17 @@ TEST(TweenManagerTest, ActsOnTagsTargetsAndOverwrites) {
     EXPECT_FALSE(old->isAlive());
     EXPECT_TRUE(other->isAlive());
 
-    rig.tweens.killTarget(second.lifetime.getLifetime());
+    rig.tweens.cancelTarget(second.lifetime.getLifetime());
     EXPECT_FALSE(other->isAlive());
     auto hud = rig.tweenX(second, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false);
     hud->setTag("hud");
     rig.tweens.add(hud);
-    rig.tweens.killTag("missing");
+    rig.tweens.cancelTag("missing");
     EXPECT_TRUE(hud->isAlive());
-    rig.tweens.killTag("hud");
+    rig.tweens.cancelTag("hud");
     EXPECT_FALSE(hud->isAlive());
     EXPECT_TRUE(newer->isAlive());
-    rig.tweens.killAll();
+    rig.tweens.cancelAll();
     EXPECT_FALSE(newer->isAlive());
 }
 
@@ -743,14 +743,14 @@ TEST(TweenManagerTest, StopsWhenTheTargetDies) {
     EXPECT_THROW(tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(Variant::fromNumber(1.0)))), std::logic_error);
 }
 
-TEST(TweenManagerTest, KillsARootTweenWhoseOwnerEnded) {
+TEST(TweenManagerTest, CancelsARootTweenWhoseOwnerEnded) {
     TweenRig rig;
     TweenRig::Box box;
     LifetimeSource owner;
-    int kills = 0;
+    int cancels = 0;
     const std::shared_ptr<PropertyTween> tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     tween->setOwner(owner.getLifetime());
-    tween->getCallbacks().kill = [&kills] { ++kills; };
+    tween->getCallbacks().cancel = [&cancels] { ++cancels; };
     rig.step(0.5);
     EXPECT_DOUBLE_EQ(box.x, 5.0);
 
@@ -760,7 +760,7 @@ TEST(TweenManagerTest, KillsARootTweenWhoseOwnerEnded) {
     rig.step(0.25);
     EXPECT_DOUBLE_EQ(box.x, 5.0);
     EXPECT_FALSE(tween->isAlive());
-    EXPECT_EQ(kills, 1);
+    EXPECT_EQ(cancels, 1);
     EXPECT_EQ(rig.tweens.size(), 0U);
 }
 
@@ -785,7 +785,7 @@ TEST(TweenManagerTest, CallbacksMayChangeTweensWhileUpdating) {
     auto victim = rig.tweenX(other, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)));
     // clang-format off
     tween->getCallbacks().update = [&](float) {
-        victim->kill();
+        victim->cancel();
 
         if (!added) {
             added = rig.tweenX(other, 1.0F, TweenProperty::to(Variant::fromNumber(-1.0)));
@@ -800,7 +800,7 @@ TEST(TweenManagerTest, CallbacksMayChangeTweensWhileUpdating) {
     EXPECT_DOUBLE_EQ(other.x, -0.5);
 
     auto self = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(5.0)));
-    self->getCallbacks().start = [&] { self->kill(); };
+    self->getCallbacks().start = [&] { self->cancel(); };
     rig.step(0.5);
     EXPECT_FALSE(self->isAlive());
 
@@ -818,7 +818,7 @@ TEST(TweenManagerTest, CallbacksMayChangeTweensWhileUpdating) {
 
     // Clearing drops tweens without running their callbacks.
     int calls = 0;
-    rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(5.0)))->getCallbacks().kill = [&] { ++calls; };
+    rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(5.0)))->getCallbacks().cancel = [&] { ++calls; };
     rig.tweens.clear();
     EXPECT_EQ(calls, 0);
     EXPECT_EQ(rig.tweens.size(), 0U);
@@ -868,7 +868,7 @@ TEST(TimelineTest, SeeksAndReversesEverythingInside) {
     timeline->appendCall([&] { calls.emplace_back("middle"); });
     timeline->append(rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(20.0)), false));
     timeline->addLabel("end");
-    timeline->setAutoKill(false);
+    timeline->setAutoRemove(false);
     rig.tweens.add(timeline);
 
     timeline->seek(1.5F);
@@ -930,7 +930,7 @@ TEST(TimelineTest, RepeatsNestsAndStaggers) {
     EXPECT_THROW(ends->stagger({}, 1.0F), std::invalid_argument);
 }
 
-TEST(TimelineTest, RejectsInvalidChildrenAndKillsTheirTweens) {
+TEST(TimelineTest, RejectsInvalidChildrenAndCancelsTheirTweens) {
     TweenRig rig;
     TweenRig::Box box;
     auto timeline = std::make_shared<Timeline>();
@@ -946,21 +946,21 @@ TEST(TimelineTest, RejectsInvalidChildrenAndKillsTheirTweens) {
 
     // A tween playing in the manager moves into the timeline that takes it.
     auto moved = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(2.0)));
-    auto killed = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(3.0)), false);
-    timeline->append(moved).append(killed);
+    auto cancelled = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(3.0)), false);
+    timeline->append(moved).append(cancelled);
     EXPECT_EQ(rig.tweens.size(), 1U);
-    int kills = 0;
-    moved->getCallbacks().kill = [&] { ++kills; };
-    killed->getCallbacks().kill = [&] { ++kills; };
-    killed->kill();
+    int cancels = 0;
+    moved->getCallbacks().cancel = [&] { ++cancels; };
+    cancelled->getCallbacks().cancel = [&] { ++cancels; };
+    cancelled->cancel();
     EXPECT_EQ(timeline->size(), 1U);
     EXPECT_FLOAT_EQ(timeline->getDuration(), 1.0F);
 
     rig.tweens.add(timeline);
-    rig.tweens.killTarget(box.lifetime.getLifetime());
-    EXPECT_EQ(kills, 2);
+    rig.tweens.cancelTarget(box.lifetime.getLifetime());
+    EXPECT_EQ(cancels, 2);
     EXPECT_TRUE(timeline->isAlive());
-    timeline->kill();
+    timeline->cancel();
     EXPECT_EQ(timeline->size(), 0U);
 }
 
@@ -975,11 +975,11 @@ TEST(TimelineTest, AStaggerThatFailsLeavesItsTweensWhereTheyWere) {
 
     rig.step(0.5);
     EXPECT_DOUBLE_EQ(box.x, 5.0);
-    playing->kill();
+    playing->cancel();
     EXPECT_FALSE(playing->isAlive());
 }
 
-// A tween that outlives the timeline that held it belongs to no timeline anymore, and a killed timeline lets go of the timelines inside it.
+// A tween that outlives the timeline that held it belongs to no timeline anymore, and a cancelled timeline lets go of the timelines inside it.
 TEST(TimelineTest, TweensOutliveTheirTimeline) {
     TweenRig rig;
     TweenRig::Box box;
@@ -994,7 +994,7 @@ TEST(TimelineTest, TweensOutliveTheirTimeline) {
     auto outer = std::make_shared<Timeline>();
     auto inner = std::make_shared<Timeline>();
     outer->append(inner);
-    outer->kill();
+    outer->cancel();
     outer.reset();
     inner->append(rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(2.0)), false));
     EXPECT_EQ(inner->size(), 1U);
@@ -1046,10 +1046,10 @@ TEST(TimelineTest, CallsMayChangeTheTimelineWhileItPlays) {
     auto later = rig.tweenX(second, 3.0F, TweenProperty::to(Variant::fromNumber(30.0)), false);
     timeline->append(rig.tweenX(first, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false));
 
-    // A call kills a tween that comes after it in the same render and inserts another call, and the timeline counts only what it still holds.
+    // A call cancels a tween that comes after it in the same render and inserts another call, and the timeline counts only what it still holds.
     // clang-format off
     timeline->insertCall(0.5F, [&] {
-        later->kill();
+        later->cancel();
         timeline->insertCall(0.75F, [&log] { log.emplace_back("inserted"); });
         duringCall = timeline->getDuration();
     });
@@ -1096,7 +1096,7 @@ TEST(TimelineTest, TweensInsideGiveUpTheFieldsThatANewerTweenOverwrites) {
     EXPECT_DOUBLE_EQ(other.x, 10.0);
 }
 
-TEST(TweenManagerTest, OwnerScopesKillTweens) {
+TEST(TweenManagerTest, OwnerScopesCancelTweens) {
     TweenRig rig;
     TweenRig::Box box;
     auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)));

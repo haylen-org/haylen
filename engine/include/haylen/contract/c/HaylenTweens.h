@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `d4dbb93a3776304541a021e97be5dfb3fc8eb3cc2e429a7de74e3716e69f57da`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `a0695e18548d8304ddb5f09949d98e868743a395920f8ac28b41c5f7b4fe56c4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -57,16 +57,16 @@ static const char HAYLEN_TWEENS_TWEENS_SERVICE[] = "haylen.tweens.Tweens";
 typedef struct HaylenTweensTweensTable {
     // Plays a tween of a property of an object from the value of `from` to the value of `to`. The callback is released on the frame thread once the tween ended.
     HaylenResult (*animate)(void* self, HaylenInstance object, HaylenString property, HaylenCallback finished, const HaylenTweensTweensOptions* options, HaylenHandle* result, HaylenError* error);
-    // Kills a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call.
-    HaylenResult (*kill)(void* self, HaylenHandle tween, HaylenError* error);
+    // Cancels a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call.
+    HaylenResult (*cancel)(void* self, HaylenHandle tween, HaylenError* error);
     // Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call.
     HaylenResult (*complete)(void* self, HaylenHandle tween, HaylenError* error);
     // Pauses a tween where it is.
     HaylenResult (*pause)(void* self, HaylenHandle tween, HaylenError* error);
     // Lets a paused tween run again from where it stood.
     HaylenResult (*resume)(void* self, HaylenHandle tween, HaylenError* error);
-    // Kills every tween with the tag. A callback of a tween that fails as it hears the end fails the call.
-    HaylenResult (*killTag)(void* self, HaylenString tag, HaylenError* error);
+    // Cancels every tween with the tag. A callback of a tween that fails as it hears the end fails the call.
+    HaylenResult (*cancelTag)(void* self, HaylenString tag, HaylenError* error);
     // Scales the time of every tween with the tag, including tweens that take the tag later.
     HaylenResult (*setTimeScale)(void* self, HaylenString tag, float scale, HaylenError* error);
     // Returns the time scale of a tag, which is 1 for a tag that no one scaled.

@@ -259,7 +259,7 @@ class CoreBenchmark final {
         runLua(engine, R"(
             local tween = require('haylen.tween')
             local scene = require('haylen.scene')
-            tween.killAll()
+            tween.cancelAll()
             level = {}
             scene.push(level)
             for index = 1, 1000 do
@@ -268,7 +268,7 @@ class CoreBenchmark final {
         )");
         engine.frame(kFrameSeconds);
         measure("frame with 1000 tweens of Lua tables owned by a scene", 200, [&engine] { engine.frame(kFrameSeconds); });
-        runLua(engine, "require('haylen.tween').killAll() require('haylen.scene').clear()");
+        runLua(engine, "require('haylen.tween').cancelAll() require('haylen.scene').clear()");
         engine.frame(kFrameSeconds);
     }
 

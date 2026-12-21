@@ -44,7 +44,7 @@
             {
               "name": "completed",
               "type": "bool",
-              "documentation": "Whether the tween reached its end, which is false for a tween that was killed or whose object or owner ended first."
+              "documentation": "Whether the tween reached its end, which is false for a tween that was cancelled or whose object or owner ended first."
             }
           ]
         },
@@ -80,7 +80,7 @@
             {
               "name": "repeatCount",
               "type": "i32",
-              "documentation": "How many times the tween repeats after its first loop, or -1 to repeat until it is killed."
+              "documentation": "How many times the tween repeats after its first loop, or -1 to repeat until it is cancelled."
             },
             {
               "name": "loopMode",
@@ -100,17 +100,17 @@
             {
               "name": "tag",
               "type": "string",
-              "documentation": "The tag that groups the tween with others for `killTag` and `setTimeScale`, or an empty text."
+              "documentation": "The tag that groups the tween with others for `cancelTag` and `setTimeScale`, or an empty text."
             },
             {
               "name": "target",
               "type": "owner",
-              "documentation": "The owner of the object, whose end kills the tween before it writes into the object again. A value other than 0 is required."
+              "documentation": "The owner of the object, whose end cancels the tween before it writes into the object again. A value other than 0 is required."
             },
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner whose end kills the tween, or 0."
+              "documentation": "The owner whose end cancels the tween, or 0."
             }
           ]
         }
@@ -149,12 +149,12 @@
           ],
           "returns": {
             "type": "handle<Tween>",
-            "documentation": "The handle of the tween, which `kill` takes."
+            "documentation": "The handle of the tween, which `cancel` takes."
           }
         },
         {
-          "name": "kill",
-          "documentation": "Kills a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call.",
+          "name": "cancel",
+          "documentation": "Cancels a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call.",
           "thread": "frame",
           "errors": [
             "stale",
@@ -215,8 +215,8 @@
           ]
         },
         {
-          "name": "killTag",
-          "documentation": "Kills every tween with the tag. A callback of a tween that fails as it hears the end fails the call.",
+          "name": "cancelTag",
+          "documentation": "Cancels every tween with the tag. A callback of a tween that fails as it hears the end fails the call.",
           "thread": "frame",
           "errors": [
             "failed"

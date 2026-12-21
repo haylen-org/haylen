@@ -113,9 +113,9 @@ float Tween::getRenderedProgress() const noexcept {
 
 void Tween::prepare() {}
 
-void Tween::killChildren() {}
+void Tween::cancelChildren() {}
 
-bool Tween::killTarget(const Lifetime&) {
+bool Tween::cancelTarget(const Lifetime&) {
     return false;
 }
 
@@ -124,14 +124,14 @@ void Tween::yieldTo(const PropertyTween&) {}
 void Tween::releasePlayback() noexcept {}
 
 void Tween::discard() noexcept {
-    killed = true;
+    cancelled = true;
     manager = nullptr;
     callbacks.reset();
     finished.clear();
 }
 
 void Tween::render(double totalTime, bool silent) {
-    if (killed) {
+    if (cancelled) {
         return;
     }
 
@@ -141,7 +141,7 @@ void Tween::render(double totalTime, bool silent) {
         rendered = true;
         prepare();
 
-        if (killed) {
+        if (cancelled) {
             return;
         }
     }
@@ -161,7 +161,7 @@ void Tween::render(double totalTime, bool silent) {
             events->start();
         }
 
-        if (killed) {
+        if (cancelled) {
             return;
         }
     }
@@ -174,7 +174,7 @@ void Tween::render(double totalTime, bool silent) {
         const float leftEdge = forward ? getLoopEnd(left.loop) : getLoopStart(left.loop);
         renderLoop(leftEdge, previousInLoop, incremental ? left.loop : 0, silent);
 
-        if (killed) {
+        if (cancelled) {
             return;
         }
 
@@ -185,7 +185,7 @@ void Tween::render(double totalTime, bool silent) {
         for (std::int64_t loop = reported; loop != past && !silent && events && events->loop; loop += direction) {
             events->loop(static_cast<int>(loop));
 
-            if (killed) {
+            if (cancelled) {
                 return;
             }
         }
@@ -195,7 +195,7 @@ void Tween::render(double totalTime, bool silent) {
         if (loopMode != tweens::LoopMode::Yoyo) {
             renderLoop(edge, leftEdge, incremental ? entered.loop : 0, true);
 
-            if (killed) {
+            if (cancelled) {
                 return;
             }
         }
@@ -205,7 +205,7 @@ void Tween::render(double totalTime, bool silent) {
 
     renderLoop(entered.time, previousInLoop, incremental ? entered.loop : 0, silent);
 
-    if (killed) {
+    if (cancelled) {
         return;
     }
 
@@ -214,7 +214,7 @@ void Tween::render(double totalTime, bool silent) {
     if (!silent && events && events->update) {
         events->update(getRenderedProgress());
 
-        if (killed) {
+        if (cancelled) {
             return;
         }
     }
@@ -228,22 +228,22 @@ void Tween::render(double totalTime, bool silent) {
         return;
     }
 
-    // Waiters hear of the completion before the `complete` callback runs, so a callback that kills the tween never turns its completion into a kill.
+    // Waiters hear of the completion before the `complete` callback runs, so a callback that cancels the tween never turns its completion into a cancel.
     finished.emit(true);
 
-    if (killed) {
+    if (cancelled) {
         return;
     }
 
     if (!silent && events && events->complete) {
         events->complete();
 
-        if (killed) {
+        if (cancelled) {
             return;
         }
     }
 
-    if (autoKill && parent == nullptr) {
+    if (autoRemove && parent == nullptr) {
         end(true);
     }
 }
@@ -278,7 +278,7 @@ void Tween::resume() noexcept {
 }
 
 void Tween::restart() {
-    if (killed) {
+    if (cancelled) {
         return;
     }
 
@@ -302,7 +302,7 @@ void Tween::seek(float seconds) {
         throw std::invalid_argument("A tween cannot seek to a time that is not a number.");
     }
 
-    if (killed) {
+    if (cancelled) {
         return;
     }
 
@@ -323,7 +323,7 @@ void Tween::setProgress(float value) {
 }
 
 void Tween::complete(bool withCallbacks) {
-    if (killed || std::isinf(getTotalDuration())) {
+    if (cancelled || std::isinf(getTotalDuration())) {
         return;
     }
 
@@ -331,32 +331,32 @@ void Tween::complete(bool withCallbacks) {
     render(reversed ? 0.0F : getTotalDuration(), !withCallbacks);
 }
 
-void Tween::kill() {
+void Tween::cancel() {
     end(false);
 }
 
 void Tween::end(bool justCompleted) {
-    if (killed) {
+    if (cancelled) {
         return;
     }
 
     const std::shared_ptr<Tween> keepAlive = weak_from_this().lock();
-    killed = true;
-    killChildren();
+    cancelled = true;
+    cancelChildren();
 
-    // A killed tween belongs to no timeline, so nothing reaches a timeline that may go away before the tween does.
+    // A cancelled tween belongs to no timeline, so nothing reaches a timeline that may go away before the tween does.
     if (Timeline* timeline = std::exchange(parent, nullptr); timeline != nullptr) {
         timeline->remove(*this);
     }
 
-    // The finished signal always fires unless it just reported the completion, so a script waiting on it resumes even when the `kill` callback fails. A killed tween never calls anything again, so it lets go of its callbacks, its listeners and what it played with.
+    // The finished signal always fires unless it just reported the completion, so a script waiting on it resumes even when the `cancel` callback fails. A cancelled tween never calls anything again, so it lets go of its callbacks, its listeners and what it played with.
     const std::shared_ptr<const Callbacks> events = std::exchange(callbacks, nullptr);
     releasePlayback();
 
     std::exception_ptr failure;
     try {
-        if (events && events->kill) {
-            events->kill();
+        if (events && events->cancel) {
+            events->cancel();
         }
     } catch (...) {
         failure = std::current_exception();

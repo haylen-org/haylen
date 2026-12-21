@@ -43,8 +43,8 @@ function Colors:play(id)
     for _, pair in ipairs(kPairs) do
         if pair.id == id then
             self.pair = pair
-            tween.killTarget(self.rgb)
-            tween.killTarget(self.hsv)
+            tween.cancelTarget(self.rgb)
+            tween.cancelTarget(self.hsv)
             self.rgb.color, self.hsv.color = m.color(pair.from), m.color(pair.from)
             self.trails.rgb:clear()
             self.trails.hsv:clear()

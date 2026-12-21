@@ -36,7 +36,7 @@ void PropertyTween::prepare() {
     }
 
     if (!areTargetsAlive()) {
-        kill();
+        cancel();
         return;
     }
 
@@ -67,7 +67,7 @@ void PropertyTween::renderStart() {
 
 void PropertyTween::renderLoop(float loopTime, float, int loops, bool) {
     if (!areTargetsAlive()) {
-        kill();
+        cancel();
         return;
     }
 
@@ -86,10 +86,10 @@ void PropertyTween::renderLoop(float loopTime, float, int loops, bool) {
     }
 }
 
-bool PropertyTween::killTarget(const Lifetime& target) {
+bool PropertyTween::cancelTarget(const Lifetime& target) {
     const bool animates = std::any_of(tracks.begin(), tracks.end(), [&target](const std::unique_ptr<TweenTrack>& track) { return track->getTarget() == target; });
     if (animates) {
-        kill();
+        cancel();
     }
 
     return animates;
@@ -113,7 +113,7 @@ void PropertyTween::yieldTo(const PropertyTween& newer) {
     // A tween that animated values and has none left has nothing to do anymore.
     const bool empty = std::all_of(tracks.begin(), tracks.end(), [](const std::unique_ptr<TweenTrack>& track) { return track->getFields().empty(); });
     if (!tracks.empty() && empty) {
-        kill();
+        cancel();
     }
 }
 
