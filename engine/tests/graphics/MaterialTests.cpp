@@ -12,8 +12,6 @@
 #include <vector>
 
 #include "2d/graphics/MaterialResource.hpp"
-#include "graphics/ShaderPackage.hpp"
-#include "graphics/ShaderResource.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
