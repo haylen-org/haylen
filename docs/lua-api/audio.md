@@ -49,7 +49,7 @@ These errors can happen:
 - A file or raw samples without a single sample raise `Audio data contains no samples.`.
 - A file that decodes to more than 134217728 samples raises `The audio decodes to more than 134217728 samples, so it plays only as a stream.`, and plays with `stream = true`.
 - A file with `stream = true` whose header declares a sample rate above 384000 or more than 254 channels raises `The audio file declares a sample rate above 384000 or more than 254 channels, which a streamed sound cannot play.`, since each voice keeps a second of its frames ahead.
-- A `format` other than the two names raises `The format of raw samples is "float32" or "int16", not "<format>".`.
+- A `format` other than the two names raises `The option "format" of "newSound" is invalid: unknown value '<format>'.`.
 - Raw samples without `sampleRate` or `channels` raise `Raw audio needs a sample rate and channels.`.
 - Bytes that do not fill whole samples raise `Samples of this format take <n> bytes each, which <m> bytes do not fill.`.
 - Samples that do not fill whole frames raise `Raw audio samples come in whole frames, one sample for every channel.`.
@@ -1468,7 +1468,7 @@ end)
 | `Audio data contains no samples.` | The function `audio.newSound` got a file or raw samples without a sample. |
 | `A waveform takes from 1 to 65536 columns.` | The method `sound:waveformAsync` got a count of columns outside that range. |
 | `The audio file declares a sample rate above 384000 or more than 254 channels, which a streamed sound cannot play.` | The function `audio.newSound` or an asset with `stream = true` got a file whose header declares such a format. |
-| `The format of raw samples is "float32" or "int16", not "<format>".` | The option `format` of `audio.newSound` names another format. |
+| `The option "format" of "newSound" is invalid: unknown value '<format>'.` | The option `format` of `audio.newSound` names another format. |
 | `Raw audio needs a sample rate and channels.` | The function `audio.newSound` got raw samples without `sampleRate` or `channels`. |
 | `Samples of this format take <n> bytes each, which <m> bytes do not fill.` | The bytes of raw samples do not fill whole samples. |
 | `Raw audio samples come in whole frames, one sample for every channel.` | The raw samples do not fill whole frames. |

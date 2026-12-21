@@ -246,7 +246,7 @@ template <typename Sample> std::vector<Sample> AudioBinding::readSamples(std::st
 int AudioBinding::newSound(lua_State* L) {
     const std::string_view bytes = lua::TypeConverter::readBytes(L, 1);
     bool stream = false;
-    std::string format;
+    std::optional<SampleFormat> format;
     std::uint32_t sampleRate = 0;
     std::uint32_t channels = 0;
     if (!lua_isnoneornil(L, 2)) {
@@ -258,7 +258,7 @@ int AudioBinding::newSound(lua_State* L) {
         fields.read("channels", channels);
     }
 
-    if (format.empty()) {
+    if (!format) {
         if (sampleRate != 0 || channels != 0) {
             throw std::invalid_argument("Only raw samples take a sample rate and channels, together with their format.");
         }
@@ -275,17 +275,13 @@ int AudioBinding::newSound(lua_State* L) {
         throw std::invalid_argument("Raw samples are decoded already, so they cannot stream.");
     }
 
-    if (format == "float32") {
+    if (*format == SampleFormat::Float32) {
         lua::Stack::push(L, haylen::audio::Sound::fromSamples(std::span<const float>(readSamples<float>(bytes)), channels, sampleRate));
         return 1;
     }
 
-    if (format == "int16") {
-        lua::Stack::push(L, haylen::audio::Sound::fromSamples(std::span<const std::int16_t>(readSamples<std::int16_t>(bytes)), channels, sampleRate));
-        return 1;
-    }
-
-    throw std::invalid_argument("The format of raw samples is \"float32\" or \"int16\", not \"" + format + "\".");
+    lua::Stack::push(L, haylen::audio::Sound::fromSamples(std::span<const std::int16_t>(readSamples<std::int16_t>(bytes)), channels, sampleRate));
+    return 1;
 }
 
 int AudioBinding::play(lua_State* L) {

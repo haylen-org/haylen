@@ -14,6 +14,7 @@
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/audio/Waveform.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -29,6 +30,9 @@ class AudioBinding final {
 
         friend bool operator==(const Voice&, const Voice&) = default;
     };
+
+    // The samples of the raw bytes of `audio.newSound`, interleaved by channel: floats of 32 bits or whole numbers of 16 bits.
+    enum class SampleFormat { Float32, Int16 };
 
     static constexpr std::array<std::string_view, 21> kPlayFields{"bus", "volume", "pitch", "pitchVariation", "pan", "lowFrequencySend", "loop", "fadeIn", "startAt", "x", "y", "position", "velocity", "direction", "cone", "processMode", "effects", "priority", "loopStart", "loopEnd", "panningModel"};
 
@@ -162,3 +166,11 @@ template <> struct Type<haylen::lua::audio::AudioBinding::Voice> {
 };
 
 } // namespace haylen::lua
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::audio::AudioBinding::SampleFormat> : EnumTable<haylen::lua::audio::AudioBinding::SampleFormat> {
+    static constexpr std::array<Entry, 2> kNames{{{"float32", Value::Float32}, {"int16", Value::Int16}}};
+};
+
+} // namespace haylen::core
