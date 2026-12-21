@@ -199,6 +199,7 @@ set(HAYLEN_TEST_SOURCES
   core/kernel/StageRunnerTests.cpp
   core/LifetimeTests.cpp
   core/LogTests.cpp
+  core/MessagePackReaderTests.cpp
   core/MessagePackTests.cpp
   core/SceneManagerTests.cpp
   core/SerialQueueTests.cpp

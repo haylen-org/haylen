@@ -57,6 +57,12 @@ JsonConverter::Marker JsonConverter::marker(lua_State* L, int table) {
     return found;
 }
 
+void JsonConverter::markArray(lua_State* L, int table) {
+    const int marked = lua_absindex(L, table);
+    luaL_newmetatable(L, varn::json::JsonSerializer::kArrayMetatable);
+    lua_setmetatable(L, marked);
+}
+
 std::string JsonConverter::objectKey(lua_State* L, int index) {
     if (lua_type(L, index) == LUA_TSTRING) {
         std::size_t length = 0;
@@ -191,8 +197,7 @@ void JsonConverter::pushConverted(lua_State* L, const haylen::core::Json& value,
     case haylen::core::Json::value_t::array:
         // An array carries the array marker of Varn, as the arrays of `json.decode` do, so it converts back to an array even when it is empty.
         lua_createtable(L, static_cast<int>(value.size()), 0);
-        luaL_newmetatable(L, varn::json::JsonSerializer::kArrayMetatable);
-        lua_setmetatable(L, -2);
+        markArray(L, -1);
         for (std::size_t element = 0; element < value.size(); ++element) {
             pushConverted(L, value[element], depth + 1, buffers, views);
             lua_rawseti(L, -2, static_cast<lua_Integer>(element + 1));

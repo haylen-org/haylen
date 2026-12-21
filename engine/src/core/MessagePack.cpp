@@ -2,39 +2,16 @@
 
 #include <algorithm>
 #include <stdexcept>
-#include <string>
+
+#include "haylen/core/MessagePackReader.hpp"
 
 namespace haylen::core {
 
-// Every value is one byte of type and the bytes that type announces. Containers push the count of their items, which the walk takes one by one, and an item count beyond the bytes that are left cannot be honest, since every item takes at least one byte.
-const char* MessagePack::check(std::span<const std::byte> bytes) noexcept {
+// The containers that are still open each wait for the count of items they have left, and a container with items is one level more.
+void MessagePack::validate(std::span<const std::byte> bytes) {
+    MessagePackReader reader(bytes);
     std::vector<std::uint64_t> pending;
-    std::size_t offset = 0;
     std::uint64_t expected = 1;
-    // clang-format off
-    const auto read = [&bytes, &offset](std::size_t size, std::uint64_t& value) {
-        if (bytes.size() - offset < size) {
-            return false;
-        }
-
-        value = 0;
-        for (std::size_t index = 0; index < size; ++index) {
-            value = (value << 8U) | static_cast<std::uint8_t>(bytes[offset++]);
-        }
-
-        return true;
-    };
-
-    const auto skip = [&bytes, &offset](std::uint64_t size) {
-        if (bytes.size() - offset < size) {
-            return false;
-        }
-
-        offset += static_cast<std::size_t>(size);
-        return true;
-    };
-    // clang-format on
-
     while (expected > 0 || !pending.empty()) {
         if (expected == 0) {
             expected = pending.back();
@@ -43,113 +20,16 @@ const char* MessagePack::check(std::span<const std::byte> bytes) noexcept {
         }
 
         --expected;
-
-        if (offset >= bytes.size()) {
-            return "it ends before its last value";
-        }
-
-        const auto type = static_cast<std::uint8_t>(bytes[offset++]);
-        std::uint64_t length = 0;
-        std::uint64_t items = 0;
-        bool container = false;
-
-        if (type <= 0x7F || type >= 0xE0 || type == 0xC0 || type == 0xC2 || type == 0xC3) {
+        const MessagePackReader::Value value = reader.read();
+        if (value.kind != MessagePackReader::Kind::Array && value.kind != MessagePackReader::Kind::Map) {
             continue;
         }
 
-        if (type >= 0x80 && type <= 0x8F) {
-            items = static_cast<std::uint64_t>(type & 0x0FU) * 2;
-            container = true;
-        } else if (type >= 0x90 && type <= 0x9F) {
-            items = type & 0x0FU;
-            container = true;
-        } else if (type >= 0xA0 && type <= 0xBF) {
-            length = type & 0x1FU;
-        } else {
-            switch (type) {
-            case 0xC4:
-            case 0xD9:
-                if (!read(1, length)) {
-                    return "it ends inside a length";
-                }
-
-                break;
-            case 0xC5:
-            case 0xDA:
-                if (!read(2, length)) {
-                    return "it ends inside a length";
-                }
-
-                break;
-            case 0xC6:
-            case 0xDB:
-                if (!read(4, length)) {
-                    return "it ends inside a length";
-                }
-
-                break;
-            case 0xCA:
-                length = 4;
-                break;
-            case 0xCB:
-                length = 8;
-                break;
-            case 0xCC:
-            case 0xD0:
-                length = 1;
-                break;
-            case 0xCD:
-            case 0xD1:
-                length = 2;
-                break;
-            case 0xCE:
-            case 0xD2:
-                length = 4;
-                break;
-            case 0xCF:
-            case 0xD3:
-                length = 8;
-                break;
-            case 0xDC:
-            case 0xDE:
-                if (!read(2, items)) {
-                    return "it ends inside a count";
-                }
-
-                items *= type == 0xDE ? 2 : 1;
-                container = true;
-                break;
-            case 0xDD:
-            case 0xDF:
-                if (!read(4, items)) {
-                    return "it ends inside a count";
-                }
-
-                items *= type == 0xDF ? 2 : 1;
-                container = true;
-                break;
-            default:
-                return type == 0xC1 ? "it holds the byte 0xc1, which no value uses" : "it uses extension types, which the engine does not read";
-            }
-        }
-
-        if (!container) {
-            if (!skip(length)) {
-                return "a value runs past its end";
-            }
-
-            continue;
-        }
-
-        if (items > bytes.size() - offset) {
-            return "a container claims more items than its bytes hold";
-        }
-
-        // The containers that are still open each count as one level, and this container is one more.
         if (pending.size() >= kMaxDepth) {
-            return "it nests deeper than 128 levels";
+            throw std::invalid_argument("The bytes are not valid MessagePack: it nests deeper than 128 levels.");
         }
 
+        const std::uint64_t items = value.kind == MessagePackReader::Kind::Map ? std::uint64_t{value.count} * 2 : value.count;
         if (items == 0) {
             continue;
         }
@@ -158,14 +38,13 @@ const char* MessagePack::check(std::span<const std::byte> bytes) noexcept {
         expected = items;
     }
 
-    return offset == bytes.size() ? nullptr : "bytes follow its value";
+    if (!reader.isAtEnd()) {
+        throw std::invalid_argument("The bytes are not valid MessagePack: bytes follow its value.");
+    }
 }
 
 Json MessagePack::decode(std::span<const std::byte> bytes) {
-    if (const char* reason = check(bytes)) {
-        throw std::invalid_argument(std::string("The bytes are not valid MessagePack: ") + reason + ".");
-    }
-
+    validate(bytes);
     const auto* first = reinterpret_cast<const std::uint8_t*>(bytes.data());
     try {
         return Json::from_msgpack(first, first + bytes.size(), true, true);

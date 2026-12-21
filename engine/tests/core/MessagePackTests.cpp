@@ -44,12 +44,25 @@ TEST_F(MessagePackTest, RoundTripsEveryKindOfValue) {
     EXPECT_EQ(MessagePack::encode(Json(7)), bytesOf({0x07}));
 }
 
+// An extension becomes a binary value whose subtype is the byte of its type, so a type below zero, such as the timestamp of type -1, keeps its byte and encodes back to the same bytes.
+TEST_F(MessagePackTest, CarriesExtensionsAsBinaryValuesOfTheirType) {
+    const std::vector<std::byte> fixed = bytesOf({0xD4, 0x05, 0x2A});
+    const Json decoded = MessagePack::decode(fixed);
+    ASSERT_TRUE(decoded.is_binary());
+    EXPECT_EQ(decoded.get_binary().subtype(), 5U);
+    EXPECT_EQ(MessagePack::encode(decoded), fixed);
+
+    const std::vector<std::byte> timestamp = bytesOf({0xD6, 0xFF, 0x00, 0x00, 0x00, 0x01});
+    EXPECT_EQ(MessagePack::decode(timestamp).get_binary().subtype(), 0xFFU);
+    EXPECT_EQ(MessagePack::encode(MessagePack::decode(timestamp)), timestamp);
+}
+
 TEST_F(MessagePackTest, RefusesBrokenAndHostileMessages) {
     EXPECT_EQ(refusal({}), "The bytes are not valid MessagePack: it ends before its last value.");
     EXPECT_EQ(refusal(bytesOf({0x07, 0x07})), "The bytes are not valid MessagePack: bytes follow its value.");
     EXPECT_EQ(refusal(bytesOf({0x92, 0x01})), "The bytes are not valid MessagePack: a container claims more items than its bytes hold.");
     EXPECT_EQ(refusal(bytesOf({0xA5, 'a'})), "The bytes are not valid MessagePack: a value runs past its end.");
-    EXPECT_EQ(refusal(bytesOf({0xD4, 0x01, 0x02})), "The bytes are not valid MessagePack: it uses extension types, which the engine does not read.");
+    EXPECT_EQ(refusal(bytesOf({0xD4, 0x01})), "The bytes are not valid MessagePack: a value runs past its end.");
     EXPECT_EQ(refusal(bytesOf({0xC1})), "The bytes are not valid MessagePack: it holds the byte 0xc1, which no value uses.");
     EXPECT_EQ(refusal(bytesOf({0xDD, 0xFF, 0xFF, 0xFF, 0xFF, 0x01})), "The bytes are not valid MessagePack: a container claims more items than its bytes hold.");
     EXPECT_EQ(refusal(bytesOf({0x81, 0x01, 0x02})).find("The bytes are not valid MessagePack: "), 0U) << "Keys that are not strings have no JSON form.";

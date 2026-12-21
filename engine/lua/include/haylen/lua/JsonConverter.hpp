@@ -35,15 +35,20 @@ class JsonConverter final {
     // Reads JSON that crosses the platform bridge like the `read` with buffers, and turns every data view into its token, which names the view only while the Lua value keeps it alive.
     [[nodiscard]] static haylen::core::Json readBridged(lua_State* L, int index, std::vector<std::vector<std::byte>>& buffers);
 
-  private:
-    // The kind that the metatable of a table marks it as, through `json.array` and `json.object` or the arrays that `push` gives.
+    // The kind that the metatable of a table marks it as, through `json.array` and `json.object` or the arrays that `push` gives, which every encoder of Lua tables, such as the one of MessagePack, reads the same way.
     enum class Marker { None, Array, Object };
 
+    // Returns whether the table at index holds the integer keys from 1 to its length and nothing else, and is not empty, without metamethods.
+    [[nodiscard]] static bool isSequence(lua_State* L, int table);
+    [[nodiscard]] static Marker marker(lua_State* L, int table);
+
+    // Gives the table at index the array marker, so it converts back to an array even when it is empty.
+    static void markArray(lua_State* L, int table);
+
+  private:
     static constexpr int kMaxDepth = 128;
     static constexpr const char* kTooDeep = "JSON value is nested too deeply to push to Lua.";
 
-    [[nodiscard]] static bool isSequence(lua_State* L, int table);
-    [[nodiscard]] static Marker marker(lua_State* L, int table);
     [[nodiscard]] static std::string objectKey(lua_State* L, int index);
     [[nodiscard]] static haylen::core::Json convert(lua_State* L, int index, int depth, std::vector<std::vector<std::byte>>* buffers, bool views);
     static void pushConverted(lua_State* L, const haylen::core::Json& value, int depth, const std::vector<std::vector<std::byte>>* buffers, bool views);

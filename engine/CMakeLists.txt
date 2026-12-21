@@ -581,6 +581,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/LoadingView.cpp
   src/core/Log.cpp
   src/core/MessagePack.cpp
+  src/core/MessagePackReader.cpp
+  src/core/MessagePackWriter.cpp
   src/core/Names.cpp
   src/core/Plugin.cpp
   src/core/PluginDefinition.cpp

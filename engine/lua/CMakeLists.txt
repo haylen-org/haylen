@@ -291,6 +291,8 @@ set(HAYLEN_LUA_SOURCES
   src/modules/ViewportModule.cpp
   src/modules/WindowModule.cpp
   src/net/MessagePackBinding.cpp
+  src/net/MessagePackCodec.cpp
+  src/net/MessagePackExtensions.cpp
   src/net/NetBinding.cpp
   src/net/PeerBinding.cpp
   src/nodes/ComponentBinding.cpp

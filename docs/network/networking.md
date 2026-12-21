@@ -328,7 +328,7 @@ socket:on('message', function(data, binary)
 end)
 ```
 
-A large message decodes off the frame thread with `net.decodeMessagePackAsync(bytes)`, which returns a promise.
+A large message is checked off the frame thread with `net.decodeMessagePackAsync(bytes)`, which returns a promise. A server that sends values of its own, such as times or IDs, gives them an extension type, and [`net.addMessagePackExtension`](../lua-api/net.md#netaddmessagepackextensiontype-options) turns the bytes of each type into a value of the app and back. An unsigned 64-bit ID above `math.maxinteger` is refused unless the decode reads it with `largeIntegers = 'signed'`.
 
 The protocol of a game server often has binary messages of its own. A byte writer of [`haylen.collections`](../lua-api/collections.md#byte-writers-and-readers) builds one field by field, and a byte reader reads one without a string for each field, with integers of fixed and of variable length in either byte order. The benchmark of the [network architecture guide](architecture.md#performance-goals) measures how long Lua takes to decode the state of a match each way.
 
