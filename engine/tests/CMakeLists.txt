@@ -116,6 +116,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/HelperTests.cpp
   3d/physics/JointTests.cpp
   3d/physics/PhysicsTypes3DTests.cpp
+  3d/physics/PortableStateTests.cpp
   3d/physics/QueryTests.cpp
   3d/physics/RagdollTests.cpp
   3d/physics/RigidCharacterTests.cpp
@@ -497,6 +498,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/ShaderPackages.cpp
   support/PhysicsQuery3DInputs.cpp
   support/PhysicsShapeInputs.cpp
+  support/PortableStates3D.cpp
   support/ReleaseFixture.cpp
   support/TemporaryDirectory.cpp
   support/TestDevice.cpp
@@ -741,6 +743,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-physics-shape-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-physics-shape-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-physics-shape-fuzzer)
+
+  add_executable(haylen-portable-state-fuzzer fuzz/PortableStateFuzzer.cpp support/PortableStates3D.cpp)
+  set_target_properties(haylen-portable-state-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-portable-state-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-portable-state-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-portable-state-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-portable-state-fuzzer)
 
   add_executable(haylen-physics-query-fuzzer fuzz/PhysicsQueryFuzzer.cpp support/PhysicsQuery3DInputs.cpp)
   set_target_properties(haylen-physics-query-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

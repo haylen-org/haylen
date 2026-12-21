@@ -294,6 +294,10 @@ class Simulation {
     // Fills `ids` with the bodies that are awake, in the storage it holds, so a world that keeps the vector allocates nothing once it grew.
     virtual void collectActiveBodies(std::vector<BodyId>& ids) const = 0;
 
+    // Fills `ids` with every rigid body of the simulation, and every joint, in the order of their slots, which two simulations that made the same bodies and joints in the same order share.
+    virtual void collectBodies(std::vector<BodyId>& ids) const = 0;
+    virtual void collectJoints(std::vector<JointId>& ids) const = 0;
+
     // The box that holds every body in the simulation, which is empty without bodies, so a ray without end needs to reach no farther than it.
     [[nodiscard]] virtual math::Box getBounds() const = 0;
 

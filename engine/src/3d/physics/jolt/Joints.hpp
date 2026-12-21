@@ -39,6 +39,9 @@ class Joints final {
     void destroyJointsOf(BodyId body);
 
     [[nodiscard]] bool isValid(JointId id) const noexcept;
+
+    // Fills `ids` with every joint in the order of its slot.
+    void collect(std::vector<JointId>& ids) const;
     [[nodiscard]] Joint::Type getType(JointId id) const;
     [[nodiscard]] std::pair<BodyId, std::optional<BodyId>> getBodies(JointId id) const;
     [[nodiscard]] bool isEnabled(JointId id) const;

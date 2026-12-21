@@ -113,6 +113,8 @@ class Simulation final : public physics3d::Simulation {
     void collectSoftBodies(const math::Box& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const override;
 
     void collectActiveBodies(std::vector<BodyId>& ids) const override;
+    void collectBodies(std::vector<BodyId>& ids) const override;
+    void collectJoints(std::vector<JointId>& ids) const override;
     [[nodiscard]] std::unique_ptr<CharacterMotion3D> createCharacter(const Character3D::Options& options) override;
     [[nodiscard]] std::unique_ptr<RigidCharacterMotion3D> createRigidCharacter(const RigidCharacter3D::Options& options) override;
     [[nodiscard]] std::unique_ptr<WheeledVehicleMotion3D> createWheeledVehicle(BodyId chassis, const WheeledVehicle3D::Options& options) override;
@@ -246,7 +248,7 @@ class Simulation final : public physics3d::Simulation {
     JPH::CharacterVsCharacterCollisionSimple characters;
     std::vector<VirtualCharacter3D*> virtualCharacters;
 
-    // The ids of the bodies, which the hash of the layout reuses.
+    // The ids of the bodies, which the hash of the layout and the list of the bodies reuse.
     mutable JPH::BodyIDVector layoutBodies;
     int collisionSteps = 1;
     float subStep = 0.0F;

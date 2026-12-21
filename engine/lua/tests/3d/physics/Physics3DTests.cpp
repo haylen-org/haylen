@@ -551,4 +551,34 @@ TEST(Physics3DLuaTest, SavesAStateInMemoryAndStepsFromItToTheSameHash) {
     EXPECT_EQ(fixture.lua("return tostring((pcall(world.restoreState, world, 'bytes')))"), "false");
 }
 
+TEST(Physics3DLuaTest, RestoresAPortableStateFromBytesIntoAWorldBuiltInTheSameOrder) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        function build()
+            local made = physics3d.newWorld()
+            made:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20}), position = {0, -0.5, 0}})
+            crate = made:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 4, 0}})
+            door = made:addBody({shape = physics3d.newBox({1, 2, 0.1}), position = {3, 1, 0}})
+            hinge = made:addJoint('hinge', door, nil, {point = {2.5, 1, 0}, axis = {0, 1, 0}, normal = {1, 0, 0}})
+            return made
+        end
+        world = build()
+        for i = 1, 20 do world:step(1 / 60) end
+        hinge.motor = {state = 'velocity', targetVelocity = 1.5}
+        crate.friction = 0.8
+        bytes = world:savePortableState()
+        height = crate.position.y
+        twin = build()
+        twin:restorePortableState(bytes)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return type(bytes) .. ' ' .. tostring(#twin:savePortableState() == #bytes)"), "string true");
+    EXPECT_EQ(fixture.lua("return string.format('%s %.1f %s %.1f', tostring(crate.position.y == height), crate.friction, hinge.motor.state, hinge.motor.targetVelocity)"), "true 0.8 velocity 1.5");
+    EXPECT_EQ(fixture.lua("twin:addBody({shape = physics3d.newSphere(0.5)}) local ok, message = pcall(twin.restorePortableState, twin, bytes) return message:match('The portable.*')"), "The portable state holds other bodies or joints than this 3D world. Restore it into a world that holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.restorePortableState, world, 'bytes') return message:match('The portable.*')"), "The portable state of a 3D world is damaged or was not made by this version of Haylen.");
+}
+
 } // namespace haylen::lua::physics3d

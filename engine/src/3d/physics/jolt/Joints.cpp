@@ -94,6 +94,15 @@ bool Joints::isValid(JointId id) const noexcept {
     return index < records.size() && records[index].constraint != nullptr && records[index].generation == static_cast<std::uint8_t>(id >> kIndexBits);
 }
 
+void Joints::collect(std::vector<JointId>& ids) const {
+    ids.clear();
+    for (std::size_t index = 0; index < records.size(); ++index) {
+        if (records[index].constraint != nullptr) {
+            ids.push_back((static_cast<JointId>(records[index].generation) << kIndexBits) | static_cast<JointId>(index));
+        }
+    }
+}
+
 // The spline is sampled into a path of Hermite curves in the space of the first body, with tangents from the samples around each one and normals that turn as little as the path does from one sample to the next.
 JPH::Ref<JPH::PathConstraintPath> Joints::makePath(const math::Spline3D& spline, const JPH::Body& first) {
     const std::size_t count = std::clamp<std::size_t>(spline.getSegmentCount() * kSamplesPerSegment, kMinPathSamples, kMaxPathSamples);

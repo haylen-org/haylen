@@ -25,6 +25,7 @@ class Fuzzers:
         "haylen-bitmap-font-fuzzer",
         "haylen-physics-shape-fuzzer",
         "haylen-physics-query-fuzzer",
+        "haylen-portable-state-fuzzer",
         "haylen-shader-package-fuzzer",
     )
     # The folders of test files of the repository that seed the corpus of a fuzzer, which libFuzzer reads without writing to them.

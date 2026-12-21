@@ -107,6 +107,63 @@ end
 
 A state holds every body, soft body, joint and vehicle, the contacts between them and every character with its place, turn and velocity. Saving into a state that the app passes again reuses its memory, so a rollback that saves every step allocates nothing once its states are made. A world takes back only a state of a world that holds the same ones, made in the same order: its own state, or that of another world that the app builds the same way. A world that added or removed a body since the save refuses the state with a sentence that says so and stays as it was. The time of a force field and what the step hooks of the app keep, such as the input of a vehicle, belong to the app, which keeps them next to the state.
 
+
+### The portable state
+
+A rollback snapshot keeps the bytes of the physics library as they are, so it lives only in the memory of the app. A save file, a player who joins a match that already runs and a server that corrects the worlds of its players need a state that outlives the process and crosses the network. The method `world:savePortableState` returns that state as a string of bytes, in a format of Haylen with a version that no update of the physics library changes, and `world:restorePortableState` takes a world to it. The state holds the gravity, every body that the app added with its type, the kind of its shape, its place, its velocities, its sleep and its properties, and every joint between those bodies with its state.
+
+A world takes a portable state only when it holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects. The reader treats the bytes as hostile: it checks every byte and every value, and the bodies and joints of the world, before it changes anything, so a damaged state, a state of another version of Haylen or a state of another world leaves the world as it was and raises an error that says which one it is. A restore starts the contacts again from nothing, so the steps after it run steadily and follow the world that saved it closely, but not bit for bit as after `world:restoreState`.
+
+| Need | Use |
+| --- | --- |
+| Roll back a few frames, replay inputs, start tests from one state | `world:saveState`, exact to the bit, in memory |
+| Save a game to a file and load it later | `world:savePortableState`, bytes that a file keeps |
+| Send a match to a player who joins it | `world:savePortableState`, bytes that the network carries |
+| Correct the worlds of the players from a server that owns the truth | `world:savePortableState` on the server, `world:restorePortableState` on each player |
+
+A save file keeps the portable state next to what the game knows of its objects, and a load builds the level and the objects again before it restores the physics:
+
+```lua
+local storage = require('haylen.storage')
+
+local function saveGame(path)
+    storage.writeText(path, world:savePortableState())
+end
+
+local function loadGame(path)
+    world = buildLevel()
+    world:restorePortableState(storage.readText(path))
+end
+```
+
+A player who joins a match receives the objects of the match from the server, adds them in the order the server added them and then takes the physics state that came with them, through the connection of the game:
+
+```lua
+-- The server welcomes a player who joins.
+local function welcome(player)
+    sendTo(player, {objects = match.objects, physics = world:savePortableState()})
+end
+
+-- The player builds the match from the welcome.
+local function joinMatch(message)
+    world = buildLevel()
+    for _, object in ipairs(message.objects) do
+        addObject(world, object)
+    end
+    world:restorePortableState(message.physics)
+end
+```
+
+In C++, `World::savePortableState` writes the bytes into a `std::vector<std::byte>` and `World::restorePortableState` reads a span of bytes, and a refusal throws `physics3d::PortableStateError3D`, whose `getProblem` tells whether the state is damaged, of another version, holds a value that no body or joint takes or belongs to another world.
+
+```cpp
+std::vector<std::byte> bytes;
+world.savePortableState(bytes);
+other.restorePortableState(bytes);
+```
+
+The bodies of characters and vehicles, soft bodies and the joints that hold them stay out of the portable state, as the time of force fields and what step hooks keep do, and the app sends or saves their state itself, such as the place and velocity of each character.
+
 ## Shapes
 
 A shape is the form that a body collides with. It is separate from what the app draws, so a detailed model of a crate collides as a plain box and costs little. A shape never changes once it is made. Many bodies share one shape, so a thousand crates hold one box, and a shape lives while a body or a compound holds it.

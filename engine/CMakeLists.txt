@@ -368,6 +368,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/Hearing3D.cpp
   src/3d/physics/Joint.cpp
   src/3d/physics/JointValidator.cpp
+  src/3d/physics/PortableState3D.cpp
+  src/3d/physics/PortableStateError3D.cpp
   src/3d/physics/QueryJobs3D.cpp
   src/3d/physics/QueryValidator3D.cpp
   src/3d/physics/Ragdoll3D.cpp

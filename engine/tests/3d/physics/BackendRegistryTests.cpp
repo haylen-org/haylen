@@ -261,6 +261,12 @@ class BackendRegistryTest : public ::testing::Test {
             void collectActiveBodies(std::vector<BodyId>& ids) const override {
                 ids.clear();
             }
+            void collectBodies(std::vector<BodyId>& ids) const override {
+                ids.clear();
+            }
+            void collectJoints(std::vector<JointId>& ids) const override {
+                ids.clear();
+            }
             [[nodiscard]] std::span<const Event> getEvents() const noexcept override {
                 return {};
             }

@@ -224,6 +224,23 @@ for i = 1, 10 do world:step(1 / 60) end
 world:restoreState(saved)
 ```
 
+### world:savePortableState()
+
+Returns the portable state of the world as a string of bytes, in a format of Haylen with a version that no update of the physics library changes: the gravity, every body that the app added with its type, the kind of its shape, its place, its velocities, its sleep and its properties, and every joint between those bodies with its state. A game writes it to a save file, and a server sends it to a player who joins a match or to every player to correct their worlds. The bodies of characters and vehicles, soft bodies and the joints that hold them stay out of it, and the app keeps their state itself. The [physics guide](../3d/physics.md#the-portable-state) compares it with `world:saveState`.
+
+```lua
+local bytes = world:savePortableState()
+```
+
+### world:restorePortableState(bytes)
+
+Takes the world to the portable state of a string of bytes or a data view that `world:savePortableState` made, in this world or in another one that holds the same bodies and joints, made in the same order. The world checks every byte and every value, and its bodies and joints, before it changes anything, so a refused state leaves it as it was. The steps after it run steadily from the bodies where the state puts them, without the contacts that `world:saveState` keeps, so they follow the steps of the world that saved it closely but not bit for bit. A state that is damaged or was made by another version of Haylen raises `The portable state of a 3D world is damaged or was not made by this version of Haylen.`, and a state of a world that holds other bodies or joints raises `The portable state holds other bodies or joints than this 3D world. Restore it into a world that holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects.`
+
+```lua
+local bytes = world:savePortableState()
+other:restorePortableState(bytes)
+```
+
 ### World properties
 
 | Property | Type | Access | Meaning |

@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "3d/physics/JointValidator.hpp"
+#include "3d/physics/PortableState3D.hpp"
 #include "3d/physics/QueryJobs3D.hpp"
 #include "3d/physics/QueryValidator3D.hpp"
 #include "3d/physics/WorldSlots.hpp"
@@ -632,6 +633,19 @@ void World::restoreState(const WorldState3D& state) {
     }
 
     collectEvents();
+}
+
+void World::savePortableState(std::vector<std::byte>& bytes) const {
+    checkLive();
+    PortableState3D::save(*this, bytes);
+}
+
+void World::restorePortableState(std::span<const std::byte> bytes) {
+    checkLive();
+    PortableState3D::restore(*this, bytes);
+    for (Motion& motion : motions) {
+        motion.id = 0;
+    }
 }
 
 ContactEvent3D World::makeContact(const Simulation::Event& event) {

@@ -917,6 +917,22 @@ void Simulation::collectActiveBodies(std::vector<BodyId>& ids) const {
     }
 }
 
+void Simulation::collectBodies(std::vector<BodyId>& ids) const {
+    ids.clear();
+    system.GetBodies(layoutBodies);
+    const JPH::BodyLockInterfaceNoLock& locks = system.GetBodyLockInterfaceNoLock();
+    for (const JPH::BodyID& id : layoutBodies) {
+        const JPH::Body* body = locks.TryGetBody(id);
+        if (body != nullptr && !body->IsSoftBody()) {
+            ids.push_back(id.GetIndexAndSequenceNumber());
+        }
+    }
+}
+
+void Simulation::collectJoints(std::vector<JointId>& ids) const {
+    joints.collect(ids);
+}
+
 std::unique_ptr<CharacterMotion3D> Simulation::createCharacter(const Character3D::Options& options) {
     return std::make_unique<VirtualCharacter3D>(*this, allocator, characters, options);
 }
