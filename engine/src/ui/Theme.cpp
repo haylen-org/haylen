@@ -321,6 +321,25 @@ void Theme::makeSurfacesOpaque() noexcept {
     }
 }
 
+Theme Theme::debug() {
+    Theme theme = dark();
+    theme.name = kDebugName;
+    theme.highContrast.clear();
+    for (const DebugColor& color : kDebugColors) {
+        theme.setColor(color.role, math::Color::fromHex(color.value));
+    }
+
+    for (const DebugMetric& metric : kDebugMetrics) {
+        theme.metrics[static_cast<std::size_t>(metric.role)] = metric.value;
+    }
+
+    for (std::size_t index = 0; index < kFontCount; ++index) {
+        theme.fonts[index].size = kDebugFontSizes[index];
+    }
+
+    return theme;
+}
+
 Theme Theme::fromJson(const core::Json& document, const Theme& base, const TextureLoader& loadTexture) {
     if (!document.is_object()) {
         throw std::invalid_argument("A theme must be a JSON object.");

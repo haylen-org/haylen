@@ -1,6 +1,6 @@
 # 📖 `haylen.debug`
 
-The module `haylen.debug` holds the tools that measure and inspect a running app: the debug statistics, the debug drawings, object counts, monitors, the frame profiler, the recent log, traces, GPU captures, breadcrumbs with the report of the last native crash, the developer console, the inspector and the breakpoints of the debugger. Use it to find where frame time goes, to see what the app draws and simulates, and to show performance numbers in your own debug tools. The [Lua guide](../core/lua.md#errors-and-stack-traces) explains the error screen, and the [architecture guide](../core/architecture.md#the-frame) explains the frame that the profiler measures. The [developer tools guide](../tools/developer-tools.md) explains when to reach for each tool.
+The module `haylen.debug` holds the tools that measure and inspect a running app: the debug statistics, the debug drawings, object counts, monitors, the frame profiler, the recent log, traces, GPU captures, breadcrumbs with the report of the last native crash, the developer console, the inspector, the windows of the debug tools and the breakpoints of the debugger. Use it to find where frame time goes, to see what the app draws and simulates, and to show performance numbers in your own debug tools. The [Lua guide](../core/lua.md#errors-and-stack-traces) explains the error screen, and the [architecture guide](../core/architecture.md#the-frame) explains the frame that the profiler measures. The [developer tools guide](../tools/developer-tools.md) explains when to reach for each tool.
 
 ```lua
 local debug = require('haylen.debug')
@@ -391,6 +391,64 @@ timer.every(2, function()
     end
 end)
 ```
+
+## Windows
+
+The debug tools draw their windows, such as the statistics and the inspector, as GUIs of [`haylen.ui`](ui.md) in the theme `debug`, dark and translucent in the default font whatever the theme of the app. They show above every GUI of the app and inside the safe area, and the person moves each one by its title bar, scrolls its body with a finger, the wheel or the trackpad and closes it with its close button. A script adds a window of its own, such as a panel of the state of a level, with `debug.addWindow`.
+
+### debug.addWindow(description, options)
+
+Adds a window to the debug tools and shows it at once. It returns the [`DebugWindow`](#debugwindow) of the window. The table `description` takes these fields.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | String | Required | The title of the window, which names it in its title bar. |
+| `body` | Function | Required | Returns the node tables of the body, a list of nodes of the [component kinds of `haylen.ui`](ui.md#component-kinds), each time the window shows and after `refresh`. The nodes are plain data, so their events reach `on` instead of handlers of their own. |
+| `on` | Function | None | Hears every event of a node of the body as one table with the fields of the event, its `id` and its `name`, such as `{id = 'save', name = 'click'}`. |
+| `onClose` | Function | None | Runs when the person closes the window. |
+| `side` | `'start'` or `'end'` | `'start'` | The edge of the safe area that the window first shows along. |
+| `width`, `height` | Number | `720`, `860` | The size the window first shows at, in UI units, which the safe area bounds. |
+
+The argument `options` is an optional table. Its `owner`, a table or a userdata such as a scene, removes the window when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. The owner keeps the functions of the window. Without an `owner`, the window takes the default owner. A body function that raises an error or returns something other than a list of node tables stops the app with the error screen.
+
+```lua
+local debug = require('haylen.debug')
+local scene = require('haylen.scene')
+
+local level = {}
+function level:enter()
+    self.enemies = 3
+    self.panel = debug.addWindow({
+        title = 'Level',
+        width = 420,
+        height = 300,
+        body = function()
+            return {
+                {kind = 'label', text = 'Enemies ' .. self.enemies},
+                {kind = 'button', id = 'spawn', text = 'Spawn an enemy'},
+            }
+        end,
+        on = function(event)
+            if event.id == 'spawn' and event.name == 'click' then
+                self.enemies = self.enemies + 1
+                self.panel:refresh()
+            end
+        end,
+    }, {owner = self})
+end
+scene.push(level)
+```
+
+### DebugWindow
+
+The handle of a window that `debug.addWindow` added. The debug tools own the window, so the handle reads as released once the window left them, through `remove` or the end of its owner.
+
+| Member | Description |
+| --- | --- |
+| `window:refresh()` | Builds the body again from its function in the next frame that shows the window. |
+| `window:remove()` | Takes the window out of the debug tools for good. |
+| `window.shown` | Whether the window shows. Set it to `false` to hide the window and to `true` to show it again, and the close button sets it to `false`. |
+| `window.title` | The title of the window, read only. |
 
 ## Profiler
 
@@ -1046,6 +1104,10 @@ end)
 | `An owner must be a table or a userdata, not <type>.` | `debug.addDrawer`, `debug.addMonitor` and `debug.addCommand` with an owner of another type. |
 | `Unknown option "<key>".` | Every function that takes options, with an unknown key. |
 | `The option "args" of "addCommand" is invalid: table expected, got <type>.` | The `args` of `debug.addCommand` is not a list. |
+| `A debug window needs a "title".` | `debug.addWindow` with an empty title. |
+| `A debug window needs a "body" function that returns the node tables of its body.` | `debug.addWindow` without a `body`. |
+| `The body function of the debug window "<title>" returns a list of node tables of "haylen.ui".` | A window whose body function returns something other than a list. It stops the app with the error screen. |
+| `This "haylen.DebugWindow" was already released.` | A method or a property of a window that left the debug tools. |
 | `A debug monitor function returns a number.` | A monitor whose function returns something other than a number. It stops the app with the error screen. |
 | `A profiler scope was closed without being opened.` | `debug.endScope` without an open scope of `beginScope`. |
 | `expected a non-negative integer` | `debug.recentLog` with a negative count, inside a bad argument error. |

@@ -128,6 +128,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   core/TypesLuaTests.cpp
   debug/ConsoleTests.cpp
   debug/DebugTests.cpp
+  debug/DebugWindowTests.cpp
   debug/DrawingTests.cpp
   debug/GpuCaptureTests.cpp
   debug/InspectorTests.cpp

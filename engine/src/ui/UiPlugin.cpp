@@ -101,7 +101,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
 }
 
 UiPlugin::UiPlugin() {
-    for (ui::Theme theme : {ui::Theme::dark(), ui::Theme::light(), ui::Theme::darkHighContrast(), ui::Theme::lightHighContrast()}) {
+    for (ui::Theme theme : {ui::Theme::dark(), ui::Theme::light(), ui::Theme::darkHighContrast(), ui::Theme::lightHighContrast(), ui::Theme::debug()}) {
         const std::string name = theme.getName();
         themes.emplace(name, std::move(theme));
     }
@@ -136,7 +136,7 @@ void UiPlugin::start(core::Engine& engine) {
     imguiLayer->setActionAnswer([this](ui::NavigationInput::Action action) { return answers(action); });
     backend = &imguiLayer->getBackend();
     guiLayer = std::make_shared<ui::GuiLayer>(*imguiLayer, focus);
-    debugLayer = std::make_shared<ui::DebugLayer>(*imguiLayer);
+    debugLayer = std::make_shared<ui::DebugLayer>(*guiLayer, *imguiLayer);
     layers.add(imguiLayer);
     layers.add(guiLayer);
     layers.add(debugLayer);
@@ -897,6 +897,26 @@ void UiPlugin::drawAbove(core::Engine& engine, const core::SceneView& view) {
     drawing.endDeferring();
 }
 
+// The windows of the debug tools draw over the GUIs of the app, in a window of their own whose lists the debug layer draws over the layers of plugins, and the layer of the GUIs finds them on top of every GUI.
+void UiPlugin::drawDebugWindows() {
+    if (!debugLayer->beginWindows()) {
+        return;
+    }
+
+    beginWindow("##haylen-debug", ImGuiWindowFlags_NoInputs);
+    const math::Rect safe = backend->getSafeRect();
+    for (const std::shared_ptr<ui::Gui>& gui : debugLayer->getGuis()) {
+        gui->prepare(*context);
+        ImGui::PushID(gui.get());
+        gui->draw(*context, safe);
+        ImGui::PopID();
+        guiLayer->show(gui, std::nullopt, false);
+    }
+
+    ImGui::End();
+    debugLayer->endWindows();
+}
+
 // The messages keep inside the area of the app while its node draws and no modal presentation covers it, and lie in the safe area otherwise.
 math::Rect UiPlugin::getMessageArea() const {
     const math::Rect safe = backend->getLiftedSafeRect();
@@ -967,6 +987,7 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
     }
 
     ImGui::End();
+    drawDebugWindows();
     focus.endDraw();
     guiLayer->endShowing(context->getFrame());
     currentDrawn = true;
@@ -1336,6 +1357,10 @@ void UiPlugin::checkComponentStyles(const ui::Theme& theme) const {
 }
 
 void UiPlugin::addTheme(ui::Theme theme) {
+    if (theme.getName() == ui::Theme::kDebugName) {
+        throw std::invalid_argument("The theme name \"debug\" belongs to the windows of the debug tools. Give the theme another name.");
+    }
+
     if (components) {
         checkComponentStyles(theme);
     }

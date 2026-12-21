@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <set>
@@ -15,6 +16,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/ConsoleClient.hpp"
@@ -22,6 +24,8 @@
 #include "haylen/debug/ConsoleCommandsClient.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
+#include "haylen/debug/DebugWindowProvider.hpp"
+#include "haylen/debug/DebugWindowsClient.hpp"
 #include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/DrawingDestination.hpp"
 #include "haylen/debug/DrawingsClient.hpp"
@@ -30,6 +34,7 @@
 #include "haylen/debug/MonitorProvider.hpp"
 #include "haylen/debug/MonitorsClient.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/ui/Gui.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -70,6 +75,35 @@ class DebugServicesTest : public ::testing::Test {
 
         std::string received;
         std::string output;
+    };
+
+    // The window of a plugin, whose body shows a count that grows with its revision, and which keeps the events of its nodes.
+    class Panel final : public DebugWindowProvider {
+      public:
+        [[nodiscard]] std::string_view getTitle() noexcept override {
+            return "Routes";
+        }
+        [[nodiscard]] bool isShown() noexcept override {
+            return shown;
+        }
+        [[nodiscard]] std::uint64_t getRevision() noexcept override {
+            return revision;
+        }
+        [[nodiscard]] std::string_view getBody() override {
+            body = R"([{"kind": "label", "id": "count", "text": "Routes )" + std::to_string(revision) + R"("}])";
+            return body;
+        }
+        void hear(std::string_view node, std::string_view event) override {
+            heard.push_back(std::string(node) + ":" + std::string(event));
+        }
+        void close() noexcept override {
+            shown = false;
+        }
+
+        bool shown = true;
+        std::uint64_t revision = 1;
+        std::string body;
+        std::vector<std::string> heard;
     };
 
     // The value that the monitor of the name showed in the last frame, or nothing for a monitor that is gone.
@@ -212,6 +246,34 @@ TEST_F(DebugServicesTest, RefusesTheInspectorWhileItIsOff) {
 
     EXPECT_THROW(inspector.setVisible(true), core::ContractError);
     EXPECT_FALSE(inspector.isVisible());
+}
+
+// A plugin shows a window of the debug tools through the registry, whose body the window builds again when its revision grows, until the owner of the window ends.
+TEST_F(DebugServicesTest, ShowsTheWindowOfAPluginUntilItsOwnerEnds) {
+    fixture.frames(1);
+    const auto lifetimes = fixture.engine().getClient<core::LifetimesClient>();
+    const auto windows = fixture.engine().getClient<DebugWindowsClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    Panel panel;
+    (void)windows.add(panel.getClient(), owner);
+    fixture.frames(2);
+
+    const DebugPlugin& plugin = fixture.engine().getService<DebugPlugin>();
+    const std::shared_ptr<ui::Gui> gui = plugin.findWindow("Routes");
+    ASSERT_NE(gui, nullptr);
+    std::optional<core::Json> count = gui->getProperties("count");
+    ASSERT_TRUE(count.has_value());
+    EXPECT_EQ(count->at("text"), "Routes 1");
+
+    panel.revision = 2;
+    fixture.frames(1);
+    count = gui->getProperties("count");
+    ASSERT_TRUE(count.has_value());
+    EXPECT_EQ(count->at("text"), "Routes 2");
+
+    lifetimes.end(owner);
+    fixture.frames(1);
+    EXPECT_EQ(plugin.findWindow("Routes"), nullptr);
 }
 
 } // namespace haylen::debug

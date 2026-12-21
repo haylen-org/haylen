@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 69 of the contract.
+The engine follows version 70 of the contract.
 
 ## The context content
 
@@ -617,7 +617,7 @@ How a listener hears the reports.
 
 ## The context debug
 
-The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands and the inspector of values.
+The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands, the inspector of values and the windows of the debug tools.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.debug`.
 
@@ -669,6 +669,19 @@ An interface. The handler of a command of the developer console. The C++ layer c
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `run(arguments: string)` | `string` | `frame` | `invalid`, `failed` | Runs the command with the arguments that the console checked and converted, and returns the text that the console prints. A failure fails the command with its message. |
+
+### `haylen.debug.DebugWindow`
+
+An interface. A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report. The C++ layer calls it through `debug::DebugWindowClient` and implements it through `debug::DebugWindowProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getTitle()` | `string` | `frame` | None | Returns the title of the window. |
+| `isShown()` | `bool` | `frame` | None | Returns whether the window shows in this frame. |
+| `getRevision()` | `u64` | `frame` | None | Returns the revision of the body, which grows whenever the body changes, so the window builds its nodes again only then, and the nodes of the same ids keep what the person did to them, such as the place of a scroll. |
+| `getBody()` | `string` | `frame` | `failed` | Returns the nodes of the body. |
+| `hear(node: string, event: string)` | Nothing | `frame` | `failed` | Hears an event that a node of the body reported, such as the `click` of a button. |
+| `close()` | Nothing | `frame` | None | Hears that the person closed the window, which stops showing it. |
 
 ### `haylen.debug.Drawings`
 
@@ -728,6 +741,15 @@ A singleton service. The inspector, which lists and edits the values of the scen
 | `isVisible()` | `bool` | `frame` | None | Returns whether the window of the inspector shows. |
 | `list(path: string)` | `string` | `frame` | `invalid`, `unsupported` | Lists the values at a path, or the roots for an empty path. |
 | `set(path: string, value: string)` | Nothing | `frame` | `invalid`, `unsupported` | Sets a number, a boolean or a string at a path, through the same setter as the scripts, which may refuse it. |
+
+### `haylen.debug.DebugWindows`
+
+A registry service. The windows of the debug tools, such as the statistics and the inspector, which show in the debug layer of the UI in the order they were added. The C++ layer calls it through `debug::DebugWindowsClient` and implements it through `debug::DebugWindowsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(window: object<DebugWindow>, owner: owner)` | `handle<DebugWindow>` | `frame` | `invalid`, `stale` | Adds a window under an owner whose end removes it. |
+| `remove(window: handle<DebugWindow>)` | Nothing | `frame` | `stale` | Removes a window. |
 
 ## The context input
 

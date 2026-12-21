@@ -602,9 +602,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/Console.cpp
   src/debug/ConsoleCommandsService.cpp
   src/debug/ConsoleService.cpp
+  src/debug/ContractDebugWindow.cpp
   src/debug/Counters.cpp
   src/debug/DebugPlugin.cpp
-  src/debug/DebugWindow.cpp
+  src/debug/DebugWindowFrame.cpp
+  src/debug/DebugWindowsService.cpp
   src/debug/DrawingsService.cpp
   src/debug/Inspector.cpp
   src/debug/InspectorService.cpp
@@ -612,12 +614,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/Monitor.cpp
   src/debug/MonitorsService.cpp
   src/debug/ObjectCounter.cpp
-  src/debug/OverlayWindow.cpp
   src/debug/Picking.cpp
   src/debug/Profiler.cpp
   src/debug/SelectionOverlay.cpp
   src/debug/Stats.cpp
   src/debug/StatsDisplay.cpp
+  src/debug/StatsWindow.cpp
   src/debug/TraceRecorder.cpp
   src/debug/TraceSpan.cpp
   src/debug/TypeInspector.cpp

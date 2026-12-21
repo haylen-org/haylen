@@ -1,6 +1,6 @@
 {
   "context": "debug",
-  "documentation": "The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands and the inspector of values.",
+  "documentation": "The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands, the inspector of values and the windows of the debug tools.",
   "luaModules": ["haylen.debug"],
   "enums": [
     {
@@ -149,6 +149,61 @@
             {"name": "arguments", "type": "string", "documentation": "The JSON text of the array of the arguments, integers, numbers, strings and booleans, without the optional arguments that the line left out."}
           ],
           "returns": {"type": "string", "documentation": "The text to print, which stays valid until the next call."}
+        }
+      ]
+    },
+    {
+      "name": "DebugWindow",
+      "documentation": "A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report.",
+      "functions": [
+        {
+          "name": "getTitle",
+          "documentation": "Returns the title of the window.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The title, which stays valid until the next call."}
+        },
+        {
+          "name": "isShown",
+          "documentation": "Returns whether the window shows in this frame.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the window shows."}
+        },
+        {
+          "name": "getRevision",
+          "documentation": "Returns the revision of the body, which grows whenever the body changes, so the window builds its nodes again only then, and the nodes of the same ids keep what the person did to them, such as the place of a scroll.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The revision of the body."}
+        },
+        {
+          "name": "getBody",
+          "documentation": "Returns the nodes of the body.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The JSON text of the array of the trees of the nodes, such as `[{\"kind\": \"label\", \"text\": \"Enemies 12\"}]`, which stays valid until the next call."}
+        },
+        {
+          "name": "hear",
+          "documentation": "Hears an event that a node of the body reported, such as the `click` of a button.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "node", "type": "string", "documentation": "The id of the node."},
+            {"name": "event", "type": "string", "documentation": "The name of the event, such as `click`."}
+          ]
+        },
+        {
+          "name": "close",
+          "documentation": "Hears that the person closed the window, which stops showing it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
         }
       ]
     }
@@ -342,6 +397,33 @@
           "parameters": [
             {"name": "path", "type": "string", "documentation": "The path, such as `watched.player.speed`."},
             {"name": "value", "type": "string", "documentation": "The value as the console types it, such as `300`."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DebugWindows",
+      "kind": "registry",
+      "documentation": "The windows of the debug tools, such as the statistics and the inspector, which show in the debug layer of the UI in the order they were added.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a window under an owner whose end removes it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "window", "type": "object<DebugWindow>", "documentation": "The window."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the window, or 0 for a window that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<DebugWindow>", "documentation": "The handle of the window, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a window.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "window", "type": "handle<DebugWindow>", "documentation": "The handle of the window."}
           ]
         }
       ]

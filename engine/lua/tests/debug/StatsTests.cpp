@@ -1,20 +1,21 @@
 #include <gtest/gtest.h>
-#include <imgui.h>
-#include <imgui_internal.h>
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "2d/graphics/GpuInstance.hpp"
-#include "debug/DebugWindow.hpp"
+#include "debug/StatsWindow.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/graphics/StaticSpriteBatch.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
@@ -22,6 +23,7 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -36,11 +38,15 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
-#include "haylen/platform/Event.hpp"
-#include "haylen/ui/Backend.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/ui/Collection.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Theme.hpp"
 #include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/LuaUiFixture.hpp"
 #include "support/RecordingScene.hpp"
 
 namespace haylen::lua::debug {
@@ -580,8 +586,20 @@ TEST(StatsTest, DrawsTheCompactDisplayWithoutAllocating) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+class StatsWindowTest : public ::testing::Test {
+  protected:
+    static void openEverySection(haylen::ui::Gui& gui) {
+        haylen::core::Json sections = haylen::core::Json::array();
+        for (const haylen::debug::StatsWindow::Section& section : haylen::debug::StatsWindow::kSections) {
+            sections.push_back(section.id);
+        }
+
+        gui.set("sections", {{"expanded", std::move(sections)}});
+    }
+};
+
 // The overlay lists the scenes, the log at every level, the content, the objects with their memory and the events with their listeners once their sections open.
-TEST(StatsTest, DrawsEverySectionOfTheOverlay) {
+TEST_F(StatsWindowTest, DrawsEverySectionOfTheOverlay) {
     std::vector<std::string> entries;
     test::LuaFixture fixture;
     haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
@@ -596,20 +614,19 @@ TEST(StatsTest, DrawsEverySectionOfTheOverlay) {
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(2);
 
-    // The closed sections open as a click on their headers would open them.
-    fixture.engine().getService<haylen::ui::UiPlugin>().getBackend().makeCurrent();
-    ImGuiWindow* window = ImGui::FindWindowByName("Statistics");
-    ASSERT_NE(window, nullptr);
-    window->StateStorage.SetInt(window->GetID("Content"), 1);
-    window->StateStorage.SetInt(window->GetID("Objects"), 1);
-    window->StateStorage.SetInt(window->GetID("Signals and events"), 1);
+    const std::shared_ptr<haylen::ui::Gui> gui = plugin.findWindow(haylen::debug::StatsWindow::kTitle);
+    ASSERT_NE(gui, nullptr);
+    openEverySection(*gui);
     fixture.frames(2);
+    EXPECT_EQ(gui->getCollection("scenes").getCount(), 1U);
+    EXPECT_GT(gui->getCollection("events").getCount(), 0U);
+    EXPECT_GT(gui->getCollection("objects").getCount(), 0U);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Full);
 }
 
-// The statistics window reads what it shows into storage it keeps, so frames that show the same rows with every section open allocate no more than frames without the window. The plots of the frames and the monitors draw one more point each frame until their histories are full, so the frames that repeat come after that. The profiler measures with a clock of fixed steps, so the times it shows are the same in every frame however busy the machine is, and the frames draw the same text.
-TEST(StatsTest, DrawsTheOverlayWithoutAllocating) {
+// The statistics window shows its texts, charts and rows again only when they changed, so frames that show the same rows with every section open allocate no more than frames without the window. The charts of the frames and the monitors take one more value each frame until their histories are full, so the frames that repeat come after that. The profiler measures with a clock of fixed steps, so the times it shows are the same in every frame however busy the machine is.
+TEST_F(StatsWindowTest, DrawsTheOverlayWithoutAllocating) {
     std::vector<std::string> entries;
     double now = 0.0;
     test::LuaFixture fixture;
@@ -641,98 +658,62 @@ TEST(StatsTest, DrawsTheOverlayWithoutAllocating) {
 
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(2);
-    fixture.engine().getService<haylen::ui::UiPlugin>().getBackend().makeCurrent();
-    ImGuiWindow* window = ImGui::FindWindowByName("Statistics");
-    ASSERT_NE(window, nullptr);
-    window->StateStorage.SetInt(window->GetID("Content"), 1);
-    window->StateStorage.SetInt(window->GetID("Objects"), 1);
-    window->StateStorage.SetInt(window->GetID("Signals and events"), 1);
+    const std::shared_ptr<haylen::ui::Gui> gui = plugin.findWindow(haylen::debug::StatsWindow::kTitle);
+    ASSERT_NE(gui, nullptr);
+    openEverySection(*gui);
 
     EXPECT_EQ(measure(), quiet);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Full);
 }
 
-// The checkboxes of the drawings take their ids inside their section, so a drawing named like another item of the window, such as the section "Scenes", never shares its id, which ImGui reports as an error under the pointer.
-TEST(StatsTest, GivesTheDrawingsOfTheOverlayIdsOfTheirOwn) {
-    test::LuaFixture fixture;
-    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
+// The switch of a drawing turns it on as the API does, and follows the drawing when the API turns it off, also for a drawing named like a section of the window.
+TEST_F(StatsWindowTest, TurnsTheDrawingsFromTheirSwitches) {
+    test::LuaUiFixture fixture;
+    haylen::debug::DebugPlugin& plugin = fixture.getEngine().getService<haylen::debug::DebugPlugin>();
     const haylen::core::Connection drawer = plugin.addDrawer("Scenes", [](const haylen::debug::DebugDrawClient&) {});
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(2);
 
-    haylen::ui::Backend& backend = fixture.engine().getService<haylen::ui::UiPlugin>().getBackend();
-    std::size_t conflicts = 0;
-    // clang-format off
-    const auto hover = [&](float x, float y) {
-        haylen::platform::Event event;
-        event.type = haylen::platform::Event::Type::MouseMove;
-        event.position = fixture.engine().getViewport().toFramebuffer(backend.toDesign({x, y}));
-        fixture.engine().handleEvent(event);
-        fixture.frames(1);
-        backend.makeCurrent();
-        conflicts = std::max(conflicts, static_cast<std::size_t>(GImGui->HoveredIdPreviousFrameItemCount));
-        return GImGui->HoveredId;
-    };
-    // clang-format on
-
-    backend.makeCurrent();
-    ImGuiWindow* window = ImGui::FindWindowByName("Statistics");
-    ASSERT_NE(window, nullptr);
-    const ImGuiID header = window->GetID("Drawings");
-    const ImVec2 origin = window->Pos;
-    const ImVec2 size = window->Size;
-
-    // The header of the section spans the width of the window, and the row of its checkboxes follows it.
-    float below = -1.0F;
-    for (float y = origin.y; y < origin.y + size.y; y += 2.0F) {
-        if (hover(origin.x + size.x * 0.5F, y) == header) {
-            below = y;
-        }
-    }
-
-    ASSERT_GE(below, 0.0F);
-    const float left = origin.x + window->WindowPadding.x + 4.0F;
-    float row = -1.0F;
-    for (float y = below; y < below + 80.0F && row < 0.0F; y += 2.0F) {
-        const ImGuiID item = hover(left, y);
-        if (item != 0 && item != header) {
-            row = y;
-        }
-    }
-
-    ASSERT_GE(row, 0.0F);
-    std::size_t hovered = 0;
-    for (float x = origin.x; x < origin.x + size.x; x += 3.0F) {
-        hovered += hover(x, row) != 0 ? 1U : 0U;
-    }
-
-    EXPECT_GT(hovered, 0U);
-    EXPECT_LE(conflicts, 1U);
-    EXPECT_EQ(fixture.engine().getError(), nullptr);
-}
-
-// The debug windows draw in their own colors whatever the theme of the app, so a light theme leaves them dark.
-TEST(StatsTest, DrawsTheDebugWindowsInTheirOwnColorsWhateverTheTheme) {
-    test::LuaFixture fixture;
-    fixture.runLua("require('haylen.ui').setTheme('light')");
-    fixture.engine().getService<haylen::debug::DebugPlugin>().setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
+    const std::shared_ptr<haylen::ui::Gui> gui = plugin.findWindow(haylen::debug::StatsWindow::kTitle);
+    ASSERT_NE(gui, nullptr);
+    gui->set("sections", {{"expanded", haylen::core::Json::array({"drawings"})}});
     fixture.frames(2);
 
-    fixture.engine().getService<haylen::ui::UiPlugin>().getBackend().makeCurrent();
-    const ImGuiWindow* window = ImGui::FindWindowByName("Statistics");
-    ASSERT_NE(window, nullptr);
-    const ImU32 theme = ImGui::GetColorU32(ImGuiCol_WindowBg);
-    const ImU32 own = ImGui::ColorConvertFloat4ToU32(haylen::debug::DebugWindow::kBackgroundColor);
+    std::vector<std::string> names;
+    plugin.readDrawingNames(names);
+    const auto found = std::ranges::find(names, "Scenes");
+    ASSERT_NE(found, names.end());
+    const std::string id = std::string(haylen::debug::StatsWindow::kDrawingPrefix) + std::to_string(found - names.begin());
+    fixture.click(*gui, id);
+    EXPECT_TRUE(plugin.isDrawing("Scenes"));
+
+    plugin.setDrawing("Scenes", false);
+    fixture.frames(2);
+    const std::optional<haylen::core::Json> toggle = gui->getProperties(id);
+    ASSERT_TRUE(toggle.has_value());
+    EXPECT_EQ(toggle->at("checked"), false);
+}
+
+// The debug windows draw in the colors of the debug theme whatever the theme of the app, so a light theme leaves them dark.
+TEST_F(StatsWindowTest, DrawsTheDebugWindowsInTheDebugThemeWhateverTheThemeOfTheApp) {
+    test::LuaUiFixture fixture;
+    fixture.getFixture().runLua("require('haylen.ui').setTheme('light')");
+    fixture.getEngine().getService<haylen::debug::DebugPlugin>().setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
+    fixture.frames(2);
+
+    const haylen::math::Color own = haylen::ui::Theme::debug().getColor(haylen::ui::Theme::Color::Raised);
+    const haylen::math::Color light = haylen::ui::Theme::light().getColor(haylen::ui::Theme::Color::Raised);
+    const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(fixture.getUi());
     // clang-format off
-    const auto drawn = [window](ImU32 color) {
-        return std::ranges::any_of(window->DrawList->VtxBuffer, [color](const ImDrawVert& vertex) { return vertex.col == color; });
+    const auto painted = [&drawn](const haylen::math::Color& color) {
+        return std::ranges::any_of(drawn.shapes, [&color](const haylen::graphics2d::Shape& shape) { return shape.color == color; });
     };
     // clang-format on
 
-    EXPECT_NE(theme, own);
-    EXPECT_TRUE(drawn(own));
-    EXPECT_FALSE(drawn(theme));
+    EXPECT_NE(own, light);
+    EXPECT_TRUE(painted(own));
+    EXPECT_FALSE(painted(light));
 }
 
 // A monitor whose owner ended samples no more and leaves after the next frame, while a monitor without an owner stays until its connection ends.

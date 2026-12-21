@@ -4,11 +4,9 @@
 
 #include <array>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 
-#include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/Picking.hpp"
 #include "haylen/graphics/Gizmo.hpp"
 #include "haylen/graphics/GizmoPiece.hpp"
@@ -29,7 +27,7 @@ namespace haylen::debug {
 
 class InspectorWindow;
 
-// Draws the surface of the safe area that takes the presses that pick what the app draws, under the windows of the debug tools, and the transform gizmo of the selection over it: the `graphics::Gizmo` of the engine seen through the frame of the selection, whose arrows, square and dot move it in its plane, whose ring turns it and whose handles and cube scale it along its own axes, with W, E and R or the bar of modes at the top of the safe area to switch between them and T for the axes of the selection or of its parent. A drag of a handle sets the position, the rotation and the scale of the root `selected` of the inspector through `InspectorWindow::apply`, the path of every edit of the inspector. Mouse and fingers drive it alike, since the UI hands both to ImGui, with the wider reach of the gizmo for a finger.
+// Draws the surface of the safe area that takes the presses that pick what the app draws, under the windows of the debug tools, in the debug layer of the UI, and the transform gizmo of the selection over it: the `graphics::Gizmo` of the engine seen through the frame of the selection, whose arrows, square and dot move it in its plane, whose ring turns it and whose handles and cube scale it along its own axes, with W, E and R or the bar of modes at the top of the safe area to switch between them and T for the axes of the selection or of its parent. A drag of a handle sets the position, the rotation and the scale of the root `selected` of the inspector through `InspectorWindow::apply`, the path of every edit of the inspector. Mouse and fingers drive it alike, since the UI hands both to ImGui, with the wider reach of the gizmo for a finger.
 class SelectionOverlay final {
   public:
     static constexpr std::string_view kWindowName = "##selection";
@@ -47,18 +45,21 @@ class SelectionOverlay final {
     // The points along a ring that its outline joins.
     static constexpr int kRingSegments = 48;
 
+    // The colors of the outline of the selection and of the bar of modes, which match the debug theme.
+    static constexpr ImVec4 kAccentColor{0.48F, 0.74F, 1.0F, 1.0F};
+    static constexpr ImVec4 kTextColor{0.91F, 0.94F, 1.0F, 1.0F};
+    static constexpr ImVec4 kBackgroundColor{0.043F, 0.059F, 0.094F, 0.9F};
+
     SelectionOverlay();
 
     // Draws the surface and the gizmo of the selection where it drew in this frame, follows the keys of the modes, and turns a press on the surface outside the gizmo into a pick of the next frame.
-    void draw(Picking& picking, InspectorWindow& inspector, Inspector::Provider& provider, ui::Backend& backend, const input::Input& devices);
+    void draw(Picking& picking, InspectorWindow& inspector, ui::Backend& backend, const input::Input& devices);
 
     // The gizmo of the selection, whose mode and space the bar and the keys change.
     [[nodiscard]] graphics::Gizmo& getGizmo() noexcept {
         return gizmo;
     }
 
-    // Puts the windows of the debug tools with the titles back over the surface, in the order they had.
-    static void raise(std::span<const char* const> titles);
     [[nodiscard]] static const char* getModeLabel(graphics::GizmoMode mode) noexcept;
 
   private:
@@ -72,8 +73,8 @@ class SelectionOverlay final {
     bool follow(Picking& picking, const graphics::GizmoView* view, ui::Backend& backend);
 
     // Sets the parts of the selection that the mode of the gizmo changes.
-    void apply(InspectorWindow& inspector, Inspector::Provider& provider);
-    void set(InspectorWindow& inspector, Inspector::Provider& provider, std::string_view key, float value);
+    void apply(InspectorWindow& inspector);
+    void set(InspectorWindow& inspector, std::string_view key, float value);
 
     void drawModes(const math::Rect& safe);
     static void drawPiece(ImDrawList& list, const graphics::GizmoView& view, const graphics::GizmoPiece& piece, ui::Backend& backend);

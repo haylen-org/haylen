@@ -176,10 +176,12 @@ set(HAYLEN_LUA_SOURCES
   src/debug/ConsoleBinding.cpp
   src/debug/CrashBinding.cpp
   src/debug/DebugBinding.cpp
+  src/debug/DebugWindowBinding.cpp
   src/debug/GpuCaptureBinding.cpp
   src/debug/InspectorBinding.cpp
   src/debug/PickRegistry.cpp
   src/debug/ScriptInspector.cpp
+  src/debug/ScriptedDebugWindow.cpp
   src/debug/TraceBinding.cpp
   src/development/Breakpoints.cpp
   src/development/Debugger.cpp

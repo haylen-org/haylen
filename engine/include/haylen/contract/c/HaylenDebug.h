@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `0fa529d87a9ebaebb2143223956170cb5cc935b8c0dcad6ac24069eca789efb7`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `448def923470935264ac1e8c71b5e3af9a3998e507997158a76b9e5f95de9c47`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands and the inspector of values.
+// The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands, the inspector of values and the windows of the debug tools.
 
 // The kind of the canvas or view that a debug drawing draws into, which a drawer reads to draw only where it belongs, such as the shapes of a world never on the screen.
 enum HaylenDebugDrawingDestination { HAYLEN_DEBUG_DRAWING_DESTINATION_WORLD = 0, HAYLEN_DEBUG_DRAWING_DESTINATION_SCREEN = 1, HAYLEN_DEBUG_DRAWING_DESTINATION_TARGET = 2 };
@@ -60,6 +60,22 @@ typedef struct HaylenDebugConsoleCommandTable {
     // Runs the command with the arguments that the console checked and converted, and returns the text that the console prints. A failure fails the command with its message.
     HaylenResult (*run)(void* self, HaylenString arguments, HaylenString* result, HaylenError* error);
 } HaylenDebugConsoleCommandTable;
+
+// A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report.
+typedef struct HaylenDebugDebugWindowTable {
+    // Returns the title of the window.
+    HaylenString (*getTitle)(void* self);
+    // Returns whether the window shows in this frame.
+    bool (*isShown)(void* self);
+    // Returns the revision of the body, which grows whenever the body changes, so the window builds its nodes again only then, and the nodes of the same ids keep what the person did to them, such as the place of a scroll.
+    uint64_t (*getRevision)(void* self);
+    // Returns the nodes of the body.
+    HaylenResult (*getBody)(void* self, HaylenString* result, HaylenError* error);
+    // Hears an event that a node of the body reported, such as the `click` of a button.
+    HaylenResult (*hear)(void* self, HaylenString node, HaylenString event, HaylenError* error);
+    // Hears that the person closed the window, which stops showing it.
+    void (*close)(void* self);
+} HaylenDebugDebugWindowTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenDebugDrawingsTable`.
 static const char HAYLEN_DEBUG_DRAWINGS_SERVICE[] = "haylen.debug.Drawings";
@@ -125,6 +141,17 @@ typedef struct HaylenDebugInspectorTable {
     // Sets a number, a boolean or a string at a path, through the same setter as the scripts, which may refuse it.
     HaylenResult (*set)(void* self, HaylenString path, HaylenString value, HaylenError* error);
 } HaylenDebugInspectorTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenDebugDebugWindowsTable`.
+static const char HAYLEN_DEBUG_DEBUG_WINDOWS_SERVICE[] = "haylen.debug.DebugWindows";
+
+// The windows of the debug tools, such as the statistics and the inspector, which show in the debug layer of the UI in the order they were added.
+typedef struct HaylenDebugDebugWindowsTable {
+    // Adds a window under an owner whose end removes it.
+    HaylenResult (*add)(void* self, HaylenObject window, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a window.
+    HaylenResult (*remove)(void* self, HaylenHandle window, HaylenError* error);
+} HaylenDebugDebugWindowsTable;
 
 #ifdef __cplusplus
 }

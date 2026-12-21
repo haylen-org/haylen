@@ -115,7 +115,7 @@ class UiPlugin final : public core::Plugin {
         return router;
     }
 
-    // The layer of the debug tools, whose windows begin between its calls.
+    // The layer of the windows of the debug tools, which the debug plugin gives the GUI of every window it shows in a frame.
     [[nodiscard]] ui::DebugLayer& getDebugLayer();
 
     // The layer of the GUIs of the app, which hit tests them and runs the gesture arenas of their pointers.
@@ -343,6 +343,7 @@ class UiPlugin final : public core::Plugin {
     void drawLeaving(core::Engine& engine, const core::SceneView& view);
     void drawAbove(core::Engine& engine, const core::SceneView& view);
     void drawCurrent(core::Engine& engine, const core::SceneView& view);
+    void drawDebugWindows();
     // The size of the text of the insets that the safe area overlay shows.
     static constexpr float kSafeAreaLabelSize = 24.0F;
 

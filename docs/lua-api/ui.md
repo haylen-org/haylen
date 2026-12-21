@@ -2418,7 +2418,7 @@ ui.mount(ui.stack{width = 1200, height = 700,
 
 ### Scroll bars
 
-Areas that scroll show no scroll bar by default. A finger, the wheel, the trackpad and the focus scroll them, and their fades show where the content continues. A `scroll`, a `collection` and a `textArea` show a bar with `scrollbar = true`, which an app asks for only where the position in the content matters, as the [design guidelines](../ui/ui.md#design-guidelines) explain. The popups of `combo`, `menuButton`, `contextMenu`, `colorField`, `datePicker` and `timePicker` and the body of `dialog` never show one. The windows of [`haylen.imgui`](imgui.md) with the debug overlay keep their bars, as tools with long lists.
+Areas that scroll show no scroll bar by default. A finger, the wheel, the trackpad and the focus scroll them, and their fades show where the content continues. A `scroll`, a `collection` and a `textArea` show a bar with `scrollbar = true`, which an app asks for only where the position in the content matters, as the [design guidelines](../ui/ui.md#design-guidelines) explain. The popups of `combo`, `menuButton`, `contextMenu`, `colorField`, `datePicker` and `timePicker` and the body of `dialog` never show one. The windows of [`haylen.imgui`](imgui.md) and of the debug tools keep their bars, as tools with long lists.
 
 A bar runs in a lane of its own along the end edge of its area. The bar never covers the content and never touches it. For content that scrolls up and down, the end edge is the right edge, or the left one in a right-to-left interface. For content that scrolls sideways, it is the bottom edge.
 
@@ -2605,7 +2605,7 @@ print(set, drawn)
 
 ## Themes
 
-A theme holds every color, metric, font, surface and sound the components use. The engine ships the themes `dark`, which is active at start, and `light`. Each has a high contrast theme, `darkHighContrast` and `lightHighContrast`, which the UI draws instead while the system asks for higher contrast. An app adds its own themes from JSON files or Lua tables. The active theme also styles the windows of [`haylen.imgui`](imgui.md). The [UI guide](../ui/ui.md#give-it-a-look) explains how to design a theme.
+A theme holds every color, metric, font, surface and sound the components use. The engine ships the themes `dark`, which is active at start, and `light`. Each has a high contrast theme, `darkHighContrast` and `lightHighContrast`, which the UI draws instead while the system asks for higher contrast. The theme `debug` draws the windows of the debug tools, so no theme of an app takes that name. An app adds its own themes from JSON files or Lua tables. The active theme also styles the windows of [`haylen.imgui`](imgui.md). The [UI guide](../ui/ui.md#give-it-a-look) explains how to design a theme.
 
 ### ui.setTheme(name, options)
 

@@ -7,7 +7,6 @@
 #include <format>
 #include <iterator>
 
-#include "debug/DebugWindow.hpp"
 #include "debug/InspectorWindow.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -20,7 +19,7 @@ namespace haylen::debug {
 // The selection lies on a plane, so the gizmo moves it along `x` and `y` and on their plane, turns it around `z` and scales it along `x` and `y`.
 SelectionOverlay::SelectionOverlay() : gizmo(graphics::Gizmo::Options{.moveAxes = {.x = true, .y = true, .z = false}, .rotateAxes = {.x = false, .y = false, .z = true}, .scaleAxes = {.x = true, .y = true, .z = false}, .viewRotate = false, .size = kGizmoSize, .hitRadius = kHitRadius, .touchHitRadius = kTouchHitRadius}) {}
 
-void SelectionOverlay::draw(Picking& picking, InspectorWindow& inspector, Inspector::Provider& provider, ui::Backend& backend, const input::Input& devices) {
+void SelectionOverlay::draw(Picking& picking, InspectorWindow& inspector, ui::Backend& backend, const input::Input& devices) {
     const math::Rect safe = backend.getSafeRect();
     constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse;
     ImGui::SetNextWindowPos({safe.x, safe.y});
@@ -64,7 +63,7 @@ void SelectionOverlay::draw(Picking& picking, InspectorWindow& inspector, Inspec
     ImGui::SetNextItemAllowOverlap();
     ImGui::InvisibleButton("##surface", {safe.width, safe.height});
     if (follow(picking, view ? &*view : nullptr, backend)) {
-        apply(inspector, provider);
+        apply(inspector);
     }
 
     if (view) {
@@ -75,7 +74,7 @@ void SelectionOverlay::draw(Picking& picking, InspectorWindow& inspector, Inspec
             outline[corner] = {point.x, point.y};
         }
 
-        list.AddPolyline(outline.data(), static_cast<int>(outline.size()), ImGui::GetColorU32(DebugWindow::kAccentColor), kLineWidth, ImDrawFlags_Closed);
+        list.AddPolyline(outline.data(), static_cast<int>(outline.size()), ImGui::GetColorU32(kAccentColor), kLineWidth, ImDrawFlags_Closed);
         gizmo.layout(*view);
         for (const graphics::GizmoPiece& piece : gizmo.getPieces()) {
             drawPiece(list, *view, piece, backend);
@@ -136,29 +135,29 @@ bool SelectionOverlay::follow(Picking& picking, const graphics::GizmoView* view,
 }
 
 // A move sets the position, a turn the rotation and a scale the scale on both axes, so a drag never rewrites what it does not change.
-void SelectionOverlay::apply(InspectorWindow& inspector, Inspector::Provider& provider) {
+void SelectionOverlay::apply(InspectorWindow& inspector) {
     const math::Transform3D& transform = gizmo.getTransform();
     switch (gizmo.getMode()) {
     case graphics::GizmoMode::Move:
-        set(inspector, provider, "x", transform.position.x);
-        set(inspector, provider, "y", transform.position.y);
+        set(inspector, "x", transform.position.x);
+        set(inspector, "y", transform.position.y);
         return;
     case graphics::GizmoMode::Rotate:
-        set(inspector, provider, "rotation", 2.0F * std::atan2(transform.rotation.z, transform.rotation.w));
+        set(inspector, "rotation", 2.0F * std::atan2(transform.rotation.z, transform.rotation.w));
         return;
     case graphics::GizmoMode::Scale:
         break;
     }
 
-    set(inspector, provider, "scaleX", transform.scale.x);
-    set(inspector, provider, "scaleY", transform.scale.y);
+    set(inspector, "scaleX", transform.scale.x);
+    set(inspector, "scaleY", transform.scale.y);
 }
 
-void SelectionOverlay::set(InspectorWindow& inspector, Inspector::Provider& provider, std::string_view key, float value) {
+void SelectionOverlay::set(InspectorWindow& inspector, std::string_view key, float value) {
     path[1] = key;
     text.clear();
     std::format_to(std::back_inserter(text), "{}", value);
-    inspector.apply(provider, path, text);
+    inspector.apply(path, text);
 }
 
 // The bar shows the three modes and the space of the axes at the top of the safe area, with the mode that shows in the color of the accent.
@@ -174,8 +173,8 @@ void SelectionOverlay::drawModes(const math::Rect& safe) {
     ImGui::SetCursorScreenPos({safe.x + (safe.width - width) * 0.5F, safe.y + kBarGap});
     for (const graphics::GizmoMode mode : kModes) {
         const bool current = gizmo.getMode() == mode;
-        ImGui::PushStyleColor(ImGuiCol_Text, current ? DebugWindow::kAccentColor : DebugWindow::kTextColor);
-        ImGui::PushStyleColor(ImGuiCol_Button, DebugWindow::kBackgroundColor);
+        ImGui::PushStyleColor(ImGuiCol_Text, current ? kAccentColor : kTextColor);
+        ImGui::PushStyleColor(ImGuiCol_Button, kBackgroundColor);
         if (ImGui::Button(getModeLabel(mode), {0.0F, kBarHeight}) && !dragging) {
             gizmo.setMode(mode);
         }
@@ -183,7 +182,7 @@ void SelectionOverlay::drawModes(const math::Rect& safe) {
         ImGui::SameLine();
     }
 
-    ImGui::PushStyleColor(ImGuiCol_Button, DebugWindow::kBackgroundColor);
+    ImGui::PushStyleColor(ImGuiCol_Button, kBackgroundColor);
     if (ImGui::Button(space, {0.0F, kBarHeight}) && !dragging) {
         gizmo.setSpace(gizmo.getSpace() == graphics::Gizmo::Space::World ? graphics::Gizmo::Space::Local : graphics::Gizmo::Space::World);
     }
@@ -278,22 +277,6 @@ std::optional<ImVec2> SelectionOverlay::toScreen(const graphics::GizmoView& view
 
     const math::Vec2 ui = backend.toUi(*design);
     return ImVec2{ui.x, ui.y};
-}
-
-void SelectionOverlay::raise(std::span<const char* const> titles) {
-    std::array<ImGuiWindow*, 4> windows{};
-    std::size_t count = 0;
-    for (const char* title : titles) {
-        if (ImGuiWindow* window = ImGui::FindWindowByName(title); window != nullptr && count < windows.size()) {
-            windows[count++] = window;
-        }
-    }
-
-    const auto found = std::span(windows.data(), count);
-    std::ranges::sort(found, {}, [](ImGuiWindow* window) { return ImGui::FindWindowDisplayIndex(window); });
-    for (ImGuiWindow* window : found) {
-        ImGui::BringWindowToDisplayFront(window);
-    }
 }
 
 } // namespace haylen::debug

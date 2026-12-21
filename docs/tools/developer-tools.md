@@ -170,7 +170,7 @@ end
 scene.push(Level)
 ```
 
-F4, or `p` in the terminal, turns every drawing on or off together, and the console command `draw` with a name switches one of them, such as `draw paths`. The statistics window also has a box for each drawing.
+F4, or `p` in the terminal, turns every drawing on or off together, and the console command `draw` with a name switches one of them, such as `draw paths`. The statistics window also has a switch for each drawing.
 
 A plugin of any language adds its drawers through the service `haylen.debug.Drawings` of the plugin contract, which the [contract reference](../reference/contract.md#haylendebugdrawings) lists. Its drawer receives a `haylen.debug.DebugDraw`, the debug drawing of the canvas or view that is about to close, which knows no dimension and draws lines, polylines, outlines, circles, rings and arcs in the coordinates of its destination. Each renderer implements it for what it draws into, such as `graphics2d::DebugDraw2D` for the canvases of 2D, so a renderer of a plugin shows the drawings of every other plugin. In C++ a plugin implements `debug::DrawerProvider` and requires the service, as the plugin `haylen.physics2d` does for its worlds.
 
@@ -247,7 +247,7 @@ inspector.set("watched.player.speed", "300");
 
 ### Picking on the screen
 
-The inspector also picks what the app draws. With its box `Pick on the screen` on, a tap or a click selects the sprite or the node on top under it instead of reaching the app, and the inspector shows its properties under the root `selected`. The transform gizmo of the engine appears on the selection, with arrows that move it, a ring that turns it and handles that scale it, and a bar at the top of the screen or the keys W, E and R switch between them. Each drag sets the property through its setter, like any edit of the inspector, so a level is laid out by hand while it runs. The pick works only in development, as [picking on the screen](../lua-api/debug.md#picking-on-the-screen) describes with the draws it reaches.
+The inspector also picks what the app draws. With its switch `Pick on the screen` on, a tap or a click selects the sprite or the node on top under it instead of reaching the app, and the inspector shows its properties under the root `selected`. The transform gizmo of the engine appears on the selection, with arrows that move it, a ring that turns it and handles that scale it, and a bar at the top of the screen or the keys W, E and R switch between them. Each drag sets the property through its setter, like any edit of the inspector, so a level is laid out by hand while it runs. The pick works only in development, as [picking on the screen](../lua-api/debug.md#picking-on-the-screen) describes with the draws it reaches.
 
 ```lua
 local debug = require('haylen.debug')
@@ -262,6 +262,73 @@ scene.push({
     end,
 })
 ```
+
+## The windows of the tools
+
+The statistics, the inspector and the windows that apps and plugins add are windows of the debug tools. Each one is a GUI of [`haylen.ui`](../lua-api/ui.md) in the theme `debug`, dark and translucent in the default font, which no theme of the app changes, so the tools read the same in every app. The windows show above every GUI of the app and inside the safe area. The person moves a window by its title bar, scrolls its body with a finger, the wheel or the trackpad and closes it with its close button, which turns its tool off. The sections of the statistics window open and close by their headers, and the inspector edits the value of the selected row in a field or a switch under its table.
+
+A script adds a window of its own with [`debug.addWindow`](../lua-api/debug.md#debugaddwindowdescription-options), whose body function returns the nodes of its body and whose `on` hears their events.
+
+```lua
+local debug = require('haylen.debug')
+
+local spawned = 0
+local panel
+panel = debug.addWindow({
+    title = 'Spawner',
+    width = 400,
+    height = 240,
+    body = function()
+        return {{kind = 'label', text = 'Spawned ' .. spawned}, {kind = 'button', id = 'spawn', text = 'Spawn'}}
+    end,
+    on = function(event)
+        if event.id == 'spawn' and event.name == 'click' then
+            spawned = spawned + 1
+            panel:refresh()
+        end
+    end,
+})
+```
+
+In C++, a class derives `debug::DebugWindow` of `haylen/debug/DebugWindow.hpp` and joins the tools with `DebugPlugin::addWindow`, with a `core::Lifetime` that removes it. The window gives the nodes of its body as JSON once, changes them on its `ui::Gui` in `update` only when what they show changed, so a frame that shows the same allocates nothing, and hears the events of its nodes in `hear`.
+
+```cpp
+class SpawnerWindow final : public debug::DebugWindow {
+  public:
+    [[nodiscard]] std::string_view getTitle() const override {
+        return "Spawner";
+    }
+    [[nodiscard]] bool isShown() const override {
+        return shown;
+    }
+    [[nodiscard]] core::Json buildBody() override {
+        return core::Json::array({{{"kind", "label"}, {"id", "count"}, {"text", "Spawned 0"}}, {{"kind", "button"}, {"id", "spawn"}, {"text", "Spawn"}}});
+    }
+    void update(ui::Gui& gui, double) override {
+        if (std::exchange(changed, false)) {
+            gui.set("count", {{"text", std::format("Spawned {}", spawned)}});
+        }
+    }
+    void hear(ui::Gui&, const ui::NodeEvent& event) override {
+        if (event.getId() == "spawn" && event.getName() == "click") {
+            ++spawned;
+            changed = true;
+        }
+    }
+    void close() override {
+        shown = false;
+    }
+
+  private:
+    int spawned = 0;
+    bool shown = true;
+    bool changed = false;
+};
+
+const core::Connection spawner = engine.getService<debug::DebugPlugin>().addWindow(std::make_shared<SpawnerWindow>(), getLifetime());
+```
+
+A plugin of any language adds a window through the service `haylen.debug.DebugWindows` of the plugin contract, which the [contract reference](../reference/contract.md#haylendebugdebugwindows) lists. Its `add` takes an object of the interface `haylen.debug.DebugWindow` and the owner of the window: `getTitle`, `isShown`, `getBody`, which answers the nodes of the body as a JSON array, `getRevision`, whose change makes the window read its body again, `hear`, which takes the id of a node and the name of its event, and `close`.
 
 ## The GUI inspector
 

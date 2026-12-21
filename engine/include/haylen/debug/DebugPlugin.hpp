@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +32,7 @@
 #include "haylen/debug/Console.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
+#include "haylen/debug/DebugWindow.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/LogLine.hpp"
 #include "haylen/debug/Monitor.hpp"
@@ -50,18 +50,25 @@ namespace haylen::platform {
 class DevelopmentSession;
 }
 
+namespace haylen::ui {
+class Gui;
+class UiPlugin;
+} // namespace haylen::ui
+
 namespace haylen::debug {
 
 class ConsoleCommandsService;
 class ConsoleService;
+class DebugWindowFrame;
+class DebugWindowsService;
 class DrawingsService;
 class InspectorService;
 class InspectorWindow;
 class MonitorsService;
-class OverlayWindow;
 class SelectionOverlay;
+class StatsWindow;
 
-// Shows the debug statistics and the debug drawings. Compact mode draws the main numbers in a corner with the renderer, and full mode shows the statistics window with frame times, profiler scopes, the scenes, the drawings, rendering, memory, GPU pools, counters, object counts, signals and event listeners, monitors and recent log lines. A key cycles through `off`, `compact` and `full`, F3 unless the app picks another, and `haylen.json` picks the mode the app starts with. Drawings draw over every canvas the app draws, by name: `physics` shows the bodies, shapes, joints and contacts of every physics world, `bounds` outlines the sprites and text blocks and names each sprite after its texture, and drawers that apps and plugins add show anything else. Another key, F4 unless the app picks another, turns every drawing on or off, and `haylen.json` names the drawings the app starts with. The developer console runs the commands of the engine and the app, from the lines that the terminal of the development server and the web page send, in development runs and wherever `haylen.json` turns it on. The inspector window lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects that `watch` names, opened by F2 unless the app picks another key, by the terminal or by the console. In development it picks what the app draws under a press and shows gizmos that move, turn and scale the selection.
+// Shows the debug statistics and the debug drawings. Compact mode draws the main numbers in a corner with the renderer, and full mode shows the statistics window with frame times, profiler scopes, the scenes, the drawings, rendering, memory, GPU pools, counters, object counts, signals and event listeners, monitors and recent log lines. A key cycles through `off`, `compact` and `full`, F3 unless the app picks another, and `haylen.json` picks the mode the app starts with. Drawings draw over every canvas the app draws, by name: `physics` shows the bodies, shapes, joints and contacts of every physics world, `bounds` outlines the sprites and text blocks and names each sprite after its texture, and drawers that apps and plugins add show anything else. Another key, F4 unless the app picks another, turns every drawing on or off, and `haylen.json` names the drawings the app starts with. The developer console runs the commands of the engine and the app, from the lines that the terminal of the development server and the web page send, in development runs and wherever `haylen.json` turns it on. The statistics and the inspector are windows of the debug tools, which `addWindow` adds next to the windows of the app and its plugins. The inspector window lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects that `watch` names, opened by F2 unless the app picks another key, by the terminal or by the console. In development it picks what the app draws under a press and shows gizmos that move, turn and scale the selection.
 class DebugPlugin final : public core::Plugin {
   public:
     // A breadcrumb that the app added, valid while the event is delivered, which the plugin registers when it starts with the counts of objects.
@@ -101,9 +108,6 @@ class DebugPlugin final : public core::Plugin {
     static constexpr std::size_t kReportTextSize = 256;
     static constexpr std::string_view kCrashReportFile = "crash-report.json";
     static constexpr std::string_view kGpuCaptureFolder = "gpu-captures";
-
-    // The titles of the windows of the tools, which draw over the surface of the pick.
-    static constexpr std::array<const char*, 2> kToolWindows{"Statistics", "Inspector"};
 
     // Draws a drawing into the debug drawing of the open canvas or view, which tells where it draws.
     using Drawer = std::function<void(const debug::DebugDrawClient& target)>;
@@ -235,6 +239,12 @@ class DebugPlugin final : public core::Plugin {
         return inspectorKey;
     }
 
+    // Adds a window of the debug tools, which shows over every GUI of the app while it says it is shown, over the windows added before it. Disconnecting the connection removes the window, blocking it hides it, and a window whose owner ended leaves before the next frame shows the windows. The statistics and the inspector are the windows that the plugin adds itself.
+    core::Connection addWindow(std::shared_ptr<debug::DebugWindow> window, core::Lifetime lifetime = {});
+
+    // The GUI of the window with the title, once it showed, or null, such as for tests and tools that read what a window shows.
+    [[nodiscard]] std::shared_ptr<ui::Gui> findWindow(std::string_view title) const;
+
     // Moves the statistics to the next mode, from `off` to `compact` to `full` and back to `off`, as their key does.
     void cycleStatsMode() noexcept;
 
@@ -278,6 +288,25 @@ class DebugPlugin final : public core::Plugin {
     struct MonitorEntry final : core::Connection::Link {
         DebugPlugin* plugin = nullptr;
         std::shared_ptr<debug::Monitor> monitor;
+        core::Lifetime owner;
+        bool blocked = false;
+
+        void disconnect() override;
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return plugin != nullptr && !owner.isEnded();
+        }
+        void setBlocked(bool value) override {
+            blocked = value;
+        }
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return blocked;
+        }
+    };
+
+    // A window of the debug tools with the frame that shows it and the link of its connection, which ends once the window is removed.
+    struct WindowEntry final : core::Connection::Link {
+        DebugPlugin* plugin = nullptr;
+        std::shared_ptr<debug::DebugWindowFrame> frame;
         core::Lifetime owner;
         bool blocked = false;
 
@@ -337,6 +366,10 @@ class DebugPlugin final : public core::Plugin {
 
     // Removes the entries that match, ending their connections.
     bool removeMonitors(const std::function<bool(const MonitorEntry&)>& matches);
+    void removeWindows(const std::function<bool(const WindowEntry&)>& matches);
+
+    // Shows the windows of the debug tools that are shown, `seconds` of real time after the last frame, from a snapshot, since a window may add or remove windows.
+    void showWindows(ui::UiPlugin& ui, double seconds);
 
     mutable std::mutex linesMutex;
     std::deque<debug::LogLine> lines;
@@ -344,6 +377,8 @@ class DebugPlugin final : public core::Plugin {
     std::vector<std::shared_ptr<DrawerEntry>> drawers;
     std::vector<std::shared_ptr<MonitorEntry>> monitorSnapshot;
     std::vector<std::shared_ptr<DrawerEntry>> drawerSnapshot;
+    std::vector<std::shared_ptr<WindowEntry>> windows;
+    std::vector<std::shared_ptr<WindowEntry>> windowSnapshot;
     std::set<std::string, std::less<>> drawings;
     core::Engine* owner = nullptr;
     platform::DevelopmentSession* session = nullptr;
@@ -362,8 +397,10 @@ class DebugPlugin final : public core::Plugin {
     std::unique_ptr<ConsoleCommandsService> consoleCommandsService;
     std::unique_ptr<ConsoleService> consoleService;
     std::unique_ptr<InspectorService> inspectorService;
-    std::unique_ptr<debug::InspectorWindow> inspectorWindow;
-    std::unique_ptr<debug::OverlayWindow> overlayWindow;
+    std::unique_ptr<DebugWindowsService> debugWindowsService;
+    std::shared_ptr<debug::InspectorWindow> inspectorWindow;
+    std::shared_ptr<debug::StatsWindow> statsWindow;
+    std::vector<core::Connection> builtInWindows;
     std::unique_ptr<debug::SelectionOverlay> selectionOverlay;
     debug::Picking picker;
     std::vector<core::Connection> builtInCommands;

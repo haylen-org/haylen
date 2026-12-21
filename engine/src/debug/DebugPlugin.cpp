@@ -5,18 +5,21 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <limits>
 #include <stdexcept>
 #include <utility>
 
 #include "debug/ConsoleCommandsService.hpp"
 #include "debug/ConsoleService.hpp"
+#include "debug/DebugWindowFrame.hpp"
+#include "debug/DebugWindowsService.hpp"
 #include "debug/DrawingsService.hpp"
 #include "debug/InspectorService.hpp"
 #include "debug/InspectorWindow.hpp"
 #include "debug/MonitorsService.hpp"
-#include "debug/OverlayWindow.hpp"
 #include "debug/SelectionOverlay.hpp"
+#include "debug/StatsWindow.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
@@ -37,6 +40,7 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/UiPlugin.hpp"
 #include "platform/ConsoleRelay.hpp"
 #include "ui/layers/DebugLayer.hpp"
@@ -52,15 +56,16 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.provide(ConsoleCommandsClient::kName, consoleCommandsService->getObject());
     definition.provide(ConsoleClient::kName, consoleService->getObject());
     definition.provide(InspectorClient::kName, inspectorService->getObject());
+    definition.provide(DebugWindowsClient::kName, debugWindowsService->getObject());
     definition.require(platform::CrashReportsClient::kName, crashReportsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&DebugPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&DebugPlugin::beginFrame>(core::Stages::kPreUpdate);
-    definition.hook<&DebugPlugin::renderUi>(core::Stages::kUi);
+    definition.hook<&DebugPlugin::renderUi>(core::Stages::kUi, {.before = {"haylen.ui"}, .after = {}});
     definition.hook<&DebugPlugin::renderOverlay>(core::Stages::kOverlay);
     definition.hook<&DebugPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
-DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession) : session(developmentSession), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), inspectorWindow(std::make_unique<debug::InspectorWindow>()), overlayWindow(std::make_unique<debug::OverlayWindow>()), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
+DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession) : session(developmentSession), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), debugWindowsService(std::make_unique<DebugWindowsService>(*this)), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
 
 DebugPlugin::~DebugPlugin() = default;
 
@@ -72,6 +77,7 @@ void DebugPlugin::start(core::Engine& engine) {
     owner = &engine;
     drawingsService->start(engine);
     monitorsService->start(engine);
+    debugWindowsService->start(engine);
     consoleCommandsService->start(engine);
     consoleEnabled = development || engine.getConfig().debug.console;
     addBuiltInCommands(engine);
@@ -98,6 +104,11 @@ void DebugPlugin::start(core::Engine& engine) {
     drawings.insert(engine.getConfig().debug.drawings.begin(), engine.getConfig().debug.drawings.end());
     overlay = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); });
 
+    statsWindow = std::make_shared<debug::StatsWindow>(engine, *this);
+    inspectorWindow = std::make_shared<debug::InspectorWindow>(*this, inspector, development);
+    builtInWindows.push_back(addWindow(statsWindow, getLifetime()));
+    builtInWindows.push_back(addWindow(inspectorWindow, getLifetime()));
+
     // Only development gives the renderer something to offer its draws to, so outside it no draw ever offers itself.
     if (development) {
         engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().setPicking(&picker);
@@ -121,6 +132,13 @@ void DebugPlugin::stop(core::Engine& engine) {
         }
     }
 
+    for (core::Connection& window : std::exchange(builtInWindows, {})) {
+        window.disconnect();
+    }
+
+    removeWindows([](const WindowEntry&) { return true; });
+    statsWindow.reset();
+    inspectorWindow.reset();
     inspectorVisible = false;
     picking = false;
     picker.clear();
@@ -432,7 +450,7 @@ void DebugPlugin::cycleStatsMode() noexcept {
     }
 }
 
-// The pick of the last frame found its hit among the draws of the scenes of this one, which come before the interface.
+// The pick of the last frame found its hit among the draws of the scenes of this one, which come before the interface. The surface of the pick draws in the debug layer of the UI, under the windows of the debug tools, which the UI draws after the GUIs of the app.
 void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& context) {
     const core::SceneView& view = *context.view;
     if (!view.current) {
@@ -445,35 +463,72 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContex
         picker.clear();
     }
 
-    if (statsMode != debug::StatsDisplay::Mode::Full && !inspectorVisible) {
-        return;
-    }
-
-    // The windows of the debug tools draw in the debug layer of the UI, on top of every other layer, which also hands them the input that lands on them.
     ui::UiPlugin& uiPlugin = engine.getService<ui::UiPlugin>();
-    ui::Backend& backend = uiPlugin.getBackend();
-    ui::DebugLayer& layer = uiPlugin.getDebugLayer();
-    backend.makeCurrent();
-    layer.beginWindows();
-
     if (surface) {
-        selectionOverlay->draw(picker, *inspectorWindow, inspector, backend, engine.getService<input::Input>());
+        ui::Backend& backend = uiPlugin.getBackend();
+        ui::DebugLayer& layer = uiPlugin.getDebugLayer();
+        backend.makeCurrent();
+        layer.beginSurface();
+        selectionOverlay->draw(picker, *inspectorWindow, backend, engine.getService<input::Input>());
+        layer.endSurface();
     }
 
-    if (statsMode == debug::StatsDisplay::Mode::Full && !overlayWindow->draw(engine, backend, *this)) {
-        statsMode = debug::StatsDisplay::Mode::Off;
+    // The windows follow the real time of the frames, which the time scale and the pause leave alone.
+    showWindows(uiPlugin, engine.getClock().getUnscaledDelta());
+}
+
+void DebugPlugin::showWindows(ui::UiPlugin& ui, double seconds) {
+    removeWindows([](const WindowEntry& entry) { return entry.owner.isEnded(); });
+    windowSnapshot.assign(windows.begin(), windows.end());
+    for (const std::shared_ptr<WindowEntry>& entry : windowSnapshot) {
+        if (entry->isConnected() && !entry->blocked) {
+            entry->frame->show(ui, seconds);
+        }
     }
 
-    // The inspector refreshes by the real time of the frames, which the time scale and the pause leave alone.
-    if (inspectorVisible) {
-        inspectorVisible = inspectorWindow->draw(inspector, backend, uiPlugin.getContext(), engine.getClock().getUnscaledDelta(), development ? &picking : nullptr);
+    windowSnapshot.clear();
+}
+
+void DebugPlugin::WindowEntry::disconnect() {
+    if (plugin != nullptr) {
+        plugin->removeWindows([this](const WindowEntry& entry) { return &entry == this; });
+    }
+}
+
+core::Connection DebugPlugin::addWindow(std::shared_ptr<debug::DebugWindow> window, core::Lifetime lifetime) {
+    if (!window) {
+        throw std::invalid_argument("A window of the debug tools needs the object that describes it.");
     }
 
-    if (surface) {
-        debug::SelectionOverlay::raise(kToolWindows);
+    auto entry = std::make_shared<WindowEntry>();
+    entry->frame = std::make_shared<debug::DebugWindowFrame>(std::move(window));
+    entry->owner = std::move(lifetime);
+    entry->plugin = this;
+    windows.push_back(entry);
+    return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
+}
+
+void DebugPlugin::removeWindows(const std::function<bool(const WindowEntry&)>& matches) {
+    // clang-format off
+    std::erase_if(windows, [&matches](const std::shared_ptr<WindowEntry>& entry) {
+        if (!matches(*entry)) {
+            return false;
+        }
+
+        entry->plugin = nullptr;
+        return true;
+    });
+    // clang-format on
+}
+
+std::shared_ptr<ui::Gui> DebugPlugin::findWindow(std::string_view title) const {
+    for (const std::shared_ptr<WindowEntry>& entry : windows) {
+        if (entry->frame->getWindow().getTitle() == title) {
+            return entry->frame->getGui();
+        }
     }
 
-    layer.endWindows();
+    return nullptr;
 }
 
 void DebugPlugin::resolvePick() {
@@ -524,7 +579,8 @@ void DebugPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageC
 }
 
 bool DebugPlugin::isMoving() const {
-    return statsMode != debug::StatsDisplay::Mode::Off || inspectorVisible || tracing;
+    const bool windowShown = std::ranges::any_of(windows, [](const std::shared_ptr<WindowEntry>& entry) { return !entry->blocked && entry->frame->isOpen(); });
+    return statsMode != debug::StatsDisplay::Mode::Off || inspectorVisible || tracing || windowShown;
 }
 
 // The lines of the console and the inspections may change what the app shows, which an app that redraws on change draws in the next frame.

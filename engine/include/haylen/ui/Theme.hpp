@@ -417,6 +417,9 @@ class Theme final {
     static constexpr std::string_view kElevationPrefix = "elevation.";
     static constexpr std::string_view kMotionPrefix = "motion.";
 
+    // The name of the theme of the windows of the debug tools, which no theme of an app takes.
+    static constexpr std::string_view kDebugName = "debug";
+
     // The tokens of a theme as one set: every color role, metric, font role, surface, length, level of elevation and step of the type scale, and the palette as a whole. A node marks the tokens it reads in the set of its kind, and a change of the theme marks those it changes, so only the kinds that read a changed token draw again.
     class Tokens final {
       public:
@@ -500,6 +503,9 @@ class Theme final {
     [[nodiscard]] static Theme light();
     [[nodiscard]] static Theme darkHighContrast();
     [[nodiscard]] static Theme lightHighContrast();
+
+    // The theme of the windows of the debug tools, dark, translucent and denser than the dark theme, which no app replaces and no setting of the system turns into another.
+    [[nodiscard]] static Theme debug();
 
     // Reads a theme on top of a base theme. The JSON holds `name`, optional `palette`, `colors`, `metrics`, `fonts`, `fontFiles`, `surfaces`, `sounds`, `tokens`, `components`, `classes`, `forcedColors`, `imageFilter`, `scrollPhysics` and `highContrast`, as `tools/haylen/schemas/theme.schema.json` describes: `palette` holds raw colors that colors name as `palette.blue.500`, `tokens` the spacing, radii, elevation, motion, type scale and density, `components` maps a kind to its style with the styles of its variants in `variants`, `classes` maps a class name to its style, `forcedColors` maps color roles to the system colors they take while the system forces its colors, `highContrast` names the theme to use while the system asks for higher contrast, or is `false` to keep this one, and `fontFiles` maps font names to TrueType files the caller registers before drawing.
     [[nodiscard]] static Theme fromJson(const core::Json& document, const Theme& base, const TextureLoader& loadTexture);
@@ -797,6 +803,54 @@ class Theme final {
     }};
     // clang-format on
     static constexpr std::array<float, kFontCount> kFontSizes{26.0F, 20.0F, 26.0F, 32.0F, 48.0F, 18.0F};
+
+    // The colors, metrics and font sizes in which the debug theme differs from the dark theme.
+    struct DebugColor {
+        Color role = Color::Window;
+        std::uint32_t value = 0;
+    };
+    struct DebugMetric {
+        Metric role = Metric::ControlHeight;
+        float value = 0.0F;
+    };
+
+    // clang-format off
+    static constexpr std::array<DebugColor, 14> kDebugColors{{
+        {Color::Window, 0x0B0F18E6},
+        {Color::Panel, 0x0B0F18E6},
+        {Color::Raised, 0x121A29F0},
+        {Color::Tooltip, 0x0F1420F5},
+        {Color::Border, 0xFFFFFF1F},
+        {Color::BorderStrong, 0xFFFFFF33},
+        {Color::Hover, 0xFFFFFF24},
+        {Color::Pressed, 0xFFFFFF33},
+        {Color::Text, 0xE8F0FFFF},
+        {Color::TextMuted, 0x99A6BDFF},
+        {Color::Accent, 0x7ABDFFFF},
+        {Color::AccentText, 0x7ABDFFFF},
+        {Color::WarningText, 0xF7CC70FF},
+        {Color::DangerText, 0xFF8A85FF},
+    }};
+    static constexpr std::array<DebugMetric, 16> kDebugMetrics{{
+        {Metric::ControlHeight, 40.0F},
+        {Metric::ControlRadius, 6.0F},
+        {Metric::ControlPaddingX, 10.0F},
+        {Metric::ControlPaddingY, 5.0F},
+        {Metric::ItemSpacing, 8.0F},
+        {Metric::PanelPadding, 14.0F},
+        {Metric::ListRowHeight, 36.0F},
+        {Metric::WindowTitleHeight, 44.0F},
+        {Metric::PanelRadius, 12.0F},
+        {Metric::BorderWidth, 1.0F},
+        {Metric::RowPadding, 8.0F},
+        {Metric::ContentSpacing, 8.0F},
+        {Metric::ChoiceSize, 24.0F},
+        {Metric::ToggleWidth, 44.0F},
+        {Metric::ToggleHeight, 24.0F},
+        {Metric::IconSize, 24.0F},
+    }};
+    // clang-format on
+    static constexpr std::array<float, kFontCount> kDebugFontSizes{22.0F, 18.0F, 22.0F, 24.0F, 32.0F, 18.0F};
 
     // The steps of the spacing and of the corner radii of the built-in themes, which follow the metrics `itemSpacing`, `controlRadius` and `panelRadius`.
     static constexpr std::array<float, kLengthCount> kLengths{0.0F, 4.0F, 8.0F, 16.0F, 24.0F, 40.0F, 0.0F, 6.0F, 12.0F, 16.0F, 28.0F, 9999.0F};
