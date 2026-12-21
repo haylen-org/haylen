@@ -17,7 +17,7 @@ namespace haylen::conversation {
 
 HaylenHandle ConversationsService::create(std::string_view document, std::string_view node, HaylenOwner owner, const ConversationsClient::Options& options) {
     std::shared_ptr<const Conversation> conversation = read(document);
-    const core::Json values = options.variables.isNull() ? core::Json::object() : toJson(options.variables);
+    const core::Json values = options.variables.isNil() ? core::Json::object() : toJson(options.variables);
     if (!values.is_object()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The variables of a walk through a conversation are a map of their values by their names.");
     }
@@ -115,8 +115,8 @@ void ConversationsService::takeCommands(HaylenHandle walk, HaylenSink commands) 
 }
 
 std::string_view ConversationsService::save(HaylenHandle walk) {
-    saved = find(walk).state->save().dump();
-    return saved;
+    lastSave = find(walk).state->save().dump();
+    return lastSave;
 }
 
 std::shared_ptr<const Conversation> ConversationsService::read(std::string_view document) {

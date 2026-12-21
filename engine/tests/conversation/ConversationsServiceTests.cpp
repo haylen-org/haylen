@@ -122,7 +122,7 @@ TEST_F(ConversationsServiceTest, StartsWithTheVariablesOfThePluginAndEndsWithIts
 
     conversations.setVariable(walk, "gold", core::Variant::fromInteger(50));
     EXPECT_EQ(conversations.getVariable(walk, "gold").getInteger(), 50);
-    EXPECT_TRUE(conversations.getVariable(walk, "silver").isNull());
+    EXPECT_TRUE(conversations.getVariable(walk, "silver").isNil());
 
     lifetimes.end(owner);
     EXPECT_EQ(resultOf([&] { (void)conversations.getLine(walk); }), HAYLEN_RESULT_STALE);

@@ -68,7 +68,7 @@ class ConversationsService final : public ConversationsProvider {
     // What the answers of the last call point into, until the next call.
     std::vector<HaylenString> tags;
     core::Variant variable;
-    std::string saved;
+    std::string lastSave;
 };
 
 } // namespace haylen::conversation
