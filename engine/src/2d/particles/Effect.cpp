@@ -118,7 +118,7 @@ math::EasingCurve Effect::readCurve(const core::JsonReader& value) {
 
 bool Effect::isEmitterKey(std::string_view key) noexcept {
     static constexpr std::array<std::string_view, 72> kKeys{
-        "texture", "filter", "wrap", "frames", "frameGrid", "frameMode", "frameRate", "rate", "rateOverDistance", "bursts", "delay", "duration", "loop", "prewarm", "maxParticles", "lifetime", "speed", "speedCurve", "direction", "directionMode", "spread", "inheritVelocity", "gravity", "radialAcceleration", "tangentialAcceleration", "damping", "turbulence", "attractors", "collision", "bounds", "boundsMode", "startSize", "endSize", "endSizeScale", "sizeCurve", "aspect", "stretch", "rotation", "rotationStep", "tilt", "alignToVelocity", "spin", "spinCurve", "colors", "colorTimes", "colorBlend", "tints", "tintMode", "shape", "shapeSize", "shapeAngle", "shapeArc", "shapePoints", "shapeThickness", "shapeImage", "colorFromImage", "localSpace", "pixelSnap", "particleOrder", "subEmitters", "trail", "light", "particleLights", "layer", "depth", "sortOffset", "visibility", "blend", "emission", "unshaded", "lightMask", "distortion",
+        "texture", "filter", "wrap", "frames", "frameGrid", "frameMode", "frameRate", "rate", "rateOverDistance", "bursts", "delay", "cycle", "duration", "prewarm", "maxParticles", "lifetime", "speed", "speedCurve", "direction", "directionMode", "spread", "inheritVelocity", "gravity", "radialAcceleration", "tangentialAcceleration", "damping", "turbulence", "attractors", "collision", "bounds", "boundsMode", "startSize", "endSize", "endSizeScale", "sizeCurve", "aspect", "stretch", "rotation", "rotationStep", "tilt", "alignToVelocity", "spin", "spinCurve", "colors", "colorTimes", "colorBlend", "tints", "tintMode", "shape", "shapeSize", "shapeAngle", "shapeArc", "shapePoints", "shapeThickness", "shapeImage", "colorFromImage", "localSpace", "pixelSnap", "particleOrder", "subEmitters", "trail", "light", "particleLights", "layer", "depth", "sortOffset", "visibility", "blend", "emission", "unshaded", "lightMask", "distortion",
     };
     return std::find(kKeys.begin(), kKeys.end(), key) != kKeys.end();
 }
@@ -316,10 +316,10 @@ void Effect::readMotion(const std::string& key, const core::JsonReader& value, E
         // clang-format on
     } else if (key == "delay") {
         config.delay = value.readFloat();
+    } else if (key == "cycle") {
+        config.cycle = value.readName<EmitterConfig::Cycle>();
     } else if (key == "duration") {
         config.duration = value.readFloat();
-    } else if (key == "loop") {
-        config.loop = value.readBool();
     } else if (key == "prewarm") {
         config.prewarm = value.readFloat();
     } else if (key == "maxParticles") {

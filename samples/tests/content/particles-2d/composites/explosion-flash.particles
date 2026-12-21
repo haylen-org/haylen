@@ -4,6 +4,7 @@
     "filter": "linear",
     "rate": 0,
     "bursts": [{"time": 0, "count": 1}],
+    "cycle": "once",
     "duration": 0.05,
     "maxParticles": 4,
     "lifetime": 0.25,

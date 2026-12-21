@@ -5,6 +5,7 @@
     "frameMode": "random",
     "rate": 0,
     "bursts": [{"time": 0, "count": [10, 14]}],
+    "cycle": "once",
     "duration": 0.05,
     "maxParticles": 32,
     "lifetime": [1.2, 1.8],

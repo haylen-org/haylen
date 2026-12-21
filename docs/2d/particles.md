@@ -75,7 +75,7 @@ An emitter spawns particles in three ways, which add up:
 - The `rateOverDistance` spawns particles for each unit the emitter moves, so a fast trail leaves no gaps.
 - The `bursts` spawn many particles at once at given moments, such as the sparks of a hit.
 
-The emission cycle sets when the emitter is active. The `delay` waits before the cycle starts. The `duration` sets the length of the cycle, or 0 to emit until you stop the emitter. With `loop` the cycle starts again when it ends, and without it the emitter stops emitting at the end. The `prewarm` simulates some seconds on the first update, so smoke starts fully grown.
+The emission cycle sets when the emitter is active. The `delay` waits before the cycle starts. The `cycle` says how long it lasts: an `endless` emitter emits until you stop it, a `once` emitter stops at the end of its `duration`, and a `loop` emitter starts the cycle of its `duration` again when it ends. The `prewarm` simulates some seconds on the first update, so smoke starts fully grown.
 
 The `maxParticles` limit keeps an emitter from growing without end. New particles are skipped while the emitter is full. The `seed` makes an emitter repeatable: the same seed and options always give the same particles.
 
@@ -88,7 +88,7 @@ local particles2d = require('haylen.particles2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local hit = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, bursts = {{time = 0, count = {16, 24}}}, duration = 0.1, spread = 6.2832, lifetime = 0.3, startSize = 6, endSize = 0})
+local hit = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, bursts = {{time = 0, count = {16, 24}}}, cycle = 'once', duration = 0.1, spread = 6.2832, lifetime = 0.3, startSize = 6, endSize = 0})
 
 scene.push({
     update = function(self, dt)
@@ -363,7 +363,7 @@ The file `catalog.json` lists every effect with:
 - Its name.
 - Its style: `casual`, `realistic`, `neon` or `pixel`.
 - The view it suits: `top` for effects that lie on the ground of a view from above, `side` for the floor of a platform game, and `any` for both.
-- Its kind: `loop` effects emit until the app stops them, `once` effects play one cycle and end on their own, and `cycle` effects repeat a cycle of bursts.
+- Its kind, the cycle of its emitters: `endless` effects emit until the app stops them, `once` effects play one cycle and end on their own, and `loop` effects repeat a cycle of bursts.
 
 Most effects are composite files of several emitters that play together as layers. A large soft halo lights everything around the effect. A hot flare or a burst of rays sits at its center. Rings open. Painted frame sequences play over the life of a particle with `frameMode`, such as a blast, an impact, a licking flame, a crackling bolt or a splash crown. Sparkles, sparks and debris fly off, smoke billows, and icons such as hearts, skulls and arrows rise over a character.
 

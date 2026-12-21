@@ -20,8 +20,8 @@
                     "count": 1
                 }
             ],
+            "cycle": "loop",
             "duration": 1.8,
-            "loop": true,
             "maxParticles": 4,
             "lifetime": 1.4,
             "speed": 0,
@@ -68,8 +68,8 @@
                     "count": 1
                 }
             ],
+            "cycle": "loop",
             "duration": 1.8,
-            "loop": true,
             "maxParticles": 8,
             "lifetime": 0.35,
             "speed": 0,
@@ -117,8 +117,8 @@
                     "count": 3
                 }
             ],
+            "cycle": "loop",
             "duration": 1.8,
-            "loop": true,
             "maxParticles": 6,
             "lifetime": [
                 0.9,
@@ -169,8 +169,8 @@
                     "count": 1
                 }
             ],
+            "cycle": "loop",
             "duration": 1.8,
-            "loop": true,
             "maxParticles": 8,
             "lifetime": 0.7,
             "speed": 0,
@@ -210,8 +210,8 @@
                     "count": 14
                 }
             ],
+            "cycle": "loop",
             "duration": 1.8,
-            "loop": true,
             "maxParticles": 32,
             "lifetime": [
                 0.9,

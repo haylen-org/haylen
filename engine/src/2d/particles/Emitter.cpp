@@ -41,8 +41,8 @@ void Emitter::validate(const EmitterConfig& settings) {
         throw std::invalid_argument("Particle durations must be finite and not negative, and prewarm times must be from 0 to 60 seconds.");
     }
 
-    if (settings.loop && settings.duration < kMinimumCycle) {
-        throw std::invalid_argument("A looping particle emitter needs a duration of at least 0.001 seconds.");
+    if (settings.cycle != EmitterConfig::Cycle::Endless && settings.duration < kMinimumCycle) {
+        throw std::invalid_argument("A particle emitter that plays once or loops needs a duration of at least 0.001 seconds.");
     }
 
     if (!(settings.delay >= 0.0F && std::isfinite(settings.delay)) || !(settings.rateOverDistance >= 0.0F && std::isfinite(settings.rateOverDistance))) {
@@ -62,7 +62,7 @@ void Emitter::validateBursts(const EmitterConfig& settings) {
         }
 
         const float last = planned.time + planned.interval * static_cast<float>(planned.cycles - 1);
-        if (!(planned.time >= 0.0F && std::isfinite(last)) || (settings.duration > 0.0F && last > settings.duration)) {
+        if (!(planned.time >= 0.0F && std::isfinite(last)) || (settings.cycle != EmitterConfig::Cycle::Endless && last > settings.duration)) {
             throw std::invalid_argument("Particle bursts need a time inside the emission cycle.");
         }
     }
@@ -551,8 +551,8 @@ math::Color Emitter::pickTint(std::size_t pixel) {
     case EmitterConfig::TintMode::CycleTime:
         break;
     }
-    // Without a duration the tints take turns every second.
-    const float progress = config.duration > 0.0F ? time / config.duration : time - std::floor(time);
+    // The tints of an endless emitter take turns every second.
+    const float progress = config.cycle != EmitterConfig::Cycle::Endless ? time / config.duration : time - std::floor(time);
     return tints[std::min(static_cast<std::size_t>(progress * static_cast<float>(tints.size())), tints.size() - 1)];
 }
 
@@ -938,23 +938,24 @@ void Emitter::emit(float deltaSeconds) {
         delayLeft = 0.0F;
     }
 
+    const bool endless = config.cycle == EmitterConfig::Cycle::Endless;
     const float duration = config.duration;
     float emitted = deltaSeconds;
     double due = 0.0;
 
-    if (duration > 0.0F && time >= duration) {
+    if (!endless && time >= duration) {
         time = 0.0F;
         nextBurst = 0;
     }
 
-    if (duration <= 0.0F || deltaSeconds < duration - time) {
+    if (endless || deltaSeconds < duration - time) {
         time += deltaSeconds;
         due += takeBursts();
     } else {
         const float left = duration - time;
         time = duration;
         due += takeBursts();
-        if (!config.loop) {
+        if (config.cycle == EmitterConfig::Cycle::Once) {
             emitting = false;
             emitted = left;
         } else {

@@ -129,10 +129,10 @@ void Particles2DBinding::readSimulation(lua_State* L, std::string_view key, hayl
         readBursts(L, config.bursts);
     } else if (key == "delay") {
         lua::Table::readValue(L, key, config.delay);
+    } else if (key == "cycle") {
+        lua::Table::readValue(L, key, config.cycle);
     } else if (key == "duration") {
         lua::Table::readValue(L, key, config.duration);
-    } else if (key == "loop") {
-        lua::Table::readValue(L, key, config.loop);
     } else if (key == "prewarm") {
         lua::Table::readValue(L, key, config.prewarm);
     } else if (key == "maxParticles") {
@@ -516,8 +516,8 @@ void Particles2DBinding::pushMotion(lua_State* L, const haylen::particles2d::Emi
 
     lua_setfield(L, -2, "bursts");
     setValue(L, "delay", config.delay);
+    setValue(L, "cycle", config.cycle);
     setValue(L, "duration", config.duration);
-    setValue(L, "loop", config.loop);
     setValue(L, "prewarm", config.prewarm);
     setValue(L, "maxParticles", config.maxParticles);
     setValue(L, "lifetime", config.lifetime);

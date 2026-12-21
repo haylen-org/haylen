@@ -42,7 +42,7 @@ function ColorStops:init(entry)
     self.emitters = {self.columns[1].emitter, self.columns[2].emitter, self.columns[3].emitter}
     self:placeStops()
 
-    self.confetti = particles2d.newEmitter(ParticleTest.look('confetti', {frameMode = 'loopRandomStart', frameRate = 12, rate = 70, duration = 2.5, loop = true, lifetime = {2.6, 3.4}, speed = {700, 1000}, direction = -1.05, spread = 0.45, gravity = {0, 560}, damping = 1.4, startSize = {22, 30}, endSize = {22, 30}, spin = {-5, 5}, colors = {'#FFFFFFFF', '#FFFFFFFF', '#00FFFFFF'}, colorTimes = {0, 0.85, 1}, tints = ColorStops.tints, tintMode = self.tintMode, collision = {type = 'floor', y = ColorStops.floor - 246, bounce = 0.2, friction = 0.6}, shape = 'cone', shapeSize = {20, 0}, maxParticles = 512, layer = 3, seed = 194}))
+    self.confetti = particles2d.newEmitter(ParticleTest.look('confetti', {frameMode = 'loopRandomStart', frameRate = 12, rate = 70, cycle = 'loop', duration = 2.5, lifetime = {2.6, 3.4}, speed = {700, 1000}, direction = -1.05, spread = 0.45, gravity = {0, 560}, damping = 1.4, startSize = {22, 30}, endSize = {22, 30}, spin = {-5, 5}, colors = {'#FFFFFFFF', '#FFFFFFFF', '#00FFFFFF'}, colorTimes = {0, 0.85, 1}, tints = ColorStops.tints, tintMode = self.tintMode, collision = {type = 'floor', y = ColorStops.floor - 246, bounce = 0.2, friction = 0.6}, shape = 'cone', shapeSize = {20, 0}, maxParticles = 512, layer = 3, seed = 194}))
     self.confetti.x, self.confetti.y = 578, 246
     self.emitters[4] = self.confetti
 end

@@ -1,4 +1,4 @@
--- Bursts and prewarm: bursts fire at their times in the emission cycle, a cycle without `loop` stops the emitter, and prewarm simulates seconds on the first update so an effect starts grown. The test replays the one-shot cycle and restarts the plumes on its own, so the comparisons keep repeating.
+-- Bursts and prewarm: bursts fire at their times in the emission cycle, a cycle of `once` stops the emitter, and prewarm simulates seconds on the first update so an effect starts grown. The test replays the one-shot cycle and restarts the plumes on its own, so the comparisons keep repeating.
 local haylen = require('haylen')
 local particles2d = require('haylen.particles2d')
 local ui = require('haylen.ui')
@@ -10,9 +10,9 @@ local Bursts = haylen.class('Bursts', ParticleTest)
 
 Bursts.code = [[
 local bursts = {{time = 0, count = 40}, {time = 0.5, count = 12}, {time = 0.8, count = 12}, {time = 1.2, count = 60}}
-local pops = particles2d.newEmitter({texture = dot, rate = 0, bursts = bursts, duration = 2, loop = true})
+local pops = particles2d.newEmitter({texture = dot, rate = 0, bursts = bursts, cycle = 'loop', duration = 2})
 local plume = particles2d.newEmitter({texture = smoke, rate = 8, lifetime = {5, 6}, prewarm = 6})
-local once = particles2d.newEmitter({texture = drop, rate = 80, duration = 1.2})  -- Then stops.
+local once = particles2d.newEmitter({texture = drop, rate = 80, cycle = 'once', duration = 1.2})  -- Then stops.
 once:restart()  -- Plays the cycle again.]]
 
 Bursts.replayEvery = 3
@@ -30,7 +30,7 @@ function Bursts:init(entry)
     local cannon = Bursts.cannon
     local mouthX = cannon.x + (cannon.mouth[1] - 0.5) * 365 * cannon.scale
     local mouthY = Bursts.ground - 390 * cannon.scale * (1 - cannon.mouth[2])
-    self.scheduled = particles2d.newEmitter(ParticleTest.look('soft-dot', {rate = 0, bursts = {{time = 0, count = 40}, {time = 0.5, count = 12}, {time = 0.8, count = 12}, {time = 1.2, count = 60}}, duration = 2, loop = true, lifetime = {0.8, 1.2}, speed = {300, 520}, direction = -0.85, spread = 0.7, gravity = {0, 520}, damping = 0.6, startSize = {22, 30}, endSize = 4, colors = {'#FFFFF0A0', '#FFFFB040', '#00FF6020'}, blend = 'additive', layer = 5, seed = 40}))
+    self.scheduled = particles2d.newEmitter(ParticleTest.look('soft-dot', {rate = 0, bursts = {{time = 0, count = 40}, {time = 0.5, count = 12}, {time = 0.8, count = 12}, {time = 1.2, count = 60}}, cycle = 'loop', duration = 2, lifetime = {0.8, 1.2}, speed = {300, 520}, direction = -0.85, spread = 0.7, gravity = {0, 520}, damping = 0.6, startSize = {22, 30}, endSize = 4, colors = {'#FFFFF0A0', '#FFFFB040', '#00FF6020'}, blend = 'additive', layer = 5, seed = 40}))
     self.scheduled.position = {mouthX, mouthY}
 
     local plume = ParticleTest.look('smoke', {frameMode = 'random', rate = 8, lifetime = {5, 6}, speed = {60, 85}, spread = 0.25, gravity = {12, -8}, startSize = {40, 54}, endSize = {170, 220}, rotation = {0, 6.28}, spin = {-0.4, 0.4}, colors = {'#00B8C0CC', '#A0B8C0CC', '#60B0B8C4', '#00A8B0BC'}, colorTimes = {0, 0.1, 0.6, 1}, layer = 2})
@@ -44,7 +44,7 @@ function Bursts:init(entry)
     end
 
     local fountain = Bursts.fountain
-    self.once = particles2d.newEmitter(ParticleTest.look('droplet', {rate = 80, duration = 1.2, lifetime = {1.05, 1.25}, speed = {400, 460}, direction = -1.5708, spread = 0.28, gravity = {0, 720}, startSize = {14, 20}, endSize = 10, colors = {'#FFC8F0FF', '#FF8CD0FF', '#004090E0'}, colorTimes = {0, 0.8, 1}, layer = 3, seed = 43}))
+    self.once = particles2d.newEmitter(ParticleTest.look('droplet', {rate = 80, cycle = 'once', duration = 1.2, lifetime = {1.05, 1.25}, speed = {400, 460}, direction = -1.5708, spread = 0.28, gravity = {0, 720}, startSize = {14, 20}, endSize = 10, colors = {'#FFC8F0FF', '#FF8CD0FF', '#004090E0'}, colorTimes = {0, 0.8, 1}, layer = 3, seed = 43}))
     self.once.position = {fountain.x + (199 - 202) * fountain.scale, Bursts.ground + 20 - (318 - 70) * fountain.scale}
     self.emitters = {self.scheduled, self.warm, self.cold, self.once}
     self.sinceReplay, self.sinceRestart = 0, 0
@@ -109,7 +109,7 @@ function Bursts:draw(area)
     ParticleTest.label('Bursts', Bursts.cannon.x, captions, 'At 0, 0.5, 0.8 and 1.2 seconds')
     ParticleTest.label('Prewarmed', Bursts.houses[1], captions, 'prewarm = 6')
     ParticleTest.label('Cold', Bursts.houses[2], captions, 'No prewarm')
-    ParticleTest.label('One shot', Bursts.fountain.x, captions, 'duration = 1.2')
+    ParticleTest.label('One shot', Bursts.fountain.x, captions, "cycle = 'once'")
 end
 
 return Bursts

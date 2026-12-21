@@ -84,35 +84,35 @@
      "id": "circle-hexagram",
      "name": "Hexagram circle",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "circle-star",
      "name": "Star circle",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "circle-glyphs",
      "name": "Glyph circle",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "circle-vortex",
      "name": "Vortex circle",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "circle-glow",
      "name": "Glowing disc",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     }
    ]
@@ -125,42 +125,42 @@
      "id": "buff-pillar",
      "name": "Buff pillar",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "level-up",
      "name": "Level up",
      "style": "casual",
-     "kind": "cycle",
+     "kind": "loop",
      "view": "top"
     },
     {
      "id": "speed-up",
      "name": "Speed up",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "whirlwind",
      "name": "Whirlwind",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "shield-bubble",
      "name": "Shield bubble",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "power-aura",
      "name": "Power aura",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
@@ -187,49 +187,49 @@
      "id": "status-charm",
      "name": "Charm",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "status-boost",
      "name": "Boost",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "status-attack-up",
      "name": "Attack up",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "status-song",
      "name": "Song",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "status-heal",
      "name": "Heal over time",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "status-poison",
      "name": "Poison",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "status-dizzy",
      "name": "Dizzy",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     }
    ]
@@ -249,21 +249,21 @@
      "id": "regeneration",
      "name": "Regeneration",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "heal-aura",
      "name": "Healing aura",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "heal-pixel",
      "name": "Healing",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     }
    ]
@@ -366,28 +366,28 @@
      "id": "portal-swirl",
      "name": "Swirl portal",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "portal-gold",
      "name": "Golden portal",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "portal-void",
      "name": "Void portal",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "portal-pixel",
      "name": "Portal",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     }
    ]
@@ -400,63 +400,63 @@
      "id": "fire-orb",
      "name": "Fire orb",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "campfire-realistic",
      "name": "Campfire",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "torch-flame",
      "name": "Torch flame",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "candle-flame",
      "name": "Candle flame",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "neon-flame",
      "name": "Neon flame",
      "style": "neon",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "heat-haze",
      "name": "Heat haze",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "flame-animated",
      "name": "Animated flame",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "blue-fire",
      "name": "Blue fire",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "campfire-pixel",
      "name": "Campfire",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     }
    ]
@@ -483,7 +483,7 @@
      "id": "frost-aura",
      "name": "Frost aura",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
@@ -510,14 +510,14 @@
      "id": "lightning-ball",
      "name": "Ball lightning",
      "style": "neon",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "electric-pixel",
      "name": "Electricity",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     }
    ]
@@ -604,7 +604,7 @@
      "id": "smoke-column",
      "name": "Smoke column",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
@@ -631,7 +631,7 @@
      "id": "energy-charge",
      "name": "Energy charge",
      "style": "neon",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
@@ -645,7 +645,7 @@
      "id": "data-bits",
      "name": "Data bits",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     }
    ]
@@ -658,14 +658,14 @@
      "id": "welding-sparks",
      "name": "Welding sparks",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "sparkler",
      "name": "Sparkler",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
@@ -685,42 +685,42 @@
      "id": "rain",
      "name": "Rain",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "snow",
      "name": "Snow",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "falling-leaves",
      "name": "Falling leaves",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "cherry-petals",
      "name": "Cherry petals",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "rain-pixel",
      "name": "Rain",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "snow-pixel",
      "name": "Snow",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     }
    ]
@@ -733,21 +733,21 @@
      "id": "fireflies",
      "name": "Fireflies",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "floating-embers",
      "name": "Floating embers",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "dust-motes",
      "name": "Dust motes",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
@@ -767,21 +767,21 @@
      "id": "magic-trail",
      "name": "Magic trail",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "neon-trail",
      "name": "Neon trail",
      "style": "neon",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "pixel-trail",
      "name": "Trail",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     }
    ]
@@ -815,7 +815,7 @@
      "id": "run-dust",
      "name": "Run dust",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
@@ -829,7 +829,7 @@
      "id": "wall-slide",
      "name": "Wall slide",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
@@ -857,7 +857,7 @@
      "id": "speed-lines",
      "name": "Speed lines",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
@@ -871,7 +871,7 @@
      "id": "glide-feathers",
      "name": "Glide feathers",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     }
    ]
@@ -947,7 +947,7 @@
      "id": "coin-magnet",
      "name": "Coin magnet",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     }
    ]
@@ -1002,14 +1002,14 @@
      "id": "fireball-shot",
      "name": "Fireball shot",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
      "id": "energy-shot",
      "name": "Energy shot",
      "style": "neon",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
@@ -1051,7 +1051,7 @@
      "id": "bomb-fuse",
      "name": "Bomb fuse",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
@@ -1099,14 +1099,14 @@
      "id": "lava-bubbles",
      "name": "Lava bubbles",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
      "id": "waterfall-splash",
      "name": "Waterfall splash",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
@@ -1120,21 +1120,21 @@
      "id": "jetpack",
      "name": "Jetpack",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
      "id": "rocket-exhaust",
      "name": "Rocket exhaust",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
      "id": "steam-vent",
      "name": "Steam vent",
      "style": "realistic",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
@@ -1148,21 +1148,21 @@
      "id": "dripping-water",
      "name": "Dripping water",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
      "id": "electric-wire",
      "name": "Electric wire",
      "style": "neon",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
      "id": "wind-gust",
      "name": "Wind gust",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
@@ -1176,14 +1176,14 @@
      "id": "geyser",
      "name": "Geyser",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
      "id": "teleport-pad",
      "name": "Teleport pad",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
@@ -1203,21 +1203,21 @@
      "id": "aura-flame",
      "name": "Flame aura",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "aura-electric",
      "name": "Electric aura",
      "style": "neon",
-     "kind": "loop",
+     "kind": "endless",
      "view": "top"
     },
     {
      "id": "aura-pixel",
      "name": "Aura",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     }
    ]
@@ -1230,7 +1230,7 @@
      "id": "poison-cloud",
      "name": "Poison cloud",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
@@ -1244,7 +1244,7 @@
      "id": "poison-pixel",
      "name": "Poison",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     }
    ]
@@ -1257,14 +1257,14 @@
      "id": "flamethrower",
      "name": "Flamethrower",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
      "id": "laser-beam",
      "name": "Laser beam",
      "style": "neon",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
@@ -1285,14 +1285,14 @@
      "id": "rifle-burst",
      "name": "Rifle burst",
      "style": "realistic",
-     "kind": "cycle",
+     "kind": "loop",
      "view": "side"
     },
     {
      "id": "lightning-beam",
      "name": "Lightning beam",
      "style": "neon",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     }
    ]
@@ -1305,14 +1305,14 @@
      "id": "energy-bar",
      "name": "Energy bar",
      "style": "neon",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
      "id": "charge-bar",
      "name": "Charging bar",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     },
     {
@@ -1332,28 +1332,28 @@
      "id": "shield-side",
      "name": "Shield bubble",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
      "id": "energy-outline",
      "name": "Energy outline",
      "style": "neon",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
      "id": "electrocuted",
      "name": "Electrocuted",
      "style": "neon",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     },
     {
      "id": "rage-aura",
      "name": "Rage aura",
      "style": "casual",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     }
    ]
@@ -1392,7 +1392,7 @@
      "id": "pixel-sparkle",
      "name": "Sparkles",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     }
    ]
@@ -1405,7 +1405,7 @@
      "id": "leaf-pixel",
      "name": "Falling leaves",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     }
    ]
@@ -1418,7 +1418,7 @@
      "id": "bubble-pixel",
      "name": "Bubbles",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "any"
     }
    ]
@@ -1451,7 +1451,7 @@
      "id": "exhaust-pixel",
      "name": "Exhaust",
      "style": "pixel",
-     "kind": "loop",
+     "kind": "endless",
      "view": "side"
     }
    ]

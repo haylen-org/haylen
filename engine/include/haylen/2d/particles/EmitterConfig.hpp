@@ -24,8 +24,14 @@ namespace haylen::particles2d {
 class ImageShape;
 
 // Describes how particles are born, move, look and die. Directions, spreads and rotations are in radians, sizes and distances in world units, and every value that takes a range picks one value per particle.
-// An emitter with a duration emits for that many seconds after its delay, firing its bursts at their times, and then stops or starts the cycle again when it loops. Without a duration it emits until the app stops it, and each burst fires once.
+// The cycle of the emitter says how long it emits after its delay: an endless emitter emits until the app stops it and fires each burst once, and an emitter that plays once or loops emits for its duration, firing its bursts at their times, and then stops or starts the cycle again.
 struct EmitterConfig {
+    enum class Cycle : std::uint8_t {
+        Endless,
+        Once,
+        Loop,
+    };
+
     enum class Shape : std::uint8_t {
         Point,
         Circle,
@@ -216,8 +222,8 @@ struct EmitterConfig {
     float rateOverDistance = 0.0F;
     std::vector<Burst> bursts{};
     float delay = 0.0F;
-    float duration = 0.0F;
-    bool loop = false;
+    Cycle cycle = Cycle::Endless;
+    float duration = 1.0F;
     float prewarm = 0.0F;
     std::size_t maxParticles = 256;
 
@@ -288,6 +294,10 @@ template <> struct EnumNames<haylen::particles2d::EmitterConfig::Shape> : EnumTa
 
 template <> struct EnumNames<haylen::particles2d::EmitterConfig::DirectionMode> : EnumTable<haylen::particles2d::EmitterConfig::DirectionMode> {
     static constexpr std::array<Entry, 4> kNames{{{"fixed", Value::Fixed}, {"outward", Value::Outward}, {"inward", Value::Inward}, {"tangent", Value::Tangent}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::Cycle> : EnumTable<haylen::particles2d::EmitterConfig::Cycle> {
+    static constexpr std::array<Entry, 3> kNames{{{"endless", Value::Endless}, {"once", Value::Once}, {"loop", Value::Loop}}};
 };
 
 template <> struct EnumNames<haylen::particles2d::EmitterConfig::ColorBlend> : EnumTable<haylen::particles2d::EmitterConfig::ColorBlend> {

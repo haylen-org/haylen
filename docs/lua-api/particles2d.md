@@ -33,8 +33,8 @@ The function `particles2d.newEmitter`, its overrides table and `emitter:configur
 | `rateOverDistance` | number | `0` | Particles spawned per unit the emitter moves, added to the rate, so fast trails leave no gaps. The particles of the rate and of the distance spread along the path the emitter moved in the frame. |
 | `bursts` | table | none | A list of `{time = seconds, count = n or {min, max}, cycles = 1, interval = 0, probability = 1}`. A burst fires when the emission cycle reaches its time and repeats `cycles` times, from `1` to `65536`, `interval` seconds apart. Each time it picks a count in its range and fires with its probability. |
 | `delay` | number | `0` | Seconds before the emission cycle starts, so the parts of a group start in sequence. |
-| `duration` | number | `0` | The length of the emission cycle in seconds, a finite number of at least 0. With 0 the emitter emits until the app stops it, and each burst fires once. |
-| `loop` | boolean | `false` | Starts the cycle again when it ends. It needs a duration of at least 0.001 seconds. A frame longer than the cycle runs every loop it spans and fires the average count of the bursts of each. Without `loop`, the emitter stops emitting at the end of the cycle. |
+| `cycle` | string | `'endless'` | How long the emitter emits after its delay. With `'endless'` it emits until the app stops it, and each burst fires once. With `'once'` it emits for one cycle of `duration` and stops, and with `'loop'` it starts the cycle again when it ends. A frame longer than the cycle of a loop runs every loop it spans and fires the average count of the bursts of each. |
+| `duration` | number | `1` | The length of the cycle of `'once'` and `'loop'` in seconds, a finite number of at least 0.001 for them. An endless emitter has no cycle. |
 | `prewarm` | number | `0` | Seconds simulated on the first update, from 0 to 60, so effects such as smoke start fully grown. |
 | `maxParticles` | integer | `256` | The most live particles, from 1 to 1000000. New particles are skipped while the emitter is full. |
 | `seed` | integer | `0` | The seed of the random numbers of the emitter. The same seed and options always give the same particles. Only `particles2d.newEmitter` takes it. |
@@ -99,7 +99,7 @@ The function `particles2d.newEmitter`, its overrides table and `emitter:configur
 | `colorTimes` | table | none | One time from 0 to 1 for each color, in growing order, which places the color stops, such as `{0, 0.1, 0.8, 1}` for a quick fade in and a late fade out. |
 | `colorBlend` | string | `'smooth'` | The colors blend into each other with `'smooth'` and hold until the next stop with `'steps'`. |
 | `tints` | table | none | Colors that new particles pick from to multiply their colors. |
-| `tintMode` | string | `'random'` | New particles pick a tint at random with `'random'`, in order with `'cycle'`, or by their moment in the emission cycle with `'cycleTime'`, which takes turns every second without a duration. |
+| `tintMode` | string | `'random'` | New particles pick a tint at random with `'random'`, in order with `'cycle'`, or by their moment in the emission cycle with `'cycleTime'`, which takes turns every second in an endless emitter. |
 | `pixelSnap` | number | `0` | Rounds drawn positions to multiples of this many units. |
 | `particleOrder` | string | `'oldestFirst'` | New particles draw on top with `'oldestFirst'` and below the older ones with `'newestFirst'`. |
 
@@ -166,7 +166,7 @@ Unknown keys raise `Unknown option "<key>".`, and an unknown name raises an erro
 - `A particle emitter holds at most 1000000 particles.`
 - `Particles need a finite, non-negative rate and a positive lifetime range.`
 - `Particle durations must be finite and not negative, and prewarm times must be from 0 to 60 seconds.`
-- `A looping particle emitter needs a duration of at least 0.001 seconds.`
+- `A particle emitter that plays once or loops needs a duration of at least 0.001 seconds.`
 - `A particle delay and a rate over distance must be finite and not negative.`
 - `A particle burst needs from 1 to 65536 cycles, an interval of at least 0, a count range whose minimum is at most its maximum and a probability from 0 to 1.`
 - `Particle bursts need a time inside the emission cycle.`, for every firing of the cycles of a burst.
@@ -269,10 +269,10 @@ The file takes the keys of the emitter options, except `seed` and `material`, wi
 | `attractors` | A list of objects with the keys of the options table. |
 | `subEmitters` | A list of objects whose `effect` is the path of another effect file relative to this one, with `overrides`, an object of emitter keys applied on top of it, and the other keys of the options table. |
 | `shapeImage` | The path of an image relative to the effect file, or `{"path", "source", "alphaThreshold"}`, which the effect reads into an image shape while it loads. |
-| `shape`, `frameMode`, `directionMode`, `colorBlend`, `tintMode`, `boundsMode`, `particleOrder`, `blend` | Names, as in the options table. |
+| `cycle`, `shape`, `frameMode`, `directionMode`, `colorBlend`, `tintMode`, `boundsMode`, `particleOrder`, `blend` | Names, as in the options table. |
 | `rate`, `rateOverDistance`, `delay`, `duration`, `prewarm`, `frameRate`, `direction`, `spread`, `inheritVelocity`, `damping`, `stretch`, `rotationStep`, `tilt`, `shapeAngle`, `shapeThickness`, `pixelSnap`, `depth`, `sortOffset`, `emission`, `distortion` | Numbers. |
 | `maxParticles`, `layer`, `visibility`, `lightMask` | Integers. |
-| `loop`, `localSpace`, `alignToVelocity`, `colorFromImage`, `unshaded` | Booleans. |
+| `localSpace`, `alignToVelocity`, `colorFromImage`, `unshaded` | Booleans. |
 
 ```json
 {
@@ -282,6 +282,7 @@ The file takes the keys of the emitter options, except `seed` and `material`, wi
     "frameMode": "loopRandomStart",
     "rate": 0,
     "bursts": [{"time": 0, "count": [20, 28]}],
+    "cycle": "once",
     "duration": 0.05,
     "maxParticles": 64,
     "lifetime": [0.4, 0.8],

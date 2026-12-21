@@ -29,7 +29,7 @@ TEST(Particles2DLuaTest, CreatesAndConfiguresEmittersFromLua) {
         fire.x = 10 fire.y = 20
         fire:update(0.5)
         blast = particles2d.newEmitter({
-            texture = graphics.whiteTexture(), rate = 0, bursts = {{time = 0, count = 4}, {time = 0.2, count = 2}}, duration = 0.3,
+            texture = graphics.whiteTexture(), rate = 0, bursts = {{time = 0, count = 4}, {time = 0.2, count = 2}}, cycle = 'once', duration = 0.3,
             prewarm = 0, radialAcceleration = {5, 10}, tangentialAcceleration = 3, shape = 'cone', shapeSize = {4, 0},
         })
         blast:update(0.4)
@@ -71,7 +71,7 @@ TEST(Particles2DLuaTest, ReadsAndReturnsEveryOption) {
         spark = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, lifetime = 0.2})
         full = particles2d.newEmitter({
             texture = graphics.whiteTexture(), frameGrid = {columns = 1, rows = 1}, frameMode = 'loop', frameRate = 6,
-            rate = 10, rateOverDistance = 0.2, bursts = {{time = 0, count = {2, 3}, cycles = 2, interval = 0.1, probability = 0.5}}, delay = 0.1, duration = 1,
+            rate = 10, rateOverDistance = 0.2, bursts = {{time = 0, count = {2, 3}, cycles = 2, interval = 0.1, probability = 0.5}}, delay = 0.1, cycle = 'once', duration = 1,
             speedCurve = 'quadOut', directionMode = 'tangent', inheritVelocity = 0.4, turbulence = {strength = 20, frequency = 0.03, speed = 2},
             attractors = {{x = 1, y = 2, strength = 30, radius = 40, killRadius = 3, space = 'world'}},
             collision = {type = 'bounds', area = {-10, -10, 20, 20}, bounce = 0.8, friction = 0.1, result = 'bounce', lifeLoss = 0.2, sizeScale = 0.5},
@@ -153,7 +153,7 @@ TEST(Particles2DLuaTest, CreatesSystemsTrailsAndImageShapes) {
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFFFFFFFFU);
     const std::vector<std::uint8_t> faint = test::TestFiles::pngImage(2, 2, 0xFFFFFF20U);
     test::LuaFixture fixture({
-        {"content/effects/spark.particles", R"({"texture": "../images/dot.png", "rate": 0, "bursts": [{"time": 0, "count": 4}], "duration": 0.1, "speed": 0})"},
+        {"content/effects/spark.particles", R"({"texture": "../images/dot.png", "rate": 0, "bursts": [{"time": 0, "count": 4}], "cycle": "once", "duration": 0.1, "speed": 0})"},
         {"content/effects/blast.particles", R"({"emitters": [{"name": "core", "effect": "spark.particles"}, {"name": "ring", "effect": "spark.particles", "offset": [20, 0], "delay": 0.2}]})"},
         {"content/images/dot.png", std::string(png.begin(), png.end())},
         {"content/images/faint.png", std::string(faint.begin(), faint.end())},
@@ -218,7 +218,7 @@ TEST(Particles2DLuaTest, LoadsEffectFilesForLua) {
         // clang-format off
         {"content/effects/sparks.particles", R"({
             "texture": "../images/spark.png", "frames": [[0, 0, 4, 4], [4, 0, 4, 4]], "rate": 0, "bursts": [{"time": 0, "count": 12}],
-            "duration": 0.5, "loop": true, "maxParticles": 64, "lifetime": [0.4, 0.6], "speed": 80, "gravity": [0, 200],
+            "cycle": "loop", "duration": 0.5, "maxParticles": 64, "lifetime": [0.4, 0.6], "speed": 80, "gravity": [0, 200],
             "tangentialAcceleration": [0, 5], "endSize": 0, "colors": ["#FFFFE080", "#00FF4000"], "shape": "cone", "shapeSize": [6, 0],
             "localSpace": true, "layer": 4, "depth": 0.5, "blend": "additive"
         })"},
@@ -243,7 +243,7 @@ TEST(Particles2DLuaTest, LoadsEffectFilesForLua) {
     fixture.runLua("effect = require('haylen.assets').load('effects/sparks.particles') config = effect.config");
     EXPECT_EQ(fixture.lua("return effect.texturePath .. ' ' .. tostring(effect.composite) .. ' ' .. tostring(config.texture == require('haylen.assets').texture('images/spark.png')) .. ' ' .. #config.frames .. ' ' .. config.frames[2].x"), "images/spark.png false true 2 4.0");
     EXPECT_EQ(fixture.lua("return tostring(effect == require('haylen.assets').load('effects/sparks.particles'))"), "true");
-    EXPECT_EQ(fixture.lua("return config.bursts[1].time .. ':' .. config.bursts[1].count[1] .. ' ' .. tostring(config.loop) .. ' ' .. config.maxParticles .. ' ' .. config.speed[1] .. ',' .. config.speed[2] .. ' ' .. config.shape .. ' ' .. config.blend .. ' ' .. config.layer .. ' ' .. config.depth .. ' ' .. tostring(config.localSpace)"), "0.0:12 true 64 80.0,80.0 cone additive 4 0.5 true");
+    EXPECT_EQ(fixture.lua("return config.bursts[1].time .. ':' .. config.bursts[1].count[1] .. ' ' .. config.cycle .. ' ' .. config.maxParticles .. ' ' .. config.speed[1] .. ',' .. config.speed[2] .. ' ' .. config.shape .. ' ' .. config.blend .. ' ' .. config.layer .. ' ' .. config.depth .. ' ' .. tostring(config.localSpace)"), "0.0:12 loop 64 80.0,80.0 cone additive 4 0.5 true");
     EXPECT_EQ(fixture.lua("return config.gravity.y .. ' ' .. config.shapeSize.x .. ' ' .. config.colors[2]:toHex() .. ' ' .. config.tangentialAcceleration[2] .. ' ' .. config.endSize[1]"), "200.0 6.0 #00FF4000 5.0 0.0");
 }
 

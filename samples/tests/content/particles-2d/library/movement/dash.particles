@@ -20,6 +20,7 @@
                     "count": 1
                 }
             ],
+            "cycle": "once",
             "duration": 0.05,
             "maxParticles": 2,
             "lifetime": 0.25,
@@ -63,6 +64,7 @@
                     "count": 12
                 }
             ],
+            "cycle": "once",
             "duration": 0.05,
             "maxParticles": 16,
             "lifetime": [
@@ -124,6 +126,7 @@
                     "count": 1
                 }
             ],
+            "cycle": "once",
             "duration": 0.05,
             "maxParticles": 8,
             "lifetime": 0.18,
@@ -200,6 +203,7 @@
                     "count": 4
                 }
             ],
+            "cycle": "once",
             "duration": 0.05,
             "maxParticles": 6,
             "lifetime": [

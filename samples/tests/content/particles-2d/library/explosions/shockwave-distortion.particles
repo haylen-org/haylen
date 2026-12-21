@@ -17,6 +17,7 @@
             "count": 1
         }
     ],
+    "cycle": "once",
     "duration": 0.05,
     "maxParticles": 1,
     "lifetime": 0.6,

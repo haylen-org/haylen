@@ -20,6 +20,7 @@
                     "count": 1
                 }
             ],
+            "cycle": "once",
             "duration": 0.05,
             "maxParticles": 4,
             "lifetime": 1.0,
@@ -101,6 +102,7 @@
                     "count": 1
                 }
             ],
+            "cycle": "once",
             "duration": 0.05,
             "maxParticles": 2,
             "lifetime": 0.75,
@@ -177,6 +179,7 @@
                     "count": 3
                 }
             ],
+            "cycle": "once",
             "duration": 0.05,
             "delay": 0.06,
             "maxParticles": 4,
@@ -260,6 +263,7 @@
                     "count": 8
                 }
             ],
+            "cycle": "once",
             "duration": 0.05,
             "maxParticles": 16,
             "lifetime": [
@@ -342,6 +346,7 @@
                     "count": 8
                 }
             ],
+            "cycle": "once",
             "duration": 0.05,
             "maxParticles": 16,
             "lifetime": [
@@ -424,6 +429,7 @@
                     "count": 12
                 }
             ],
+            "cycle": "once",
             "duration": 0.05,
             "maxParticles": 24,
             "lifetime": [
@@ -494,6 +500,7 @@
                     "count": 16
                 }
             ],
+            "cycle": "once",
             "duration": 0.05,
             "maxParticles": 32,
             "lifetime": [

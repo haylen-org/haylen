@@ -19,6 +19,7 @@
             "interval": 0.08
         }
     ],
+    "cycle": "once",
     "duration": 0.2,
     "maxParticles": 3,
     "lifetime": 0.4,

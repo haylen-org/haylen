@@ -46,7 +46,7 @@ class EffectLibrary:
     # The values of the definitions that a builder measures on a piece of the atlases, each a list of the arguments of its method.
     MEASURES: ClassVar[dict[str, str]] = {"$standing": "standing", "$resting": "resting"}
     EFFECT_KEYS = frozenset({"id", "name", "style", "kind", "view", "layers"})
-    KINDS = frozenset({"once", "loop", "cycle"})
+    KINDS = frozenset({"once", "endless", "loop"})
     VIEWS = frozenset({"top", "side", "any"})
 
     @dataclass
@@ -90,7 +90,7 @@ class EffectLibrary:
                 if not {"id", "name", "style", "kind", "layers"} <= set(entry) <= EffectLibrary.EFFECT_KEYS:
                     sys.exit(f'{where} needs the keys "id", "name", "style", "kind" and "layers", and may have "view".')
                 if entry["kind"] not in EffectLibrary.KINDS or entry.get("view", "any") not in EffectLibrary.VIEWS:
-                    sys.exit(f'{where} needs the kind "once", "loop" or "cycle", and a view of "top", "side" or "any".')
+                    sys.exit(f'{where} needs the kind "once", "endless" or "loop", and a view of "top", "side" or "any".')
                 for layer in entry["layers"]:
                     EffectLibrary.check_layer(where, layer)
         return categories
@@ -180,7 +180,7 @@ class EffectLibrary:
 
     @staticmethod
     def once(count: int | list[int], duration: float = 0.05, delay: float = 0.0, **extra) -> dict:
-        timing = {"rate": 0, "bursts": [{"time": 0, "count": count, **extra}], "duration": duration}
+        timing = {"rate": 0, "bursts": [{"time": 0, "count": count, **extra}], "cycle": "once", "duration": duration}
         if delay:
             timing["delay"] = delay
         return timing

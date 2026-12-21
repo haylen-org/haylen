@@ -116,7 +116,7 @@ TEST_F(ParticlesTest, DrawsEveryShapeAndColorRamp) {
 }
 
 TEST_F(ParticlesTest, RunsEmissionCyclesWithBurstsAndLoops) {
-    Emitter once({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.5F, .count = {3, 3}}, {.time = 0.0F, .count = {5, 5}}}, .duration = 1.0F, .lifetime = {10.0F, 10.0F}});
+    Emitter once({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.5F, .count = {3, 3}}, {.time = 0.0F, .count = {5, 5}}}, .cycle = EmitterConfig::Cycle::Once, .duration = 1.0F, .lifetime = {10.0F, 10.0F}});
     once.update(0.1F);
     EXPECT_EQ(once.getCount(), 5U);
     once.update(0.5F);
@@ -132,19 +132,19 @@ TEST_F(ParticlesTest, RunsEmissionCyclesWithBurstsAndLoops) {
     EXPECT_EQ(once.getCycleTime(), 0.0F);
 
     // One long frame runs every cycle it spans, firing the bursts of each.
-    Emitter looping({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.0F, .count = {2, 2}}}, .duration = 1.0F, .loop = true, .lifetime = {10.0F, 10.0F}});
+    Emitter looping({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.0F, .count = {2, 2}}}, .cycle = EmitterConfig::Cycle::Loop, .duration = 1.0F, .lifetime = {10.0F, 10.0F}});
     looping.update(2.5F);
     EXPECT_EQ(looping.getCount(), 6U);
     EXPECT_FLOAT_EQ(looping.getCycleTime(), 0.5F);
     EXPECT_TRUE(looping.emitting);
 
-    Emitter timed({.texture = texture(), .rate = 10.0F, .duration = 0.5F, .lifetime = {10.0F, 10.0F}});
+    Emitter timed({.texture = texture(), .rate = 10.0F, .cycle = EmitterConfig::Cycle::Once, .duration = 0.5F, .lifetime = {10.0F, 10.0F}});
     timed.update(1.0F);
     EXPECT_EQ(timed.getCount(), 5U);
     EXPECT_FALSE(timed.emitting);
 
-    EXPECT_THROW(Emitter({.texture = texture(), .loop = true}), std::invalid_argument);
-    EXPECT_THROW(Emitter({.texture = texture(), .bursts = {{.time = 2.0F, .count = {1, 1}}}, .duration = 1.0F}), std::invalid_argument);
+    EXPECT_THROW(Emitter({.texture = texture(), .cycle = EmitterConfig::Cycle::Loop, .duration = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(Emitter({.texture = texture(), .bursts = {{.time = 2.0F, .count = {1, 1}}}, .cycle = EmitterConfig::Cycle::Once, .duration = 1.0F}), std::invalid_argument);
     EXPECT_THROW(Emitter({.texture = texture(), .prewarm = -1.0F}), std::invalid_argument);
 }
 
@@ -158,20 +158,20 @@ TEST_F(ParticlesTest, KeepsHugeRatesBurstsAndFramesWithinItsRoom) {
     EXPECT_EQ(flood.getCount(), 5U);
 
     // A frame far longer than the loop counts its whole loops at once, bursts included.
-    Emitter looping({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.0F, .count = {1, 1}}}, .duration = 0.01F, .loop = true, .maxParticles = 1000, .lifetime = {1.0e7F, 1.0e7F}});
+    Emitter looping({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.0F, .count = {1, 1}}}, .cycle = EmitterConfig::Cycle::Loop, .duration = 0.01F, .maxParticles = 1000, .lifetime = {1.0e7F, 1.0e7F}});
     looping.update(1.0e6F);
     EXPECT_EQ(looping.getCount(), 1000U);
     EXPECT_GE(looping.getCycleTime(), 0.0F);
     EXPECT_LE(looping.getCycleTime(), 0.01F);
 
-    // Values that cannot end in a frame are rejected: infinite rates and durations, loops shorter than a millisecond, prewarm times beyond a minute and more than a million particles.
+    // Values that cannot end in a frame are rejected: infinite rates and durations, cycles shorter than a millisecond, prewarm times beyond a minute and more than a million particles.
     const float infinity = std::numeric_limits<float>::infinity();
     EXPECT_THROW(Emitter({.texture = texture(), .rate = infinity}), std::invalid_argument);
     EXPECT_THROW(Emitter({.texture = texture(), .duration = infinity}), std::invalid_argument);
-    EXPECT_THROW(Emitter({.texture = texture(), .duration = 1.0e-10F, .loop = true}), std::invalid_argument);
+    EXPECT_THROW(Emitter({.texture = texture(), .cycle = EmitterConfig::Cycle::Loop, .duration = 1.0e-10F}), std::invalid_argument);
     EXPECT_THROW(Emitter({.texture = texture(), .prewarm = 61.0F}), std::invalid_argument);
     EXPECT_THROW(Emitter({.texture = texture(), .maxParticles = 1000001}), std::invalid_argument);
-    EXPECT_NO_THROW(Emitter({.texture = texture(), .duration = 0.001F, .loop = true, .prewarm = 60.0F}));
+    EXPECT_NO_THROW(Emitter({.texture = texture(), .cycle = EmitterConfig::Cycle::Loop, .duration = 0.001F, .prewarm = 60.0F}));
 }
 
 TEST_F(ParticlesTest, PrewarmsConesAndAcceleratesAroundTheEmitter) {
@@ -263,7 +263,7 @@ TEST_F(ParticlesTest, ColorsFollowTheirStopsStepsAndTints) {
     const auto reds = std::count_if(random.getPositions().begin(), random.getPositions().end(), [&random, &red, index = std::size_t{0}](math::Vec2) mutable { return random.getParticle(index++).sprite.color == red; });
     EXPECT_GT(reds, 5);
     EXPECT_LT(reds, 35);
-    Emitter timed({.texture = texture(), .rate = 10.0F, .duration = 1.0F, .lifetime = {5.0F, 5.0F}, .tints = {red, green}, .tintMode = EmitterConfig::TintMode::CycleTime});
+    Emitter timed({.texture = texture(), .rate = 10.0F, .cycle = EmitterConfig::Cycle::Once, .duration = 1.0F, .lifetime = {5.0F, 5.0F}, .tints = {red, green}, .tintMode = EmitterConfig::TintMode::CycleTime});
     timed.update(0.3F);
     timed.update(0.4F);
     EXPECT_EQ(timed.getParticle(0).sprite.color, red);
@@ -698,7 +698,7 @@ TEST_F(ParticlesTest, DelaysAndRicherBurstsTimeTheEmission) {
     EXPECT_EQ(delayed.getCount(), 2U);
 
     // A burst repeats over its cycles, picks counts in its range and fires with its probability.
-    Emitter crackle({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.1F, .count = {2, 4}, .cycles = 3, .interval = 0.1F}}, .duration = 1.0F, .lifetime = {10.0F, 10.0F}}, 3);
+    Emitter crackle({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.1F, .count = {2, 4}, .cycles = 3, .interval = 0.1F}}, .cycle = EmitterConfig::Cycle::Once, .duration = 1.0F, .lifetime = {10.0F, 10.0F}}, 3);
     crackle.update(0.15F);
     const std::size_t first = crackle.getCount();
     EXPECT_GE(first, 2U);
@@ -707,11 +707,11 @@ TEST_F(ParticlesTest, DelaysAndRicherBurstsTimeTheEmission) {
     EXPECT_GE(crackle.getCount(), 6U);
     EXPECT_LE(crackle.getCount(), 12U);
 
-    Emitter never({.texture = texture(), .rate = 0.0F, .bursts = {{.count = {5, 5}, .probability = 0.0F}}, .duration = 1.0F});
+    Emitter never({.texture = texture(), .rate = 0.0F, .bursts = {{.count = {5, 5}, .probability = 0.0F}}, .cycle = EmitterConfig::Cycle::Once, .duration = 1.0F});
     never.update(0.5F);
     EXPECT_EQ(never.getCount(), 0U);
 
-    EXPECT_THROW(Emitter({.texture = texture(), .bursts = {{.time = 0.5F, .count = {1, 1}, .cycles = 3, .interval = 0.3F}}, .duration = 1.0F}), std::invalid_argument);
+    EXPECT_THROW(Emitter({.texture = texture(), .bursts = {{.time = 0.5F, .count = {1, 1}, .cycles = 3, .interval = 0.3F}}, .cycle = EmitterConfig::Cycle::Once, .duration = 1.0F}), std::invalid_argument);
     EXPECT_THROW(Emitter({.texture = texture(), .bursts = {{.count = {3, 1}}}}), std::invalid_argument);
     EXPECT_THROW(Emitter({.texture = texture(), .delay = -1.0F}), std::invalid_argument);
 }
@@ -894,8 +894,8 @@ TEST_F(ParticlesTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
 
 TEST_F(ParticlesTest, SystemsMoveScaleAndRestartTheirEmitters) {
     Effect effect;
-    effect.parts.push_back({.name = "core", .config = {.texture = texture(), .rate = 0.0F, .bursts = {{.count = {2, 2}}}, .duration = 0.1F, .speed = {0.0F, 0.0F}}});
-    effect.parts.push_back({.name = "ring", .offset = {10.0F, 0.0F}, .scale = 2.0F, .config = {.texture = texture(), .rate = 0.0F, .bursts = {{.count = {3, 3}}}, .delay = 0.2F, .duration = 0.1F, .speed = {0.0F, 0.0F}}});
+    effect.parts.push_back({.name = "core", .config = {.texture = texture(), .rate = 0.0F, .bursts = {{.count = {2, 2}}}, .cycle = EmitterConfig::Cycle::Once, .duration = 0.1F, .speed = {0.0F, 0.0F}}});
+    effect.parts.push_back({.name = "ring", .offset = {10.0F, 0.0F}, .scale = 2.0F, .config = {.texture = texture(), .rate = 0.0F, .bursts = {{.count = {3, 3}}}, .delay = 0.2F, .cycle = EmitterConfig::Cycle::Once, .duration = 0.1F, .speed = {0.0F, 0.0F}}});
     System system(effect, 5);
     system.position = {100.0F, 50.0F};
     system.rotation = 1.5707964F;
@@ -935,7 +935,7 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
         // clang-format off
         {"content/effects/sparks.particles", R"({
             "texture": "../images/spark.png", "frames": [[0, 0, 4, 4], [4, 0, 4, 4]], "rate": 0, "bursts": [{"time": 0, "count": 12}],
-            "duration": 0.5, "loop": true, "prewarm": 0, "maxParticles": 64, "lifetime": [0.4, 0.6], "speed": 80, "direction": -1.57, "spread": 1,
+            "cycle": "loop", "duration": 0.5, "prewarm": 0, "maxParticles": 64, "lifetime": [0.4, 0.6], "speed": 80, "direction": -1.57, "spread": 1,
             "gravity": [0, 200], "radialAcceleration": 10, "tangentialAcceleration": [0, 5], "damping": 0.1, "startSize": [4, 6], "endSize": 0,
             "spin": [-2, 2], "colors": ["#FFFFE080", "#00FF4000"], "shape": "cone", "shapeSize": [6, 0], "localSpace": true, "layer": 4, "depth": 0.5, "blend": "additive"
         })"},
@@ -943,7 +943,7 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
         // clang-format off
         {"content/effects/everything.particles", R"({
             "texture": "../images/spark.png", "filter": "linear", "wrap": "repeat", "frameGrid": {"columns": 2, "rows": 2, "count": 3}, "frameMode": "loopRandomStart", "frameRate": 12,
-            "rateOverDistance": 0.5, "bursts": [{"time": 0.1, "count": [2, 5], "cycles": 3, "interval": 0.1, "probability": 0.5}], "delay": 0.25, "duration": 1,
+            "rateOverDistance": 0.5, "bursts": [{"time": 0.1, "count": [2, 5], "cycles": 3, "interval": 0.1, "probability": 0.5}], "delay": 0.25, "cycle": "once", "duration": 1,
             "speedCurve": "quadOut", "directionMode": "outward", "inheritVelocity": 0.3, "turbulence": {"strength": 30, "frequency": 0.02, "speed": 1},
             "attractors": [{"x": 0, "y": -50, "strength": 300, "radius": 100, "killRadius": 4, "space": "world"}],
             "collision": {"type": "floor", "y": 40, "bounce": 0.3, "friction": 0.2, "result": "bounce", "lifeLoss": 0.1, "sizeScale": 0.25}, "bounds": [-100, -100, 200, 200], "boundsMode": "wrap",
@@ -985,7 +985,7 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
     EXPECT_EQ(effect->files.texture, "images/spark.png");
     EXPECT_EQ(effect->config.texture, assets.load<graphics::Texture>("texture", "images/spark.png"));
     EXPECT_EQ(effect->config.bursts.front().count.max, 12U);
-    EXPECT_TRUE(effect->config.loop);
+    EXPECT_EQ(effect->config.cycle, EmitterConfig::Cycle::Loop);
     EXPECT_EQ(effect->config.shape, EmitterConfig::Shape::Cone);
     EXPECT_EQ(effect->config.tangentialAcceleration.max, 5.0F);
     EXPECT_EQ(effect->config.colors.back(), math::Color::parse("#00FF4000"));
