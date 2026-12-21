@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac19186a5da3003035e7247aa8be6c309881e55c889c62a3262a331c74adfce9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `18f1ffa60f3bafe443dc208a4517f6b802d80a69764f37911434ba62f87ddba4`.
 #pragma once
 
 #include <array>
@@ -125,6 +125,7 @@
 #include "haylen/lua/xr/RuntimeClientBinding.hpp"
 #include "haylen/lua/xr/RuntimesClientBinding.hpp"
 #include "haylen/lua/xr/SessionClientBinding.hpp"
+#include "haylen/lua/xr/SystemRuntimeClientBinding.hpp"
 
 namespace haylen::lua {
 
@@ -253,6 +254,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::ui::LanguageProviderClientBinding::kMetatable, haylen::lua::ui::LanguageProviderClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::viewport::ViewportClientBinding::kMetatable, haylen::lua::viewport::ViewportClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::xr::RuntimesClientBinding::kMetatable, haylen::lua::xr::RuntimesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::xr::SystemRuntimeClientBinding::kMetatable, haylen::lua::xr::SystemRuntimeClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::xr::RuntimeClientBinding::kMetatable, haylen::lua::xr::RuntimeClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::xr::SessionClientBinding::kMetatable, haylen::lua::xr::SessionClientBinding::getMethods());
     }

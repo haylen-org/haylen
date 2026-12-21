@@ -35,6 +35,7 @@
 #include "runtime/web/TimeZone.hpp"
 #include "runtime/web/WebSockets.hpp"
 #include "runtime/web/WebTransports.hpp"
+#include "runtime/web/xr/Runtime.hpp"
 
 // The entry points of the module, which the engine side of `platform/web/haylen-runtime.js` calls, on the page or in the worker of the Worker mode. Each one runs through the guard of the entries, and the ones that reach state reach the instance that the process keeps for it, since a call of the page carries no data pointer.
 extern "C" {
@@ -310,5 +311,24 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_output_ended(int number, int ending, const 
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_output_pointer(int number, int kind, float x, float y, int button, float scrollX, float scrollY) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::Outputs>().receivePointer(static_cast<std::uint32_t>(number), kind, {x, y}, button, {scrollX, scrollY}); });
+}
+
+// The page answers whether WebXR runs a mode, with the state and the reason by their names in the contract.
+EMSCRIPTEN_KEEPALIVE void haylen_web_xr_support(double question, const char* state, const char* reason) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::xr::Runtime>().answer(static_cast<std::uint64_t>(question), state, reason); });
+}
+
+// The page reports what happened to a session of WebXR, with the kind and the state by their names in the contract.
+EMSCRIPTEN_KEEPALIVE void haylen_web_xr_event(double session, const char* kind, const char* state, const char* message) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::xr::Runtime>().report(static_cast<std::uint64_t>(session), kind, state, message); });
+}
+
+// The page holds the main callbacks while a session of WebXR shows and plays every frame of the engine from the animation frames of the session.
+EMSCRIPTEN_KEEPALIVE void haylen_web_xr_hold_frames(int held) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::xr::Runtime::holdFrames(held != 0); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_xr_play_frame() {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::xr::Runtime::playFrame(); });
 }
 }

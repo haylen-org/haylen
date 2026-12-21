@@ -1,10 +1,10 @@
 # 🥽 XR
 
-This guide explains how XR works in Haylen: the runtimes that run sessions, the modes and spaces of a session, the states it goes through, the frame that a runtime predicts for each frame of the app, the runtime `inline` that every window has and how a plugin adds a runtime of its own. The [`haylen.xr` reference](../lua-api/xr.md) lists every function and option.
+This guide explains how XR works in Haylen: the runtimes that run sessions, the modes and spaces of a session, the states it goes through, the frame that a runtime predicts for each frame of the app, the runtime `inline` that every window has, the runtime `webXr` of the web and how a plugin adds a runtime of its own. The [`haylen.xr` reference](../lua-api/xr.md) lists every function and option.
 
 ## Runtimes
 
-A runtime of XR is the part that talks to the system of a device: WebXR in a browser, the system of a headset or the AR of a phone. The engine keeps every runtime in the registry `haylen.xr.Runtimes` of the plugin contract, which the built-in plugin `haylen.xr` provides. The engine adds the runtime `inline` first, the runtime of the platform joins after it, and a plugin adds its own runtime with `add` under an owner, so it leaves when the plugin ends.
+A runtime of XR is the part that talks to the system of a device: WebXR in a browser, the system of a headset or the AR of a phone. The engine keeps every runtime in the registry `haylen.xr.Runtimes` of the plugin contract, which the built-in plugin `haylen.xr` provides. The engine adds the runtime `inline` first, the runtime of the platform joins after it, such as `webXr` on the web, which the platform hands the engine through the service `haylen.xr.SystemRuntime`, and a plugin adds its own runtime with `add` under an owner, so it leaves when the plugin ends.
 
 When the app asks about a mode, the engine asks the runtimes one after another, from the one added last to the first. The first runtime that grants the mode, or that grants it once the person agrees, answers. So a plugin that adds a runtime for a mode serves that mode before the runtimes of the engine. When no runtime grants the mode, the answer is `denied` if a runtime refused it to the app and `unsupported` otherwise, with the sentence of every runtime that says why.
 
@@ -76,6 +76,32 @@ end)
 ## The runtime inline
 
 The runtime `inline` runs in every window on every platform. Its session draws one view that fills the window, with the vertical field of view of 90 degrees and the shape of the window. It tracks nothing, so the viewer stays at the origin and it takes only the spaces `viewer` and `local`. It follows the app: `focused` while the app is active, `visible` while the app shows without the focus and `running` in the background. It offers no frame rates, since the window paces its frames, and it has no immersive modes, which the runtime of a headset, a phone or a browser brings.
+
+## The runtime webXr
+
+The web platform brings the runtime `webXr`, which runs the immersive modes `immersiveVr` and `immersiveAr` through the WebXR API of the browser, while the runtime `inline` keeps the sessions inside the window. It answers `prompt` for a mode that the device runs, since the browser asks the person before a session starts, and `unsupported` with the reason otherwise: a page outside a secure context, a browser without WebXR, a permissions policy that turns off `xr-spatial-tracking`, an app that draws through WebGPU, since WebXR draws through WebGL2, and an app that runs in the Worker mode, since browsers offer WebXR only to pages.
+
+A browser starts a session only right after a click, a tap or a key of the person, so the app asks for it when the person presses a button, and the session is `denied` with that sentence otherwise. The space that the app names is a required feature of the session and every other space is optional, so `locate` finds each space that the browser grants. The features of WebXR take the names of the engine with dashes, such as `handTracking` for `hand-tracking`.
+
+```lua
+local async = require('async')
+local xr = require('haylen.xr')
+
+-- The button of the scene calls this function from its press, so the browser starts the session.
+function Scene:enterHeadset()
+    async.spawn(function()
+        local session, message, failure = xr.requestSessionAsync({mode = 'immersiveVr', space = 'localFloor', owner = self}):await()
+        if failure then
+            self.status.text = message
+            return
+        end
+
+        self.session = session
+    end)
+end
+```
+
+While a session shows, its animation frames play the frames of the app, since a headset may give the page no other frames, and the views of each frame come from the pose of the viewer in the space of the session, with the field of view of each eye and the size of its viewport. A hidden session gives the frames back to the page. The frame rates of the session are the ones that the browser offers, and the device takes one of them asynchronously.
 
 ## Runtimes of plugins
 

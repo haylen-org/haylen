@@ -27,10 +27,11 @@
 #include "runtime/RuntimePlugin.hpp"
 #include "runtime/web/Outputs.hpp"
 #include "runtime/web/Page.hpp"
+#include "runtime/web/xr/Runtime.hpp"
 
 namespace haylen::platform::web {
 
-// The services of the web runtime, which reach the page through the page side of `Module.haylenRuntime`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the mirror of the UI for screen readers, the controllers of the Gamepad API, the windows of the browser that show the outputs of the app on other screens and the video decoder of the browser. The page, the editor, the bridge, the streams, the outputs and the observer of each report of the system are classes of their own. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
+// The services of the web runtime, which reach the page through the page side of `Module.haylenRuntime`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the mirror of the UI for screen readers, the controllers of the Gamepad API, the windows of the browser that show the outputs of the app on other screens, the video decoder of the browser and the runtime of WebXR. The page, the editor, the bridge, the streams, the outputs and the observer of each report of the system are classes of their own. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
 class Services final {
   public:
     // The services of the runtime on the page, whose window SDL opens, and of the Worker mode, whose window the `OffscreenCanvas` of the worker is.
@@ -49,6 +50,7 @@ class Services final {
     static constexpr std::string_view kBundleFolder = "/app";
 
     static void provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page, port::Provision window);
+    static void provideXr(RuntimePlugin& runtime, const std::shared_ptr<xr::Runtime>& xr);
     static void endProcess();
     static void followRawMouseOnPage(bool raw);
     static void followRawMouseInWorker(bool raw);

@@ -285,6 +285,23 @@
           "parameters": [{"name": "runtime", "type": "handle<Runtime>", "documentation": "The handle of the runtime."}]
         }
       ]
+    },
+    {
+      "name": "SystemRuntime",
+      "kind": "singleton",
+      "documentation": "The runtime of XR of the platform, such as WebXR of a browser, which the runtime of the platform provides and the XR plugin adds to `Runtimes` after the runtime `inline` of every engine.",
+      "lua": {"module": "haylen.xr"},
+      "absent": "This platform brings no runtime of XR, so only the runtime `inline` and the runtimes of plugins run sessions.",
+      "functions": [
+        {
+          "name": "getRuntime",
+          "documentation": "Returns the runtime, which stays valid while the process runs.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "object<Runtime>", "documentation": "The runtime of the platform."}
+        }
+      ]
     }
   ]
 }

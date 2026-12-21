@@ -394,6 +394,17 @@ void Runtime::playBackgroundFrame() {
     Player::frame(timer.next(SDL_GetTicksNS()));
 }
 
+bool Runtime::playFrame() {
+    SDL_Event event{};
+    while (SDL_PollEvent(&event)) {
+        if (handle(event) != SDL_APP_CONTINUE) {
+            return false;
+        }
+    }
+
+    return iterate() == SDL_APP_CONTINUE;
+}
+
 // Controllers open as SDL connects them, also the ones connected before the app started, while the other events before the app started find no app to hear them.
 SDL_AppResult Runtime::handle(const SDL_Event& event) {
     if (pacer != nullptr && pacer->receiveWake(event)) {

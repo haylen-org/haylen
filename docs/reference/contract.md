@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 117 of the contract.
+The engine follows version 118 of the contract.
 
 ## The context content
 
@@ -4768,3 +4768,15 @@ In Lua: the module `haylen.xr` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(runtime: object<Runtime>, owner: owner)` | `handle<Runtime>` | `frame` | `invalid`, `stale` | Adds a runtime under an owner, whose end removes it. |
 | `remove(runtime: handle<Runtime>)` | Nothing | `frame` | `stale` | Removes a runtime, so the engine no longer asks it, while a session that it opened ends. |
+
+### `haylen.xr.SystemRuntime`
+
+A singleton service. The runtime of XR of the platform, such as WebXR of a browser, which the runtime of the platform provides and the XR plugin adds to `Runtimes` after the runtime `inline` of every engine. The C++ layer calls it through `xr::SystemRuntimeClient` and implements it through `xr::SystemRuntimeProvider`.
+
+Without a provider: This platform brings no runtime of XR, so only the runtime `inline` and the runtimes of plugins run sessions.
+
+In Lua: the module `haylen.xr` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getRuntime()` | `object<Runtime>` | `frame` | None | Returns the runtime, which stays valid while the process runs. |

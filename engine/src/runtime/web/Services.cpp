@@ -56,6 +56,7 @@
 #include "runtime/web/VideoDecoder.hpp"
 #include "runtime/web/WebSockets.hpp"
 #include "runtime/web/WebTransports.hpp"
+#include "runtime/web/xr/Runtime.hpp"
 #include "runtime/worker/Runtime.hpp"
 #include "runtime/worker/WindowService.hpp"
 
@@ -145,11 +146,19 @@ void Services::provideOnPage(RuntimePlugin& runtime) {
     const auto window = std::make_shared<sdl::WindowService>(std::move(parts));
     runtime.addCapability(window);
     provide(runtime, page, port::Provision::of(window));
+    provideXr(runtime, std::make_shared<xr::Runtime>(true));
 }
 
 void Services::provideInWorker(RuntimePlugin& runtime) {
     const auto page = std::make_shared<Page>(&Services::followRawMouseInWorker);
     provide(runtime, page, port::Provision::of(std::make_shared<worker::WindowService>(page)));
+    provideXr(runtime, std::make_shared<xr::Runtime>(false));
+}
+
+// The runtime of XR answers the page and plays its frames, so the process keeps it, and the engine finds it as the runtime of XR of the platform.
+void Services::provideXr(RuntimePlugin& runtime, const std::shared_ptr<xr::Runtime>& xr) {
+    runtime.addCapability(xr);
+    runtime.provide(port::Provision::of(std::make_shared<xr::Runtime::System>(xr)));
 }
 
 // The moves of SDL on the page and the moves that the page posts to the worker report the raw movement of the mouse while the page tells that its lock gives it, and the runtime that plays hears it.

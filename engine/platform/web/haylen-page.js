@@ -4540,6 +4540,299 @@ class HaylenNativeViews {
     }
 }
 
+// WebXR on the page: whether the browser runs each immersive mode, the sessions that the person starts with a click, a tap or a key, their spaces and the animation frames of a session that play the frames of the engine while it shows. A session binds to the WebGL2 context of the window, the browser asks the person before it starts one, and the engine keeps sessions inside the window to its runtime `inline`.
+class HaylenPageXr {
+    static kModes = { immersiveVr: "immersive-vr", immersiveAr: "immersive-ar" };
+    static kSpaces = { local: "local", localFloor: "local-floor", stage: "bounded-floor", unbounded: "unbounded", viewer: "viewer" };
+    static kStates = { visible: "focused", "visible-blurred": "visible", hidden: "running" };
+    static kViewFloats = 14;
+
+    constructor(page) {
+        this.page = page;
+        this.sessions = new Map();
+    }
+
+    // Tells why the page runs no session of a mode, or nothing when the browser may run one.
+    refusal(mode, webGl) {
+        if (!Object.hasOwn(HaylenPageXr.kModes, mode)) {
+            return "WebXR on the page runs only immersive sessions, while the runtime \"inline\" of the engine runs the sessions inside the window.";
+        }
+
+        if (!window.isSecureContext) {
+            return "Browsers offer WebXR only to pages of a secure context, so serve the page over HTTPS or from localhost.";
+        }
+
+        if (!navigator.xr) {
+            return "This browser has no WebXR.";
+        }
+
+        if (document.featurePolicy && !document.featurePolicy.allowsFeature("xr-spatial-tracking")) {
+            return "The permissions policy of the page turns off \"xr-spatial-tracking\", which WebXR needs. Allow it on the frame that holds the page.";
+        }
+
+        if (!webGl) {
+            return "WebXR draws through WebGL2, and this app draws through WebGPU. Start the app with WebGL2 to show it in a headset.";
+        }
+
+        return null;
+    }
+
+    // A browser that runs the mode asks the person before the session starts, so the answer is a prompt.
+    support(question, mode, webGl) {
+        const refusal = this.refusal(mode, webGl);
+        if (refusal !== null) {
+            queueMicrotask(() => this.answer(question, "unsupported", refusal));
+            return;
+        }
+
+        const type = HaylenPageXr.kModes[mode];
+        navigator.xr.isSessionSupported(type).then(
+            (supported) => this.answer(question, supported ? "prompt" : "unsupported", supported ? "" : "This device runs no \"" + type + "\" sessions of WebXR."),
+            (error) => this.answer(question, error.name === "SecurityError" ? "denied" : "unsupported", "The browser did not tell whether it runs WebXR: " + error.message),
+        );
+    }
+
+    answer(question, state, reason) {
+        this.page.callEngine("haylen_web_xr_support", ["number", "string", "string"], [question, state, reason]);
+    }
+
+    // The space that the app asks for is a required feature, and every other space is optional, so the app locates each space that the browser grants.
+    open(id, mode, space, required, optional, context) {
+        const refusal = this.refusal(mode, context !== null);
+        if (refusal !== null) {
+            queueMicrotask(() => this.report(id, "unsupported", "ended", refusal));
+            return;
+        }
+
+        if (navigator.userActivation && !navigator.userActivation.isActive) {
+            queueMicrotask(() => this.report(id, "denied", "ended", "Browsers start a session of WebXR only right after a click, a tap or a key of the person. Ask for the session when the person presses a button."));
+            return;
+        }
+
+        const entry = { session: null, context, space, spaces: new Map(), frame: null, time: 0, held: false, closing: false, released: false, ended: false };
+        this.sessions.set(id, entry);
+        const type = HaylenPageXr.kSpaces[space];
+        const others = Object.values(HaylenPageXr.kSpaces).filter((other) => other !== type);
+        const options = { requiredFeatures: [type, ...HaylenPageXr.features(required)], optionalFeatures: [...others, ...HaylenPageXr.features(optional)] };
+        navigator.xr.requestSession(HaylenPageXr.kModes[mode], options).then(
+            (session) => this.start(id, entry, session),
+            (error) => this.refuse(id, error),
+        );
+    }
+
+    // The features of WebXR take the words of the names of the engine with dashes, such as "handTracking" for "hand-tracking".
+    static features(line) {
+        if (line === "") {
+            return [];
+        }
+
+        return line.split(",").map((name) => name.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase()));
+    }
+
+    async start(id, entry, session) {
+        entry.session = session;
+        session.addEventListener("end", () => this.ended(id, entry));
+        if (entry.released || entry.closing) {
+            this.end(id, entry);
+            return;
+        }
+
+        try {
+            await entry.context.makeXRCompatible();
+            session.updateRenderState({ baseLayer: new XRWebGLLayer(session, entry.context) });
+            for (const [name, type] of Object.entries(HaylenPageXr.kSpaces)) {
+                entry.spaces.set(name, await HaylenPageXr.referenceSpace(session, type));
+            }
+        } catch (error) {
+            this.refuse(id, error);
+            this.end(id, entry);
+            return;
+        }
+
+        session.addEventListener("visibilitychange", () => this.followVisibility(id, entry));
+        this.report(id, "stateChanged", "ready", "");
+        this.followVisibility(id, entry);
+        session.requestAnimationFrame((time, frame) => this.play(entry, time, frame));
+    }
+
+    // A space that the browser does not grant is absent, and the session locates it as such.
+    static async referenceSpace(session, type) {
+        try {
+            return await session.requestReferenceSpace(type);
+        } catch (error) {
+            if (error.name !== "NotSupportedError") {
+                throw error;
+            }
+
+            return null;
+        }
+    }
+
+    // A session that shows plays every frame of the engine from its animation frames, which the page of a headset may be the only source of, and a hidden one gives the frames back to the page.
+    followVisibility(id, entry) {
+        const visibility = entry.session.visibilityState;
+        this.report(id, "stateChanged", HaylenPageXr.kStates[visibility], "");
+        this.hold(entry, visibility !== "hidden");
+    }
+
+    hold(entry, held) {
+        if (entry.held === held) {
+            return;
+        }
+
+        entry.held = held;
+        this.page.callEngine("haylen_web_xr_hold_frames", ["number"], [held ? 1 : 0]);
+    }
+
+    play(entry, time, frame) {
+        if (entry.ended) {
+            return;
+        }
+
+        entry.session.requestAnimationFrame((next, nextFrame) => this.play(entry, next, nextFrame));
+        if (!entry.held) {
+            return;
+        }
+
+        entry.frame = frame;
+        entry.time = time;
+        this.page.callEngine("haylen_web_xr_play_frame", [], []);
+        entry.frame = null;
+    }
+
+    // Writes the views of the frame in the space of the session as the engine reads them, and answers -1 outside an animation frame of the session.
+    views(id, values) {
+        const entry = this.sessions.get(id);
+        if (entry === undefined || entry.frame === null) {
+            return -1;
+        }
+
+        const pose = entry.frame.getViewerPose(entry.spaces.get(entry.space));
+        if (!pose) {
+            return 0;
+        }
+
+        const layer = entry.session.renderState.baseLayer;
+        const count = Math.min(pose.views.length, values.length / HaylenPageXr.kViewFloats);
+        for (let index = 0; index < count; index++) {
+            const view = pose.views[index];
+            const offset = index * HaylenPageXr.kViewFloats;
+            HaylenPageXr.writePose(values, offset, view.transform);
+            HaylenPageXr.writeFieldOfView(values, offset + 7, view.projectionMatrix);
+            const viewport = layer.getViewport(view);
+            values[offset + 11] = viewport.width;
+            values[offset + 12] = viewport.height;
+            values[offset + 13] = view.recommendedViewportScale ?? 1;
+        }
+
+        return count;
+    }
+
+    static writePose(values, offset, transform) {
+        values.set([transform.position.x, transform.position.y, transform.position.z, transform.orientation.x, transform.orientation.y, transform.orientation.z, transform.orientation.w], offset);
+    }
+
+    // The angles of the four edges of the view, which the projection of the browser holds as the tangents over its near distance.
+    static writeFieldOfView(values, offset, projection) {
+        values[offset] = Math.atan((projection[8] - 1) / projection[0]);
+        values[offset + 1] = Math.atan((projection[8] + 1) / projection[0]);
+        values[offset + 2] = Math.atan((projection[9] + 1) / projection[5]);
+        values[offset + 3] = Math.atan((projection[9] - 1) / projection[5]);
+    }
+
+    time(id) {
+        const entry = this.sessions.get(id);
+        return entry === undefined ? 0 : entry.time;
+    }
+
+    // Answers 1 for a tracked pose, 0 for a pose that the browser emulates or lacks, -1 outside an animation frame and -2 for a space that the browser did not grant.
+    locate(id, target, base, values) {
+        const entry = this.sessions.get(id);
+        if (entry === undefined || entry.frame === null) {
+            return -1;
+        }
+
+        const targetSpace = entry.spaces.get(target);
+        const baseSpace = entry.spaces.get(base);
+        if (!targetSpace || !baseSpace) {
+            return -2;
+        }
+
+        const pose = entry.frame.getPose(targetSpace, baseSpace);
+        if (!pose) {
+            values.set([0, 0, 0, 0, 0, 0, 1]);
+            return 0;
+        }
+
+        HaylenPageXr.writePose(values, 0, pose.transform);
+        return pose.emulatedPosition ? 0 : 1;
+    }
+
+    frameRates(id, values) {
+        const entry = this.sessions.get(id);
+        const rates = entry?.session?.supportedFrameRates;
+        if (!rates) {
+            return 0;
+        }
+
+        const count = Math.min(rates.length, values.length);
+        values.set(rates.subarray(0, count));
+        return count;
+    }
+
+    frameRate(id) {
+        const entry = this.sessions.get(id);
+        return entry?.session?.frameRate ?? 0;
+    }
+
+    requestFrameRate(id, rate) {
+        const entry = this.sessions.get(id);
+        entry.session.updateTargetFrameRate(rate).catch((error) => console.warn("The device did not take the frame rate " + rate + " of the session of WebXR: " + error.message));
+    }
+
+    // The session reports that it stops after the call of the app, and that it ended once the browser ended it.
+    end(id, entry = this.sessions.get(id)) {
+        if (entry === undefined || entry.ended) {
+            return;
+        }
+
+        entry.closing = true;
+        if (entry.session === null) {
+            return;
+        }
+
+        queueMicrotask(() => this.report(id, "stateChanged", "stopping", ""));
+        entry.session.end().catch((error) => console.warn("The browser did not end the session of WebXR: " + error.message));
+    }
+
+    ended(id, entry) {
+        entry.ended = true;
+        this.hold(entry, false);
+        this.report(id, "stateChanged", "ended", "");
+    }
+
+    // The engine released the session, so the page ends it and forgets it, also while the browser still starts it.
+    release(id) {
+        const entry = this.sessions.get(id);
+        if (entry === undefined) {
+            return;
+        }
+
+        entry.released = true;
+        this.sessions.delete(id);
+        this.end(id, entry);
+    }
+
+    refuse(id, error) {
+        const kinds = { NotSupportedError: "unsupported", SecurityError: "denied", NotAllowedError: "denied" };
+        this.report(id, kinds[error.name] ?? "failed", "ended", "The browser did not start the session of WebXR: " + error.message);
+    }
+
+    report(id, kind, state, message) {
+        this.page.callEngine("haylen_web_xr_event", ["number", "string", "string", "string"], [id, kind, state, message]);
+    }
+}
+
 class HaylenWorkerBridge {
     // The kinds of input that the worker translates, in the order of `worker::Runtime::Change` and `Touches::Phase` of the engine.
     static kChanges = { focusGained: 0, focusLost: 1, mouseEnter: 2, mouseLeave: 3, resized: 4 };
@@ -5009,6 +5302,7 @@ class HaylenPage {
         this.screenOrientation = new HaylenOrientation(this);
         this.peerConnections = new HaylenPeerConnections(this);
         this.nativeViews = new HaylenNativeViews(this);
+        this.xr = new HaylenPageXr(this);
         // The engine side: the `HaylenRuntime` of `haylen-runtime.js` on the page, and the bridge to the worker in the Worker mode.
         this.worker = this.hostedInWorker ? new HaylenWorkerBridge(this) : null;
         this.engine = this.worker ?? runtime;

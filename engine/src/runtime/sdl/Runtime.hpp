@@ -185,6 +185,9 @@ class Runtime final {
     // Runs one frame from a timer of the platform while the frames of the window stop in the background, such as the display link of UIKit, for an app that plays audio there.
     void playBackgroundFrame();
 
+    // Plays one frame outside the main callbacks with the events that wait for it, for a platform that plays the frames itself for a while, such as a session of WebXR on a page, and returns whether the app goes on.
+    [[nodiscard]] bool playFrame();
+
   private:
     // The highest number of iterations per second while the window shows nothing, minimized or hidden, which the display no longer paces, so the app keeps running timers and network callbacks without spending a core.
     static constexpr int kHiddenRate = 60;

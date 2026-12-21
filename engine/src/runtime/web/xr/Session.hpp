@@ -1,0 +1,51 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/xr/SessionClient.hpp"
+#include "haylen/xr/SessionProvider.hpp"
+
+namespace haylen::platform::web::xr {
+
+class Runtime;
+
+// A session of WebXR, which the page keeps under the id of the session. Its views come from the animation frame of the session that plays the frame of the engine, in the space that the app asked for, with the field of view that the projection of each view gives and the size of its viewport in the WebGL layer of the session.
+class Session final : public haylen::xr::SessionProvider {
+  public:
+    // The floats of a view as the page writes them: the position, the orientation, the field of view as left, right, top and bottom angles, the width, the height and the scale of the viewport.
+    static constexpr std::size_t kViewFloats = 14;
+    static constexpr std::size_t kMaxViews = 4;
+    static constexpr std::size_t kMaxFrameRates = 16;
+
+    Session(Runtime& owner, std::uint64_t value, core::ContractCallback callback);
+
+    [[nodiscard]] haylen::xr::SessionClient::State getState() noexcept override {
+        return state;
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient::Frame beginFrame() override;
+    [[nodiscard]] haylen::xr::SessionClient::View getView(std::uint32_t index) override;
+    [[nodiscard]] haylen::xr::SessionClient::Location locate(haylen::xr::SessionClient::Space target, haylen::xr::SessionClient::Space base) override;
+    void endFrame() override {}
+    [[nodiscard]] std::uint32_t getFrameRateCount() noexcept override;
+    [[nodiscard]] float getOfferedFrameRate(std::uint32_t index) override;
+    [[nodiscard]] float getFrameRate() noexcept override;
+    void requestFrameRate(float rate) override;
+    void close() noexcept override;
+    void release() noexcept override;
+
+    void report(const haylen::xr::SessionClient::Event& event);
+
+  private:
+    Runtime& runtime;
+    std::uint64_t id;
+    core::ContractCallback events;
+    haylen::xr::SessionClient::State state = haylen::xr::SessionClient::State::Idle;
+    std::array<float, kViewFloats * kMaxViews> values{};
+    std::uint32_t viewCount = 0;
+};
+
+} // namespace haylen::platform::web::xr

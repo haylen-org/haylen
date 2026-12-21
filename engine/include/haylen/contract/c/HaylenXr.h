@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `9dbc85e9ca2a88efc1b8e04dfee5ae72d3bb9f930d6e42ddac035e49a638ac4b`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `9b91b74ca23ab26f7f28dcebbe1cc05ca8252b4f0dccd309cd680821c869058a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -150,6 +150,15 @@ typedef struct HaylenXrRuntimesTable {
     // Removes a runtime, so the engine no longer asks it, while a session that it opened ends.
     HaylenResult (*remove)(void* self, HaylenHandle runtime, HaylenError* error);
 } HaylenXrRuntimesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenXrSystemRuntimeTable`.
+static const char HAYLEN_XR_SYSTEM_RUNTIME_SERVICE[] = "haylen.xr.SystemRuntime";
+
+// The runtime of XR of the platform, such as WebXR of a browser, which the runtime of the platform provides and the XR plugin adds to `Runtimes` after the runtime `inline` of every engine.
+typedef struct HaylenXrSystemRuntimeTable {
+    // Returns the runtime, which stays valid while the process runs.
+    HaylenObject (*getRuntime)(void* self);
+} HaylenXrSystemRuntimeTable;
 
 #ifdef __cplusplus
 }

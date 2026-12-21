@@ -7,6 +7,7 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
+#include "haylen/xr/SystemRuntimeClient.hpp"
 
 namespace haylen::xr {
 
@@ -16,6 +17,7 @@ void XrPlugin::define(core::PluginDefinition& definition) {
     definition.provide(xr);
     definition.provide(RuntimesClient::kName, xr.getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
+    definition.require(SystemRuntimeClient::kName, systemObject, core::PluginDefinition::Need::Optional);
     definition.hook<&XrPlugin::followRuntimes>(core::Stages::kPlatform);
     definition.hook<&XrPlugin::beginFrames>(core::Stages::kPreUpdate);
     definition.hook<&XrPlugin::endFrames>(core::Stages::kEndFrame);
@@ -25,9 +27,17 @@ void XrPlugin::start(core::Engine& engine) {
     xr.start(engine, core::LifetimesClient(lifetimesObject));
     inlineRuntime = std::make_unique<InlineRuntime>(engine);
     inlineHandle = xr.add(inlineRuntime->getClient(), 0);
+    const SystemRuntimeClient system(systemObject);
+    if (system.isPresent()) {
+        systemHandle = xr.add(system.getRuntime(), 0);
+    }
 }
 
 void XrPlugin::stop(core::Engine&) {
+    if (systemHandle != 0) {
+        xr.remove(std::exchange(systemHandle, 0));
+    }
+
     xr.remove(std::exchange(inlineHandle, 0));
     xr.stop();
     inlineRuntime.reset();

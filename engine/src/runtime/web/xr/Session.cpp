@@ -1,0 +1,146 @@
+#include "runtime/web/xr/Session.hpp"
+
+#include <emscripten/emscripten.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <string>
+#include <utility>
+
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/EnumNames.hpp"
+#include "runtime/web/xr/Runtime.hpp"
+
+// clang-format off
+// The views exist only inside the animation frame of the session that plays the frame of the engine, so the page answers -1 outside one.
+EM_JS(int, haylen_js_xr_views, (double id, float* values, int capacity), {
+    return Module.haylenRuntime.page.xr.views(id, HEAPF32.subarray(values >> 2, (values >> 2) + capacity * 14));
+});
+
+EM_JS(double, haylen_js_xr_time, (double id), {
+    return Module.haylenRuntime.page.xr.time(id);
+});
+
+// The page answers 1 for a tracked pose, 0 for a pose that the browser emulates or lacks, -1 outside a frame and -2 for a space that the session did not grant.
+EM_JS(int, haylen_js_xr_locate, (double id, const char* target, const char* base, float* values), {
+    return Module.haylenRuntime.page.xr.locate(id, UTF8ToString(target), UTF8ToString(base), HEAPF32.subarray(values >> 2, (values >> 2) + 7));
+});
+
+EM_JS(int, haylen_js_xr_frame_rates, (double id, float* values, int capacity), {
+    return Module.haylenRuntime.page.xr.frameRates(id, HEAPF32.subarray(values >> 2, (values >> 2) + capacity));
+});
+
+EM_JS(double, haylen_js_xr_frame_rate, (double id), {
+    return Module.haylenRuntime.page.xr.frameRate(id);
+});
+
+EM_JS(void, haylen_js_xr_request_frame_rate, (double id, double rate), {
+    Module.haylenRuntime.page.xr.requestFrameRate(id, rate);
+});
+
+EM_JS(void, haylen_js_xr_end, (double id), {
+    Module.haylenRuntime.page.xr.end(id);
+});
+
+EM_JS(void, haylen_js_xr_release, (double id), {
+    Module.haylenRuntime.page.xr.release(id);
+});
+// clang-format on
+
+namespace haylen::platform::web::xr {
+
+Session::Session(Runtime& owner, std::uint64_t value, core::ContractCallback callback) : runtime(owner), id(value), events(std::move(callback)) {}
+
+// A session that shows nothing, hidden or before its first animation frame, plays the frame of the engine without views.
+haylen::xr::SessionClient::Frame Session::beginFrame() {
+    const int count = haylen_js_xr_views(static_cast<double>(id), values.data(), static_cast<int>(kMaxViews));
+    viewCount = count > 0 ? static_cast<std::uint32_t>(count) : 0;
+    const double time = haylen_js_xr_time(static_cast<double>(id)) / 1000.0;
+    return {.displayTime = time, .shouldRender = viewCount > 0, .viewCount = viewCount};
+}
+
+haylen::xr::SessionClient::View Session::getView(std::uint32_t index) {
+    if (index >= viewCount) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The frame of the session of WebXR has no view " + std::to_string(index) + ".");
+    }
+
+    const float* view = values.data() + static_cast<std::size_t>(index) * kViewFloats;
+    const haylen::xr::SessionClient::Pose pose{.position = {view[0], view[1], view[2]}, .orientation = {view[3], view[4], view[5], view[6]}};
+    const auto width = static_cast<std::uint32_t>(std::max(view[11], 0.0F));
+    const auto height = static_cast<std::uint32_t>(std::max(view[12], 0.0F));
+    return {.pose = pose, .fov = math::Vec4{view[7], view[8], view[9], view[10]}, .width = width, .height = height, .scale = view[13]};
+}
+
+haylen::xr::SessionClient::Location Session::locate(haylen::xr::SessionClient::Space target, haylen::xr::SessionClient::Space base) {
+    const std::string targetName(core::EnumNames<haylen::xr::SessionClient::Space>::name(target));
+    const std::string baseName(core::EnumNames<haylen::xr::SessionClient::Space>::name(base));
+    std::array<float, 7> pose{};
+    const int found = haylen_js_xr_locate(static_cast<double>(id), targetName.c_str(), baseName.c_str(), pose.data());
+    if (found == -2) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The browser did not grant the session the spaces \"" + targetName + "\" and \"" + baseName + "\". Ask for the space when the session opens, or name it among the optional features.");
+    }
+
+    if (found == -1) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, "The session of WebXR locates spaces only inside its frames, while the app updates.");
+    }
+
+    const haylen::xr::SessionClient::Pose located{.position = {pose[0], pose[1], pose[2]}, .orientation = {pose[3], pose[4], pose[5], pose[6]}};
+    return {.tracked = found == 1, .pose = located};
+}
+
+std::uint32_t Session::getFrameRateCount() noexcept {
+    std::array<float, kMaxFrameRates> rates{};
+    return static_cast<std::uint32_t>(haylen_js_xr_frame_rates(static_cast<double>(id), rates.data(), static_cast<int>(kMaxFrameRates)));
+}
+
+float Session::getOfferedFrameRate(std::uint32_t index) {
+    std::array<float, kMaxFrameRates> rates{};
+    const int count = haylen_js_xr_frame_rates(static_cast<double>(id), rates.data(), static_cast<int>(kMaxFrameRates));
+    if (index >= static_cast<std::uint32_t>(count)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of WebXR offers " + std::to_string(count) + " frame rates, so it has no frame rate " + std::to_string(index) + ".");
+    }
+
+    return rates[index];
+}
+
+float Session::getFrameRate() noexcept {
+    return static_cast<float>(haylen_js_xr_frame_rate(static_cast<double>(id)));
+}
+
+// The browser takes only a rate that it offers, and the page reports a rate that the device refuses later as an error of the app.
+void Session::requestFrameRate(float rate) {
+    std::array<float, kMaxFrameRates> rates{};
+    const int count = haylen_js_xr_frame_rates(static_cast<double>(id), rates.data(), static_cast<int>(kMaxFrameRates));
+    if (count == 0) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The browser offers no frame rates for the session, so the device keeps its own.");
+    }
+
+    const auto offered = rates.begin() + count;
+    if (std::find(rates.begin(), offered, rate) == offered) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of WebXR does not offer the frame rate " + std::to_string(rate) + ". Pick one of the frame rates that the session offers.");
+    }
+
+    haylen_js_xr_request_frame_rate(static_cast<double>(id), rate);
+}
+
+// The page reports the states of the end after the call, as the browser ends the session.
+void Session::close() noexcept {
+    haylen_js_xr_end(static_cast<double>(id));
+}
+
+void Session::release() noexcept {
+    haylen_js_xr_release(static_cast<double>(id));
+    runtime.forget(id);
+}
+
+void Session::report(const haylen::xr::SessionClient::Event& event) {
+    if (state == haylen::xr::SessionClient::State::Ended) {
+        return;
+    }
+
+    state = event.kind == haylen::xr::SessionClient::EventKind::StateChanged ? event.state : haylen::xr::SessionClient::State::Ended;
+    events.invoke(haylen::xr::SessionClient::Event::toC(event).header);
+}
+
+} // namespace haylen::platform::web::xr

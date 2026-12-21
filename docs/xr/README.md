@@ -6,7 +6,7 @@ XR shows an app in a headset, over the world through the camera of a phone or in
 
 | Name | Description | Link |
 | --- | --- | --- |
-| XR | How XR works: the runtimes and the order the engine asks them in, the modes and spaces of a session, its states, the frame that a runtime predicts, the runtime `inline` of every window and how a plugin adds a runtime. | [`xr.md`](xr.md) |
+| XR | How XR works: the runtimes and the order the engine asks them in, the modes and spaces of a session, its states, the frame that a runtime predicts, the runtime `inline` of every window, the runtime `webXr` of the web and how a plugin adds a runtime. | [`xr.md`](xr.md) |
 
 ## Lua API
 
