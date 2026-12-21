@@ -25,7 +25,7 @@
 #include "haylen/plugins/VideoPlugin.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "platform/Host.hpp"
-#include "plugins/AudioPlugin.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "plugins/ContentPlugin.hpp"
 #include "plugins/GraphicsPlugin.hpp"
 #include "plugins/HttpTransportPlugin.hpp"

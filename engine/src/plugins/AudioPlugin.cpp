@@ -1,4 +1,4 @@
-#include "plugins/AudioPlugin.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 
 #include <cstdint>
 #include <memory>
