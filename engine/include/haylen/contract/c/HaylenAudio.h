@@ -1,0 +1,440 @@
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1deef97da2ddc68593c5a756d4049de8b24a3ef28488b74a3ba9d6a493a35ec0`.
+#pragma once
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenCore.h"
+#include "haylen/contract/c/HaylenIo.h"
+#include "haylen/contract/c/HaylenPlatform.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// The audio of the engine, which the built-in plugin `haylen.audio` provides: the mixer that every sound, video and theme of an app plays through, its voices, buses, effects, listener and spatializer, the sounds and the streams that it reads, and the decoders of sound files.
+
+// What a sound holds.
+typedef struct HaylenAudioSoundInfo {
+    HaylenStruct header;
+    uint32_t sampleRate;
+    uint32_t channels;
+    uint64_t frames;
+    bool streamed;
+} HaylenAudioSoundInfo;
+
+// The id of the type of `HaylenAudioSoundInfo`, the hash of `haylen.audio.Sound.Info`.
+static const uint64_t HAYLEN_AUDIO_SOUND_INFO_TYPE = 0xE72142C482C475C9ULL;
+
+// What a stream decodes.
+typedef struct HaylenAudioSoundStreamFormat {
+    HaylenStruct header;
+    uint32_t sampleRate;
+    uint32_t channels;
+    uint64_t frames;
+} HaylenAudioSoundStreamFormat;
+
+// The id of the type of `HaylenAudioSoundStreamFormat`, the hash of `haylen.audio.SoundStream.Format`.
+static const uint64_t HAYLEN_AUDIO_SOUND_STREAM_FORMAT_TYPE = 0x832C7C382ED2098EULL;
+
+// One extension of the files of the format.
+typedef struct HaylenAudioDecoderExtension {
+    HaylenStruct header;
+    HaylenString text;
+} HaylenAudioDecoderExtension;
+
+// The id of the type of `HaylenAudioDecoderExtension`, the hash of `haylen.audio.Decoder.Extension`.
+static const uint64_t HAYLEN_AUDIO_DECODER_EXTENSION_TYPE = 0xD010BBBA4FC008D5ULL;
+
+// The format of the frames that an effect processes.
+typedef struct HaylenAudioEffectFormat {
+    HaylenStruct header;
+    uint32_t sampleRate;
+    uint32_t channels;
+    uint32_t maxFrames;
+} HaylenAudioEffectFormat;
+
+// The id of the type of `HaylenAudioEffectFormat`, the hash of `haylen.audio.Effect.Format`.
+static const uint64_t HAYLEN_AUDIO_EFFECT_FORMAT_TYPE = 0x5E44E860DBD3BDC8ULL;
+
+// The space that a positional voice lives in, which picks its settings in the mixer and how it pans.
+enum HaylenAudioSpatializerSpace { HAYLEN_AUDIO_SPATIALIZER_SPACE_PLANE = 0, HAYLEN_AUDIO_SPATIALIZER_SPACE_WORLD = 1 };
+
+// How a positional voice fades between the minimum and the maximum distance of its space.
+enum HaylenAudioSpatializerDistanceModel { HAYLEN_AUDIO_SPATIALIZER_DISTANCE_MODEL_LINEAR = 0, HAYLEN_AUDIO_SPATIALIZER_DISTANCE_MODEL_INVERSE = 1, HAYLEN_AUDIO_SPATIALIZER_DISTANCE_MODEL_EXPONENTIAL = 2 };
+
+// The cone of a source that sounds louder in front of it, with its angles in radians from one side of the cone to the other.
+typedef struct HaylenAudioSpatializerCone {
+    HaylenStruct header;
+    float innerAngle;
+    float outerAngle;
+    float outerGain;
+    float outerHighGain;
+} HaylenAudioSpatializerCone;
+
+// The id of the type of `HaylenAudioSpatializerCone`, the hash of `haylen.audio.Spatializer.Cone`.
+static const uint64_t HAYLEN_AUDIO_SPATIALIZER_CONE_TYPE = 0x0BD70AFD1406CFEBULL;
+
+// The place that a positional voice sounds from.
+typedef struct HaylenAudioSpatializerEmitter {
+    HaylenStruct header;
+    uint32_t space;
+    HaylenVec3 position;
+    bool measuresVelocity;
+    HaylenVec3 velocity;
+    HaylenVec3 direction;
+    HaylenAudioSpatializerCone cone;
+} HaylenAudioSpatializerEmitter;
+
+// The id of the type of `HaylenAudioSpatializerEmitter`, the hash of `haylen.audio.Spatializer.Emitter`.
+static const uint64_t HAYLEN_AUDIO_SPATIALIZER_EMITTER_TYPE = 0x45C71D418BF3EDD6ULL;
+
+// The point of the world that hears positional voices, in the units of the world.
+typedef struct HaylenAudioSpatializerListener {
+    HaylenStruct header;
+    HaylenVec3 position;
+    HaylenVec3 forward;
+    HaylenVec3 up;
+    HaylenVec3 velocity;
+} HaylenAudioSpatializerListener;
+
+// The id of the type of `HaylenAudioSpatializerListener`, the hash of `haylen.audio.Spatializer.Listener`.
+static const uint64_t HAYLEN_AUDIO_SPATIALIZER_LISTENER_TYPE = 0xF03DEBC92AB09620ULL;
+
+// How the positional voices of one space fade, pan and shift in pitch with their place relative to the listener, in the units of that space.
+typedef struct HaylenAudioSpatializerSpatialization {
+    HaylenStruct header;
+    uint32_t model;
+    float minDistance;
+    float maxDistance;
+    float rolloff;
+    float panDistance;
+    float doppler;
+    float speedOfSound;
+    float airAbsorption;
+} HaylenAudioSpatializerSpatialization;
+
+// The id of the type of `HaylenAudioSpatializerSpatialization`, the hash of `haylen.audio.Spatializer.Spatialization`.
+static const uint64_t HAYLEN_AUDIO_SPATIALIZER_SPATIALIZATION_TYPE = 0xF2D05FBB83C73300ULL;
+
+// What the mix applies to a positional voice on top of its own volume, pan and pitch.
+typedef struct HaylenAudioSpatializerSpatialMix {
+    HaylenStruct header;
+    float gain;
+    float pan;
+    float pitch;
+    float highGain;
+    float azimuth;
+    float spread;
+    float elevation;
+    float distance;
+} HaylenAudioSpatializerSpatialMix;
+
+// The id of the type of `HaylenAudioSpatializerSpatialMix`, the hash of `haylen.audio.Spatializer.SpatialMix`.
+static const uint64_t HAYLEN_AUDIO_SPATIALIZER_SPATIAL_MIX_TYPE = 0xA2B87C7100F2BD8EULL;
+
+// How a positional voice sounds from its place.
+enum HaylenAudioMixerPanningModel { HAYLEN_AUDIO_MIXER_PANNING_MODEL_INHERIT = 0, HAYLEN_AUDIO_MIXER_PANNING_MODEL_AUTO = 1, HAYLEN_AUDIO_MIXER_PANNING_MODEL_SPEAKERS = 2, HAYLEN_AUDIO_MIXER_PANNING_MODEL_HRTF = 3 };
+
+// What the output of the mixer does.
+enum HaylenAudioMixerOutputState { HAYLEN_AUDIO_MIXER_OUTPUT_STATE_RUNNING = 0, HAYLEN_AUDIO_MIXER_OUTPUT_STATE_LOCKED = 1, HAYLEN_AUDIO_MIXER_OUTPUT_STATE_SUSPENDED = 2, HAYLEN_AUDIO_MIXER_OUTPUT_STATE_UNAVAILABLE = 3 };
+
+// Which voice of a sound a play beyond its limit of voices stops.
+enum HaylenAudioMixerSteal { HAYLEN_AUDIO_MIXER_STEAL_OLDEST = 0, HAYLEN_AUDIO_MIXER_STEAL_QUIETEST = 1, HAYLEN_AUDIO_MIXER_STEAL_NONE = 2 };
+
+// How a voice plays.
+typedef struct HaylenAudioMixerPlayOptions {
+    HaylenStruct header;
+    HaylenHandle bus;
+    float volume;
+    float pitch;
+    float pitchVariation;
+    float pan;
+    float lowFrequencySend;
+    bool loop;
+    float fadeIn;
+    float startAt;
+    bool positional;
+    HaylenAudioSpatializerEmitter emitter;
+    uint32_t processMode;
+    const HaylenObject* effects;
+    size_t effectsCount;
+    uint32_t priority;
+    float loopStart;
+    float loopEnd;
+    uint32_t panningModel;
+} HaylenAudioMixerPlayOptions;
+
+// The id of the type of `HaylenAudioMixerPlayOptions`, the hash of `haylen.audio.Mixer.PlayOptions`.
+static const uint64_t HAYLEN_AUDIO_MIXER_PLAY_OPTIONS_TYPE = 0x47965FE0FF25E209ULL;
+
+// How a music track plays.
+typedef struct HaylenAudioMixerMusicOptions {
+    HaylenStruct header;
+    HaylenHandle bus;
+    float volume;
+    float fade;
+    bool loop;
+    float startAt;
+    float loopStart;
+    float loopEnd;
+} HaylenAudioMixerMusicOptions;
+
+// The id of the type of `HaylenAudioMixerMusicOptions`, the hash of `haylen.audio.Mixer.MusicOptions`.
+static const uint64_t HAYLEN_AUDIO_MIXER_MUSIC_OPTIONS_TYPE = 0xEBA0741932B4B7E8ULL;
+
+// The voices that one sound plays at once and the seconds of app time between two of its plays, which a limit of no voices and no cooldown removes.
+typedef struct HaylenAudioMixerLimit {
+    HaylenStruct header;
+    uint32_t voices;
+    float cooldown;
+    uint32_t steal;
+} HaylenAudioMixerLimit;
+
+// The id of the type of `HaylenAudioMixerLimit`, the hash of `haylen.audio.Mixer.Limit`.
+static const uint64_t HAYLEN_AUDIO_MIXER_LIMIT_TYPE = 0xBC722C7734826146ULL;
+
+// How a bus is made.
+typedef struct HaylenAudioMixerBusOptions {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenHandle parent;
+} HaylenAudioMixerBusOptions;
+
+// The id of the type of `HaylenAudioMixerBusOptions`, the hash of `haylen.audio.Mixer.BusOptions`.
+static const uint64_t HAYLEN_AUDIO_MIXER_BUS_OPTIONS_TYPE = 0x6E9DC8598020EDDFULL;
+
+// What a bus plays now.
+typedef struct HaylenAudioMixerBusStats {
+    HaylenStruct header;
+    HaylenHandle bus;
+    HaylenString name;
+    uint32_t voices;
+    uint32_t playing;
+    uint32_t paused;
+    bool processing;
+} HaylenAudioMixerBusStats;
+
+// The id of the type of `HaylenAudioMixerBusStats`, the hash of `haylen.audio.Mixer.BusStats`.
+static const uint64_t HAYLEN_AUDIO_MIXER_BUS_STATS_TYPE = 0x84A02C8435A553C6ULL;
+
+// The format of the mix.
+typedef struct HaylenAudioMixerFormat {
+    HaylenStruct header;
+    uint32_t sampleRate;
+    uint32_t channels;
+} HaylenAudioMixerFormat;
+
+// The id of the type of `HaylenAudioMixerFormat`, the hash of `haylen.audio.Mixer.Format`.
+static const uint64_t HAYLEN_AUDIO_MIXER_FORMAT_TYPE = 0xFD9D2CB6372FC9E4ULL;
+
+// Audio that the mixer plays, such as a sound that the engine decoded or streams from a file, or the audio of a plugin, which a mixer of a plugin reads through `open` and the built-in mixer plays as it plays a streamed sound.
+typedef struct HaylenAudioSoundTable {
+    // Returns what the sound holds.
+    void (*getInfo)(void* self, HaylenAudioSoundInfo* result);
+    // Opens a stream that reads the frames of the sound from its start, which one thread at a time reads.
+    HaylenResult (*open)(void* self, HaylenObject* result, HaylenError* error);
+    // Returns another reference to the sound, such as the one that the mixer keeps while a voice plays it.
+    HaylenObject (*share)(void* self);
+    // Lets go of one reference to the sound.
+    void (*release)(void* self);
+} HaylenAudioSoundTable;
+
+// Frames of a sound or a file that decode one block after another into 32-bit floats interleaved by channel, in the channels and the sample rate of the sound, which one thread at a time reads.
+typedef struct HaylenAudioSoundStreamTable {
+    // Returns what the stream decodes.
+    void (*getFormat)(void* self, HaylenAudioSoundStreamFormat* result);
+    // Decodes the next frames into the view, which holds whole frames of 32-bit floats, and returns how many frames it decoded, fewer than the view holds only where the stream ends or its data stops decoding.
+    HaylenResult (*read)(void* self, varn_dataview* target, uint64_t* result, HaylenError* error);
+    // Moves the stream to a frame.
+    HaylenResult (*seek)(void* self, uint64_t frame, HaylenError* error);
+    // Closes the stream.
+    void (*release)(void* self);
+} HaylenAudioSoundStreamTable;
+
+// Decodes the files of one sound format, such as a format that a plugin adds or reads in its own way, which `Decoders` holds. Any thread calls a decoder, so it keeps no state of a file, and each file that it opens gets a stream of its own.
+typedef struct HaylenAudioDecoderTable {
+    // Writes the extensions of the files of the format into the sink.
+    void (*listExtensions)(void* self, HaylenSink extensions);
+    // Tells from the first bytes of a file whether it belongs to the format, reading only what that needs.
+    HaylenResult (*recognizes)(void* self, HaylenObject file, bool* result, HaylenError* error);
+    // Opens a file that the decoder recognized and reads its header, failing with `failed` when its data does not decode.
+    HaylenResult (*open)(void* self, HaylenObject file, HaylenObject* result, HaylenError* error);
+} HaylenAudioDecoderTable;
+
+// Processes the sound of one voice or one bus inside the mixer, such as an effect that a plugin writes. The mixer prepares it on the frame thread each time it joins a voice or a bus, and processes it on the thread that mixes, where it neither allocates nor locks.
+typedef struct HaylenAudioEffectTable {
+    // Prepares the effect for the format of the mixer and clears what it holds from earlier input.
+    HaylenResult (*prepare)(void* self, const HaylenAudioEffectFormat* format, HaylenError* error);
+    // Processes interleaved frames of 32-bit floats, at most the `maxFrames` of the format that prepared the effect, and returns the processed frames, as many as the input holds, which stay valid until the next call.
+    HaylenBytes (*process)(void* self, HaylenBytes input, uint32_t frames);
+    // Returns how many seconds the effect keeps sounding after its input falls silent, which is how long a finished voice lets its effects ring out.
+    float (*getTail)(void* self);
+    // Lets go of the effect, which the mixer calls once no voice or bus processes it.
+    void (*release)(void* self);
+} HaylenAudioEffectTable;
+
+// Turns the place of a positional voice relative to the listener into what the mix applies to it, such as the spatializer of a plugin that models a room, which the mixer asks on the frame thread whenever a voice moves or a setting changes and once in every update.
+typedef struct HaylenAudioSpatializerTable {
+    // Returns how the listener hears the emitter with the settings of its space, where the velocity is the one that the emitter gives or the one that the mixer measured.
+    HaylenResult (*spatialize)(void* self, const HaylenAudioSpatializerListener* listener, const HaylenAudioSpatializerEmitter* emitter, HaylenVec3 velocity, const HaylenAudioSpatializerSpatialization* settings, HaylenAudioSpatializerSpatialMix* result, HaylenError* error);
+} HaylenAudioSpatializerTable;
+
+// A tap on the master bus of the mixer, which hears each block of the mix as it leaves for the output, at the sample rate and in the channels of the mixer, such as to record the sound of the app or to send it to a plugin. The mix never waits for a tap and drops what does not fit.
+typedef struct HaylenAudioTapTable {
+    // Moves the oldest frames that wait into the view, interleaved 32-bit floats in whole frames, and returns how many frames it moved.
+    uint64_t (*read)(void* self, varn_dataview* target);
+    // Returns the frames that the mix dropped because the tap was full.
+    uint64_t (*getDroppedFrames)(void* self);
+    // Closes the tap, which the mixer feeds no more.
+    void (*release)(void* self);
+} HaylenAudioTapTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAudioMixerTable`.
+static const char HAYLEN_AUDIO_MIXER_SERVICE[] = "haylen.audio.Mixer";
+
+// The mixer of an app, which every sound, video and theme plays through, so a plugin that provides it with a mixer of its own, such as one that mixes through another audio library, keeps every part of the engine and `haylen.audio` playing. The buses `master`, `music`, `sfx`, `ui` and `ambience` exist from the start, and a call with a voice that already ended changes nothing and answers what an ended voice has.
+typedef struct HaylenAudioMixerTable {
+    // Starts a voice of a sound. When every voice is busy, the voice that is not music with the lowest priority stops to make room, and the limit of the sound may stop one of its own voices or start nothing, which answers a voice that already ended.
+    HaylenResult (*play)(void* self, HaylenObject sound, const HaylenAudioMixerPlayOptions* options, HaylenHandle* result, HaylenError* error);
+    // Plays one music track at a time, crossfading from the track before, and returns its voice. Asking for the track that plays keeps its voice and only changes its volume.
+    HaylenResult (*playMusic)(void* self, HaylenObject sound, const HaylenAudioMixerMusicOptions* options, HaylenHandle* result, HaylenError* error);
+    // Fades the music track out and stops it.
+    HaylenResult (*stopMusic)(void* self, float fadeOut, HaylenError* error);
+    // Fades a voice out and stops it, which ends it at once.
+    HaylenResult (*stop)(void* self, HaylenHandle voice, float fadeOut, HaylenError* error);
+    // Fades every voice out and stops it.
+    HaylenResult (*stopAll)(void* self, float fadeOut, HaylenError* error);
+    // Pauses a voice for the app, which stays paused when a pause of the engine or of every voice ends.
+    void (*pause)(void* self, HaylenHandle voice);
+    // Resumes a voice that the app paused.
+    void (*resume)(void* self, HaylenHandle voice);
+    // Returns whether the app paused a voice.
+    bool (*isPaused)(void* self, HaylenHandle voice);
+    // Returns whether a voice plays or is paused, which a stopped voice is not, even while it fades out.
+    bool (*isActive)(void* self, HaylenHandle voice);
+    // Sets the volume of a voice.
+    HaylenResult (*setVolume)(void* self, HaylenHandle voice, float volume, HaylenError* error);
+    // Returns the volume of a voice.
+    float (*getVolume)(void* self, HaylenHandle voice);
+    // Sets the pitch of a voice.
+    HaylenResult (*setPitch)(void* self, HaylenHandle voice, float pitch, HaylenError* error);
+    // Returns the pitch of a voice.
+    float (*getPitch)(void* self, HaylenHandle voice);
+    // Sets the pan of a voice.
+    HaylenResult (*setPan)(void* self, HaylenHandle voice, float pan, HaylenError* error);
+    // Returns the pan of a voice.
+    float (*getPan)(void* self, HaylenHandle voice);
+    // Sets the share of a voice that the low-frequency channel plays.
+    HaylenResult (*setLowFrequencySend)(void* self, HaylenHandle voice, float send, HaylenError* error);
+    // Returns the share of a voice that the low-frequency channel plays.
+    float (*getLowFrequencySend)(void* self, HaylenHandle voice);
+    // Gives a voice its emitter, which makes it positional.
+    HaylenResult (*setEmitter)(void* self, HaylenHandle voice, const HaylenAudioSpatializerEmitter* emitter, HaylenError* error);
+    // Returns the emitter of a positional voice, failing with `notFound` for a voice that is not positional.
+    HaylenResult (*getEmitter)(void* self, HaylenHandle voice, HaylenAudioSpatializerEmitter* result, HaylenError* error);
+    // Sets how a positional voice sounds from its place.
+    void (*setPanningModel)(void* self, HaylenHandle voice, uint32_t model);
+    // Returns how a positional voice sounds from its place.
+    uint32_t (*getPanningModel)(void* self, HaylenHandle voice);
+    // Returns what the spatializer gave a positional voice when it last placed it, failing with `notFound` for a voice that is not positional.
+    HaylenResult (*getSpatialMix)(void* self, HaylenHandle voice, HaylenAudioSpatializerSpatialMix* result, HaylenError* error);
+    // Moves the playback of a voice to a time, kept between 0 and the length of its sound, failing with `invalid` for a voice of a live stream.
+    HaylenResult (*setCursor)(void* self, HaylenHandle voice, float seconds, HaylenError* error);
+    // Returns the time in seconds that a voice plays.
+    float (*getCursor)(void* self, HaylenHandle voice);
+    // Adds an effect at the end of the chain of a voice.
+    HaylenResult (*addEffect)(void* self, HaylenHandle voice, HaylenObject effect, HaylenError* error);
+    // Takes an effect out of the chain of a voice.
+    HaylenResult (*removeEffect)(void* self, HaylenHandle voice, HaylenObject effect, HaylenError* error);
+    // Limits the voices and the plays of a sound.
+    HaylenResult (*setLimit)(void* self, HaylenObject sound, const HaylenAudioMixerLimit* limit, HaylenError* error);
+    // Returns the limit of a sound, failing with `notFound` for a sound without one.
+    HaylenResult (*getLimit)(void* self, HaylenObject sound, HaylenAudioMixerLimit* result, HaylenError* error);
+    // Seeds the generator behind the variation of pitch, which makes it repeatable.
+    void (*seedVariation)(void* self, uint64_t seed);
+    // Counts the voices that play or are paused.
+    uint32_t (*getVoiceCount)(void* self);
+    // Returns whether any voice plays now, which a paused, stopped or finished voice does not.
+    bool (*isPlaying)(void* self);
+    // Pauses every voice that exists now for the app, while voices that start later play.
+    void (*pauseAll)(void* self);
+    // Resumes the voices that `pauseAll` paused.
+    void (*resumeAll)(void* self);
+    // Holds the plays of sounds, so a play starts nothing and answers a voice that already ended, while the voices that play go on, such as while the snapshots play steps again.
+    void (*setHoldingPlays)(void* self, bool holding);
+    // Returns whether the plays of sounds are held.
+    bool (*isHoldingPlays)(void* self);
+    // Creates a bus under its parent and returns it, failing with `invalid` for an empty name or a name that another bus has.
+    HaylenResult (*createBus)(void* self, const HaylenAudioMixerBusOptions* options, HaylenHandle* result, HaylenError* error);
+    // Returns the bus of a name.
+    HaylenResult (*findBus)(void* self, HaylenString name, HaylenHandle* result, HaylenError* error);
+    // Writes what every bus plays now into the sink, in the order the mixer made them, the buses it starts with first.
+    HaylenResult (*readBuses)(void* self, HaylenSink buses, HaylenError* error);
+    // Fades the volume of a bus.
+    HaylenResult (*setBusVolume)(void* self, HaylenHandle bus, float volume, float fadeSeconds, HaylenError* error);
+    // Returns the volume of a bus.
+    HaylenResult (*getBusVolume)(void* self, HaylenHandle bus, float* result, HaylenError* error);
+    // Mutes a bus.
+    HaylenResult (*muteBus)(void* self, HaylenHandle bus, HaylenError* error);
+    // Lets a muted bus sound again.
+    HaylenResult (*unmuteBus)(void* self, HaylenHandle bus, HaylenError* error);
+    // Returns whether a bus is muted.
+    HaylenResult (*isBusMuted)(void* self, HaylenHandle bus, bool* result, HaylenError* error);
+    // Sets the process mode that the voices of a bus inherit, where `inherit` takes the mode of the parent bus.
+    HaylenResult (*setBusProcessMode)(void* self, HaylenHandle bus, uint32_t mode, HaylenError* error);
+    // Returns the process mode of a bus.
+    HaylenResult (*getBusProcessMode)(void* self, HaylenHandle bus, uint32_t* result, HaylenError* error);
+    // Sets the panning model that the voices of a bus inherit.
+    HaylenResult (*setBusPanningModel)(void* self, HaylenHandle bus, uint32_t model, HaylenError* error);
+    // Returns the panning model of a bus.
+    HaylenResult (*getBusPanningModel)(void* self, HaylenHandle bus, uint32_t* result, HaylenError* error);
+    // Adds an effect at the end of the chain of a bus.
+    HaylenResult (*addBusEffect)(void* self, HaylenHandle bus, HaylenObject effect, HaylenError* error);
+    // Takes an effect out of the chain of a bus.
+    HaylenResult (*removeBusEffect)(void* self, HaylenHandle bus, HaylenObject effect, HaylenError* error);
+    // Places the listener, which places every positional voice for it at once.
+    HaylenResult (*setListener)(void* self, const HaylenAudioSpatializerListener* listener, HaylenError* error);
+    // Returns the listener.
+    void (*getListener)(void* self, HaylenAudioSpatializerListener* result);
+    // Sets how the positional voices of a space sound, which they follow at once.
+    HaylenResult (*setSpatialization)(void* self, uint32_t space, const HaylenAudioSpatializerSpatialization* settings, HaylenError* error);
+    // Returns how the positional voices of a space sound.
+    void (*getSpatialization)(void* self, uint32_t space, HaylenAudioSpatializerSpatialization* result);
+    // Places every positional voice with a spatializer, such as the spatializer of a plugin, until its owner ends and the built-in spatializer places them again.
+    HaylenResult (*setSpatializer)(void* self, HaylenObject spatializer, HaylenOwner owner, HaylenError* error);
+    // Gives the binaural voices that start from then on the responses of a head, in the bytes of a file of the `.hrtf` format at the sample rate of the mixer, or the head that the mixer generates for empty bytes.
+    HaylenResult (*setHrtfSet)(void* self, HaylenBytes data, HaylenError* error);
+    // Returns whether headphones play the mix, which the voices of the panning model `auto` follow.
+    uint32_t (*getHeadphones)(void* self);
+    // Returns the format of the mix.
+    void (*getFormat)(void* self, HaylenAudioMixerFormat* result);
+    // Returns what the output does.
+    uint32_t (*getOutputState)(void* self);
+    // Returns the seconds that the buffers of the open output hold between the mix and the speaker, 0 without one.
+    float (*getOutputLatency)(void* self);
+    // Returns whether the engine silences the output after every bus, while the app state or a cover asks for it.
+    bool (*isOutputMuted)(void* self);
+    // Returns whether an interruption of the system holds the output.
+    bool (*isInterrupted)(void* self);
+    // Opens the output again, such as after the system reset its audio services, while the voices go on.
+    HaylenResult (*restartOutput)(void* self, HaylenError* error);
+    // Opens a tap on the master bus that holds the frames between two reads and hears every frame that the mix makes from then on, which is what the output plays, its mute included.
+    HaylenResult (*openTap)(void* self, uint32_t capacityFrames, HaylenObject* result, HaylenError* error);
+} HaylenAudioMixerTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAudioDecodersTable`.
+static const char HAYLEN_AUDIO_DECODERS_SERVICE[] = "haylen.audio.Decoders";
+
+// The decoders of sound files, which the `sound` asset type and every sound read their files through, starting with the decoders of the engine, of Ogg Vorbis and of WAV, FLAC and MP3. A file whose first bytes a decoder of a plugin recognizes opens through it before the decoders of the engine.
+typedef struct HaylenAudioDecodersTable {
+    // Adds a decoder until its owner ends or it is removed.
+    HaylenResult (*add)(void* self, HaylenObject decoder, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a decoder, while the streams that it opened stay with whoever holds them.
+    HaylenResult (*remove)(void* self, HaylenHandle decoder, HaylenError* error);
+    // Opens a file through the decoder that recognizes it, failing with `unsupported` when none does.
+    HaylenResult (*open)(void* self, HaylenObject file, HaylenObject* result, HaylenError* error);
+} HaylenAudioDecodersTable;
+
+#ifdef __cplusplus
+}
+#endif

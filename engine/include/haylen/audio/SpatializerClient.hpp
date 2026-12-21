@@ -1,0 +1,248 @@
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1cf7e0b4e3fe6de3317604a02d9b753467567c8bee6e8419936dd29774557ebe`.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenAudio.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::audio {
+
+// The client of the interface `haylen.audio.Spatializer`, which calls the table of its provider. Turns the place of a positional voice relative to the listener into what the mix applies to it, such as the spatializer of a plugin that models a room, which the mixer asks on the frame thread whenever a voice moves or a setting changes and once in every update.
+class SpatializerClient final {
+  public:
+    // The space that a positional voice lives in, which picks its settings in the mixer and how it pans.
+    enum class Space : std::uint32_t {
+        Plane,
+        World,
+    };
+
+    // How a positional voice fades between the minimum and the maximum distance of its space.
+    enum class DistanceModel : std::uint32_t {
+        Linear,
+        Inverse,
+        Exponential,
+    };
+
+    // The cone of a source that sounds louder in front of it, with its angles in radians from one side of the cone to the other.
+    struct Cone {
+        float innerAngle{};
+        float outerAngle{};
+        float outerGain{};
+        float outerHighGain{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAudioSpatializerCone toC(const Cone& value) noexcept {
+            HaylenAudioSpatializerCone result{};
+            result.header.type = HAYLEN_AUDIO_SPATIALIZER_CONE_TYPE;
+            result.header.next = value.next;
+            result.innerAngle = value.innerAngle;
+            result.outerAngle = value.outerAngle;
+            result.outerGain = value.outerGain;
+            result.outerHighGain = value.outerHighGain;
+            return result;
+        }
+        [[nodiscard]] static Cone fromC(const HaylenAudioSpatializerCone& value) noexcept {
+            Cone result;
+            result.innerAngle = value.innerAngle;
+            result.outerAngle = value.outerAngle;
+            result.outerGain = value.outerGain;
+            result.outerHighGain = value.outerHighGain;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The place that a positional voice sounds from.
+    struct Emitter {
+        SpatializerClient::Space space{};
+        haylen::math::Vec3 position{};
+        bool measuresVelocity{};
+        haylen::math::Vec3 velocity{};
+        haylen::math::Vec3 direction{};
+        SpatializerClient::Cone cone{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAudioSpatializerEmitter toC(const Emitter& value) noexcept {
+            HaylenAudioSpatializerEmitter result{};
+            result.header.type = HAYLEN_AUDIO_SPATIALIZER_EMITTER_TYPE;
+            result.header.next = value.next;
+            result.space = static_cast<std::uint32_t>(value.space);
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.measuresVelocity = value.measuresVelocity;
+            result.velocity = haylen::core::ContractValues::toC(value.velocity);
+            result.direction = haylen::core::ContractValues::toC(value.direction);
+            result.cone = SpatializerClient::Cone::toC(value.cone);
+            return result;
+        }
+        [[nodiscard]] static Emitter fromC(const HaylenAudioSpatializerEmitter& value) noexcept {
+            Emitter result;
+            result.space = static_cast<SpatializerClient::Space>(value.space);
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.measuresVelocity = value.measuresVelocity;
+            result.velocity = haylen::core::ContractValues::fromC(value.velocity);
+            result.direction = haylen::core::ContractValues::fromC(value.direction);
+            result.cone = SpatializerClient::Cone::fromC(value.cone);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The point of the world that hears positional voices, in the units of the world.
+    struct Listener {
+        haylen::math::Vec3 position{};
+        haylen::math::Vec3 forward{};
+        haylen::math::Vec3 up{};
+        haylen::math::Vec3 velocity{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAudioSpatializerListener toC(const Listener& value) noexcept {
+            HaylenAudioSpatializerListener result{};
+            result.header.type = HAYLEN_AUDIO_SPATIALIZER_LISTENER_TYPE;
+            result.header.next = value.next;
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.forward = haylen::core::ContractValues::toC(value.forward);
+            result.up = haylen::core::ContractValues::toC(value.up);
+            result.velocity = haylen::core::ContractValues::toC(value.velocity);
+            return result;
+        }
+        [[nodiscard]] static Listener fromC(const HaylenAudioSpatializerListener& value) noexcept {
+            Listener result;
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.forward = haylen::core::ContractValues::fromC(value.forward);
+            result.up = haylen::core::ContractValues::fromC(value.up);
+            result.velocity = haylen::core::ContractValues::fromC(value.velocity);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How the positional voices of one space fade, pan and shift in pitch with their place relative to the listener, in the units of that space.
+    struct Spatialization {
+        SpatializerClient::DistanceModel model{};
+        float minDistance{};
+        float maxDistance{};
+        float rolloff{};
+        float panDistance{};
+        float doppler{};
+        float speedOfSound{};
+        float airAbsorption{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAudioSpatializerSpatialization toC(const Spatialization& value) noexcept {
+            HaylenAudioSpatializerSpatialization result{};
+            result.header.type = HAYLEN_AUDIO_SPATIALIZER_SPATIALIZATION_TYPE;
+            result.header.next = value.next;
+            result.model = static_cast<std::uint32_t>(value.model);
+            result.minDistance = value.minDistance;
+            result.maxDistance = value.maxDistance;
+            result.rolloff = value.rolloff;
+            result.panDistance = value.panDistance;
+            result.doppler = value.doppler;
+            result.speedOfSound = value.speedOfSound;
+            result.airAbsorption = value.airAbsorption;
+            return result;
+        }
+        [[nodiscard]] static Spatialization fromC(const HaylenAudioSpatializerSpatialization& value) noexcept {
+            Spatialization result;
+            result.model = static_cast<SpatializerClient::DistanceModel>(value.model);
+            result.minDistance = value.minDistance;
+            result.maxDistance = value.maxDistance;
+            result.rolloff = value.rolloff;
+            result.panDistance = value.panDistance;
+            result.doppler = value.doppler;
+            result.speedOfSound = value.speedOfSound;
+            result.airAbsorption = value.airAbsorption;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // What the mix applies to a positional voice on top of its own volume, pan and pitch.
+    struct SpatialMix {
+        float gain{};
+        float pan{};
+        float pitch{};
+        float highGain{};
+        float azimuth{};
+        float spread{};
+        float elevation{};
+        float distance{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAudioSpatializerSpatialMix toC(const SpatialMix& value) noexcept {
+            HaylenAudioSpatializerSpatialMix result{};
+            result.header.type = HAYLEN_AUDIO_SPATIALIZER_SPATIAL_MIX_TYPE;
+            result.header.next = value.next;
+            result.gain = value.gain;
+            result.pan = value.pan;
+            result.pitch = value.pitch;
+            result.highGain = value.highGain;
+            result.azimuth = value.azimuth;
+            result.spread = value.spread;
+            result.elevation = value.elevation;
+            result.distance = value.distance;
+            return result;
+        }
+        [[nodiscard]] static SpatialMix fromC(const HaylenAudioSpatializerSpatialMix& value) noexcept {
+            SpatialMix result;
+            result.gain = value.gain;
+            result.pan = value.pan;
+            result.pitch = value.pitch;
+            result.highGain = value.highGain;
+            result.azimuth = value.azimuth;
+            result.spread = value.spread;
+            result.elevation = value.elevation;
+            result.distance = value.distance;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.audio.Spatializer";
+
+    SpatializerClient() = default;
+    explicit SpatializerClient(HaylenObject object) noexcept : table(static_cast<const HaylenAudioSpatializerTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    [[nodiscard]] SpatializerClient::SpatialMix spatialize(const SpatializerClient::Listener& listener, const SpatializerClient::Emitter& emitter, haylen::math::Vec3 velocity, const SpatializerClient::Spatialization& settings) const {
+        const HaylenAudioSpatializerListener listenerValue = SpatializerClient::Listener::toC(listener);
+        const HaylenAudioSpatializerEmitter emitterValue = SpatializerClient::Emitter::toC(emitter);
+        const HaylenAudioSpatializerSpatialization settingsValue = SpatializerClient::Spatialization::toC(settings);
+        HaylenAudioSpatializerSpatialMix result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->spatialize(self, &listenerValue, &emitterValue, haylen::core::ContractValues::toC(velocity), &settingsValue, &result, failure.getError());
+        failure.check(code, kName, "spatialize");
+        return SpatializerClient::SpatialMix::fromC(result);
+    }
+
+  private:
+    const HaylenAudioSpatializerTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::audio
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::audio::SpatializerClient::Space> : EnumTable<haylen::audio::SpatializerClient::Space> {
+    static constexpr std::array<Entry, 2> kNames{{{"plane", Value::Plane}, {"world", Value::World}}};
+};
+
+template <> struct EnumNames<haylen::audio::SpatializerClient::DistanceModel> : EnumTable<haylen::audio::SpatializerClient::DistanceModel> {
+    static constexpr std::array<Entry, 3> kNames{{{"linear", Value::Linear}, {"inverse", Value::Inverse}, {"exponential", Value::Exponential}}};
+};
+
+} // namespace haylen::core

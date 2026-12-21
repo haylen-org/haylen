@@ -123,7 +123,7 @@ The [`haylen.bridge` reference](../lua-api/bridge.md#audiostream) describes the 
 
 ### Sound formats of plugins
 
-The engine reads every sound file through the decoders of the service `haylen.audio.Decoders`, the class `haylen::audio::Decoders` of `haylen/audio/Decoders.hpp`. It starts with the decoders of the engine, one of Ogg Vorbis and one of WAV, FLAC and MP3. A decoder picks the files it reads by their first bytes, never by their names, so a file with the wrong extension still plays.
+The engine reads every sound file through the decoders of the audio plugin, the class `haylen::audio::Decoders` of `haylen/audio/Decoders.hpp`, which C++ finds as the service `haylen.audio.SoundDecoders` and plugins of any language reach as the registry `haylen.audio.Decoders` of the contract. It starts with the decoders of the engine, one of Ogg Vorbis and one of WAV, FLAC and MP3. A decoder picks the files it reads by their first bytes, never by their names, so a file with the wrong extension still plays.
 
 A C++ plugin adds a format, such as Opus, or reads a format of the engine in its own way, with a `haylen::audio::Decoder` of `haylen/audio/Decoder.hpp`:
 
@@ -145,6 +145,34 @@ void OpusPlugin::start(haylen::core::Engine& engine) {
     engine.getAssets().addExtensions("sound", {".opus"}, getLifetime());
 }
 ```
+
+### The mixer for plugins of any language
+
+The audio plugin provides the mixer and the decoders to plugins of any language through the [plugin contract](../tools/contract.md), whose description is `engine/contract/audio.json`. The service `haylen.audio.Mixer` does everything that the C++ mixer does: it plays sounds and music, changes voices, buses, limits, the listener and the spatialization, adds effects, puts a spatializer and a head for binaural sound in place, reads the route, the format and the state of the output and opens taps of the mix. The registry `haylen.audio.Decoders` adds the decoders of plugins under an owner and opens files through every decoder. The mixer plays through the audio that the app chose, so an app that replaces the audio of the engine keeps plugins playing through its mixer.
+
+A plugin of any language hands the mixer objects of its own:
+
+- A `haylen.audio.Sound` tells its format and opens a `haylen.audio.SoundStream`, which fills a data view with frames of 32-bit floats and seeks to a frame. The mixer plays it as a [streamed sound](#streamed-sounds), so worker threads read its streams ahead of the playback. The mixer keeps one sound of the engine for each object, so a limit, a second play and a removal find it again.
+- A `haylen.audio.Effect` prepares for the format of the mix and processes blocks of at most 1024 frames on the audio thread. A block that it answers with another size plays as silence, and the frame thread reports it as an error of the engine.
+- A `haylen.audio.Spatializer` gives each positional voice its gain, pan, pitch and filter. It lasts until its owner ends, and the voices then go back to the spatializer of the engine.
+- A `haylen.audio.Decoder` names its extensions, recognizes its files by their first bytes and opens them as streams.
+
+The sounds and the effects that the engine lends, such as the ones that a script holds, come back to the mixer as they are, so they cross the contract without a copy. The C++ layer of the contract wraps every object, so a C++ plugin reaches the mixer through `haylen::audio::MixerClient`:
+
+```cpp
+#include "haylen/audio/MixerClient.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Names.hpp"
+
+// Plays the synthesizer of the plugin, a "haylen::audio::SoundProvider", on the bus "sfx".
+void SynthPlugin::play(haylen::core::Engine& engine) {
+    const haylen::audio::MixerClient mixer(engine.findObject(haylen::core::Names::intern(haylen::audio::MixerClient::kName)));
+    const haylen::audio::MixerClient::PlayOptions options{.bus = mixer.findBus("sfx"), .volume = 1.0F, .pitch = 1.0F};
+    voice = mixer.play(synth.getClient(), options);
+}
+```
+
+The options of the contract are plain structs, so a plugin fills every value it needs, such as the volume and the pitch, which play nothing at 0. A bus is the handle that `createBus` or `findBus` returns, and a voice is the same number that `haylen.audio` gives scripts. What a script tells the mixer to do, such as a volume, a stop or a pause, goes through `haylen.audio.Mixer` too, so a plugin that provides the mixer hears it.
 
 ## Voices
 

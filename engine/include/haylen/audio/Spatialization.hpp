@@ -1,20 +1,14 @@
 #pragma once
 
-#include <cstdint>
-
 #include "haylen/audio/Emitter.hpp"
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/audio/SpatializerClient.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::audio {
 
 // How the positional voices of one space fade, pan and shift in pitch with their place relative to the listener, in the units of that space. The fade models are those of OpenAL between the minimum and the maximum distance: linear reaches silence at the maximum distance with a rolloff of 1, inverse and exponential keep fading more slowly and stop at the maximum distance. A voice reaches its full pan at the pan distance, the air absorbs its highs above 5000 hertz by the decibels of `airAbsorption` for every unit of distance past the minimum distance up to the maximum distance, and a Doppler factor above 0 shifts the pitch of voices that move toward or away from the listener, with the speed of sound in units per second. The values of a new settings are the defaults of the plane, and `getDefault` gives those of each space.
 struct Spatialization {
-    enum class Model : std::uint8_t {
-        Linear,
-        Inverse,
-        Exponential,
-    };
+    using Model = SpatializerClient::DistanceModel;
 
     Model model = Model::Linear;
     float minDistance = 100.0F;
@@ -40,11 +34,3 @@ struct Spatialization {
 };
 
 } // namespace haylen::audio
-
-namespace haylen::core {
-
-template <> struct EnumNames<audio::Spatialization::Model> : EnumTable<audio::Spatialization::Model> {
-    static constexpr std::array<Entry, 3> kNames{{{"linear", Value::Linear}, {"inverse", Value::Inverse}, {"exponential", Value::Exponential}}};
-};
-
-} // namespace haylen::core

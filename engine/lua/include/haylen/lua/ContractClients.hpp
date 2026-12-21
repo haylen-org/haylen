@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e7084b4863cb4e5eb5ec7f904960185b80e10dc4f729e3b947db6ee64e7c3d22`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1ce38d95120582abf86267413a68221f34e18101d1fc28ccd11d4b9fef2bda3b`.
 #pragma once
 
 #include <array>
@@ -11,6 +11,10 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ServiceClientBinding.hpp"
 #include "haylen/lua/ServicesClientBinding.hpp"
+#include "haylen/lua/audio/EffectClientBinding.hpp"
+#include "haylen/lua/audio/MixerClientBinding.hpp"
+#include "haylen/lua/audio/SoundClientBinding.hpp"
+#include "haylen/lua/audio/TapClientBinding.hpp"
 #include "haylen/lua/conversation/ConversationsClientBinding.hpp"
 #include "haylen/lua/core/BackgroundTaskClientBinding.hpp"
 #include "haylen/lua/core/BackgroundTasksClientBinding.hpp"
@@ -147,6 +151,10 @@ class ContractClients final {
 
     // Makes the metatable of every client in the Lua state.
     static void install(lua_State* L) {
+        ContractValues::installObject(L, haylen::lua::audio::MixerClientBinding::kMetatable, haylen::lua::audio::MixerClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::audio::SoundClientBinding::kMetatable, haylen::lua::audio::SoundClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::audio::EffectClientBinding::kMetatable, haylen::lua::audio::EffectClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::audio::TapClientBinding::kMetatable, haylen::lua::audio::TapClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::conversation::ConversationsClientBinding::kMetatable, haylen::lua::conversation::ConversationsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::PluginsClientBinding::kMetatable, haylen::lua::core::PluginsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::LogClientBinding::kMetatable, haylen::lua::core::LogClientBinding::getMethods());

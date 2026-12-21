@@ -7,7 +7,7 @@ class AudioDeviceTest:
     """Only the audio plugin, which owns the mixer, and the audio context control the audio output: they make the mixer, stop and resume its output, mute it, restart it and run its interruptions. So one owner follows the app state, the covers and the interruptions, and a plugin that replaces the audio plugin replaces all of it."""
 
     CONTROL = re.compile(r"\b(?:suspendOutput|resumeOutput|restartOutput|setOutputMuted|beginInterruption|endInterruption)\s*\(|make_unique\s*<\s*(?:audio::)?Mixer\s*>")
-    OWNERS = ("engine/src/audio/", "engine/include/haylen/audio/", "engine/lua/src/audio/")
+    OWNERS = ("engine/src/audio/", "engine/include/haylen/audio/", "engine/lua/src/audio/", "engine/lua/include/haylen/lua/audio/")
     # The tests drive mixers of their own to check what the output does.
     OUTSIDE = ("engine/tests/", "engine/lua/tests/", "engine/bench/")
 

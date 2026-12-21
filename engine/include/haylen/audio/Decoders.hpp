@@ -17,10 +17,10 @@ class PackageReader;
 
 namespace haylen::audio {
 
-// The decoders of sound files, which the audio plugin provides as the source-only service `haylen.audio.Decoders` and which the `sound` asset type and `Sound` read every file through. It starts with the decoders of the engine, of Ogg Vorbis and of WAV, FLAC and MP3, and `add` adds the decoder of a plugin, which a file whose first bytes it recognizes opens through before the decoders of the engine, the decoder added last first. A plugin whose files load as `sound` by their extension also adds that extension with `assets::Manager::addExtensions`. Any thread may find a decoder while the frame thread adds one.
+// The decoders of sound files, which the audio plugin provides as the source-only service `haylen.audio.SoundDecoders`, and to plugins of any language as the registry `haylen.audio.Decoders` of the contract, and which the `sound` asset type and `Sound` read every file through. It starts with the decoders of the engine, of Ogg Vorbis and of WAV, FLAC and MP3, and `add` adds the decoder of a plugin, which a file whose first bytes it recognizes opens through before the decoders of the engine, the decoder added last first. A plugin whose files load as `sound` by their extension also adds that extension with `assets::Manager::addExtensions`. Any thread may find a decoder while the frame thread adds one.
 class Decoders final {
   public:
-    static constexpr std::string_view kService = "haylen.audio.Decoders";
+    static constexpr std::string_view kService = "haylen.audio.SoundDecoders";
 
     Decoders();
 

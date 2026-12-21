@@ -1,0 +1,147 @@
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <span>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "audio/ContractEffect.hpp"
+#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/EffectClient.hpp"
+#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerClient.hpp"
+#include "haylen/audio/MixerProvider.hpp"
+#include "haylen/audio/SoundClient.hpp"
+#include "haylen/audio/SpatializerClient.hpp"
+#include "haylen/audio/TapClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/ProcessMode.hpp"
+#include "haylen/platform/AudioRouteClient.hpp"
+
+namespace haylen::core {
+class Engine;
+class LifetimesService;
+} // namespace haylen::core
+
+namespace haylen::audio {
+
+class SoundData;
+
+// The provider of `haylen.audio.Mixer`, which plays through the mixer of the audio that the app chose for plugins of any language and for `haylen.audio`. It takes the sounds and the effects of the engine back as they are, plays the sounds of plugins as streamed sounds that read their streams, processes the effects of plugins through the contract and keeps one sound and one effect of the engine for each object of a plugin, so a limit, a removal and a second play find them again.
+class MixerService final : public MixerProvider {
+  public:
+    // Takes the owners of the kernel, which turn the owners of the spatializers into their lifetimes, and the audio that the app chose, whose mixer it plays through, once the engine starts the plugin.
+    void start(core::LifetimesService& owners, Audio& chosen) noexcept {
+        lifetimes = &owners;
+        audio = &chosen;
+    }
+
+    // Lets go of the owner of the spatializer and of the sounds and the effects of plugins once the plugin stops, before the mixer closes.
+    void stop() noexcept;
+
+    // Reports each effect of a plugin that answered a block of another size than it received as an error of the engine, once per frame, and forgets the sounds and the effects that ended.
+    void update(core::Engine& engine);
+
+    [[nodiscard]] HaylenHandle play(SoundClient sound, const MixerClient::PlayOptions& options) override;
+    [[nodiscard]] HaylenHandle playMusic(SoundClient sound, const MixerClient::MusicOptions& options) override;
+    void stopMusic(float fadeOut) override;
+    void stop(HaylenHandle voice, float fadeOut) override;
+    void stopAll(float fadeOut) override;
+    void pause(HaylenHandle voice) noexcept override;
+    void resume(HaylenHandle voice) noexcept override;
+    [[nodiscard]] bool isPaused(HaylenHandle voice) noexcept override;
+    [[nodiscard]] bool isActive(HaylenHandle voice) noexcept override;
+    void setVolume(HaylenHandle voice, float volume) override;
+    [[nodiscard]] float getVolume(HaylenHandle voice) noexcept override;
+    void setPitch(HaylenHandle voice, float pitch) override;
+    [[nodiscard]] float getPitch(HaylenHandle voice) noexcept override;
+    void setPan(HaylenHandle voice, float pan) override;
+    [[nodiscard]] float getPan(HaylenHandle voice) noexcept override;
+    void setLowFrequencySend(HaylenHandle voice, float send) override;
+    [[nodiscard]] float getLowFrequencySend(HaylenHandle voice) noexcept override;
+    void setEmitter(HaylenHandle voice, const SpatializerClient::Emitter& emitter) override;
+    [[nodiscard]] SpatializerClient::Emitter getEmitter(HaylenHandle voice) override;
+    void setPanningModel(HaylenHandle voice, MixerClient::PanningModel model) noexcept override;
+    [[nodiscard]] MixerClient::PanningModel getPanningModel(HaylenHandle voice) noexcept override;
+    [[nodiscard]] SpatializerClient::SpatialMix getSpatialMix(HaylenHandle voice) override;
+    void setCursor(HaylenHandle voice, float seconds) override;
+    [[nodiscard]] float getCursor(HaylenHandle voice) noexcept override;
+    void addEffect(HaylenHandle voice, EffectClient effect) override;
+    void removeEffect(HaylenHandle voice, EffectClient effect) override;
+    void setLimit(SoundClient sound, const MixerClient::Limit& limit) override;
+    [[nodiscard]] MixerClient::Limit getLimit(SoundClient sound) override;
+    void seedVariation(std::uint64_t seed) noexcept override;
+    [[nodiscard]] std::uint32_t getVoiceCount() noexcept override;
+    [[nodiscard]] bool isPlaying() noexcept override;
+    void pauseAll() noexcept override;
+    void resumeAll() noexcept override;
+    void setHoldingPlays(bool holding) noexcept override;
+    [[nodiscard]] bool isHoldingPlays() noexcept override;
+    [[nodiscard]] HaylenHandle createBus(const MixerClient::BusOptions& options) override;
+    [[nodiscard]] HaylenHandle findBus(std::string_view name) override;
+    void readBuses(HaylenSink buses) override;
+    void setBusVolume(HaylenHandle bus, float volume, float fadeSeconds) override;
+    [[nodiscard]] float getBusVolume(HaylenHandle bus) override;
+    void muteBus(HaylenHandle bus) override;
+    void unmuteBus(HaylenHandle bus) override;
+    [[nodiscard]] bool isBusMuted(HaylenHandle bus) override;
+    void setBusProcessMode(HaylenHandle bus, core::ProcessMode mode) override;
+    [[nodiscard]] core::ProcessMode getBusProcessMode(HaylenHandle bus) override;
+    void setBusPanningModel(HaylenHandle bus, MixerClient::PanningModel model) override;
+    [[nodiscard]] MixerClient::PanningModel getBusPanningModel(HaylenHandle bus) override;
+    void addBusEffect(HaylenHandle bus, EffectClient effect) override;
+    void removeBusEffect(HaylenHandle bus, EffectClient effect) override;
+    void setListener(const SpatializerClient::Listener& listener) override;
+    [[nodiscard]] SpatializerClient::Listener getListener() noexcept override;
+    void setSpatialization(SpatializerClient::Space space, const SpatializerClient::Spatialization& settings) override;
+    [[nodiscard]] SpatializerClient::Spatialization getSpatialization(SpatializerClient::Space space) noexcept override;
+    void setSpatializer(SpatializerClient spatializer, HaylenOwner owner) override;
+    void setHrtfSet(std::span<const std::byte> data) override;
+    [[nodiscard]] platform::AudioRouteClient::Headphones getHeadphones() noexcept override;
+    [[nodiscard]] MixerClient::Format getFormat() noexcept override;
+    [[nodiscard]] MixerClient::OutputState getOutputState() noexcept override;
+    [[nodiscard]] float getOutputLatency() noexcept override;
+    [[nodiscard]] bool isOutputMuted() noexcept override;
+    [[nodiscard]] bool isInterrupted() noexcept override;
+    void restartOutput() override;
+    [[nodiscard]] TapClient openTap(std::uint32_t capacityFrames) override;
+
+  private:
+    // A reference to a sound of a plugin that the streamed sound of the engine keeps, which it releases as the last voice and limit of the sound let go of it.
+    class SharedSound final {
+      public:
+        explicit SharedSound(SoundClient sound) noexcept : client(sound) {}
+        ~SharedSound();
+
+        SharedSound(const SharedSound&) = delete;
+        SharedSound& operator=(const SharedSound&) = delete;
+
+        [[nodiscard]] const SoundClient& getClient() const noexcept {
+            return client;
+        }
+
+      private:
+        SoundClient client;
+    };
+
+    // Runs a call of the mixer and turns the values that it refuses into `invalid`.
+    template <typename Call> static decltype(auto) refuseInvalid(Call&& call);
+
+    [[nodiscard]] Mixer& getMixer() const;
+    [[nodiscard]] Sound toSound(SoundClient sound);
+    [[nodiscard]] std::shared_ptr<Effect> toEffect(EffectClient effect);
+    [[nodiscard]] Mixer::PlayOptions toPlayOptions(const MixerClient::PlayOptions& options);
+
+    Audio* audio = nullptr;
+    core::LifetimesService* lifetimes = nullptr;
+    std::map<std::pair<const void*, void*>, std::weak_ptr<const SoundData>> sounds;
+    std::map<std::pair<const void*, void*>, std::weak_ptr<ContractEffect>> effects;
+    std::vector<Mixer::BusStats> busStats;
+    core::Connection spatializerOwner;
+};
+
+} // namespace haylen::audio

@@ -1,0 +1,85 @@
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `fc86c5b393ebcda392f84a64a924ec92ba2c0612ae0747b1548761f48d4f8d33`.
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+
+#include "haylen/audio/SoundStreamClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenAudio.h"
+#include "haylen/core/ContractGuard.hpp"
+
+namespace haylen::audio {
+
+// The client of the interface `haylen.audio.Sound`, which calls the table of its provider. Audio that the mixer plays, such as a sound that the engine decoded or streams from a file, or the audio of a plugin, which a mixer of a plugin reads through `open` and the built-in mixer plays as it plays a streamed sound.
+class SoundClient final {
+  public:
+    // What a sound holds.
+    struct Info {
+        std::uint32_t sampleRate{};
+        std::uint32_t channels{};
+        std::uint64_t frames{};
+        bool streamed{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAudioSoundInfo toC(const Info& value) noexcept {
+            HaylenAudioSoundInfo result{};
+            result.header.type = HAYLEN_AUDIO_SOUND_INFO_TYPE;
+            result.header.next = value.next;
+            result.sampleRate = value.sampleRate;
+            result.channels = value.channels;
+            result.frames = value.frames;
+            result.streamed = value.streamed;
+            return result;
+        }
+        [[nodiscard]] static Info fromC(const HaylenAudioSoundInfo& value) noexcept {
+            Info result;
+            result.sampleRate = value.sampleRate;
+            result.channels = value.channels;
+            result.frames = value.frames;
+            result.streamed = value.streamed;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.audio.Sound";
+
+    SoundClient() = default;
+    explicit SoundClient(HaylenObject object) noexcept : table(static_cast<const HaylenAudioSoundTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    [[nodiscard]] SoundClient::Info getInfo() const noexcept {
+        HaylenAudioSoundInfo result{};
+        table->getInfo(self, &result);
+        return SoundClient::Info::fromC(result);
+    }
+
+    [[nodiscard]] SoundStreamClient open() const {
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->open(self, &result, failure.getError());
+        failure.check(code, kName, "open");
+        return SoundStreamClient(result);
+    }
+
+    [[nodiscard]] SoundClient share() const noexcept {
+        return SoundClient(table->share(self));
+    }
+
+    void release() const noexcept {
+        table->release(self);
+    }
+
+  private:
+    const HaylenAudioSoundTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::audio

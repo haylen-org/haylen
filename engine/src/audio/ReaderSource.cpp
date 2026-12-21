@@ -1,6 +1,7 @@
 #include "audio/ReaderSource.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <limits>
 #include <span>
 #include <stdexcept>
@@ -14,7 +15,7 @@ namespace haylen::audio {
 
 // What a voice shares with its fills, which may outlive it. A fill writes frames at `written` and the audio thread takes them at `taken`, so each side moves only its own count. A seek of the audio thread raises `generation`, and from then on the audio thread takes nothing until a fill dropped the frames it never took, moved the stream and set `ready` to the generation it served.
 struct ReaderSource::Feed {
-    explicit Feed(const SoundData::Content& sound) : reader(sound.reader), decoder(sound.decoder), channels(sound.channels), sampleRate(sound.sampleRate), length(sound.frames), capacity(std::max<std::size_t>(1, static_cast<std::size_t>(sound.sampleRate * kBufferSeconds))), ring(capacity * channels), loopEnd(sound.frames > 0 ? sound.frames : std::numeric_limits<std::uint64_t>::max()) {}
+    explicit Feed(const SoundData::Content& sound) : openStream(sound.openStream), channels(sound.channels), sampleRate(sound.sampleRate), length(sound.frames), capacity(std::max<std::size_t>(1, static_cast<std::size_t>(sound.sampleRate * kBufferSeconds))), ring(capacity * channels), loopEnd(sound.frames > 0 ? sound.frames : std::numeric_limits<std::uint64_t>::max()) {}
 
     // Runs on the I/O pool, one fill at a time.
     void fill() {
@@ -32,7 +33,7 @@ struct ReaderSource::Feed {
 
     void decode(std::uint64_t served) {
         if (!stream) {
-            stream = decoder->open(reader);
+            stream = openStream();
         }
 
         if (ready.load(std::memory_order_relaxed) != served) {
@@ -116,8 +117,7 @@ struct ReaderSource::Feed {
         return static_cast<std::size_t>(frame % capacity);
     }
 
-    std::shared_ptr<io::PackageReader> reader;
-    std::shared_ptr<const Decoder> decoder;
+    std::function<std::unique_ptr<Decoder::Stream>()> openStream;
     std::unique_ptr<Decoder::Stream> stream;
     std::uint32_t channels;
     std::uint32_t sampleRate;

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -16,13 +15,13 @@
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/HrtfSet.hpp"
 #include "haylen/audio/Listener.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/OutputSettings.hpp"
 #include "haylen/audio/Session.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/audio/Spatializer.hpp"
 #include "haylen/audio/Tap.hpp"
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -101,12 +100,7 @@ class Mixer final {
     };
 
     // What the output does: it plays while it runs, it waits for the user to interact with the page while it is locked, which browsers do before the first tap, click or key, it holds its sound while the app is in the background or an interruption holds it, and it is unavailable without a device, while the device opens and when the system refuses it.
-    enum class OutputState : std::uint8_t {
-        Running,
-        Locked,
-        Suspended,
-        Unavailable,
-    };
+    using OutputState = MixerClient::OutputState;
 
     // What the audio device or the platform reports. Calls, alarms and Siri interrupt the audio on iOS, the audio focus does on Android, and the route changes when the output moves, such as when headphones are unplugged.
     enum class DeviceEvent : std::uint8_t {
@@ -116,12 +110,7 @@ class Mixer final {
     };
 
     // How a positional voice sounds from its place. `Speakers` pans it to the speakers of the layout, `Hrtf` plays it through the responses of the ears of a head, so on headphones it sounds from around, above and below the listener, `Auto` takes `Hrtf` while headphones play the mix and `Speakers` otherwise, and `Inherit` takes the model of its bus, where `master` resolves it to `Auto`. A layout other than stereo always pans to its speakers.
-    enum class PanningModel : std::uint8_t {
-        Inherit,
-        Auto,
-        Speakers,
-        Hrtf,
-    };
+    using PanningModel = MixerClient::PanningModel;
 
     // Whether headphones play the mix, in the words of the route of the platform, which reports it, and `Unknown` where it reports nothing.
     using Headphones = platform::AudioRouteClient::Headphones;
@@ -162,17 +151,11 @@ class Mixer final {
 
     // The voices that one sound may play at once and the seconds of app time between two plays of it. A play beyond the voices stops the oldest or the quietest voice of the sound, or starts nothing with `Steal::None`, and a play within the cooldown starts nothing, returning the id of a voice that already finished.
     struct Limit {
-        enum class Steal : std::uint8_t {
-            Oldest,
-            Quietest,
-            None,
-        };
+        using Steal = MixerClient::Steal;
 
         std::size_t voices = 0;
         float cooldown = 0.0F;
         Steal steal = Steal::Oldest;
-
-      private:
     };
 
     // A looping track plays from its start to the loop end and repeats from the loop start, so one file holds an intro and a loop without a gap.
@@ -404,19 +387,3 @@ class Mixer final {
 };
 
 } // namespace haylen::audio
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::audio::Mixer::Limit::Steal> : EnumTable<haylen::audio::Mixer::Limit::Steal> {
-    static constexpr std::array<Entry, 3> kNames{{{"oldest", Value::Oldest}, {"quietest", Value::Quietest}, {"none", Value::None}}};
-};
-
-template <> struct EnumNames<haylen::audio::Mixer::PanningModel> : EnumTable<haylen::audio::Mixer::PanningModel> {
-    static constexpr std::array<Entry, 4> kNames{{{"inherit", Value::Inherit}, {"auto", Value::Auto}, {"speakers", Value::Speakers}, {"hrtf", Value::Hrtf}}};
-};
-
-template <> struct EnumNames<haylen::audio::Mixer::OutputState> : EnumTable<haylen::audio::Mixer::OutputState> {
-    static constexpr std::array<Entry, 4> kNames{{{"running", Value::Running}, {"locked", Value::Locked}, {"suspended", Value::Suspended}, {"unavailable", Value::Unavailable}}};
-};
-
-} // namespace haylen::core

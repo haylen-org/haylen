@@ -154,7 +154,7 @@ Mixer::VoiceId Mixer::play(const Sound& sound, const PlayOptions& options) {
     voice->sound = sound;
     const VoiceId id = voice->id;
 
-    if (data.reader) {
+    if (data.openStream) {
         voice->readerSource = std::make_unique<ReaderSource>(data);
         if (region) {
             voice->readerSource->setLoopRegion(toFrame(options.loopStart, data.sampleRate), toFrame(options.loopEnd.value_or(sound.getDuration()), data.sampleRate));

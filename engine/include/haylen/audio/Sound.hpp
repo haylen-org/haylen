@@ -1,9 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
 #include <utility>
+
+#include "haylen/audio/Decoder.hpp"
 
 namespace haylen::io {
 class PackageReader;
@@ -14,7 +17,7 @@ namespace haylen::audio {
 class Decoders;
 class SoundData;
 
-// Shared handle to audio. Decoded sounds keep 32-bit float frames in memory, which suits short effects. Streamed sounds keep only a reader of the encoded file and decode it while they play, which suits long music, so a file of any size plays in bounded memory.
+// Shared handle to audio. Decoded sounds keep 32-bit float frames in memory, which suits short effects. Streamed sounds keep only what opens their streams, such as a reader of the encoded file or the audio of a plugin, and decode while they play, which suits long music, so a file of any size plays in bounded memory.
 class Sound final {
   public:
     // The most samples of a sound decoded whole, 512 MiB of them, so a longer sound streams instead.
@@ -26,6 +29,9 @@ class Sound final {
     [[nodiscard]] static Sound decode(const Decoders& decoders, std::shared_ptr<io::PackageReader> reader);
     [[nodiscard]] static Sound stream(const Decoders& decoders, std::shared_ptr<io::PackageReader> reader);
 
+    // Makes a streamed sound whose voices each read a stream that the function opens, such as the audio of a plugin that decodes or makes its frames itself, which opens one stream now for the format. Throws `std::invalid_argument` for an empty function and `std::runtime_error` when it opens no stream or a stream without channels or a sample rate, or with a sample rate above 384000 or more than 254 channels.
+    [[nodiscard]] static Sound fromStreams(std::function<std::unique_ptr<Decoder::Stream>()> openStream);
+
     // Makes a decoded sound from raw samples, interleaved by channel, where 16-bit samples become floats. Throws `std::invalid_argument` for a sample rate or channels of 0 and for samples that do not fill whole frames, and `std::runtime_error` for no samples at all.
     [[nodiscard]] static Sound fromSamples(std::span<const float> samples, std::uint32_t channels, std::uint32_t sampleRate);
     [[nodiscard]] static Sound fromSamples(std::span<const std::int16_t> samples, std::uint32_t channels, std::uint32_t sampleRate);
@@ -34,6 +40,9 @@ class Sound final {
         return data != nullptr;
     }
     [[nodiscard]] bool isStreamed() const;
+
+    // Opens a stream that reads the frames of the sound from its start, from its memory for a decoded sound and through what opens its streams for a streamed one, such as for a plugin that mixes the sound itself. Throws `std::logic_error` for an empty sound and what opening the stream of a streamed sound throws.
+    [[nodiscard]] std::unique_ptr<Decoder::Stream> open() const;
     [[nodiscard]] std::uint32_t getChannels() const;
     [[nodiscard]] std::uint32_t getSampleRate() const;
     [[nodiscard]] std::uint64_t getFrameCount() const;

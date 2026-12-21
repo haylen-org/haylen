@@ -1,0 +1,78 @@
+#include "audio/MixerValues.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <format>
+#include <limits>
+
+#include "haylen/core/ContractError.hpp"
+
+namespace haylen::audio {
+
+Emitter MixerValues::toEmitter(const SpatializerClient::Emitter& value) noexcept {
+    Emitter emitter{.space = value.space, .position = value.position, .velocity = {}, .direction = value.direction, .cone = toCone(value.cone)};
+    if (!value.measuresVelocity) {
+        emitter.velocity = value.velocity;
+    }
+
+    return emitter;
+}
+
+SpatializerClient::Emitter MixerValues::fromEmitter(const Emitter& value) noexcept {
+    return {.space = value.space, .position = value.position, .measuresVelocity = !value.velocity.has_value(), .velocity = value.velocity.value_or(math::Vec3{}), .direction = value.direction, .cone = fromCone(value.cone), .next = nullptr};
+}
+
+Listener MixerValues::toListener(const SpatializerClient::Listener& value) noexcept {
+    return {.position = value.position, .forward = value.forward, .up = value.up, .velocity = value.velocity};
+}
+
+SpatializerClient::Listener MixerValues::fromListener(const Listener& value) noexcept {
+    return {.position = value.position, .forward = value.forward, .up = value.up, .velocity = value.velocity, .next = nullptr};
+}
+
+Spatialization MixerValues::toSpatialization(const SpatializerClient::Spatialization& value) noexcept {
+    return {.model = value.model, .minDistance = value.minDistance, .maxDistance = value.maxDistance, .rolloff = value.rolloff, .panDistance = value.panDistance, .doppler = value.doppler, .speedOfSound = value.speedOfSound, .airAbsorption = value.airAbsorption};
+}
+
+SpatializerClient::Spatialization MixerValues::fromSpatialization(const Spatialization& value) noexcept {
+    return {.model = value.model, .minDistance = value.minDistance, .maxDistance = value.maxDistance, .rolloff = value.rolloff, .panDistance = value.panDistance, .doppler = value.doppler, .speedOfSound = value.speedOfSound, .airAbsorption = value.airAbsorption, .next = nullptr};
+}
+
+Spatializer::Mix MixerValues::toMix(const SpatializerClient::SpatialMix& value) noexcept {
+    return {.gain = value.gain, .pan = value.pan, .pitch = value.pitch, .highGain = value.highGain, .azimuth = value.azimuth, .spread = value.spread, .elevation = value.elevation, .distance = value.distance};
+}
+
+SpatializerClient::SpatialMix MixerValues::fromMix(const Spatializer::Mix& value) noexcept {
+    return {.gain = value.gain, .pan = value.pan, .pitch = value.pitch, .highGain = value.highGain, .azimuth = value.azimuth, .spread = value.spread, .elevation = value.elevation, .distance = value.distance, .next = nullptr};
+}
+
+Mixer::Limit MixerValues::toLimit(const MixerClient::Limit& value) noexcept {
+    return {.voices = value.voices, .cooldown = value.cooldown, .steal = value.steal};
+}
+
+MixerClient::Limit MixerValues::fromLimit(const Mixer::Limit& value) noexcept {
+    const std::size_t voices = std::min<std::size_t>(value.voices, std::numeric_limits<std::uint32_t>::max());
+    return {.voices = static_cast<std::uint32_t>(voices), .cooldown = value.cooldown, .steal = value.steal, .next = nullptr};
+}
+
+Mixer::BusId MixerValues::toBus(HaylenHandle bus) {
+    if (bus == 0 || bus > std::numeric_limits<std::uint32_t>::max()) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The handle {} names no bus of the mixer.", bus));
+    }
+
+    return Mixer::BusId{static_cast<std::uint32_t>(bus - 1)};
+}
+
+HaylenHandle MixerValues::fromBus(Mixer::BusId bus) noexcept {
+    return HaylenHandle{bus.index} + 1;
+}
+
+Emitter::Cone MixerValues::toCone(const SpatializerClient::Cone& value) noexcept {
+    return {.innerAngle = value.innerAngle, .outerAngle = value.outerAngle, .outerGain = value.outerGain, .outerHighGain = value.outerHighGain};
+}
+
+SpatializerClient::Cone MixerValues::fromCone(const Emitter::Cone& value) noexcept {
+    return {.innerAngle = value.innerAngle, .outerAngle = value.outerAngle, .outerGain = value.outerGain, .outerHighGain = value.outerHighGain, .next = nullptr};
+}
+
+} // namespace haylen::audio

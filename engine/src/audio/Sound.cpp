@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -13,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "audio/SamplesStream.hpp"
 #include "audio/SoundData.hpp"
 #include "haylen/audio/Decoder.hpp"
 #include "haylen/audio/Decoders.hpp"
@@ -83,27 +85,58 @@ Sound Sound::stream(const Decoders& decoders, std::shared_ptr<io::PackageReader>
         throw std::invalid_argument("A streamed sound needs a reader of its file.");
     }
 
-    SoundData::Content streamed{.decoder = decoders.find(*reader)};
+    std::shared_ptr<const Decoder> decoder = decoders.find(*reader);
+
+    // clang-format off
+    return fromStreams([decoder = std::move(decoder), reader = std::move(reader)] {
+        return decoder->open(reader);
+    });
+    // clang-format on
+}
+
+Sound Sound::fromStreams(std::function<std::unique_ptr<Decoder::Stream>()> openStream) {
+    if (!openStream) {
+        throw std::invalid_argument("A streamed sound needs the function that opens its streams.");
+    }
+
+    SoundData::Content streamed{};
     {
-        const std::unique_ptr<Decoder::Stream> stream = streamed.decoder->open(reader);
+        const std::unique_ptr<Decoder::Stream> stream = openStream();
+        if (!stream) {
+            throw std::runtime_error("The function that opens the streams of a sound opened none.");
+        }
+
         streamed.channels = stream->getChannels();
         streamed.sampleRate = stream->getSampleRate();
 
-        // Every voice of the sound keeps a second of its frames ahead, so the header of the file bounds what a voice allocates.
+        // Every voice of the sound keeps a second of its frames ahead, so the format of its stream bounds what a voice allocates.
         const auto maxSampleRate = static_cast<std::uint32_t>(ma_standard_sample_rate_max);
         const auto maxChannels = static_cast<std::uint32_t>(MA_MAX_CHANNELS);
-        if (streamed.sampleRate > maxSampleRate || streamed.channels > maxChannels) {
-            throw std::runtime_error("The audio file declares a sample rate above " + std::to_string(maxSampleRate) + " or more than " + std::to_string(maxChannels) + " channels, which a streamed sound cannot play.");
+        if (streamed.channels == 0 || streamed.sampleRate == 0 || streamed.sampleRate > maxSampleRate || streamed.channels > maxChannels) {
+            throw std::runtime_error("The sound declares no channels or no sample rate, a sample rate above " + std::to_string(maxSampleRate) + " or more than " + std::to_string(maxChannels) + " channels, which a streamed sound cannot play.");
         }
 
         streamed.frames = stream->getLength();
     }
-    streamed.reader = std::move(reader);
+    streamed.openStream = std::move(openStream);
     return Sound(std::make_shared<SoundData>(std::move(streamed)));
 }
 
+std::unique_ptr<Decoder::Stream> Sound::open() const {
+    if (data == nullptr) {
+        throw std::logic_error("An empty sound has no frames to read.");
+    }
+
+    std::shared_ptr<const SoundData::Content> content = data->getContent();
+    if (content->openStream) {
+        return content->openStream();
+    }
+
+    return std::make_unique<SamplesStream>(std::move(content));
+}
+
 bool Sound::isStreamed() const {
-    return data != nullptr && data->getContent()->reader != nullptr;
+    return data != nullptr && data->getContent()->openStream != nullptr;
 }
 
 std::uint32_t Sound::getChannels() const {

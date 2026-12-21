@@ -11,6 +11,7 @@
 
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/audio/Waveform.hpp"
 #include "haylen/lua/Type.hpp"
@@ -46,6 +47,7 @@ class AudioBinding final {
     static constexpr std::array<std::string_view, 1> kStopFields{"fadeOut"};
 
     [[nodiscard]] static haylen::audio::Mixer& getMixer(lua_State* L);
+    [[nodiscard]] static haylen::audio::MixerClient getClient(lua_State* L);
     [[nodiscard]] static std::vector<std::shared_ptr<haylen::audio::Effect>> readEffects(lua_State* L);
     static void pushEffects(lua_State* L, const std::vector<std::shared_ptr<haylen::audio::Effect>>& effects);
 

@@ -24,6 +24,7 @@
 #include "haylen/audio/Waveform.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -41,6 +42,12 @@ namespace haylen::lua::audio {
 
 haylen::audio::Mixer& AudioBinding::getMixer(lua_State* L) {
     return lua::Runtime::getEngine(L).getService<haylen::audio::Audio>().getMixer();
+}
+
+// What a script tells the mixer to do goes through the service of the contract, so a plugin that provides the mixer of the app hears it.
+haylen::audio::MixerClient AudioBinding::getClient(lua_State* L) {
+    static const HaylenName name = haylen::core::Names::intern(haylen::audio::MixerClient::kName);
+    return haylen::audio::MixerClient(lua::Runtime::getEngine(L).findObject(name));
 }
 
 // The options of a play are read in one pass over the keys the table holds, because sound effects play often.
@@ -327,12 +334,12 @@ int AudioBinding::limit(lua_State* L) {
 }
 
 int AudioBinding::seedVariation(lua_State* L) {
-    getMixer(L).seedVariation(lua::Stack::read<std::uint64_t>(L, 1));
+    getClient(L).seedVariation(lua::Stack::read<std::uint64_t>(L, 1));
     return 0;
 }
 
 int AudioBinding::stopAll(lua_State* L) {
-    getMixer(L).stopAll(lua::Converter<float>::readOr(L, 1, 0.0));
+    getClient(L).stopAll(lua::Converter<float>::readOr(L, 1, 0.0));
     return 0;
 }
 
@@ -342,12 +349,12 @@ int AudioBinding::voiceCount(lua_State* L) {
 }
 
 int AudioBinding::pauseAll(lua_State* L) {
-    getMixer(L).pauseAll();
+    getClient(L).pauseAll();
     return 0;
 }
 
 int AudioBinding::resumeAll(lua_State* L) {
-    getMixer(L).resumeAll();
+    getClient(L).resumeAll();
     return 0;
 }
 
@@ -375,7 +382,7 @@ int AudioBinding::playMusic(lua_State* L) {
 }
 
 int AudioBinding::stopMusic(lua_State* L) {
-    getMixer(L).stopMusic(lua::Converter<float>::readOr(L, 1, 1.0));
+    getClient(L).stopMusic(lua::Converter<float>::readOr(L, 1, 1.0));
     return 0;
 }
 
@@ -618,7 +625,7 @@ int AudioBinding::background(lua_State* L) {
 }
 
 int AudioBinding::setHoldingPlays(lua_State* L) {
-    getMixer(L).setHoldingPlays(lua::Stack::read<bool>(L, 1));
+    getClient(L).setHoldingPlays(lua::Stack::read<bool>(L, 1));
     return 0;
 }
 
@@ -628,7 +635,7 @@ int AudioBinding::holdingPlays(lua_State* L) {
 }
 
 int AudioBinding::restartOutput(lua_State* L) {
-    getMixer(L).restartOutput();
+    getClient(L).restartOutput();
     return 0;
 }
 
@@ -713,7 +720,7 @@ int AudioBinding::getVoiceVolume(lua_State* L) {
 }
 
 int AudioBinding::setVoiceVolume(lua_State* L) {
-    getMixer(L).setVolume(checkVoice(L), lua::Stack::read<float>(L, 3));
+    getClient(L).setVolume(checkVoice(L), lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -723,7 +730,7 @@ int AudioBinding::getVoicePitch(lua_State* L) {
 }
 
 int AudioBinding::setVoicePitch(lua_State* L) {
-    getMixer(L).setPitch(checkVoice(L), lua::Stack::read<float>(L, 3));
+    getClient(L).setPitch(checkVoice(L), lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -733,7 +740,7 @@ int AudioBinding::getVoicePan(lua_State* L) {
 }
 
 int AudioBinding::setVoicePan(lua_State* L) {
-    getMixer(L).setPan(checkVoice(L), lua::Stack::read<float>(L, 3));
+    getClient(L).setPan(checkVoice(L), lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -743,7 +750,7 @@ int AudioBinding::getVoiceLowFrequencySend(lua_State* L) {
 }
 
 int AudioBinding::setVoiceLowFrequencySend(lua_State* L) {
-    getMixer(L).setLowFrequencySend(checkVoice(L), lua::Stack::read<float>(L, 3));
+    getClient(L).setLowFrequencySend(checkVoice(L), lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -753,7 +760,7 @@ int AudioBinding::getVoicePanningModel(lua_State* L) {
 }
 
 int AudioBinding::setVoicePanningModel(lua_State* L) {
-    getMixer(L).setPanningModel(checkVoice(L), lua::Stack::read<haylen::audio::Mixer::PanningModel>(L, 3));
+    getClient(L).setPanningModel(checkVoice(L), lua::Stack::read<haylen::audio::Mixer::PanningModel>(L, 3));
     return 0;
 }
 
@@ -823,7 +830,7 @@ int AudioBinding::getVoiceCursor(lua_State* L) {
 }
 
 int AudioBinding::setVoiceCursor(lua_State* L) {
-    getMixer(L).setCursor(checkVoice(L), lua::Stack::read<float>(L, 3));
+    getClient(L).setCursor(checkVoice(L), lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -887,17 +894,17 @@ int AudioBinding::stopVoice(lua_State* L) {
         fields->read("fadeOut", fadeOut);
     }
 
-    getMixer(L).stop(voice, fadeOut);
+    getClient(L).stop(voice, fadeOut);
     return 0;
 }
 
 int AudioBinding::pauseVoice(lua_State* L) {
-    getMixer(L).setPaused(checkVoice(L), true);
+    getClient(L).pause(checkVoice(L));
     return 0;
 }
 
 int AudioBinding::resumeVoice(lua_State* L) {
-    getMixer(L).setPaused(checkVoice(L), false);
+    getClient(L).resume(checkVoice(L));
     return 0;
 }
 

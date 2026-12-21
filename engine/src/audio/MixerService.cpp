@@ -1,0 +1,462 @@
+#include "audio/MixerService.hpp"
+
+#include <format>
+#include <limits>
+#include <optional>
+#include <stdexcept>
+#include <utility>
+
+#include "audio/ContractSoundStream.hpp"
+#include "audio/ContractSpatializer.hpp"
+#include "audio/HrtfFile.hpp"
+#include "audio/LentEffect.hpp"
+#include "audio/LentSound.hpp"
+#include "audio/LentTap.hpp"
+#include "audio/MixerValues.hpp"
+#include "core/kernel/LifetimesService.hpp"
+#include "haylen/audio/PanSpatializer.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
+
+namespace haylen::audio {
+
+MixerService::SharedSound::~SharedSound() {
+    client.release();
+}
+
+template <typename Call> decltype(auto) MixerService::refuseInvalid(Call&& call) {
+    try {
+        return std::forward<Call>(call)();
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+}
+
+void MixerService::stop() noexcept {
+    spatializerOwner.disconnect();
+    sounds.clear();
+    effects.clear();
+    busStats.clear();
+    lifetimes = nullptr;
+    audio = nullptr;
+}
+
+void MixerService::update(core::Engine& engine) {
+    std::erase_if(sounds, [](const auto& entry) { return entry.second.expired(); });
+    std::erase_if(effects, [](const auto& entry) { return entry.second.expired(); });
+
+    for (const auto& [object, held] : effects) {
+        const std::shared_ptr<ContractEffect> effect = held.lock();
+        if (effect != nullptr && effect->takeWrongBlock()) {
+            engine.reportError("An audio effect of a plugin answered a block of another size than it received, which the mixer played as silence.");
+        }
+    }
+}
+
+HaylenHandle MixerService::play(SoundClient sound, const MixerClient::PlayOptions& options) {
+    const Sound played = toSound(sound);
+    const Mixer::PlayOptions converted = toPlayOptions(options);
+    return refuseInvalid([&] { return getMixer().play(played, converted); });
+}
+
+HaylenHandle MixerService::playMusic(SoundClient sound, const MixerClient::MusicOptions& options) {
+    const Sound played = toSound(sound);
+    const std::optional<float> loopEnd = options.loopEnd > 0.0F ? std::optional(options.loopEnd) : std::nullopt;
+    const Mixer::MusicOptions converted{.bus = MixerValues::toBus(options.bus), .volume = options.volume, .fade = options.fade, .loop = options.loop, .startAt = options.startAt, .loopStart = options.loopStart, .loopEnd = loopEnd};
+    return refuseInvalid([&] { return getMixer().playMusic(played, converted); });
+}
+
+void MixerService::stopMusic(float fadeOut) {
+    refuseInvalid([&] { getMixer().stopMusic(fadeOut); });
+}
+
+void MixerService::stop(HaylenHandle voice, float fadeOut) {
+    refuseInvalid([&] { getMixer().stop(voice, fadeOut); });
+}
+
+void MixerService::stopAll(float fadeOut) {
+    refuseInvalid([&] { getMixer().stopAll(fadeOut); });
+}
+
+void MixerService::pause(HaylenHandle voice) noexcept {
+    getMixer().setPaused(voice, true);
+}
+
+void MixerService::resume(HaylenHandle voice) noexcept {
+    getMixer().setPaused(voice, false);
+}
+
+bool MixerService::isPaused(HaylenHandle voice) noexcept {
+    return getMixer().isPaused(voice);
+}
+
+bool MixerService::isActive(HaylenHandle voice) noexcept {
+    return getMixer().isActive(voice);
+}
+
+void MixerService::setVolume(HaylenHandle voice, float volume) {
+    refuseInvalid([&] { getMixer().setVolume(voice, volume); });
+}
+
+float MixerService::getVolume(HaylenHandle voice) noexcept {
+    return getMixer().getVolume(voice);
+}
+
+void MixerService::setPitch(HaylenHandle voice, float pitch) {
+    refuseInvalid([&] { getMixer().setPitch(voice, pitch); });
+}
+
+float MixerService::getPitch(HaylenHandle voice) noexcept {
+    return getMixer().getPitch(voice);
+}
+
+void MixerService::setPan(HaylenHandle voice, float pan) {
+    refuseInvalid([&] { getMixer().setPan(voice, pan); });
+}
+
+float MixerService::getPan(HaylenHandle voice) noexcept {
+    return getMixer().getPan(voice);
+}
+
+void MixerService::setLowFrequencySend(HaylenHandle voice, float send) {
+    refuseInvalid([&] { getMixer().setLowFrequencySend(voice, send); });
+}
+
+float MixerService::getLowFrequencySend(HaylenHandle voice) noexcept {
+    return getMixer().getLowFrequencySend(voice);
+}
+
+void MixerService::setEmitter(HaylenHandle voice, const SpatializerClient::Emitter& emitter) {
+    refuseInvalid([&] { getMixer().setEmitter(voice, MixerValues::toEmitter(emitter)); });
+}
+
+SpatializerClient::Emitter MixerService::getEmitter(HaylenHandle voice) {
+    const std::optional<Emitter> emitter = getMixer().getEmitter(voice);
+    if (!emitter) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The voice {} is not positional.", voice));
+    }
+
+    return MixerValues::fromEmitter(*emitter);
+}
+
+void MixerService::setPanningModel(HaylenHandle voice, MixerClient::PanningModel model) noexcept {
+    getMixer().setPanningModel(voice, model);
+}
+
+MixerClient::PanningModel MixerService::getPanningModel(HaylenHandle voice) noexcept {
+    return getMixer().getPanningModel(voice);
+}
+
+SpatializerClient::SpatialMix MixerService::getSpatialMix(HaylenHandle voice) {
+    const std::optional<Spatializer::Mix> mix = getMixer().getSpatialMix(voice);
+    if (!mix) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The voice {} is not positional.", voice));
+    }
+
+    return MixerValues::fromMix(*mix);
+}
+
+void MixerService::setCursor(HaylenHandle voice, float seconds) {
+    refuseInvalid([&] { getMixer().setCursor(voice, seconds); });
+}
+
+float MixerService::getCursor(HaylenHandle voice) noexcept {
+    return getMixer().getCursor(voice);
+}
+
+void MixerService::addEffect(HaylenHandle voice, EffectClient effect) {
+    std::shared_ptr<Effect> added = toEffect(effect);
+    refuseInvalid([&] { getMixer().addEffect(voice, std::move(added)); });
+}
+
+void MixerService::removeEffect(HaylenHandle voice, EffectClient effect) {
+    const std::shared_ptr<Effect> removed = toEffect(effect);
+    getMixer().removeEffect(voice, *removed);
+}
+
+void MixerService::setLimit(SoundClient sound, const MixerClient::Limit& limit) {
+    const Sound limited = toSound(sound);
+    refuseInvalid([&] { getMixer().setLimit(limited, MixerValues::toLimit(limit)); });
+}
+
+MixerClient::Limit MixerService::getLimit(SoundClient sound) {
+    const std::optional<Mixer::Limit> limit = getMixer().getLimit(toSound(sound));
+    if (!limit) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The sound has no limit.");
+    }
+
+    return MixerValues::fromLimit(*limit);
+}
+
+void MixerService::seedVariation(std::uint64_t seed) noexcept {
+    getMixer().seedVariation(seed);
+}
+
+std::uint32_t MixerService::getVoiceCount() noexcept {
+    return static_cast<std::uint32_t>(getMixer().getVoiceCount());
+}
+
+bool MixerService::isPlaying() noexcept {
+    return getMixer().isPlaying();
+}
+
+void MixerService::pauseAll() noexcept {
+    getMixer().pauseAll();
+}
+
+void MixerService::resumeAll() noexcept {
+    getMixer().resumeAll();
+}
+
+void MixerService::setHoldingPlays(bool holding) noexcept {
+    getMixer().setHoldingPlays(holding);
+}
+
+bool MixerService::isHoldingPlays() noexcept {
+    return getMixer().isHoldingPlays();
+}
+
+HaylenHandle MixerService::createBus(const MixerClient::BusOptions& options) {
+    const Mixer::BusId parent = MixerValues::toBus(options.parent);
+    return MixerValues::fromBus(refuseInvalid([&] { return getMixer().createBus(std::string(options.name), parent); }));
+}
+
+HaylenHandle MixerService::findBus(std::string_view name) {
+    const std::optional<Mixer::BusId> bus = getMixer().findBus(name);
+    if (!bus) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The mixer has no bus named \"{}\".", name));
+    }
+
+    return MixerValues::fromBus(*bus);
+}
+
+// The statistics live in storage that the service keeps, so a listing allocates nothing once it grew, and the names stay valid while the sink reads them.
+void MixerService::readBuses(HaylenSink buses) {
+    getMixer().readBusStats(busStats);
+    for (const Mixer::BusStats& stats : busStats) {
+        const MixerClient::BusStats item{.bus = MixerValues::fromBus(stats.bus), .name = stats.name, .voices = static_cast<std::uint32_t>(stats.voices), .playing = static_cast<std::uint32_t>(stats.playing), .paused = static_cast<std::uint32_t>(stats.paused), .processing = stats.processing, .next = nullptr};
+        const HaylenAudioMixerBusStats written = MixerClient::BusStats::toC(item);
+        buses.write(buses.user, &written);
+    }
+}
+
+void MixerService::setBusVolume(HaylenHandle bus, float volume, float fadeSeconds) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    refuseInvalid([&] { getMixer().setBusVolume(target, volume, fadeSeconds); });
+}
+
+float MixerService::getBusVolume(HaylenHandle bus) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    return refuseInvalid([&] { return getMixer().getBusVolume(target); });
+}
+
+void MixerService::muteBus(HaylenHandle bus) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    refuseInvalid([&] { getMixer().setBusMuted(target, true); });
+}
+
+void MixerService::unmuteBus(HaylenHandle bus) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    refuseInvalid([&] { getMixer().setBusMuted(target, false); });
+}
+
+bool MixerService::isBusMuted(HaylenHandle bus) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    return refuseInvalid([&] { return getMixer().isBusMuted(target); });
+}
+
+void MixerService::setBusProcessMode(HaylenHandle bus, core::ProcessMode mode) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    refuseInvalid([&] { getMixer().setBusProcessMode(target, mode); });
+}
+
+core::ProcessMode MixerService::getBusProcessMode(HaylenHandle bus) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    return refuseInvalid([&] { return getMixer().getBusProcessMode(target); });
+}
+
+void MixerService::setBusPanningModel(HaylenHandle bus, MixerClient::PanningModel model) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    refuseInvalid([&] { getMixer().setBusPanningModel(target, model); });
+}
+
+MixerClient::PanningModel MixerService::getBusPanningModel(HaylenHandle bus) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    return refuseInvalid([&] { return getMixer().getBusPanningModel(target); });
+}
+
+void MixerService::addBusEffect(HaylenHandle bus, EffectClient effect) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    std::shared_ptr<Effect> added = toEffect(effect);
+    refuseInvalid([&] { getMixer().addBusEffect(target, std::move(added)); });
+}
+
+void MixerService::removeBusEffect(HaylenHandle bus, EffectClient effect) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    const std::shared_ptr<Effect> removed = toEffect(effect);
+    refuseInvalid([&] { getMixer().removeBusEffect(target, *removed); });
+}
+
+void MixerService::setListener(const SpatializerClient::Listener& listener) {
+    refuseInvalid([&] { getMixer().setListener(MixerValues::toListener(listener)); });
+}
+
+SpatializerClient::Listener MixerService::getListener() noexcept {
+    return MixerValues::fromListener(getMixer().getListener());
+}
+
+void MixerService::setSpatialization(SpatializerClient::Space space, const SpatializerClient::Spatialization& settings) {
+    refuseInvalid([&] { getMixer().setSpatialization(space, MixerValues::toSpatialization(settings)); });
+}
+
+SpatializerClient::Spatialization MixerService::getSpatialization(SpatializerClient::Space space) noexcept {
+    return MixerValues::fromSpatialization(getMixer().getSpatialization(space));
+}
+
+// The built-in spatializer places the voices again once the owner of the spatializer of a plugin ends, unless another spatializer took its place before.
+void MixerService::setSpatializer(SpatializerClient spatializer, HaylenOwner owner) {
+    spatializerOwner.disconnect();
+    std::shared_ptr<Spatializer> placed = std::make_shared<ContractSpatializer>(spatializer);
+    getMixer().setSpatializer(placed);
+    if (owner == 0) {
+        return;
+    }
+
+    const std::weak_ptr<Spatializer> watched = placed;
+    // clang-format off
+    spatializerOwner = lifetimes->onEnd(owner, [this, watched] {
+        if (getMixer().getSpatializer() == watched.lock()) {
+            getMixer().setSpatializer(std::make_shared<PanSpatializer>());
+        }
+    });
+    // clang-format on
+}
+
+void MixerService::setHrtfSet(std::span<const std::byte> data) {
+    if (data.empty()) {
+        getMixer().setHrtfSet(nullptr);
+        return;
+    }
+
+    const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t*>(data.data()), data.size());
+    try {
+        getMixer().setHrtfSet(std::make_shared<const HrtfSet>(HrtfFile::decode(bytes, "setHrtfSet")));
+    } catch (const std::exception& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+}
+
+platform::AudioRouteClient::Headphones MixerService::getHeadphones() noexcept {
+    return getMixer().getHeadphones();
+}
+
+MixerClient::Format MixerService::getFormat() noexcept {
+    return {.sampleRate = getMixer().getSampleRate(), .channels = getMixer().getChannels(), .next = nullptr};
+}
+
+MixerClient::OutputState MixerService::getOutputState() noexcept {
+    return getMixer().getOutputState();
+}
+
+float MixerService::getOutputLatency() noexcept {
+    return getMixer().getOutputLatency();
+}
+
+bool MixerService::isOutputMuted() noexcept {
+    return getMixer().isOutputMuted();
+}
+
+bool MixerService::isInterrupted() noexcept {
+    return getMixer().isInterrupted();
+}
+
+void MixerService::restartOutput() {
+    getMixer().restartOutput();
+}
+
+TapClient MixerService::openTap(std::uint32_t capacityFrames) {
+    std::shared_ptr<Tap> tap;
+    try {
+        tap = getMixer().tapMaster(capacityFrames);
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    } catch (const std::length_error& failure) {
+        throw core::ContractError(HAYLEN_RESULT_OUT_OF_MEMORY, failure.what());
+    }
+
+    return LentTap::lend(std::move(tap));
+}
+
+Mixer& MixerService::getMixer() const {
+    return audio->getMixer();
+}
+
+// A sound of a plugin becomes a streamed sound that keeps a reference of its own, and every later call with the same object finds that sound while it lives.
+Sound MixerService::toSound(SoundClient sound) {
+    Sound found = LentSound::find(sound);
+    if (found.isValid()) {
+        return found;
+    }
+
+    const HaylenObject object = sound.getObject();
+    const std::pair<const void*, void*> key{object.table, object.self};
+    if (const auto known = sounds.find(key); known != sounds.end()) {
+        if (std::shared_ptr<const SoundData> data = known->second.lock()) {
+            return Sound(std::move(data));
+        }
+    }
+
+    const std::shared_ptr<const SharedSound> shared = std::make_shared<const SharedSound>(sound.share());
+    // clang-format off
+    Sound made = refuseInvalid([&] {
+        return Sound::fromStreams([shared] {
+            return std::make_unique<ContractSoundStream>(shared->getClient().open());
+        });
+    });
+    // clang-format on
+    sounds.insert_or_assign(key, made.getData());
+    return made;
+}
+
+// An effect of a plugin keeps its object until the mixer lets go of it, and every later call with the same object finds that effect while it lives.
+std::shared_ptr<Effect> MixerService::toEffect(EffectClient effect) {
+    if (std::shared_ptr<Effect> found = LentEffect::find(effect)) {
+        return found;
+    }
+
+    const HaylenObject object = effect.getObject();
+    const std::pair<const void*, void*> key{object.table, object.self};
+    if (const auto known = effects.find(key); known != effects.end()) {
+        if (std::shared_ptr<ContractEffect> held = known->second.lock()) {
+            return held;
+        }
+    }
+
+    std::shared_ptr<ContractEffect> made = std::make_shared<ContractEffect>(effect);
+    effects.insert_or_assign(key, made);
+    return made;
+}
+
+Mixer::PlayOptions MixerService::toPlayOptions(const MixerClient::PlayOptions& options) {
+    if (options.priority > std::numeric_limits<std::uint8_t>::max()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The priority {} of a voice lies above 255.", options.priority));
+    }
+
+    Mixer::PlayOptions converted{.bus = MixerValues::toBus(options.bus), .volume = options.volume, .pitch = options.pitch, .pitchVariation = options.pitchVariation, .pan = options.pan, .lowFrequencySend = options.lowFrequencySend, .loop = options.loop, .fadeIn = options.fadeIn, .startAt = options.startAt, .processMode = options.processMode, .priority = static_cast<std::uint8_t>(options.priority), .loopStart = options.loopStart, .panningModel = options.panningModel};
+    if (options.positional) {
+        converted.emitter = MixerValues::toEmitter(options.emitter);
+    }
+
+    if (options.loopEnd > 0.0F) {
+        converted.loopEnd = options.loopEnd;
+    }
+
+    converted.effects.reserve(options.effects.size());
+    for (const HaylenObject object : options.effects) {
+        converted.effects.push_back(toEffect(EffectClient(object)));
+    }
+
+    return converted;
+}
+
+} // namespace haylen::audio

@@ -7,17 +7,22 @@
 #include <utility>
 #include <vector>
 
+#include "audio/DecodersService.hpp"
 #include "audio/HrtfFile.hpp"
+#include "audio/MixerService.hpp"
 #include "audio/SoundData.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/audio/DecodersClient.hpp"
 #include "haylen/audio/HrtfSet.hpp"
 #include "haylen/audio/Limiter.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonNumber.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Snapshots.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/MemoryReader.hpp"
@@ -25,19 +30,25 @@
 
 namespace haylen::audio {
 
-AudioPlugin::AudioPlugin(Mixer::Setup platformSetup) : setup(std::move(platformSetup)) {}
+AudioPlugin::AudioPlugin(Mixer::Setup platformSetup) : setup(std::move(platformSetup)), mixerService(std::make_unique<MixerService>()), decodersService(std::make_unique<DecodersService>(decoders)) {}
+
+AudioPlugin::~AudioPlugin() = default;
 
 void AudioPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.audio");
     definition.setName("Audio");
     definition.provide(static_cast<Audio&>(*this));
     definition.provide(decoders);
+    definition.provide(MixerClient::kName, mixerService->getObject());
+    definition.provide(DecodersClient::kName, decodersService->getObject());
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&AudioPlugin::advance>(core::Stages::kPlatform);
     definition.hook<&AudioPlugin::update>(core::Stages::kUpdate);
 }
 
 void AudioPlugin::start(core::Engine& engine) {
+    mixerService->start(engine.getKernel().getLifetimes(), engine.getService<Audio>());
+    decodersService->start(engine.getKernel().getLifetimes());
     core::TypeRegistry& types = engine.getTypes();
     types.add<Mixer::AudioInterrupted>();
     types.add<Mixer::AudioResumed>();
@@ -179,6 +190,7 @@ void AudioPlugin::applyBuses(Mixer& target, const core::Json& stored) {
 
 // Browsers keep the output locked until the user interacts with the page, so an app can show a sound hint until it plays.
 void AudioPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
+    mixerService->update(engine);
     const Mixer::OutputState current = mixer->getOutputState();
     if (std::exchange(outputState, current) == Mixer::OutputState::Locked && current == Mixer::OutputState::Running) {
         engine.getEvents().emit(Mixer::AudioUnlocked{});
@@ -186,6 +198,8 @@ void AudioPlugin::update(core::Engine& engine, const core::Plugin::StageContext&
 }
 
 void AudioPlugin::stop(core::Engine&) {
+    mixerService->stop();
+    decodersService->stop();
     listeners.clear();
     deviceConnection.disconnect();
     if (settings) {
