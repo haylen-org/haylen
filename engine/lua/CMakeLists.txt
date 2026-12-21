@@ -335,6 +335,7 @@ set(HAYLEN_LUA_SOURCES
   src/ui/ImGuiBinding.cpp
   src/ui/NavigationBinding.cpp
   src/ui/NodeBinding.cpp
+  src/ui/PropertyEditorBinding.cpp
   src/ui/ScriptedItemSource.cpp
   src/ui/ScriptedPageSource.cpp
   src/ui/ScriptedScreen.cpp
