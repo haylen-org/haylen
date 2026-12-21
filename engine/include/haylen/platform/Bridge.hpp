@@ -1,6 +1,5 @@
 #pragma once
 
-#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -24,7 +23,9 @@
 
 namespace haylen::platform {
 
-// Request and event channel between the app and native code. Parameters, results and events are JSON with byte buffers next to it and data views that it names by token. Results, events and work that native code posts always reach the frame thread in `pump`. Call ids are unique in the whole process, so a reply that arrives after the app restarted never answers a call of the new app.
+class BridgeRelay;
+
+// Request and event channel between the app and native code. Parameters, results and events are JSON with byte buffers next to it and data views that it names by token. Results, events and work that native code posts always reach the frame thread in `pump`. Call ids come from the relay of the process, so a reply that arrives after the app restarted never answers a call of the new app.
 class Bridge final {
     struct Inbox;
 
@@ -79,8 +80,8 @@ class Bridge final {
     using Dispatcher = std::function<void(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views)>;
     using Canceller = std::function<void(std::uint64_t id, std::string_view method)>;
 
-    // The dispatcher hands calls to native code, and the canceller tells native code that the app no longer waits for one.
-    Bridge(Dispatcher native, Canceller nativeCancel);
+    // The relay numbers the calls, the dispatcher hands them to native code, and the canceller tells native code that the app no longer waits for one.
+    Bridge(BridgeRelay& relay, Dispatcher native, Canceller nativeCancel);
 
     // Tells native code of every call that is still pending that nobody waits for it anymore, so a restarted app inherits no work of the app before it.
     ~Bridge();
@@ -166,9 +167,6 @@ class Bridge final {
 
     static const EmitOptions kDefaultEmitOptions;
 
-    // Every bridge of the process draws from one sequence, so a restarted app never reuses the id of a call that is still in flight.
-    static std::atomic<std::uint64_t> nextCallId;
-
     [[nodiscard]] static Error readFailure(core::Json payload);
 
     // Fills the views of a payload from the tokens of its JSON, or answers why the payload is not valid.
@@ -189,6 +187,7 @@ class Bridge final {
     // Gives up the calls whose timeout passed and tells native code about each one.
     bool expireCalls();
 
+    BridgeRelay& callIds;
     Dispatcher dispatcher;
     Canceller canceller;
     std::unordered_map<std::string, std::shared_ptr<HandlerEntry>> handlers;

@@ -67,9 +67,9 @@ TEST(KeyboardTranslatorTest, TypesWhatThePlainKeyboardCommits) {
 }
 
 TEST(BridgeRelayTest, ForwardsNativeRepliesToTheAttachedBridge) {
-    std::vector<std::string> calls;
-    Bridge bridge([&calls](std::uint64_t, std::string_view method, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) { calls.emplace_back(method); }, [](std::uint64_t, std::string_view) {});
     BridgeRelay relay;
+    std::vector<std::string> calls;
+    Bridge bridge(relay, [&calls](std::uint64_t, std::string_view method, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) { calls.emplace_back(method); }, [](std::uint64_t, std::string_view) {});
     std::vector<Bridge::Result> results;
     std::vector<core::Json> events;
     const std::uint64_t call = bridge.call("native.method", {.json = core::Json::object()}, [&](Bridge::Result result) { results.push_back(std::move(result)); });
@@ -102,10 +102,10 @@ TEST(BridgeRelayTest, ForwardsNativeRepliesToTheAttachedBridge) {
 }
 
 TEST(BridgeRelayTest, KeepsTheNewestEventsOfNativeLibrariesForTheNextApp) {
-    Bridge bridge([](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
+    BridgeRelay relay;
+    Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
     std::vector<core::Json> samples;
     core::Connection connection = bridge.on("native.sample", [&](const Bridge::Payload& payload) { samples.push_back(payload.json); });
-    BridgeRelay relay;
     for (std::size_t index = 0; index < KeptEvents::kLimitPerName + 8; ++index) {
         relay.emitOrKeep({.name = "native.sample", .json = std::to_string(index)});
     }
@@ -232,7 +232,8 @@ TEST(GamepadVendorsTest, FindsTheVendorWhereTheBrowserWritesIt) {
 }
 
 TEST(BridgeTest, KeepsTheMessageCodeAndDataOfEveryFailure) {
-    Bridge bridge([](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
+    BridgeRelay relay;
+    Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
     std::vector<Bridge::Result> results;
     std::vector<std::uint64_t> calls;
     for (int index = 0; index < 9; ++index) {
@@ -264,8 +265,9 @@ TEST(BridgeTest, KeepsTheMessageCodeAndDataOfEveryFailure) {
 }
 
 TEST(BridgeTest, TimesOutAndCancelsCallsAndTellsNativeCode) {
+    BridgeRelay relay;
     std::vector<std::pair<std::uint64_t, std::string>> cancelled;
-    Bridge bridge([](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [&cancelled](std::uint64_t id, std::string_view method) { cancelled.emplace_back(id, method); });
+    Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [&cancelled](std::uint64_t id, std::string_view method) { cancelled.emplace_back(id, method); });
     Bridge::Reply late;
     bridge.registerHandler("engine.slow", [&late](const Bridge::Payload&, Bridge::Reply reply) { late = std::move(reply); });
 
@@ -295,10 +297,11 @@ TEST(BridgeTest, TimesOutAndCancelsCallsAndTellsNativeCode) {
 
 // A bridge that goes away, as the one of an app that restarts does, tells native code of every call it still waited for, so native work such as a watch that streams events stops with it.
 TEST(BridgeTest, CancelsThePendingNativeCallsWhenItGoesAway) {
+    BridgeRelay relay;
     std::vector<std::pair<std::uint64_t, std::string>> cancelled;
     std::uint64_t watch = 0;
     {
-        Bridge bridge([](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [&cancelled](std::uint64_t id, std::string_view method) { cancelled.emplace_back(id, method); });
+        Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [&cancelled](std::uint64_t id, std::string_view method) { cancelled.emplace_back(id, method); });
         bridge.registerHandler("engine.slow", [](const Bridge::Payload&, Bridge::Reply) {});
         watch = bridge.call("native.watch", {}, [](const Bridge::Result&) {});
         bridge.call("engine.slow", {}, [](const Bridge::Result&) {});
@@ -310,10 +313,11 @@ TEST(BridgeTest, CancelsThePendingNativeCallsWhenItGoesAway) {
 }
 
 TEST(BridgeTest, RunsPostedWorkOnTheFrameThreadUntilTheBridgeIsGone) {
+    BridgeRelay relay;
     std::vector<std::thread::id> threads;
     // clang-format off
-    Bridge::Mailbox kept = [&threads] {
-        Bridge bridge([](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
+    Bridge::Mailbox kept = [&threads, &relay] {
+        Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
         Bridge::Mailbox mailbox = bridge.getMailbox();
         std::thread worker([&] { EXPECT_TRUE(mailbox.post([&threads] { threads.push_back(std::this_thread::get_id()); })); });
         worker.join();
@@ -330,7 +334,8 @@ TEST(BridgeTest, RunsPostedWorkOnTheFrameThreadUntilTheBridgeIsGone) {
 }
 
 TEST(BridgeTest, HandsOverRepliesEventsAndPostedWorkInTheOrderTheyArrived) {
-    Bridge bridge([](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
+    BridgeRelay relay;
+    Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
     std::vector<std::string> order;
     const core::Connection progress = bridge.on("download.progress", [&order](const Bridge::Payload& payload) { order.push_back("progress " + payload.json.dump()); });
     const std::uint64_t call = bridge.call("download.start", {.json = core::Json::object()}, [&order](const Bridge::Result&) { order.emplace_back("done"); });
@@ -343,18 +348,20 @@ TEST(BridgeTest, HandsOverRepliesEventsAndPostedWorkInTheOrderTheyArrived) {
 }
 
 TEST(BridgeTest, LeavesNoCallBehindWhenItsHandlerThrows) {
-    Bridge bridge([](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
+    BridgeRelay relay;
+    Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
     bridge.registerHandler("broken", [](const Bridge::Payload&, const Bridge::Reply&) { throw std::runtime_error("The handler failed."); });
     EXPECT_THROW((void)bridge.call("broken", {.json = core::Json::object()}, {}), std::runtime_error);
     EXPECT_EQ(bridge.getPendingCallCount(), 0U);
 }
 
 TEST(BridgeTest, KeepsLateRepliesAwayFromOtherBridges) {
+    BridgeRelay relay;
     std::vector<std::string> answers;
     Bridge::Reply late;
     std::uint64_t oldCall = 0;
     {
-        Bridge old([](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
+        Bridge old(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
         old.registerHandler("slow", [&late](const Bridge::Payload&, Bridge::Reply reply) { late = std::move(reply); });
         oldCall = old.call("slow", {.json = core::Json::object()}, [&answers](Bridge::Result) { answers.emplace_back("old"); });
         EXPECT_EQ(old.getPendingCallCount(), 1U);
@@ -362,7 +369,7 @@ TEST(BridgeTest, KeepsLateRepliesAwayFromOtherBridges) {
 
     // The reply of a destroyed bridge goes nowhere, and a restarted app never shares call ids with the old one.
     late({.ok = true});
-    Bridge restarted([](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
+    Bridge restarted(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
     const std::uint64_t newCall = restarted.call("native.method", {.json = core::Json::object()}, [&answers](Bridge::Result result) { answers.push_back(result.value.json.get<std::string>()); });
     EXPECT_NE(newCall, oldCall);
     restarted.resolve(oldCall, true, R"("stale")");
@@ -416,7 +423,8 @@ TEST(BridgeTest, RoutesCallsToHandlersAndNativeCode) {
 }
 
 TEST(BridgeTest, RetainsEventsUntilTheFirstListenerConnects) {
-    Bridge bridge([](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
+    BridgeRelay relay;
+    Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
     std::vector<core::Json> opened;
     std::vector<core::Json> purchases;
 
@@ -457,8 +465,9 @@ TEST(BridgeTest, RetainsEventsUntilTheFirstListenerConnects) {
 }
 
 TEST(BridgeTest, SendsCallsWhoseAnswerNobodyNeeds) {
+    BridgeRelay relay;
     std::vector<std::pair<std::uint64_t, std::string>> dispatched;
-    Bridge bridge([&dispatched](std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) { dispatched.emplace_back(id, std::string(method) + " " + std::string(params)); }, [](std::uint64_t, std::string_view) {});
+    Bridge bridge(relay, [&dispatched](std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) { dispatched.emplace_back(id, std::string(method) + " " + std::string(params)); }, [](std::uint64_t, std::string_view) {});
     int counted = 0;
     // clang-format off
     bridge.registerHandler("engine.count", [&counted](const Bridge::Payload& params, Bridge::Reply reply) {
@@ -501,10 +510,12 @@ TEST(BridgeTest, DeliversNativeEventsToSubscribers) {
     bridge.emit("app.link", "{}");
     fixture.frames(1);
     EXPECT_EQ(payloads.size(), 2U);
-    EXPECT_THROW(Bridge({}, {}), std::invalid_argument);
+    BridgeRelay relay;
+    EXPECT_THROW(Bridge(relay, {}, {}), std::invalid_argument);
 }
 
 TEST(BridgeTest, CarriesByteBuffersBothWays) {
+    BridgeRelay relay;
     std::string sentJson;
     std::vector<std::vector<std::byte>> sent;
     // clang-format off
@@ -513,7 +524,7 @@ TEST(BridgeTest, CarriesByteBuffersBothWays) {
         sent.assign(buffers.begin(), buffers.end());
     };
     // clang-format on
-    Bridge bridge(dispatch, [](std::uint64_t, std::string_view) {});
+    Bridge bridge(relay, dispatch, [](std::uint64_t, std::string_view) {});
     const std::vector<std::byte> photo{std::byte{0x89}, std::byte{'P'}, std::byte{0}, std::byte{0xFF}};
     std::vector<Bridge::Result> results;
     const auto record = [&results](Bridge::Result result) { results.push_back(std::move(result)); };
@@ -552,13 +563,14 @@ TEST(BridgeTest, CarriesByteBuffersBothWays) {
 }
 
 TEST(BridgeTest, CarriesDataViewsWithoutCopyingTheirBytes) {
+    BridgeRelay relay;
     std::vector<varn::dataview::DataView> dispatched;
     // clang-format off
     const auto dispatch = [&](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView> views) {
         dispatched.assign(views.begin(), views.end());
     };
     // clang-format on
-    Bridge bridge(dispatch, [](std::uint64_t, std::string_view) {});
+    Bridge bridge(relay, dispatch, [](std::uint64_t, std::string_view) {});
     std::vector<Bridge::Result> results;
     const auto record = [&results](Bridge::Result result) { results.push_back(std::move(result)); };
 
@@ -598,7 +610,8 @@ TEST(BridgeTest, CarriesDataViewsWithoutCopyingTheirBytes) {
 }
 
 TEST(BridgeTest, GathersTheBatchedEventsOfAFrameIntoOneList) {
-    Bridge bridge([](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
+    BridgeRelay relay;
+    Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
     std::vector<std::string> heard;
     std::vector<Bridge::Payload> readings;
     // clang-format off
@@ -640,8 +653,9 @@ TEST(BridgeTest, GathersTheBatchedEventsOfAFrameIntoOneList) {
 
 // A handler whose owner ended leaves its method to native code, which the next call reaches.
 TEST(BridgeTest, AHandlerWhoseOwnerEndedLeavesItsMethodToNativeCode) {
+    BridgeRelay relay;
     std::vector<std::string> dispatched;
-    Bridge bridge([&dispatched](std::uint64_t, std::string_view method, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) { dispatched.emplace_back(method); }, [](std::uint64_t, std::string_view) {});
+    Bridge bridge(relay, [&dispatched](std::uint64_t, std::string_view method, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) { dispatched.emplace_back(method); }, [](std::uint64_t, std::string_view) {});
     core::LifetimeSource owner;
     int handled = 0;
     const core::Connection connection = bridge.registerHandler("app.greet", [&handled](const Bridge::Payload&, const Bridge::Reply&) { ++handled; }, owner.getLifetime());

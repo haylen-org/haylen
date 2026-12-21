@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -27,10 +28,14 @@ class BridgeRelay final {
     // Sends the event like `emit`, or keeps it while no app runs for the bridge of the next app, up to `KeptEvents::kLimitPerName` of each name, so the events that native libraries send while the app launches or restarts reach it. Throws `std::invalid_argument` for a kept event whose JSON names a data view that is gone.
     void emitOrKeep(KeptEvents::Event event);
 
+    // The id of a new call of any bridge, unique in the whole process, so a restarted app never reuses the id of a call that is still in flight.
+    [[nodiscard]] std::uint64_t takeCallId() noexcept;
+
   private:
     std::mutex mutex;
     Bridge* bridge = nullptr;
     KeptEvents kept;
+    std::atomic<std::uint64_t> nextCallId = 1;
 };
 
 } // namespace haylen::platform

@@ -8,12 +8,12 @@
 
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/core/Log.hpp"
+#include "platform/BridgeRelay.hpp"
 #include "varn/dataview/DataViewJson.h"
 
 namespace haylen::platform {
 
 const Bridge::EmitOptions Bridge::kDefaultEmitOptions{};
-std::atomic<std::uint64_t> Bridge::nextCallId{1};
 
 bool Bridge::Mailbox::post(std::function<void()> task) const {
     const std::shared_ptr<Inbox> target = inbox.lock();
@@ -26,7 +26,7 @@ bool Bridge::Mailbox::post(std::function<void()> task) const {
     return true;
 }
 
-Bridge::Bridge(Dispatcher native, Canceller nativeCancel) : dispatcher(std::move(native)), canceller(std::move(nativeCancel)) {
+Bridge::Bridge(BridgeRelay& relay, Dispatcher native, Canceller nativeCancel) : callIds(relay), dispatcher(std::move(native)), canceller(std::move(nativeCancel)) {
     if (!dispatcher || !canceller) {
         throw std::invalid_argument("The platform bridge needs a native dispatcher and a canceller.");
     }
@@ -85,7 +85,7 @@ std::uint64_t Bridge::call(std::string_view method, const Payload& params, Callb
 
     core::JsonBytes::validate(params.json, params.buffers.size());
     const std::vector<varn::dataview::DataView> views = varn::dataview::DataViewJson::acquire(params.json);
-    const std::uint64_t id = nextCallId.fetch_add(1);
+    const std::uint64_t id = callIds.takeCallId();
     Pending entry{.callback = std::move(callback), .method = std::string(method), .native = !hasHandler(method)};
     if (timeout) {
         entry.deadline = std::chrono::steady_clock::now() + *timeout;
@@ -120,7 +120,7 @@ void Bridge::send(std::string_view method, const Payload& params) {
     }
 
     core::JsonBytes::validate(params.json, params.buffers.size());
-    start(nextCallId.fetch_add(1), method, params, varn::dataview::DataViewJson::acquire(params.json), [](const Result&) {});
+    start(callIds.takeCallId(), method, params, varn::dataview::DataViewJson::acquire(params.json), [](const Result&) {});
 }
 
 void Bridge::start(std::uint64_t id, std::string_view method, const Payload& params, std::span<const varn::dataview::DataView> views, Reply reply) {

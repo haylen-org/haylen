@@ -43,6 +43,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
 
     // clang-format off
     bridge = std::make_unique<Bridge>(
+        state.nativeReplies.getBridgeRelay(),
         [this](std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
             dispatchNative(id, method, params, buffers, views);
         },

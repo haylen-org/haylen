@@ -53,4 +53,8 @@ void BridgeRelay::emitOrKeep(KeptEvents::Event event) {
     kept.keep(std::move(event));
 }
 
+std::uint64_t BridgeRelay::takeCallId() noexcept {
+    return nextCallId.fetch_add(1);
+}
+
 } // namespace haylen::platform
