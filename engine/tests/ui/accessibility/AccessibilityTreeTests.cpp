@@ -1,0 +1,155 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/ui/Context.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/accessibility/AccessibilityProvider.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
+#include "haylen/ui/layers/Layer.hpp"
+#include "platform/SystemStateService.hpp"
+#include "support/UiFixture.hpp"
+
+namespace haylen::ui {
+
+class AccessibilityTreeTest : public ::testing::Test, public test::UiFixture {
+  protected:
+    using Element = platform::AccessibilityElement;
+
+    // A map that a plugin draws without nodes, whose harbors screen readers read and press, and which writes down the actions it hears.
+    class MapProvider final : public AccessibilityProvider {
+      public:
+        void describe(AccessibilityTree& tree, const Context& context) override {
+            tree.addProvided(context, {.id = 1, .bounds = {100.0F, 100.0F, 200.0F, 100.0F}, .role = Element::Role::Group, .label = "North isle"});
+            tree.addProvided(context, {.id = 2, .parent = 1, .bounds = {120.0F, 120.0F, 40.0F, 40.0F}, .role = Element::Role::Button, .label = "Harbor", .actions = Element::Activate});
+        }
+
+        bool perform(std::uint64_t element, Element::Action action) override {
+            performed.emplace_back(element, action);
+            return true;
+        }
+
+        std::vector<std::pair<std::uint64_t, Element::Action>> performed;
+    };
+
+    // A layer that grafts the elements of its provider under an element of its own.
+    class MapLayer final : public Layer {
+      public:
+        explicit MapLayer(std::shared_ptr<MapProvider> mapProvider) : provider(std::move(mapProvider)) {}
+
+        [[nodiscard]] int getOrder() const noexcept override {
+            return 1;
+        }
+
+        void describeAccessibility(AccessibilityTree& tree, const Context& context) override {
+            tree.graft(context, provider, 1, {0.0F, 0.0F, 400.0F, 300.0F}, Element::Role::Group, "Map");
+        }
+
+      private:
+        std::shared_ptr<MapProvider> provider;
+    };
+
+    void SetUp() override {
+        getFixture().device().setAccessibilityTreeWanted(true);
+    }
+
+    [[nodiscard]] const std::vector<Element>& getLastElements() {
+        const auto& trees = getFixture().device().getAccessibilityTrees();
+        if (trees.empty()) {
+            throw std::runtime_error("The platform received no accessibility tree.");
+        }
+
+        return trees.back().elements;
+    }
+
+    // Returns the element with the label in the last tree, which throws when there is none, so a test never reads an element that is missing.
+    [[nodiscard]] const Element& get(std::string_view label) {
+        const std::vector<Element>& elements = getLastElements();
+        const auto found = std::ranges::find(elements, label, &Element::label);
+        if (found == elements.end()) {
+            throw std::runtime_error("The accessibility tree has no element \"" + std::string(label) + "\".");
+        }
+
+        return *found;
+    }
+
+    core::LifetimeSource owner;
+};
+
+// The id of an element comes from the handle of its node, so it lasts while the node changes, and the same tree in two GUIs gives every element an id of its own.
+TEST_F(AccessibilityTreeTest, KeepsTheIdOfAnElementWhileItsNodeLives) {
+    auto first = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "play", "text": "Play"}]})");
+    auto second = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "play", "text": "Play"}]})");
+    frames(2);
+    const std::vector<Element>& elements = getLastElements();
+    ASSERT_EQ(std::ranges::count(elements, std::string_view("Play"), &Element::label), 2);
+    const auto play = std::ranges::find(elements, std::string_view("Play"), &Element::label);
+    const auto other = std::ranges::find(play + 1, elements.end(), std::string_view("Play"), &Element::label);
+    ASSERT_NE(other, elements.end());
+    EXPECT_NE(play->id, other->id);
+
+    const std::uint64_t id = play->id;
+    first->set("play", {{"text", "Pause"}});
+    frames(2);
+    EXPECT_EQ(get("Pause").id, id);
+}
+
+// A scroll changes the offset of the area alone, and its content keeps the boxes it had in the area, which the screen reader cuts to what the area shows.
+TEST_F(AccessibilityTreeTest, ScrollsTheContentOfAnAreaByItsOffset) {
+    std::string rows;
+    for (int row = 1; row <= 10; ++row) {
+        rows += std::string(row > 1 ? ", " : "") + R"({"kind": "button", "text": "Row )" + std::to_string(row) + R"(", "height": 40})";
+    }
+
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "list", "height": 100, "accessibilityLabel": "List", "children": [{"kind": "column", "gap": 0, "children": [)" + rows + "]}]}]})");
+    frames(2);
+    const Element list = get("List");
+    const math::Rect third = get("Row 3").box;
+    EXPECT_TRUE(list.has(Element::ClipsChildren));
+    EXPECT_FLOAT_EQ(list.offset.y, 0.0F);
+
+    gui->command(getUi().getContext(), "list", "scrollTo", {{"offset", 60}, {"animated", false}});
+    frames(2);
+    const auto& trees = getFixture().device().getAccessibilityTrees();
+    const auto scrolled = std::ranges::find_if(trees, [&](const auto& tree) { return tree.changed == 1; });
+    ASSERT_NE(scrolled, trees.end());
+
+    const Element& moved = get("List");
+    EXPECT_GT(moved.offset.y, 0.0F);
+    EXPECT_FLOAT_EQ(get("Row 3").box.y, third.y - moved.offset.y);
+    EXPECT_FLOAT_EQ(get("Row 1").bounds.height, 0.0F);
+}
+
+// The elements of a provider lie under its graft point, and the actions of a screen reader on them reach the provider by the ids it gave them.
+TEST_F(AccessibilityTreeTest, GraftsTheElementsOfAProviderUnderItsLayer) {
+    auto provider = std::make_shared<MapProvider>();
+    getUi().addLayer(std::make_shared<MapLayer>(provider), owner.getLifetime());
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "text": "Play"}]})");
+    frames(2);
+
+    const Element& map = get("Map");
+    const Element& isle = get("North isle");
+    const Element& harbor = get("Harbor");
+    EXPECT_EQ(isle.parent, map.id);
+    EXPECT_EQ(harbor.parent, isle.id);
+    EXPECT_NE(harbor.id, 2U);
+
+    platform::SystemStateService::reportAccessibilityAction({.element = harbor.id, .action = Element::Activate});
+    frames(2);
+    ASSERT_EQ(provider->performed.size(), 1U);
+    EXPECT_EQ(provider->performed.front().first, 2U);
+    EXPECT_EQ(provider->performed.front().second, Element::Activate);
+}
+
+} // namespace haylen::ui

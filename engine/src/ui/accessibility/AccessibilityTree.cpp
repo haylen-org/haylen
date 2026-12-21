@@ -2,12 +2,16 @@
 
 #include <array>
 #include <charconv>
+#include <cmath>
+#include <memory>
 #include <string>
 #include <utility>
 
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/NodeTable.hpp"
+#include "haylen/ui/accessibility/AccessibilityProvider.hpp"
 
 namespace haylen::ui {
 
@@ -18,6 +22,8 @@ void AccessibilityTree::beginFrame() noexcept {
     focused = 0;
     fieldLabel = {};
     levels.clear();
+    graftCount = 0;
+    grafting.reset();
 }
 
 std::string_view AccessibilityTree::beginFieldLabel(std::string_view label) noexcept {
@@ -25,10 +31,11 @@ std::string_view AccessibilityTree::beginFieldLabel(std::string_view label) noex
 }
 
 // A node that the app hides from screen readers hides its children too, and a node that its kind leaves out still becomes an element when the app gives it a role or a label.
-void AccessibilityTree::enter(Context& context, const Component& component, ImGuiID node, const math::Rect& bounds) {
+void AccessibilityTree::enter(Context& context, const Component& component, ImGuiID drawId, const math::Rect& bounds) {
     const Component::CommonProperties& common = component.getCommon();
+    const std::uint64_t node = getNodeId(context, component, drawId);
     if ((!levels.empty() && levels.back().hidden) || common.accessibilityHidden) {
-        levels.push_back({.hidden = true});
+        levels.push_back({.node = node, .hidden = true});
         return;
     }
 
@@ -38,7 +45,7 @@ void AccessibilityTree::enter(Context& context, const Component& component, ImGu
     const bool moves = component.isDragNode();
     if (!described && !moves && common.accessibilityLabel.isEmpty() && !common.accessibilityRole) {
         --count;
-        levels.push_back({.firstTarget = context.getFocus().getTargetCount()});
+        levels.push_back({.node = node, .firstTarget = context.getFocus().getTargetCount()});
         return;
     }
 
@@ -77,7 +84,7 @@ void AccessibilityTree::enter(Context& context, const Component& component, ImGu
         element.states |= Element::Disabled;
     }
 
-    levels.push_back({.element = index, .firstTarget = context.getFocus().getTargetCount()});
+    levels.push_back({.node = node, .element = index, .firstTarget = context.getFocus().getTargetCount()});
 }
 
 // The first focus target the element registered is the one its actions reach, and an element without one, such as a disabled control, offers no action.
@@ -111,7 +118,7 @@ void AccessibilityTree::addElement(const Context& context, std::uint64_t id, con
         return;
     }
 
-    Element& element = add(context, id, bounds);
+    Element& element = add(context, combine(getNode(), id), bounds);
     element.role = role;
     element.label.assign(label);
 }
@@ -120,11 +127,11 @@ void AccessibilityTree::beginGroup(const Context& context, std::uint64_t id, con
     const std::size_t before = count;
     addElement(context, id, bounds, role, label);
     if (count == before) {
-        levels.push_back({.hidden = !levels.empty() && levels.back().hidden});
+        levels.push_back({.node = getNode(), .hidden = !levels.empty() && levels.back().hidden});
         return;
     }
 
-    levels.push_back({.element = before});
+    levels.push_back({.node = getNode(), .element = before});
 }
 
 void AccessibilityTree::endGroup() {
@@ -135,11 +142,11 @@ void AccessibilityTree::beginMerged(const Context& context, ImGuiID target, cons
     const std::size_t before = count;
     addPart(context, target, bounds, role, {}, states);
     if (count == before) {
-        levels.push_back({.hidden = !levels.empty() && levels.back().hidden});
+        levels.push_back({.node = getNode(), .hidden = !levels.empty() && levels.back().hidden});
         return;
     }
 
-    levels.push_back({.element = before});
+    levels.push_back({.node = getNode(), .element = before});
 }
 
 // Each text inside the merged element joins its label in the order it drew and leaves the tree, while the elements that it held move to the merged element, and the other elements stay in their order, keeping their storage for the next frame.
@@ -159,6 +166,7 @@ void AccessibilityTree::endMerged() {
                 std::swap(elements[kept], inner);
                 std::swap(targets[kept], targets[index]);
                 std::swap(buttons[kept], buttons[index]);
+                std::swap(provided[kept], provided[index]);
             }
 
             ++kept;
@@ -240,7 +248,70 @@ bool AccessibilityTree::takePress(ImGuiID item) noexcept {
 }
 
 void AccessibilityTree::beginHidden() {
-    levels.push_back({.hidden = true});
+    levels.push_back({.node = getNode(), .hidden = true});
+}
+
+void AccessibilityTree::clipChildren(const Context& context, math::Vec2 offset) {
+    if (!enabled || levels.empty() || !levels.back().element) {
+        return;
+    }
+
+    Level& level = levels.back();
+    Element& element = elements[*level.element];
+    element.states |= Element::ClipsChildren;
+    element.offset = offset;
+    level.contentClip = context.getClip();
+}
+
+// The graft point is an element of its own under the element around it, and the elements of the provider lie under it by the ids the provider gives them.
+void AccessibilityTree::graft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, std::uint64_t id, const math::Rect& bounds, Element::Role role, std::string_view label) {
+    const std::size_t before = count;
+    addElement(context, id, bounds, role, label);
+    if (count == before) {
+        return;
+    }
+
+    if (graftCount == grafts.size()) {
+        grafts.emplace_back();
+    }
+
+    const std::size_t index = graftCount++;
+    grafts[index] = {.provider = provider, .node = elements[before].id};
+    grafting = index;
+    levels.push_back({.node = elements[before].id, .element = before});
+    provider->describe(*this, context);
+    levels.pop_back();
+    grafting.reset();
+}
+
+void AccessibilityTree::addProvided(const Context& context, const Element& described) {
+    if (!grafting || described.id == 0) {
+        return;
+    }
+
+    const std::uint64_t node = grafts[*grafting].node;
+    Element& element = add(context, combine(node, described.id), described.bounds);
+    element.parent = described.parent == 0 ? node : combine(node, described.parent);
+    element.role = described.role;
+    element.label.assign(described.label);
+    element.value.assign(described.value);
+    element.hint.assign(described.hint);
+    element.states = described.states;
+    element.actions = described.actions;
+    provided[count - 1] = Provided{.graft = *grafting, .id = described.id};
+}
+
+bool AccessibilityTree::performProvided(std::uint64_t element, Element::Action action) {
+    for (std::size_t index = 0; index < count; ++index) {
+        if (elements[index].id != element || !provided[index]) {
+            continue;
+        }
+
+        const std::shared_ptr<AccessibilityProvider> provider = grafts[provided[index]->graft].provider.lock();
+        return provider != nullptr && provider->perform(provided[index]->id, action);
+    }
+
+    return false;
 }
 
 void AccessibilityTree::endHidden() {
@@ -288,20 +359,26 @@ std::optional<ImGuiID> AccessibilityTree::findTarget(std::uint64_t element) cons
 }
 
 // The bounds clamp into the clip of the window, which keeps the part that shows and turns bounds wholly outside it into a line on its nearest edge. Nodes that the transforms of the window scale to nothing show nowhere, so their element has no area.
+// The box of an element inside the content of an element that clips its children stays whole, since the screen reader cuts it there, so a scroll leaves it as it was. Any other clip cuts the box as it cuts the bounds.
 Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const math::Rect& bounds) {
     if (count == elements.size()) {
         elements.emplace_back();
         targets.push_back(0);
         buttons.push_back(0);
+        provided.emplace_back();
     }
 
     const std::optional<math::Rect> clip = context.getClip();
     const math::Rect shown = clip ? math::Rect::fromMinMax(clip->clamp(bounds.getMin()), clip->clamp(bounds.getMax())) : math::Rect{bounds.getCenter().x, bounds.getCenter().y, 0.0F, 0.0F};
+    const Level* clipping = findClipping();
+    const bool whole = clip && clipping != nullptr && clipping->contentClip && isSameClip(*clip, *clipping->contentClip);
 
     Element& element = elements[count];
     element.id = id;
     element.parent = getParent();
     element.bounds = shown;
+    element.box = whole ? bounds : shown;
+    element.offset = {};
     element.role = Element::Role::Group;
     element.label.clear();
     element.value.clear();
@@ -316,8 +393,49 @@ Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const 
     element.text.selectionEnd = 0;
     targets[count] = 0;
     buttons[count] = 0;
+    provided[count].reset();
     ++count;
     return element;
+}
+
+std::uint64_t AccessibilityTree::getNode() const noexcept {
+    return levels.empty() ? 0 : levels.back().node;
+}
+
+// A node of a GUI takes its id from its handle in the table of its GUI, and a node drawn outside a GUI, which has no handle, from its place among the nodes around it.
+std::uint64_t AccessibilityTree::getNodeId(const Context& context, const Component& component, ImGuiID drawId) const noexcept {
+    const NodeTable* table = context.getNodeTable();
+    const NodeHandle handle = component.getHandle();
+    if (table == nullptr || handle.isNull()) {
+        return combine(getNode(), drawId);
+    }
+
+    const std::uint64_t slot = (static_cast<std::uint64_t>(handle.index) << 32U) | handle.generation;
+    return combine(table->getIdentity(), slot);
+}
+
+const AccessibilityTree::Level* AccessibilityTree::findClipping() const noexcept {
+    for (auto level = levels.rbegin(); level != levels.rend(); ++level) {
+        if (level->contentClip) {
+            return &*level;
+        }
+    }
+
+    return nullptr;
+}
+
+// The mix of splitmix64 spreads every bit of both ids over the result.
+std::uint64_t AccessibilityTree::combine(std::uint64_t node, std::uint64_t part) noexcept {
+    std::uint64_t value = node ^ (part + 0x9e3779b97f4a7c15ULL + (node << 6U) + (node >> 2U));
+    value = (value ^ (value >> 30U)) * 0xbf58476d1ce4e5b9ULL;
+    value = (value ^ (value >> 27U)) * 0x94d049bb133111ebULL;
+    value ^= value >> 31U;
+    return value == 0 ? 1 : value;
+}
+
+bool AccessibilityTree::isSameClip(const math::Rect& first, const math::Rect& second) noexcept {
+    const bool start = std::fabs(first.x - second.x) <= kClipTolerance && std::fabs(first.y - second.y) <= kClipTolerance;
+    return start && std::fabs(first.width - second.width) <= kClipTolerance && std::fabs(first.height - second.height) <= kClipTolerance;
 }
 
 std::uint64_t AccessibilityTree::getParent() const noexcept {

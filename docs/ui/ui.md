@@ -1411,6 +1411,27 @@ ui.mount(ui.row{
 })
 ```
 
+The tree reaches the platform in small updates. Each element keeps its id while its node lives, since the id comes from the handle of the node in its GUI and from the id that the node gives each of its parts, such as the options of a radio group. After the first tree, the platform receives only the elements that changed and the ids of the elements that went away. An area that scrolls, such as a `scroll` or a `collection`, clips the elements of its content and tells the screen reader how far it scrolled. Its content keeps its place inside the area, so a scroll changes one element, and the screen reader cuts the content to what the area shows.
+
+A C++ plugin whose part of the UI draws without nodes, such as a layer that draws a map, describes it with a `ui::AccessibilityProvider`. The layer grafts the elements of its provider under an element of its own in its `describeAccessibility`, and the screen reader reaches the provider with its actions on those elements.
+
+```cpp
+class MapProvider final : public haylen::ui::AccessibilityProvider {
+  public:
+    void describe(haylen::ui::AccessibilityTree& tree, const haylen::ui::Context& context) override {
+        tree.addProvided(context, {.id = 1, .bounds = {120.0F, 120.0F, 40.0F, 40.0F}, .role = haylen::platform::AccessibilityElement::Role::Button, .label = "Harbor", .actions = haylen::platform::AccessibilityElement::Activate});
+    }
+
+    bool perform(std::uint64_t element, haylen::platform::AccessibilityElement::Action action) override {
+        return element == 1 && action == haylen::platform::AccessibilityElement::Activate && sailToHarbor();
+    }
+};
+
+void MapLayer::describeAccessibility(haylen::ui::AccessibilityTree& tree, const haylen::ui::Context& context) {
+    tree.graft(context, provider, 1, area, haylen::platform::AccessibilityElement::Role::Group, "Map");
+}
+```
+
 ### Accessibility settings
 
 The UI follows the [accessibility settings](../lua-api/accessibility.md) of the system without any code:

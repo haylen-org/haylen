@@ -2,16 +2,19 @@
 
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityClient.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
@@ -101,6 +104,7 @@ class Accessibility final {
         std::uint64_t parent = 0;
         std::uint32_t order = 0;
         math::Rect bounds;
+        math::Vec2 offset{};
         AccessibilityElement::Role role = AccessibilityElement::Role::Group;
         std::string label;
         std::string value;
@@ -112,6 +116,7 @@ class Accessibility final {
     };
 
     void send();
+    [[nodiscard]] std::optional<std::size_t> findIndex(std::uint64_t id) const noexcept;
     [[nodiscard]] static bool isSame(const Delivered& last, const AccessibilityClient::Element& element) noexcept;
 
     core::EventBus& events;
@@ -122,8 +127,8 @@ class Accessibility final {
     std::vector<AccessibilityElement> elements;
     std::uint64_t focused = 0;
     std::vector<HaylenPlatformAccessibilityElement> sent;
-    std::unordered_map<std::uint64_t, std::size_t> indices;
-    std::unordered_map<std::uint64_t, std::uint32_t> orders;
+    std::vector<std::pair<std::uint64_t, std::size_t>> indices;
+    std::vector<std::uint32_t> childCounts;
     std::unordered_map<std::uint64_t, Delivered> delivered;
     std::vector<std::uint64_t> removed;
     bool replacing = true;

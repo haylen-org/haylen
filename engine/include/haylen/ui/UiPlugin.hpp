@@ -17,6 +17,7 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/SystemInfo.hpp"
@@ -46,6 +47,10 @@ namespace haylen::core {
 class Scene;
 struct SceneView;
 } // namespace haylen::core
+
+namespace haylen::graphics {
+class Viewport;
+}
 
 namespace haylen::ui {
 class DebugLayer;
@@ -329,6 +334,7 @@ class UiPlugin final : public core::Plugin {
     // Performs an action that a screen reader asked of an element of the last frame, and hands the elements of this frame to the platform.
     void perform(const platform::Accessibility::Request& request);
     void publishAccessibility(core::Engine& engine);
+    [[nodiscard]] math::Rect toFramebuffer(const graphics::Viewport& viewport, const math::Rect& rect) const;
     void deliverEvents();
 
     // Unmounts the GUIs whose owner ended.

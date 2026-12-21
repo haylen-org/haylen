@@ -901,6 +901,14 @@ void Component::draw(Context& context) {
         inspector.noteDrawn(context, *this, bounds);
     }
 
+    // A node of a collection cell, which its GUI never builds, takes a handle of the GUI that draws it as it first draws, so the pointer and screen readers reach it as they reach every node.
+    if (handle.isNull() && nodeTable == nullptr) {
+        if (NodeTable* table = context.getNodeTable()) {
+            handle = table->add(*this);
+            nodeTable = table;
+        }
+    }
+
     ImGui::PushID(static_cast<int>(key.getValue()));
     drawId = ImGui::GetID("##node");
     FocusNavigator& focus = context.getFocus();
@@ -938,14 +946,6 @@ void Component::draw(Context& context) {
 
     if (!common.enabled) {
         ImGui::BeginDisabled();
-    }
-
-    // A node of a collection cell, which its GUI never builds, takes a handle of the GUI that draws it as it first draws, so the pointer reaches it as it reaches every node.
-    if (handle.isNull() && nodeTable == nullptr) {
-        if (NodeTable* table = context.getNodeTable()) {
-            handle = table->add(*this);
-            nodeTable = table;
-        }
     }
 
     // The node enters the display list of its GUI before what it draws, so the nodes inside it lie in it and over it. A node that the pointer drags leaves the pointer to the targets under it.

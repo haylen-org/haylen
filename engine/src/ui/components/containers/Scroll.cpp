@@ -231,6 +231,7 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
     if (child != nullptr) {
         const double shownOffset = std::clamp(offset, 0.0, scroller.getMaximum());
         context.pushClip(box);
+        context.getAccessibility().clipChildren(context, -translation);
         const bool faded = ScrollFade::begin(context, box, horizontal, shownOffset, scroller.getMaximum() - shownOffset);
         const bool stretched = ScrollStretch::begin(context, scroller, box, horizontal, false);
         context.pushTranslation(translation);

@@ -394,6 +394,7 @@ set(HAYLEN_TEST_SOURCES
   text/ShapingTests.cpp
   timers/TimersTests.cpp
   tweens/TweensTests.cpp
+  ui/accessibility/AccessibilityTreeTests.cpp
   ui/AnchoredLayoutTests.cpp
   ui/BackendTests.cpp
   ui/ChartTests.cpp

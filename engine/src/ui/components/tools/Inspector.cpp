@@ -9,12 +9,12 @@
 #include <utility>
 #include <vector>
 
+#include "core/VariantJson.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
-#include "core/VariantJson.hpp"
 #include "ui/tools/EditorValue.hpp"
 
 namespace haylen::ui {

@@ -779,6 +779,16 @@ std::size_t Collection::findFirstFrom(double offset) const {
 }
 
 // Vertical cells take the width of their slot, and horizontal ones lie along the axis from the start of the reading direction, with the lanes of a vertical grid filled from the start side too.
+// The cells move back by the offset along the main axis, and toward the right end of a mirrored row.
+math::Vec2 Collection::getScrolledOffset() const noexcept {
+    const auto offset = static_cast<float>(scroller->getOffset());
+    if (isVertical()) {
+        return {0.0F, offset};
+    }
+
+    return {rightToLeft ? -offset : offset, 0.0F};
+}
+
 math::Rect Collection::getItemRect(std::size_t index) const {
     const std::size_t line = layout->getLine(index);
     const auto main = static_cast<float>(getBase() + getPaddingStart() + sizes->getLineOffset(line) - ScrollStretch::getShownOffset(*scroller));
@@ -1273,6 +1283,7 @@ void Collection::drawContent(Context& context, const math::Rect& bounds) {
     context.pushClip(bounds);
     const std::optional<double> dragged = barShown ? scrollbar->interact(context, bounds, !isVertical(), mirrored, scroller->getOffset(), scroller->getMaximum(), getMainLength()) : std::nullopt;
     context.pushClip(cellArea);
+    context.getAccessibility().clipChildren(context, getScrolledOffset());
 
     // A mirrored collection starts at its right end, so the content past its left edge is what its offset has not reached yet.
     const double shown = std::clamp(scroller->getOffset(), 0.0, scroller->getMaximum());

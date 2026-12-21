@@ -408,6 +408,10 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
 void UiPlugin::perform(const platform::Accessibility::Request& request) {
     using Element = platform::AccessibilityElement;
     ui::AccessibilityTree& tree = context->getAccessibility();
+    if (tree.performProvided(request.element, request.action)) {
+        return;
+    }
+
     if (request.action == Element::Activate && tree.press(request.element)) {
         return;
     }
@@ -452,7 +456,7 @@ void UiPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&)
     }
 }
 
-// The tree goes to the platform in framebuffer pixels, which screen readers outline on the screen.
+// The tree goes to the platform in framebuffer pixels, which screen readers outline on the screen, and the offsets of the areas that scroll take the same scale without the move of the origin.
 void UiPlugin::publishAccessibility(core::Engine& engine) {
     ui::AccessibilityTree& tree = context->getAccessibility();
     if (!tree.isEnabled()) {
@@ -461,13 +465,20 @@ void UiPlugin::publishAccessibility(core::Engine& engine) {
 
     tree.endFrame(focus.getFocusedTarget());
     const graphics::Viewport& viewport = engine.getViewport();
+    const math::Vec2 origin = viewport.toFramebuffer(backend->toDesign({}));
     for (platform::AccessibilityElement& element : tree.getElements()) {
-        const math::Vec2 min = viewport.toFramebuffer(backend->toDesign(element.bounds.getMin()));
-        const math::Vec2 max = viewport.toFramebuffer(backend->toDesign(element.bounds.getMax()));
-        element.bounds = math::Rect::fromMinMax(min, max);
+        element.bounds = toFramebuffer(viewport, element.bounds);
+        element.box = toFramebuffer(viewport, element.box);
+        element.offset = viewport.toFramebuffer(backend->toDesign(element.offset)) - origin;
     }
 
     engine.getAccessibility().publish(tree.getElements(), tree.getFocused());
+}
+
+math::Rect UiPlugin::toFramebuffer(const graphics::Viewport& viewport, const math::Rect& rect) const {
+    const math::Vec2 min = viewport.toFramebuffer(backend->toDesign(rect.getMin()));
+    const math::Vec2 max = viewport.toFramebuffer(backend->toDesign(rect.getMax()));
+    return math::Rect::fromMinMax(min, max);
 }
 
 // The navigation moves on with the real time of the UI, after the events of the GUIs, so a screen that a handler pushes starts its transition in this frame.

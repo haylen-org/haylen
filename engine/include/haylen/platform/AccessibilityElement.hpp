@@ -11,6 +11,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::platform {
 
@@ -50,6 +51,7 @@ struct AccessibilityElement {
         Focused = 1U << 3U,
         Expanded = 1U << 4U,
         Busy = 1U << 5U,
+        ClipsChildren = 1U << 7U,
     };
 
     // Selecting a part of the text of a field, or moving its caret, and replacing its text take the selection and the text of `Accessibility::Request`.
@@ -85,6 +87,11 @@ struct AccessibilityElement {
 
     // The part of the element that shows on the screen, in framebuffer pixels from the top left corner of the window, or from the top left corner of the content of its parent in the elements that the screen reader of a platform keeps.
     math::Rect bounds{};
+
+    // The whole box of the element in framebuffer pixels from the top left corner of the window, which the elements of its ancestors that clip their children cut to the part that shows, and how far the content of the element scrolled, which moves every element under it.
+    math::Rect box{};
+    math::Vec2 offset{};
+
     Role role = Role::Group;
     std::string label;
     std::string value{};
@@ -109,7 +116,7 @@ struct AccessibilityElement {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::platform::AccessibilityElement::State> : EnumTable<haylen::platform::AccessibilityElement::State> {
-    static constexpr std::array<Entry, 6> kNames{{{"disabled", Value::Disabled}, {"checked", Value::Checked}, {"selected", Value::Selected}, {"focused", Value::Focused}, {"expanded", Value::Expanded}, {"busy", Value::Busy}}};
+    static constexpr std::array<Entry, 7> kNames{{{"disabled", Value::Disabled}, {"checked", Value::Checked}, {"selected", Value::Selected}, {"focused", Value::Focused}, {"expanded", Value::Expanded}, {"busy", Value::Busy}, {"clipsChildren", Value::ClipsChildren}}};
 };
 
 template <> struct EnumNames<haylen::platform::AccessibilityElement::Action> : EnumTable<haylen::platform::AccessibilityElement::Action> {

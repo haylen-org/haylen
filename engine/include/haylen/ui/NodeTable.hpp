@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -26,12 +28,20 @@ class NodeTable final {
         return count;
     }
 
+    // A number that no other table of the process shares, which tells the handles of two GUIs apart.
+    [[nodiscard]] std::uint64_t getIdentity() const noexcept {
+        return identity;
+    }
+
   private:
     struct Slot {
         Component* node = nullptr;
         std::uint32_t generation = 0;
     };
 
+    static inline std::atomic<std::uint64_t> nextIdentity{1};
+
+    std::uint64_t identity = nextIdentity.fetch_add(1, std::memory_order_relaxed);
     std::vector<Slot> slots;
     std::vector<std::uint32_t> freeSlots;
     std::size_t count = 0;

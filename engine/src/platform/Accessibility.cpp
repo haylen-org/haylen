@@ -64,23 +64,31 @@ bool Accessibility::pump() {
     return changed || wish || !requests.empty();
 }
 
-// The interface of the engine describes the part of each element that shows, so every element is sent whole with its bounds in the content of its parent, which scrolls by no offset and clips none of its children.
+// Each element goes with its whole box in the content of its parent, which starts where the box of the parent starts less how far the parent scrolled, so a scroll changes the offset of the area that scrolls and none of the elements under it. The screen reader cuts each element to what the ancestors that clip their children show.
 // The screen reader receives the whole tree the first time, and then only the elements that changed, in their place among the children of their parent and in the content of their parent, with the ids of the elements that went away.
 void Accessibility::send() {
     indices.clear();
     for (std::size_t index = 0; index < elements.size(); ++index) {
-        indices.emplace(elements[index].id, index);
+        indices.emplace_back(elements[index].id, index);
     }
 
+    std::ranges::sort(indices);
+    childCounts.assign(elements.size(), 0);
+    std::uint32_t rootCount = 0;
+
     sent.clear();
-    orders.clear();
     for (const AccessibilityElement& element : elements) {
-        const auto parent = indices.find(element.parent);
-        const math::Rect origin = parent == indices.end() ? math::Rect{} : elements[parent->second].bounds;
-        const math::Rect bounds{element.bounds.x - origin.x, element.bounds.y - origin.y, element.bounds.width, element.bounds.height};
-        const std::uint32_t order = orders[element.parent]++;
+        const std::optional<std::size_t> parent = findIndex(element.parent);
+        math::Vec2 content{};
+        if (parent) {
+            const AccessibilityElement& around = elements[*parent];
+            content = {around.box.x - around.offset.x, around.box.y - around.offset.y};
+        }
+
+        const math::Rect bounds{element.box.x - content.x, element.box.y - content.y, element.box.width, element.box.height};
+        const std::uint32_t order = parent ? childCounts[*parent]++ : rootCount++;
         const AccessibilityElement::TextRuns& text = element.text;
-        const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .graphemes = text.graphemes, .wordStarts = text.wordStarts, .lineStarts = text.lineStarts, .selectionStart = text.selectionStart, .selectionEnd = text.selectionEnd};
+        const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .offset = element.offset, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .graphemes = text.graphemes, .wordStarts = text.wordStarts, .lineStarts = text.lineStarts, .selectionStart = text.selectionStart, .selectionEnd = text.selectionEnd};
         const auto [entry, added] = delivered.try_emplace(element.id);
         Delivered& last = entry->second;
         if (!replacing && !added && isSame(last, described)) {
@@ -91,6 +99,7 @@ void Accessibility::send() {
         last.parent = element.parent;
         last.order = order;
         last.bounds = bounds;
+        last.offset = element.offset;
         last.role = element.role;
         last.label.assign(element.label);
         last.value.assign(element.value);
@@ -104,7 +113,7 @@ void Accessibility::send() {
 
     removed.clear();
     for (auto entry = delivered.begin(); entry != delivered.end();) {
-        if (indices.contains(entry->first)) {
+        if (findIndex(entry->first)) {
             ++entry;
             continue;
         }
@@ -117,8 +126,18 @@ void Accessibility::send() {
     screenReader.update({.elements = sent, .removed = replaces ? std::span<const std::uint64_t>{} : std::span<const std::uint64_t>(removed), .replaces = replaces, .focused = focused});
 }
 
+// The ids of the elements sorted with their places, which the next tree reuses, so finding a parent allocates nothing.
+std::optional<std::size_t> Accessibility::findIndex(std::uint64_t id) const noexcept {
+    const auto found = std::ranges::lower_bound(indices, id, {}, &std::pair<std::uint64_t, std::size_t>::first);
+    if (found == indices.end() || found->first != id) {
+        return std::nullopt;
+    }
+
+    return found->second;
+}
+
 bool Accessibility::isSame(const Delivered& last, const AccessibilityClient::Element& element) noexcept {
-    const bool place = last.parent == element.parent && last.order == element.order && last.bounds == element.bounds;
+    const bool place = last.parent == element.parent && last.order == element.order && last.bounds == element.bounds && last.offset == element.offset;
     const bool content = AccessibilityElements::toContract(last.role) == element.role && last.label == element.label && last.value == element.value && last.hint == element.hint;
     const AccessibilityElement::TextRuns& text = last.text;
     const bool runs = std::ranges::equal(text.graphemes, element.graphemes) && std::ranges::equal(text.wordStarts, element.wordStarts) && std::ranges::equal(text.lineStarts, element.lineStarts) && text.selectionStart == element.selectionStart && text.selectionEnd == element.selectionEnd;
