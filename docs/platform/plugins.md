@@ -285,7 +285,7 @@ A module of the app whose first name part is the id of a plugin could never load
 
 ### The plugin handle
 
-The function [`bridge.plugin(id)`](../lua-api/bridge.md#appplugin) returns the handle of a plugin, which its Lua modules use to reach its native part. The handle has the `id`, the `version`, the `parameters` with the parameter values that the native parts receive too, and `native`, which tells whether the native part runs on this platform. Its methods `callAsync`, `send` and `on` reach the methods and events of the plugin. Its methods `videoStream`, `audioStream` and `openScreenAsync` reach its [streams](#streams) and [screens](#plugin-screens). The function `bridge.plugins()` lists the plugins of the app with their `id`, `version` and `native`.
+The function [`bridge.plugin(id)`](../lua-api/bridge.md#nativeplugin) returns the handle of a plugin, which its Lua modules use to reach its native part. The handle has the `id`, the `version`, the `parameters` with the parameter values that the native parts receive too, and `native`, which tells whether the native part runs on this platform. Its methods `callAsync`, `send` and `on` reach the methods and events of the plugin. Its methods `videoStream`, `audioStream` and `openScreenAsync` reach its [streams](#streams) and [screens](#plugin-screens). The function `bridge.plugins()` lists the plugins of the app with their `id`, `version` and `native`.
 
 ### Names and platforms
 
