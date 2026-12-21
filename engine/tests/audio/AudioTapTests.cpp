@@ -127,6 +127,23 @@ class AudioTapTest : public MixerFixture {
         return samples;
     }
 
+    // Returns where the stretch that a tap heard starts in what the output played, placed by the first frame of the voice, which no other frame of the record holds, or the end of the record when the stretch is not there whole.
+    [[nodiscard]] std::vector<float>::const_iterator findHeard(const std::vector<float>& heard) const {
+        const auto sound = std::ranges::find_if(heard, [](float sample) { return sample != 0.0F; });
+        const std::ptrdiff_t before = (sound - heard.begin()) / 2 * 2;
+        if (sound == heard.end() || std::ssize(heard) - before < 2) {
+            return played.end();
+        }
+
+        const auto anchor = heard.begin() + before;
+        const auto found = std::search(played.begin(), played.end(), anchor, anchor + 2);
+        if (found == played.end() || found - played.begin() < before || played.end() - (found - before) < std::ssize(heard)) {
+            return played.end();
+        }
+
+        return found - before;
+    }
+
     std::mutex playedMutex;
     std::vector<float> played;
     RecordingOutput recording{played, playedMutex};
@@ -266,6 +283,7 @@ TEST_F(AudioTapTest, HearsTheTimeThatAMixerWithoutSoundKeeps) {
 }
 
 // The output of a platform that the host gives the mixer, such as the page of a browser or a console, reads the mix on its own thread, and the tap hears the same frames in the same order.
+// The tap opens before the voice plays, so what it hears holds the first frame of the voice, whose positions appear once in what the output played and place the whole stretch that the tap heard, its silence before the voice included, however late the test thread runs.
 TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
     std::vector<float> heard;
     {
@@ -277,8 +295,8 @@ TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
         }
 
         ASSERT_TRUE(pulled.isOutputAvailable());
-        pulled.play(decode(makePositions(kRate * 4)), {.bus = Mixer::kMusic});
         const std::shared_ptr<Tap> tap = pulled.tapMaster(kRate);
+        pulled.play(decode(makePositions(kRate * 4)), {.bus = Mixer::kMusic});
         while (tap->getAvailableFrames() < kRate / 10 && std::chrono::steady_clock::now() < deadline) {
             pulled.update(0.0F);
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -287,13 +305,11 @@ TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
         ASSERT_GE(tap->getAvailableFrames(), kRate / 10);
         heard = drain(*tap);
 
-        // The tap hears each block when the mix makes it, and the output plays it in periods of its own afterwards, so the test waits until the record holds every frame that the tap heard, from the point where the tap opened.
-        const auto half = heard.begin() + static_cast<std::ptrdiff_t>(heard.size() / 2);
+        // The tap hears each block when the mix makes it, and the output plays it in periods of its own afterwards, so the test waits until the record holds every frame that the tap heard.
         while (std::chrono::steady_clock::now() < deadline) {
             {
                 const std::scoped_lock hold(playedMutex);
-                const auto start = std::search(played.begin(), played.end(), heard.begin(), half);
-                if (start != played.end() && played.end() - start >= std::ssize(heard)) {
+                if (std::ssize(played) >= std::ssize(heard) && findHeard(heard) != played.end()) {
                     break;
                 }
             }
@@ -304,10 +320,8 @@ TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
     }
 
     const std::scoped_lock hold(playedMutex);
-    const auto half = heard.begin() + static_cast<std::ptrdiff_t>(heard.size() / 2);
-    const auto start = std::search(played.begin(), played.end(), heard.begin(), half);
-    ASSERT_NE(start, played.end());
-    ASSERT_GE(played.end() - start, std::ssize(heard));
+    const auto start = findHeard(heard);
+    ASSERT_NE(start, played.end()) << "The output played every frame that the tap heard, in the same order.";
     EXPECT_TRUE(std::equal(heard.begin(), heard.end(), start));
 }
 
