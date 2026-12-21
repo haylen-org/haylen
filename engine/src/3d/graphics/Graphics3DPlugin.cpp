@@ -50,7 +50,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
 
     shaders = std::make_unique<Shaders3D>(settings.features, engine.getPackage(), engine.getJobs());
     graphics::FrameComposer& composer = engine.getFrameComposer();
-    renderer = std::make_unique<Renderer3D>(engine.getGraphics(), engine.getJobs(), composer, *shaders);
+    renderer = std::make_unique<Renderer3D>(engine.getGraphics(), engine.getJobs(), composer, *shaders, settings.lights);
     composer.addSource(*renderer);
     renderer->setDrawings(debug::DrawingsClient(drawingsObject));
     extendedRange = engine.getGraphics().getGpu().getDynamicRange().extended;

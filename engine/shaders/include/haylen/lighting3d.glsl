@@ -1,7 +1,7 @@
 // The light of the surfaces of 3D, which `haylen/surface3d.glsl` pastes into the fragment stage of every surface shader with `@include_block haylen_lighting3d`: the lights block of a view with its clusters, the shadows of its lights, the light of its screen and the copy of its light behind transmissive surfaces, and the metallic and roughness model of glTF that reflects them. It reads the header of the lights and the depth image of the view that `haylen_view_lights3d` of `haylen/draw3d.glsl` declares, which the stage pastes before it. A surface shader reaches it through its hook alone, which fills a `HaylenSurface`.
 @block haylen_lighting3d
 #ifdef HAYLEN_LIT
-// The lights of the view, at most 1024, which match `kMaxViewLights` of the renderer, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. A device with storage buffers reads both from storage buffers, and the others read them from one data image of floats 1024 texels wide: the vectors one to a texel in its first 4 rows, which match `kLightRows` of the renderer, and the words under them, two to a texel as their lower and upper halves of 16 bits.
+// The lights of the view, at most 2048, which match `RenderSettings3D::kMaxLights`, the most that the light budget of the renderer takes, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. A device with storage buffers reads both from storage buffers, and the others read them from one data image of floats 1024 texels wide: the vectors one to a texel in its first 8 rows, which match `kLightRows` of the renderer, and the words under them, two to a texel as their lower and upper halves of 16 bits.
 #ifdef HAYLEN_STORAGE_BUFFERS
 layout(binding=0) readonly buffer haylen_light_records {
     vec4 haylen_lights[];
@@ -30,7 +30,7 @@ vec4 haylen_light(int index, int part) {
 
 uint haylen_cluster_word(int word) {
     int texel = word / 2;
-    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 4 + texel / 1024), 0);
+    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 8 + texel / 1024), 0);
     vec2 pair = (word % 2) == 0 ? halves.xy : halves.zw;
     return uint(pair.x + 0.5) | (uint(pair.y + 0.5) << 16u);
 }
@@ -621,7 +621,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     haylen_screen_shares = texelFetch(sampler2D(haylen_view_occlusion, haylen_nearest_sampler), ivec2(gl_FragCoord.xy), 0);
 #endif
 
-    for (int index = 0; index < 1024; ++index) {
+    for (int index = 0; index < 2048; ++index) {
         if (index >= count) {
             break;
         }
@@ -651,7 +651,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     if (cluster >= 0) {
         int first = int(haylen_cluster_word(cluster * 2));
         int lights = int(haylen_cluster_word(cluster * 2 + 1));
-        for (int index = 0; index < 1024; ++index) {
+        for (int index = 0; index < 2048; ++index) {
             if (index >= lights) {
                 break;
             }
@@ -697,7 +697,7 @@ const float kHaylenTransmissionEdge = 0.1;
 vec3 haylen_sky_light(vec3 direction) {
     vec3 sky = vec3(0.0);
     int count = int(haylen_light_counts.x + 0.5);
-    for (int index = 0; index < 1024; ++index) {
+    for (int index = 0; index < 2048; ++index) {
         if (index >= count) {
             break;
         }

@@ -88,6 +88,7 @@ class Graphics3DBinding final {
     // Returns the tier of the 3D renderer on this device with `tier()`, `'modern'` or `'portable'`.
     static int features(lua_State* L);
     static int tier(lua_State* L);
+    static int maxViewLights(lua_State* L);
 
     // Returns the format that the views of cameras without a color format draw their light into on this device with `colorFormat()`, `rgba16Float`, or `rgba8Srgb` where the device draws, blends or filters no half floats.
     static int colorFormat(lua_State* L);

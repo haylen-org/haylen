@@ -810,11 +810,11 @@ struct Renderer3D::State {
     static constexpr std::size_t kClusterWordsStorage = 1;
     static constexpr std::size_t kLightRecordsPerRow = LightClusters3D::kWidth / 4;
     static constexpr std::size_t kLightRowFloats = static_cast<std::size_t>(LightClusters3D::kWidth) * 4;
-    static constexpr int kLightRows = static_cast<int>(kMaxViewLights / kLightRecordsPerRow);
-    static_assert(kLightRows == 4);
+    static constexpr int kLightRows = static_cast<int>(RenderSettings3D::kMaxLights / kLightRecordsPerRow);
+    static_assert(kLightRows == 8);
 
     // The rows of the words of the clusters of a view whose lights each reach every cluster, which the storage buffer, or the data image with two words to a texel under the records, never outgrows.
-    static constexpr std::size_t kMaxClusterWords = static_cast<std::size_t>(LightClusters3D::kTableWords) + (static_cast<std::size_t>(LightClusters3D::kCellCount) * kMaxViewLights + 1) / 2;
+    static constexpr std::size_t kMaxClusterWords = static_cast<std::size_t>(LightClusters3D::kTableWords) + (static_cast<std::size_t>(LightClusters3D::kCellCount) * RenderSettings3D::kMaxLights + 1) / 2;
     static constexpr int kMaxClusterRows = static_cast<int>((kMaxClusterWords + LightClusters3D::kWidth - 1) / LightClusters3D::kWidth);
     static_assert(kLightRows + (kMaxClusterRows + 1) / 2 <= 2048);
 
@@ -990,7 +990,7 @@ struct Renderer3D::State {
 
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
-    State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages);
+    State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget);
 
     [[nodiscard]] static Queue getQueue(const Material3D& material) noexcept;
     [[nodiscard]] static Queue getDrawQueue(const Material3D& material) noexcept;
@@ -1241,6 +1241,7 @@ struct Renderer3D::State {
     core::JobSystem& jobs;
     graphics::FrameComposer& composer;
     const Shaders3D& shaders;
+    const std::uint32_t lightBudget;
     DepthConvention3D depth;
     gpu::Device::PixelFormat colorFormat = gpu::Device::PixelFormat::Rgba8Srgb;
     gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
@@ -1348,7 +1349,7 @@ struct Renderer3D::State {
     AnchorProbes3D anchors;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages) : device(graphics), jobs(workers), composer(frames), shaders(packages), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities()), drawsTransmittance(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities()), drawsTransmittance(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
 
@@ -3121,7 +3122,7 @@ bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const Rend
     return draw.pass != 0 || getMaterial(instances.materials[draw.place], slot).getId() == getMaterial(instances.materials[run.place], slot).getId();
 }
 
-// A view takes the lights that can reach what it sees, at most `kMaxViewLights`: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
+// A view takes the lights that can reach what it sees, at most the light budget: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
 void Renderer3D::State::chooseLights(View& view) const {
     const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, depth.depthRange);
@@ -3146,7 +3147,7 @@ void Renderer3D::State::chooseLights(View& view) const {
         view.lightCandidates.push_back({.positional = positional, .strength = strength, .place = place});
     }
 
-    const std::size_t taken = std::min(view.lightCandidates.size(), kMaxViewLights);
+    const std::size_t taken = std::min<std::size_t>(view.lightCandidates.size(), lightBudget);
     view.lightsCut = view.lightCandidates.size() - taken;
 
     // clang-format off
@@ -3287,7 +3288,7 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     block.clusterSlices = view.clusters.getSlices();
 }
 
-// The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as `kMaxViewLights`, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
+// The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
 void Renderer3D::State::prepareClusters(View& view) {
     gpu::Device& gpu = device.getGpu();
     const bool storage = tier == Tier3D::Modern;
@@ -3299,7 +3300,7 @@ void Renderer3D::State::prepareClusters(View& view) {
         view.shadowsBuffer = device.createBuffer(sizeof(ShadowPlanner3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shadows3d"});
         view.writtenShadows.reset();
         if (storage) {
-            view.lightRecordsBuffer = device.createBuffer(kMaxViewLights * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records"});
+            view.lightRecordsBuffer = device.createBuffer(lightBudget * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records"});
         }
     }
 
@@ -6108,7 +6109,11 @@ gpu::Device::Pipeline Renderer3D::State::getPresentPipeline(const graphics::Fram
 }
 
 // The tone mappings of the engine take their names now and their packages the first time a view draws.
-Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders) : state(std::make_unique<State>(device, jobs, composer, shaders)) {
+Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, std::uint32_t lightBudget) : state(std::make_unique<State>(device, jobs, composer, shaders, lightBudget)) {
+    if (lightBudget < 1 || lightBudget > RenderSettings3D::kMaxLights) {
+        throw std::invalid_argument(std::format("The light budget of the 3D renderer must be a whole number from 1 to {}, not {}.", RenderSettings3D::kMaxLights, lightBudget));
+    }
+
     static_cast<void>(addEffect("ambientOcclusion", std::make_shared<AmbientOcclusion3D>(device)));
     static_cast<void>(addEffect("contactShadows", std::make_shared<ContactShadows3D>(device)));
     static_cast<void>(addEffect("screenReflections", std::make_shared<ScreenReflections3D>(device)));
@@ -6959,6 +6964,10 @@ void Renderer3D::setFrameSeconds(float seconds) noexcept {
 
 void Renderer3D::setReducedMotion(bool value) noexcept {
     state->reducedMotion = value;
+}
+
+std::uint32_t Renderer3D::getLightBudget() const noexcept {
+    return state->lightBudget;
 }
 
 void Renderer3D::setScreenHeadroom(float value) {

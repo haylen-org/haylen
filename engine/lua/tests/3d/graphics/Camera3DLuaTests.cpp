@@ -217,4 +217,13 @@ TEST(Camera3DSettingsLuaTest, StartsFromTheCameraOfTheGraphics3DSectionOfHaylenJ
     EXPECT_EQ(fixture.lua("return graphics3d.newCamera({samples = 4, resolutionScale = 2}).samples"), "4");
 }
 
+// The views take as many lights as the key `lights` of the `graphics3d` section of `haylen.json` budgets, and 1024 without it.
+TEST(Camera3DSettingsLuaTest, TakesTheLightBudgetOfTheGraphics3DSectionOfHaylenJson) {
+    test::LuaFixture budgeted({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "graphics3d": {"lights": 2048}})"}});
+    EXPECT_EQ(budgeted.lua("return require('haylen.graphics3d').maxViewLights()"), "2048");
+
+    test::LuaFixture standard;
+    EXPECT_EQ(standard.lua("return require('haylen.graphics3d').maxViewLights()"), "1024");
+}
+
 } // namespace haylen::lua::graphics3d

@@ -978,7 +978,7 @@ TEST_F(Renderer3DTest, KeepsTheMatrixOfTheFrameBeforeOfEachInstance) {
 TEST_F(Renderer3DTest, TakesTheLightsThatReachTheViewUpToItsLimit) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional}));
-    const int points = static_cast<int>(Renderer3D::kMaxViewLights) + 12;
+    const int points = static_cast<int>(getRenderer().getLightBudget()) + 12;
     for (int index = 0; index < points; ++index) {
         const float angle = static_cast<float>(index) * 0.1F;
         static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = static_cast<float>(index + 1), .position = {std::cos(angle) * 1.5F, std::sin(angle) * 1.5F, 0.0F}, .range = 2.0F}));
@@ -990,12 +990,12 @@ TEST_F(Renderer3DTest, TakesTheLightsThatReachTheViewUpToItsLimit) {
     fixture.frames(1);
 
     const Renderer3D::Stats& stats = getRenderer().getStats();
-    EXPECT_EQ(stats.lights, Renderer3D::kMaxViewLights);
+    EXPECT_EQ(stats.lights, getRenderer().getLightBudget());
     EXPECT_EQ(stats.lightsCut, 13U);
 
     debug::Counters counters;
     fixture.engine().getFrameComposer().reportStats(counters);
-    EXPECT_EQ(counters.get("lights3D"), Renderer3D::kMaxViewLights);
+    EXPECT_EQ(counters.get("lights3D"), getRenderer().getLightBudget());
     EXPECT_EQ(counters.get("lightsCut3D"), 13U);
 }
 

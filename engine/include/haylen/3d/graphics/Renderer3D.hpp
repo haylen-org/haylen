@@ -19,6 +19,7 @@
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
+#include "haylen/3d/graphics/RenderSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -57,7 +58,7 @@ class Renderer3D final : public graphics::FrameSource {
         int order = 0;
     };
 
-    // What the last frame drew: its views, those of them that held still since the frame before, whose camera, instances, lights, meshes, materials and textures stayed the same, and those of them that settled, which hold still and draw without jitter the image that their effects and antialiasing gathered, so the next frame draws the same image while nothing changes but the exposure that a camera adapts, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past `kMaxViewLights`, the tiles of the shadow atlas they drew and those of spot and point lights that the atlas kept from the frame before without a draw, the changes of pipeline between draws, and the bytes of the instances and of the lights sent to the GPU.
+    // What the last frame drew: its views, those of them that held still since the frame before, whose camera, instances, lights, meshes, materials and textures stayed the same, and those of them that settled, which hold still and draw without jitter the image that their effects and antialiasing gathered, so the next frame draws the same image while nothing changes but the exposure that a camera adapts, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past the light budget, the tiles of the shadow atlas they drew and those of spot and point lights that the atlas kept from the frame before without a draw, the changes of pipeline between draws, and the bytes of the instances and of the lights sent to the GPU.
     struct Stats {
         std::size_t views = 0;
         std::size_t stillViews = 0;
@@ -84,16 +85,14 @@ class Renderer3D final : public graphics::FrameSource {
     // The most occluders of its world that one view tests its instances against, those that cover the most of its sight.
     static constexpr std::size_t kMaxViewOccluders = 8;
 
-    // The most lights that light the surfaces of one view, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in. The clusters list each light in 16 bits, and a view whose lights each reach every cluster still lists them in the 2048 rows of a data image that every device holds.
-    static constexpr std::size_t kMaxViewLights = 1024;
-
     // The header of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the distance of a fragment of logarithmic depth, the settings of the clusters and the shares of the light of the screen in eight rows of four numbers.
     static constexpr std::size_t kLightsBlockSize = 8 * 16;
 
     // The record of each light that the view takes, four rows of four numbers, which the GPU takes again with the header.
     static constexpr std::size_t kLightRecordSize = 4 * 16;
 
-    Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders);
+    // The light budget is the most lights that light the surfaces of one view, from 1 to `RenderSettings3D::kMaxLights`, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in. The clusters list each light in 16 bits, and a view whose lights each reach every cluster still lists them in the 2048 rows of a data image that every device holds. Throws `std::invalid_argument` for a budget outside that range.
+    Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, std::uint32_t lightBudget);
     ~Renderer3D() override;
 
     Renderer3D(const Renderer3D&) = delete;
@@ -231,6 +230,8 @@ class Renderer3D final : public graphics::FrameSource {
 
     // The brightest light that the screen shows as a multiple of the white of standard content, which the tone mappings of the views on the screen map their light to, while views of render targets and captures keep the standard range. The 3D plugin hands the renderer the headroom of the display of the window in every frame for a GPU device of extended range, and 1 otherwise. Throws `std::invalid_argument` for a number below 1.
     void setScreenHeadroom(float value);
+
+    [[nodiscard]] std::uint32_t getLightBudget() const noexcept;
 
     // Places the mesh instances of render worlds that something else moves for the pick of the debug tools, such as the mesh component of 3D nodes, whose instances the app moves through their node.
     class PickSource {

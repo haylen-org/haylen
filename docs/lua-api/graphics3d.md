@@ -48,6 +48,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.capturing()`](#graphics3dcapturing) | A boolean | [Views](#views) |
 | [`graphics3d.settling()`](#graphics3dsettling) | A boolean | [Views](#views) |
 | [`graphics3d.features()`](#graphics3dfeatures) | A list of strings or `nil` | [Views](#views) |
+| [`graphics3d.maxViewLights()`](#graphics3dmaxviewlights) | A whole number | [Views](#views) |
 | [`graphics3d.captureAsync(world, camera, options)`](#graphics3dcaptureasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.capturePanoramaAsync(world, camera, options)`](#graphics3dcapturepanoramaasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.newAnchor(camera, target, options)`](#graphics3dnewanchorcamera-target-options) | A new anchor | [Anchor3D](#anchor3d) |
@@ -661,6 +662,16 @@ local features = graphics3d.features()
 if features then
     print('This app draws 3D with ' .. table.concat(features, ', ') .. '.')
 end
+```
+
+#### graphics3d.maxViewLights()
+
+Returns the most lights that one view takes, the key `lights` of the `graphics3d` section of `haylen.json`, from 1 to 2048 and 1024 without the key. A view takes the lights without a position first and then those that shine strongest at its camera, and cuts the rest, which `debug.stats()` counts, as the [rendering guide](../3d/rendering.md#lights) explains.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+print('Each view takes up to ' .. graphics3d.maxViewLights() .. ' lights.')
 ```
 
 #### graphics3d.captureAsync(world, camera, options)
