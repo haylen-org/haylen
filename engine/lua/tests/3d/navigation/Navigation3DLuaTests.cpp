@@ -72,6 +72,8 @@ TEST_F(Navigation3DLuaTest, AnswersWithClearSentencesForWrongOptionsAndAreas) {
     fixture.runLua("mesh = navigation3d.buildNavMesh(room, settings)");
 
     EXPECT_NE(lua("navigation3d.buildNavMesh(room, {tileSize = 9.6, agentRadio = 1})").find("Unknown option \"agentRadio\"."), std::string::npos);
+    EXPECT_NE(lua("navigation3d.buildNavMesh(room, {partition = 'grid'})").find("unknown value 'grid'"), std::string::npos);
+    EXPECT_NE(lua("room:addLink({0, 0, 0}, {1, 0, 0}, {kind = 'swim'})").find("unknown value 'swim'"), std::string::npos);
     EXPECT_NE(lua("navigation3d.buildNavMesh(room, {agentMaxSlope = 3})").find("The setting \"agentMaxSlope\" of a navigation mesh must be an angle in radians"), std::string::npos);
     EXPECT_NE(lua("mesh:newFilter({costs = {lava = 3}})").find("The navigation mesh has no area \"lava\". Name it in the geometry that the mesh bakes from."), std::string::npos);
     EXPECT_NE(lua("mesh:addObstacle({shape = 'box', position = {0, 0, 0}})").find("This navigation mesh was baked without obstacles."), std::string::npos);

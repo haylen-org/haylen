@@ -40,6 +40,7 @@ TEST(Nodes3DLuaTest, BuildsFindsAndPlacesNodesFromLua) {
     EXPECT_EQ(fixture.lua("local prefab = require('haylen.nodes').newPrefab({dimension = 3, name = 'crate', position = {1, 2, 3}}) local crate = tree:instantiate(prefab, {parent = tank}) local saved = crate:save() return prefab.dimension .. ' ' .. crate.path .. ' ' .. saved.dimension .. ' ' .. saved.position[2]"), "3 tank/crate 3 2.0");
 
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.add, tree, {speed = 2}) return message:match('Unknown option.*')"), "Unknown option \"speed\".");
+    EXPECT_NE(fixture.lua("tree.processMode = 'sometimes'").find("unknown value 'sometimes'"), std::string::npos);
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() tank:reparent(tank) end) return message:match('A node.*')"), "A node cannot move under itself or under one of its descendants.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tank.on, tank, 'moved', function() end) return message:match('The node .*')"), "The node has no event \"moved\". Its events are \"destroyed\", \"parentChanged\", \"childAdded\", \"childRemoved\" and \"enabledChanged\".");
 }
@@ -70,6 +71,24 @@ TEST(Nodes3DLuaTest, CallsListenersWithTheirOwnersAndRefusesGoneNodes) {
         return table.concat(heard, ',') .. ' | ' .. coins .. ' ' .. tostring(leaf.valid) .. ' ' .. message:match('The node.*') .. ' ' .. tree.size
     )"), "child parentChanged child,root childRemoved child,other childAdded child,other enabledChanged other,child enabledChanged child,leaf enabledChanged leaf,child childRemoved leaf,leaf destroyed leaf,other childRemoved child,child destroyed child | 2 false The node was destroyed. 2");
     // clang-format on
+}
+
+// A listener ends with its owner, so the nodes and the tree call none of the listeners of an owner that ended.
+TEST(Nodes3DLuaTest, CallsNoListenerOfAnOwnerThatEnded) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        tree = require('haylen.nodes3d').tree(require('haylen.nodes').newWorld())
+        root = tree:add({name = 'root'})
+        heard, owner, keeper = {}, {}, {}
+        root:on('childAdded', function(child) heard[#heard + 1] = 'ended ' .. child.name end, {owner = owner})
+        tree:on('destroyed', function(node) heard[#heard + 1] = 'ended ' .. node.name end, {owner = owner})
+        root:on('childAdded', function(child) heard[#heard + 1] = 'kept ' .. child.name end, {owner = keeper})
+    )");
+    // clang-format on
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("root:add({name = 'leaf'}):destroy() return table.concat(heard, ',')"), "kept leaf");
 }
 
 TEST(Nodes3DLuaTest, MovesManyNodesAndUpdatesOnTheJobSystem) {

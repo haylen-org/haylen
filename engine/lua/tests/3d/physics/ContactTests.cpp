@@ -64,4 +64,23 @@ TEST(PhysicsContact3DLuaTest, CallsTheListenersOfSensorsAndOfBodiesThatSleepOrWa
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:on('contact', function() end) end) return message:match('The 3D.*')"), "The 3D physics world has no event \"contact\". Its events are \"contactBegin\", \"contactPersist\", \"contactEnd\", \"hit\", \"sensorBegin\", \"sensorEnd\", \"bodyWake\", \"bodySleep\", \"jointBreak\" and \"destroyed\".");
 }
 
+// A listener ends with its owner, so the world calls none of the listeners of an owner that ended.
+TEST(PhysicsContact3DLuaTest, CallsNoListenerOfAnOwnerThatEnded) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        world = physics3d.world(require('haylen.nodes').newWorld())
+        floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
+        ball = world:addBody({shape = physics3d.newSphere(0.5), position = {0, 2, 0}})
+        ended, kept, owner, keeper = 0, 0, {}, {}
+        world:on('contactBegin', function() ended = ended + 1 end, {owner = owner})
+        world:on('contactBegin', function() kept = kept + 1 end, {owner = keeper})
+    )");
+    // clang-format on
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("for step = 1, 90 do world:step(1 / 60) end return ended .. ' ' .. kept"), "0 1");
+}
+
 } // namespace haylen::lua::physics3d

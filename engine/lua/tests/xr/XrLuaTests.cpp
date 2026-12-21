@@ -31,6 +31,8 @@ TEST_F(XrLuaTest, OpensAnInlineSessionAndReadsItsViewInTheFrame) {
     EXPECT_EQ(fixture.lua("local location = session:locate('local') return tostring(location.tracked) .. ' ' .. tostring(location.position)"), "true Vec3(0.0, 0.0, 0.0)");
     EXPECT_EQ(fixture.lua("return #xr.sessions() .. ' ' .. tostring(xr.sessions()[1] == session) .. ' ' .. #session.frameRates"), "1 true 0");
     EXPECT_NE(fixture.lua("session:locate('stage')").find("The runtime \"inline\" tracks nothing"), std::string::npos);
+    EXPECT_NE(fixture.lua("session:locate('orbit')").find("unknown value 'orbit'"), std::string::npos);
+    EXPECT_NE(fixture.lua("xr.sessionSupportAsync('holographic')").find("unknown value 'holographic'"), std::string::npos);
 
     fixture.runLua("session:close()");
     fixture.frames(2);
