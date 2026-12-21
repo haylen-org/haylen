@@ -65,13 +65,24 @@ class InspectorWindowTest : public ::testing::Test, public test::LuaUiFixture {
         frames(2);
     }
 
-    // Types a text at the end of the field of the selected value, which Enter submits.
-    void edit(std::u32string_view text) {
-        const haylen::math::Rect field = getBounds(getWindow(), "editText");
-        click({field.getRight() - 8.0F, field.getCenter().y});
-        type(text);
-        key(haylen::input::Key::Enter);
-        frames(2);
+    // Types a text at the end of the editor of a field of the selected value, which Enter submits.
+    void edit(std::string_view field, std::u32string_view text) {
+        const haylen::ui::Collection& fields = getWindow().getCollection("fields");
+        for (std::size_t index = 0; index < fields.getCount(); ++index) {
+            const haylen::ui::CollectionCell* cell = fields.getSource()->getId(index) == field ? fields.findCell(index) : nullptr;
+            if (cell == nullptr) {
+                continue;
+            }
+
+            const haylen::math::Rect row = cell->getRoot().getBounds();
+            click({row.getRight() - 8.0F, row.getCenter().y});
+            type(text);
+            key(haylen::input::Key::Enter);
+            frames(2);
+            return;
+        }
+
+        throw std::logic_error("The editor of the selected value shows no field \"" + std::string(field) + "\".");
     }
 
     [[nodiscard]] std::string readStatus() {
@@ -132,9 +143,9 @@ TEST_F(InspectorWindowTest, RefreshesTheSameRowsWithoutAllocating) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
-// An edit in the field of a selected value says what it changed in place of the hint, and a text that the setter refuses says why.
-TEST_F(InspectorWindowTest, TellsWhatAnEditChangedOrWhyItFailed) {
-    getFixture().runLua("values = {speed = 2} require('haylen.debug').watch('values', values) require('haylen.scene').push({}) require('haylen.debug').setInspectorVisible(true)");
+// The editor shows the fields of the value that holds the selected row, each in the editor of its type, and an edit of a field sets it in the app and says what it changed in place of the hint.
+TEST_F(InspectorWindowTest, SetsTheFieldsOfTheSelectedValueAndSaysWhatAnEditChanged) {
+    getFixture().runLua("values = {speed = 2, name = 'Boat', nested = {}} require('haylen.debug').watch('values', values) require('haylen.scene').push({}) require('haylen.debug').setInspectorVisible(true)");
     frames(2);
     EXPECT_EQ(readStatus(), haylen::debug::InspectorWindow::kHint);
 
@@ -142,12 +153,19 @@ TEST_F(InspectorWindowTest, TellsWhatAnEditChangedOrWhyItFailed) {
     open("watched.values", 1);
     const haylen::math::Rect speed = getRow("watched.values.speed");
     click({speed.getRight() - 20.0F, speed.getCenter().y});
-    edit(U"5");
-    EXPECT_EQ(readStatus(), "Set \"watched.values.speed\" to 25.");
-    EXPECT_EQ(getFixture().lua("return values.speed"), "25");
+    frames(2);
+    const std::optional<haylen::core::Json> fields = getWindow().getProperties("fields");
+    ASSERT_TRUE(fields.has_value());
+    const haylen::core::Json& properties = fields->at("properties");
+    ASSERT_EQ(properties.size(), 2U) << "The table of the nested values has no editor.";
+    EXPECT_EQ(properties[0].at("label"), "name");
+    EXPECT_EQ(properties[0].at("type"), "string");
+    EXPECT_EQ(properties[1].at("label"), "speed");
+    EXPECT_EQ(properties[1].at("type"), "number");
+    EXPECT_EQ(fields->at("values").at("1"), 2.0);
 
-    edit(U"x");
-    EXPECT_EQ(readStatus(), "The value at \"watched.values.speed\" is a number, and \"25x\" is not one.");
+    edit("1", U"5");
+    EXPECT_EQ(readStatus(), "Set \"watched.values.speed\" to 25.");
     EXPECT_EQ(getFixture().lua("return values.speed"), "25");
 }
 

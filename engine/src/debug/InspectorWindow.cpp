@@ -1,10 +1,18 @@
 #include "debug/InspectorWindow.hpp"
 
 #include <algorithm>
+#include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <exception>
 #include <format>
+#include <optional>
+#include <string>
+#include <system_error>
 #include <utility>
+#include <vector>
+
+#include <fast_float/fast_float.h>
 
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/ui/Collection.hpp"
@@ -12,7 +20,7 @@
 #include "haylen/ui/NodeEvent.hpp"
 #include "ui/components/choices/Toggle.hpp"
 #include "ui/components/collections/TreeTable.hpp"
-#include "ui/components/inputs/TextEntry.hpp"
+#include "ui/components/tools/Inspector.hpp"
 
 namespace haylen::debug {
 
@@ -30,7 +38,9 @@ core::Json InspectorWindow::buildBody() {
     rows.clear();
     expanded = {std::string(kOpenRoot)};
     selected.clear();
-    editedRow.clear();
+    fieldsBranch.clear();
+    fieldKeys.clear();
+    shownFields = core::Json::array();
     status.clear();
     failed = false;
     statusChanged = false;
@@ -45,8 +55,7 @@ core::Json InspectorWindow::buildBody() {
         {{"kind", "toggle"}, {"id", "pick"}, {"text", kPickLabel}, {"checked", shownPicking}, {"visible", picks}},
         {{"kind", "treeTable"}, {"id", "values"}, {"height", kTableHeight}, {"selection", "single"}, {"expanded", core::Json::array({kOpenRoot})}, {"columns", columns}, {"items", core::Json::array()}},
         {{"kind", "label"}, {"id", "editing"}, {"text", ""}, {"visible", false}},
-        {{"kind", "textField"}, {"id", "editText"}, {"visible", false}},
-        {{"kind", "toggle"}, {"id", "editCheck"}, {"visible", false}},
+        {{"kind", "inspector"}, {"id", "fields"}, {"height", kFieldsHeight}, {"visible", false}},
     });
     // clang-format on
 }
@@ -167,23 +176,79 @@ void InspectorWindow::writeItems(const std::string& id, std::size_t depth, core:
         }
 
         items.push_back(std::move(item));
-        rows.insert_or_assign(entryId, Row{.path = std::vector<std::string>(path.begin(), path.begin() + static_cast<std::ptrdiff_t>(depth + 1)), .entry = entry});
+        rows.insert_or_assign(entryId, Row{.path = std::vector<std::string>(path.begin(), path.begin() + static_cast<std::ptrdiff_t>(depth + 1)), .branch = id, .entry = entry});
     }
 }
 
-// The editor shows the value of the selected row while it can change, a switch for a boolean and a field for any other value, which keeps what the person types until another row is selected.
+// The editor shows the fields of the value of the selected row once the row is open, and otherwise those of the value that holds the selected row, with the values that hold others left out. The properties of the editor change only when the fields do, so its edits keep their undo while the values refresh.
 void InspectorWindow::showEditor(ui::Gui& gui) {
     const auto found = rows.find(selected);
-    const Row* row = found != rows.end() && found->second.entry.editable ? &found->second : nullptr;
-    const bool boolean = row != nullptr && row->entry.type == "boolean";
-    gui.set("editing", {{"visible", row != nullptr}, {"text", row != nullptr ? std::format("Value of \"{}\"", Inspector::joinPath(row->path)) : std::string()}});
-    gui.set("editCheck", {{"visible", boolean}, {"checked", boolean && row->entry.value == "true"}});
-    gui.set("editText", {{"visible", row != nullptr && !boolean}});
-    if (row != nullptr && !boolean && editedRow != selected) {
-        gui.set("editText", {{"value", row->entry.value}});
+    fieldsBranch.clear();
+    fieldKeys.clear();
+    if (found != rows.end()) {
+        fieldsBranch = found->second.entry.expandable && branches.contains(selected) ? selected : found->second.branch;
     }
 
-    editedRow = row != nullptr ? selected : std::string();
+    core::Json fields = core::Json::array();
+    core::Json values = core::Json::object();
+    const auto branch = found != rows.end() ? branches.find(fieldsBranch) : branches.end();
+    if (branch != branches.end()) {
+        for (const Inspector::Entry& entry : branch->second.listing.entries) {
+            const std::string_view type = getFieldType(entry.type);
+            if (type.empty()) {
+                continue;
+            }
+
+            const std::string name = std::to_string(fieldKeys.size());
+            fields.push_back({{"name", name}, {"type", type}, {"label", entry.key}, {"readOnly", !entry.editable}});
+            if (std::optional<core::Json> value = readField(entry, type)) {
+                values[name] = std::move(*value);
+            }
+            fieldKeys.push_back(entry.key);
+        }
+    }
+
+    const bool shown = !fieldKeys.empty();
+    gui.set("editing", {{"visible", shown}, {"text", shown ? std::format("Fields of \"{}\"", fieldsBranch) : std::string()}});
+    if (fields != shownFields) {
+        gui.set("fields", {{"visible", shown}, {"properties", fields}, {"values", std::move(values)}});
+        shownFields = std::move(fields);
+        return;
+    }
+
+    gui.set("fields", {{"values", std::move(values)}});
+}
+
+std::string_view InspectorWindow::getFieldType(std::string_view type) noexcept {
+    if (type == "boolean") {
+        return "bool";
+    }
+
+    if (type == "number" || type == "string") {
+        return type;
+    }
+
+    return {};
+}
+
+// A number that does not read back as a finite number, such as one too large to write in full, leaves its editor empty.
+std::optional<core::Json> InspectorWindow::readField(const Inspector::Entry& entry, std::string_view type) {
+    if (type == "bool") {
+        return core::Json(entry.value == "true");
+    }
+
+    if (type == "string") {
+        return core::Json(entry.value);
+    }
+
+    double number = 0.0;
+    const char* end = entry.value.data() + entry.value.size();
+    const auto [stop, error] = fast_float::from_chars(entry.value.data(), end, number);
+    if (error != std::errc{} || stop != end || !std::isfinite(number)) {
+        return std::nullopt;
+    }
+
+    return core::Json(number);
 }
 
 void InspectorWindow::hear(ui::Gui& gui, const ui::NodeEvent& event) {
@@ -205,19 +270,43 @@ void InspectorWindow::hear(ui::Gui& gui, const ui::NodeEvent& event) {
         return;
     }
 
-    const auto row = rows.find(selected);
-    if (const auto* changed = event.as<ui::Toggle::Changed>(); changed != nullptr) {
-        if (id == "pick") {
-            debug.setPicking(changed->checked);
-        } else if (id == "editCheck" && row != rows.end()) {
-            apply(row->second.path, changed->checked ? "true" : "false");
-        }
-
+    if (const auto* changed = event.as<ui::Toggle::Changed>(); changed != nullptr && id == "pick") {
+        debug.setPicking(changed->checked);
         return;
     }
 
-    if (const auto* submitted = event.as<ui::TextEntry::Submitted>(); submitted != nullptr && id == "editText" && row != rows.end()) {
-        apply(row->second.path, submitted->value);
+    if (const auto* edited = event.as<ui::Inspector::Edited>(); edited != nullptr && id == "fields") {
+        applyField(gui, edited->property);
+    }
+}
+
+// An edit, an undo and a redo of a field all set the value that the editor holds now, written as the text that the provider reads.
+void InspectorWindow::applyField(ui::Gui& gui, const std::string& property) {
+    std::size_t index = 0;
+    const std::from_chars_result read = std::from_chars(property.data(), property.data() + property.size(), index);
+    const std::optional<core::Json> fields = gui.getProperties("fields");
+    if (read.ec != std::errc{} || index >= fieldKeys.size() || !fields) {
+        return;
+    }
+
+    const core::Json& values = fields->at("values");
+    const auto value = values.find(property);
+    if (value == values.end()) {
+        return;
+    }
+
+    std::vector<std::string> edited;
+    if (const auto holder = rows.find(fieldsBranch); holder != rows.end()) {
+        edited = holder->second.path;
+    }
+    edited.push_back(fieldKeys[index]);
+
+    if (value->is_boolean()) {
+        apply(edited, value->get<bool>() ? "true" : "false");
+    } else if (value->is_number()) {
+        apply(edited, std::format("{}", value->get<double>()));
+    } else if (value->is_string()) {
+        apply(edited, value->get<std::string>());
     }
 }
 

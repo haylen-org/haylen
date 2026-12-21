@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -15,13 +16,14 @@ namespace haylen::debug {
 
 class DebugPlugin;
 
-// The inspector window of the debug tools: a line that says what the window holds, or what the last edit did, a switch of the pick on the screen in development, and a tree table of the roots of `Inspector` whose rows open into the values they hold, with an editor under it for the value of the selected row, a switch for a boolean and a field for a number or a string, which set the value in place. The open rows refresh a few times per second by the real time of the frames into storage that the window keeps for each open row, and the table takes new rows only when a value changed, so a refresh that finds the same values allocates nothing, and nothing runs while the window is closed.
+// The inspector window of the debug tools: a line that says what the window holds, or what the last edit did, a switch of the pick on the screen in development, and a tree table of the roots of `Inspector` whose rows open into the values they hold, with an `inspector` node under it for the fields of the selected value, each in the editor of its type, a toggle for a boolean and a field for a number or a string, which set the value in place and undo as the edits of that node do. The open rows refresh a few times per second by the real time of the frames into storage that the window keeps for each open row, and the table takes new rows only when a value changed, so a refresh that finds the same values allocates nothing, and nothing runs while the window is closed.
 class InspectorWindow final : public DebugWindow {
   public:
     static constexpr std::string_view kTitle = "Inspector";
     static constexpr double kRefreshSeconds = 0.25;
     static constexpr math::Vec2 kSize{460.0F, 1000.0F};
     static constexpr float kTableHeight = 560.0F;
+    static constexpr float kFieldsHeight = 240.0F;
     static constexpr std::string_view kOpenRoot = "scenes";
     static constexpr std::string_view kHint = "The values of the app. Select a value to change it, and the app shows the change where it reads that value.";
     static constexpr std::string_view kPickLabel = "Pick on the screen";
@@ -59,9 +61,10 @@ class InspectorWindow final : public DebugWindow {
         bool visited = false;
     };
 
-    // A row of the table, with the keys from the root to its value and what the last refresh listed there.
+    // A row of the table, with the keys from the root to its value, the id of the branch that lists it and what the last refresh listed there.
     struct Row {
         std::vector<std::string> path;
+        std::string branch;
         Inspector::Entry entry;
     };
 
@@ -75,6 +78,13 @@ class InspectorWindow final : public DebugWindow {
     void refresh(ui::Gui& gui);
     void showEditor(ui::Gui& gui);
 
+    // The type of the editor of the fields of a type of value, or nothing for a value that holds others or that no editor takes, and the value of the field.
+    [[nodiscard]] static std::string_view getFieldType(std::string_view type) noexcept;
+    [[nodiscard]] static std::optional<core::Json> readField(const Inspector::Entry& entry, std::string_view type);
+
+    // Sets the field that the person edited to the value that the editor holds now.
+    void applyField(ui::Gui& gui, const std::string& property);
+
     DebugPlugin& debug;
     Inspector::Provider& provider;
     bool picks = false;
@@ -87,7 +97,11 @@ class InspectorWindow final : public DebugWindow {
     std::vector<std::string> path;
     std::set<std::string, std::less<>> expanded;
     std::string selected;
-    std::string editedRow;
+
+    // The branch whose fields the editor shows, the keys of the fields by the names of their properties, and the properties that the editor shows.
+    std::string fieldsBranch;
+    std::vector<std::string> fieldKeys;
+    core::Json shownFields;
 
     // What the last edit did, or why the setter refused it, which shows in place of the hint until the window closes.
     std::string status;
