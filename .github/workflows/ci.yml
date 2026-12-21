@@ -1,6 +1,6 @@
 name: CI
 
-# The workflow builds and tests the engine on Linux, Windows, macOS and the web, and only tests: it publishes nothing, and tags and releases start no run. A push to "main" or a pull request runs the engine tests, the GPU tests and the SDK of each of the four platforms. A run started by hand takes the input "platform", one of the four or "all", and a run of "linux" or "all" also runs the sanitizers, the check of GCC, the fuzzers and the ports. The static checks of the code run in the workflow "Code checks", and the tests of each family of devices, such as Apple devices, Android devices or CarPlay, in a workflow of their own that runs only by hand. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
+# The workflow builds and tests the engine on Linux, Windows, macOS and the web, and only tests: it publishes nothing, and tags and releases start no run. A push to "main" or a pull request runs the engine tests, the GPU tests and the SDK of each of the four platforms. A run started by hand takes the input "platform", one of the four or "all", and a run of "linux" or "all" also runs the sanitizers, the check of GCC, the fuzzers and the ports. The static checks of the code run in the workflow "Code Checks", and the tests of each family of devices, such as "Apple Devices", "Android Devices" or "CarPlay", in a workflow of their own that runs only by hand. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
 on:
   # A push to any other branch runs nothing, since each line of work checks its fixes on its own machines before the coordinator of the lines joins them onto "main".
   push:
@@ -47,7 +47,6 @@ env:
   MESA_PACKAGES: mesa-vulkan-drivers libvulkan1 vulkan-validationlayers libegl-mesa0 libgl1-mesa-dri xvfb
 
 # The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
-# The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
 jobs:
   # The desktop SDK of each system, with the player and the content tool, builds once per run, and the checks of the web pages take the content tool of Linux from here.
   linux-sdk:
@@ -58,24 +57,10 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v7
-      - name: Set up the build
-        uses: ./.github/actions/build-environment
-        with:
-          dependencies: linux-sdk
-          engine-packages: "true"
       - name: Build the SDK
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target player
-      - name: Hand over the SDK
-        uses: ./.github/actions/sdk
+        uses: ./.github/actions/engine-sdk
         with:
-          name: linux-sdk
-          folder: build/sdk/desktop-release
-          upload: "true"
-      - name: Report the compiler cache
-        uses: ./.github/actions/compiler-cache
-        if: always()
-      - name: Save the caches
-        uses: ./.github/actions/caches
+          platform: linux
 
   windows-sdk:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all'
@@ -85,23 +70,10 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v7
-      - name: Set up the build
-        uses: ./.github/actions/build-environment
-        with:
-          dependencies: windows-sdk
       - name: Build the SDK
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target player
-      - name: Hand over the SDK
-        uses: ./.github/actions/sdk
+        uses: ./.github/actions/engine-sdk
         with:
-          name: windows-sdk
-          folder: build/sdk/desktop-release
-          upload: "true"
-      - name: Report the compiler cache
-        uses: ./.github/actions/compiler-cache
-        if: always()
-      - name: Save the caches
-        uses: ./.github/actions/caches
+          platform: windows
 
   macos-sdk:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'macos' || inputs.platform == 'all'
@@ -111,27 +83,10 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v7
-      - name: Set up the build
-        uses: ./.github/actions/build-environment
-        with:
-          dependencies: macos-sdk
       - name: Build the SDK
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target player
-      - name: Hand over the SDK
-        uses: ./.github/actions/sdk
+        uses: ./.github/actions/engine-sdk
         with:
-          name: macos-sdk
-          folder: build/sdk/desktop-release
-          upload: "true"
-      - name: Print the crash reports
-        uses: ./.github/actions/crash-reports
-        if: failure() && runner.os == 'macOS'
-        timeout-minutes: 5
-      - name: Report the compiler cache
-        uses: ./.github/actions/compiler-cache
-        if: always()
-      - name: Save the caches
-        uses: ./.github/actions/caches
+          platform: macos
 
   # The web SDK, which the checks of the web pages take.
   web-sdk:
@@ -142,29 +97,15 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v7
-      - name: Set up the build
-        uses: ./.github/actions/build-environment
-        with:
-          emscripten: "true"
-          save-tools: emscripten
       - name: Build the SDK
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target web
-      - name: Hand over the SDK
-        uses: ./.github/actions/sdk
+        uses: ./.github/actions/engine-sdk
         with:
-          name: web-sdk
-          folder: build/sdk/web-release
-          upload: "true"
-      - name: Report the compiler cache
-        uses: ./.github/actions/compiler-cache
-        if: always()
-      - name: Save the caches
-        uses: ./.github/actions/caches
+          platform: web
 
   # The engine tests and the GPU tests on every device that a hosted runner starts, with the validation of each API on: Mesa lavapipe and llvmpipe on Linux, the paravirtual GPU of macOS and WARP on Windows. Windows runners have no Vulkan driver and only the OpenGL 1.1 of the system.
   linux-tests:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'linux' || inputs.platform == 'all'
-    name: Linux tests
+    name: Linux Tests
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -196,7 +137,7 @@ jobs:
 
   macos-tests:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'macos' || inputs.platform == 'all'
-    name: macOS tests
+    name: macOS Tests
     runs-on: ${{ github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 150
     steps:
@@ -223,7 +164,7 @@ jobs:
 
   windows-tests:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all'
-    name: Windows tests
+    name: Windows Tests
     runs-on: windows-latest
     timeout-minutes: 195
     steps:
@@ -258,7 +199,7 @@ jobs:
   # The GPU tests in the headless Chrome of the runner, where WebGPU and WebGL2 draw through the Vulkan of SwiftShader.
   web-gpu:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all'
-    name: Web GPU tests
+    name: Web GPU Tests
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -283,7 +224,7 @@ jobs:
   # The checks of the pages of the web runtime in two shards, in the headless Chrome of the runner, on WebGPU and WebGL2.
   web-tests:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all'
-    name: Web tests
+    name: Web Tests
     needs: [linux-sdk, web-sdk]
     strategy:
       fail-fast: false
@@ -367,7 +308,7 @@ jobs:
   # Linux builds compile with Clang, so the check of GCC compiles every source of the engine with GCC and warnings as errors, without linking, and catches the warnings that only GCC raises.
   gcc:
     if: inputs.platform == 'linux' || inputs.platform == 'all'
-    name: GCC warnings
+    name: GCC Warnings
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:

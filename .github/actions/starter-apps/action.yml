@@ -1,0 +1,23 @@
+name: Starter apps
+description: Creates the starter app in "build/starter" and the starter C++ app in "build/starter-cpp" from the templates of the repository, for the jobs that build apps against the SDKs of the run. With "plugin" it also creates a plugin from the plugin template in "build/echo-check" and adds it to the starter app.
+
+inputs:
+  plugin:
+    description: Whether the job also creates a plugin and adds it to the starter app.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Create the starter apps
+      shell: bash
+      run: |
+        uv run --locked haylen --verbose app new build/starter --identifier com.haylen.app.starter --category game
+        uv run --locked haylen --verbose app new build/starter-cpp --kind cpp --identifier com.haylen.app.startercpp --category game
+
+    - name: Create a plugin for the starter app
+      if: inputs.plugin == 'true'
+      shell: bash
+      run: |
+        uv run --locked haylen --verbose plugin new build/echo-check
+        uv run --locked haylen --verbose plugin add build/echo-check build/starter

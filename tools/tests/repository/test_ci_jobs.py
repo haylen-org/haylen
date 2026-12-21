@@ -8,20 +8,15 @@ from haylen.core.repository import Repository
 
 
 class CiJobsTest:
-    """Every job of CI ends within a bound of its own, so a step that hangs fails its job in minutes instead of holding a runner until the limit of six hours of GitHub, a push to main runs only the code checks and the engine, a run of the engine on one platform takes only the runners of that platform, the apps and devices run only in the workflows of their families, which run only by hand, and every step does one thing, since GitHub refuses to start a workflow with a step that runs nothing or runs two things."""
+    """Every job of CI ends within a bound of its own, so a step that hangs fails its job in minutes instead of holding a runner until the limit of six hours of GitHub, a push to main runs only the code checks and the engine, a run of the engine on one platform takes only the runners of that platform, the apps and devices run only in the workflows of their families, which run only by hand and hold their own jobs, and every step does one thing, since GitHub refuses to start a workflow with a step that runs nothing or runs two things."""
 
     WORKFLOWS = Repository.ROOT / ".github" / "workflows"
     WORKFLOW = WORKFLOWS / "ci.yml"
-    DEVICES = WORKFLOWS / "devices.yml"
-    # The workflows that hold jobs with steps, while the workflow of each family only calls the workflow of the devices.
-    RUNNING = ("ci.yml", "code-checks.yml", "devices.yml")
-    # The workflows that a push to main starts.
+    # The workflows that a push to main starts, while the workflow of each family of devices starts only by hand.
     PUSHED = ("ci.yml", "code-checks.yml")
     JOB = re.compile(r"^  (?P<job>[a-z0-9-]+):$")
     FIELD = re.compile(r"^    (?P<field>if|runs-on|timeout-minutes): (?P<value>.+)$")
     PLATFORM = re.compile(r"inputs\.platform == '(?P<platform>[a-z]+)'")
-    FAMILY = re.compile(r"inputs\.family == '(?P<family>[a-z-]+)'")
-    CALLED_FAMILY = re.compile(r"^      family: (?P<family>[a-z-]+)$", re.MULTILINE)
     OPTIONS = re.compile(r"^        options: \[(?P<options>[a-z, ]+)\]$", re.MULTILINE)
     # The runners of each kind, so a run of one platform takes no runner of another kind, such as the Macs, which every run shares.
     LINUX_RUNNER = "ubuntu-latest"
@@ -48,6 +43,14 @@ class CiJobsTest:
         line: int
         name: str | None = None
         actions: int = 0
+
+    @staticmethod
+    def workflows() -> list[Path]:
+        return sorted(CiJobsTest.WORKFLOWS.glob("*.yml"))
+
+    @staticmethod
+    def families() -> list[Path]:
+        return [path for path in CiJobsTest.workflows() if path.name not in CiJobsTest.PUSHED]
 
     @staticmethod
     def read_jobs(path: Path) -> dict[str, dict[str, str]]:
@@ -181,7 +184,7 @@ class CiJobsTest:
         ]
 
     def test_every_job_ends_within_a_bound_below_the_limit_of_github(self):
-        jobs = {f"{name}, {job}": fields for name in CiJobsTest.RUNNING for job, fields in CiJobsTest.read_jobs(CiJobsTest.WORKFLOWS / name).items()}
+        jobs = {f"{path.name}, {job}": fields for path in CiJobsTest.workflows() for job, fields in CiJobsTest.read_jobs(path).items()}
 
         assert jobs, "The workflows of CI hold no jobs."
         unbounded = [job for job, fields in jobs.items() if "timeout-minutes" not in fields]
@@ -190,18 +193,17 @@ class CiJobsTest:
         assert not too_long, f"These jobs of CI have a bound that reaches the limit of six hours of GitHub: {'; '.join(too_long)}."
 
     def test_a_push_starts_only_the_code_checks_and_the_engine_and_every_workflow_starts_by_hand(self):
-        workflows = sorted(CiJobsTest.WORKFLOWS.glob("*.yml"))
+        workflows = CiJobsTest.workflows()
 
         pushed = [path.name for path in workflows if "push" in CiJobsTest.triggers(path)]
         assert tuple(pushed) == CiJobsTest.PUSHED, f"A push to main starts these workflows instead of the code checks and the engine: {', '.join(pushed)}."
         for path in workflows:
             if path.name in CiJobsTest.PUSHED:
                 assert "    branches: [main]" in path.read_text(encoding="utf-8"), f"A push to a branch other than main starts {path.name}."
-        manual = [path.name for path in workflows if path != CiJobsTest.DEVICES and "workflow_dispatch" not in CiJobsTest.triggers(path)]
+        manual = [path.name for path in workflows if "workflow_dispatch" not in CiJobsTest.triggers(path)]
         assert not manual, f"These workflows cannot start by hand: {', '.join(manual)}."
         scheduled = [path.name for path in workflows if "schedule" in CiJobsTest.triggers(path)]
         assert not scheduled, f"These workflows run on a schedule: {', '.join(scheduled)}."
-        assert CiJobsTest.triggers(CiJobsTest.DEVICES) == ["workflow_call"], "The workflow of the devices starts only from the workflow of a family."
 
     def test_each_platform_of_the_engine_takes_only_its_own_runners(self):
         jobs = CiJobsTest.read_jobs(CiJobsTest.WORKFLOW)
@@ -220,21 +222,23 @@ class CiJobsTest:
         engine = [job for job, text in CiJobsTest.read_job_texts(CiJobsTest.WORKFLOW).items() if any(word in text for word in CiJobsTest.APP_WORDS)]
         assert not engine, f"These jobs of the engine test apps, samples or devices: {', '.join(engine)}."
 
-        devices = CiJobsTest.read_jobs(CiJobsTest.DEVICES)
-        named = {family for fields in devices.values() for family in CiJobsTest.FAMILY.findall(fields["if"])}
-        called = {family for path in CiJobsTest.WORKFLOWS.glob("*.yml") for family in CiJobsTest.CALLED_FAMILY.findall(path.read_text(encoding="utf-8"))}
-        assert named == called, f"The families of the jobs of the devices, {', '.join(sorted(named))}, differ from the families that a workflow calls, {', '.join(sorted(called))}."
-        unfamiliar = [job for job, fields in devices.items() if not CiJobsTest.FAMILY.search(fields["if"])]
-        assert not unfamiliar, f"These jobs of the devices belong to no family: {', '.join(unfamiliar)}."
+        # A family runs every job of its workflow, so it takes no input, and holds its jobs itself, since GitHub lists a workflow that only other workflows call among those that nobody can start.
+        families = CiJobsTest.families()
+        assert families, "CI has no workflow of a family of devices."
+        wrong = [path.name for path in families if CiJobsTest.triggers(path) != ["workflow_dispatch"] or "    inputs:" in path.read_text(encoding="utf-8")]
+        assert not wrong, f"These workflows of the families of devices start otherwise than by hand alone or take inputs: {', '.join(wrong)}."
+        called = [path.name for path in CiJobsTest.workflows() if "workflow_call" in CiJobsTest.triggers(path) or "uses: ./.github/workflows/" in path.read_text(encoding="utf-8")]
+        assert not called, f"These workflows call another workflow or are called by one: {', '.join(called)}."
 
     def test_the_carplay_ui_tests_run_only_on_their_runner_while_the_variable_names_the_mac_of_the_project(self):
-        jobs = CiJobsTest.read_jobs(CiJobsTest.DEVICES)
+        workflows = {path.name: CiJobsTest.read_jobs(path) for path in CiJobsTest.workflows()}
+        carplay = {name: jobs for name, jobs in workflows.items() if any(fields["runs-on"] == CiJobsTest.CARPLAY_RUNNER for fields in jobs.values())}
 
-        carplay = [job for job, fields in jobs.items() if fields["runs-on"] == CiJobsTest.CARPLAY_RUNNER]
-        assert carplay, f"The workflow of the devices holds no job that runs on the runner with the label {CiJobsTest.CARPLAY_RUNNER}."
-        unguarded = [job for job in carplay if not jobs[job]["if"].endswith(f" && {CiJobsTest.MAC_VARIABLE}")]
-        assert not unguarded, (
-            f"These jobs run on the runner with the label {CiJobsTest.CARPLAY_RUNNER} without the condition that the variable HAYLEN_MAC_RUNNER names the Mac of the project: {', '.join(unguarded)}."
+        assert list(carplay) == ["carplay.yml"], (
+            f"The jobs that run on the runner with the label {CiJobsTest.CARPLAY_RUNNER} belong to {', '.join(carplay) or 'no workflow'} instead of carplay.yml alone."
         )
-        guarded = [job for job, fields in jobs.items() if CiJobsTest.MAC_VARIABLE in fields["if"] and fields["runs-on"] != CiJobsTest.CARPLAY_RUNNER]
-        assert not guarded, f"These jobs wait for the Mac of the project but run elsewhere than on the runner with the label {CiJobsTest.CARPLAY_RUNNER}: {', '.join(guarded)}."
+        # Every job of the workflow of CarPlay serves only its UI tests, so none of them runs while the variable names no Mac of the project.
+        unguarded = [job for job, fields in carplay["carplay.yml"].items() if fields.get("if") != CiJobsTest.MAC_VARIABLE]
+        assert not unguarded, f"These jobs of CarPlay run without the condition that the variable HAYLEN_MAC_RUNNER names the Mac of the project: {', '.join(unguarded)}."
+        guarded = [f"{name}, {job}" for name, jobs in workflows.items() if name != "carplay.yml" for job, fields in jobs.items() if CiJobsTest.MAC_VARIABLE in fields.get("if", "")]
+        assert not guarded, f"These jobs outside the workflow of CarPlay wait for the Mac of the project: {', '.join(guarded)}."

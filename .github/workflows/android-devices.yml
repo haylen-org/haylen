@@ -1,16 +1,183 @@
-name: Android devices
+name: Android Devices
 
-# The tests of the Android devices: the Android SDK of every ABI, the GPU tests and the tests of the Android libraries on the emulator, the UI tests of the test project on the emulator and the starter apps against the SDK. The workflow runs only by hand, when a change touches what it covers, and calls the workflow "Devices" with its family.
+# The tests of the Android devices, which show whether a change broke a case of one device or system rather than prove a feature of the engine: the GPU tests and the tests of the Android libraries on the emulator, the UI tests of the test project on the emulator and the starter apps against the Android SDK of the run. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/cpm
+  # The Debug trees keep only the file and line of each instruction, which stack traces and sanitizer reports read, so the objects that the compiler cache moves stay small.
+  HAYLEN_DEBUG_INFO: LINES
+  # Every build of the targets of the engine fails on a compiler warning, so the build stays free of warnings on every platform.
+  HAYLEN_WARNINGS_AS_ERRORS: "ON"
+  # The compiler cache is the prefix "sccache/" of the Cloudflare R2 bucket "haylen-ci", which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
+  SCCACHE_BUCKET: haylen-ci
+  SCCACHE_S3_KEY_PREFIX: sccache/
+  SCCACHE_REGION: auto
+  SCCACHE_S3_USE_SSL: "true"
+  SCCACHE_IDLE_TIMEOUT: "0"
+  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in ".cache/cpm" included, so an object hashes the same in any folder, such as the clone of a batch machine.
+  SCCACHE_BASEDIRS: ${{ github.workspace }}
+  SCCACHE_ENDPOINT: ${{ secrets.HAYLEN_R2_ENDPOINT }}
+  AWS_ACCESS_KEY_ID: ${{ secrets.HAYLEN_R2_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.HAYLEN_R2_SECRET }}
+  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under "dependencies/".
+  VARN_PACKAGE_CACHE: ${{ github.workspace }}/.cache/packages
+
+# The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
 jobs:
-  devices:
-    name: Android devices
-    uses: ./.github/workflows/devices.yml
-    with:
-      family: android
-    secrets: inherit
+  # The desktop SDK of Linux, with the player and the content tool, which the jobs that build apps take.
+  linux-sdk:
+    name: Linux SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the SDK
+        uses: ./.github/actions/engine-sdk
+        with:
+          platform: linux
+
+  # The Android SDK of every ABI, with the Android libraries in its local Maven repository.
+  android-sdk:
+    name: Android SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 135
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the SDK
+        uses: ./.github/actions/engine-sdk
+        with:
+          platform: android
+
+  # The emulator of an x86-64 image runs on the KVM of the runner and draws through SwiftShader.
+  android-gpu:
+    name: Android GPU Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 105
+    env:
+      HAYLEN_TEST_GPU_SOFTWARE: "1"
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          dependencies: android-gpu
+          ndk: "true"
+          android: "true"
+          gradle: android-gpu
+      - name: Set up the emulator
+        uses: ./.github/actions/android-emulator
+        with:
+          image: default
+          name: haylen-gpu-tests
+      - name: GPU tests on the emulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target android
+      - name: Tests of the Android libraries
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --libraries --target android
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The start of the protected release of the test project and its UI tests on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button.
+  android-ui:
+    name: Android UI Tests
+    needs: [linux-sdk, android-sdk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          engine-packages: "true"
+          android: "true"
+          gradle: android-ui
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-sdk
+      - name: Take the Android SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: android-sdk
+      # The image with the Google APIs ships Gboard, the keyboard of most phones, while the keyboard of the default image loses its letters when the display turns as the app comes back, in any app.
+      - name: Set up the emulator
+        uses: ./.github/actions/android-emulator
+        with:
+          image: google_apis
+          name: haylen-ui-tests
+          device: medium_phone
+      # The device profile has a back camera alone, and the camera test of the test project starts the front camera too. The tooling starts the emulator with half the cores of the runner, so the renderer of the emulator, which draws on the processor of the runner, keeps the other half.
+      - name: Give the virtual device a front camera
+        run: |
+          sed -i '/^hw.camera.front=/d' "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
+          echo "hw.camera.front=emulated" >> "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
+      - name: Create an upload key
+        run: uv run --locked haylen --verbose app sign samples/tests --target android
+      - name: Start the protected release
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target android --config Release
+      - name: UI tests on the emulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target android
+      # A failed step keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the start and the UI tests write into "build/logs", with the screenshots of the UI tests.
+      - name: Keep the logs and the results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-ui-results
+          path: |
+            build/logs/android-*
+            build/apps/*/ui-tests/android
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The signed protected release of the starter app and the starter C++ app, whose C++ code Gradle compiles for every ABI against the Android SDK of the run.
+  android-apps:
+    name: Android Apps
+    needs: [linux-sdk, android-sdk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          engine-packages: "true"
+          android: "true"
+          gradle: android
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-sdk
+      - name: Take the Android SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: android-sdk
+      - name: Create the starter apps
+        uses: ./.github/actions/starter-apps
+      - name: Create an upload key for the starter app
+        run: uv run --locked haylen --verbose app sign build/starter --target android
+      - name: Build the protected release
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter --target android --config Release
+      - name: Build the C++ app
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --target android
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches

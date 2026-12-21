@@ -1,4 +1,4 @@
-name: Code checks
+name: Code Checks
 
 # The static checks of the code, which build nothing: the format of the C-family sources and of the Python of the repository with its lint, the plugin contract against its description, the tests of the tooling and of the rules of the repository, and the messages of the commits. A push to "main" and a pull request run them, and so does a run started by hand. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
 on:
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   checks:
-    name: Code checks
+    name: Code Checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

@@ -1,16 +1,86 @@
 name: CarPlay
 
-# The CarPlay UI tests of Haylen Music and Haylen Rides on the Mac of the project. The workflow runs only by hand, when a change touches what it covers, and calls the workflow "Devices" with its family.
+# The CarPlay UI tests of Haylen Music and Haylen Rides on the Mac of the project. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/cpm
+  # The Debug trees keep only the file and line of each instruction, which stack traces and sanitizer reports read, so the objects that the compiler cache moves stay small.
+  HAYLEN_DEBUG_INFO: LINES
+  # Every build of the targets of the engine fails on a compiler warning, so the build stays free of warnings on every platform.
+  HAYLEN_WARNINGS_AS_ERRORS: "ON"
+  # The compiler cache is the prefix "sccache/" of the Cloudflare R2 bucket "haylen-ci", which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
+  SCCACHE_BUCKET: haylen-ci
+  SCCACHE_S3_KEY_PREFIX: sccache/
+  SCCACHE_REGION: auto
+  SCCACHE_S3_USE_SSL: "true"
+  SCCACHE_IDLE_TIMEOUT: "0"
+  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in ".cache/cpm" included, so an object hashes the same in any folder, such as the clone of a batch machine.
+  SCCACHE_BASEDIRS: ${{ github.workspace }}
+  SCCACHE_ENDPOINT: ${{ secrets.HAYLEN_R2_ENDPOINT }}
+  AWS_ACCESS_KEY_ID: ${{ secrets.HAYLEN_R2_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.HAYLEN_R2_SECRET }}
+  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under "dependencies/".
+  VARN_PACKAGE_CACHE: ${{ github.workspace }}/.cache/packages
+
+# The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
 jobs:
-  devices:
-    name: CarPlay
-    uses: ./.github/workflows/devices.yml
-    with:
-      family: carplay
-    secrets: inherit
+  # The slice of the iOS simulator of "Haylen.xcframework", which the CarPlay UI tests take, built only while the CarPlay UI tests can run.
+  apple-simulator-sdk:
+    if: vars.HAYLEN_MAC_RUNNER != ''
+    name: Apple Simulator SDK
+    # The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds while it exists, and without it they run on the image "xcode-27".
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 150
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the slice
+        uses: ./.github/actions/apple-slice
+        with:
+          slice: ios-simulator
+
+  # The CarPlay UI tests of Haylen Music and Haylen Rides on an iPhone simulator of the one runner of the Mac of the project with the label haylen-carplay, and on no other machine: only the menus of the Simulator app attach the CarPlay display of a simulator, which the run chooses through System Events, and the images of GitHub grant no process the Automation of System Events. So the job runs only while the repository variable HAYLEN_MAC_RUNNER names the Mac of the project, and only on that runner, which runs in the session of the desktop of the Mac with the simulator iPhone 16 Pro of iOS 18.6 in the Simulator app of Xcode 26.6, the permission of its Runner.Listener to control System Events in Automation and an entry of its Runner.Listener in System & App Protection Override with the Simulator app set to Always.
+  carplay-ui:
+    if: vars.HAYLEN_MAC_RUNNER != ''
+    name: CarPlay UI Tests
+    needs: apple-simulator-sdk
+    runs-on: haylen-carplay
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          xcodegen: "true"
+      - name: Take the iOS simulator slice
+        uses: ./.github/actions/sdk
+        with:
+          name: apple-slice-ios-simulator
+      - name: Join the slice of the simulator
+        run: uv run --locked haylen --verbose sdk join build/slices/ios-simulator
+      - name: UI tests of CarPlay
+        uses: ./.github/actions/carplay
+        with:
+          device: iPhone 16 Pro
+          jobs: ${{ env.JOBS }}
+          lock-seconds: "2700"
+          simulator-xcode: "26.6"
+      - name: Keep the results of the UI tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: carplay-ui-results
+          path: build/engine/*-simulator-ui-tests/results
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches

@@ -1,0 +1,44 @@
+name: Engine SDK
+description: Builds the engine SDK of one platform and hands it to the other jobs of the run, for the jobs of the SDKs, which run it after the checkout. The desktop SDK of "linux", "windows" or "macos" holds the player and the content tool, the SDK of "web" the web player, and the SDK of "android" every ABI with the Android libraries in its local Maven repository.
+
+inputs:
+  platform:
+    description: The platform of the SDK, one of "linux", "windows", "macos", "web" and "android".
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Every SDK but the web SDK keeps the prebuilt packages of its dependencies under its own name, the web SDK and the Android SDK save the tools that they alone download, and only Linux installs the packages that the engine builds with.
+    - name: Set up the build
+      uses: ./.github/actions/build-environment
+      with:
+        dependencies: ${{ inputs.platform != 'web' && format('{0}-sdk', inputs.platform) || '' }}
+        engine-packages: ${{ inputs.platform == 'linux' }}
+        emscripten: ${{ inputs.platform == 'web' }}
+        ndk: ${{ inputs.platform == 'android' }}
+        android: ${{ inputs.platform == 'android' }}
+        gradle: ${{ inputs.platform == 'android' && 'android-sdk' || '' }}
+        save-tools: ${{ inputs.platform == 'web' && 'emscripten' || inputs.platform == 'android' && 'gradle' || '' }}
+
+    # The desktops build the target "player", and the web and Android build the target of their name, each into the release folder of its engine port.
+    - name: Build the SDK
+      shell: bash
+      run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target ${{ (inputs.platform == 'web' || inputs.platform == 'android') && inputs.platform || 'player' }}
+
+    - name: Hand over the SDK
+      uses: ./.github/actions/sdk
+      with:
+        name: ${{ inputs.platform }}-sdk
+        folder: build/sdk/${{ (inputs.platform == 'web' || inputs.platform == 'android') && inputs.platform || 'desktop' }}-release
+        upload: "true"
+
+    - name: Print the crash reports
+      uses: ./.github/actions/crash-reports
+      if: failure() && runner.os == 'macOS'
+    - name: Report the compiler cache
+      uses: ./.github/actions/compiler-cache
+      if: always()
+
+    - name: Save the caches
+      uses: ./.github/actions/caches

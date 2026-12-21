@@ -18306,7 +18306,7 @@ O NAV-001 tem `world = true`, mas não tem céu, sol nem arte de mundo. Ele usa 
 - **Type:** improvement
 - **Priority:** high
 - **Complexity:** 3
-- **Progress:** O job `apple-ui` está no `main`, no workflow à mão dos aparelhos da Apple, que o `devices.yml` monta, no runner de `HAYLEN_MAC_RUNNER`, com o app compilado fora da trava e cada rodada de testes sob a trava dos simuladores. Falta uma rodada dele passar.
+- **Progress:** O job `apple-ui` está no `main`, no workflow à mão `apple-devices.yml` (Apple Devices), no runner de `HAYLEN_MAC_RUNNER`, com o app compilado fora da trava e cada rodada de testes sob a trava dos simuladores. Falta uma rodada dele passar.
 
 #### Description
 
@@ -18453,7 +18453,7 @@ A revisão do [KB-385](#kb-385) achou funções públicas de `assets::Manager` s
 - **Priority:** critical
 - **Complexity:** 8
 - **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
-- **Progress:** Está no `main` (b7bdba130): o workflow `code-checks.yml` e o workflow da engine `ci.yml` rodam a cada push no `main`, e cada família de aparelhos tem o seu workflow à mão pelo `devices.yml`: Apple, Android, Android Auto, CarPlay, visionOS, desktop e web. Os testes de testes, as idas e voltas dos nomes de enum e os códigos do projeto de testes que eram mecânicas de jogo ou repetições saíram, e o `AGENTS.md` descreve as regras novas. As primeiras rodadas no `main` estão rodando, e os jobs `android-auto-ui`, `visionos-ui` e `apple-gpu` ainda não rodaram nenhuma vez.
+- **Progress:** Está no `main` (b7bdba130): o workflow `code-checks.yml` e o workflow da engine `ci.yml` rodam a cada push no `main`, e cada família de aparelhos tem o seu workflow à mão com os seus próprios jobs: Apple Devices (com o visionOS), Android Devices, Android Auto, CarPlay, Desktop Devices e Web Browsers. Os testes de testes, as idas e voltas dos nomes de enum e os códigos do projeto de testes que eram mecânicas de jogo ou repetições saíram, e o `AGENTS.md` descreve as regras novas. As primeiras rodadas no `main` estão rodando, e os jobs `android-auto-ui`, `visionos-ui` e `apple-gpu` ainda não rodaram nenhuma vez.
 
 #### Description
 

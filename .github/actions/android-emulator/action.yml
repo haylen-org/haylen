@@ -1,0 +1,48 @@
+name: Android emulator
+description: Prepares the Android emulator of a job on a Linux runner, which the tooling then starts without a window. It lets the emulator use the KVM of the runner, installs the emulator with the system image for x86-64 of the tag that "image" names and creates a virtual device from it in the folder that it names in "ANDROID_AVD_HOME" for the steps after it.
+
+inputs:
+  image:
+    description: The tag of the system image, such as "default", "google_apis" or "android-automotive".
+    required: true
+  name:
+    description: The name of the virtual device.
+    required: true
+  device:
+    description: The hardware profile of the virtual device, such as "medium_phone", or none for the default profile of the image.
+    default: ""
+  release:
+    description: The release of Android whose system image the emulator runs.
+    default: android-37.0
+
+runs:
+  using: composite
+  steps:
+    - name: Let the emulator use KVM
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+
+    - name: Install the emulator and its image
+      shell: bash
+      env:
+        IMAGE: system-images;${{ inputs.release }};${{ inputs.image }};x86_64
+      run: sdkmanager platform-tools emulator "$IMAGE"
+
+    - name: Create the virtual device
+      shell: bash
+      env:
+        IMAGE: system-images;${{ inputs.release }};${{ inputs.image }};x86_64
+        NAME: ${{ inputs.name }}
+        PROFILE: ${{ inputs.device }}
+      run: |
+        folder="$GITHUB_WORKSPACE/.android/avd"
+        mkdir -p "$folder"
+        echo "ANDROID_AVD_HOME=$folder" >> "$GITHUB_ENV"
+        profile=()
+        if [ -n "$PROFILE" ]; then
+          profile=(--device "$PROFILE")
+        fi
+        echo no | ANDROID_AVD_HOME="$folder" avdmanager create avd --name "$NAME" "${profile[@]}" --package "$IMAGE"

@@ -21,8 +21,10 @@ class CiCachesTest:
     """The jobs of CI keep CPM, the source of every dependency and every tool in the bucket under a key of its own pin, so a job downloads from the origin of a dependency only what the bucket lacks."""
 
     ACTIONS = Repository.ROOT / ".github" / "actions"
-    # The workflows whose jobs build the engine.
-    WORKFLOWS = (Repository.ROOT / ".github" / "workflows" / "ci.yml", Repository.ROOT / ".github" / "workflows" / "devices.yml")
+    WORKFLOWS = Repository.ROOT / ".github" / "workflows"
+    # The actions that set up a build, and the actions that set one up and save the caches at their end, which a job runs as its last action.
+    BUILDERS = ("./.github/actions/build-environment", "./.github/actions/apple-slice", "./.github/actions/engine-sdk")
+    SAVING = ("apple-slice", "engine-sdk")
     RESTORE = re.compile(r'bash "\$caches" restore "(?P<key>[^"]+)" (?P<saving>\S+) (?P<paths>.+)$')
     HARFBUZZ = "aaef1c0d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a10"
     HARFBUZZ_NEXT = "77b1e2d3c4b5a6978877665544332211ffeeddcc"
@@ -187,9 +189,9 @@ class CiCachesTest:
 
     @staticmethod
     def jobs() -> dict[str, str]:
-        """The text of each job of the workflows that build by its workflow and its name."""
+        """The text of each job of every workflow by its workflow and its name."""
         jobs: dict[str, str] = {}
-        for path in CiCachesTest.WORKFLOWS:
+        for path in sorted(CiCachesTest.WORKFLOWS.glob("*.yml")):
             text = path.read_text(encoding="utf-8")
             parts = re.split(r"^  ([a-z0-9-]+):\n", text[text.index("\njobs:\n") :], flags=re.MULTILINE)
             jobs.update({f"{path.name}, {name}": job for name, job in zip(parts[1::2], parts[2::2], strict=True)})
@@ -235,16 +237,17 @@ class CiCachesTest:
         assert sorted(path.name for path in (cache / "harfbuzz").iterdir()) == ["77b1", "77b1.hash"]
 
     def test_every_job_that_builds_saves_what_the_bucket_lacks(self):
-        builders = ("./.github/actions/build-environment", "./.github/actions/apple-slice")
-        slice_actions = re.findall(r"uses: (\S+)", (CiCachesTest.ACTIONS / "apple-slice" / "action.yml").read_text(encoding="utf-8"))
+        endings = ("./.github/actions/caches", *(f"./.github/actions/{action}" for action in CiCachesTest.SAVING))
         problems = []
         for name, job in CiCachesTest.jobs().items():
             actions = re.findall(r"uses: (\S+)", job)
-            if any(action in builders for action in actions) and actions[-1] not in ("./.github/actions/caches", "./.github/actions/apple-slice"):
+            if any(action in CiCachesTest.BUILDERS for action in actions) and actions[-1] not in endings:
                 problems.append(name)
 
         assert problems == []
-        assert slice_actions[-1] == "./.github/actions/caches"
+        for action in CiCachesTest.SAVING:
+            steps = re.findall(r"uses: (\S+)", (CiCachesTest.ACTIONS / action / "action.yml").read_text(encoding="utf-8"))
+            assert steps[-1] == "./.github/actions/caches", f"The action {action} ends without saving the caches."
         assert 'sources.py" save' in (CiCachesTest.ACTIONS / "caches" / "action.yml").read_text(encoding="utf-8")
 
     def test_the_sources_and_cpm_are_restored_by_their_own_pins(self):
