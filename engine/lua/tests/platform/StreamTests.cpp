@@ -44,11 +44,11 @@ TEST(StreamsLuaTest, HandsPluginModulesTheStreamsOfTheirNativeParts) {
     // The app reads the newest samples for analysis and plays the stream as a voice with the options that apply to it.
     EXPECT_EQ(mic->push(std::vector<float>{0.25F, -0.25F, 0.5F, -0.5F}), 2U);
     EXPECT_EQ(fixture.lua("buffer = collections.newFloatBuffer(6) return table.concat({mic:read(buffer), buffer[1], buffer[4], buffer[5], mic.sampleRate, mic.channels, mic.underruns}, ' ')"), "4 0.25 -0.5 0.0 16000 2 0");
-    EXPECT_EQ(fixture.lua("voice = mic:play({bus = 'music', volume = 0.5, fadeIn = 0.1}) return tostring(audio.active(voice))"), "true");
+    EXPECT_EQ(fixture.lua("voice = mic:play({bus = 'music', volume = 0.5, fadeIn = 0.1}) return tostring(voice.active)"), "true");
     EXPECT_NE(fixture.lua("mic:play({loop = true})").find("loop"), std::string::npos);
 
     // A stream sounds from a place in the world of a 3D scene like any voice, here to the right of the listener.
-    EXPECT_EQ(fixture.lua("local placed = mic:play({position = {2, 0, 0}, cone = {outerGain = 0.5}}) return string.format('%.2f %s', audio.spatialMix(placed).pan, audio.emitter(placed).space)"), "1.00 world");
+    EXPECT_EQ(fixture.lua("local placed = mic:play({position = {2, 0, 0}, cone = {outerGain = 0.5}}) return string.format('%.2f %s', placed.spatialMix.pan, placed.emitter.space)"), "1.00 world");
     EXPECT_NE(fixture.lua("preview:on('ended', print)").find("The external texture has no event \"ended\". Its only event is \"frame\"."), std::string::npos);
 
     // An app that stops lets go of the texture and the listeners of the streams it drew.

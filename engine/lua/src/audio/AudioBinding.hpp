@@ -12,14 +12,22 @@
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Spatialization.hpp"
+#include "haylen/lua/Type.hpp"
 
 struct lua_State;
 
 namespace haylen::lua::audio {
 
-// Installs `haylen.audio`, which plays sounds and music through the mixer buses, and the `Sound` class.
+// Installs `haylen.audio`, which plays sounds and music through the mixer buses, and the `Sound` and `Voice` classes.
 class AudioBinding final {
   public:
+    // A voice of the mixer, which `audio.play`, `audio.playMusic` and the audio streams of plugins return. It stays valid once the voice ended, and its calls then change nothing.
+    struct Voice {
+        haylen::audio::Mixer::VoiceId id = 0;
+
+        friend bool operator==(const Voice&, const Voice&) = default;
+    };
+
     static constexpr std::array<std::string_view, 19> kPlayFields{"bus", "volume", "pitch", "pitchVariation", "pan", "loop", "fadeIn", "startAt", "x", "y", "position", "velocity", "direction", "cone", "processMode", "effects", "priority", "loopStart", "loopEnd"};
 
     static void install(lua_State* L);
@@ -34,6 +42,7 @@ class AudioBinding final {
     static constexpr std::array<std::string_view, 8> kSpatializationFields{"space", "model", "minDistance", "maxDistance", "rolloff", "panDistance", "doppler", "speedOfSound"};
     static constexpr std::array<std::string_view, 5> kEmitterFields{"space", "position", "velocity", "direction", "cone"};
     static constexpr std::array<std::string_view, 3> kConeFields{"innerAngle", "outerAngle", "outerGain"};
+    static constexpr std::array<std::string_view, 1> kStopFields{"fadeOut"};
 
     [[nodiscard]] static haylen::audio::Mixer& getMixer(lua_State* L);
     [[nodiscard]] static std::vector<std::shared_ptr<haylen::audio::Effect>> readEffects(lua_State* L);
@@ -51,33 +60,14 @@ class AudioBinding final {
     template <typename Sample> [[nodiscard]] static std::vector<Sample> readSamples(std::string_view bytes);
 
     static int play(lua_State* L);
-    static int stop(lua_State* L);
     static int setLimit(lua_State* L);
     static int limit(lua_State* L);
-    static int pause(lua_State* L);
-    static int resume(lua_State* L);
-    static int paused(lua_State* L);
-    static int setVolume(lua_State* L);
-    static int setPitch(lua_State* L);
-    static int pitch(lua_State* L);
     static int seedVariation(lua_State* L);
-    static int setPan(lua_State* L);
-    static int setPosition(lua_State* L);
-    static int setEmitter(lua_State* L);
-    static int emitter(lua_State* L);
-    static int spatialMix(lua_State* L);
-    static int processMode(lua_State* L);
-    static int active(lua_State* L);
-    static int cursor(lua_State* L);
-    static int setCursor(lua_State* L);
     static int stopAll(lua_State* L);
     static int voiceCount(lua_State* L);
     static int pauseAll(lua_State* L);
     static int resumeAll(lua_State* L);
     static int interrupted(lua_State* L);
-    static int addEffect(lua_State* L);
-    static int removeEffect(lua_State* L);
-    static int effects(lua_State* L);
     static int playMusic(lua_State* L);
     static int stopMusic(lua_State* L);
     static int music(lua_State* L);
@@ -116,6 +106,43 @@ class AudioBinding final {
     static int soundStreamed(lua_State* L);
     static int soundDuration(lua_State* L);
     static int open(lua_State* L);
+
+    [[nodiscard]] static haylen::audio::Mixer::VoiceId checkVoice(lua_State* L);
+    static int getVoiceId(lua_State* L);
+    static int getVoiceVolume(lua_State* L);
+    static int setVoiceVolume(lua_State* L);
+    static int getVoicePitch(lua_State* L);
+    static int setVoicePitch(lua_State* L);
+    static int getVoicePan(lua_State* L);
+    static int setVoicePan(lua_State* L);
+    static int getVoicePosition(lua_State* L);
+    static int setVoicePosition(lua_State* L);
+
+    // Whether the value at the index is a table that holds a `z`, by name or third in its list, which places a voice in the world of a 3D scene.
+    [[nodiscard]] static bool hasDepth(lua_State* L, int index);
+    static int getVoiceEmitter(lua_State* L);
+    static int setVoiceEmitter(lua_State* L);
+    static int getVoiceCursor(lua_State* L);
+    static int setVoiceCursor(lua_State* L);
+    static int isVoicePaused(lua_State* L);
+    static int isVoiceActive(lua_State* L);
+    static int getVoiceProcessMode(lua_State* L);
+    static int getVoiceSpatialMix(lua_State* L);
+    static int getVoiceEffects(lua_State* L);
+    static int stopVoice(lua_State* L);
+    static int pauseVoice(lua_State* L);
+    static int resumeVoice(lua_State* L);
+    static int addVoiceEffect(lua_State* L);
+    static int removeVoiceEffect(lua_State* L);
 };
 
 } // namespace haylen::lua::audio
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::lua::audio::AudioBinding::Voice> {
+    static constexpr const char* kName = "haylen.Voice";
+    using Storage = haylen::lua::audio::AudioBinding::Voice;
+};
+
+} // namespace haylen::lua

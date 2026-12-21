@@ -45,7 +45,7 @@ end
 function AudioStage3D:exit()
     AudioStage3D.super.exit(self)
     for _, voice in ipairs(self.voices) do
-        audio.stop(voice, 0.2)
+        voice:stop({fadeOut = 0.2})
     end
     audio.setListener({})
 end

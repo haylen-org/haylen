@@ -1,4 +1,4 @@
--- Distance falloff: a speaker on a stand plays music down a track marked every 5 meters in front of a listener, and its gain falls with its distance by the fade model of the world. The person drags the speaker along the track and picks the model, the reference distance, the maximum distance and the rolloff, while a chart beside the scene draws the gain by distance from `audio.distanceGain` with the speaker on it. The checks read the gain of the mix through `audio.spatialMix`.
+-- Distance falloff: a speaker on a stand plays music down a track marked every 5 meters in front of a listener, and its gain falls with its distance by the fade model of the world. The person drags the speaker along the track and picks the model, the reference distance, the maximum distance and the rolloff, while a chart beside the scene draws the gain by distance from `audio.distanceGain` with the speaker on it. The checks read the gain of the mix through `voice.spatialMix`.
 local audio = require('haylen.audio')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -122,7 +122,7 @@ function Distance.modelGain(settings, distance)
 end
 
 function Distance:heardMix()
-    return audio.spatialMix(self.voice)
+    return self.voice.spatialMix
 end
 
 function Distance:source()
@@ -131,7 +131,7 @@ function Distance:source()
     local lines = {
         string.format("audio.setSpatialization({space = 'world', model = '%s', minDistance = %.1f, maxDistance = %d, rolloff = %.1f})", settings.model, settings.minDistance, math.floor(settings.maxDistance + 0.5), settings.rolloff),
         'local speaker = audio.play(music, {loop = true, position = m.vec3(0, 1.6, -8)})',
-        string.format('audio.setPosition(speaker, %.1f, 1.6, %.1f)', at.x, at.z),
+        string.format('speaker.position = m.vec3(%.1f, 1.6, %.1f)', at.x, at.z),
         string.format("print(audio.distanceGain(%.1f, 'world')) -- %.3f", self:distance(), audio.distanceGain(self:distance(), 'world')),
     }
     return table.concat(lines, '\n')
@@ -163,10 +163,10 @@ end
 
 function Distance:update(dt)
     Distance.super.update(self, dt)
-    local mix = audio.spatialMix(self.voice)
+    local mix = self.voice.spatialMix
     self:check(mix)
 
-    audio.setPosition(self.voice, self.speakerAt.x, self.speakerAt.y, self.speakerAt.z)
+    self.voice.position = m.vec3(self.speakerAt.x, self.speakerAt.y, self.speakerAt.z)
     local distance = self:distance()
     self.heardDistance = distance
 
@@ -222,7 +222,7 @@ function Distance:drawChart()
     end
     graphics2d.drawStroke(self:curve(plot), {width = 3, color = Test.accent, layer = 42})
 
-    local mix = audio.spatialMix(self.voice)
+    local mix = self.voice.spatialMix
     local distance = math.min(self:distance(), Distance.chartRange)
     local dotX = plot.x + distance / Distance.chartRange * plot.width
     local dotY = plot.y + plot.height * (1 - (mix and mix.gain or 0))

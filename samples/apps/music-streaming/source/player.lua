@@ -65,7 +65,7 @@ function Player.load(startAt)
     end
     -- The song that played stops as soon as another one is chosen, so its time never counts for the next one while that one is made.
     if Player.voice and Player.voiceTrack ~= track then
-        audio.stop(Player.voice, 0.25)
+        Player.voice:stop({fadeOut = 0.25})
         Player.voice = nil
     end
     Player.position = startAt or 0
@@ -80,7 +80,7 @@ function Player.load(startAt)
         Player.voice = audio.playMusic(sound, {loop = Player.repeatMode == 'one', fade = 0.25, startAt = startAt or 0})
         Player.voiceTrack = track
         if not Player.playing then
-            audio.pause(Player.voice)
+            Player.voice:pause()
         end
         Player.changed()
         local upcoming = Player.queue[Player.index + 1]
@@ -115,9 +115,9 @@ function Player.toggle()
     Player.playing = not Player.playing
     if Player.voice then
         if Player.playing then
-            audio.resume(Player.voice)
+            Player.voice:resume()
         else
-            audio.pause(Player.voice)
+            Player.voice:pause()
         end
     end
     Player.changed()
@@ -131,7 +131,7 @@ function Player.next()
     else
         Player.playing = false
         if Player.voice then
-            audio.pause(Player.voice)
+            Player.voice:pause()
         end
         Player.changed()
         return
@@ -150,8 +150,8 @@ function Player.previous()
 end
 
 function Player.seek(seconds)
-    if Player.voice and audio.active(Player.voice) then
-        audio.setCursor(Player.voice, seconds)
+    if Player.voice and Player.voice.active then
+        Player.voice.cursor = seconds
         Player.changed()
     else
         Player.load(seconds)
@@ -176,8 +176,8 @@ function Player.cycleRepeat()
 end
 
 function Player.elapsed()
-    if Player.voice and audio.active(Player.voice) then
-        return audio.cursor(Player.voice)
+    if Player.voice and Player.voice.active then
+        return Player.voice.cursor
     end
     return Player.position or 0
 end
@@ -264,7 +264,7 @@ function Player:update(dt)
             return
         end
     end
-    if Player.voice and Player.repeatMode ~= 'one' and (not audio.active(Player.voice) or audio.cursor(Player.voice) >= track.length - 0.05) then
+    if Player.voice and Player.repeatMode ~= 'one' and (not Player.voice.active or Player.voice.cursor >= track.length - 0.05) then
         if Player.sleepLeft == 'track' then
             Player.sleepLeft = nil
             Player.playing = false

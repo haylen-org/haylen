@@ -1,4 +1,4 @@
--- The Doppler effect: a car hums down a road past a listener at the roadside, and its pitch rises while it comes and falls once it passes. The person sets the speed of the car, drags the listener closer to the road or away from it and hears from the camera instead, while a chart draws the pitch of the last seconds next to the speed of sound of the world. The car gives the mixer its velocity with its place, and the checks read the pitch of the mix through `audio.spatialMix`.
+-- The Doppler effect: a car hums down a road past a listener at the roadside, and its pitch rises while it comes and falls once it passes. The person sets the speed of the car, drags the listener closer to the road or away from it and hears from the camera instead, while a chart draws the pitch of the last seconds next to the speed of sound of the world. The car gives the mixer its velocity with its place, and the checks read the pitch of the mix through `voice.spatialMix`.
 local audio = require('haylen.audio')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -152,18 +152,18 @@ function Doppler.expectedPitch(listener, at, velocity)
 end
 
 function Doppler:heardMix()
-    return audio.spatialMix(self.voice)
+    return self.voice.spatialMix
 end
 
 function Doppler:source()
     local listening = self.fromCamera and 'audio.setListener(camera:audioListener())' or string.format('audio.setListener({position = m.vec3(%.1f, 1.6, %.1f), forward = m.vec3(0, 0, -1)})', self.listenerAt.x, self.listenerAt.z)
-    local mix = audio.spatialMix(self.voice)
+    local mix = self.voice.spatialMix
     local lines = {
         'local car = audio.play(hum, {loop = true, position = m.vec3(-30, 0.6, -6)})',
-        string.format('audio.setEmitter(car, {position = m.vec3(%.1f, 0.6, -6), velocity = m.vec3(%d, 0, 0)})', self.carX, self.speed),
+        string.format('car.emitter = {position = m.vec3(%.1f, 0.6, -6), velocity = m.vec3(%d, 0, 0)}', self.carX, self.speed),
         listening,
         string.format("print(audio.spatialization('world').speedOfSound) -- %d", math.floor(audio.spatialization('world').speedOfSound + 0.5)),
-        string.format('print(audio.spatialMix(car).pitch) -- %.3f', mix and mix.pitch or 1),
+        string.format('print(car.spatialMix.pitch) -- %.3f', mix and mix.pitch or 1),
     }
     return table.concat(lines, '\n')
 end
@@ -204,7 +204,7 @@ end
 
 function Doppler:update(dt)
     Doppler.super.update(self, dt)
-    local mix = audio.spatialMix(self.voice)
+    local mix = self.voice.spatialMix
     self:check(mix)
     if mix then
         self:remember(mix.pitch, dt)
@@ -220,7 +220,7 @@ function Doppler:update(dt)
     self.listener = self.fromCamera and self:eye():audioListener() or figureListener
     audio.setListener(self.listener)
     local at, velocity = self:carPosition(), m.vec3(self.speed, 0, 0)
-    audio.setEmitter(self.voice, {position = at, velocity = velocity})
+    self.voice.emitter = {position = at, velocity = velocity}
     local offset = at - self.listener.position
     local closing = -velocity:dot(offset:normalized())
     self.expected = {pitch = Doppler.expectedPitch(self.listener, at, velocity), approaching = closing > 0, closing = closing}

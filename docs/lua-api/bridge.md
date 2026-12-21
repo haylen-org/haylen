@@ -386,11 +386,11 @@ A screen may open right in the answer of other native UI, such as a message box 
 
 ## AudioStream
 
-An `AudioStream`, named `haylen.AudioStream` in messages, plays the samples that the native part of a plugin pushes, such as a microphone, a synthesized voice or decoded network audio. Get one with [`handle:audioStream(name)`](#handleaudiostreamname). The native part pushes samples into a ring from any thread, and the stream plays as a voice of [`haylen.audio`](audio.md). The voice resamples the stream to the rate of the mixer. It plays silence where samples have not arrived, and it counts each read that found the ring short as an underrun. It never ends by itself, so `audio.stop` ends it. Two values of the same stream are equal with `==`.
+An `AudioStream`, named `haylen.AudioStream` in messages, plays the samples that the native part of a plugin pushes, such as a microphone, a synthesized voice or decoded network audio. Get one with [`handle:audioStream(name)`](#handleaudiostreamname). The native part pushes samples into a ring from any thread, and the stream plays as a voice of [`haylen.audio`](audio.md). The voice resamples the stream to the rate of the mixer. It plays silence where samples have not arrived, and it counts each read that found the ring short as an underrun. It never ends by itself, so `voice:stop()` ends it. Two values of the same stream are equal with `==`.
 
 ### stream:play(options)
 
-Starts a voice that plays the stream and returns its id, which every voice function of `haylen.audio` takes. The table `options` takes the options of [`audio.play`](audio.md#audioplaysound-options) that suit a live stream: `bus`, `volume`, `pan`, `fadeIn`, `x`, `y`, `position`, `velocity`, `direction`, `cone`, `processMode` and `effects`. Any other key raises `Unknown option "<key>".`. A new voice takes the stream over from the voice that played it before, which plays silence from then on.
+Starts a voice that plays the stream and returns its [`Voice`](audio.md#voice). The table `options` takes the options of [`audio.play`](audio.md#audioplaysound-options) that suit a live stream: `bus`, `volume`, `pan`, `fadeIn`, `x`, `y`, `position`, `velocity`, `direction`, `cone`, `processMode` and `effects`. Any other key raises `Unknown option "<key>".`. A new voice takes the stream over from the voice that played it before, which plays silence from then on.
 
 ### stream:read(buffer)
 
@@ -408,7 +408,6 @@ The properties are read-only.
 
 ```lua
 local haylen = require('haylen')
-local audio = require('haylen.audio')
 local collections = require('haylen.collections')
 local bridge = require('haylen.bridge')
 local scene = require('haylen.scene')
@@ -438,7 +437,7 @@ scene.push({
     end,
     exit = function(self)
         if self.voice then
-            audio.stop(self.voice)
+            self.voice:stop()
         end
     end,
 })

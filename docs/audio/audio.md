@@ -88,8 +88,8 @@ local audio = require('haylen.audio')
 
 local album = assets.load('music/album-03.ogg', 'sound', {stream = true})
 local track = audio.playMusic(album)
-audio.setCursor(track, album.duration - 20)
-audio.setCursor(track, 30)
+track.cursor = album.duration - 20
+track.cursor = 30
 ```
 
 ### Sounds made at run time
@@ -148,20 +148,20 @@ void OpusPlugin::start(haylen::core::Engine& engine) {
 
 ## Voices
 
-The function [`audio.play(sound, options)`](../lua-api/audio.md#audioplaysound-options) starts a voice and returns its id, an integer. Keep the id to change or stop the voice later. Options set the bus, volume, pitch, pan, loop, fade in, start time, place, process mode, effects and priority of the voice.
+The function [`audio.play(sound, options)`](../lua-api/audio.md#audioplaysound-options) starts a voice and returns its [`Voice`](../lua-api/audio.md#voice). Keep the voice to change or stop it later through its properties and methods. Options set the bus, volume, pitch, pan, loop, fade in, start time, place, process mode, effects and priority of the voice.
 
 ```lua
 local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 
 local crackle = audio.play(assets.load('audio/ambient/fire-loop.ogg'), {bus = 'ambience', loop = true, fadeIn = 1, volume = 0.7})
-audio.setVolume(crackle, 0.4)
-audio.stop(crackle, 0.5)
+crackle.volume = 0.4
+crackle:stop({fadeOut = 0.5})
 ```
 
 These rules make voices safe to use from any code:
 
-- A voice id stays safe after the voice ends. A call with the id of a voice that ended does nothing, and `audio.active` returns `false`. So code never has to check a voice before it stops it.
+- A [`Voice`](../lua-api/audio.md#voice) stays safe after the voice ends. Its calls then do nothing, and its `active` reads `false`. So code never has to check a voice before it stops it.
 - A paused voice keeps its cursor and still counts as active. A stopped voice stops counting as active at once, even while it fades out.
 - Volumes, pitches, pans and places must be finite numbers, and pitches must be above `0`. So a stray `0 / 0` raises an error at once, instead of silencing a bus and its effects for good.
 - The engine releases the voices that ended once per frame. Until then, `audio.voiceCount()` still counts them.
@@ -169,7 +169,7 @@ These rules make voices safe to use from any code:
 
 ### Pitch variation
 
-A sound that repeats, such as footsteps, hits and clicks, sounds mechanical when every play is the same. The option `pitchVariation` picks a new pitch for each play, at random around `pitch`. The function `audio.pitch(voice)` returns the pitch that was picked. The function `audio.seedVariation(seed)` makes the picks repeat for the same seed, which replays and tests need.
+A sound that repeats, such as footsteps, hits and clicks, sounds mechanical when every play is the same. The option `pitchVariation` picks a new pitch for each play, at random around `pitch`. The property `pitch` of the voice returns the pitch that was picked. The function `audio.seedVariation(seed)` makes the picks repeat for the same seed, which replays and tests need.
 
 ```lua
 local assets = require('haylen.assets')
@@ -192,7 +192,7 @@ local audio = require('haylen.audio')
 local coin = assets.load('sfx/coin.wav')
 audio.setLimit(coin, {voices = 4, cooldown = 0.03, steal = 'quietest'})
 local line = audio.play(assets.load('voice/line-01.ogg'), {priority = 220})
-print(audio.active(line))
+print(line.active)
 ```
 
 ## Buses
@@ -245,11 +245,11 @@ audio.playMusic(calm, {volume = 0.8})
 local music = audio.playMusic(battle, {fade = 2})
 
 -- Only the music pauses, while the effects and the interface sounds keep playing.
-audio.pause(music)
-audio.resume(music)
+music:pause()
+music:resume()
 ```
 
-- The function `audio.playMusic` returns the voice id of the track, which every voice function takes. So `audio.pause` and `audio.resume` pause the music alone, and `audio.setVolume`, `audio.addEffect` and `audio.stop` reach the track.
+- The function `audio.playMusic` returns the `Voice` of the track, which controls it like any voice. So `music:pause()` and `music:resume()` pause the music alone, and its `volume`, `music:addEffect` and `music:stop` reach the track.
 - A call for the track that already plays keeps it going on the same voice, paused or not, and only changes its volume. So a scene can call `playMusic` in its `enter` hook, and the music never restarts when the player comes back to the scene.
 - A paused track that the next one replaces stops without sounding again, and the next track plays.
 - A track that cannot play raises an error and leaves the current track playing.
@@ -298,12 +298,12 @@ local menuMusic = audio.play(assets.load('music/pause.ogg'), {bus = 'music', loo
 
 -- The level music and the effects stop, the fuse keeps burning and the pause music starts.
 haylen.setPaused(true)
-print(audio.processMode(menuMusic), audio.busProcessMode('sfx'))
+print(menuMusic.processMode, audio.busProcessMode('sfx'))
 ```
 
 Voices also pause for reasons of their own. Each reason holds a voice apart from the others, so the end of one pause never resumes a voice that another reason still holds.
 
-- The call `audio.pause(voice)` is the pause of one voice by the app, and `audio.paused(voice)` reads it.
+- The call `voice:pause()` is the pause of one voice by the app, and `voice.paused` reads it.
 - The function `audio.pauseAll()` pauses every voice that exists at that moment, such as while a cutscene or a dialog takes over. The function `audio.resumeAll()` resumes them. A voice that the app paused by itself stays paused, and voices that started in between play as usual.
 - A system [interruption](#interruptions) pauses every voice for a reason of its own in the same way.
 
@@ -313,14 +313,14 @@ local audio = require('haylen.audio')
 
 local radio = audio.play(assets.load('sfx/radio.ogg'), {bus = 'ambience', loop = true})
 local rain = audio.play(assets.load('sfx/rain.ogg'), {bus = 'ambience', loop = true})
-audio.pause(radio)
+radio:pause()
 
 audio.pauseAll()
 audio.play(assets.load('sfx/dialog-open.wav'), {bus = 'ui'})
 audio.resumeAll()
 
 -- The rain plays again, and the radio that the player turned off stays off.
-print(audio.paused(radio), audio.paused(rain))
+print(radio.paused, rain.paused)
 ```
 
 The function `audio.busStats()` tells, for every bus, how many voices play through it and how many of them play or are paused. It also tells whether the mode of the bus runs in the current pause state. Use it in debug overlays and tests.
@@ -363,7 +363,7 @@ local echo = audio.newEffect('delay', {time = 0.35, feedback = 0.45, wet = 0.6})
 audio.play(assets.load('sfx/shout.wav'), {effects = {echo}})
 ```
 
-- Effects of one bus or voice run in the order they were added. The functions `audio.busEffects(bus)` and `audio.effects(voice)` list them in that order.
+- Effects of one bus or voice run in the order they were added. The function `audio.busEffects(bus)` and the property `effects` of a voice list them in that order.
 - An effect processes one bus or one voice at a time. Adding it to a second one raises an error until it leaves the first. Put an effect that many sounds share on a bus, and give each voice that needs its own effect an effect of its own.
 - A voice lets its echo and its reverb ring out after it ends, until they fall silent. Then the effect is free for another voice.
 
@@ -418,7 +418,7 @@ end, {owner = hint})
 
 ## Positional audio
 
-A voice becomes positional when `audio.play` receives a place, or when `audio.setPosition` or `audio.setEmitter` gives it one. The place of a voice, its emitter, lives in one of two spaces. The plane is the plane of a 2D scene, in the units of its world, where `x` and `y` place a voice. The world is the world of a 3D scene, in meters, where `position` places a voice. Each space keeps its own settings, so a 2D scene and a 3D scene that play at once each sound right. The listener is the point in the world that hears. It has a `position`, a `forward` and an `up` that give its right, along which voices pan, and a `velocity` that the Doppler effect reads, and it stays at the origin, facing `-z` with `+y` up, until `audio.setListener(listener)` places it. A 2D world keeps it at `z` 0 with those directions, so its right is `+x`. The engine updates every positional voice once per frame, after the scenes update. So it is enough to place the listener and move the voices in `update`.
+A voice becomes positional when `audio.play` receives a place, or when the `position` or the `emitter` of the voice gives it one. The place of a voice, its emitter, lives in one of two spaces. The plane is the plane of a 2D scene, in the units of its world, where `x` and `y` place a voice. The world is the world of a 3D scene, in meters, where `position` places a voice. Each space keeps its own settings, so a 2D scene and a 3D scene that play at once each sound right. The listener is the point in the world that hears. It has a `position`, a `forward` and an `up` that give its right, along which voices pan, and a `velocity` that the Doppler effect reads, and it stays at the origin, facing `-z` with `+y` up, until `audio.setListener(listener)` places it. A 2D world keeps it at `z` 0 with those directions, so its right is `+x`. The engine updates every positional voice once per frame, after the scenes update. So it is enough to place the listener and move the voices in `update`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -447,7 +447,7 @@ scene.push({
 
 The method `camera:audioListener()` of a 2D camera returns the listener that hears what its view shows: at its position plus its offset, without its shake. A listener that moves gives its `velocity` too, so the Doppler effect hears it move, while the engine measures the velocity of each voice from its movement between frames. A node of a [2D node tree](../2d/nodes.md#other-components) places the listener with a `listener2d` component instead, which follows the node with its turn and measures its velocity, so the app hears from where a character stands wherever the camera looks.
 
-Only the volume, the pan and the pitch change with the place. So a positional sound stays a plain stereo sound. When a game wants the muffling of distance or of walls, it adds a lowpass effect to the voice. The function `audio.spatialMix(voice)` returns what the place did to a voice in the last frame, with the gain that each ear hears.
+Only the volume, the pan and the pitch change with the place. So a positional sound stays a plain stereo sound. When a game wants the muffling of distance or of walls, it adds a lowpass effect to the voice. The property `spatialMix` of a voice returns what the place did to it in the last frame, with the gain that each ear hears.
 
 ### Voices in a 3D world
 
@@ -475,7 +475,7 @@ A voice can face a direction and sound louder in front of it, like a speaker or 
 ```lua
 local audio = require('haylen.audio')
 
-audio.setEmitter(radio, {position = {0, 1, -3}, direction = {0, 0, 1}, cone = {innerAngle = math.rad(60), outerAngle = math.rad(200), outerGain = 0.25}})
+radio.emitter = {position = {0, 1, -3}, direction = {0, 0, 1}, cone = {innerAngle = math.rad(60), outerAngle = math.rad(200), outerGain = 0.25}}
 ```
 
 ### How the volume falls
@@ -494,11 +494,12 @@ The models `'inverse'` and `'exponential'` need a `minDistance` above `0`. They 
 
 A voice on the plane pans by its offset along the right of the listener, measured against `panDistance`, and adds its own `pan`. So a voice to the right sounds on the right, and a voice straight above or below the listener of a 2D world stays in the center. A voice in the world pans by its direction from the listener: the pan is the sine of the angle between that direction and the front of the listener, so a voice straight to the right plays only on the right, a voice in front or behind stays in the center, and a voice closer than `panDistance` moves toward the center as it reaches the head. The pan lowers only the ear away from the side of the voice.
 
-The Doppler effect is the rise in pitch of a sound that comes closer and the fall of one that moves away. It is on when `doppler` is above `0`, which is the default of the world and not of the plane. The engine takes how fast the listener and each voice move toward each other along the line between them: the `velocity` that the app gives the listener, and the `velocity` of each voice, which the engine measures from its movement between frames unless its emitter gives one, so an app only moves the voices. The new pitch is `(speedOfSound + doppler * listenerSpeed) / (speedOfSound - doppler * voiceSpeed)`, where each speed counts toward the other side. It stays within two octaves up or down. The function `audio.pitch(voice)` keeps returning the pitch the app set, without the shift.
+The Doppler effect is the rise in pitch of a sound that comes closer and the fall of one that moves away. It is on when `doppler` is above `0`, which is the default of the world and not of the plane. The engine takes how fast the listener and each voice move toward each other along the line between them: the `velocity` that the app gives the listener, and the `velocity` of each voice, which the engine measures from its movement between frames unless its emitter gives one, so an app only moves the voices. The new pitch is `(speedOfSound + doppler * listenerSpeed) / (speedOfSound - doppler * voiceSpeed)`, where each speed counts toward the other side. It stays within two octaves up or down. The property `pitch` of a voice keeps returning the pitch the app set, without the shift.
 
 ```lua
 local assets = require('haylen.assets')
 local audio = require('haylen.audio')
+local m = require('haylen.math')
 local scene = require('haylen.scene')
 
 -- A car drives past the listener from left to right and its pitch drops as it passes.
@@ -510,7 +511,7 @@ scene.push({
     x = -2000,
     update = function(self, dt)
         self.x = self.x + 600 * dt
-        audio.setPosition(car, self.x, 100)
+        car.position = m.vec2(self.x, 100)
     end,
 })
 ```
@@ -624,7 +625,7 @@ events.on('appBackground', function()
 end)
 
 events.on('radioClosed', function()
-    audio.stop(voice)
+    voice:stop()
     audio.setBackground(false)
 end)
 ```
@@ -750,7 +751,7 @@ function sound.music(name, fade)
 end
 
 function sound.stop(voice)
-    audio.stop(voice, 0.5)
+    voice:stop({fadeOut = 0.5})
 end
 
 return sound

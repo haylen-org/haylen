@@ -72,7 +72,7 @@ end
 
 function Effects:stopVoice()
     if self.voice then
-        audio.stop(self.voice, 0.2)
+        self.voice:stop({fadeOut = 0.2})
         self.voice = nil
     end
 end
@@ -92,7 +92,7 @@ function Effects:attach()
     if self.target == 'bus' then
         audio.addBusEffect('music', self.effect)
     else
-        audio.addEffect(self.voice, self.effect)
+        self.voice:addEffect(self.effect)
     end
 end
 
@@ -100,7 +100,7 @@ function Effects:detach()
     if self.target == 'bus' then
         audio.removeBusEffect('music', self.effect)
     else
-        audio.removeEffect(self.voice, self.effect)
+        self.voice:removeEffect(self.effect)
     end
 end
 

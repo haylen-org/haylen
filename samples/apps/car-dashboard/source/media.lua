@@ -23,7 +23,7 @@ function Media.load()
 end
 
 function Media:playing()
-    return self.voice ~= nil and audio.active(self.voice) and not audio.paused(self.voice)
+    return self.voice ~= nil and self.voice.active and not self.voice.paused
 end
 
 function Media:startMusic()
@@ -32,19 +32,19 @@ function Media:startMusic()
 end
 
 function Media:toggleMusic()
-    if not self.voice or not audio.active(self.voice) then
+    if not self.voice or not self.voice.active then
         self:startMusic()
-    elseif audio.paused(self.voice) then
-        audio.resume(self.voice)
+    elseif self.voice.paused then
+        self.voice:resume()
     else
-        audio.pause(self.voice)
+        self.voice:pause()
     end
 end
 
 function Media:changeTrack(delta)
     local playing = self:playing()
     if self.voice then
-        audio.stop(self.voice, 0.08)
+        self.voice:stop({fadeOut = 0.08})
         self.voice = nil
     end
     self.index = (self.index + delta - 1) % #Media.tracks + 1
@@ -56,7 +56,7 @@ end
 function Media:setVolume(volume)
     self.volume = volume
     if self.voice then
-        audio.setVolume(self.voice, self.callState == 'idle' and volume or volume * 0.26)
+        self.voice.volume = self.callState == 'idle' and volume or volume * 0.26
     end
 end
 
@@ -75,7 +75,7 @@ function Media:update(dt)
     end
     self.callTime = self.callTime + dt
     if self.callState == 'dialing' and self.callTime >= 2.9 then
-        audio.stop(self.ring, 0.05)
+        self.ring:stop({fadeOut = 0.05})
         self.ring = nil
         self.callState, self.callTime = 'connected', 0
     end
@@ -83,7 +83,7 @@ end
 
 function Media:hangUp()
     if self.ring then
-        audio.stop(self.ring, 0.05)
+        self.ring:stop({fadeOut = 0.05})
         self.ring = nil
     end
     self.callState = 'idle'
@@ -93,7 +93,7 @@ end
 function Media:close()
     self:hangUp()
     if self.voice then
-        audio.stop(self.voice, 0.1)
+        self.voice:stop({fadeOut = 0.1})
         self.voice = nil
     end
 end

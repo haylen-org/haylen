@@ -15,9 +15,9 @@ local kTrack = 'audio/music/journey.ogg'
 local kCode = [[
 local journey = assets.load('audio/music/journey.ogg', 'sound', {stream = true})
 local track = audio.playMusic(journey, {loop = true})
-audio.setCursor(track, journey.duration - 8)  -- Near the end.
-audio.setCursor(track, 2)                     -- Back to the start at once.
-print(audio.cursor(track))]]
+track.cursor = journey.duration - 8  -- Near the end.
+track.cursor = 2                     -- Back to the start at once.
+print(track.cursor)]]
 -- The readout keeps this many jumps, and the jumps back and forth come this many seconds apart.
 local kHistory = 7
 local kSwingSeconds = 1
@@ -41,8 +41,8 @@ function Seeking:enter()
             ui.button{id = 'end', text = 'Jump near the end', variant = 'primary', onClick = function() self:jump(self.track.duration - 8) end},
             ui.button{id = 'start', text = 'Jump near the start', variant = 'primary', onClick = function() self:jump(2) end},
             ui.grid{columns = 2, gap = 12, alignItems = 'stretch',
-                ui.button{id = 'rewind', text = 'Back 10 s', onClick = function() self:jump(audio.cursor(self.voice) - 10) end},
-                ui.button{id = 'forward', text = 'Ahead 10 s', onClick = function() self:jump(audio.cursor(self.voice) + 10) end},
+                ui.button{id = 'rewind', text = 'Back 10 s', onClick = function() self:jump(self.voice.cursor - 10) end},
+                ui.button{id = 'forward', text = 'Ahead 10 s', onClick = function() self:jump(self.voice.cursor + 10) end},
             },
             ui.button{id = 'anywhere', text = 'Jump anywhere', onClick = function() self:jump(math.random() * self.track.duration) end},
             ui.toggle{id = 'swing', text = 'Jump between the end and the start every second', checked = false, onChange = function(event) self.swinging = event.checked end},
@@ -58,7 +58,7 @@ end
 
 -- Moves the voice and starts timing the jump, which ends when the cursor moves on from the place it landed on.
 function Seeking:jump(seconds)
-    if not audio.active(self.voice) then
+    if not self.voice.active then
         return
     end
     -- A jump that comes before the one before it played on leaves that one unmeasured.
@@ -66,9 +66,9 @@ function Seeking:jump(seconds)
     if previous and not previous.took then
         previous.skipped = true
     end
-    local from = audio.cursor(self.voice)
-    audio.setCursor(self.voice, math.max(0, math.min(seconds, self.track.duration - 0.5)))
-    local landed = audio.cursor(self.voice)
+    local from = self.voice.cursor
+    self.voice.cursor = math.max(0, math.min(seconds, self.track.duration - 0.5))
+    local landed = self.voice.cursor
     table.insert(self.jumps, 1, {from = from, to = landed, started = self.clock})
     self.jumps[kHistory + 1] = nil
 end
@@ -81,7 +81,7 @@ function Seeking:update(dt)
     local latest = self.jumps[1]
     if latest and not latest.took and AudioTest.locked() then
         latest.started = self.clock
-    elseif latest and not latest.took and audio.active(self.voice) and audio.cursor(self.voice) ~= latest.to then
+    elseif latest and not latest.took and self.voice.active and self.voice.cursor ~= latest.to then
         latest.took = self.clock - latest.started
     end
 
@@ -98,13 +98,13 @@ end
 
 -- Says where the track plays and how long the last jump took.
 function Seeking:describe()
-    if not audio.active(self.voice) then
+    if not self.voice.active then
         return 'The track does not play.'
     end
     if AudioTest.locked() then
         return 'The track waits at its place, since the browser plays no sound until the first click, tap or key on the page.'
     end
-    local place = string.format('The track plays at %s of %s', AudioTest.clock(audio.cursor(self.voice)), AudioTest.clock(self.track.duration))
+    local place = string.format('The track plays at %s of %s', AudioTest.clock(self.voice.cursor), AudioTest.clock(self.track.duration))
     local latest = self.jumps[1]
     if not latest then
         return place .. '.'
@@ -118,7 +118,7 @@ end
 function Seeking:draw(area)
     local left, width = 96, area.width - 192
     local duration = self.track.duration
-    local cursor = audio.active(self.voice) and audio.cursor(self.voice) or 0
+    local cursor = self.voice.active and self.voice.cursor or 0
     Test.caption(string.format('A streamed Ogg Vorbis track of %s at %.1f kHz, %s', AudioTest.clock(duration), self.track.sampleRate / 1000, self.track.channels == 1 and 'mono' or 'stereo'), left, 40, {size = 22, color = Test.ink})
     AudioTest.lockNote(left + width, 26)
 

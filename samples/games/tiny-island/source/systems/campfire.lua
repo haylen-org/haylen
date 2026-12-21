@@ -62,9 +62,9 @@ function campfire:update(dt, night)
     if self:lit() ~= self.crackling then
         self.crackling = self:lit()
         if self.crackling then
-            audio.resume(self.crackle)
+            self.crackle:resume()
         else
-            audio.pause(self.crackle)
+            self.crackle:pause()
         end
     end
 

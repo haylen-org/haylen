@@ -1,4 +1,4 @@
--- A circling voice: a small speaker flies around the head of a listener at the height of the ears, and the gains of the left and the right ear swing as it passes each side. The person sets the radius and the speed of the circle and drags the ring in front of the listener to turn the head, and the swing follows the turn. The checks read the mix of the voice through `audio.spatialMix`.
+-- A circling voice: a small speaker flies around the head of a listener at the height of the ears, and the gains of the left and the right ear swing as it passes each side. The person sets the radius and the speed of the circle and drags the ring in front of the listener to turn the head, and the swing follows the turn. The checks read the mix of the voice through `voice.spatialMix`.
 local audio = require('haylen.audio')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -122,17 +122,17 @@ function Circling:azimuth(at)
 end
 
 function Circling:heardMix()
-    return audio.spatialMix(self.voice)
+    return self.voice.spatialMix
 end
 
 function Circling:source()
     local at = self:voicePosition()
-    local mix = audio.spatialMix(self.voice)
+    local mix = self.voice.spatialMix
     local lines = {
         string.format('local voice = audio.play(pluck, {loop = true, position = m.vec3(%.1f, 1.6, 0)})', self.radius),
         string.format('audio.setListener({position = m.vec3(0, 1.6, 0), forward = m.vec3(%.2f, 0, %.2f)})', self.facing.x, self.facing.z),
-        string.format('audio.setPosition(voice, %.1f, 1.6, %.1f) -- %d degrees a second on %.1f meters.', at.x, at.z, self.speed, self.radius),
-        string.format('local mix = audio.spatialMix(voice) -- Left %.2f, right %.2f.', mix and mix.left or 0, mix and mix.right or 0),
+        string.format('voice.position = m.vec3(%.1f, 1.6, %.1f) -- %d degrees a second on %.1f meters.', at.x, at.z, self.speed, self.radius),
+        string.format('local mix = voice.spatialMix -- Left %.2f, right %.2f.', mix and mix.left or 0, mix and mix.right or 0),
     }
     return table.concat(lines, '\n')
 end
@@ -161,14 +161,14 @@ end
 
 function Circling:update(dt)
     Circling.super.update(self, dt)
-    local mix = audio.spatialMix(self.voice)
+    local mix = self.voice.spatialMix
     self:check(mix)
 
     self.angle = (self.angle + math.rad(self.speed) * dt) % (math.pi * 2)
     self.listener = self:placeFigure(self.figure, self.origin, self.facing)
     audio.setListener(self.listener)
     local at = self:voicePosition()
-    audio.setPosition(self.voice, at.x, at.y, at.z)
+    self.voice.position = m.vec3(at.x, at.y, at.z)
     self:placeScene()
     self.expected = self:expectedPan(at)
     self.expectedAzimuth = self:azimuth(at)

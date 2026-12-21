@@ -138,7 +138,7 @@ function Streams:stopTone()
     if not self.tone then
         return
     end
-    audio.stop(self.voice, 0.1)
+    self.voice:stop({fadeOut = 0.1})
     self.tone = nil
     self.level = nil
     self.count = 0
@@ -161,7 +161,7 @@ function Streams:update(dt)
     end
     self.level = self.count > 0 and math.sqrt(sum / self.count) or 0
     self:set('level', {value = math.min(1, self.level * 3), text = string.format('Level %.2f', self.level)})
-    local playing = audio.active(self.voice)
+    local playing = self.voice.active
     local state = haylen.elapsed() - self.toneStarted >= Streams.toneSeconds and self.level > Streams.levelToPass and playing and 'pass' or 'waiting'
     self.results:set('tone', state, Streams.toneName, string.format('The voice plays the stream resampled from %d Hz to %d Hz at a level of %.2f, and %d reads found the ring empty.', self.tone.sampleRate, audio.sampleRate(), self.level, self.tone.underruns))
 end

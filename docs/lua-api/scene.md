@@ -559,10 +559,10 @@ local view = {
         self.voice = audio.play(assets.load('music/waiting.ogg'), {loop = true})
     end,
     update = function(self, dt, progress)
-        audio.setVolume(self.voice, scene.loadingViewOpacity())
+        self.voice.volume = scene.loadingViewOpacity()
     end,
     exit = function(self)
-        audio.stop(self.voice)
+        self.voice:stop()
     end,
 }
 

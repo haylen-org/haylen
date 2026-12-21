@@ -55,7 +55,7 @@ function sound.music(name, fade)
 end
 
 function sound.stop(voice)
-    audio.stop(voice, 0.5)
+    voice:stop({fadeOut = 0.5})
 end
 
 return sound

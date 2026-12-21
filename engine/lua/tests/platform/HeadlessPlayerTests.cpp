@@ -99,7 +99,7 @@ TEST_F(HeadlessPlayerTest, PlaysSoundsOutWithoutADevice) {
         local beep = audio.newSound(string.rep(string.pack('<h', 1000), 2205), {format = 'int16', sampleRate = 22050, channels = 1})
         local voice = audio.play(beep)
         require('haylen.scene').push({update = function()
-            if not audio.active(voice) then haylen.quit() end
+            if not voice.active then haylen.quit() end
         end})
     )", 60), 0);
     // clang-format on

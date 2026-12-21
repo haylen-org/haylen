@@ -10,9 +10,9 @@ local audio = require('haylen.audio')
 
 A sound is the audio data of a file. Load it with [`haylen.assets`](assets.md) from a WAV, Ogg Vorbis, MP3 or FLAC file, or make it from bytes with [`audio.newSound`](#audionewsoundbytes-options). A sound loads decoded into memory by default, which suits short effects. The asset option `stream = true` keeps the file encoded and decodes it while it plays, which suits music of any length, as the [audio guide](../audio/audio.md#streamed-sounds) explains.
 
-A voice is one playback of a sound. Every call to `audio.play` starts a new voice and returns its id, an integer. The same sound may play on many voices at once.
+A voice is one playback of a sound. Every call to `audio.play` starts a new voice and returns its [`Voice`](#voice), the handle that controls it. The same sound may play on many voices at once.
 
-- A call with the id of a voice that already ended does nothing. So an app never has to check a voice before it stops it.
+- The handle of a voice that already ended stays valid, and its calls do nothing. So an app never has to check a voice before it stops it.
 - At most 128 voices play at once. A new voice beyond that stops another voice that is not music: the one with the lowest `priority`, then the quietest of those, then the oldest.
 - Every stop, pause and steal fades over at least 5 milliseconds, so a sound cut in the middle never clicks.
 
@@ -25,7 +25,7 @@ local theme = assets.load('music/theme.ogg', 'sound', {stream = true})
 
 local voice = audio.play(jump)
 audio.playMusic(theme)
-print(audio.active(voice))
+print(voice.active)
 ```
 
 ### audio.newSound(bytes, options)
@@ -78,7 +78,7 @@ end)
 
 ### audio.play(sound, options)
 
-Starts a voice for `sound` and returns its id. The table `options` is optional.
+Starts a voice for `sound` and returns its [`Voice`](#voice). The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -107,7 +107,7 @@ A call that raises an error stops no voice, even when every voice is busy. These
 - A `volume`, `pan`, `startAt`, `x`, `y`, `position` or `velocity` that is not a finite number, such as `0 / 0` or `math.huge`, raises `Audio needs a finite volume.`, `Audio needs a finite pan.`, `Audio needs a finite start time.`, `Audio needs a finite position.` or `Audio needs a finite velocity.`.
 - Both `x` or `y` and `position` raise `A voice takes "x" and "y" on the plane of a 2D scene or "position" in a 3D world, not both.`.
 - A `velocity`, `direction` or `cone` without a place raises `The options "velocity", "direction" and "cone" need the place of the voice in "x" and "y" or in "position".`.
-- A bad `direction` or `cone` raises the errors of [`audio.setEmitter`](#audiosetemittervoice-emitter).
+- A bad `direction` or `cone` raises the errors of the [`emitter`](#voiceemitter) of a voice.
 - A `pitch` that is not a finite number above `0` raises `Audio needs a finite pitch above 0.`.
 - A bad `pitchVariation` raises `A pitch variation must be at least 0 and smaller than the pitch.`.
 - A `fadeIn` below `0`, longer than a day or not a number raises `Audio needs a fade from 0 to 86400 seconds.`.
@@ -131,18 +131,6 @@ audio.play(click, {bus = 'ui', processMode = 'always', effects = {audio.newEffec
 audio.play(fire, {loop = true, position = {2, 0, -5}, cone = {innerAngle = math.pi / 2, outerAngle = math.pi, outerGain = 0.3}})
 ```
 
-### audio.stop(voice, fadeOut)
-
-Stops a voice. It fades the voice out over `fadeOut` seconds, `0` by default. A fade of `0` still ramps the voice down over 5 milliseconds, so it never clicks, and the effects of the voice stay with it until the ramp ends. A fade below `0`, longer than a day or not a number raises `Audio needs a fade from 0 to 86400 seconds.`, as every fade of this module does.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local motor = audio.play(assets.load('sfx/engine.wav'), {loop = true})
-audio.stop(motor, 0.5)
-```
-
 ### audio.stopAll(fadeOut)
 
 Stops every voice, music included. It fades them out over `fadeOut` seconds, `0` by default.
@@ -151,46 +139,6 @@ Stops every voice, music included. It fades them out over `fadeOut` seconds, `0`
 local audio = require('haylen.audio')
 
 audio.stopAll(0.3)
-```
-
-### audio.pause(voice)
-
-Pauses a voice for the app. A paused voice keeps its cursor, the place it plays, and still counts as active.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local rain = audio.play(assets.load('sfx/rain.ogg'), {bus = 'ambience', loop = true})
-audio.pause(rain)
-```
-
-### audio.resume(voice)
-
-Ends the pause of `audio.pause`. The voice plays on from where it stopped, unless another reason still holds it, such as the game pause.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local rain = audio.play(assets.load('sfx/rain.ogg'), {bus = 'ambience', loop = true})
-audio.pause(rain)
-audio.resume(rain)
-```
-
-### audio.paused(voice)
-
-Returns `true` while the app holds the voice with `audio.pause`. The game pause, `audio.pauseAll` and interruptions do not count, because they hold the voice for reasons of their own. A voice that ended returns `false`.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local radio = audio.play(assets.load('sfx/radio.ogg'), {loop = true})
-audio.pause(radio)
-audio.pauseAll()
-audio.resumeAll()
-print(audio.paused(radio)) -- true
 ```
 
 ### audio.pauseAll()
@@ -208,7 +156,7 @@ audio.play(assets.load('ui/open.wav'), {bus = 'ui'})
 
 ### audio.resumeAll()
 
-Resumes the voices that `audio.pauseAll` paused. A voice stays paused when the app paused it with `audio.pause`, or when the game pause or an interruption holds it.
+Resumes the voices that `audio.pauseAll` paused. A voice stays paused when the app paused it with `voice:pause()`, or when the game pause or an interruption holds it.
 
 ```lua
 local assets = require('haylen.assets')
@@ -216,31 +164,10 @@ local audio = require('haylen.audio')
 
 local radio = audio.play(assets.load('sfx/radio.ogg'), {loop = true})
 local rain = audio.play(assets.load('sfx/rain.ogg'), {bus = 'ambience', loop = true})
-audio.pause(radio)
+radio:pause()
 audio.pauseAll()
 audio.resumeAll()
-print(audio.paused(radio), audio.paused(rain)) -- true false
-```
-
-### audio.active(voice)
-
-Returns `true` while the voice plays or is paused. It returns `false` once the voice ended or was stopped, even while `audio.stop` still fades it out.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-local scene = require('haylen.scene')
-
-local intro = audio.play(assets.load('sfx/intro.wav'))
-
-scene.push({
-    update = function(self, dt)
-        if not self.done and not audio.active(intro) then
-            self.done = true
-            print('The intro finished.')
-        end
-    end,
-})
+print(radio.paused, rain.paused) -- true false
 ```
 
 ### audio.voiceCount()
@@ -251,62 +178,6 @@ Returns how many voices exist. The engine releases the voices that ended once pe
 local audio = require('haylen.audio')
 
 print(audio.voiceCount())
-```
-
-### audio.processMode(voice)
-
-Returns the process mode that the voice was played with. It is `'inherit'` unless `audio.play` named another. A voice that ended returns `'inherit'`.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local tick = audio.play(assets.load('sfx/tick.wav'), {loop = true, processMode = 'always'})
-print(audio.processMode(tick)) -- always
-```
-
-### audio.setVolume(voice, volume)
-
-Changes the volume of a voice. A volume that is not finite raises `Audio needs a finite volume.`.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local wind = audio.play(assets.load('sfx/wind.ogg'), {bus = 'ambience', loop = true})
-audio.setVolume(wind, 0.25)
-```
-
-### audio.setPitch(voice, pitch)
-
-Changes the pitch and speed of a voice. A pitch that is not a finite number above `0` raises `Audio needs a finite pitch above 0.`.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-local scene = require('haylen.scene')
-
-local motor = audio.play(assets.load('sfx/motor.wav'), {loop = true})
-local speed = 0
-
-scene.push({
-    update = function(self, dt)
-        speed = math.min(1, speed + dt * 0.2)
-        audio.setPitch(motor, 0.8 + speed)
-    end,
-})
-```
-
-### audio.pitch(voice)
-
-Returns the pitch of a voice, with the random part that `pitchVariation` picked. It leaves out the Doppler shift of [positional audio](#positional-audio). A voice that ended returns `0`.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local voice = audio.play(assets.load('sfx/coin.wav'), {pitch = 1.2, pitchVariation = 0.1})
-print(audio.pitch(voice))
 ```
 
 ### audio.seedVariation(seed)
@@ -320,69 +191,8 @@ local audio = require('haylen.audio')
 local step = assets.load('sfx/step.wav')
 audio.seedVariation(42)
 for _ = 1, 3 do
-    print(audio.pitch(audio.play(step, {pitchVariation = 0.1})))
+    print(audio.play(step, {pitchVariation = 0.1}).pitch)
 end
-```
-
-### audio.setPan(voice, pan)
-
-Changes the stereo position of a voice, from `-1` on the left to `1` on the right. A positional voice adds the pan of its place to this value. A pan that is not finite raises `Audio needs a finite pan.`.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local voice = audio.play(assets.load('sfx/bird.wav'))
-audio.setPan(voice, 0.8)
-```
-
-### audio.setPosition(voice, x, y, z)
-
-Moves a voice and makes it positional. With `x` and `y` alone, the voice moves on the plane of a 2D scene, in the units of its world. With `z` too, it moves in the world of a 3D scene, in meters. The voice keeps its `velocity`, `direction` and `cone`. The engine updates the volume, pan and pitch of positional voices every frame. A coordinate that is not finite raises `Audio needs a finite position.`.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-local scene = require('haylen.scene')
-
-local buzz = audio.play(assets.load('sfx/bee.wav'), {loop = true, x = 0, y = 0})
-local time = 0
-
-scene.push({
-    update = function(self, dt)
-        time = time + dt
-        audio.setPosition(buzz, math.cos(time) * 300, math.sin(time) * 150)
-    end,
-})
-
-local hum = audio.play(assets.load('sfx/hum.wav'), {loop = true, position = {0, 1, -3}})
-audio.setPosition(hum, 1, 1, -3)
-```
-
-### audio.cursor(voice)
-
-Returns the place where a voice plays, in seconds from the start of the sound. A voice that ended returns `0`.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local speech = audio.play(assets.load('voice/line-01.ogg'))
-print(audio.cursor(speech))
-```
-
-### audio.setCursor(voice, seconds)
-
-Moves a voice to a time in seconds, such as when a player drags the progress bar of a song. The time stays between `0` and the length of the sound. A voice that does not loop ends once its cursor reaches the end. A paused voice keeps the new cursor and plays from it when it resumes. The id of a voice that ended does nothing.
-
-A time that is not finite raises `Audio needs a finite cursor.`. The voice of a live audio stream plays its samples as they arrive, so it raises `The voice of a live audio stream has no cursor to move.`.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local track = audio.playMusic(assets.load('music/album-03.ogg', 'sound', {stream = true}), {loop = false})
-audio.setCursor(track, 95)
 ```
 
 ### audio.setLimit(sound, limit)
@@ -395,7 +205,7 @@ Bounds how one sound plays, so a sound that many objects trigger in one frame ne
 | `cooldown` | number | `0` | The seconds of app time between two plays of the sound. |
 | `steal` | string | `'oldest'` | What a play beyond `voices` does: `'oldest'` stops the oldest voice of the sound, `'quietest'` stops the quietest one, and `'none'` starts nothing. |
 
-A play that the limit refuses returns the id of a voice that already ended, so the calls that follow it do nothing. A limit without `voices` and without `cooldown` removes the limit. A limit lasts as long as the sound exists.
+A play that the limit refuses returns a voice that already ended, so the calls that follow it do nothing. A limit without `voices` and without `cooldown` removes the limit. A limit lasts as long as the sound exists.
 
 An unknown key raises `Unknown option "<key>".`. A bad `steal` raises `The "steal" of a sound limit must be "oldest", "quietest" or "none".`. A negative or infinite cooldown raises `The cooldown of a sound must be a finite number of seconds from 0.`.
 
@@ -430,7 +240,7 @@ Music plays one track at a time, on a voice of its own. When every voice is busy
 
 ### audio.playMusic(sound, options)
 
-Starts a music track, crossfades from the track before and returns the voice id of the new track. That id works with every voice function: `audio.pause` and `audio.resume` pause the music alone, `audio.setCursor` moves through the track, and `audio.setVolume`, `audio.addEffect` and `audio.stop` reach the track. The table `options` is optional.
+Starts a music track, crossfades from the track before and returns the [`Voice`](#voice) of the new track, which controls the track like any voice: `music:pause()` and `music:resume()` pause the music alone, its `cursor` moves through the track, and its `volume`, `music:addEffect` and `music:stop` reach the track. The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -444,7 +254,7 @@ Starts a music track, crossfades from the track before and returns the voice id 
 - When the track already plays or is paused, it keeps its voice, which the call returns. Only its volume changes.
 - A paused track that the next track replaces stops without sounding again, and the next track plays.
 - A track that cannot play, such as one for an unknown bus, raises the errors of [`audio.play`](#audioplaysound-options) and leaves the current track playing.
-- A track that the [limit](#audiosetlimitsound-limit) of its sound refuses returns the id of a voice that already ended and leaves the current track playing.
+- A track that the [limit](#audiosetlimitsound-limit) of its sound refuses returns a voice that already ended and leaves the current track playing.
 - An unknown key raises `Unknown option "<key>".`.
 
 ```lua
@@ -458,8 +268,8 @@ audio.playMusic(calm, {volume = 0.8})
 local music = audio.playMusic(battle, {fade = 2, loopStart = 8, loopEnd = 72})
 
 -- The pause menu holds the music alone, while the interface sounds keep playing.
-audio.pause(music)
-audio.resume(music)
+music:pause()
+music:resume()
 ```
 
 ### audio.stopMusic(fadeOut)
@@ -475,7 +285,7 @@ audio.stopMusic(0)
 
 ### audio.music()
 
-Returns the sound of the music track that plays or is paused, or `nil` when no music plays. A track that `audio.stop` stopped through its voice counts as over, even while it fades out.
+Returns the sound of the music track that plays or is paused, or `nil` when no music plays. A track whose voice `voice:stop` stopped counts as over, even while it fades out.
 
 ```lua
 local assets = require('haylen.assets')
@@ -633,47 +443,9 @@ local hall = audio.newEffect('reverb', {roomSize = 0.8, damping = 0.2, wet = 0.3
 print(muffle.kind, bass.gain, canyon.time, hall.roomSize)
 ```
 
-### audio.addEffect(voice, effect)
-
-Adds `effect` at the end of the chain of a voice, before its bus. An effect that still processes another bus or voice, or still rings out after its voice ended, raises `The audio effect already processes another bus or voice.`. The id of a voice that ended does nothing.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local voice = audio.play(assets.load('voice/line-01.ogg'))
-audio.addEffect(voice, audio.newEffect('bandpass', {cutoff = 1500, q = 1.5}))
-```
-
-### audio.removeEffect(voice, effect)
-
-Removes `effect` from the chain of a voice. An effect that is not on the voice, and a voice that ended, do nothing.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local radio = audio.newEffect('highpass', {cutoff = 600})
-local voice = audio.play(assets.load('voice/line-01.ogg'), {effects = {radio}})
-audio.removeEffect(voice, radio)
-```
-
-### audio.effects(voice)
-
-Returns the effects of a voice in order, or an empty list for a voice that ended. Each value compares equal with `==` to the effect that was added.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local echo = audio.newEffect('delay')
-local voice = audio.play(assets.load('sfx/shout.wav'), {effects = {echo}})
-print(#audio.effects(voice), audio.effects(voice)[1] == echo) -- 1 true
-```
-
 ### audio.addBusEffect(bus, effect)
 
-Adds `effect` at the end of the chain of a bus. It processes everything the bus mixes, before the parent bus. It raises the same errors as `audio.addEffect`.
+Adds `effect` at the end of the chain of a bus. It processes everything the bus mixes, before the parent bus. It raises the same errors as [`voice:addEffect`](#voiceaddeffecteffect).
 
 ```lua
 local audio = require('haylen.audio')
@@ -741,74 +513,6 @@ scene.push({
 })
 
 audio.setListener({position = m.vec3(0, 1.7, 0), forward = m.vec3(1, 0, 0), velocity = m.vec3(2, 0, 0)})
-```
-
-### audio.setEmitter(voice, emitter)
-
-Gives a voice its whole emitter, the place it sounds from, and makes it positional. The keys that the table `emitter` leaves out take their defaults.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `space` | string | `'world'` | The space of the voice: `'plane'` for a 2D scene or `'world'` for a 3D scene. |
-| `position` | `Vec3` | `(0, 0, 0)` | Where the voice sounds from, in the units of its space. |
-| `velocity` | `Vec3` | measured | How fast the voice moves, in units of its space per second. Without it, the engine measures the velocity from the movement of the voice between frames. |
-| `direction` | `Vec3` | `(0, 0, -1)` | The direction that the cone faces. |
-| `cone` | table | every direction | The [cone](#cones) of the voice. |
-
-These errors can happen:
-
-- An unknown key raises `Unknown option "<key>".`.
-- A `position` or `velocity` that is not finite raises `Audio needs a finite position.` or `Audio needs a finite velocity.`.
-- A `direction` that is not finite or has no length raises `The direction of an audio emitter must be finite and not zero.`.
-- A cone whose angles do not run `0 <= innerAngle <= outerAngle <= 2 * math.pi`, or whose `outerGain` lies outside `0` to `1`, raises `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and an outer gain from 0 to 1.`.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local radio = audio.play(assets.load('sfx/radio.ogg'), {loop = true})
-audio.setEmitter(radio, {position = {3, 1, -2}, direction = {-1, 0, 0}, cone = {innerAngle = math.rad(60), outerAngle = math.rad(180), outerGain = 0.2}})
-```
-
-#### Cones
-
-A cone makes a voice louder in front of it, like a speaker or a horn. Its angles are in radians and span the whole cone, from one side to the other, around the `direction` of the voice. A listener inside `innerAngle` hears the full volume, a listener outside `outerAngle` hears `outerGain`, and a listener between them hears a blend. The default angles are two full turns, `2 * math.pi`, which sound the same in every direction.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `innerAngle` | number | `2 * math.pi` | The angle of full volume. |
-| `outerAngle` | number | `2 * math.pi` | The angle past which the volume is `outerGain`. It is at least `innerAngle`. |
-| `outerGain` | number | `0` | The volume outside the outer angle, from `0` to `1`. |
-
-### audio.emitter(voice)
-
-Returns the emitter of a positional voice as a table with `space`, `position`, `direction` and `cone`, and `velocity` when the voice has one of its own, or `nil` for a voice that is not positional.
-
-```lua
-local audio = require('haylen.audio')
-
-local emitter = audio.emitter(voice)
-if emitter then
-    print(emitter.space, emitter.position.x, emitter.cone.outerGain)
-end
-```
-
-### audio.spatialMix(voice)
-
-Returns what the place of a positional voice does to it, as the engine worked it out in the last frame, or `nil` for a voice that is not positional. The voice keeps its own volume, pan and pitch on top of these values.
-
-| Key | Type | Meaning |
-| --- | --- | --- |
-| `gain` | number | The volume of the distance and the cone, from `0`. |
-| `pan` | number | The pan of its side, from `-1` on the left to `1` on the right. |
-| `pitch` | number | The ratio of the pitch of the Doppler effect. |
-| `left`, `right` | number | The gain that each ear hears. The pan lowers only the ear away from its side, so a voice on the right keeps its full gain in the right ear. |
-
-```lua
-local audio = require('haylen.audio')
-
-local mix = audio.spatialMix(voice)
-print(mix.left, mix.right, mix.pitch)
 ```
 
 ### audio.listener()
@@ -1102,6 +806,211 @@ local hit = assets.load('sfx/hit.wav')
 print(hit.duration, hit.channels, hit.sampleRate, hit.frameCount, hit.streamed)
 ```
 
+## Voice
+
+A `Voice`, named `haylen.Voice` in messages, is the handle of one playback that [`audio.play`](#audioplaysound-options), [`audio.playMusic`](#audioplaymusicsound-options) and the `play` of an [audio stream](bridge.md#audiostream) return. The handle stays valid once the voice ended: its properties then read `0`, `false`, `'inherit'`, `nil` or an empty list, and its setters and methods do nothing, so an app never has to check a voice before it stops it. Two handles of the same voice compare equal with `==`. Reading a member that a voice does not have raises `The type "haylen.Voice" has no member "<name>".`.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `id` | integer | read | The number of the voice, which no other voice of the app takes. |
+| `volume` | number | read and write | The volume of the voice, where `1` is the level of the file. A volume that is not finite raises `Audio needs a finite volume.`. |
+| `pitch` | number | read and write | The pitch and speed, with the random part that `pitchVariation` picked. It leaves out the Doppler shift of [positional audio](#positional-audio). A pitch that is not a finite number above `0` raises `Audio needs a finite pitch above 0.`. |
+| `pan` | number | read and write | The stereo position, from `-1` on the left to `1` on the right. A positional voice adds the pan of its place to this value. A pan that is not finite raises `Audio needs a finite pan.`. |
+| `position` | `Vec2` or `Vec3` | read and write | The place of a positional voice, or `nil` for a voice that is not positional. See [`voice.position`](#voiceposition). |
+| `emitter` | table | read and write | The whole emitter of a positional voice, or `nil` for a voice that is not positional. See [`voice.emitter`](#voiceemitter). |
+| `cursor` | number | read and write | The place where the voice plays, in seconds from the start of the sound. See [`voice.cursor`](#voicecursor). |
+| `paused` | boolean | read | `true` while the app holds the voice with `voice:pause()`. The game pause, `audio.pauseAll` and interruptions do not count, because they hold the voice for reasons of their own. |
+| `active` | boolean | read | `true` while the voice plays or is paused. It is `false` once the voice ended or was stopped, even while `voice:stop` still fades it out. |
+| `processMode` | string | read | The process mode that the voice was played with, `'inherit'` unless `audio.play` named another. |
+| `spatialMix` | table | read | What the place of a positional voice does to it, or `nil` for a voice that is not positional. See [`voice.spatialMix`](#voicespatialmix). |
+| `effects` | list | read | The [effects](#effects) of the voice in order. Each value compares equal with `==` to the effect that was added. |
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+local scene = require('haylen.scene')
+
+local motor = audio.play(assets.load('sfx/motor.wav'), {loop = true, volume = 0.5})
+local intro = audio.play(assets.load('sfx/intro.wav'))
+local speed = 0
+
+scene.push({
+    update = function(self, dt)
+        speed = math.min(1, speed + dt * 0.2)
+        motor.pitch = 0.8 + speed
+        if not self.done and not intro.active then
+            self.done = true
+            print('The intro finished.')
+        end
+    end,
+})
+```
+
+### voice:stop(options)
+
+Stops the voice. The table `options` is optional and takes `fadeOut`, the seconds of a fade out, `0` by default. A fade of `0` still ramps the voice down over 5 milliseconds, so it never clicks, and the effects of the voice stay with it until the ramp ends. An unknown key raises `Unknown option "<key>".`. A fade below `0`, longer than a day or not a number raises `Audio needs a fade from 0 to 86400 seconds.`, as every fade of this module does.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local motor = audio.play(assets.load('sfx/engine.wav'), {loop = true})
+motor:stop({fadeOut = 0.5})
+```
+
+### voice:pause()
+
+Pauses the voice for the app. A paused voice keeps its cursor, the place it plays, and still counts as active.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local rain = audio.play(assets.load('sfx/rain.ogg'), {bus = 'ambience', loop = true})
+rain:pause()
+```
+
+### voice:resume()
+
+Ends the pause of `voice:pause()`. The voice plays on from where it stopped, unless another reason still holds it, such as the game pause.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local radio = audio.play(assets.load('sfx/radio.ogg'), {loop = true})
+radio:pause()
+audio.pauseAll()
+audio.resumeAll()
+print(radio.paused) -- true
+radio:resume()
+```
+
+### voice:addEffect(effect)
+
+Adds `effect` at the end of the chain of the voice, before its bus. An effect that still processes another bus or voice, or still rings out after its voice ended, raises `The audio effect already processes another bus or voice.`.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local voice = audio.play(assets.load('voice/line-01.ogg'))
+voice:addEffect(audio.newEffect('bandpass', {cutoff = 1500, q = 1.5}))
+```
+
+### voice:removeEffect(effect)
+
+Removes `effect` from the chain of the voice. An effect that is not on the voice does nothing.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local radio = audio.newEffect('highpass', {cutoff = 600})
+local voice = audio.play(assets.load('voice/line-01.ogg'), {effects = {radio}})
+voice:removeEffect(radio)
+print(#voice.effects) -- 0
+```
+
+### voice.position
+
+The place of a positional voice. A `Vec2`, or a table with `x` and `y`, moves the voice on the plane of a 2D scene, in the units of its world. A `Vec3`, or a table with `z` too, moves it in the world of a 3D scene, in meters. Either makes the voice positional, and the voice keeps its `velocity`, `direction` and `cone`. Reading it returns a `Vec2` on the plane, a `Vec3` in the world, or `nil` for a voice that is not positional. The engine updates the volume, pan and pitch of positional voices every frame.
+
+A coordinate that is not finite raises `Audio needs a finite position.`. Another value raises `The position of a voice is a "Vec2" on the plane of a 2D scene or a "Vec3" in the world of a 3D scene.`.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local buzz = audio.play(assets.load('sfx/bee.wav'), {loop = true, x = 0, y = 0})
+local time = 0
+
+scene.push({
+    update = function(self, dt)
+        time = time + dt
+        buzz.position = m.vec2(math.cos(time) * 300, math.sin(time) * 150)
+    end,
+})
+
+local hum = audio.play(assets.load('sfx/hum.wav'), {loop = true, position = {0, 1, -3}})
+hum.position = m.vec3(1, 1, -3)
+```
+
+### voice.emitter
+
+The whole emitter of a positional voice, the place it sounds from. Reading it returns a table with `space`, `position`, `direction` and `cone`, and `velocity` when the voice has one of its own, or `nil` for a voice that is not positional. Writing a table gives the voice its whole emitter and makes it positional. The keys that the table leaves out take their defaults.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `space` | string | `'world'` | The space of the voice: `'plane'` for a 2D scene or `'world'` for a 3D scene. |
+| `position` | `Vec3` | `(0, 0, 0)` | Where the voice sounds from, in the units of its space. |
+| `velocity` | `Vec3` | measured | How fast the voice moves, in units of its space per second. Without it, the engine measures the velocity from the movement of the voice between frames. |
+| `direction` | `Vec3` | `(0, 0, -1)` | The direction that the cone faces. |
+| `cone` | table | every direction | The [cone](#cones) of the voice. |
+
+These errors can happen:
+
+- An unknown key raises `Unknown option "<key>".`.
+- A `position` or `velocity` that is not finite raises `Audio needs a finite position.` or `Audio needs a finite velocity.`.
+- A `direction` that is not finite or has no length raises `The direction of an audio emitter must be finite and not zero.`.
+- A cone whose angles do not run `0 <= innerAngle <= outerAngle <= 2 * math.pi`, or whose `outerGain` lies outside `0` to `1`, raises `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and an outer gain from 0 to 1.`.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local radio = audio.play(assets.load('sfx/radio.ogg'), {loop = true})
+radio.emitter = {position = {3, 1, -2}, direction = {-1, 0, 0}, cone = {innerAngle = math.rad(60), outerAngle = math.rad(180), outerGain = 0.2}}
+print(radio.emitter.space, radio.emitter.position.x, radio.emitter.cone.outerGain)
+```
+
+#### Cones
+
+A cone makes a voice louder in front of it, like a speaker or a horn. Its angles are in radians and span the whole cone, from one side to the other, around the `direction` of the voice. A listener inside `innerAngle` hears the full volume, a listener outside `outerAngle` hears `outerGain`, and a listener between them hears a blend. The default angles are two full turns, `2 * math.pi`, which sound the same in every direction.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `innerAngle` | number | `2 * math.pi` | The angle of full volume. |
+| `outerAngle` | number | `2 * math.pi` | The angle past which the volume is `outerGain`. It is at least `innerAngle`. |
+| `outerGain` | number | `0` | The volume outside the outer angle, from `0` to `1`. |
+
+### voice.spatialMix
+
+What the place of a positional voice does to it, as the engine worked it out in the last frame, or `nil` for a voice that is not positional. The voice keeps its own volume, pan and pitch on top of these values.
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `gain` | number | The volume of the distance and the cone, from `0`. |
+| `pan` | number | The pan of its side, from `-1` on the left to `1` on the right. |
+| `pitch` | number | The ratio of the pitch of the Doppler effect. |
+| `left`, `right` | number | The gain that each ear hears. The pan lowers only the ear away from its side, so a voice on the right keeps its full gain in the right ear. |
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local voice = audio.play(assets.load('sfx/bird.wav'), {position = {2, 1, -4}})
+local mix = voice.spatialMix
+print(mix.left, mix.right, mix.pitch)
+```
+
+### voice.cursor
+
+The place where the voice plays, in seconds from the start of the sound. Writing it moves the voice, such as when a player drags the progress bar of a song. The time stays between `0` and the length of the sound. A voice that does not loop ends once its cursor reaches the end. A paused voice keeps the new cursor and plays from it when it resumes.
+
+A time that is not finite raises `Audio needs a finite cursor.`. The voice of a live audio stream plays its samples as they arrive, so it raises `The voice of a live audio stream has no cursor to move.`.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local track = audio.playMusic(assets.load('music/album-03.ogg', 'sound', {stream = true}), {loop = false})
+track.cursor = 95
+print(track.cursor)
+```
+
 ## AudioTap
 
 An `AudioTap`, named `haylen.AudioTap` in messages, is a tap that [`audio.tapMaster`](#audiotapmasteroptions) opened. The app reads it once per frame, in one call that takes every frame that arrived since the last read, so the sound never reaches Lua one block at a time.
@@ -1295,24 +1204,24 @@ end)
 | `An audio bus needs a non-empty name that no other bus uses, not "<name>".` | The function `audio.addBus` got an empty name or the name of another bus. |
 | `The priority of a voice runs from 0 to 255.` | The function `audio.play` got a `priority` out of range. |
 | `A pitch variation must be at least 0 and smaller than the pitch.` | The function `audio.play` got a bad `pitchVariation`. |
-| `Audio needs a finite volume.` | The function `audio.play` or `audio.setVolume` got a volume that is not finite, such as `0 / 0` or `math.huge`. |
-| `Audio needs a finite pitch above 0.` | The function `audio.play` or `audio.setPitch` got a pitch of `0` or less, or one that is not finite. |
-| `Audio needs a finite pan.` | The function `audio.play` or `audio.setPan` got a pan that is not finite. |
+| `Audio needs a finite volume.` | The function `audio.play` or the property `volume` of a voice got a volume that is not finite, such as `0 / 0` or `math.huge`. |
+| `Audio needs a finite pitch above 0.` | The function `audio.play` or the property `pitch` of a voice got a pitch of `0` or less, or one that is not finite. |
+| `Audio needs a finite pan.` | The function `audio.play` or the property `pan` of a voice got a pan that is not finite. |
 | `Audio needs a finite start time.` | The function `audio.play` or `audio.playMusic` got a `startAt` that is not finite. |
-| `Audio needs a finite position.` | The function `audio.play`, `audio.setPosition` or `audio.setEmitter` got a coordinate that is not finite. |
-| `Audio needs a finite velocity.` | The function `audio.play` or `audio.setEmitter` got a velocity that is not finite. |
+| `Audio needs a finite position.` | The function `audio.play` or the property `position` or `emitter` of a voice got a coordinate that is not finite. |
+| `Audio needs a finite velocity.` | The function `audio.play` or the property `emitter` of a voice got a velocity that is not finite. |
 | `A voice takes "x" and "y" on the plane of a 2D scene or "position" in a 3D world, not both.` | The function `audio.play` got `x` or `y` together with `position`. |
 | `The options "velocity", "direction" and "cone" need the place of the voice in "x" and "y" or in "position".` | The function `audio.play` got a `velocity`, `direction` or `cone` without a place. |
-| `The direction of an audio emitter must be finite and not zero.` | The function `audio.play` or `audio.setEmitter` got a `direction` that is not finite or has no length. |
-| `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and an outer gain from 0 to 1.` | The function `audio.play` or `audio.setEmitter` got a bad `cone`. |
-| `Audio needs a finite cursor.` | The function `audio.setCursor` got a time that is not finite. |
+| `The direction of an audio emitter must be finite and not zero.` | The function `audio.play` or the property `emitter` of a voice got a `direction` that is not finite or has no length. |
+| `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and an outer gain from 0 to 1.` | The function `audio.play` or the property `emitter` of a voice got a bad `cone`. |
+| `Audio needs a finite cursor.` | The property `cursor` of a voice got a time that is not finite. |
 | `Audio needs a finite bus volume.` | The function `audio.setBusVolume` got a volume that is not finite. |
-| `Audio needs a fade from 0 to 86400 seconds.` | A fade is below `0`, longer than a day or not a number: the `fadeIn` of `audio.play`, the `fade` of `audio.playMusic`, or the fade of `audio.stop`, `audio.stopAll`, `audio.stopMusic` or `audio.setBusVolume`. |
+| `Audio needs a fade from 0 to 86400 seconds.` | A fade is below `0`, longer than a day or not a number: the `fadeIn` of `audio.play`, the `fade` of `audio.playMusic`, the `fadeOut` of `voice:stop`, or the fade of `audio.stopAll`, `audio.stopMusic` or `audio.setBusVolume`. |
 | `A loop needs 0 <= loopStart < loopEnd <= the length of the sound.` | The function `audio.play` or `audio.playMusic` got loop points outside the sound or in the wrong order. |
 | `A loop needs to span at least one frame of the sound.` | The loop points lie closer than one frame of the sound. |
 | `A tap of the audio holds more than 0 and at most 60 seconds of mix between two reads.` | The function `audio.tapMaster` got `seconds` out of range. |
 | `The audio has as many taps open as it holds. Close a tap before opening another one.` | The function `audio.tapMaster` was called while 8 taps are open. |
-| `The voice of a live audio stream has no cursor to move.` | The function `audio.setCursor` got the voice of an audio stream. |
+| `The voice of a live audio stream has no cursor to move.` | The property `cursor` of the voice of an audio stream was set. |
 | `The "steal" of a sound limit must be "oldest", "quietest" or "none".` | The function `audio.setLimit` got another `steal`. |
 | `The cooldown of a sound must be a finite number of seconds from 0.` | The function `audio.setLimit` got a negative cooldown, or one that is not finite. |
 | `Audio needs a finite spatialization setting.` | The function `audio.setSpatialization` got a value that is not finite. |
@@ -1336,5 +1245,5 @@ end)
 | `A limiter threshold must be above 0 and at most 1.` | A limiter got a threshold out of range. |
 | `A limiter release must be from 0 to 10 seconds.` | A limiter got a release out of range. |
 | `audio effect expected` | A function that takes an effect got another value. It comes inside a bad argument error. |
-| `expected a non-negative integer` | A voice id or the seed of `audio.seedVariation` is negative. It comes inside a bad argument error. |
+| `expected a non-negative integer` | The seed of `audio.seedVariation` is negative. It comes inside a bad argument error. |
 | `The type "haylen.Sound" has no member "<name>".` | The code read a member that a sound does not have. |

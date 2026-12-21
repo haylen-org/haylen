@@ -17,8 +17,8 @@ local kCode = [[
 audio.setLimit(coin, {voices = 4, cooldown = 0.03})  -- At most four coin sounds at once.
 audio.play(coin, {pitchVariation = 0.1, volume = 0.5})
 audio.play(line, {priority = 255, loop = true})  -- Outlasts voices of lower priority.
-audio.pause(tone)
-audio.resume(tone)  -- Both fade over a few milliseconds, so nothing clicks.]]
+tone:pause()
+tone:resume()  -- Both fade over a few milliseconds, so nothing clicks.]]
 -- The coin of the terrain atlas spins through its four frames.
 local kCoinFrames = {{16, 496, 128, 128}, {176, 496, 128, 128}, {336, 496, 128, 128}, {496, 496, 128, 128}}
 local kGravity = 1400
@@ -76,7 +76,7 @@ end
 
 function VoiceLimits:playLine()
     if self.lineVoice then
-        audio.stop(self.lineVoice)
+        self.lineVoice:stop()
     end
     self.lineVoice = audio.play(self.line, {priority = 255, loop = true, volume = 0.6})
 end
@@ -92,7 +92,7 @@ function VoiceLimits:setFlicker(enabled)
     if enabled and not self.toneVoice then
         self.toneVoice = audio.play(self.tone, {loop = true, volume = 0.5})
     elseif not enabled and self.toneVoice then
-        audio.stop(self.toneVoice)
+        self.toneVoice:stop()
         self.toneVoice = nil
     end
 end
@@ -103,10 +103,10 @@ function VoiceLimits:update(dt)
         self.flickerTime = self.flickerTime + dt
         if self.flickerTime >= 0.05 then
             self.flickerTime = 0
-            if audio.paused(self.toneVoice) then
-                audio.resume(self.toneVoice)
+            if self.toneVoice.paused then
+                self.toneVoice:resume()
             else
-                audio.pause(self.toneVoice)
+                self.toneVoice:pause()
             end
         end
     end
@@ -120,7 +120,7 @@ function VoiceLimits:update(dt)
             table.remove(self.coins, index)
         end
     end
-    local line = self.lineVoice and audio.active(self.lineVoice) and 'plays' or 'is silent'
+    local line = self.lineVoice and self.lineVoice.active and 'plays' or 'is silent'
     self:status(string.format('%s play, the line %s, and the coin sound %s.', AudioTest.count(audio.voiceCount(), 'voice', 'voices'), line, self.limited and 'keeps to four voices' or 'takes a voice for every coin'))
 end
 
@@ -148,7 +148,7 @@ function VoiceLimits:draw(area)
     end
     Test.caption(self.limited and 'A hundred coins, four sounds at most' or 'A hundred coins, a sound for each', chestX, ground + 4, {size = 20, anchor = {0.5, 0}, color = Test.ink})
 
-    local playing = self.lineVoice ~= nil and audio.active(self.lineVoice)
+    local playing = self.lineVoice ~= nil and self.lineVoice.active
     local slimeX = area.width * 0.62
     local hop = playing and math.abs(math.sin(self.time * 6)) * 10 or 0
     graphics2d.drawEllipse(slimeX, ground, 70, 14, '#50000000')

@@ -1,4 +1,4 @@
--- A sound cone: a speaker on a stand plays music toward the front, and a listener walks around it, which the person can stop and drag anywhere instead. Inside the inner angle of the cone the listener hears the full gain, outside the outer angle the outer gain, and between them a blend. The person sets the inner angle, the outer angle and the outer gain, and dots on the floor around the speaker draw the gain of every direction. The checks read the gain of the mix through `audio.spatialMix`.
+-- A sound cone: a speaker on a stand plays music toward the front, and a listener walks around it, which the person can stop and drag anywhere instead. Inside the inner angle of the cone the listener hears the full gain, outside the outer angle the outer gain, and between them a blend. The person sets the inner angle, the outer angle and the outer gain, and dots on the floor around the speaker draw the gain of every direction. The checks read the gain of the mix through `voice.spatialMix`.
 local audio = require('haylen.audio')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -168,13 +168,13 @@ function Cone:placeMarks()
 end
 
 function Cone:heardMix()
-    return audio.spatialMix(self.voice)
+    return self.voice.spatialMix
 end
 
 function Cone:source()
     local lines = {
-        'audio.setEmitter(speaker, {position = m.vec3(0, 1.6, 0), direction = m.vec3(0, 0, 1),',
-        string.format('    cone = {innerAngle = math.rad(%d), outerAngle = math.rad(%d), outerGain = %.2f}})', self.inner, self.outer, self.outerGain),
+        'speaker.emitter = {position = m.vec3(0, 1.6, 0), direction = m.vec3(0, 0, 1),',
+        string.format('    cone = {innerAngle = math.rad(%d), outerAngle = math.rad(%d), outerGain = %.2f}}', self.inner, self.outer, self.outerGain),
         string.format('audio.setListener({position = m.vec3(%.1f, 1.6, %.1f), forward = m.vec3(%.2f, 0, %.2f)})', self.listener.position.x, self.listener.position.z, self.listener.forward.x, self.listener.forward.z),
     }
     return table.concat(lines, '\n')
@@ -204,7 +204,7 @@ end
 
 function Cone:update(dt)
     Cone.super.update(self, dt)
-    local mix = audio.spatialMix(self.voice)
+    local mix = self.voice.spatialMix
     self:check(mix)
 
     if self.walking then
@@ -213,7 +213,7 @@ function Cone:update(dt)
     end
     self.listener = self:placeFigure(self.figure, self.listenerAt, Cone.speakerAt - self.listenerAt)
     audio.setListener(self.listener)
-    audio.setEmitter(self.voice, {position = Cone.speakerAt, direction = Cone.aim, cone = self:cone()})
+    self.voice.emitter = {position = Cone.speakerAt, direction = Cone.aim, cone = self:cone()}
     self:placeMarks()
 
     local angle = self:angleOff()

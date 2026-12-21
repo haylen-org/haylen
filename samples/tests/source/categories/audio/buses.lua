@@ -96,7 +96,7 @@ function Buses:exit()
         audio.setBusMuted(bus.name, false)
         audio.setBusProcessMode(bus.name, bus.mode)
     end
-    audio.stop(self.fire, 0.3)
+    self.fire:stop({fadeOut = 0.3})
     audio.stopMusic(0.3)
 end
 

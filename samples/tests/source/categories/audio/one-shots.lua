@@ -15,7 +15,7 @@ local OneShots = haylen.class('OneShots', AudioTest)
 local kCode = [[
 audio.setLimit(sound, {voices = 4})  -- A fifth voice stops the oldest one.
 local voice = audio.play(sound, {volume = 0.8, pitch = 1, pitchVariation = 0.1, pan = -0.5, fadeIn = 0.2})
-audio.stop(voice, 0.3)  -- Fades out over 0.3 seconds.
+voice:stop({fadeOut = 0.3})  -- Fades out over 0.3 seconds.
 audio.seedVariation(7)  -- The variations repeat from here.]]
 
 function OneShots:enter()
@@ -70,8 +70,8 @@ function OneShots:exit()
 end
 
 function OneShots:stopAll()
-    for _, voice in ipairs(self.voices) do
-        audio.stop(voice.id, self.fadeOut)
+    for _, played in ipairs(self.voices) do
+        played.voice:stop({fadeOut = self.fadeOut})
     end
 end
 
@@ -83,14 +83,14 @@ function OneShots:play(pan)
     local sound = sounds.get(self.sound.path)
     audio.setLimit(sound, {voices = self.limit})
     local playing = {}
-    for _, voice in ipairs(self.voices) do
-        if voice.sound == self.sound and audio.active(voice.id) then
-            playing[#playing + 1] = voice
+    for _, played in ipairs(self.voices) do
+        if played.sound == self.sound and played.voice.active then
+            playing[#playing + 1] = played
         end
     end
-    self.voices[#self.voices + 1] = {id = audio.play(sound, options), sound = self.sound, duration = sound.duration, pan = pan}
-    for _, voice in ipairs(playing) do
-        if not audio.active(voice.id) then
+    self.voices[#self.voices + 1] = {voice = audio.play(sound, options), sound = self.sound, duration = sound.duration, pan = pan}
+    for _, played in ipairs(playing) do
+        if not played.voice.active then
             self.stolen = self.stolen + 1
         end
     end
@@ -102,7 +102,7 @@ function OneShots:update(dt)
         return
     end
     for index = #self.voices, 1, -1 do
-        if not audio.active(self.voices[index].id) then
+        if not self.voices[index].voice.active then
             table.remove(self.voices, index)
         end
     end
@@ -159,20 +159,20 @@ function OneShots:draw(area)
     OneShots.speaker(left + width - 32, (top + bottom) / 2, -1)
 
     local rowTop = top + 84
-    for index, voice in ipairs(self.voices) do
+    for index, played in ipairs(self.voices) do
         local y = rowTop + (index - 1) * 54
         if y > bottom - 80 then
             break
         end
-        local x = self:panX(voice.pan)
-        local progress = voice.duration > 0 and (audio.cursor(voice.id) % voice.duration) / voice.duration or 0
+        local x = self:panX(played.pan)
+        local progress = played.duration > 0 and (played.voice.cursor % played.duration) / played.duration or 0
         graphics2d.drawRing(x, y, 21, 5, AudioTest.idle, {layer = 2})
         if progress > 0 then
             graphics2d.drawArc(x, y, 21, 5, -math.pi / 2, -math.pi / 2 + progress * math.pi * 2, Test.accent, {layer = 3})
         end
         graphics2d.drawCircle(x, y, 12, Test.green, {layer = 3})
-        local right = voice.pan > 0.25
-        Test.caption(string.format('Voice %d, %s at a pitch of %.3f', voice.id, voice.sound.text:lower(), audio.pitch(voice.id)), x + (right and -36 or 36), y, {size = 20, color = Test.ink, anchor = {right and 1 or 0, 0.5}, layer = 3})
+        local right = played.pan > 0.25
+        Test.caption(string.format('Voice %d, %s at a pitch of %.3f', played.voice.id, played.sound.text:lower(), played.voice.pitch), x + (right and -36 or 36), y, {size = 20, color = Test.ink, anchor = {right and 1 or 0, 0.5}, layer = 3})
     end
 end
 

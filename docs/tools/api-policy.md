@@ -54,7 +54,7 @@ graphics2d.drawCircle(320, 180, 24, '#FFE0A040', {layer = 2, blend = 'additive'}
 
 ### Objects
 
-- Everything that the app starts and may end early returns an object that ends it, never an id that a module function takes: a [`Timer`](../lua-api/timer.md#timer) of `timer.after` with `cancel()`, and a [`Task`](../lua-api/haylen.md#task) of `haylen.spawn` and `jobs.spawn` with `cancel()`.
+- Everything that the app starts and may end early returns an object that ends it, never an id that a module function takes: a [`Timer`](../lua-api/timer.md#timer) of `timer.after` with `cancel()`, a [`Task`](../lua-api/haylen.md#task) of `haylen.spawn` and `jobs.spawn` with `cancel()`, and a [`Voice`](../lua-api/audio.md#voice) of `audio.play` with `stop()`, whose state, such as `volume` and `cursor`, is a property of the voice.
 - An object ends with one verb of the [table of verbs](#the-verbs-of-the-lua-api), the one of its kind, and never with a synonym of it.
 - An object reports its events through `object:on(event, listener, {owner})`, which returns a [`Connection`](../lua-api/signal.md#connection). An object never takes a function as a property, and a callback of one call, such as `onComplete` of a tween, is an option of that call.
 - A state that the app only reads is a property, such as `batch.size` and `world.bodyCount`, and a state of a module is a function `name()` with its setter `setName(value)`.

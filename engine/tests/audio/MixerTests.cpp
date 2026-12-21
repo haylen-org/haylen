@@ -101,6 +101,13 @@ TEST_F(MixerTest, ControlsPlayback) {
     EXPECT_FALSE(mixer.isActive(late));
     EXPECT_TRUE(mixer.isActive(normal));
 
+    mixer.setVolume(normal, 0.5F);
+    mixer.setPan(normal, -0.25F);
+    EXPECT_EQ(mixer.getVolume(normal), 0.5F);
+    EXPECT_EQ(mixer.getPan(normal), -0.25F);
+    mixer.setVolume(normal, 1.0F);
+    mixer.setPan(normal, 0.0F);
+
     mixer.setPaused(normal, true);
     EXPECT_EQ(settledPeak(256), 0.0F);
     mixer.update(1.0F / 60.0F);
@@ -127,6 +134,8 @@ TEST_F(MixerTest, ControlsPlayback) {
     mixer.setPaused(fading, true);
     mixer.stop(fading);
     EXPECT_FALSE(mixer.isActive(fading));
+    EXPECT_EQ(mixer.getVolume(fading), 0.0F);
+    EXPECT_EQ(mixer.getPan(fading), 0.0F);
 }
 
 TEST_F(MixerTest, VariesPitchWithinTheRange) {

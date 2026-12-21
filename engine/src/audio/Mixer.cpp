@@ -258,6 +258,11 @@ void Mixer::setVolume(VoiceId id, float volume) {
     }
 }
 
+float Mixer::getVolume(VoiceId id) const {
+    const MixerState::Voice* voice = state->findVoice(id);
+    return voice != nullptr ? voice->volume : 0.0F;
+}
+
 void Mixer::setPitch(VoiceId id, float pitch) {
     requirePitch(pitch);
 
@@ -283,6 +288,11 @@ void Mixer::setPan(VoiceId id, float pan) {
         voice->pan = pan;
         state->apply(*voice);
     }
+}
+
+float Mixer::getPan(VoiceId id) const {
+    const MixerState::Voice* voice = state->findVoice(id);
+    return voice != nullptr ? voice->pan : 0.0F;
 }
 
 void Mixer::setPosition(VoiceId id, math::Vec2 position) {

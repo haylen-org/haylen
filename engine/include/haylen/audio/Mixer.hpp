@@ -200,12 +200,14 @@ class Mixer final {
     void setPaused(VoiceId voice, bool paused);
     [[nodiscard]] bool isPaused(VoiceId voice) const;
     void setVolume(VoiceId voice, float volume);
+    [[nodiscard]] float getVolume(VoiceId voice) const;
     void setPitch(VoiceId voice, float pitch);
     [[nodiscard]] float getPitch(VoiceId voice) const;
 
     // Seeds the generator behind pitch variation, which makes it repeatable.
     void seedVariation(std::uint64_t seed) noexcept;
     void setPan(VoiceId voice, float pan);
+    [[nodiscard]] float getPan(VoiceId voice) const;
 
     // Moves the emitter of a voice to a place on the plane of a 2D scene or in the world of a 3D scene, keeping its velocity, direction and cone, and makes the voice positional.
     void setPosition(VoiceId voice, math::Vec2 position);

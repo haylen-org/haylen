@@ -66,8 +66,8 @@ function windowless:report()
         attachedEvents = self.attached,
         detachedEvents = self.detached,
         audio = audio.outputState(),
-        playing = audio.active(self.voice),
-        cursor = audio.cursor(self.voice),
+        playing = self.voice.active,
+        cursor = self.voice.cursor,
         output = output and output.state or 'none',
         color = self.color,
     })
@@ -79,7 +79,7 @@ function windowless:show()
         return
     end
 
-    local line = string.format('Windowless start: reason %s, window at start %s, attached %d, detached %d, audio %s, playing %s.', haylen.launchReason(), tostring(self.startedWithWindow), self.attached, self.detached, audio.outputState(), tostring(audio.active(self.voice)))
+    local line = string.format('Windowless start: reason %s, window at start %s, attached %d, detached %d, audio %s, playing %s.', haylen.launchReason(), tostring(self.startedWithWindow), self.attached, self.detached, audio.outputState(), tostring(self.voice.active))
     if self.gui then
         self.gui:set('report', {text = line})
         return

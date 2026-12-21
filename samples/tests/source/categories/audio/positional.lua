@@ -20,7 +20,7 @@ audio.setSpatialization({model = 'inverse', minDistance = 200, maxDistance = 150
 audio.setSpatialization({panDistance = 900, doppler = 1})  -- Keys left out keep their values.
 audio.setListener(camera:audioListener())  -- Every frame, or {position = m.vec3(x, y, 0)}.
 local fire = audio.play(crackle, {bus = 'ambience', loop = true, x = -760, y = -300})
-audio.setPosition(hum, x, y)  -- A moving sound pans and gets the Doppler pitch.]]
+hum.position = m.vec2(x, y)  -- A moving sound pans and gets the Doppler pitch.]]
 
 -- The dashed ring that the hum circles on, named by a caption under it.
 Positional.orbitColor = '#90C9A0FF'
@@ -110,7 +110,7 @@ function Positional:exit()
     Positional.super.exit(self)
     for _, emitter in ipairs(self.emitters) do
         if emitter.voice then
-            audio.stop(emitter.voice, 0.3)
+            emitter.voice:stop({fadeOut = 0.3})
         end
     end
     audio.setListener({})
@@ -199,7 +199,7 @@ function Positional:update(dt)
     local hum = self.emitters[4]
     self.angle = self.angle + self.orbitSpeed / kOrbit * dt
     hum.x, hum.y = math.cos(self.angle) * kOrbit, math.sin(self.angle) * kOrbit
-    audio.setPosition(hum.voice, hum.x, hum.y)
+    hum.voice.position = m.vec2(hum.x, hum.y)
     local cutter = self.emitters[3]
     cutter.swing = cutter.swing and cutter.swing + dt
 
