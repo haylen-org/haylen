@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/CameraRig2D.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -13,8 +14,6 @@
 struct lua_State;
 
 namespace haylen::lua {
-
-class Options;
 
 template <> struct Type<haylen::graphics2d::CameraRig2D> {
     static constexpr const char* kName = "haylen.CameraRig2D";

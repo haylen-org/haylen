@@ -5,13 +5,12 @@
 #include <string_view>
 
 #include "haylen/input/ActionMap.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
 
 namespace haylen::lua {
-
-class Options;
 
 template <> struct Type<haylen::input::ActionMap> {
     static constexpr const char* kName = "haylen.ActionMap";
