@@ -1,4 +1,4 @@
-// Registers platform handlers of Kotlin written as suspending functions, for plugins and apps that depend on this library, which brings `kotlinx-coroutines-android` with it.
+// Adds the handlers of plugins written in Kotlin as suspending functions, for the plugins that depend on this library, which brings the plugin API and `kotlinx-coroutines-android` with it.
 plugins {
     id("com.android.library")
 }
@@ -21,6 +21,6 @@ android {
 }
 
 dependencies {
-    api(project(":haylen"))
+    api(project(":haylen-plugin-api"))
     api("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 }

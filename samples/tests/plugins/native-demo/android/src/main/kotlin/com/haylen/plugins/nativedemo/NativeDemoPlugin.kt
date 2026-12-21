@@ -13,23 +13,26 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.util.Log
-import com.haylen.plugins.nativebase.NativeBase
-import com.varn.VarnDataView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import dev.haylen.HaylenActivity
-import dev.haylen.HaylenAudioStream
-import dev.haylen.HaylenBridge
-import dev.haylen.HaylenPlacement
-import dev.haylen.HaylenPlugin
-import dev.haylen.HaylenPluginContext
-import dev.haylen.HaylenRequirements
-import dev.haylen.HaylenScreen
-import dev.haylen.HaylenVideoStream
+import androidx.appcompat.app.AppCompatActivity
+import com.haylen.plugins.nativebase.NativeBase
+import com.varn.VarnDataView
+import dev.haylen.plugin.HaylenAudioStream
+import dev.haylen.plugin.HaylenEmitOptions
+import dev.haylen.plugin.HaylenFailure
+import dev.haylen.plugin.HaylenHandlerOptions
+import dev.haylen.plugin.HaylenPlacement
+import dev.haylen.plugin.HaylenPlugin
+import dev.haylen.plugin.HaylenPluginContext
+import dev.haylen.plugin.HaylenReply
+import dev.haylen.plugin.HaylenRequirements
+import dev.haylen.plugin.HaylenScreen
+import dev.haylen.plugin.HaylenVideoStream
+import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.UUID
-import org.json.JSONObject
 
 // Native part of the Native Demo plugin on Android, built on the views, dialogs and intents of the platform alone, with the simulations of SDKs in `NativeDemoDevice` and `NativeDemoStore`. The `haylen` library creates it from the class that `haylen-plugins.json` names and loads it when the app process starts.
 class NativeDemoPlugin : HaylenPlugin() {
@@ -42,14 +45,14 @@ class NativeDemoPlugin : HaylenPlugin() {
     private var bannerState = JSONObject()
     private var bannerTaps = 0
     private var picker: ActivityResultLauncher<Array<String>>? = null
-    private var picking: HaylenBridge.Reply? = null
+    private var picking: HaylenReply? = null
     private lateinit var access: NativeDemoAccess
     private lateinit var device: NativeDemoDevice
     private var video: NativeDemoVideo? = null
     private var tone: NativeDemoTone? = null
     private var lastError: JSONObject? = null
 
-    override fun onLoad(context: HaylenPluginContext) {
+    override fun start(context: HaylenPluginContext) {
         this.context = context
         access = NativeDemoAccess(context)
         access.register()
@@ -66,34 +69,34 @@ class NativeDemoPlugin : HaylenPlugin() {
         registerRequirements()
         registerDependency()
         registerEngineService()
-        context.emitRetained("loaded", JSONObject().put("language", LANGUAGE).put("platform", "android"))
+        context.emit("loaded", JSONObject().put("language", LANGUAGE).put("platform", "android"), HaylenEmitOptions.RETAIN)
     }
 
     private fun registerCalls() {
-        context.register("echo") { params, reply ->
+        context.addHandler("echo") { params, reply ->
             reply.success(JSONObject().put("echo", (params as JSONObject).opt("value")).put("thread", threadName()).put("language", LANGUAGE))
         }
 
         // Handlers registered with the `BACKGROUND` threading share one background thread of the `haylen` library.
-        context.register("compute", { params, reply ->
+        context.addHandler("compute", HaylenHandlerOptions.BACKGROUND) { params, reply ->
             val primes = countPrimes((params as JSONObject).getInt("limit"))
             reply.success(JSONObject().put("primes", primes).put("thread", threadName()).put("detail", "the thread \"" + Thread.currentThread().name + "\"").put("language", LANGUAGE))
-        }, HaylenBridge.Threading.BACKGROUND)
+        }
 
-        context.register("fail") { _, reply ->
+        context.addHandler("fail") { _, reply ->
             reply.failure("The native demo failed on purpose.", "demoFailure", JSONObject().put("reason", "requested").put("language", LANGUAGE))
         }
 
         // The call never answers by itself, so only a cancel or a timeout of the app ends it, and the plugin tells the app that it heard it.
-        context.register("wait") { params, reply ->
+        context.addHandler("wait") { params, reply ->
             val token = (params as JSONObject).getInt("token")
             reply.onCancel { context.emit("waitCancelled", JSONObject().put("token", token).put("language", LANGUAGE)) }
         }
 
-        context.register("parameters") { _, reply -> reply.success(context.parameters()) }
+        context.addHandler("parameters") { _, reply -> reply.success(context.parameters()) }
 
         // Every app that loads the Lua API sends `start`. The plugin ends what an earlier app of the process left running and hands the new app the error that stopped the earlier one.
-        context.register("start") { _, reply ->
+        context.addHandler("start") { _, reply ->
             stopTicking()
             stopBursts()
             video?.stop()
@@ -103,7 +106,7 @@ class NativeDemoPlugin : HaylenPlugin() {
             banner?.remove()
             banner = null
             device.stop()
-            lastError?.let { context.emitRetained("lastError", it) }
+            lastError?.let { context.emit("lastError", it, HaylenEmitOptions.RETAIN) }
             lastError = null
             reply.success(null)
         }
@@ -111,28 +114,28 @@ class NativeDemoPlugin : HaylenPlugin() {
 
     // The bytes of the app arrive as a `ByteArray` in the parameters, and a `ByteArray` in the answer crosses back as bytes.
     private fun registerBytes() {
-        context.register("echoBytes") { params, reply ->
-            val data = (params as JSONObject).opt("data") as? ByteArray ?: throw HaylenBridge.Failure("The method \"echoBytes\" needs bytes.", "invalidParams", null)
+        context.addHandler("echoBytes") { params, reply ->
+            val data = (params as JSONObject).opt("data") as? ByteArray ?: throw HaylenFailure("The method \"echoBytes\" needs bytes.", "invalidParams", null)
             reply.success(JSONObject().put("data", data).put("size", data.size).put("thread", threadName()).put("language", LANGUAGE))
         }
 
         // The frame goes out in a data view whose memory the app uploads into a texture in place, and the view of Kotlin closes once the engine took its own reference from the reply.
-        context.register("captureFrame", { params, reply ->
+        context.addHandler("captureFrame", HaylenHandlerOptions.BACKGROUND) { params, reply ->
             val width = (params as JSONObject).optInt("width")
             val height = params.optInt("height")
             if (width !in 1..2048 || height !in 1..2048) {
-                throw HaylenBridge.Failure("The method \"captureFrame\" needs a width and a height from 1 to 2048.", "invalidParams", null)
+                throw HaylenFailure("The method \"captureFrame\" needs a width and a height from 1 to 2048.", "invalidParams", null)
             }
             val index = synchronized(this) { ++frames }
             VarnDataView.allocate(width.toLong() * height * 4).use { frame ->
                 fillFrame(frame.buffer(), width, height, index)
                 reply.success(JSONObject().put("frame", frame).put("width", width).put("height", height).put("index", index).put("language", LANGUAGE))
             }
-        }, HaylenBridge.Threading.BACKGROUND)
+        }
 
         // The view of the app arrives as a VarnDataView over the same memory, which Kotlin reads and marks in place through a direct buffer.
-        context.register("checksumView", { params, reply ->
-            val view = (params as JSONObject).opt("view") as? VarnDataView ?: throw HaylenBridge.Failure("The method \"checksumView\" needs a data view.", "invalidParams", null)
+        context.addHandler("checksumView", HaylenHandlerOptions.BACKGROUND) { params, reply ->
+            val view = (params as JSONObject).opt("view") as? VarnDataView ?: throw HaylenFailure("The method \"checksumView\" needs a data view.", "invalidParams", null)
             val bytes = view.buffer()
             var checksum = 0L
             while (bytes.hasRemaining()) {
@@ -144,27 +147,27 @@ class NativeDemoPlugin : HaylenPlugin() {
                 bytes.put(mark)
             }
             reply.success(JSONObject().put("checksum", checksum).put("size", bytes.capacity()).put("mark", "NATIVE").put("language", LANGUAGE))
-        }, HaylenBridge.Threading.BACKGROUND)
+        }
 
-        context.register("generatedImage", { params, reply ->
+        context.addHandler("generatedImage", HaylenHandlerOptions.BACKGROUND) { params, reply ->
             val width = (params as JSONObject).optInt("width")
             val height = params.optInt("height")
             if (width !in 1..2048 || height !in 1..2048) {
-                throw HaylenBridge.Failure("The method \"generatedImage\" needs a width and a height from 1 to 2048.", "invalidParams", null)
+                throw HaylenFailure("The method \"generatedImage\" needs a width and a height from 1 to 2048.", "invalidParams", null)
             }
             reply.success(JSONObject().put("png", drawPicture(width, height)).put("width", width).put("height", height).put("drawnWith", "an Android Bitmap and Canvas").put("language", LANGUAGE))
-        }, HaylenBridge.Threading.BACKGROUND)
+        }
     }
 
     private fun registerEvents() {
-        context.register("burst") { params, reply ->
+        context.addHandler("burst") { params, reply ->
             val count = (params as JSONObject).getInt("count")
             val ticks = params.getInt("ticks")
             startBursts(count, ticks)
             reply.success(JSONObject().put("count", count).put("ticks", ticks).put("language", LANGUAGE))
         }
 
-        context.register("ticks") { params, reply ->
+        context.addHandler("ticks") { params, reply ->
             val enabled = (params as JSONObject).getBoolean("enabled")
             val interval = params.getDouble("interval")
             stopTicking()
@@ -197,7 +200,7 @@ class NativeDemoPlugin : HaylenPlugin() {
         val burst = object : Runnable {
             override fun run() {
                 for (index in 0 until count) {
-                    context.emit("burst", JSONObject().put("tick", tick).put("index", index).put("language", LANGUAGE), false, true)
+                    context.emit("burst", JSONObject().put("tick", tick).put("index", index).put("language", LANGUAGE), HaylenEmitOptions.BATCHED)
                 }
                 tick += 1
                 if (tick < ticks) {
@@ -219,28 +222,28 @@ class NativeDemoPlugin : HaylenPlugin() {
 
     // The picture pushes RGBA bitmaps into the video stream `island` and the tone pushes floats into the audio stream `tone`, each from a thread of its own, which the app reads through `handle:videoStream` and `handle:audioStream`.
     private fun registerStreams() {
-        context.register("startVideo") { _, reply ->
-            val stream = context.openVideoStream("island", NativeDemoVideo.WIDTH, NativeDemoVideo.HEIGHT, HaylenVideoStream.Format.RGBA8)
+        context.addHandler("startVideo") { _, reply ->
+            val stream = context.openVideoStream("island", HaylenVideoStream.Options(HaylenVideoStream.Format.RGBA8, NativeDemoVideo.WIDTH, NativeDemoVideo.HEIGHT))
             video?.stop()
             video = NativeDemoVideo(stream)
             reply.success(JSONObject().put("width", NativeDemoVideo.WIDTH).put("height", NativeDemoVideo.HEIGHT).put("fps", NativeDemoVideo.FPS).put("format", "RGBA").put("thread", "a HandlerThread").put("language", LANGUAGE))
         }
 
-        context.register("stopVideo") { _, reply ->
+        context.addHandler("stopVideo") { _, reply ->
             video?.stop()
             video = null
             reply.success(null)
         }
 
-        context.register("startTone") { params, reply ->
-            val stream = context.openAudioStream("tone", NativeDemoTone.SAMPLE_RATE, 1, HaylenAudioStream.Format.FLOAT32, NativeDemoTone.SAMPLE_RATE)
+        context.addHandler("startTone") { params, reply ->
+            val stream = context.openAudioStream("tone", HaylenAudioStream.Options(NativeDemoTone.SAMPLE_RATE, 1, HaylenAudioStream.Format.FLOAT32, NativeDemoTone.SAMPLE_RATE))
             val frequency = (params as? JSONObject)?.optDouble("frequency", 440.0) ?: 440.0
             tone?.stop()
             tone = NativeDemoTone(frequency, stream)
             reply.success(JSONObject().put("frequency", frequency).put("sampleRate", NativeDemoTone.SAMPLE_RATE).put("channels", 1).put("format", "float32").put("language", LANGUAGE))
         }
 
-        context.register("stopTone") { _, reply ->
+        context.addHandler("stopTone") { _, reply ->
             tone?.stop()
             tone = null
             reply.success(null)
@@ -248,25 +251,25 @@ class NativeDemoPlugin : HaylenPlugin() {
 
         // The virtual controller of GameController exists only on iPhones and iPads, while Android reads the gamepads that connect to the device.
         for (method in listOf("showVirtualController", "hideVirtualController")) {
-            context.register(method) { _, reply ->
+            context.addHandler(method) { _, reply ->
                 reply.failure("Only iPhones and iPads with iOS 17 or later connect the virtual controller of GameController.", "unsupported", null)
             }
         }
     }
 
     private fun registerBanner() {
-        context.register("showBanner") { params, reply ->
+        context.addHandler("showBanner") { params, reply ->
             val json = params as JSONObject
             val anchor = when (json.getString("anchor")) {
                 "top" -> HaylenPlacement.Anchor.TOP
                 "bottom" -> HaylenPlacement.Anchor.BOTTOM
-                else -> throw HaylenBridge.Failure("The anchor of the banner is \"top\" or \"bottom\", not \"${json.getString("anchor")}\".", "invalidAnchor", null)
+                else -> throw HaylenFailure("The anchor of the banner is \"top\" or \"bottom\", not \"${json.getString("anchor")}\".", "invalidAnchor", null)
             }
             val placement = HaylenPlacement(anchor)
             placement.reserve = json.getBoolean("reserve")
             placement.widthDp = NativeDemoBanner.WIDTH_DP
             placement.heightDp = NativeDemoBanner.HEIGHT_DP
-            val activity = context.activity() ?: throw HaylenBridge.Failure("The app has no activity yet.", "noWindow", null)
+            val activity = context.activity() ?: throw HaylenFailure("The app has no activity yet.", "noWindow", null)
             val current = banner
             if (current == null) {
                 banner = NativeDemoBanner(activity, context.parameters().getString("greeting"), bannerColor(), context.overlay(), placement) {
@@ -280,14 +283,14 @@ class NativeDemoPlugin : HaylenPlugin() {
             reply.success(bannerState)
         }
 
-        context.register("setBannerVisible") { params, reply ->
-            val current = banner ?: throw HaylenBridge.Failure("No banner shows. Call \"showBanner\" first.", "noBanner", null)
+        context.addHandler("setBannerVisible") { params, reply ->
+            val current = banner ?: throw HaylenFailure("No banner shows. Call \"showBanner\" first.", "noBanner", null)
             current.isVisible = (params as JSONObject).getBoolean("visible")
             bannerState.put("visible", current.isVisible)
             reply.success(bannerState)
         }
 
-        context.register("removeBanner") { _, reply ->
+        context.addHandler("removeBanner") { _, reply ->
             banner?.remove()
             banner = null
             reply.success(null)
@@ -296,8 +299,8 @@ class NativeDemoPlugin : HaylenPlugin() {
 
     // The native screen covers the app while it shows, so the app stands still and stays silent until Close ends the cover. The document picker is an activity of its own, which pauses the app the usual way and answers through the Activity Result API.
     private fun registerScreens() {
-        context.register("showScreen") { params, reply ->
-            val activity = context.activity() ?: throw HaylenBridge.Failure("The app has no activity yet.", "noWindow", null)
+        context.addHandler("showScreen") { params, reply ->
+            val activity = context.activity() ?: throw HaylenFailure("The app has no activity yet.", "noWindow", null)
             val title = (params as JSONObject).optString("title", "Native screen")
             val color = bannerColor()
             val started = SystemClock.elapsedRealtime()
@@ -309,10 +312,10 @@ class NativeDemoPlugin : HaylenPlugin() {
         }
 
         // The confirm screen of the plugin, an AndroidX activity of its own that the activity of the app starts through the Activity Result API under the key `haylen.native-demo.confirm`. The engine covers the app before the screen shows and until it ends, the Back button ends it with the code `cancelled`, and a screen that the process ended under reaches the next app as `screenRestored`.
-        context.registerScreen("confirm", NativeDemoConfirm(), HaylenScreen.Input { params -> (params as JSONObject).put("color", bannerColor()) }, HaylenScreen.Output { confirmed -> JSONObject().put("confirmed", confirmed).put("via", "an AndroidX activity").put("language", LANGUAGE) })
+        context.addScreen("confirm", NativeDemoConfirm(), HaylenScreen.Input { params -> (params as JSONObject).put("color", bannerColor()) }, HaylenScreen.Output { confirmed -> JSONObject().put("confirmed", confirmed).put("via", "an AndroidX activity").put("language", LANGUAGE) })
 
-        context.register("pickFile") { _, reply ->
-            val launcher = picker ?: throw HaylenBridge.Failure("The app has no activity yet.", "noWindow", null)
+        context.addHandler("pickFile") { _, reply ->
+            val launcher = picker ?: throw HaylenFailure("The app has no activity yet.", "noWindow", null)
             try {
                 launcher.launch(arrayOf("*/*"))
                 picking = reply
@@ -324,7 +327,7 @@ class NativeDemoPlugin : HaylenPlugin() {
 
     // The notification comes after its seconds through an alarm, whether the app runs, waits in the background or was closed, once the person allowed the notifications of the app through the screen `notificationsPermission`.
     private fun registerNotifications() {
-        context.register("notify") { params, reply ->
+        context.addHandler("notify") { params, reply ->
             val json = params as JSONObject
             access.check("notifications")
             val identifier = NOTIFICATION_PREFIX + UUID.randomUUID()
@@ -336,7 +339,7 @@ class NativeDemoPlugin : HaylenPlugin() {
 
     // The plugin needs the permission to read the contacts, which its manifest leaves out on purpose, so the call shows how a requirement that the project of the app lacks fails with the code `unsupported` and lists what is missing in `data.missing`. An app that declares the permission gets the answer.
     private fun registerRequirements() {
-        context.register("requirementCheck") { _, reply ->
+        context.addHandler("requirementCheck") { _, reply ->
             context.requirements().require(HaylenRequirements.Requirement.permission(Manifest.permission.READ_CONTACTS))
             reply.success(JSONObject().put("met", true).put("language", LANGUAGE))
         }
@@ -346,8 +349,9 @@ class NativeDemoPlugin : HaylenPlugin() {
     private fun registerEngineService() {
         NativeDemoEngineService.context = context
         NativeDemoJob.context = context
+        NativeDemoNotifier.plugin = context
         // The report runs on the main thread also while the app has no activity.
-        context.register("engineReport") { params, reply ->
+        context.addHandler("engineReport") { params, reply ->
             NativeDemoEngineService.report = params as JSONObject
             reply.success(JSONObject())
         }
@@ -355,7 +359,7 @@ class NativeDemoPlugin : HaylenPlugin() {
 
     // The plugin depends on the plugin `native-base`, whose module the Android backend adds to the dependencies of this module, so its Kotlin calls `NativeBase` directly.
     private fun registerDependency() {
-        context.register("dependency") { params, reply ->
+        context.addHandler("dependency") { params, reply ->
             val text = NativeBase.describe((params as JSONObject).getString("text"))
             reply.success(JSONObject().put("text", text).put("language", LANGUAGE))
         }
@@ -391,7 +395,7 @@ class NativeDemoPlugin : HaylenPlugin() {
     // The activity takes the launcher of the document picker before it starts, under a key that stays the same for every activity, so the result that Android delivers again after the end of the process finds it.
     // A link that launches the app arrives with the intent of the new activity, and one that reaches the running app arrives as a new intent. The retained event waits for the first listener either way.
     // The launch argument "--background-task" schedules the job of the plugin, which a test then runs as Android runs the work of a plugin in the background.
-    override fun onActivityCreated(activity: HaylenActivity, savedInstanceState: Bundle?) {
+    override fun onActivityCreated(activity: AppCompatActivity, savedInstanceState: Bundle?) {
         picker = activity.activityResultRegistry.register(PICK_KEY, activity, ActivityResultContracts.OpenDocument(), ::onPicked)
         if (savedInstanceState == null) {
             openUrl(activity.intent)
@@ -410,19 +414,19 @@ class NativeDemoPlugin : HaylenPlugin() {
     // The tap on a notification of the plugin reaches the app as `notificationOpened`, retained, so the tap that launched the app waits for the first listener.
     private fun openNotification(intent: Intent?) {
         if (intent?.action == NativeDemoNotifier.ACTION_OPENED) {
-            context.emitRetained("notificationOpened", JSONObject().put("identifier", intent.getStringExtra(NativeDemoNotifier.IDENTIFIER)).put("title", intent.getStringExtra(NativeDemoNotifier.TITLE)).put("action", "open").put("language", LANGUAGE))
+            context.emit("notificationOpened", JSONObject().put("identifier", intent.getStringExtra(NativeDemoNotifier.IDENTIFIER)).put("title", intent.getStringExtra(NativeDemoNotifier.TITLE)).put("action", "open").put("language", LANGUAGE), HaylenEmitOptions.RETAIN)
         }
     }
 
     private fun openUrl(intent: Intent?) {
         val url = intent?.data ?: return
         if (intent.action == Intent.ACTION_VIEW && url.scheme == context.parameters().getString("urlScheme")) {
-            context.emitRetained("urlOpened", JSONObject().put("url", url.toString()))
+            context.emit("urlOpened", JSONObject().put("url", url.toString()), HaylenEmitOptions.RETAIN)
         }
     }
 
     // The activity takes the views of the overlay and its launchers with it, so a new activity starts without a banner.
-    override fun onActivityDestroyed(activity: HaylenActivity) {
+    override fun onActivityDestroyed(activity: AppCompatActivity) {
         banner = null
         device.activityDestroyed()
         picker = null
@@ -436,7 +440,7 @@ class NativeDemoPlugin : HaylenPlugin() {
     private fun bannerColor(): Int {
         val text = context.parameters().getString("bannerColor")
         if (!COLOR.matches(text)) {
-            throw HaylenBridge.Failure("The parameter \"bannerColor\" must be a color as \"#RRGGBB\", not \"$text\".", "invalidColor", null)
+            throw HaylenFailure("The parameter \"bannerColor\" must be a color as \"#RRGGBB\", not \"$text\".", "invalidColor", null)
         }
         return Color.parseColor(text)
     }

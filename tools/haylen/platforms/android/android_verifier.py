@@ -163,7 +163,7 @@ class AndroidVerifier:
         classes = sorted(str(part.field("class")) for _, part in parts if part.field("class") is not None)
         if classes:
             listed = ", ".join(f'"{name}"' for name in classes)
-            needs.append((f"Loading the plugin classes {listed}", "provider", "dev.haylen.HaylenPluginProvider"))
+            needs.append((f"Starting the plugin classes {listed}", "provider", AndroidPlatform.PLUGIN_PROVIDER))
         for plugin, part in parts:
             module = plugin.folder / str(part.field("module"))
             needs += [(f'The plugin "{plugin.id}"', tag, name) for tag, name in AndroidModuleManifest.needs(module)]

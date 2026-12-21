@@ -1,4 +1,4 @@
-package dev.haylen;
+package dev.haylen.plugin;
 
 // Where `HaylenOverlay` places a view over the app. The fields match the placements of the web overlay, in dp instead of page pixels.
 public final class HaylenPlacement {
@@ -15,8 +15,8 @@ public final class HaylenPlacement {
         CENTER(0, 0);
 
         // The side of each axis the view sits at: -1 for the left or top edge, 1 for the right or bottom edge and 0 for the middle.
-        final int horizontal;
-        final int vertical;
+        public final int horizontal;
+        public final int vertical;
 
         Anchor(int horizontal, int vertical) {
             this.horizontal = horizontal;
@@ -41,15 +41,5 @@ public final class HaylenPlacement {
 
     public HaylenPlacement(Anchor anchor) {
         this.anchor = anchor;
-    }
-
-    HaylenPlacement copy() {
-        HaylenPlacement copy = new HaylenPlacement(anchor);
-        copy.marginDp = marginDp;
-        copy.insideSafeArea = insideSafeArea;
-        copy.reserve = reserve;
-        copy.widthDp = widthDp;
-        copy.heightDp = heightDp;
-        return copy;
     }
 }

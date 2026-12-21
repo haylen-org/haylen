@@ -16,7 +16,7 @@ final class HaylenBackgroundAudio {
 
     // Called from the frame thread when an app starts. Android 8.1 and 9 record no type of a service, so there the declaration is the permission of the type, which every manifest that declares such a service for Android 14 holds.
     static boolean isDeclared() {
-        HaylenRequirements requirements = new HaylenRequirements(HaylenEngine.context(), "The audio that plays in the background");
+        HaylenRuntimeRequirements requirements = new HaylenRuntimeRequirements(HaylenEngine.context(), "The audio that plays in the background");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             return requirements.hasServiceOfType(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         }

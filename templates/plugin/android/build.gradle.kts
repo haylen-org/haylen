@@ -1,4 +1,4 @@
-// Android library module of the {{TITLE}} plugin. The Android backend copies it into `plugins/{{ID}}/` of the Android project that it generates for an app, whose app module depends on it. The `haylen-plugins` library brings the plugin API of the `haylen` library and the provider that loads the plugin when the app process starts.
+// Android library module of the {{TITLE}} plugin. The Android backend copies it into `plugins/{{ID}}/` of the Android project that it generates for an app, whose app module depends on it. The `haylen-plugin-api` library brings the faces that the plugin speaks, and the app brings the runtime that implements them and starts the plugin when the app process starts.
 plugins {
     id("com.android.library")
 }
@@ -25,5 +25,5 @@ android {
 val haylenEngineVersion = extra["haylenEngineVersion"] as String
 
 dependencies {
-    implementation("dev.haylen:haylen-plugins:$haylenEngineVersion")
+    implementation("dev.haylen:haylen-plugin-api:$haylenEngineVersion")
 }

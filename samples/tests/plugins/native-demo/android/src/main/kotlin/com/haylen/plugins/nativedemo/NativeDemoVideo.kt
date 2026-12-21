@@ -5,7 +5,7 @@ import android.graphics.Canvas
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
-import dev.haylen.HaylenVideoStream
+import dev.haylen.plugin.HaylenVideoStream
 
 // The picture of the demo in the video stream, with its waves moving and its sun floating, which a `Canvas` draws 30 times per second into a `Bitmap` on a thread of its own and pushes into the stream, the way a camera or a video decoder delivers its frames.
 class NativeDemoVideo(private val stream: HaylenVideoStream) {

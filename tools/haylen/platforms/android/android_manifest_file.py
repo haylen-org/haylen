@@ -5,13 +5,15 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.model.app_category import AppCategory
 from haylen.model.core_contributions import CoreContributions
+from haylen.model.plugin_part import PluginPart
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.platforms.android.android_contributions import AndroidContributions
+from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.android_template import AndroidTemplate
 
 
 class AndroidManifestFile:
-    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application with the class of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads and the link activity with the URL schemes of the `urlScheme` contributions."""
+    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application with the class of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the provider that starts the native parts of the plugins and the link activity with the URL schemes of the `urlScheme` contributions."""
 
     PATH = "app/src/main/AndroidManifest.xml"
     # The permissions of the template, which network access, the network events, the rumble of gamepads and the local network need.
@@ -93,6 +95,23 @@ class AndroidManifestFile:
         return tuple(str(contribution.field("scheme")) for contribution in product.primary.of_type(CoreContributions.URL_SCHEME))
 
     @staticmethod
+    def provider(product: ResolvedProduct) -> str:
+        """The provider that starts the native parts of the plugins when the process starts, for an app whose plugins name a class in their Android part, or nothing."""
+        parts = [plugin.part(PluginPart.ANDROID) for plugin in product.plugins]
+        if not any(part is not None and part.field("class") is not None for part in parts):
+            return ""
+        return "\n".join(
+            [
+                "        <!-- Starts the native parts of the plugins before `Application.onCreate`. Providers with a higher `initOrder` start first, so the providers that SDKs start with at 100 have run and the ones that keep the default of 0 have not. -->",
+                "        <provider",
+                f'            android:name="{AndroidPlatform.PLUGIN_PROVIDER}"',
+                '            android:authorities="${applicationId}.haylen-plugins"',
+                '            android:exported="false"',
+                '            android:initOrder="50" />',
+            ]
+        )
+
+    @staticmethod
     def links(schemes: tuple[str, ...]) -> str:
         """The link activity of the `haylen-links` library with an intent filter for each URL scheme, or nothing for an app without schemes."""
         if not schemes:
@@ -156,6 +175,7 @@ class AndroidManifestFile:
             "ACTIVITY_ATTRIBUTES": "\n".join(f'            android:{name}="{value}"' for name, value in AndroidManifestFile.activity_attributes(product, manifest).items()),
             "LIBRARY": library,
             "STATUS_BAR": str(app.section("window").get("statusBar", "hidden")),
+            "PLUGINS": AndroidManifestFile.provider(product),
             "LINKS": AndroidManifestFile.links(AndroidManifestFile.url_schemes(product)),
         }
         return AndroidTemplate.render(AndroidTemplate.PROJECT / AndroidManifestFile.PATH, tokens)

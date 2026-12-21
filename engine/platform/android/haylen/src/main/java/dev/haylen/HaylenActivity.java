@@ -34,6 +34,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.google.androidgamesdk.GameActivity;
+import dev.haylen.plugin.HaylenRequirements;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
@@ -80,7 +81,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private final HaylenSplash splash = new HaylenSplash(this);
     private final HaylenAccessibility accessibility = new HaylenAccessibility(this);
     private HaylenAccessibilityTree accessibilityTree;
-    private HaylenRequirements requirements;
+    private HaylenRuntimeRequirements requirements;
     private HaylenOverlayLayer overlays;
     private HaylenTurnScreen turnScreen;
     private HaylenTextInput textInput;
@@ -100,7 +101,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         splash.install();
-        requirements = new HaylenRequirements(this, "The engine");
+        requirements = new HaylenRuntimeRequirements(this, "The engine");
         HaylenBridge.attach(this);
         String[] arguments = getIntent().getStringArrayExtra(ARGUMENTS_EXTRA);
         state().launchArguments = arguments == null ? new String[0] : arguments;
@@ -528,7 +529,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     }
 
     // What the project of the app holds, which the services of the engine check before they call a system API that needs it.
-    HaylenRequirements requirements() {
+    HaylenRuntimeRequirements requirements() {
         return requirements;
     }
 

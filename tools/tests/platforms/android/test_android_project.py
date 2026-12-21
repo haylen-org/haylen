@@ -120,6 +120,20 @@ class AndroidProjectTest:
         assert '<data android:scheme="island" />' in manifest
         assert 'implementation("dev.haylen:haylen-links:' in (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
 
+    def test_the_manifest_declares_the_provider_that_starts_plugins_only_for_plugin_classes(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        without_class = fixture.app({"plugins": {"links": {}}}, "without-class")
+        fixture.plugin(without_class, "links", {})
+        plain = fixture.prepare(fixture.resolve(without_class), "without-class").project
+        assert "dev.haylen.HaylenPluginProvider" not in (plain / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+
+        with_class = fixture.app({"plugins": {"links": {}}}, "with-class")
+        fixture.plugin(with_class, "links", {}, "com.haylen.plugins.links.LinksPlugin")
+        project = fixture.prepare(fixture.resolve(with_class), "with-class").project
+        manifest = (project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+        assert 'android:name="dev.haylen.HaylenPluginProvider"' in manifest
+        assert 'android:authorities="${applicationId}.haylen-plugins"' in manifest
+
     def test_lua_and_cpp_apps_with_the_same_plugin_get_the_same_plugin_parts(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         plugin = {

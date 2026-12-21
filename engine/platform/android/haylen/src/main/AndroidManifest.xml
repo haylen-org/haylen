@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The library declares only what every app needs to run. The permissions belong to the manifest of the app, and the provider of plugins and the activity of links to the libraries `haylen-plugins` and `haylen-links`, which only apps with plugins and links bring. -->
+    <!-- The library declares only what every app needs to run. The permissions and the provider that starts the plugins belong to the manifest of the app, which declares the provider for an app whose plugins have native parts, and the activity of links to the library `haylen-links`, which only plugins with links bring. -->
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
 
     <application>

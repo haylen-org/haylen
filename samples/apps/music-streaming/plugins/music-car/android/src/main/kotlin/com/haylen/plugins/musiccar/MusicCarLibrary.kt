@@ -6,7 +6,7 @@ import android.media.browse.MediaBrowser
 import android.service.media.MediaBrowserService
 import android.util.Log
 import androidx.core.content.ContextCompat
-import dev.haylen.HaylenPluginContext
+import dev.haylen.plugin.HaylenPluginContext
 import org.json.JSONArray
 import org.json.JSONObject
 

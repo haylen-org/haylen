@@ -6,7 +6,7 @@ import androidx.car.app.Screen
 import androidx.car.app.Session
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import dev.haylen.HaylenEngineHold
+import dev.haylen.plugin.HaylenEngineHold
 
 // A session of the car display, which holds the engine while it lasts, so Haylen Rides runs and draws its map in the car also while the phone shows another app, its screen is off or no activity of the app runs.
 class RidesCarSession : Session() {

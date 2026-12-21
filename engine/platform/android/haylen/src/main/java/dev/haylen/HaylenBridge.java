@@ -4,6 +4,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import com.varn.VarnDataView;
+import dev.haylen.plugin.HaylenConnection;
+import dev.haylen.plugin.HaylenEmitOptions;
+import dev.haylen.plugin.HaylenFailure;
+import dev.haylen.plugin.HaylenHandler;
+import dev.haylen.plugin.HaylenHandlerOptions;
+import dev.haylen.plugin.HaylenReply;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -15,63 +21,14 @@ import java.util.concurrent.Executors;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-// Native side of the platform bridge on Android. Handlers run on the main thread or on the shared background thread and may reply later from any thread. A handler that throws fails its call instead of crashing the app. Parameters, results and events carry bytes as `byte[]` and `ByteBuffer` values, which cross as byte buffers instead of text.
+// Native side of the platform bridge on Android, which the handlers and the events of the plugins and of the app go through. Handlers run on the main thread or on the shared background thread and may reply later from any thread. A handler that throws fails its call instead of crashing the app. Parameters, results and events carry bytes as `byte[]` and `ByteBuffer` values, which cross as byte buffers instead of text.
 public final class HaylenBridge {
-    // The thread a handler runs on. The `MAIN` handlers run on the main thread also while no activity runs, such as for an app that a plugin holds without a window, and a handler that needs the activity reads `activity()`. The `BACKGROUND` handlers share one background thread, so work that does not touch the UI, such as disk or database access, never holds up the main thread.
-    public enum Threading {
-        MAIN,
-        BACKGROUND
-    }
-
-    public interface Reply {
-        // Answers with `null`, a string, a number, a boolean, a `JSONObject`, a `JSONArray`, a map, a collection or an array, with `byte[]` and `ByteBuffer` values anywhere inside.
-        void success(Object value);
-
-        void failure(String message);
-
-        // Fails the call with a code that tells failures apart and data for the app, both optional.
-        void failure(String message, String code, Object data);
-
-        // Fails the call with a thrown error: a `Failure` keeps its code and data, and any other error fails with the code `exception`.
-        void failure(Throwable error);
-
-        boolean isCancelled();
-
-        // Runs the listener on the main thread once the app cancels the call or its timeout passes, at once when that already happened.
-        void onCancel(Runnable listener);
-    }
-
-    public interface MethodHandler {
-        void handle(Object params, Reply reply) throws Exception;
-    }
-
-    // Thrown by a handler to fail its call with a code and data.
-    public static final class Failure extends Exception {
-        private static final long serialVersionUID = 1L;
-        private final String code;
-        private final transient Object data;
-
-        public Failure(String message, String code, Object data) {
-            super(message);
-            this.code = code;
-            this.data = data;
-        }
-
-        public String code() {
-            return code;
-        }
-
-        public Object data() {
-            return data;
-        }
-    }
-
     // Events that Java sends before the native library loads wait here, up to this many of each name, and the engine keeps those that come later while no app runs.
     private static final int KEPT_EVENTS_PER_NAME = 32;
 
     private static final Handler mainThread = new Handler(Looper.getMainLooper());
 
-    // The bridge of the process, which `HaylenProcess` keeps: the handlers that the app and its plugins register before the native library loads, the calls that wait for their replies, the background thread of the handlers, the events that wait for the native library and the running activity.
+    // The bridge of the process, which `HaylenProcess` keeps: the handlers that the app and its plugins add before the native library loads, the calls that wait for their replies, the background thread of the handlers, the events that wait for the native library and the running activity.
     static final class State {
         private final Map<String, Registration> handlers = new ConcurrentHashMap<>();
         private final Map<Long, PendingReply> pending = new ConcurrentHashMap<>();
@@ -91,29 +48,24 @@ public final class HaylenBridge {
         return HaylenProcess.get().bridge();
     }
 
-    public static void register(String method, MethodHandler handler) {
-        register(method, handler, Threading.MAIN);
+    // Answers the method with the handler on the main thread, until the connection ends or a later handler of the method replaces it.
+    public static HaylenConnection addHandler(String method, HaylenHandler handler) {
+        return addHandler(method, HaylenHandlerOptions.MAIN, handler);
     }
 
-    public static void register(String method, MethodHandler handler, Threading threading) {
-        state().handlers.put(method, new Registration(handler, threading));
-    }
-
-    public static void unregister(String method) {
-        state().handlers.remove(method);
+    public static HaylenConnection addHandler(String method, HaylenHandlerOptions options, HaylenHandler handler) {
+        Registration registration = new Registration(handler, options.threading());
+        state().handlers.put(method, registration);
+        return new HaylenRuntimeConnection(() -> state().handlers.remove(method, registration));
     }
 
     // Sends an event to the app, which receives it through `haylen.platform.on`.
     public static void emit(String event, Object payload) {
-        emit(event, payload, false, false);
-    }
-
-    public static void emit(String event, Object payload, boolean retain) {
-        emit(event, payload, retain, false);
+        emit(event, payload, HaylenEmitOptions.NONE);
     }
 
     // Sends an event to the app. A retained event that arrives while nothing listens waits for the first listener. The batched events of a name that arrive in one frame reach the app once, as one list in order, which suits sensors and progress. An event sent while no app runs, such as before the first activity loads the native library or while the app restarts, waits for the next app. A payload that is not JSON is logged and dropped.
-    public static void emit(String event, Object payload, boolean retain, boolean batched) {
+    public static void emit(String event, Object payload, HaylenEmitOptions options) {
         HaylenPayload encoded;
         try {
             encoded = HaylenPayload.encode(payload);
@@ -122,7 +74,7 @@ public final class HaylenBridge {
             return;
         }
 
-        KeptEvent kept = new KeptEvent(event, utf8(event), encoded, retain, batched);
+        KeptEvent kept = new KeptEvent(event, utf8(event), encoded, options.isRetained(), options.isBatched());
         State state = state();
         synchronized (state.keptEvents) {
             if (state.nativeAttached) {
@@ -154,7 +106,7 @@ public final class HaylenBridge {
     }
 
     // The running activity, or `null` while there is none.
-    public static HaylenActivity activity() {
+    static HaylenActivity activity() {
         return state().activity;
     }
 
@@ -195,7 +147,7 @@ public final class HaylenBridge {
 
         state().pending.put(call, reply);
         Runnable run = () -> handle(method, registration, paramsBytes, buffers, reply);
-        if (registration.threading == Threading.BACKGROUND) {
+        if (registration.threading == HaylenHandlerOptions.Threading.BACKGROUND) {
             state().background.execute(run);
         } else {
             mainThread.post(run);
@@ -246,10 +198,9 @@ public final class HaylenBridge {
         }
     }
 
-    // A `Failure` keeps its code and data, and any other error fails with the code `exception` and the class of the error in `data.type`.
+    // A `HaylenFailure` keeps its code and data, and any other error fails with the code `exception` and the class of the error in `data.type`.
     static byte[] encodeFailure(Throwable error) {
-        if (error instanceof Failure) {
-            Failure failure = (Failure) error;
+        if (error instanceof HaylenFailure failure) {
             return encodeFailure(failure.getMessage(), failure.code(), failure.data());
         }
 
@@ -267,10 +218,10 @@ public final class HaylenBridge {
     }
 
     private static final class Registration {
-        final MethodHandler handler;
-        final Threading threading;
+        final HaylenHandler handler;
+        final HaylenHandlerOptions.Threading threading;
 
-        Registration(MethodHandler handler, Threading threading) {
+        Registration(HaylenHandler handler, HaylenHandlerOptions.Threading threading) {
             this.handler = handler;
             this.threading = threading;
         }
@@ -297,7 +248,7 @@ public final class HaylenBridge {
     }
 
     // A call answers once: later answers, and answers after a cancel, are dropped. The views of its parameters belong to the call until its handler answers, even after a cancel, so a handler keeps one longer with `retain`.
-    private static final class PendingReply implements Reply {
+    private static final class PendingReply implements HaylenReply {
         private final long call;
         private final List<Runnable> cancelListeners = new ArrayList<>();
         private boolean settled;

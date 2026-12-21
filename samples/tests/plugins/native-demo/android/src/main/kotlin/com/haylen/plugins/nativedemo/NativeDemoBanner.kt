@@ -8,8 +8,8 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import dev.haylen.HaylenOverlay
-import dev.haylen.HaylenPlacement
+import dev.haylen.plugin.HaylenOverlay
+import dev.haylen.plugin.HaylenPlacement
 
 // The native banner of the demo: a colored bar with the greeting and a Tap button, which the overlay of the plugin places over the app. Touches outside the bar reach the app.
 class NativeDemoBanner(activity: Activity, text: String, color: Int, overlay: HaylenOverlay, placement: HaylenPlacement, tapped: () -> Unit) {

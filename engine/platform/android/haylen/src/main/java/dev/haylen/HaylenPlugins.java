@@ -10,6 +10,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
+import dev.haylen.plugin.HaylenPlugin;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,7 +25,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-// The native parts of the plugins of the app, in load order. The class `HaylenPluginProvider`, which the manifest of the `dev.haylen:haylen-plugins` library declares, loads them when the process starts, `HaylenActivity` forwards its creation, its destruction and its other events to them while the AndroidX lifecycle of the activity forwards its start, resume, pause and stop, and the engine reads their ids and hands them its errors.
+// The native parts of the plugins of the app, in load order. The class `HaylenPluginProvider`, which the manifest that the tooling generates declares for an app whose plugins have native parts, starts them when the process starts, `HaylenActivity` forwards its creation, its destruction and its other events to them while the AndroidX lifecycle of the activity forwards its start, resume, pause and stop, and the engine reads their ids and hands them its errors.
 final class HaylenPlugins {
     private static final String TAG = "haylen";
     // The file of the APK assets that the tooling writes when it prepares an app, with the plugins of `haylen.json` that run a native part on Android in load order, their versions, their parameter values and the class of each native part.
@@ -44,7 +45,7 @@ final class HaylenPlugins {
         return HaylenProcess.get().plugins();
     }
 
-    // Creates the class of every plugin of `haylen-plugins.json` and calls `onLoad` in its load order, where every plugin follows the plugins it depends on. A class that cannot be created, or an `onLoad` that fails, is logged and leaves its plugin out, so the app runs without its native part.
+    // Creates the class of every plugin of `haylen-plugins.json` and starts it in its load order, where every plugin follows the plugins it depends on. A class that cannot be created, or a start that fails, is logged and leaves its plugin out with what it added, so the app runs without its native part.
     static void load(Application application) {
         List<Loaded> all = new ArrayList<>();
         for (Map.Entry<String, JSONObject> declared : readDeclared(application).entrySet()) {
@@ -61,16 +62,16 @@ final class HaylenPlugins {
             }
 
             JSONObject parameters = entry.optJSONObject("parameters");
-            HaylenPluginContext context = new HaylenPluginContext(id, application, parameters != null ? parameters : new JSONObject());
+            HaylenRuntimePluginContext context = new HaylenRuntimePluginContext(id, application, parameters != null ? parameters : new JSONObject());
             try {
-                plugin.onLoad(context);
+                plugin.start(context);
             } catch (Exception error) {
-                Log.e(TAG, "The plugin \"" + id + "\" failed to load, so the app runs without its native part.", error);
-                context.unregisterAll();
+                Log.e(TAG, "The plugin \"" + id + "\" failed to start, so the app runs without its native part.", error);
+                context.disconnectAll();
                 continue;
             }
 
-            Log.i(TAG, "Loaded the plugin \"" + id + "\" " + entry.optString("version") + ".");
+            Log.i(TAG, "Started the plugin \"" + id + "\" " + entry.optString("version") + ".");
             all.add(new Loaded(plugin, context));
         }
 
@@ -79,7 +80,7 @@ final class HaylenPlugins {
         state.started = true;
     }
 
-    // Called on the main thread when an activity is created. A plugin module that lacks the dependency on `dev.haylen:haylen-plugins` leaves the app without the provider, so the plugins of `haylen-plugins.json` never load, which the log tells once.
+    // Called on the main thread when an activity is created. A manifest without the provider, which only an app that was not prepared by the tooling has, leaves the plugins of `haylen-plugins.json` without their start, which the log tells once.
     static void checkLoaded(Application application) {
         State state = state();
         if (state.started || state.checked) {
@@ -95,7 +96,7 @@ final class HaylenPlugins {
         }
 
         if (!ids.isEmpty()) {
-            Log.e(TAG, "The app has the plugins \"" + String.join("\", \"", ids) + "\" with native parts, but \"dev.haylen.HaylenPluginProvider\" never ran, so the app runs without their native parts. Make every plugin module depend on \"dev.haylen:haylen-plugins\", whose manifest declares the provider.");
+            Log.e(TAG, "The app has the plugins \"" + String.join("\", \"", ids) + "\" with native parts, but \"dev.haylen.HaylenPluginProvider\" never ran, so the app runs without their native parts. Prepare the app again with \"haylen app prepare\", whose manifest declares the provider.");
         }
     }
 
@@ -193,7 +194,7 @@ final class HaylenPlugins {
         try {
             Class<?> type = Class.forName(className, true, application.getClassLoader());
             if (!HaylenPlugin.class.isAssignableFrom(type)) {
-                Log.e(TAG, "The plugin \"" + id + "\" names the class \"" + className + "\", which does not extend \"dev.haylen.HaylenPlugin\", so the app runs without its native part.");
+                Log.e(TAG, "The plugin \"" + id + "\" names the class \"" + className + "\", which does not extend \"dev.haylen.plugin.HaylenPlugin\", so the app runs without its native part.");
                 return null;
             }
 
@@ -234,9 +235,9 @@ final class HaylenPlugins {
 
     private static final class Loaded {
         final HaylenPlugin plugin;
-        final HaylenPluginContext context;
+        final HaylenRuntimePluginContext context;
 
-        Loaded(HaylenPlugin plugin, HaylenPluginContext context) {
+        Loaded(HaylenPlugin plugin, HaylenRuntimePluginContext context) {
             this.plugin = plugin;
             this.context = context;
         }

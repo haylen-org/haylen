@@ -3,19 +3,19 @@ package com.haylen.plugins.nativedemo
 import android.content.Context
 import android.graphics.Color
 import androidx.appcompat.app.AlertDialog
-import dev.haylen.HaylenBridge
-import dev.haylen.HaylenPluginContext
-import dev.haylen.HaylenScreen
-import java.util.UUID
+import dev.haylen.plugin.HaylenFailure
+import dev.haylen.plugin.HaylenPluginContext
+import dev.haylen.plugin.HaylenScreen
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 // The fake store, ads and sign-in of the demo, which stand in for the SDKs of real plugins with the same shape of calls, screens and events: a catalog, purchases that the person confirms in a native dialog with a receipt and a transaction that the device keeps, a full-screen ad, a rewarded ad and an account that signs in and out. A purchase, an ad and a sign-in take over the app until they end, so they are screens of the plugin, which the engine covers the app for. Nothing is charged and nothing leaves the device.
 class NativeDemoStore(private val context: HaylenPluginContext) {
     private val saved = context.application().getSharedPreferences("native-demo", Context.MODE_PRIVATE)
 
     fun register() {
-        context.register("products") { _, reply ->
+        context.addHandler("products") { _, reply ->
             val products = JSONArray()
             for (product in PRODUCTS) {
                 products.put(JSONObject().put("id", product.id).put("title", product.title).put("description", product.description).put("price", product.price).put("currency", "USD").put("kind", if (product.keeps) "nonConsumable" else "consumable"))
@@ -23,7 +23,7 @@ class NativeDemoStore(private val context: HaylenPluginContext) {
             reply.success(products)
         }
 
-        context.register("restorePurchases") { _, reply ->
+        context.addHandler("restorePurchases") { _, reply ->
             val kept = kept()
             for (index in 0 until kept.length()) {
                 val purchase = kept.getJSONObject(index)
@@ -32,24 +32,24 @@ class NativeDemoStore(private val context: HaylenPluginContext) {
             reply.success(kept)
         }
 
-        context.register("currentUser") { _, reply ->
+        context.addHandler("currentUser") { _, reply ->
             reply.success(saved.getString(ACCOUNT_KEY, null)?.let { JSONObject(it) })
         }
 
-        context.register("signOut") { _, reply ->
+        context.addHandler("signOut") { _, reply ->
             saved.edit().remove(ACCOUNT_KEY).apply()
             context.emit("userChanged", null)
             reply.success(null)
         }
 
-        context.registerScreen("purchase", HaylenScreen.Opener { params, screen -> purchase((params as JSONObject).getString("productId"), screen) })
-        context.registerScreen("interstitial", HaylenScreen.Opener { _, screen -> interstitial(screen) })
-        context.registerScreen("rewarded", HaylenScreen.Opener { _, screen -> rewarded(screen) })
-        context.registerScreen("signIn", HaylenScreen.Opener { _, screen -> signIn(screen) })
+        context.addScreen("purchase", HaylenScreen.Opener { params, screen -> purchase((params as JSONObject).getString("productId"), screen) })
+        context.addScreen("interstitial", HaylenScreen.Opener { _, screen -> interstitial(screen) })
+        context.addScreen("rewarded", HaylenScreen.Opener { _, screen -> rewarded(screen) })
+        context.addScreen("signIn", HaylenScreen.Opener { _, screen -> signIn(screen) })
     }
 
     private fun purchase(productId: String, screen: HaylenScreen) {
-        val product = PRODUCTS.firstOrNull { it.id == productId } ?: throw HaylenBridge.Failure("The store has no product \"$productId\".", "unknownProduct", null)
+        val product = PRODUCTS.firstOrNull { it.id == productId } ?: throw HaylenFailure("The store has no product \"$productId\".", "unknownProduct", null)
         ask(screen, product.title, product.description + " This purchase is a simulation, and nothing is charged.", listOf("Buy for ${product.price} USD"), "Cancel") { picked ->
             if (picked == null) {
                 screen.fail("The person cancelled the purchase.", "cancelled", null)
@@ -67,7 +67,7 @@ class NativeDemoStore(private val context: HaylenPluginContext) {
 
     // The full-screen ad is the native screen of the demo in other colors, which ends the screen when the person closes it with its button or Back.
     private fun interstitial(screen: HaylenScreen) {
-        val activity = context.activity() ?: throw HaylenBridge.Failure("The app has no activity yet.", "noWindow", null)
+        val activity = context.activity() ?: throw HaylenFailure("The app has no activity yet.", "noWindow", null)
         val ad = NativeDemoScreen(activity, "Demo ad", Color.rgb(107, 43, 133), "A fake full-screen ad of the demo plugin, which covers the app until it closes.", "Continue to the app") {
             screen.finish(JSONObject().put("closed", true).put("language", LANGUAGE))
         }
@@ -100,7 +100,7 @@ class NativeDemoStore(private val context: HaylenPluginContext) {
 
     // Shows a dialog over the activity of the app with the choices and the choice that cancels, and calls `picked` once with the index of the choice or nothing for the one that cancels, Back included. A screen that the app gives up closes the dialog and ends as `cancelled`.
     private fun ask(screen: HaylenScreen, title: String, message: String, choices: List<String>, cancel: String, picked: (Int?) -> Unit) {
-        val activity = context.activity() ?: throw HaylenBridge.Failure("The app has no activity yet.", "noWindow", null)
+        val activity = context.activity() ?: throw HaylenFailure("The app has no activity yet.", "noWindow", null)
         var answered = false
         val answer = { choice: Int? ->
             if (!answered) {

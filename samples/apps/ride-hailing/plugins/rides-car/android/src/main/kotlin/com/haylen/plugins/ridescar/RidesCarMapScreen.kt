@@ -15,7 +15,7 @@ import androidx.car.app.navigation.model.RoutingInfo
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import dev.haylen.HaylenDisplay
+import dev.haylen.plugin.HaylenDisplay
 
 // The map screen of the car display: a navigation template whose map is the surface that the Car App Library hands the app, which the plugin adds as the display `rides-car.androidAuto` of the engine, so Haylen Rides draws its city map there. The action strip opens the routes or ends the guidance, the map buttons zoom and pan, the guidance shows the maneuvers of the trip that drives, the pans of the car reach the engine as the scroll of the display and the part of the map that the car leaves free becomes the work area of the display. Everything runs on the main thread.
 class RidesCarMapScreen(carContext: CarContext, private val session: Lifecycle) : Screen(carContext), SurfaceCallback {

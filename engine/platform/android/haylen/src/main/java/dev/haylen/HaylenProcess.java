@@ -15,7 +15,7 @@ final class HaylenProcess {
     private final HaylenPointer.State pointer = new HaylenPointer.State();
     private final HaylenBackgroundAudio.State backgroundAudio = new HaylenBackgroundAudio.State();
     private final HaylenBackgroundHolds.State backgroundHolds = new HaylenBackgroundHolds.State();
-    private final HaylenRequirements.State requirements = new HaylenRequirements.State();
+    private final HaylenRuntimeRequirements.State requirements = new HaylenRuntimeRequirements.State();
 
     private HaylenProcess() {}
 
@@ -67,7 +67,7 @@ final class HaylenProcess {
         return backgroundHolds;
     }
 
-    HaylenRequirements.State requirements() {
+    HaylenRuntimeRequirements.State requirements() {
         return requirements;
     }
 }

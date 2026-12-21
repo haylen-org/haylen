@@ -11,11 +11,6 @@
     static void reportError(byte[]);
 }
 
-# The `haylen` library creates plugins by the class names that `haylen-plugins.json` lists, so their classes and constructors keep their names.
--keep class * extends dev.haylen.HaylenPlugin {
-    public <init>();
-}
-
 -keep class dev.haylen.HaylenTextInput {
     static void edit(byte[]);
     static void finish();
@@ -84,7 +79,7 @@
     static void setEnabled(boolean);
 }
 
--keep class dev.haylen.HaylenBackgroundTask {
+-keep class dev.haylen.HaylenRuntimeBackgroundTask {
     static void finished(long, boolean);
 }
 

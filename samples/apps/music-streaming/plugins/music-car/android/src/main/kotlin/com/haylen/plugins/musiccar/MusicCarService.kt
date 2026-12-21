@@ -15,7 +15,7 @@ import android.media.session.PlaybackState
 import android.os.Bundle
 import android.service.media.MediaBrowserService
 import androidx.core.app.ServiceCompat
-import dev.haylen.HaylenEngineHold
+import dev.haylen.plugin.HaylenEngineHold
 import org.json.JSONObject
 import kotlin.math.roundToLong
 

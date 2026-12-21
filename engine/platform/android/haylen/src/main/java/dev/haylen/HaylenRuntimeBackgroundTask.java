@@ -1,24 +1,20 @@
 package dev.haylen;
 
 import android.content.Context;
+import dev.haylen.plugin.HaylenBackgroundTask;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-// A task that the system runs the app for in the background, which a plugin starts through `HaylenPluginContext.startBackgroundTask` once the system wakes the app for it, such as from the `doWork` of a `Worker` of WorkManager. It holds the engine until the app finishes it, its seconds pass or the plugin expires it.
-public final class HaylenBackgroundTask {
-    // Tells the system how the app finished the task, on the frame thread of the engine, with `false` for work that failed or ran past its seconds.
-    public interface Finish {
-        void finish(boolean succeeded);
-    }
-
+// A background task by the handle that the engine gives it, which holds the engine until the app finishes it, its seconds pass or the plugin expires it.
+final class HaylenRuntimeBackgroundTask implements HaylenBackgroundTask {
     // The tasks that run by their handle, which the engine names as it finishes one.
-    private static final Map<Long, HaylenBackgroundTask> running = new HashMap<>();
+    private static final Map<Long, HaylenRuntimeBackgroundTask> running = new HashMap<>();
 
     private final Finish finish;
     private long handle;
 
-    private HaylenBackgroundTask(Finish finish) {
+    private HaylenRuntimeBackgroundTask(Finish finish) {
         this.finish = finish;
     }
 
@@ -36,7 +32,7 @@ public final class HaylenBackgroundTask {
         }
 
         HaylenEngine.load(context);
-        HaylenBackgroundTask task = new HaylenBackgroundTask(finish);
+        HaylenRuntimeBackgroundTask task = new HaylenRuntimeBackgroundTask(finish);
         // The engine names the task only once it is in the list, so its finish always finds it.
         synchronized (running) {
             task.handle = nativeStart(name.getBytes(StandardCharsets.UTF_8), (float) seconds);
@@ -50,7 +46,7 @@ public final class HaylenBackgroundTask {
         return task;
     }
 
-    // Ends the task because the system took its time back, such as from `onStopped` of a `Worker`, once, from any thread. The app hears that the task expired, and the finish does not run, since the system ended the task.
+    @Override
     public void expire() {
         end();
     }
@@ -71,7 +67,7 @@ public final class HaylenBackgroundTask {
 
     // The engine calls it on the frame thread once the app finished the task or its seconds passed, which reaches the finish of the plugin unless the plugin expired the task first.
     static void finished(long handle, boolean succeeded) {
-        HaylenBackgroundTask task;
+        HaylenRuntimeBackgroundTask task;
         synchronized (running) {
             task = running.get(handle);
         }

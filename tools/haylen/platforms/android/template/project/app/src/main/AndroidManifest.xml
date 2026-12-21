@@ -29,6 +29,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+{{PLUGINS}}
 {{LINKS}}
     </application>
 </manifest>

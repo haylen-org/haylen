@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.os.Build;
+import dev.haylen.plugin.HaylenRequirements;
 import java.nio.charset.StandardCharsets;
 
 // Tells the engine whether the device has a network, when the app starts and whenever the default network comes or goes.
@@ -48,7 +49,7 @@ final class HaylenNetwork extends ConnectivityManager.NetworkCallback {
 
     // Called from the frame thread of the engine when an app starts, with the sentence that the network errors of the engine end with while the app lacks the permission `INTERNET`, or nothing.
     static byte[] requirement() {
-        if (new HaylenRequirements(HaylenEngine.context(), "The engine").isGranted(Manifest.permission.INTERNET)) {
+        if (new HaylenRuntimeRequirements(HaylenEngine.context(), "The engine").isGranted(Manifest.permission.INTERNET)) {
             return new byte[0];
         }
 

@@ -1,6 +1,6 @@
 import com.android.build.api.variant.DeviceTestBuilder
 
-// Android side of the Haylen runtime: the activity with its splash screen, the platform bridge, the plugin API, the Kotlin transport of the Varn HTTP client and the Java class of Varn data views. Its manifest declares only what every app needs, so permissions and the components of plugins and links come from the app and from the libraries that need them.
+// Android side of the Haylen runtime: the activity with its splash screen, the platform bridge, the implementation of the plugin API and the provider that starts the plugins, the Kotlin transport of the Varn HTTP client and the Java class of Varn data views. Its manifest declares only what every app needs, so permissions and the components of plugins and links come from the app and from the libraries that need them.
 // The command `haylen sdk build --target android` publishes this library as `dev.haylen:haylen` to the local Maven repository of the SDK, and every app loads the engine from its own native library, `haylen-app`, which links the SDK of each ABI.
 plugins {
     id("com.android.library")
@@ -43,15 +43,14 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
 }
 
-// The class `HaylenActivity` extends `GameActivity`, whose native side the engine links into the library of every app from the AAR of the same version, so no other version of its Java classes may reach an app. The class `GameActivity` extends `AppCompatActivity`, and its POM declares no dependencies, so AppCompat, the activity library and core come from here.
+// The class `HaylenActivity` extends `GameActivity`, whose native side the engine links into the library of every app from the AAR of the same version, so no other version of its Java classes may reach an app. The class `GameActivity` extends `AppCompatActivity`, and its POM declares no dependencies, so AppCompat and the activity library come from the plugin API, which the runtime implements, and core from here.
 dependencies {
+    api(project(":haylen-plugin-api"))
     api("androidx.games:games-activity") {
         version {
             strictly("4.4.2")
         }
     }
-    api("androidx.appcompat:appcompat:1.8.0")
-    api("androidx.activity:activity:1.13.0")
     api("androidx.core:core:1.19.1")
     implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("androidx.customview:customview:1.2.0")

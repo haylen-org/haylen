@@ -250,7 +250,7 @@ The Android backend writes the parts of the plugins into the Gradle project that
 5. It copies the file or folder of every `android.projectFile` contribution, such as `services.json` for `app/`, to its path in the project.
 6. It writes `app/src/main/assets/haylen-plugins.json`, which lists the id, the version and the parameter values of every plugin with a native part on Android, in load order, with the plugin class that its Android part names in `class`.
 
-The manifest of every module merges into the app, with its permissions and its other entries, together with the manifests of the libraries that the module depends on. Every plugin module depends on `dev.haylen:haylen-plugins`. Its manifest declares the provider that loads the plugin classes that `haylen-plugins.json` names when the app process starts, as [the Android plugin class](#the-android-plugin-class) describes. So an app without plugins has no provider. A permission that `removedPermissions` of `platforms.android.manifest` in `haylen.json` removes stays out of the merged manifest. The verification of the built app warns about every plugin that needs it, and the plugin answers with `unsupported` at run time.
+The manifest of every module merges into the app, with its permissions and its other entries, together with the manifests of the libraries that the module depends on. Every plugin module depends on `dev.haylen:haylen-plugin-api`. The manifest of the app declares the provider that starts the plugin classes that `haylen-plugins.json` names when the app process starts, as [the Android plugin class](#the-android-plugin-class) describes, and only when a plugin of the app has a plugin class. So an app without plugin classes has no provider. A permission that `removedPermissions` of `platforms.android.manifest` in `haylen.json` removes stays out of the merged manifest. The verification of the built app warns about every plugin that needs it, and the plugin answers with `unsupported` at run time.
 
 #### Web
 
@@ -603,9 +603,9 @@ A plugin that produces video or audio without pause, such as a camera, a video d
 | Web | `context.videoStream(name)`, whose `push(source, timestamp)` takes an `ImageBitmap`, a `VideoFrame`, a `<video>`, an `<img>` or a `<canvas>`. The engine side draws the source into a canvas of its size and copies its RGBA pixels into wasm memory, and in the Worker mode the page transfers a `VideoFrame` of the source to the worker, which draws it there, so the page never reads pixels back. The timestamp defaults to the one of a `VideoFrame`, the current time of a video or the time of the push. | `context.audioStream(name, {sampleRate, channels, capacity})`, whose `push(samples)` copies an interleaved `Float32Array` into the ring and returns how many frames fit. The capacity defaults to one second of frames. |
 | C++, inside the engine | `engine.getService<platform::PlatformPlugin>().getStreams().openVideo(plugin, name, format, width, height)` and `VideoStream::push(pixels, width, height, stride, timestamp)`. The function `VideoStream::getExternalTexture` returns the `graphics::ExternalTexture` that the stream feeds. | `getStreams().openAudio(plugin, name, sampleRate, channels, format, capacityFrames)` and `AudioStream::push(samples)`, with a span of floats or 16-bit integers. |
 | Apple, Objective-C and Swift | `openVideoStream:options:` of the context, `openVideoStream(_:options:)` in Swift, with a `HaylenVideoStreamOptions` of the format and the first size, `HaylenVideoStream.Options(format: .BGRA8)` in Swift, returns a `HaylenVideoStream`. Its `pushPixels:width:height:stride:timestamp:` takes a pointer. Its `pushPixelBuffer:timestamp:`, `push(_:timestamp:)` in Swift, takes a `CVPixelBuffer` of `kCVPixelFormatType_32BGRA` or `kCVPixelFormatType_32RGBA`, such as a frame of the camera. | `openAudioStream:options:`, `openAudioStream(_:options:)` in Swift, with a `HaylenAudioStreamOptions` of the sample rate, the channels, the format and the capacity, returns a `HaylenAudioStream`. Its `pushSamples:frames:`, `push(_:frames:)` in Swift, writes interleaved floats or 16-bit integers and returns how many frames fit. |
-| Android | `openVideoStream(name, width, height, format)` of the context returns a `HaylenVideoStream` with the format `HaylenVideoStream.Format.RGBA8` or `BGRA8`. Its `push(pixels, width, height, stride, timestamp)` takes a `ByteBuffer`, a direct one without a copy in Java. Its `push(bitmap, timestamp)` takes a `Bitmap` of `Bitmap.Config.ARGB_8888`, which Android keeps as RGBA bytes, for a stream of the format `RGBA8`, and locks its pixels instead of copying them in Java. | `openAudioStream(name, sampleRate, channels, format, capacity)` of the context returns a `HaylenAudioStream` with the format `HaylenAudioStream.Format.FLOAT32` or `INT16`. Its `push(samples, frames)` writes the first `frames` interleaved frames of a `float[]` or a `short[]`, without a copy in Java, and returns how many frames fit. |
+| Android | `openVideoStream(name, options)` of the context, with a `HaylenVideoStream.Options` of the format `HaylenVideoStream.Format.RGBA8` or `BGRA8` and the first size, `new HaylenVideoStream.Options(format, width, height)`, returns a `HaylenVideoStream`. Its `push(pixels, width, height, stride, timestamp)` takes a `ByteBuffer`, a direct one without a copy in Java. Its `push(bitmap, timestamp)` takes a `Bitmap` of `Bitmap.Config.ARGB_8888`, which Android keeps as RGBA bytes, for a stream of the format `RGBA8`, and locks its pixels instead of copying them in Java. | `openAudioStream(name, options)` of the context, with a `HaylenAudioStream.Options` of the sample rate, the channels, the format `HaylenAudioStream.Format.FLOAT32` or `INT16` and the capacity, returns a `HaylenAudioStream`. Its `push(samples, frames)` writes the first `frames` interleaved frames of a `float[]` or a `short[]`, without a copy in Java, and returns how many frames fit. |
 
-Opening a stream again returns the same stream, whose handle stays valid for good. Opening it with another format fails. The web page has one thread, so its pushes and the mixing of its voices take turns on the thread of the page. On Android a stream opens only once the first activity loaded the engine library. So a plugin opens its streams when the app asks for them, not in `onLoad`. The methods of the Android streams throw an `IllegalArgumentException` for arguments they cannot take, and an `IllegalStateException` for samples of the other format or for a bitmap pushed into a stream of the format `BGRA8`.
+Opening a stream again returns the same stream, whose handle stays valid for good. Opening it with another format fails. The web page has one thread, so its pushes and the mixing of its voices take turns on the thread of the page. On Android a stream opens only once the first activity loaded the engine library. So a plugin opens its streams when the app asks for them, not in `start`. The methods of the Android streams throw an `IllegalArgumentException` for arguments they cannot take, and an `IllegalStateException` for samples of the other format or for a bitmap pushed into a stream of the format `BGRA8`.
 
 ```lua
 local haylen = require('haylen')
@@ -709,7 +709,7 @@ Native libraries come first, as with their handlers. A screen that a library reg
 | Web | Page screens that the web modules of plugins register, which open popups, redirect or show UI of the page, as [web screens](#web-screens) describes. |
 | macOS player, Windows and Linux apps | Screens of native libraries, as [desktop screens](#desktop-screens) describes. Windows and Linux fail every other screen with the code `noHandler`. |
 | iOS, iPadOS, Mac Catalyst, tvOS and the macOS app | Screens that plugin classes register, as [Apple screens](#apple-screens) describes, and screens of native libraries, where the app loads them. |
-| Android | Screens that plugin classes register, as [Android screens](#android-screens) describes, and screens of native libraries. |
+| Android | Screens that plugin classes add, as [Android screens](#android-screens) describes, and screens of native libraries. |
 
 ### Web screens
 
@@ -853,18 +853,18 @@ context.addScreen("offer") { (params: Offer, screen: HaylenScreen) in
 
 ### Android screens
 
-The context of a plugin class registers the screen `<id>.<name>` in `onLoad`, in one of two ways:
+The context of a plugin class adds the screen `<id>.<name>` in `start`, in one of two ways, and `addScreen` returns a `HaylenConnection` whose `disconnect()` removes it:
 
-- **An Activity Result contract.** The function `registerScreen(name, contract, input, output)` takes an `ActivityResultContract` and two converters. A `HaylenScreen.Input` turns the parameters of the app into the input of the contract. A `HaylenScreen.Output` turns the output of the contract into the result of the screen, any value that `reply.success` takes. Every `HaylenActivity` registers the launcher of the contract under the stable key `haylen.<id>.<name>` in `onCreate`, before it starts. So a result that Android delivers to a new activity, after the activity was recreated or the process ended while the screen showed, finds its launcher. A `null` output, which the contracts of AndroidX give when the person backs out, ends the screen with the code `cancelled`. A thrown `HaylenBridge.Failure` ends it with its code and data.
-- **An opener.** The function `registerScreen(name, opener)` takes a `HaylenScreen.Opener`, for UI that the plugin shows itself, such as the launcher of an SDK that the plugin created in `onActivityCreated`. The runtime calls it on the main thread with the parameters and the `HaylenScreen`.
+- **An Activity Result contract.** The function `addScreen(name, contract, input, output)` takes an `ActivityResultContract` and two converters. A `HaylenScreen.Input` turns the parameters of the app into the input of the contract. A `HaylenScreen.Output` turns the output of the contract into the result of the screen, any value that `reply.success` takes. Every `HaylenActivity` registers the launcher of the contract under the stable key `haylen.<id>.<name>` in `onCreate`, before it starts. So a result that Android delivers to a new activity, after the activity was recreated or the process ended while the screen showed, finds its launcher. A `null` output, which the contracts of AndroidX give when the person backs out, ends the screen with the code `cancelled`. A thrown `HaylenFailure` ends it with its code and data.
+- **An opener.** The function `addScreen(name, opener)` takes a `HaylenScreen.Opener`, for UI that the plugin shows itself, such as the launcher of an SDK that the plugin created in `onActivityCreated`. The runtime calls it on the main thread with the parameters and the `HaylenScreen`.
 
-The runtime opens the screen on the main thread once the engine covered the app. A name that no plugin registered fails with the code `noHandler`. A screen that finds the activity away from the foreground fails with the code `notActive`. `HaylenScreen` has these members:
+The runtime opens the screen on the main thread once the engine covered the app. A name that no plugin added fails with the code `noHandler`. A screen that finds the activity away from the foreground fails with the code `notActive`. `HaylenScreen` has these members:
 
 | Member | Meaning |
 | --- | --- |
 | `name()`, `isOpaque()` | The name of the screen, and whether the app asked for an opaque one. |
 | `finish(result)` | Ends the screen with its result, converted like the value of `reply.success`, with `byte[]` and `ByteBuffer` values as bytes. |
-| `fail(message, code, data)`, `fail(throwable)` | End the screen with a failure, such as the code `cancelled` when the person closed the UI. The call keeps its code and data. A `HaylenBridge.Failure` keeps its code and data, and any other error fails with the code `exception`. |
+| `fail(message, code, data)`, `fail(throwable)` | End the screen with a failure, such as the code `cancelled` when the person closed the UI. The call keeps its code and data. A `HaylenFailure` keeps its code and data, and any other error fails with the code `exception`. |
 | `onCancel(listener)`, `isCancelled()` | The listener runs on the main thread when the app gives the screen up, so the plugin closes the UI it shows and ends the screen. A screen without listeners, and every contract screen, ends with the code `cancelled` at once, and the answer that its launcher may still receive goes nowhere. A contract screen also finishes the activity that its launcher started. |
 | `isRestored()` | Whether the process ended while the screen showed. |
 
@@ -880,19 +880,19 @@ An activity that only the process outlived, such as one that Android recreated, 
 private var launcher: ActivityResultLauncher<String>? = null
 private var pending: HaylenScreen? = null
 
-override fun onLoad(context: HaylenPluginContext) {
+override fun start(context: HaylenPluginContext) {
     // The activity of the plugin answers true or false, and Back gives null, which ends the screen as cancelled.
-    context.registerScreen("confirm", ConfirmContract(), HaylenScreen.Input { params -> params as JSONObject }, HaylenScreen.Output { confirmed -> JSONObject().put("confirmed", confirmed) })
+    context.addScreen("confirm", ConfirmContract(), HaylenScreen.Input { params -> params as JSONObject }, HaylenScreen.Output { confirmed -> JSONObject().put("confirmed", confirmed) })
 
     // A screen of an SDK, which reports its end through a callback of its own.
-    context.registerScreen("offer") { params, screen ->
+    context.addScreen("offer") { params, screen ->
         pending = screen
         launcher?.launch((params as JSONObject).getString("offering"))
     }
 }
 
 // The launcher of the SDK belongs to the activity. A purchase that ends after the process ended reaches the screen that the process ended under.
-override fun onActivityCreated(activity: HaylenActivity, savedInstanceState: Bundle?) {
+override fun onActivityCreated(activity: AppCompatActivity, savedInstanceState: Bundle?) {
     launcher = activity.activityResultRegistry.register("confirm-kit.offer", activity, OfferContract()) { purchase ->
         val screen = pending ?: context.restoredScreen()
         pending = null
@@ -952,7 +952,7 @@ end)
 
 ### Android requirements
 
-The function `context.requirements()` of an Android plugin returns its `dev.haylen.HaylenRequirements`. It reads the merged manifest and the build of the app from any thread. The manifest stays the same while the process lives, so it reads the package once.
+The function `context.requirements()` of an Android plugin returns its `dev.haylen.plugin.HaylenRequirements`. It reads the merged manifest and the build of the app from any thread. The manifest stays the same while the process lives, so it reads the package once.
 
 | Member | Meaning |
 | --- | --- |
@@ -963,7 +963,7 @@ The function `context.requirements()` of an Android plugin returns its `dev.hayl
 | `hasActivity(className)`, `hasService(className)` | Whether the merged manifest declares the component. |
 | `hasProvider(authority)` | Whether the merged manifest declares a provider with the authority. |
 | `handlesScheme(scheme)` | Whether an activity of the app opens the links with the scheme. |
-| `require(requirements...)` | Throws a `HaylenBridge.Failure` with the code `unsupported` and the data `{missing}` when the project lacks any of the requirements, after it logged each missing one once with the tag `haylen`. A handler that lets it through fails its call with it. |
+| `require(requirements...)` | Throws a `HaylenFailure` with the code `unsupported` and the data `{missing}` when the project lacks any of the requirements, after it logged each missing one once with the tag `haylen`. A handler that lets it through fails its call with it. |
 
 `HaylenRequirements.Requirement` makes the requirements that `require` takes, each with the file and the snippet that add it:
 
@@ -979,7 +979,7 @@ The function `context.requirements()` of an Android plugin returns its `dev.hayl
 A permission requirement checks what the merged manifest declares. So a dangerous permission passes once the manifest declares it, and the plugin then asks the person for it.
 
 ```kotlin
-context.register("pick") { _, reply ->
+context.addHandler("pick") { _, reply ->
     context.requirements().require(HaylenRequirements.Requirement.permission(Manifest.permission.READ_CONTACTS))
     pending = reply
     picker?.launch(null)
@@ -1428,7 +1428,7 @@ try context.emit("purchaseUpdated", Purchase(product: "coins", token: transactio
 
 ## The Android part
 
-The Android part of a plugin is the Android library module that `module` of the `android` part names. The Android backend includes it in the Gradle project that it generates for the app, as [Android](#android) describes. The module depends on `dev.haylen:haylen-plugins`, which brings the engine library with the AndroidX libraries it declares, AppCompat, the activity library and core, and the provider that loads plugins. The `class` of the `android` part names the plugin class:
+The Android part of a plugin is the Android library module that `module` of the `android` part names. The Android backend includes it in the Gradle project that it generates for the app, as [Android](#android) describes. The module depends on `dev.haylen:haylen-plugin-api`, the faces of the package `dev.haylen.plugin` that a plugin speaks, with the AndroidX libraries they take as APIs, AppCompat, the activity library and core. The engine library implements them in the app, so a plugin never compiles against the engine itself. The `class` of the `android` part names the plugin class:
 
 ```kotlin
 // plugins/share-sheet/android/build.gradle.kts
@@ -1436,7 +1436,7 @@ The Android part of a plugin is the Android library module that `module` of the 
 val haylenEngineVersion = extra["haylenEngineVersion"] as String
 
 dependencies {
-    implementation("dev.haylen:haylen-plugins:$haylenEngineVersion")
+    implementation("dev.haylen:haylen-plugin-api:$haylenEngineVersion")
 }
 ```
 
@@ -1449,25 +1449,25 @@ dependencies {
 
 ### Engine libraries
 
-The engine library declares only what every app needs. The parts that only some apps want are libraries of their own, which the Android SDK of the engine holds next to it in its local Maven repository, at the engine version. Each one depends on `dev.haylen:haylen` as an API, and a plugin module depends on the ones it uses.
+The engine library declares only what every app needs. The faces of plugins and the parts that only some apps want are libraries of their own, which the Android SDK of the engine holds next to it in its local Maven repository, at the engine version, and a plugin module depends on the ones it uses.
 
 | Library | What it brings | Who depends on it |
 | --- | --- | --- |
-| `dev.haylen:haylen` | The player, `HaylenActivity`, the platform bridge, the plugin API and `HaylenRequirements`, with GameActivity, AppCompat, the activity library and core as APIs. Its manifest declares OpenGL ES 3 alone, with no permission and no component. | The app module. |
-| `dev.haylen:haylen-plugins` | The provider that loads the plugins when the app process starts, `HaylenPluginProvider`. | Every plugin module. |
-| `dev.haylen:haylen-links` | The activity that receives links and notification taps, `HaylenLinkActivity`, exported so that plugins add their intent filters to it, as [links and notifications](#links-and-notifications) describes. | Plugins that receive links or post notifications. |
-| `dev.haylen:haylen-coroutines` | Handlers written as suspending functions, `HaylenCoroutines.register` for the app and for a plugin, with `kotlinx-coroutines-android` as an API. | Kotlin plugins and apps with suspending handlers. |
+| `dev.haylen:haylen` | The player, `HaylenActivity`, the platform bridge, the provider `HaylenPluginProvider` that starts the plugins and the implementations of the faces of plugins, with `haylen-plugin-api` and GameActivity as APIs. Its manifest declares OpenGL ES 3 alone, with no permission and no component. | The app module. |
+| `dev.haylen:haylen-plugin-api` | The faces of the package `dev.haylen.plugin` that a plugin speaks, `HaylenPlugin`, `HaylenPluginContext` and the types they take, with AppCompat, the activity library and core as APIs. | Every plugin module. |
+| `dev.haylen:haylen-links` | The manifest that declares the activity that receives links and notification taps, `HaylenLinkActivity` of the engine library, exported so that plugins add their intent filters to it, as [links and notifications](#links-and-notifications) describes. | Plugins that receive links or post notifications. |
+| `dev.haylen:haylen-coroutines` | Handlers of a plugin written as suspending functions, `HaylenCoroutines.addHandler`, with `haylen-plugin-api` and `kotlinx-coroutines-android` as APIs. | Kotlin plugins with suspending handlers. |
 
-An app whose plugins bring no provider and no link activity has no exported component besides its launcher activity. `HaylenActivity` logs an error with the tag `haylen` when `haylen-plugins.json` names plugin classes while the provider never ran. That happens when no plugin module depends on `dev.haylen:haylen-plugins`.
+An app whose plugins have no plugin class and no link activity has no provider and no exported component besides its launcher activity. `HaylenActivity` logs an error with the tag `haylen` when `haylen-plugins.json` names plugin classes while the provider never ran, which happens when the manifest of the app lost the provider, and the error says to prepare the app again with `haylen app prepare`.
 
 ### The Android plugin class
 
-A plugin class extends `dev.haylen.HaylenPlugin` and has a public constructor without parameters. `HaylenPluginProvider`, a content provider that the manifest of `dev.haylen:haylen-plugins` declares, starts with the app process, before `Application.onCreate`. Its `initOrder` is 50, so the providers that SDKs start with at 100 have run by then.
+A plugin class extends `dev.haylen.plugin.HaylenPlugin` and has a public constructor without parameters. `HaylenPluginProvider`, a content provider of the engine library that the generated manifest of the app declares, starts with the app process, before `Application.onCreate`. Its `initOrder` is 50, so the providers that SDKs start with at 100 have run by then.
 
-The provider reads `haylen-plugins.json` of the APK assets. It creates the class that each plugin names in `class` once and calls `onLoad` with the context of the plugin, in the [load order](#load-order) of the file. So SDKs set up before any app code runs. The Android backend writes that file into the generated project when it prepares it, with the id, the version, the parameter values and the plugin class of every plugin with an Android part, the class that the `dev.haylen.plugin.<id>` meta-data of its module names. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps in its encrypted app domain. The engine receives the ids of the plugins that loaded, which `handle.native` and `bridge.plugins()` show in Lua.
+The provider reads `haylen-plugins.json` of the APK assets. It creates the class that each plugin names in `class` once and calls `start` with the context of the plugin, in the [load order](#load-order) of the file. So SDKs set up before any app code runs. The Android backend writes that file into the generated project when it prepares it, with the id, the version, the parameter values and the plugin class of every plugin with an Android part, the class that the `dev.haylen.plugin.<id>` meta-data of its module names. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps in its encrypted app domain. The engine receives the ids of the plugins that loaded, which `handle.native` and `bridge.plugins()` show in Lua.
 
 - Some classes cannot be found or created, such as a class that the module lacks or one without a public constructor without parameters. Such a class is logged as an error with the tag `haylen` that names the class and the plugin. So is a class that does not extend `HaylenPlugin`. The plugin then runs without its native part.
-- An `onLoad` that throws is logged the same way. The methods it registered go away, and the plugin runs without its native part.
+- A `start` that throws is logged the same way. The handlers and screens it added go away, and the plugin runs without its native part. Android has no end of a process that a plugin hears, so a plugin class has no `stop`.
 
 ```kotlin
 // plugins/share-sheet/android/src/main/kotlin/com/haylen/plugins/sharesheet/ShareSheetPlugin.kt
@@ -1478,20 +1478,21 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import dev.haylen.HaylenActivity
-import dev.haylen.HaylenBridge
-import dev.haylen.HaylenPlugin
-import dev.haylen.HaylenPluginContext
+import androidx.appcompat.app.AppCompatActivity
+import dev.haylen.plugin.HaylenFailure
+import dev.haylen.plugin.HaylenPlugin
+import dev.haylen.plugin.HaylenPluginContext
+import dev.haylen.plugin.HaylenReply
 import org.json.JSONObject
 
 class ShareSheetPlugin : HaylenPlugin() {
     private var chooser: ActivityResultLauncher<Intent>? = null
-    private var pending: HaylenBridge.Reply? = null
+    private var pending: HaylenReply? = null
 
-    override fun onLoad(context: HaylenPluginContext) {
+    override fun start(context: HaylenPluginContext) {
         // Answers share-sheet.share once the person leaves the chooser.
-        context.register("share") { params, reply ->
-            val launcher = chooser ?: throw HaylenBridge.Failure("The app has no activity yet.", "noWindow", null)
+        context.addHandler("share") { params, reply ->
+            val launcher = chooser ?: throw HaylenFailure("The app has no activity yet.", "noWindow", null)
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, (params as JSONObject).getString("text"))
             pending = reply
             launcher.launch(Intent.createChooser(send, null))
@@ -1499,7 +1500,7 @@ class ShareSheetPlugin : HaylenPlugin() {
     }
 
     // Every activity takes the launcher before it starts, under a key of the plugin, so a result that Android delivers to a new activity finds it.
-    override fun onActivityCreated(activity: HaylenActivity, savedInstanceState: Bundle?) {
+    override fun onActivityCreated(activity: AppCompatActivity, savedInstanceState: Bundle?) {
         chooser = activity.activityResultRegistry.register("share-sheet.share", activity, ActivityResultContracts.StartActivityForResult()) { result ->
             pending?.success(JSONObject().put("completed", result.resultCode == Activity.RESULT_OK))
             pending = null
@@ -1519,22 +1520,23 @@ import android.content.Intent;
 import android.os.Bundle;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import dev.haylen.HaylenActivity;
-import dev.haylen.HaylenBridge;
-import dev.haylen.HaylenPlugin;
-import dev.haylen.HaylenPluginContext;
+import androidx.appcompat.app.AppCompatActivity;
+import dev.haylen.plugin.HaylenFailure;
+import dev.haylen.plugin.HaylenPlugin;
+import dev.haylen.plugin.HaylenPluginContext;
+import dev.haylen.plugin.HaylenReply;
 import java.util.Collections;
 import org.json.JSONObject;
 
 public final class ShareSheetPlugin extends HaylenPlugin {
     private ActivityResultLauncher<Intent> chooser;
-    private HaylenBridge.Reply pending;
+    private HaylenReply pending;
 
     @Override
-    public void onLoad(HaylenPluginContext context) {
-        context.register("share", (params, reply) -> {
+    public void start(HaylenPluginContext context) {
+        context.addHandler("share", (params, reply) -> {
             if (chooser == null) {
-                throw new HaylenBridge.Failure("The app has no activity yet.", "noWindow", null);
+                throw new HaylenFailure("The app has no activity yet.", "noWindow", null);
             }
             Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, ((JSONObject) params).getString("text"));
             pending = reply;
@@ -1543,7 +1545,7 @@ public final class ShareSheetPlugin extends HaylenPlugin {
     }
 
     @Override
-    public void onActivityCreated(HaylenActivity activity, Bundle savedInstanceState) {
+    public void onActivityCreated(AppCompatActivity activity, Bundle savedInstanceState) {
         chooser = activity.getActivityResultRegistry().register("share-sheet.share", activity, new ActivityResultContracts.StartActivityForResult(), result -> {
             if (pending != null) {
                 pending.success(Collections.singletonMap("completed", result.getResultCode() == Activity.RESULT_OK));
@@ -1556,37 +1558,38 @@ public final class ShareSheetPlugin extends HaylenPlugin {
 
 ### The Android context
 
-`HaylenPluginContext` is the part of the engine library that a plugin sees, one for each plugin. Registering, emitting and covering work from any thread. The activity and the overlay belong to the main thread.
+`HaylenPluginContext` of `dev.haylen.plugin` is the part of the engine that a plugin sees, one for each plugin, which the engine library implements. Adding handlers and screens, emitting and covering work from any thread. The activity and the overlay belong to the main thread.
 
 | Member | Meaning |
 | --- | --- |
 | `id()` | The id of the plugin. |
 | `application()` | The `Application` of the app. |
-| `activity()` | The running `HaylenActivity`, or `null` while there is none, as in `onLoad`. It is a `GameActivity`, and so an `AppCompatActivity`, a `FragmentActivity` and a `ComponentActivity`, which SDKs take as it is. |
+| `activity()` | The running activity of the app as an `AppCompatActivity`, and so a `FragmentActivity` and a `ComponentActivity`, which SDKs take as it is, or `null` while there is none, as in `start`. |
 | `parameters()` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as a `JSONObject`. These are the same values as `handle.parameters` in Lua. |
-| `register(method, handler)`, `register(method, handler, threading)` | Answer `<id>.<method>` like `HaylenBridge.register` in the [platform bridge guide](platform-bridge.md#android). The handler runs on the main thread or, with `HaylenBridge.Threading.BACKGROUND`, on the shared background thread that [threads](#threads) describes. |
-| `registerScreen(name, contract, input, output)`, `registerScreen(name, opener)` | Open the screen `<id>.<name>` through an Activity Result contract or an opener, as [Android screens](#android-screens) describes. |
+| `addHandler(method, handler)`, `addHandler(method, options, handler)` | Answer `<id>.<method>` like `HaylenBridge.addHandler` in the [platform bridge guide](platform-bridge.md#android), and return a `HaylenConnection` whose `disconnect()` removes the handler. The handler runs on the main thread or, with `HaylenHandlerOptions.BACKGROUND`, on the shared background thread that [threads](#threads) describes. |
+| `addScreen(name, contract, input, output)`, `addScreen(name, opener)` | Open the screen `<id>.<name>` through an Activity Result contract or an opener, as [Android screens](#android-screens) describes, and return a `HaylenConnection` whose `disconnect()` removes the screen. |
 | `restoredScreen()` | The `HaylenScreen` of the plugin that showed when the process ended, which the plugin ends once its answer arrives, or `null`. |
-| `openVideoStream(name, width, height, format)`, `openAudioStream(name, sampleRate, channels, format, capacity)` | Open the video or audio [stream](#streams) of a name, or return the one that is open. They throw an `IllegalArgumentException` for arguments that the stream cannot take. |
-| `emit(event, payload)`, `emitRetained(event, payload)`, `emit(event, payload, retain, batched)` | Send the event `<id>.<event>`. The form `emitRetained` sends it retained, and the last form sends it retained, batched or both. The payload is converted like the value of `reply.success`, with `byte[]` and `ByteBuffer` values as bytes. |
+| `openVideoStream(name, options)`, `openAudioStream(name, options)` | Open the video or audio [stream](#streams) of a name with a `HaylenVideoStream.Options` or a `HaylenAudioStream.Options`, or return the one that is open. They throw an `IllegalArgumentException` for arguments that the stream cannot take. |
+| `emit(event, payload)`, `emit(event, payload, options)` | Send the event `<id>.<event>`. The options `HaylenEmitOptions.RETAIN` and `HaylenEmitOptions.BATCHED`, or `new HaylenEmitOptions(retain, batched)`, send it retained, batched or both. The payload is converted like the value of `reply.success`, with `byte[]` and `ByteBuffer` values as bytes. |
 | `overlay()` | The overlay that places native views of the plugin over the app, as [Android overlays](#android-overlays) describes. |
 | `requirements()` | The `HaylenRequirements` of the plugin, as [Android requirements](#android-requirements) describes. |
 | `coverApp()`, `uncoverApp()` | Cover the app while native UI of the plugin covers it, and end the cover, as [covering the app](#covering-the-app) describes. The covers of a plugin end with the activity. An `uncoverApp` without a cover of the plugin is logged as an error, and a `coverApp` while no activity exists is logged as a warning and covers nothing. |
+| `linkIntent()` | An intent for the activity of links and notifications, which the `dev.haylen:haylen-links` library declares, so the plugin sets its action and extras and starts it from a notification, as [links and notifications](#links-and-notifications) describes. |
 | `runOnMainThread(task)` | Runs the task at once on the main thread, and posts it there from any other thread. Use it for callbacks of SDKs that arrive on threads of their own. |
 | `holdEngine(reason)` | Holds the engine of the process for the reason, such as `"car"`, and starts it without an activity when none runs, as [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) describes. It returns a `HaylenEngineHold`, whose `release()` lets the hold go once, and works from any thread. It throws an `IllegalArgumentException` for an empty reason. |
 | `startBackgroundTask(name, seconds, finish)` | Starts the [background task](../core/lifecycle.md#background-tasks) that the system woke the app for, such as a work of WorkManager, with its name and the seconds that the system gives it, and holds the engine for it, which starts the app without an activity when none runs. The `HaylenBackgroundTask.Finish` runs on the frame thread of the engine once the app finished the task or its seconds passed, with `false` for work that failed or ran too long, so the plugin hands the result to its `Worker` there. It returns a `HaylenBackgroundTask` whose `expire()`, which the plugin calls from `onStopped` of its `Worker`, ends the task as expired without the finish. It works from any thread and throws an `IllegalArgumentException` for an empty name, seconds that are not positive or a missing finish. |
 | `addDisplay(name, title, surface, width, height, density)` | Adds the display `<id>.<name>` of the plugin over a `Surface` of the plugin, such as the one that the Car App Library hands a navigation app, with its size in pixels and the pixels in a density-independent pixel. It returns a `HaylenDisplay` whose `setWorkArea`, `setAppearance` and `setForeground` describe it, whose `postScroll` and `postKey` hand its input to the engine and whose `remove()` takes it away, as [displays from plugins](displays.md#displays-from-plugins) describes. It works from any thread and throws an `IllegalArgumentException` for an empty name. |
 
-Events that native code sends while no app runs wait in the engine library, up to 32 per name with the oldest dropped first. That covers events sent from `onLoad` before the first activity loads the native library, while the app restarts and between two activities. They reach the next app in order once it starts. So a link that opens the app, which the plugin sends retained, reaches the first Lua listener of its name however late it comes.
+Events that native code sends while no app runs wait in the engine library, up to 32 per name with the oldest dropped first. That covers events sent from `start` before the first activity loads the native library, while the app restarts and between two activities. They reach the next app in order once it starts. So a link that opens the app, which the plugin sends retained, reaches the first Lua listener of its name however late it comes.
 
-A suspending handler of a plugin registers with `HaylenCoroutines.register(context, method) { params -> result }`, which answers `<id>.<method>` like the handlers of the app. A plugin with suspending handlers adds `implementation("dev.haylen:haylen-coroutines:$haylenEngineVersion")` to its module:
+A plugin adds a suspending handler with `HaylenCoroutines.addHandler(context, method) { params -> result }`, which answers `<id>.<method>` like its other handlers and returns their `HaylenConnection`. A plugin with suspending handlers adds `implementation("dev.haylen:haylen-coroutines:$haylenEngineVersion")` to its module:
 
 ```kotlin
-import dev.haylen.HaylenCoroutines
+import dev.haylen.plugin.HaylenCoroutines
 import kotlinx.coroutines.delay
 
-override fun onLoad(context: HaylenPluginContext) {
-    HaylenCoroutines.register(context, "loadProfile") { params ->
+override fun start(context: HaylenPluginContext) {
+    HaylenCoroutines.addHandler(context, "loadProfile") { params ->
         delay(100)
         mapOf("id" to (params as JSONObject).getString("id"), "name" to "Player")
     }
@@ -1599,7 +1602,7 @@ override fun onLoad(context: HaylenPluginContext) {
 
 | Method | When |
 | --- | --- |
-| `onActivityCreated(activity, savedInstanceState)` | A new activity loaded the native library and has not started yet. Plugins register their [Activity Result launchers](#activity-results-and-permissions) here. `activity.getIntent()` is the intent that launched it, such as a link or a notification that opened the app. |
+| `onActivityCreated(activity, savedInstanceState)` | A new activity loaded the native library and has not started yet. Plugins add their [Activity Result launchers](#activity-results-and-permissions) here. `activity.getIntent()` is the intent that launched it, such as a link or a notification that opened the app. |
 | `onActivityStarted(activity)`, `onActivityResumed(activity)`, `onActivityPaused(activity)`, `onActivityStopped(activity)` | The lifecycle of the activity changes state. |
 | `onActivityDestroyed(activity)` | The activity goes away after its app stopped. The views of the plugins over the app leave, and their covers end right after. |
 | `onNewIntent(intent)` | A [link or a notification](#links-and-notifications) reaches the running app, or a launch reaches the activity while it is on top, as the launcher icon does. The activity already holds the intent, so `getIntent()` returns it too. |
@@ -1610,14 +1613,14 @@ override fun onLoad(context: HaylenPluginContext) {
 
 ### Activity results and permissions
 
-The activity is a `ComponentActivity`. So plugins start activities for a result, and ask for permissions, with the Activity Result API, and no plugin shares request codes with another. A plugin registers each launcher in `onActivityCreated`, before the activity starts, as the API requires. It calls `activity.activityResultRegistry.register(key, activity, contract, callback)` with a key of its own, such as `<id>.<name>`, and the launcher ends with its activity. `ActivityResultContracts.RequestPermission` and `RequestMultiplePermissions` ask for permissions the same way.
+The activity is a `ComponentActivity`. So plugins start activities for a result, and ask for permissions, with the Activity Result API, and no plugin shares request codes with another. A plugin makes each launcher in `onActivityCreated`, before the activity starts, as the API requires. It calls `activity.activityResultRegistry.register(key, activity, contract, callback)` with a key of its own, such as `<id>.<name>`, and the launcher ends with its activity. `ActivityResultContracts.RequestPermission` and `RequestMultiplePermissions` ask for permissions the same way.
 
 Sometimes the activity is gone by the time the other activity returns, after the activity was recreated or the process ended while the other app showed. Then Android keeps the result, and delivers it to the launcher with the same key of the new activity once that one starts. No call of the app waits for it then, and no app of the new process listens yet. So a plugin that reports such a result to the app sends it retained, which waits for the first listener.
 
-The activity registers launchers of its own, under keys that start with `haylen.`, for the [screens](#android-screens) of plugins. So plugins keep their keys out of that prefix, except for the key `haylen.<id>.<name>` of a screen of their own, and the plugins that share one launcher of permissions do so through a plugin they depend on, as [permissions](#permissions) describes.
+The activity makes launchers of its own, under keys that start with `haylen.`, for the [screens](#android-screens) of plugins. So plugins keep their keys out of that prefix, except for the key `haylen.<id>.<name>` of a screen of their own, and the plugins that share one launcher of permissions do so through a plugin they depend on, as [permissions](#permissions) describes.
 
 ```kotlin
-override fun onActivityCreated(activity: HaylenActivity, savedInstanceState: Bundle?) {
+override fun onActivityCreated(activity: AppCompatActivity, savedInstanceState: Bundle?) {
     scan = activity.activityResultRegistry.register("scanner.scan", activity, ActivityResultContracts.StartActivityForResult()) { result ->
         pending?.success(JSONObject().put("code", result.data?.getStringExtra("code")))
         pending = null
@@ -1633,14 +1636,14 @@ The activity of the template is single top, so it stays the one activity that th
 
 Links and notifications go to `dev.haylen.HaylenLinkActivity`, which shows nothing and runs in a task of its own. It hands them to the running `HaylenActivity`, whose plugins receive them in `onNewIntent`, and brings the task of the app to the front as the launcher icon does. When no activity runs, it keeps them for the `HaylenActivity` that the launch creates, whose plugins find them in `activity.getIntent()` in `onActivityCreated`. Android may also restore an activity after it ended the process in the background. That activity keeps the intent it started with, and hands the link to `onNewIntent` right after `onActivityCreated`.
 
-The link activity is exported, since other apps start it. So only the manifest of `dev.haylen:haylen-links` declares it, and a plugin that posts notifications depends on that library. The scheme of the links of a plugin is a [`urlScheme` contribution](../reference/plugin-json.md#types-of-the-core), which the Android backend turns into an intent filter of that activity in the manifest of the app, with the library among the dependencies of the app. Other intent filters, such as those of App Links, go on that activity in the manifest of the module of the plugin. The notifications that a plugin posts start that activity:
+The link activity is exported, since other apps start it. So only the manifest of `dev.haylen:haylen-links` declares it, and a plugin that posts notifications depends on that library. The scheme of the links of a plugin is a [`urlScheme` contribution](../reference/plugin-json.md#types-of-the-core), which the Android backend turns into an intent filter of that activity in the manifest of the app, with the library among the dependencies of the app. Other intent filters, such as those of App Links, go on that activity in the manifest of the module of the plugin. The notifications that a plugin posts start that activity through the intent that `context.linkIntent()` returns, so the plugin names no class of the engine:
 
 ```json
 {"type": "urlScheme", "platforms": ["ios", "android", "windows", "linux"], "scheme": "${urlScheme}"}
 ```
 
 ```kotlin
-val open = Intent(context.application(), HaylenLinkActivity::class.java).setAction("com.haylen.plugins.push.OPEN").putExtra("message", messageId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+val open = context.linkIntent().setAction("com.haylen.plugins.push.OPEN").putExtra("message", messageId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 val tap = PendingIntent.getActivity(context.application(), messageId.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 ```
 
@@ -1707,7 +1710,7 @@ banner.remove();
 
 ### Threads
 
-Handlers run on the main thread, where they may touch the activity and views. A handler registered with `HaylenBridge.Threading.BACKGROUND` runs on one background thread that every such handler shares, in the order the calls arrive. That suits work that does not touch the UI, such as disk, database or network access through blocking APIs. A handler that starts its own asynchronous work answers from any thread, and `onCancel` listeners always run on the main thread. The parameters of a call are parsed on the thread of its handler, so the frame thread of the app only hands the call over. The events of the activity, `onAppError` and the overlay use the main thread, and `context.runOnMainThread` brings a callback of an SDK there.
+Handlers run on the main thread, where they may touch the activity and views. A handler added with `HaylenHandlerOptions.BACKGROUND` runs on one background thread that every such handler shares, in the order the calls arrive. That suits work that does not touch the UI, such as disk, database or network access through blocking APIs. A handler that starts its own asynchronous work answers from any thread, and `onCancel` listeners always run on the main thread. The parameters of a call are parsed on the thread of its handler, so the frame thread of the app only hands the call over. The events of the activity, `onAppError` and the overlay use the main thread, and `context.runOnMainThread` brings a callback of an SDK there.
 
 ### R8
 
@@ -2062,7 +2065,7 @@ It also simulates the SDKs that real plugins bring, with the same APIs alone: a 
 | [`plugin.json`](../../samples/tests/plugins/native-demo/plugin.json) | Every platform, eight parameters with defaults, and the frameworks `UserNotifications.framework`, `AVFoundation.framework`, `CoreLocation.framework` and `MapKit.framework` of the Apple part. It declares `${urlScheme}` in a `urlScheme` contribution, and puts `${cameraUsage}`, `${microphoneUsage}` and `${locationUsage}` in the usage descriptions of the Apple platforms. It puts `${macDevices}` in the entitlements of the hardened runtime, which only the macOS app receives, since the parameter has a value on macOS alone. Its `native` declares the library of `native/` for the desktops, and its `engine` part is the plugin of the engine contract in `engine/`. |
 | [`source/init.lua`](../../samples/tests/plugins/native-demo/source/init.lua) | The Lua API on the plugin handle, the load of the C++ library where no other native part loaded, and the `start` call that tells the native part of every new app. |
 | [`apple/`](../../samples/tests/plugins/native-demo/apple) | `NativeDemoPlugin.swift`, the plugin class and the delegate of the notification center, which also draws its image, asks the system for the camera, the microphone, the location and notifications before it uses them, schedules notifications and checks its requirements. `NativeDemoScene.swift` draws the picture of the plugin with CoreGraphics, an island with a palm under the sun in a sea with waves, for the image and the video. `NativeDemoBanner.swift`, `NativeDemoScreen.swift`, `NativeDemoPicker.swift` and `NativeDemoConfirm.swift` serve both UIKit and AppKit. `NativeDemoConfirmView.swift` is the SwiftUI screen. `NativeDemoVideo.swift` and `NativeDemoTone.swift` feed the streams from dispatch queues. The simulations of SDKs are `NativeDemoCamera.swift` and `NativeDemoMicrophone.swift`, for the camera and the microphone, `NativeDemoDevice.swift`, for the location, the map, sharing and other apps, with `NativeDemoSharing.swift` for the share picker of macOS, `NativeDemoStore.swift`, for the store, the ads and the sign-in, and `NativeDemoSheet.swift`, the alert and the sheet of their screens. |
-| [`android/`](../../samples/tests/plugins/native-demo/android) | The library module with its manifest and its dependencies on `dev.haylen:haylen-plugins` and `dev.haylen:haylen-links`. `NativeDemoPlugin.kt` is the plugin class, which also draws its image and schedules notifications, and `NativeDemoAccess.kt` asks Android for the camera, the microphone, the location and notifications through screens of the plugin. `NativeDemoScene.kt` draws the same picture with a `Canvas`. `NativeDemoBanner.kt`, `NativeDemoScreen.kt`, `NativeDemoConfirm.kt` and `NativeDemoConfirmActivity.kt` hold the views, the contract and the AndroidX activity of the confirm screen. `NativeDemoNotifier.kt` posts the notifications. `NativeDemoVideo.kt` and `NativeDemoTone.kt` feed the streams from threads of their own. The simulations of SDKs are `NativeDemoDevice.kt`, for the camera, the microphone, the location, sharing and other apps, `NativeDemoMap.kt`, the drawn map, and `NativeDemoStore.kt`, for the store, the ads and the sign-in. |
+| [`android/`](../../samples/tests/plugins/native-demo/android) | The library module with its manifest and its dependencies on `dev.haylen:haylen-plugin-api` and `dev.haylen:haylen-links`. `NativeDemoPlugin.kt` is the plugin class, which also draws its image and schedules notifications, and `NativeDemoAccess.kt` asks Android for the camera, the microphone, the location and notifications through screens of the plugin. `NativeDemoScene.kt` draws the same picture with a `Canvas`. `NativeDemoBanner.kt`, `NativeDemoScreen.kt`, `NativeDemoConfirm.kt` and `NativeDemoConfirmActivity.kt` hold the views, the contract and the AndroidX activity of the confirm screen. `NativeDemoNotifier.kt` posts the notifications. `NativeDemoVideo.kt` and `NativeDemoTone.kt` feed the streams from threads of their own. The simulations of SDKs are `NativeDemoDevice.kt`, for the camera, the microphone, the location, sharing and other apps, `NativeDemoMap.kt`, the drawn map, and `NativeDemoStore.kt`, for the store, the ads and the sign-in. |
 | [`web/`](../../samples/tests/plugins/native-demo/web) | `native-demo.js`, the web module, `simulations.js`, the simulations of SDKs, `demo-shared.js`, what both share, and `screen.html`, the confirm page of its popup and redirect screens. |
 | [`engine/`](../../samples/tests/plugins/native-demo/engine) | `CMakeLists.txt` and the class `NativeDemoEngine`, the engine part with its entry `haylen_plugin_native_demo`, which registers the type `native-demo.Engine` as the engine starts it. |
 | [`native/`](../../samples/tests/plugins/native-demo/native) | `CMakeLists.txt`, `NativeDemo.cpp`, the init function, and the class `NativeDemoPlugin`, the library of the desktops, with the picture of `NativeDemoPicture`, the PNG encoder of `NativeDemoPng` and the threads that feed its streams. `NativeDemoScreen.cpp` and `NativeDemoScreen.mm` hold the windows of its confirm screen, and `NativeDemoStore` holds the store, the ads and the sign-in. |
@@ -2077,11 +2080,11 @@ The module then sends `start`. Every native part answers it by ending what an ea
 
 | Capability | Apple, Swift | Android, Kotlin | Web | Desktops, C |
 | --- | --- | --- | --- | --- |
-| An answer on the main thread, `echo` | `context.addHandler` with a handler of the Objective-C API, which takes any JSON value. | `context.register`, whose handlers run on the main thread. | `context.register`. | `registerHandler` of `HaylenNativeApi`, whose handlers run on the frame thread. |
-| Work off the main thread, `compute` | `context.addHandler` with `Decodable` parameters and an `Encodable` result, awaiting a global dispatch queue. | `context.register` with `HaylenBridge.Threading.BACKGROUND`. | An async handler that yields to the page between slices. | A thread of the library that calls `resolve`. |
-| A typed failure, `fail` | A thrown `HaylenFailure` with a code and data. | `reply.failure(message, code, data)`, or a thrown `HaylenBridge.Failure`. | A thrown error with `code` and `data`. | `resolve` with `ok` 0 and an object with `message`, `code` and `data`. |
+| An answer on the main thread, `echo` | `context.addHandler` with a handler of the Objective-C API, which takes any JSON value. | `context.addHandler`, whose handlers run on the main thread. | `context.register`. | `registerHandler` of `HaylenNativeApi`, whose handlers run on the frame thread. |
+| Work off the main thread, `compute` | `context.addHandler` with `Decodable` parameters and an `Encodable` result, awaiting a global dispatch queue. | `context.addHandler` with `HaylenHandlerOptions.BACKGROUND`. | An async handler that yields to the page between slices. | A thread of the library that calls `resolve`. |
+| A typed failure, `fail` | A thrown `HaylenFailure` with a code and data. | `reply.failure(message, code, data)`, or a thrown `HaylenFailure`. | A thrown error with `code` and `data`. | `resolve` with `ok` 0 and an object with `message`, `code` and `data`. |
 | Cancellation, `wait` | The task of the call is cancelled, which ends `Task.sleep`. | `reply.onCancel`. | The `abort` event of the `signal` of the call. | The cancel function of `registerHandler`. |
-| An unsupported call | `HaylenFailure` with the code `unsupported`, for `pickFile`, the camera and `notify` on tvOS. | A thrown `HaylenBridge.Failure` with the code `unsupported`, for the camera of a device without one. | | `resolve` with the code `unsupported`, for the banner, the covering screen, the picker and the parameters. |
+| An unsupported call | `HaylenFailure` with the code `unsupported`, for `pickFile`, the camera and `notify` on tvOS. | A thrown `HaylenFailure` with the code `unsupported`, for the camera of a device without one. | | `resolve` with the code `unsupported`, for the banner, the covering screen, the picker and the parameters. |
 | Bytes both ways, `echoBytes` | `addHandler` with a handler of the Objective-C API, whose parameters hold `Data` and whose answer returns it. | A `ByteArray` in the parameters, returned in a `JSONObject`. | A `Uint8Array` in the parameters, returned as it is. | The `HaylenNativeBuffer` of the handler, handed back to `resolve`. |
 | An image as bytes, `generatedImage` | The picture drawn in a `CGContext`, and `CGImageDestination` of ImageIO, which writes a PNG. | The picture drawn in a `Bitmap` with a `Canvas`, and `Bitmap.compress`, on the background thread. | The picture drawn in a `<canvas>`, and `toBlob`. | The picture drawn in memory, and a PNG encoder of the library with stored deflate blocks. |
 
@@ -2089,7 +2092,7 @@ The module then sends `start`. Every native part answers it by ending what an ea
 
 The event `burst` shows [batched events](platform-bridge.md#batched-events). The call `burst(count, ticks)` sends `count` events 30 times per second for `ticks` ticks, each marked batched, and then `burstDone`. So the Lua listener receives one list of the events of each frame. The events come from a `Timer` on Apple platforms, the main `Handler` on Android, `setInterval` on the web and a thread of the library on the desktops.
 
-The event `tick` comes from a `Timer` on the main run loop on Apple platforms, a `Runnable` posted to the main `Handler` on Android, `setInterval` on the web and a thread of the library on the desktops. Each part sends it with `context.emit`, `HaylenNativeApi.emit` or their equivalent, from its thread. The event `loaded` goes out retained from `start(with:)`, `onLoad`, `load(context)` and the init function, before any app listens. It waits for the first listener of the process, which the sample connects only when its Events test opens.
+The event `tick` comes from a `Timer` on the main run loop on Apple platforms, a `Runnable` posted to the main `Handler` on Android, `setInterval` on the web and a thread of the library on the desktops. Each part sends it with `context.emit`, `HaylenNativeApi.emit` or their equivalent, from its thread. The event `loaded` goes out retained from `start(with:)`, `start(context)`, `load(context)` and the init function, before any app listens. It waits for the first listener of the process, which the sample connects only when its Events test opens.
 
 ### Streams
 

@@ -3,7 +3,7 @@ package com.haylen.plugins.nativedemo
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
-import dev.haylen.HaylenAudioStream
+import dev.haylen.plugin.HaylenAudioStream
 import kotlin.math.PI
 import kotlin.math.sin
 

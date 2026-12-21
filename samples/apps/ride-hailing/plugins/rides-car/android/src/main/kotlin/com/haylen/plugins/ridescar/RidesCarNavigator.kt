@@ -13,12 +13,12 @@ import androidx.car.app.navigation.NavigationManagerCallback
 import androidx.car.app.navigation.model.LaneDirection
 import androidx.car.app.navigation.model.Step
 import androidx.car.app.navigation.model.TravelEstimate
-import androidx.car.app.navigation.model.Lane as CarLane
-import androidx.car.app.navigation.model.Maneuver as CarManeuver
 import androidx.core.graphics.drawable.IconCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.TimeZone
+import androidx.car.app.navigation.model.Lane as CarLane
+import androidx.car.app.navigation.model.Maneuver as CarManeuver
 
 // What Haylen Rides shows on the car display of Android Auto and Android Automotive OS: the trips that the routes screen previews and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route, with the buttons whose images the app renders. It keeps what the app hands over for the process, so a car display that opens later shows it at once. Everything runs on the main thread.
 object RidesCarNavigator {

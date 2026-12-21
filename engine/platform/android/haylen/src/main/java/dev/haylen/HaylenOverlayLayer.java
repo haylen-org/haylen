@@ -9,7 +9,7 @@ import java.util.List;
 final class HaylenOverlayLayer {
     private final HaylenActivity activity;
     private final FrameLayout content;
-    private final List<HaylenOverlay.Panel> panels = new ArrayList<>();
+    private final List<HaylenRuntimeOverlay.Panel> panels = new ArrayList<>();
     private Insets safeArea = Insets.NONE;
 
     HaylenOverlayLayer(HaylenActivity activity, FrameLayout content) {
@@ -29,12 +29,12 @@ final class HaylenOverlayLayer {
         return safeArea;
     }
 
-    void add(HaylenOverlay.Panel panel) {
+    void add(HaylenRuntimeOverlay.Panel panel) {
         panels.add(panel);
         panel.refresh();
     }
 
-    void forget(HaylenOverlay.Panel panel) {
+    void forget(HaylenRuntimeOverlay.Panel panel) {
         panels.remove(panel);
     }
 
@@ -48,14 +48,14 @@ final class HaylenOverlayLayer {
 
     // Places every view again, such as after a change of the density, whose dp sizes and margins then take other pixels.
     void refresh() {
-        for (HaylenOverlay.Panel panel : new ArrayList<>(panels)) {
+        for (HaylenRuntimeOverlay.Panel panel : new ArrayList<>(panels)) {
             panel.refresh();
         }
     }
 
     // The edges that the views reserve go back to the app before the activity goes away.
     void removeAll() {
-        for (HaylenOverlay.Panel panel : new ArrayList<>(panels)) {
+        for (HaylenRuntimeOverlay.Panel panel : new ArrayList<>(panels)) {
             panel.remove();
         }
     }

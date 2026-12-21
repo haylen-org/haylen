@@ -7,18 +7,20 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import androidx.core.graphics.Insets;
+import dev.haylen.plugin.HaylenOverlay;
+import dev.haylen.plugin.HaylenPlacement;
 import java.nio.charset.StandardCharsets;
 
-// Places native views of a plugin over the app, such as banner ads or forms. The views join the layout of the surface of the app, above it, so they draw, take the touches inside their frame and may take the focus and the keyboard, such as the fields of a form, while every other touch reaches the app. They follow the safe area, rotations and size changes, and end with the activity, so a plugin places its views again for a new activity. Every method runs on the main thread.
-public final class HaylenOverlay {
+// The overlay of a plugin, whose panels join the overlay layer of the running activity.
+final class HaylenRuntimeOverlay implements HaylenOverlay {
     private final String id;
     private int serial;
 
-    HaylenOverlay(String id) {
+    HaylenRuntimeOverlay(String id) {
         this.id = id;
     }
 
-    // Places the view over the app and returns its panel.
+    @Override
     public Panel add(View view, HaylenPlacement placement) {
         requireMainThread();
         HaylenActivity activity = HaylenBridge.activity();
@@ -27,7 +29,7 @@ public final class HaylenOverlay {
         }
 
         HaylenOverlayLayer layer = activity.overlays();
-        Panel panel = new Panel(layer, id + "#" + ++serial, view, placement.copy());
+        Panel panel = new Panel(layer, id + "#" + ++serial, view, copy(placement));
         layer.add(panel);
         return panel;
     }
@@ -38,8 +40,18 @@ public final class HaylenOverlay {
         }
     }
 
-    // A view over the app. It reserves the edge of its anchor while it shows, when its placement asks for it.
-    public static final class Panel {
+    // The overlay keeps a copy of a placement, so the plugin may change its own afterwards.
+    static HaylenPlacement copy(HaylenPlacement placement) {
+        HaylenPlacement copy = new HaylenPlacement(placement.anchor);
+        copy.marginDp = placement.marginDp;
+        copy.insideSafeArea = placement.insideSafeArea;
+        copy.reserve = placement.reserve;
+        copy.widthDp = placement.widthDp;
+        copy.heightDp = placement.heightDp;
+        return copy;
+    }
+
+    static final class Panel implements HaylenOverlay.Panel {
         private final HaylenOverlayLayer owner;
         private final byte[] key;
         private final View view;
@@ -66,21 +78,21 @@ public final class HaylenOverlay {
             owner.getContent().addView(view, new FrameLayout.LayoutParams(viewWidth, viewHeight));
         }
 
-        // Moves or resizes the view.
+        @Override
         public void update(HaylenPlacement value) {
             requireMainThread();
-            placement = value.copy();
+            placement = copy(value);
             refresh();
         }
 
-        // Hides or shows the view. A hidden view reserves nothing.
+        @Override
         public void setVisible(boolean value) {
             requireMainThread();
             visible = value;
             refresh();
         }
 
-        // Takes the view off the app for good and gives its edge back, so the plugin may place the view again.
+        @Override
         public void remove() {
             requireMainThread();
 
@@ -95,7 +107,7 @@ public final class HaylenOverlay {
             owner.forget(this);
         }
 
-        // The frame of the view in the pixels of the activity window, or `null` while it does not show.
+        @Override
         public Rect bounds() {
             requireMainThread();
 

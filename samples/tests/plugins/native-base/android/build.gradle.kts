@@ -1,4 +1,4 @@
-// Android library module of the plugin `native-base`. The Android backend copies it into `plugins/native-base/` of the Android project that it generates for the app, whose app module depends on it, and adds it as an `api` dependency to the modules of the plugins that depend on the plugin, so their code reaches `NativeBase`. The `haylen-plugins` library brings the plugin API of the `haylen` library and the provider that loads the plugin.
+// Android library module of the plugin `native-base`. The Android backend copies it into `plugins/native-base/` of the Android project that it generates for the app, whose app module depends on it, and adds it as an `api` dependency to the modules of the plugins that depend on the plugin, so their code reaches `NativeBase`. The `haylen-plugin-api` library brings the faces that the plugin speaks.
 plugins {
     id("com.android.library")
 }
@@ -25,5 +25,5 @@ android {
 val haylenEngineVersion = extra["haylenEngineVersion"] as String
 
 dependencies {
-    implementation("dev.haylen:haylen-plugins:$haylenEngineVersion")
+    implementation("dev.haylen:haylen-plugin-api:$haylenEngineVersion")
 }

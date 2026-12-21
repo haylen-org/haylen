@@ -6,8 +6,9 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import dev.haylen.HaylenBackgroundTask
-import dev.haylen.HaylenPluginContext
+import dev.haylen.plugin.HaylenBackgroundTask
+import dev.haylen.plugin.HaylenEmitOptions
+import dev.haylen.plugin.HaylenPluginContext
 import org.json.JSONObject
 
 // A job of JobScheduler that starts a background task of the engine, the way the `Worker` of a plugin of WorkManager does once Android runs its work: the app hears the task start, runs "source/background.lua" when no activity runs and finishes the task, which finishes the job and reaches the app as the retained event `backgroundTaskFinished`. Android stops a job once its time or its conditions end, which expires the task. The job waits a day before Android would run it by itself, so a test runs it at once with "cmd jobscheduler run".
@@ -17,7 +18,7 @@ class NativeDemoJob : JobService() {
     override fun onStartJob(parameters: JobParameters): Boolean {
         val plugin = context ?: throw IllegalStateException("The Native Demo plugin did not load, so its job starts no background task.")
         task = plugin.startBackgroundTask(NAME, SECONDS) { succeeded ->
-            plugin.emitRetained("backgroundTaskFinished", JSONObject().put("name", NAME).put("succeeded", succeeded))
+            plugin.emit("backgroundTaskFinished", JSONObject().put("name", NAME).put("succeeded", succeeded), HaylenEmitOptions.RETAIN)
             jobFinished(parameters, false)
         }
         return true

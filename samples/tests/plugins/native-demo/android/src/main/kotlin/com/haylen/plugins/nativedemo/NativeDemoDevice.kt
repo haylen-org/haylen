@@ -29,18 +29,20 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
-import dev.haylen.HaylenAudioStream
-import dev.haylen.HaylenBridge
-import dev.haylen.HaylenOverlay
-import dev.haylen.HaylenPlacement
-import dev.haylen.HaylenPluginContext
-import dev.haylen.HaylenVideoStream
+import dev.haylen.plugin.HaylenAudioStream
+import dev.haylen.plugin.HaylenFailure
+import dev.haylen.plugin.HaylenHandlerOptions
+import dev.haylen.plugin.HaylenOverlay
+import dev.haylen.plugin.HaylenPlacement
+import dev.haylen.plugin.HaylenPluginContext
+import dev.haylen.plugin.HaylenReply
+import dev.haylen.plugin.HaylenVideoStream
+import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
-import org.json.JSONObject
 
 // The device simulations of the demo on Android, which stand in for the SDKs of cameras, maps and sharing with the APIs of the platform alone: the camera of Camera2 into the video stream `camera` with photos as JPEG bytes, the microphone of `AudioRecord` into the audio stream `microphone` with its level, the location of `LocationManager`, a drawn map over the app, the share sheet and other apps through their intents. The handlers check the permissions that `NativeDemoAccess` asks the person for before they use the camera, the microphone or the location.
 class NativeDemoDevice(private val context: HaylenPluginContext, private val access: NativeDemoAccess) {
@@ -75,28 +77,28 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
     }
 
     private fun registerCamera() {
-        context.register("startCamera") { params, reply ->
+        context.addHandler("startCamera") { params, reply ->
             val facing = (params as? JSONObject)?.optString("facing").orEmpty()
             access.check("camera")
             val chosen = chooseCamera(facing)
-            val stream = context.openVideoStream("camera", Camera.WIDTH, Camera.HEIGHT, HaylenVideoStream.Format.RGBA8)
+            val stream = context.openVideoStream("camera", HaylenVideoStream.Options(HaylenVideoStream.Format.RGBA8, Camera.WIDTH, Camera.HEIGHT))
             cancelWaitingCamera()
             closeCamera()
             waitingCamera = CameraRequest(chosen, stream, reply)
             openWaitingCamera()
         }
 
-        context.register("stopCamera") { _, reply ->
+        context.addHandler("stopCamera") { _, reply ->
             cancelWaitingCamera()
             closeCamera()
             reply.success(null)
         }
 
-        context.register("takePhoto", { _, reply ->
-            val current = camera ?: throw HaylenBridge.Failure("The camera is off. Call \"startCamera\" first.", "cameraOff", null)
-            val photo = current.photo() ?: throw HaylenBridge.Failure("The camera has no frame yet.", "noFrame", null)
+        context.addHandler("takePhoto", HaylenHandlerOptions.BACKGROUND) { _, reply ->
+            val current = camera ?: throw HaylenFailure("The camera is off. Call \"startCamera\" first.", "cameraOff", null)
+            val photo = current.photo() ?: throw HaylenFailure("The camera has no frame yet.", "noFrame", null)
             reply.success(JSONObject().put("jpeg", photo).put("width", Camera.WIDTH).put("height", Camera.HEIGHT).put("language", LANGUAGE))
-        }, HaylenBridge.Threading.BACKGROUND)
+        }
     }
 
     // Closes the camera that runs and opens the next one that waits once the system released it.
@@ -128,14 +130,14 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
         val cameras = context.application().getSystemService(CameraManager::class.java)
         val listed = cameras.cameraIdList.map { ChosenCamera(it, facingOf(cameras.getCameraCharacteristics(it))) }
         if (listed.isEmpty()) {
-            throw HaylenBridge.Failure("This device has no camera.", "unsupported", null)
+            throw HaylenFailure("This device has no camera.", "unsupported", null)
         }
 
         if (facing.isEmpty()) {
             return listed.first()
         }
 
-        return listed.firstOrNull { it.facing == facing } ?: throw HaylenBridge.Failure("This device has no camera that faces $facing.", "unsupported", null)
+        return listed.firstOrNull { it.facing == facing } ?: throw HaylenFailure("This device has no camera that faces $facing.", "unsupported", null)
     }
 
     private fun facingOf(characteristics: CameraCharacteristics): String {
@@ -155,7 +157,7 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
     }
 
     // A request of a camera that waits for the cameras before it to close, and the answer to its call.
-    private class CameraRequest(val camera: ChosenCamera, val stream: HaylenVideoStream, private val reply: HaylenBridge.Reply) {
+    private class CameraRequest(val camera: ChosenCamera, val stream: HaylenVideoStream, private val reply: HaylenReply) {
         fun answer(failure: String?) {
             answer(failure, "cameraFailed")
         }
@@ -171,17 +173,17 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
     }
 
     private fun registerMicrophone() {
-        context.register("startMicrophone") { _, reply ->
+        context.addHandler("startMicrophone") { _, reply ->
             access.check("microphone")
             microphone?.stop()
             microphone = null
-            val record = Microphone.open() ?: throw HaylenBridge.Failure("The microphone of this device does not record.", "unsupported", null)
-            val stream = context.openAudioStream("microphone", Microphone.SAMPLE_RATE, 1, HaylenAudioStream.Format.FLOAT32, Microphone.SAMPLE_RATE)
+            val record = Microphone.open() ?: throw HaylenFailure("The microphone of this device does not record.", "unsupported", null)
+            val stream = context.openAudioStream("microphone", HaylenAudioStream.Options(Microphone.SAMPLE_RATE, 1, HaylenAudioStream.Format.FLOAT32, Microphone.SAMPLE_RATE))
             microphone = Microphone(record, stream) { level -> context.emit("microphoneLevel", JSONObject().put("level", level).put("language", LANGUAGE)) }
             reply.success(JSONObject().put("sampleRate", Microphone.SAMPLE_RATE).put("channels", 1).put("language", LANGUAGE))
         }
 
-        context.register("stopMicrophone") { _, reply ->
+        context.addHandler("stopMicrophone") { _, reply ->
             microphone?.stop()
             microphone = null
             reply.success(null)
@@ -190,19 +192,19 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
 
     // One fix of the location, from the GPS where it is on and the person allowed the precise location, and from the network otherwise.
     private fun registerLocation() {
-        context.register("location") { _, reply ->
+        context.addHandler("location") { _, reply ->
             access.check("location")
             locate(reply)
         }
 
-        context.register("showMap") { params, reply ->
+        context.addHandler("showMap") { params, reply ->
             val json = params as JSONObject
             val anchor = when (json.getString("anchor")) {
                 "top" -> HaylenPlacement.Anchor.TOP
                 "bottom" -> HaylenPlacement.Anchor.BOTTOM
-                else -> throw HaylenBridge.Failure("The anchor of the map is \"top\" or \"bottom\", not \"${json.getString("anchor")}\".", "invalidAnchor", null)
+                else -> throw HaylenFailure("The anchor of the map is \"top\" or \"bottom\", not \"${json.getString("anchor")}\".", "invalidAnchor", null)
             }
-            val activity = context.activity() ?: throw HaylenBridge.Failure("The app has no activity yet.", "noWindow", null)
+            val activity = context.activity() ?: throw HaylenFailure("The app has no activity yet.", "noWindow", null)
             val placement = HaylenPlacement(anchor)
             placement.widthDp = 360
             placement.heightDp = 220
@@ -214,7 +216,7 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
             reply.success(JSONObject().put("anchor", json.getString("anchor")).put("latitude", latitude).put("longitude", longitude).put("drawnWith", "an Android Canvas").put("language", LANGUAGE))
         }
 
-        context.register("removeMap") { _, reply ->
+        context.addHandler("removeMap") { _, reply ->
             map?.remove()
             map = null
             reply.success(null)
@@ -222,7 +224,7 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
     }
 
     @SuppressLint("MissingPermission")
-    private fun locate(reply: HaylenBridge.Reply) {
+    private fun locate(reply: HaylenReply) {
         val locations = context.application().getSystemService(LocationManager::class.java)
         val precise = ContextCompat.checkSelfPermission(context.application(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val providers = if (precise) listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER) else listOf(LocationManager.NETWORK_PROVIDER)
@@ -244,23 +246,23 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
 
     // The share sheet is an activity of the system, which tells the app nothing about what the person picked.
     private fun registerSharing() {
-        context.register("share") { params, reply ->
+        context.addHandler("share") { params, reply ->
             val json = params as JSONObject
-            val activity = context.activity() ?: throw HaylenBridge.Failure("The app has no activity yet.", "noWindow", null)
+            val activity = context.activity() ?: throw HaylenFailure("The app has no activity yet.", "noWindow", null)
             val text = json.getString("text") + (json.optString("url").takeIf { it.isNotEmpty() }?.let { " $it" } ?: "")
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             activity.startActivity(Intent.createChooser(send, "Share"))
             reply.success(JSONObject().put("shared", JSONObject.NULL).put("language", LANGUAGE))
         }
 
-        context.register("openApp") { params, reply ->
+        context.addHandler("openApp") { params, reply ->
             val kind = (params as JSONObject).getString("kind")
-            val activity = context.activity() ?: throw HaylenBridge.Failure("The app has no activity yet.", "noWindow", null)
+            val activity = context.activity() ?: throw HaylenFailure("The app has no activity yet.", "noWindow", null)
             val intent = when (kind) {
                 "settings" -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null))
                 "maps" -> Intent(Intent.ACTION_VIEW, Uri.parse("geo:-22.9519,-43.2105?q=-22.9519,-43.2105"))
                 "mail" -> Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:demo@example.com?subject=Native%20Demo"))
-                else -> throw HaylenBridge.Failure("The app to open is \"settings\", \"maps\" or \"mail\", not \"$kind\".", "invalidApp", null)
+                else -> throw HaylenFailure("The app to open is \"settings\", \"maps\" or \"mail\", not \"$kind\".", "invalidApp", null)
             }
             val opened = try {
                 activity.startActivity(intent)

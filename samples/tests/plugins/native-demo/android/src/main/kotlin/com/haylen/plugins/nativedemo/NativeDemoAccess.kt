@@ -7,10 +7,10 @@ import android.os.Build
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import dev.haylen.HaylenBridge
-import dev.haylen.HaylenPluginContext
-import dev.haylen.HaylenRequirements
-import dev.haylen.HaylenScreen
+import dev.haylen.plugin.HaylenFailure
+import dev.haylen.plugin.HaylenPluginContext
+import dev.haylen.plugin.HaylenRequirements
+import dev.haylen.plugin.HaylenScreen
 import org.json.JSONObject
 
 // The capabilities of the demo that Android gates behind permissions of the manifest: the camera, the microphone, the location while the app is in use and the notifications. Each one has the screen `<name>Permission`, whose Activity Result contract shows the permission dialog of the system under the stable key `haylen.native-demo.<name>Permission`, and which the Lua API opens before it starts the capability. Android answers at once without a dialog where the app holds the permissions already. The handlers check the capability again before they use it, since the person may take a permission back in the settings at any time.
@@ -60,7 +60,7 @@ class NativeDemoAccess(private val context: HaylenPluginContext) {
 
     fun register() {
         for (capability in capabilities) {
-            context.registerScreen(capability.name + "Permission", ActivityResultContracts.RequestMultiplePermissions(), HaylenScreen.Input<Array<String>> { requested(capability) }, HaylenScreen.Output<Map<String, Boolean>> { answer(capability) })
+            context.addScreen(capability.name + "Permission", ActivityResultContracts.RequestMultiplePermissions(), HaylenScreen.Input<Array<String>> { requested(capability) }, HaylenScreen.Output<Map<String, Boolean>> { answer(capability) })
         }
     }
 
@@ -69,7 +69,7 @@ class NativeDemoAccess(private val context: HaylenPluginContext) {
         val capability = capabilities.first { it.name == name }
         requireSupported(capability)
         if (!capability.held(context.application())) {
-            throw HaylenBridge.Failure(capability.refusal, "denied", null)
+            throw HaylenFailure(capability.refusal, "denied", null)
         }
     }
 
@@ -93,7 +93,7 @@ class NativeDemoAccess(private val context: HaylenPluginContext) {
     private fun requireSupported(capability: Capability) {
         val hardware = capability.hardware
         if (hardware != null && !context.application().packageManager.hasSystemFeature(hardware.feature)) {
-            throw HaylenBridge.Failure(hardware.absent, "unsupported", null)
+            throw HaylenFailure(hardware.absent, "unsupported", null)
         }
         val requirements = capability.required.map { HaylenRequirements.Requirement.permission(it) }
         context.requirements().require(*requirements.toTypedArray())

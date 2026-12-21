@@ -61,11 +61,11 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenOverlayLayer_nativeReleaseInsets(JN
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeOverlays().releaseInsets(haylen::platform::android::Jni::toString(*env, key)); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenPluginContext_nativeCoverApp(JNIEnv*, jclass) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimePluginContext_nativeCoverApp(JNIEnv*, jclass) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeOverlays().coverApp(); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenPluginContext_nativeUncoverApp(JNIEnv*, jclass) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimePluginContext_nativeUncoverApp(JNIEnv*, jclass) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeOverlays().uncoverApp(); });
 }
 
@@ -225,39 +225,39 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenTimeZone_nativeTimeZone(JNIEnv* env
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportTimeZone(haylen::platform::android::Jni::toString(*env, zone)); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenScreen_nativeFinish(JNIEnv* env, jclass, jlong id, jboolean ok, jbyteArray json, jobjectArray buffers) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeScreen_nativeFinish(JNIEnv* env, jclass, jlong id, jboolean ok, jbyteArray json, jobjectArray buffers) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(static_cast<std::uint64_t>(id), ok == JNI_TRUE, haylen::platform::android::Jni::toString(*env, json), haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Jni>().toBuffers(*env, buffers)); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenScreen_nativeRestore(JNIEnv* env, jclass, jbyteArray plugin, jbyteArray name, jbyteArray state, jboolean ok, jbyteArray json, jobjectArray buffers) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeScreen_nativeRestore(JNIEnv* env, jclass, jbyteArray plugin, jbyteArray name, jbyteArray state, jboolean ok, jbyteArray json, jobjectArray buffers) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().restore(haylen::platform::android::Jni::toString(*env, plugin), haylen::platform::android::Jni::toString(*env, name), haylen::platform::android::Jni::toString(*env, state), ok == JNI_TRUE, haylen::platform::android::Jni::toString(*env, json), haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Jni>().toBuffers(*env, buffers)); });
 }
 
-JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenVideoStream_nativeOpen(JNIEnv* env, jclass, jbyteArray plugin, jbyteArray name, jint format, jint width, jint height) {
+JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenRuntimeVideoStream_nativeOpen(JNIEnv* env, jclass, jbyteArray plugin, jbyteArray name, jint format, jint width, jint height) {
     return haylen::platform::BoundaryGuard::run(__func__, 0, [&] { return haylen::platform::android::Streams::openVideo(*env, plugin, name, format, width, height); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenVideoStream_nativePushBuffer(JNIEnv* env, jclass, jlong stream, jobject pixels, jint offset, jint length, jint width, jint height, jint stride, jdouble timestamp) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeVideoStream_nativePushBuffer(JNIEnv* env, jclass, jlong stream, jobject pixels, jint offset, jint length, jint width, jint height, jint stride, jdouble timestamp) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Streams::pushVideoBuffer(*env, stream, pixels, offset, length, width, height, stride, timestamp); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenVideoStream_nativePushArray(JNIEnv* env, jclass, jlong stream, jbyteArray pixels, jint offset, jint length, jint width, jint height, jint stride, jdouble timestamp) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeVideoStream_nativePushArray(JNIEnv* env, jclass, jlong stream, jbyteArray pixels, jint offset, jint length, jint width, jint height, jint stride, jdouble timestamp) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Streams::pushVideoArray(*env, stream, pixels, offset, length, width, height, stride, timestamp); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenVideoStream_nativePushBitmap(JNIEnv* env, jclass, jlong stream, jobject bitmap, jdouble timestamp) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeVideoStream_nativePushBitmap(JNIEnv* env, jclass, jlong stream, jobject bitmap, jdouble timestamp) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Streams::pushBitmap(*env, stream, bitmap, timestamp); });
 }
 
-JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenAudioStream_nativeOpen(JNIEnv* env, jclass, jbyteArray plugin, jbyteArray name, jint sampleRate, jint channels, jint format, jint capacity) {
+JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenRuntimeAudioStream_nativeOpen(JNIEnv* env, jclass, jbyteArray plugin, jbyteArray name, jint sampleRate, jint channels, jint format, jint capacity) {
     return haylen::platform::BoundaryGuard::run(__func__, 0, [&] { return haylen::platform::android::Streams::openAudio(*env, plugin, name, sampleRate, channels, format, capacity); });
 }
 
-JNIEXPORT jint JNICALL Java_dev_haylen_HaylenAudioStream_nativePushFloats(JNIEnv* env, jclass, jlong stream, jfloatArray samples, jint frames) {
+JNIEXPORT jint JNICALL Java_dev_haylen_HaylenRuntimeAudioStream_nativePushFloats(JNIEnv* env, jclass, jlong stream, jfloatArray samples, jint frames) {
     return haylen::platform::BoundaryGuard::run(__func__, 0, [&] { return haylen::platform::android::Streams::pushFloats(*env, stream, samples, frames); });
 }
 
-JNIEXPORT jint JNICALL Java_dev_haylen_HaylenAudioStream_nativePushShorts(JNIEnv* env, jclass, jlong stream, jshortArray samples, jint frames) {
+JNIEXPORT jint JNICALL Java_dev_haylen_HaylenRuntimeAudioStream_nativePushShorts(JNIEnv* env, jclass, jlong stream, jshortArray samples, jint frames) {
     return haylen::platform::BoundaryGuard::run(__func__, 0, [&] { return haylen::platform::android::Streams::pushShorts(*env, stream, samples, frames); });
 }
 
@@ -269,43 +269,43 @@ JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenEngine_nativeHold(JNIEnv* env, jcl
     return haylen::platform::BoundaryGuard::run(__func__, 0, [&] { return haylen::platform::android::Runtime::hold(haylen::platform::android::Jni::toString(*env, reason)); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenEngineHold_nativeRelease(JNIEnv*, jclass, jlong handle) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeEngineHold_nativeRelease(JNIEnv*, jclass, jlong handle) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Runtime::release(handle); });
 }
 
-JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenBackgroundTask_nativeStart(JNIEnv* env, jclass, jbyteArray name, jfloat seconds) {
+JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenRuntimeBackgroundTask_nativeStart(JNIEnv* env, jclass, jbyteArray name, jfloat seconds) {
     return haylen::platform::BoundaryGuard::run(__func__, 0, [&] { return haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::PluginBackgroundTasks>().start(haylen::platform::android::Jni::toString(*env, name), seconds); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenBackgroundTask_nativeEnd(JNIEnv*, jclass, jlong handle) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeBackgroundTask_nativeEnd(JNIEnv*, jclass, jlong handle) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::PluginBackgroundTasks::end(handle); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenDisplay_nativeAdd(JNIEnv* env, jclass, jbyteArray id, jbyteArray plugin, jbyteArray title, jobject surface, jint width, jint height, jfloat density) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeDisplay_nativeAdd(JNIEnv* env, jclass, jbyteArray id, jbyteArray plugin, jbyteArray title, jobject surface, jint width, jint height, jfloat density) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::PluginDisplays>().add(*env, haylen::platform::android::Jni::toString(*env, id), haylen::platform::android::Jni::toString(*env, plugin), haylen::platform::android::Jni::toString(*env, title), surface, width, height, density); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenDisplay_nativeWorkArea(JNIEnv* env, jclass, jbyteArray id, jint left, jint top, jint width, jint height) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeDisplay_nativeWorkArea(JNIEnv* env, jclass, jbyteArray id, jint left, jint top, jint width, jint height) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::PluginDisplays>().setWorkArea(haylen::platform::android::Jni::toString(*env, id), {static_cast<float>(left), static_cast<float>(top), static_cast<float>(width), static_cast<float>(height)}); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenDisplay_nativeAppearance(JNIEnv* env, jclass, jbyteArray id, jint appearance) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeDisplay_nativeAppearance(JNIEnv* env, jclass, jbyteArray id, jint appearance) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::PluginDisplays>().setAppearance(haylen::platform::android::Jni::toString(*env, id), appearance); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenDisplay_nativeForeground(JNIEnv* env, jclass, jbyteArray id, jboolean foreground) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeDisplay_nativeForeground(JNIEnv* env, jclass, jbyteArray id, jboolean foreground) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::PluginDisplays>().setForeground(haylen::platform::android::Jni::toString(*env, id), foreground == JNI_TRUE); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenDisplay_nativeScroll(JNIEnv* env, jclass, jbyteArray id, jfloat x, jfloat y, jint phase) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeDisplay_nativeScroll(JNIEnv* env, jclass, jbyteArray id, jfloat x, jfloat y, jint phase) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::PluginDisplays>().postScroll(haylen::platform::android::Jni::toString(*env, id), x, y, phase); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenDisplay_nativeKey(JNIEnv* env, jclass, jbyteArray id, jbyteArray key, jboolean pressed) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeDisplay_nativeKey(JNIEnv* env, jclass, jbyteArray id, jbyteArray key, jboolean pressed) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::PluginDisplays>().postKey(haylen::platform::android::Jni::toString(*env, id), haylen::platform::android::Jni::toString(*env, key), pressed == JNI_TRUE); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenDisplay_nativeRemove(JNIEnv* env, jclass, jbyteArray id) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeDisplay_nativeRemove(JNIEnv* env, jclass, jbyteArray id) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::PluginDisplays>().remove(haylen::platform::android::Jni::toString(*env, id)); });
 }
 }

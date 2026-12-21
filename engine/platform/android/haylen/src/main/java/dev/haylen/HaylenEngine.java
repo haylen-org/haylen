@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import dev.haylen.plugin.HaylenEngineHold;
 import java.nio.charset.StandardCharsets;
 
 // The engine of the process: it loads the native library of the app, which the meta-data `dev.haylen.library` of the application names, hands it the context of the process and starts following the state of the system, before the first activity or the first hold of a plugin starts the app.
@@ -50,7 +51,7 @@ final class HaylenEngine {
         }
 
         load(context);
-        return new HaylenEngineHold(nativeHold(reason.getBytes(StandardCharsets.UTF_8)));
+        return new HaylenRuntimeEngineHold(nativeHold(reason.getBytes(StandardCharsets.UTF_8)));
     }
 
     private static State state() {

@@ -6,7 +6,7 @@ from haylen.core.repository import Repository
 
 
 class VocabularyTest:
-    """The faces of the plugin contract speak one vocabulary: a registration is an `add` that a `remove`, a `Connection` or the end of an owner undoes, never a `register`, the entry of a plugin is `haylen_plugin_<id>` and its definition, never an `init` or an `onLoad`, nothing stops hearing with an `unlisten`, and a hold ends with `release`. The tests read the identifiers of the boundary header, of every file that the description generates, of the plugin, its definition and the plugin set and of the native face of Apple platforms, outside their comments and strings, and each face of a platform joins them once it speaks the vocabulary."""
+    """The faces of the plugin contract speak one vocabulary: a registration is an `add` that a `remove`, a `Connection` or the end of an owner undoes, never a `register`, the entry of a plugin is `haylen_plugin_<id>` and its definition, never an `init` or an `onLoad`, nothing stops hearing with an `unlisten`, and a hold ends with `release`. The tests read the identifiers of the boundary header, of every file that the description generates, of the plugin, its definition and the plugin set and of the native faces of Apple platforms and Android with their implementations, outside their comments and strings, and each face of a platform joins them once it speaks the vocabulary."""
 
     # The sequences of words that an identifier never holds, by the word of the vocabulary that takes their place.
     FORBIDDEN: tuple[tuple[tuple[str, ...], str], ...] = (
@@ -31,6 +31,11 @@ class VocabularyTest:
         "engine/platform/apple/swift/HaylenPluginContext+Async.swift",
         "engine/platform/apple/swift/HaylenScreen+Async.swift",
     )
+    # The Android face, which plugins compile against, and the classes of the engine library that implement it and start the plugins.
+    ANDROID_FACE = "engine/platform/android/haylen-plugin-api/src/main/java/dev/haylen/plugin"
+    ANDROID_RUNTIME = "engine/platform/android/haylen/src/main/java/dev/haylen"
+    ANDROID_RUNTIME_FILES = ("HaylenRuntime*.java", "HaylenPlugins.java", "HaylenPluginProvider.java")
+    ANDROID_COROUTINES = "engine/platform/android/haylen-coroutines/src/main/kotlin/dev/haylen/plugin/HaylenCoroutines.kt"
     # The headers of the Apple face, besides the registry of the handlers of an app, which the local plugin of the app replaces.
     APPLE_FACE = "engine/include/haylen/platform/apple"
     APPLE_OUTSIDE = frozenset({"HaylenBridge.h"})
@@ -49,7 +54,10 @@ class VocabularyTest:
         boundary = Repository.ENGINE / "include" / "haylen" / "contract" / "HaylenContract.h"
         generated = ContractGenerator.repository(Repository.ROOT, "clang-format").generated_files() + ContractGenerator.tests(Repository.ROOT, "clang-format").generated_files()
         apple = [path for path in sorted((Repository.ROOT / VocabularyTest.APPLE_FACE).glob("*.h")) if path.name not in VocabularyTest.APPLE_OUTSIDE]
-        return [boundary, *generated, *(Repository.ROOT / face for face in VocabularyTest.FACES), *apple]
+        android = sorted((Repository.ROOT / VocabularyTest.ANDROID_FACE).glob("*.java"))
+        runtime = Repository.ROOT / VocabularyTest.ANDROID_RUNTIME
+        implementations = sorted(path for pattern in VocabularyTest.ANDROID_RUNTIME_FILES for path in runtime.glob(pattern))
+        return [boundary, *generated, *(Repository.ROOT / face for face in VocabularyTest.FACES), *apple, *android, *implementations, Repository.ROOT / VocabularyTest.ANDROID_COROUTINES]
 
     @staticmethod
     def identifiers(text: str) -> set[str]:

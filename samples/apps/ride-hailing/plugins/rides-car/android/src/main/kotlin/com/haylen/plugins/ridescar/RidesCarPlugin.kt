@@ -1,25 +1,26 @@
 package com.haylen.plugins.ridescar
 
-import dev.haylen.HaylenBridge
-import dev.haylen.HaylenPlugin
-import dev.haylen.HaylenPluginContext
+import dev.haylen.plugin.HaylenHandlerOptions
+import dev.haylen.plugin.HaylenPlugin
+import dev.haylen.plugin.HaylenPluginContext
+import dev.haylen.plugin.HaylenReply
 import org.json.JSONException
 import org.json.JSONObject
 
 // The native part of the plugin on Android, where the car display is the map surface that the Car App Library hands a navigation app on Android Auto and Android Automotive OS. The navigator keeps what the app hands over for the process, so a car display that opens later shows it at once.
 class RidesCarPlugin : HaylenPlugin() {
-    override fun onLoad(context: HaylenPluginContext) {
+    override fun start(context: HaylenPluginContext) {
         plugin = context
         val navigator = RidesCarNavigator
-        context.register("setTrips", { params, reply -> answer("setTrips", reply) { navigator.setTrips(RidesCarNavigator.readTrips(params as JSONObject)) } }, HaylenBridge.Threading.MAIN)
-        context.register("startGuidance", { params, reply -> answer("startGuidance", reply) { navigator.start(RidesCarNavigator.readGuidance(params as JSONObject)) } }, HaylenBridge.Threading.MAIN)
-        context.register("updateGuidance", { params, reply -> answer("updateGuidance", reply) { navigator.update(RidesCarNavigator.readProgress(params as JSONObject)) } }, HaylenBridge.Threading.MAIN)
-        context.register("endGuidance", { _, reply -> answer("endGuidance", reply) { navigator.end() } }, HaylenBridge.Threading.MAIN)
-        context.register("setButtonImages", { params, reply -> setButtonImages(context, params as JSONObject, reply) }, HaylenBridge.Threading.BACKGROUND)
+        context.addHandler("setTrips") { params, reply -> answer("setTrips", reply) { navigator.setTrips(RidesCarNavigator.readTrips(params as JSONObject)) } }
+        context.addHandler("startGuidance") { params, reply -> answer("startGuidance", reply) { navigator.start(RidesCarNavigator.readGuidance(params as JSONObject)) } }
+        context.addHandler("updateGuidance") { params, reply -> answer("updateGuidance", reply) { navigator.update(RidesCarNavigator.readProgress(params as JSONObject)) } }
+        context.addHandler("endGuidance") { _, reply -> answer("endGuidance", reply) { navigator.end() } }
+        context.addHandler("setButtonImages", HaylenHandlerOptions.BACKGROUND) { params, reply -> setButtonImages(context, params as JSONObject, reply) }
     }
 
     // Decodes the images on the background thread, then hands them to the navigator on the main thread.
-    private fun setButtonImages(context: HaylenPluginContext, params: JSONObject, reply: HaylenBridge.Reply) {
+    private fun setButtonImages(context: HaylenPluginContext, params: JSONObject, reply: HaylenReply) {
         val images = try {
             RidesCarNavigator.readButtonImages(params)
         } catch (error: IllegalArgumentException) {
@@ -33,7 +34,7 @@ class RidesCarPlugin : HaylenPlugin() {
     }
 
     // Runs a change of the navigator on the main thread and answers whether a car display shows now, or fails the call with the code `invalidParams` and the reason.
-    private fun answer(method: String, reply: HaylenBridge.Reply, change: () -> Unit) {
+    private fun answer(method: String, reply: HaylenReply, change: () -> Unit) {
         try {
             change()
         } catch (error: IllegalArgumentException) {

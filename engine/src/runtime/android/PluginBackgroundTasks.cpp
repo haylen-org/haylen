@@ -9,7 +9,7 @@
 namespace haylen::platform::android {
 
 PluginBackgroundTasks::PluginBackgroundTasks(std::shared_ptr<Jni> value) : jni(std::move(value)) {
-    const jclass backgroundTask = jni->findClass("dev/haylen/HaylenBackgroundTask");
+    const jclass backgroundTask = jni->findClass("dev/haylen/HaylenRuntimeBackgroundTask");
     finishedMethod = jni->findMethod(backgroundTask, "finished", "(JZ)V");
 }
 

@@ -108,7 +108,7 @@ Every way to send an event takes both flags:
 | --- | --- | --- |
 | C++ | The `retain` field of `Bridge::EmitOptions` for `Bridge::emit` and `emit` of `BridgeRelay`. | The `batched` field of `Bridge::EmitOptions`. |
 | A native library, C | `HAYLEN_NATIVE_EMIT_RETAIN` in the flags of `emit` of `HaylenNativeApi`. | `HAYLEN_NATIVE_EMIT_BATCHED` in the same flags. |
-| Android | `HaylenBridge.emit(event, payload, retain)`, and `emitRetained` of a plugin context. | `HaylenBridge.emit(event, payload, retain, batched)`, and `emit(event, payload, retain, batched)` of a plugin context. |
+| Android | `HaylenEmitOptions.RETAIN` in the options of `HaylenBridge.emit(event, payload, options)` and of `emit(event, payload, options)` of a plugin context. | `HaylenEmitOptions.BATCHED`, or `new HaylenEmitOptions(retain, batched)` for both, in the same options. |
 | Apple, Objective-C | `+emit:payload:retain:` of `HaylenBridge`, and `HaylenEmitOptionRetain` in the options of `emit:payload:options:` of a plugin context. | `+emit:payload:retain:batched:` of `HaylenBridge`, and `HaylenEmitOptionBatched` in the options of a plugin context. |
 | Apple, Swift | `try HaylenBridge.emit(event, payload, retain: true)`, and `try context.emit(event, payload, options: .retain)`. | The argument `batched: true` of `HaylenBridge.emit`, and `options: .batched` of a plugin context. |
 | Web | `Module.haylen.emit(event, payload, {retain: true})`, and `context.emit` of a plugin module. | `{batched: true}` in the same options. |
@@ -233,31 +233,28 @@ The engine covers the app before the platform shows the screen, and keeps it cov
 
 ## Android
 
-The Android library module `engine/platform/android/haylen` holds `dev.haylen.HaylenActivity`, the GameActivity that runs the app, and `dev.haylen.HaylenBridge`, the registry of handlers.
+The Android library module `engine/platform/android/haylen` holds `dev.haylen.HaylenActivity`, the GameActivity that runs the app, and `dev.haylen.HaylenBridge`, the registry of handlers. The types that a handler speaks live in the package `dev.haylen.plugin` of the library `haylen-plugin-api`, which the `haylen` library brings as an API.
 
 | Member | Meaning |
 | --- | --- |
-| `HaylenBridge.register(String method, MethodHandler handler)` | Adds or replaces the handler of a method. The handler runs on the main thread. |
-| `HaylenBridge.register(String method, MethodHandler handler, HaylenBridge.Threading threading)` | The same, with the thread the handler runs on: `MAIN` or `BACKGROUND`. |
-| `HaylenBridge.unregister(String method)` | Removes a handler. |
-| `HaylenBridge.emit(String event, Object payload)` | Sends an event to the app. The forms with `boolean retain` and `boolean retain, boolean batched` send it [retained](#retained-events) or [batched](#batched-events). |
-| `HaylenBridge.activity()` | The running `HaylenActivity`, an `AppCompatActivity` and so a `ComponentActivity`, or `null` when there is none. |
-| `MethodHandler.handle(Object params, Reply reply) throws Exception` | The interface of a handler, usable as a lambda. |
-| `Reply.success(Object value)` | Answers the call. |
-| `Reply.failure(String message)` | Fails the call with a message. |
-| `Reply.failure(String message, String code, Object data)` | Fails the call with a code and data, both optional. |
-| `Reply.failure(Throwable error)` | Fails the call with a thrown error. A `HaylenBridge.Failure` keeps its code and data, and any other error fails with the code `exception`. |
-| `Reply.isCancelled()` | Whether the app cancelled the call or its timeout passed. |
-| `Reply.onCancel(Runnable listener)` | Runs the listener on the main thread when the app gives the call up, or at once when that already happened. |
-| `HaylenBridge.Failure(String message, String code, Object data)` | An exception that a handler throws to fail its call with a code and data. |
-| `HaylenCoroutines.register(String method, suspend (Any?) -> Any?)` | Adds a Kotlin handler written as a suspending function. It comes with the `dev.haylen:haylen-coroutines` library. |
-| `HaylenCoroutines.register(HaylenPluginContext context, String method, suspend (Any?) -> Any?)` | Adds a suspending handler of a plugin, which answers `<id>.<method>`. |
+| `HaylenBridge.addHandler(String method, HaylenHandler handler)` | Adds or replaces the handler of a method, which runs on the main thread, and returns a `HaylenConnection` whose `disconnect()` removes it. |
+| `HaylenBridge.addHandler(String method, HaylenHandlerOptions options, HaylenHandler handler)` | The same, with the thread the handler runs on: `HaylenHandlerOptions.MAIN` or `HaylenHandlerOptions.BACKGROUND`. |
+| `HaylenBridge.emit(String event, Object payload)` | Sends an event to the app. The form with `HaylenEmitOptions` sends it [retained](#retained-events), [batched](#batched-events) or both. |
+| `HaylenHandler.handle(Object params, HaylenReply reply) throws Exception` | The interface of a handler, usable as a lambda. |
+| `HaylenReply.success(Object value)` | Answers the call. |
+| `HaylenReply.failure(String message)` | Fails the call with a message. |
+| `HaylenReply.failure(String message, String code, Object data)` | Fails the call with a code and data, both optional. |
+| `HaylenReply.failure(Throwable error)` | Fails the call with a thrown error. A `HaylenFailure` keeps its code and data, and any other error fails with the code `exception`. |
+| `HaylenReply.isCancelled()` | Whether the app cancelled the call or its timeout passed. |
+| `HaylenReply.onCancel(Runnable listener)` | Runs the listener on the main thread when the app gives the call up, or at once when that already happened. |
+| `HaylenFailure(String message, String code, Object data)` | An exception that a handler throws to fail its call with a code and data. |
+| `HaylenCoroutines.addHandler(HaylenPluginContext context, String method, suspend (Any?) -> Any?)` | Adds a suspending handler of a plugin, which answers `<id>.<method>`. It comes with the `dev.haylen:haylen-coroutines` library. |
 
 ### How a call runs on Android
 
 1. The engine calls the static `HaylenBridge.dispatch(long, byte[], byte[], byte[][], long[])` through JNI on the frame thread. It passes the method name and the parameters as UTF-8 bytes, the byte buffers of the parameters and the handles of their data views. Every text crosses JNI as UTF-8 bytes in both directions. The JNI string functions use a modified UTF-8 that breaks characters outside the Basic Multilingual Plane, such as emoji.
 2. A method without a handler fails with the code `noHandler` and `No native handler is registered for "<method>".`. Otherwise the frame thread only posts the call to the thread of the handler and goes on.
-3. The handler runs on the main thread, or on the one background thread that every handler of `HaylenBridge.Threading.BACKGROUND` shares, in the order the calls arrive. A handler runs also while no activity runs, such as for an app that a plugin holds without a window, so a main thread handler that needs the activity reads `HaylenBridge.activity()` and fails its call while it is `null`.
+3. The handler runs on the main thread, or on the one background thread that every handler of `HaylenHandlerOptions.BACKGROUND` shares, in the order the calls arrive. A handler runs also while no activity runs, such as for an app that a plugin holds without a window, so a main thread handler of a plugin that needs the activity reads `activity()` of its context and fails its call while it is `null`.
 4. The parameters are parsed with `org.json.JSONTokener` on the thread of the handler. So an object arrives as a `JSONObject`, every reference to a buffer becomes a `byte[]` value in its place, and every token of a data view becomes a `com.varn.VarnDataView`. Parameters that do not parse fail the call.
 5. The handler replies at once or later, from any thread. The method `success` takes `null`, strings, numbers, booleans, `JSONObject`, `JSONArray`, maps, collections and arrays, which it converts with `JSONObject.wrap`. It takes `byte[]` and `ByteBuffer` values anywhere inside, which cross JNI as buffers. A direct `ByteBuffer` crosses with its remaining bytes without a copy in Java. A value that is not JSON, such as `NaN`, fails the call. The first answer counts, and later ones are dropped.
 6. When the app cancels the call or its timeout passes, the engine calls the static `HaylenBridge.cancel(long)` through JNI. It marks the reply cancelled, drops the answer that may still come and runs the `onCancel` listeners on the main thread. A call cancelled before its handler ran never runs it.
@@ -270,52 +267,56 @@ The method `HaylenBridge.emit` works from any thread at any time. It converts it
 
 R8 keeps the classes that the engine reaches by name through the `consumer-rules.pro` of the module, so handlers need no rules of their own.
 
-### Where Android handlers register
+### Where Android handlers are added
 
-[Plugins](plugins.md#the-android-part) register their handlers through their context, which puts the id of the plugin in front of the name. Apps register theirs once, in `Application.onCreate` of the application class, before the first activity starts. The key `platforms.android.applicationClass` of `haylen.json` names that class, and the Android backend writes it into the `<application>` of the manifest of the generated project. Its source lies in a folder of the app that `platforms.android.sources` names, which the app module compiles where it lies. The command `haylen app new` writes it as `App` in `native/android/App.kt`, with the handler of the method `app.greet` and the event `app.greeted`.
+[Plugins](plugins.md#the-android-part) add their handlers through their context, which puts the id of the plugin in front of the name. Apps add theirs once, in `Application.onCreate` of the application class, before the first activity starts. The key `platforms.android.applicationClass` of `haylen.json` names that class, and the Android backend writes it into the `<application>` of the manifest of the generated project. Its source lies in a folder of the app that `platforms.android.sources` names, which the app module compiles where it lies. The command `haylen app new` writes it as `App` in `native/android/App.kt`, with the handler of the method `app.greet` and the event `app.greeted`.
 
 ```java
 import dev.haylen.HaylenBridge;
+import dev.haylen.plugin.HaylenEmitOptions;
+import dev.haylen.plugin.HaylenFailure;
 import org.json.JSONObject;
 
-public final class StorePlugin {
-    private StorePlugin() {}
+public final class StoreHandlers {
+    private StoreHandlers() {}
 
     // Called from Application.onCreate, before the first activity starts.
-    public static void register() {
-        HaylenBridge.register("store.buy", (params, reply) -> {
+    public static void add() {
+        HaylenBridge.addHandler("store.buy", (params, reply) -> {
             String item = params instanceof JSONObject ? ((JSONObject) params).optString("item", "") : "";
             if (item.isEmpty()) {
-                throw new HaylenBridge.Failure("The method store.buy needs an item.", "missingItem", null);
+                throw new HaylenFailure("The method store.buy needs an item.", "missingItem", null);
             }
             reply.success(new JSONObject().put("item", item).put("receipt", "play-store-token"));
         });
     }
 
     public static void onDeepLink(String url) throws Exception {
-        HaylenBridge.emit("app.link", new JSONObject().put("url", url), true);
+        HaylenBridge.emit("app.link", new JSONObject().put("url", url), HaylenEmitOptions.RETAIN);
     }
 }
 ```
 
 ### Kotlin coroutines
 
-`HaylenCoroutines.register(method) { params -> result }` registers a Kotlin handler written as a suspending function. Each call runs in a coroutine of a scope on `Dispatchers.Main.immediate`, so it runs on the main thread. The return value answers the call. A thrown exception fails it like `failure(throwable)`. The coroutine is cancelled when the app cancels the call or its timeout passes.
+`HaylenCoroutines.addHandler(context, method) { params -> result }` adds a Kotlin handler of a plugin written as a suspending function. Each call runs in a coroutine of a scope on `Dispatchers.Main.immediate`, so it runs on the main thread. The return value answers the call. A thrown exception fails it like `failure(throwable)`. The coroutine is cancelled when the app cancels the call or its timeout passes.
 
-`HaylenCoroutines` lives in `engine/platform/android/haylen-coroutines/src/main/kotlin/dev/haylen/HaylenCoroutines.kt`, in the `dev.haylen:haylen-coroutines` library. That library depends on `kotlinx-coroutines-android` as an API, so only apps and plugins that depend on it get coroutines. An app with such handlers depends on it in `app/build.gradle.kts` of its Android project, and a plugin in its own module, as the local plugin [`platform-handlers`](../../samples/tests/plugins/platform-handlers) of the test project does.
+`HaylenCoroutines` lives in `engine/platform/android/haylen-coroutines/src/main/kotlin/dev/haylen/plugin/HaylenCoroutines.kt`, in the `dev.haylen:haylen-coroutines` library. That library depends on `kotlinx-coroutines-android` as an API, so only the plugins that depend on it get coroutines, as the local plugin [`platform-handlers`](../../samples/tests/plugins/platform-handlers) of the test project does.
 
 ```kotlin
-import dev.haylen.HaylenBridge
-import dev.haylen.HaylenCoroutines
+import dev.haylen.plugin.HaylenCoroutines
+import dev.haylen.plugin.HaylenFailure
+import dev.haylen.plugin.HaylenPlugin
+import dev.haylen.plugin.HaylenPluginContext
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 
-object ProfilePlugin {
-    fun register() {
-        HaylenCoroutines.register("profile.load") { params ->
+class ProfilePlugin : HaylenPlugin() {
+    override fun start(context: HaylenPluginContext) {
+        HaylenCoroutines.addHandler(context, "load") { params ->
             val id = (params as? JSONObject)?.optString("id").orEmpty()
             if (id.isEmpty()) {
-                throw HaylenBridge.Failure("The method profile.load needs an id.", "missingId", null)
+                throw HaylenFailure("The method profile.load needs an id.", "missingId", null)
             }
             delay(100)
             mapOf("id" to id, "name" to "Player")
@@ -564,14 +565,15 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import dev.haylen.HaylenBridge;
+import dev.haylen.plugin.HaylenHandlerOptions;
 import java.util.Collections;
 
 // Tells the app whether the player turned the animations of Android off, and when that changes.
 final class MotionPlugin {
     private MotionPlugin() {}
 
-    static void register(ContentResolver resolver) {
-        HaylenBridge.register("accessibility.reducedMotion", (params, reply) -> reply.success(Collections.singletonMap("reduced", isReduced(resolver))), HaylenBridge.Threading.BACKGROUND);
+    static void add(ContentResolver resolver) {
+        HaylenBridge.addHandler("accessibility.reducedMotion", HaylenHandlerOptions.BACKGROUND, (params, reply) -> reply.success(Collections.singletonMap("reduced", isReduced(resolver))));
         resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, new ContentObserver(new Handler(Looper.getMainLooper())) {
             @Override
             public void onChange(boolean selfChange) {
@@ -586,7 +588,7 @@ final class MotionPlugin {
 }
 ```
 
-The application class of the app, `native/android/App.kt`, which `platforms.android.applicationClass` names, registers it:
+The application class of the app, `native/android/App.kt`, which `platforms.android.applicationClass` names, adds it:
 
 ```kotlin
 package com.haylen.app
@@ -596,7 +598,7 @@ import android.app.Application
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
-        MotionPlugin.register(contentResolver)
+        MotionPlugin.add(contentResolver)
     }
 }
 ```

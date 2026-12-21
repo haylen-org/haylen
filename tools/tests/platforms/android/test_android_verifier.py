@@ -83,7 +83,7 @@ class AndroidVerifierTest:
         fixture.plugin(with_class, "links", {}, "com.haylen.plugins.links.LinksPlugin")
         product = AndroidVerifierTest.product(fixture, with_class, libraries)
         assert AndroidVerifierTest.outcomes(verifier.verify(product))["manifest"] == [
-            ("failed", 'Loading the plugin classes "com.haylen.plugins.links.LinksPlugin" needs the provider "dev.haylen.HaylenPluginProvider", which the merged manifest of the built app lacks.')
+            ("failed", 'Starting the plugin classes "com.haylen.plugins.links.LinksPlugin" needs the provider "dev.haylen.HaylenPluginProvider", which the merged manifest of the built app lacks.')
         ]
 
     def test_the_library_of_the_activity_defines_every_native_method_of_the_engine_for_every_abi(self, tmp_path, monkeypatch):

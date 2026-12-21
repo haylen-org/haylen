@@ -1,4 +1,4 @@
-// Android library module of the Music Car plugin. The Android backend copies it into `plugins/music-car/` of the Android project that it generates for the app, whose app module depends on it. The `haylen-plugins` library brings the plugin API of the `haylen` library, AndroidX Core and the provider that loads the plugin when the app process starts.
+// Android library module of the Music Car plugin. The Android backend copies it into `plugins/music-car/` of the Android project that it generates for the app, whose app module depends on it. The `haylen-plugin-api` library brings the faces that the plugin speaks, with AppCompat and the AndroidX Core it builds on.
 plugins {
     id("com.android.library")
 }
@@ -25,5 +25,5 @@ android {
 val haylenEngineVersion = extra["haylenEngineVersion"] as String
 
 dependencies {
-    implementation("dev.haylen:haylen-plugins:$haylenEngineVersion")
+    implementation("dev.haylen:haylen-plugin-api:$haylenEngineVersion")
 }

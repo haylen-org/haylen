@@ -8,6 +8,7 @@ import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.util.Log;
 import android.view.InputDevice;
+import dev.haylen.plugin.HaylenRequirements;
 
 // The vibrators of controllers, which `android::Gamepads` of the native side runs.
 final class HaylenGamepads {

@@ -11,7 +11,7 @@
 
 namespace haylen::platform::android {
 
-// The background tasks that the plugins of Android start through `HaylenBackgroundTask` of the Java side, such as the work of a `Worker` of WorkManager, each behind a handle that the Java side keeps until the task ends. The finish of a task reaches the Java side through `HaylenBackgroundTask.finished` on the frame thread.
+// The background tasks that the plugins of Android start through `HaylenBackgroundTask` of the Java side, such as the work of a `Worker` of WorkManager, each behind a handle that the Java side keeps until the task ends. The finish of a task reaches the Java side through `HaylenRuntimeBackgroundTask.finished` on the frame thread.
 class PluginBackgroundTasks final {
   public:
     explicit PluginBackgroundTasks(std::shared_ptr<Jni> value);

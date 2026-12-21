@@ -9,18 +9,20 @@ import androidx.activity.result.contract.ActivityResultContract;
 import androidx.lifecycle.Lifecycle;
 import androidx.savedstate.SavedStateRegistry;
 import com.varn.VarnDataView;
+import dev.haylen.plugin.HaylenConnection;
+import dev.haylen.plugin.HaylenScreen;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-// The screens that plugins register and the screen that shows over the app, one at a time in the process. Every activity registers the launcher of each contract screen under the stable key `haylen.<id>.<screen>` before it starts, so a result that Android delivers to a new activity, after a recreation or the end of the process, finds its launcher. The activity keeps the screen that shows in its saved state, so when the process ended under it the next process reads it back, and its end reaches the next app as `screenRestored` with the state that the earlier app gave.
+// The screens that plugins add and the screen that shows over the app, one at a time in the process. Every activity adds the launcher of each contract screen under the stable key `haylen.<id>.<screen>` before it starts, so a result that Android delivers to a new activity, after a recreation or the end of the process, finds its launcher. The activity keeps the screen that shows in its saved state, so when the process ended under it the next process reads it back, and its end reaches the next app as `screenRestored` with the state that the earlier app gave.
 final class HaylenScreens {
-    // A screen as its plugin registered it: the launcher of an Activity Result contract that every activity registers, or an opener that shows the screen itself.
+    // A screen as its plugin added it: the launcher of an Activity Result contract that every activity adds, or an opener that shows the screen itself.
     abstract static class Registration {
         void attach(HaylenActivity activity, String key) {}
 
-        abstract void open(Object params, HaylenScreen screen) throws Exception;
+        abstract void open(Object params, HaylenRuntimeScreen screen) throws Exception;
     }
 
     // A `null` output, which the contracts of AndroidX give when the person backs out, ends the screen with the code `cancelled`.
@@ -43,7 +45,7 @@ final class HaylenScreens {
 
         // The launcher starts the activity of the screen at once, through the activity of the app, which hands the request code to the screen that opens.
         @Override
-        void open(Object params, HaylenScreen screen) throws Exception {
+        void open(Object params, HaylenRuntimeScreen screen) throws Exception {
             I value = input.create(params);
             State state = state();
             state.opening = screen;
@@ -55,7 +57,7 @@ final class HaylenScreens {
         }
 
         private void deliver(String key, O result) {
-            HaylenScreen screen = find(key);
+            HaylenRuntimeScreen screen = find(key);
             if (screen == null) {
                 Log.i(TAG, "The screen \"" + key + "\" answered after it ended, so no app receives the answer.");
                 return;
@@ -82,7 +84,7 @@ final class HaylenScreens {
         }
 
         @Override
-        void open(Object params, HaylenScreen screen) throws Exception {
+        void open(Object params, HaylenRuntimeScreen screen) throws Exception {
             opener.open(params, screen);
         }
     }
@@ -93,14 +95,14 @@ final class HaylenScreens {
 
     private static final Handler mainThread = new Handler(Looper.getMainLooper());
 
-    // The screens of the process, which `HaylenProcess` keeps, with the screens that the plugins register.
+    // The screens of the process, which `HaylenProcess` keeps, with the screens that the plugins add.
     static final class State {
         private final Map<String, Registration> registrations = new ConcurrentHashMap<>();
         // The screen that this process opened, and the one that showed when the earlier process ended, until each ends.
-        private HaylenScreen showing;
-        private HaylenScreen restored;
+        private HaylenRuntimeScreen showing;
+        private HaylenRuntimeScreen restored;
         // The contract screen whose launcher starts its activity right now. Only the main thread reaches it.
-        private HaylenScreen opening;
+        private HaylenRuntimeScreen opening;
     }
 
     private HaylenScreens() {}
@@ -113,13 +115,11 @@ final class HaylenScreens {
         return "haylen." + plugin + "." + name;
     }
 
-    static void register(String plugin, String name, Registration registration) {
-        state().registrations.put(key(plugin, name), registration);
-    }
-
-    // Plugin ids have no dots, so the key of a plugin with an empty name starts the keys of every screen of the plugin alone.
-    static void unregister(String plugin) {
-        state().registrations.keySet().removeIf(key -> key.startsWith(key(plugin, "")));
+    // A later screen of the name replaces the earlier one, whose connection then removes nothing.
+    static HaylenConnection add(String plugin, String name, Registration registration) {
+        String key = key(plugin, name);
+        state().registrations.put(key, registration);
+        return new HaylenRuntimeConnection(() -> state().registrations.remove(key, registration));
     }
 
     // Called in `onCreate` of every activity, before it starts. A kept screen that this process still shows is the same screen, which only the activity outlived.
@@ -129,7 +129,7 @@ final class HaylenScreens {
         State state = state();
         synchronized (HaylenScreens.class) {
             if (kept != null && kept.containsKey("plugin") && state.showing == null && state.restored == null) {
-                state.restored = new HaylenScreen(kept.getLong("id"), kept.getString("plugin"), kept.getString("screen"), kept.getString("state"), kept.getBoolean("opaque"), true);
+                state.restored = new HaylenRuntimeScreen(kept.getLong("id"), kept.getString("plugin"), kept.getString("screen"), kept.getString("state"), kept.getBoolean("opaque"), true);
             }
         }
 
@@ -141,15 +141,15 @@ final class HaylenScreens {
     }
 
     // The screen of the plugin that showed when the earlier process ended, which the plugin ends when its answer arrives, or `null`.
-    static synchronized HaylenScreen restoredScreen(String plugin) {
-        HaylenScreen restored = state().restored;
+    static synchronized HaylenRuntimeScreen restoredScreen(String plugin) {
+        HaylenRuntimeScreen restored = state().restored;
         return restored != null && restored.plugin().equals(plugin) ? restored : null;
     }
 
-    // Called from the frame thread of the engine once it covered the app, which shows the screen on the main thread. A screen that no plugin registered fails with the code `noHandler`, and one that finds the activity away from the foreground with the code `notActive`.
+    // Called from the frame thread of the engine once it covered the app, which shows the screen on the main thread. A screen that no plugin added fails with the code `noHandler`, and one that finds the activity away from the foreground with the code `notActive`.
     // The views of the parameters live until the opener returns, so a plugin keeps one longer with `retain`.
     static void open(long id, byte[] plugin, byte[] name, byte[] params, byte[][] buffers, long[] views, byte[] state, boolean opaque) {
-        HaylenScreen screen = new HaylenScreen(id, text(plugin), text(name), text(state), opaque, false);
+        HaylenRuntimeScreen screen = new HaylenRuntimeScreen(id, text(plugin), text(name), text(state), opaque, false);
         List<VarnDataView> held = HaylenPayload.share(views);
         mainThread.post(() -> {
             try {
@@ -160,7 +160,7 @@ final class HaylenScreens {
         });
     }
 
-    private static void show(HaylenScreen screen, byte[] params, byte[][] buffers, List<VarnDataView> views) {
+    private static void show(HaylenRuntimeScreen screen, byte[] params, byte[][] buffers, List<VarnDataView> views) {
         Registration registration = state().registrations.get(screen.key());
         if (registration == null) {
             screen.fail("No screen \"" + screen.name() + "\" of the plugin \"" + screen.plugin() + "\" is registered on Android.", "noHandler", null);
@@ -187,9 +187,9 @@ final class HaylenScreens {
     // Called from the frame thread of the engine when the app gives a screen up. The plugin closes the UI that it shows itself when its cancel listeners run, and a screen without listeners ends with the code `cancelled` at once, which drops the answer that its launcher may still receive. A contract screen finishes the activity that its launcher started.
     static void cancel(long id) {
         mainThread.post(() -> {
-            HaylenScreen screen;
+            HaylenRuntimeScreen screen;
             synchronized (HaylenScreens.class) {
-                HaylenScreen showing = state().showing;
+                HaylenRuntimeScreen showing = state().showing;
                 screen = showing != null && showing.id() == id ? showing : null;
             }
 
@@ -215,13 +215,13 @@ final class HaylenScreens {
 
     // Called by the activity on the main thread whenever it starts an activity for a result, which is how the launcher of a contract screen starts the activity of the screen.
     static void activityStarted(int requestCode) {
-        HaylenScreen opening = state().opening;
+        HaylenRuntimeScreen opening = state().opening;
         if (opening != null) {
             opening.startedActivity(requestCode);
         }
     }
 
-    static synchronized void ended(HaylenScreen screen) {
+    static synchronized void ended(HaylenRuntimeScreen screen) {
         State state = state();
         if (state.showing == screen) {
             state.showing = null;
@@ -232,7 +232,7 @@ final class HaylenScreens {
         }
     }
 
-    private static synchronized HaylenScreen find(String key) {
+    private static synchronized HaylenRuntimeScreen find(String key) {
         State state = state();
         if (state.showing != null && state.showing.key().equals(key)) {
             return state.showing;
@@ -244,7 +244,7 @@ final class HaylenScreens {
     private static synchronized Bundle save() {
         Bundle bundle = new Bundle();
         State state = state();
-        HaylenScreen screen = state.showing != null ? state.showing : state.restored;
+        HaylenRuntimeScreen screen = state.showing != null ? state.showing : state.restored;
         if (screen != null) {
             bundle.putLong("id", screen.id());
             bundle.putString("plugin", screen.plugin());

@@ -11,9 +11,9 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
-import dev.haylen.HaylenDisplay
-import dev.haylen.HaylenEngineHold
-import dev.haylen.HaylenPluginContext
+import dev.haylen.plugin.HaylenDisplay
+import dev.haylen.plugin.HaylenEngineHold
+import dev.haylen.plugin.HaylenPluginContext
 import org.json.JSONObject
 
 // A service that a client binds to, the way a car binds to the service of a navigation or media app, which holds the engine while it is bound, so the app runs without an activity, and shows the app on a display of the plugin whose surface an image reader reads, as a car display would show it. The client asks it through a messenger for the last report of the app and for the color in the middle of the display, and to close the activity of the app.
