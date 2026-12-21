@@ -38,9 +38,15 @@ class AssetProfilesTest:
 
         assert '"models.profiles.props.textures"' in str(raised.value)
 
-    def test_the_schema_refuses_an_unknown_format_and_module(self, tmp_path):
+    def test_the_schema_refuses_a_wrong_value_in_each_section_of_3d(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
-        for document, key in (({"textures": {"profiles": {"ui": {"formats": {"ios": ["pvrtc"]}}}}}, "textures"), ({"modules": ["physics4d"]}, "modules"), ({"xr": {"modes": ["flat"]}}, "xr")):
+        for document, key in (
+            ({"textures": {"profiles": {"ui": {"formats": {"ios": ["pvrtc"]}}}}}, "textures"),
+            ({"modules": ["physics4d"]}, "modules"),
+            ({"xr": {"modes": ["flat"]}}, "xr"),
+            ({"physics3d": {"gravity": [0, -9.81]}}, "physics3d"),
+            ({"graphics3d": {"quality": "ultra"}}, "graphics3d"),
+        ):
             app = fixture.app(document, key)
             with pytest.raises(InvalidManifestError) as raised:
                 AppManifest.load(app)
