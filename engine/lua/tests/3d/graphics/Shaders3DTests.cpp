@@ -26,4 +26,12 @@ TEST_F(Shaders3DTest, StartsReadingThePackagesWhenAScriptRequiresTheModule) {
     EXPECT_TRUE(fixture.frameUntil([this] { return getShaders().isLoaded(); }));
 }
 
+// The features of 3D that an app keeps read in the order of their names, and an app without the key keeps every feature.
+TEST_F(Shaders3DTest, ListsTheFeaturesThatTheAppKeeps) {
+    EXPECT_EQ(fixture.lua("return tostring(require('haylen.graphics3d').features())"), "nil");
+
+    test::LuaFixture kept({{"haylen.json", R"({"name": "Features", "identifier": "com.haylen.app.features", "graphics3d": {"features": ["skinning", "shadows"]}})"}});
+    EXPECT_EQ(kept.lua("return table.concat(require('haylen.graphics3d').features(), ',')"), "shadows,skinning");
+}
+
 } // namespace haylen::lua::graphics3d

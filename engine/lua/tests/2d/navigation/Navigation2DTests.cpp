@@ -356,6 +356,34 @@ TEST_F(Navigation2DTest, StepsACrowdOnAMeshAndReadsEveryAgentInOneCall) {
     EXPECT_NE(lua("crowd:readPositions(collections.newFloatBuffer(2))").find("The positions of 6 agents need 12 numbers, but there is room for 2."), std::string::npos);
 }
 
+// Agents of a crowd cross the links of their mesh by their kind, the crowd lists each entry of a step, and a manual crossing waits until the app lets it go.
+TEST_F(Navigation2DTest, CrossesLinksAndListsEachEntryOfAStep) {
+    // clang-format off
+    fixture.runLua(R"(
+        gap = navigation2d.newSourceGeometry()
+        gap:addBox({-110, 0}, {100, 200})
+        gap:addBox({110, 0}, {100, 200})
+        gap:addLink({-15, -100}, {15, -100}, {kind = 'teleport'})
+        gap:addLink({-15, 100}, {15, 100}, {kind = 'jump'})
+        crowd = navigation2d.newCrowd(navigation2d.buildNavMesh(gap, {}))
+        teleporting = crowd:addAgent({position = {-60, -100}, radius = 4})
+        waiting = crowd:addAgent({position = {-60, 100}, radius = 4, linkTraversal = 'manual'})
+        crowd:setTarget(teleporting, {60, -100})
+        crowd:setTarget(waiting, {60, 100})
+        entries = {}
+        for step = 1, 100 do
+            crowd:step(0.1)
+            for _, entry in ipairs(crowd:linkEntries()) do entries[entry.kind] = entry end
+        end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("local jump, teleport = entries.jump, entries.teleport return tostring(teleport.agent == teleporting) .. ' ' .. tostring(jump.agent == waiting) .. ' ' .. tostring(jump.start.x < 0 and jump['end'].x > 0) .. ' ' .. tostring(jump.link ~= teleport.link)"), "true true true true");
+    EXPECT_EQ(lua("return tostring(crowd:position(teleporting).x > 50) .. ' ' .. crowd:state(waiting) .. ' ' .. tostring(crowd:position(waiting).x < 0)"), "true onLink true");
+    EXPECT_EQ(lua("return tostring(crowd:completeLink(teleporting)) .. ' ' .. tostring(crowd:completeLink(waiting))"), "false true");
+    EXPECT_EQ(lua("for step = 1, 60 do crowd:step(0.1) end return tostring(crowd:position(waiting).x > 50)"), "true");
+}
+
 TEST_F(Navigation2DTest, MovesAvoidingAgentsWithoutOverlaps) {
     // clang-format off
     fixture.runLua(R"(

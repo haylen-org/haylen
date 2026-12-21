@@ -48,6 +48,7 @@ TEST_F(Animation3DTest, TracksSampleIntoTheTypesOfTheirValues) {
     EXPECT_EQ(lua("local t = animation3d.newTrack({property = 'tint', type = 'color', times = {0}, values = {1, 0, 0, 1}}) return t:sample(0):toHex()"), "#FFFF0000");
     EXPECT_EQ(lua("return animation3d.newTrack({property = 'height', times = collections.newFloatBuffer(2, 1), values = collections.newFloatBuffer(2)}).keyCount"), "2");
     EXPECT_EQ(lua("local t = animation3d.newTrack({property = 'height', interpolation = 'bezier', times = {0, 2}, values = {0, 10}, handles = {0, 0, 0.6, 0, -0.6, 0, 0, 0}}) return string.format('%.3f', t:sample(1))"), "5.000");
+    EXPECT_EQ(lua("local t = animation3d.newTrack({property = 'height', interpolation = 'bezier', times = {0, 2}, values = {0, 10}, handles = {0, 0, 0.6, 0, -0.6, 0, 0, 0}}) local times, handles = t:times(), t:handles() return #times .. ' ' .. times[2] .. ' ' .. #handles .. ' ' .. handles[3] .. ' ' .. t:values()[2]"), "2 2.0 8 0.6 10.0");
 }
 
 // A track makes new tracks from its keys one track at a time, as clips do for all their tracks.

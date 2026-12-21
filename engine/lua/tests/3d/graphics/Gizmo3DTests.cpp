@@ -24,6 +24,7 @@ TEST_F(Gizmo3DTest, CreatesGizmosWhoseOptionsAreTheirProperties) {
     EXPECT_EQ(lua("return tostring(rawequal(gizmo.world, world))"), "true");
 
     EXPECT_EQ(lua("gizmo.mode = 'rotate' gizmo.space = 'world' return gizmo.mode .. ' ' .. gizmo.space"), "rotate world");
+    EXPECT_EQ(lua("gizmo:nextMode() local wrapped = gizmo.mode gizmo:nextMode() return wrapped .. ' ' .. gizmo.mode"), "move rotate");
     EXPECT_EQ(lua("gizmo.modes = {'scale'} return gizmo.mode"), "scale");
     EXPECT_EQ(lua("gizmo.rotation = m.fromAxisAngle(m.up(), 1) gizmo.scale = m.vec3(2, 2, 2) return string.format('%.0f', gizmo.scale.x)"), "2");
     EXPECT_EQ(lua("return tostring(gizmo.dragging) .. ' ' .. tostring(gizmo.held)"), "false nil");

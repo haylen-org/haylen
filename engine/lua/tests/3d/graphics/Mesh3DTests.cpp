@@ -97,6 +97,20 @@ TEST_F(Mesh3DTest, MakesASkinnedAndMorphedMeshFromLists) {
     EXPECT_NE(lua("square.weights[2] = m.vec4(1, 0, 0, 0) square.dynamic = true graphics3d.newMesh(square)").find("A dynamic mesh takes no skin and no morph targets"), std::string::npos);
 }
 
+// The data of a mesh generates its normals and tangents, lists its triangles, drops the ones without area and measures its bounds again, and a mesh takes bounds that code gives it.
+TEST_F(Mesh3DTest, EditsTheDataOfAMeshAndTheBoundsOfAMesh) {
+    fixture.runLua("data = graphics3d.newMeshData(square)");
+    EXPECT_EQ(lua("return table.concat(data:indices(), ' ') .. ' ' .. tostring(data:has('normal'))"), "1 2 3 1 3 4 false");
+    EXPECT_EQ(lua("data:generateNormals() return tostring(data:has('normal')) .. ' ' .. tostring(data:attribute('normal')[1]:approximately({0, 0, 1}))"), "true true");
+    EXPECT_EQ(lua("data:generateTangents() local hard = data:copy() hard:generateNormals(0) return tostring(data:has('tangent')) .. ' ' .. tostring(hard:has('tangent'))"), "true false");
+    EXPECT_EQ(lua("local flat = graphics3d.newMeshData({positions = square.positions, indices = {1, 2, 3, 1, 1, 2, 1, 2, 3}}) local removed = flat:removeDegenerateTriangles() return removed .. ' ' .. table.concat(flat:indices(), ' ')"), "1 1 2 3 1 2 3");
+    EXPECT_EQ(lua("data:recomputeBounds() return data.box.min.x .. ' ' .. data.box.max.y"), "0.0 1.0");
+
+    fixture.runLua("strip = graphics3d.newMesh({positions = square.positions, indices = square.indices, dynamic = true})");
+    EXPECT_EQ(lua("strip:setBounds(m.box3d({-1, -1, -1}, {2, 2, 1})) return strip.box.min.x .. ' ' .. strip.box.max.y .. ' ' .. tostring(strip.sphere.radius > 2)"), "-1.0 2.0 true");
+    EXPECT_NE(lua("strip:setBounds(m.box3d({1, 1, 1}, {0, 0, 0}))").find("The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner."), std::string::npos);
+}
+
 // The steps of the data run on the workers and the mesh reaches the GPU on the frame thread, while data that breaks the rules rejects the promise with the sentence of `newMesh`.
 TEST_F(Mesh3DTest, MakesAMeshOnTheWorkers) {
     // clang-format off

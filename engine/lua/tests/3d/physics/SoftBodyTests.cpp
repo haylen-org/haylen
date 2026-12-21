@@ -33,6 +33,18 @@ TEST(SoftBody3DTest, HangsAClothAndReadsItsVerticesInOneCall) {
     EXPECT_EQ(fixture.lua("return tostring(positions[24 * 3 + 2] < 1.2 and positions[24 * 3 + 2] > 0.95)"), "true");
     EXPECT_EQ(fixture.lua("return tostring(math.abs(normals[1] ^ 2 + normals[2] ^ 2 + normals[3] ^ 2 - 1) < 1e-4)"), "true");
     EXPECT_EQ(fixture.lua("return tostring(world:raycast(m.ray3d({0, 3, 0.2}, {0, -1, 0}, 10)))"), "nil");
+
+    // Velocities written in one call move every vertex but the pinned ones.
+    // clang-format off
+    fixture.runLua(R"(
+        pushes = collections.newFloatBuffer(cloth.vertexCount * 3)
+        for vertex = 1, cloth.vertexCount do pushes:set(vertex * 3 - 2, {0, 0, 3}) end
+        cloth:writeVelocities(pushes)
+        velocities = collections.newFloatBuffer(cloth.vertexCount * 3)
+        cloth:readVelocities(velocities)
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return string.format('%.1f %.1f %s', velocities[3], velocities[24 * 3 + 3], tostring(cloth.awake))"), "0.0 3.0 true");
 }
 
 TEST(SoftBody3DTest, MakesBoxesBalloonsRopesAndMeshesFromTables) {

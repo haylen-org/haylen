@@ -24,6 +24,9 @@ TEST(Nodes2DTest, BuildsSavesAndDestroysTreesFromLua) {
     EXPECT_EQ(fixture.lua("local tip = tree:find('hull/gun/tip') return tip.path .. ' ' .. tip:component('text2d'):get('text') .. ' ' .. tostring(tip.parent == gun)"), "hull/gun/tip Bang true");
     EXPECT_EQ(fixture.lua("return hull.data.health .. ' ' .. hull.childCount .. ' ' .. #tree:roots() .. ' ' .. tree.size .. ' ' .. tree.componentCount"), "3 1 1 3 2");
     EXPECT_EQ(fixture.lua("hull.x = 200 tree:update() return string.format('%.1f', gun:toWorld(m.vec2(0, 0)).x)"), "200.0");
+    EXPECT_EQ(fixture.lua("gun:addTag('weapon') gun:addTag('weapon') return #gun.tags .. ' ' .. #tree:findTagged('weapon') .. ' ' .. tostring(gun:hasTag('weapon'))"), "1 1 true");
+    EXPECT_EQ(fixture.lua("gun:removeTag('weapon') gun:removeTag('weapon') return #gun.tags .. ' ' .. #tree:findTagged('weapon')"), "0 0");
+    EXPECT_EQ(fixture.lua("local spare = tree:add({name = 'spare'}) local key = spare.key local found = tree:findByKey(key) == spare spare:destroy() return tostring(found) .. ' ' .. tostring(tree:findByKey(key)) .. ' ' .. tostring(tree:findByKey(gun.key) == gun)"), "true nil true");
 
     // A prefab from the package instantiates with overrides, and a tank saves back to a description of 2D nodes.
     EXPECT_EQ(fixture.lua("local prefab = assets.load('units/tank.prefab') local tank = tree:instantiate(prefab, {overrides = {x = 40}}) return prefab.dimension .. ' ' .. tank.name .. ' ' .. tank.x .. ' ' .. tank:find('turret').x"), "2 tank 40.0 8.0");
@@ -69,7 +72,7 @@ TEST(Nodes2DTest, BuildsSavesAndDestroysTreesFromLua) {
 }
 
 TEST(Nodes2DTest, DrawsTheComponentsThatCodeChanges) {
-    test::LuaFixture fixture({{"content/units/tank.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFFFFFFFFU))}});
+    test::LuaFixture fixture({{"content/units/tank.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFFFFFFFFU))}, {"content/effects/spark.particles", R"({"texture": "../units/tank.png", "rate": 0, "bursts": [{"time": 0, "count": 4}], "cycle": "once", "duration": 0.1, "speed": 0})"}});
     // clang-format off
     fixture.runLua(R"(
         graphics = require('haylen.graphics')
@@ -104,12 +107,19 @@ TEST(Nodes2DTest, DrawsTheComponentsThatCodeChanges) {
         return tostring(graphics2d.sprite(sprite).flipHorizontal)
     )"), "true");
     // clang-format on
+    EXPECT_EQ(fixture.lua("label = tree:add({components = {text2d = {text = 'Score'}}}) graphics2d.setFont(label:component('text2d'), graphics2d.defaultFont()) return label:component('text2d'):get('text')"), "Score");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(graphics2d.setFont, near:component('sprite2d'), graphics2d.defaultFont()) return message:match('This call.*')"), "This call needs a component of the type \"text2d\".");
 
     // Particles play at their node from the emitter that code gives them.
     fixture.runLua("sparks = tree:add({components = {particles2d = {}}}) particles2d.setEmitter(sparks:component('particles2d'), {rate = 600})");
     fixture.frames(10);
     EXPECT_EQ(fixture.lua("return tostring(particles2d.emitter(sparks:component('particles2d')).count > 0)"), "true");
+
+    // A component plays the emitters of an effect that code gives it.
+    fixture.runLua("flash = tree:add({components = {particles2d = {}}}) particles2d.setEffect(flash:component('particles2d'), require('haylen.assets').load('effects/spark.particles'))");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(particles2d.emitter(flash:component('particles2d')).count > 0)"), "true");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 TEST(Nodes2DTest, TweensNodesNatively) {

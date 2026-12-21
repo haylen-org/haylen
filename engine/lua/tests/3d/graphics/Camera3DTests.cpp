@@ -173,6 +173,7 @@ TEST_F(Camera3DTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("camera.scissor = {x = 0, y = 0 / 0, width = 1, height = 1}").find("The viewport and the scissor of a camera must be rectangles of finite numbers with a width and a height above 0."), std::string::npos);
     EXPECT_EQ(lua("camera.viewport = {x = -0.25, y = 0, width = 1.5, height = 1} return camera.viewport.x"), "-0.25");
     EXPECT_EQ(lua("camera.physical = {aperture = 16, shutterTime = 0.01, iso = 100} local sunny = camera:ev100() camera.physical = nil return string.format('%.2f', sunny) .. ' ' .. tostring(camera:ev100())"), "14.64 nil");
+    EXPECT_EQ(lua("camera.exposure = 2 local plain = camera:appliedExposure() camera.physical = {aperture = 16, shutterTime = 0.01, iso = 100} local physical = camera:appliedExposure() camera.physical = nil return plain .. ' ' .. tostring(physical < 0.001) .. ' ' .. camera:appliedExposure()"), "2.0 true 2.0");
     EXPECT_NE(lua("camera.physical = {aperture = 0}").find("The focal length, the sensor, the aperture, the shutter time and the ISO of a physical camera must be finite numbers above 0."), std::string::npos);
     EXPECT_NE(lua("camera.projection = 'fisheye'").find("fisheye"), std::string::npos);
     EXPECT_NE(lua("camera:lookAt(camera.position)").find("A camera cannot look at its own position, so the point it looks at must lie apart from it."), std::string::npos);

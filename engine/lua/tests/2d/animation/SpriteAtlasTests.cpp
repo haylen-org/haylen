@@ -55,6 +55,10 @@ TEST(Animation2DTest, AnimatesSpritesFromLua) {
     EXPECT_EQ(fixture.lua("local f = atlas:frame('hero 0') return f.source.width .. ' ' .. f.offset.x .. ' ' .. f.originalSize.x .. ' ' .. string.format('%.2f %.2f', f.duration, atlas:frame('hero 1').duration)"), "8.0 4.0 16.0 0.10 0.20");
     EXPECT_EQ(fixture.lua("return animation2d.fromFrames(sheet, {{0, 0, 8, 8}, {8, 0, 8, 8}}, {framesPerSecond = 4}).duration"), "0.5");
 
+    // An atlas joins a builder with its frames and animations under a prefix, cut from the pixels of its texture.
+    EXPECT_EQ(fixture.lua("local builder = animation2d.newAtlasBuilder() builder:addAtlas('knight/', atlas, assets.load('ui/hero.png', 'image')) local merged = builder:build() return builder.count .. ' ' .. table.concat(merged:animationNames(), ',') .. ' ' .. tostring(merged:hasFrame('knight/hero 0')) .. ' ' .. merged:animation('knight/walk').frameCount"), "4 knight/back,knight/bounce,knight/hit,knight/walk true 3");
+    EXPECT_NE(fixture.lua("animation2d.newAtlasBuilder():addAtlas('knight/', atlas, require('haylen.graphics').newImage(2, 2))").find("The image of an atlas added to an atlas builder has the size of the texture of the atlas."), std::string::npos);
+
     EXPECT_NE(fixture.lua("return animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16, speed = 2})").find("Unknown option \"speed\""), std::string::npos);
     EXPECT_NE(fixture.lua("return animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16, framesPerSecond = 0})").find("framesPerSecond must be positive"), std::string::npos);
     EXPECT_NE(fixture.lua("return animation2d.fromFrames(sheet, {})").find("expected at least one frame"), std::string::npos);

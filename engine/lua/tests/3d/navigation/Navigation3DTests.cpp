@@ -181,6 +181,43 @@ TEST_F(Navigation3DTest, StepsACrowdAndReadsEveryAgentInOneCall) {
     EXPECT_NE(lua("crowd:readPositions(collections.newFloatBuffer(3))").find("The positions of 6 agents need 18 numbers, but there is room for 3."), std::string::npos);
 }
 
+// Agents of a crowd cross the links of their mesh by their kind, the crowd lists each entry of a step, and a manual crossing waits until the app lets it go.
+TEST_F(Navigation3DTest, CrossesLinksAndListsEachEntryOfAStep) {
+    // clang-format off
+    fixture.runLua(R"(
+        split = navigation3d.newSourceGeometry()
+        split:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-20, 0, -20}, spacing = 40})
+        wall(split, m.vec3(0, 1.5, 0), m.vec3(0.25, 1.5, 20))
+        split:addLink({-1, 0, -10}, {1, 0, -10}, {kind = 'teleport'})
+        split:addLink({-1, 0, 10}, {1, 0, 10}, {kind = 'jump'})
+        crowd = navigation3d.newCrowd(navigation3d.buildNavMesh(split, settings))
+        teleporting = crowd:addAgent({position = {-6, 0, -10}})
+        waiting = crowd:addAgent({position = {-6, 0, 10}, linkTraversal = 'manual'})
+        crowd:setTarget(teleporting, {6, 0, -10})
+        crowd:setTarget(waiting, {6, 0, 10})
+        entries = {}
+        for step = 1, 100 do
+            crowd:step(0.1)
+            for _, entry in ipairs(crowd:linkEntries()) do entries[entry.kind] = entry end
+        end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("local jump, teleport = entries.jump, entries.teleport return tostring(teleport.agent == teleporting) .. ' ' .. tostring(jump.agent == waiting) .. ' ' .. tostring(jump.start.x < 0 and jump['end'].x > 0) .. ' ' .. tostring(jump.link ~= teleport.link)"), "true true true true");
+    EXPECT_EQ(lua("return tostring(crowd:position(teleporting).x > 5) .. ' ' .. crowd:state(waiting) .. ' ' .. tostring(crowd:position(waiting).x < 0)"), "true onLink true");
+    EXPECT_EQ(lua("return tostring(crowd:completeLink(teleporting)) .. ' ' .. tostring(crowd:completeLink(waiting))"), "false true");
+    EXPECT_EQ(lua("for step = 1, 60 do crowd:step(0.1) end return tostring(crowd:position(waiting).x > 5)"), "true");
+}
+
+// A pillar of the geometry stands in the way of the paths beside it, and a cylinder without a radius is refused.
+TEST_F(Navigation3DTest, BakesThePillarsOfItsGeometry) {
+    fixture.runLua("hall = navigation3d.newSourceGeometry() floor(hall, 30) before = hall.vertexCount hall:addCylinder({-6, 0, 0}, {-6, 3, 0}, 1) mesh = navigation3d.buildNavMesh(hall, settings)");
+
+    EXPECT_EQ(lua("return tostring(hall.vertexCount > before) .. ' ' .. tostring(mesh:findPath({-10, 0, 0}, {-2, 0, 0}).length > 8.5)"), "true true");
+    EXPECT_NE(lua("hall:addCylinder({0, 0, 0}, {0, 3, 0}, 0)").find("The radius of a cylinder of the geometry of a navigation mesh must be a finite number above zero."), std::string::npos);
+    EXPECT_NE(lua("hall:addHeightfield({0, 0, 0}, 2, 2)").find("A heightfield of 2 columns and 2 rows needs 4 heights, but it holds 3."), std::string::npos);
+}
+
 // A steering agent of 3D turns toward and away from points in meters and wanders the same way for the same seed.
 TEST_F(Navigation3DTest, SteersAnAgentThroughSpace) {
     fixture.runLua("agent = navigation3d.newAgent({position = {0, 0, 0}, maxSpeed = 10, seed = 3}) twin = navigation3d.newAgent({position = {0, 0, 0}, maxSpeed = 10, seed = 3})");

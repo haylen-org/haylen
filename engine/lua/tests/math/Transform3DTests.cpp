@@ -32,6 +32,8 @@ TEST_F(Transform3DTest, PlacesChildrenInTheirParents) {
 
 TEST_F(Transform3DTest, RaisesClearErrors) {
     EXPECT_NE(lua("return m.transform3d({0, 0, 0}, nil, {1, 2, 1}):inverse()").find("A transform whose scale differs between axes has no inverse of the same form. Invert its matrix instead."), std::string::npos);
+    EXPECT_EQ(lua("local t = m.transform3d({0, 1, 0}, m.fromAxisAngle(m.up(), m.halfPi), {2, 2, 2}) return t:applyInverseVector(t:applyVector({3, 4, 5})):approximately({3, 4, 5}) and t:applyInverseVector({0, 0, -2}):approximately({1, 0, 0})"), "true");
+    EXPECT_NE(lua("return m.transform3d({0, 0, 0}, nil, {1, 0, 1}):applyInverseVector({1, 1, 1})").find("The transform scales an axis to zero or to infinity, so nothing undoes it."), std::string::npos);
     EXPECT_NE(lua("return m.transform3d({0, 0, 0}, nil, {1, 0, 1}):applyInverse({1, 1, 1})").find("The transform scales an axis to zero or to infinity, so nothing undoes it."), std::string::npos);
 }
 

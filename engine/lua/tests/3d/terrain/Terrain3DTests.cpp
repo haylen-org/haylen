@@ -36,6 +36,7 @@ TEST_F(Terrain3DTest, AnswersHeightsNormalsAndRays) {
     EXPECT_EQ(lua("local n = terrain:normalAt(4, 10) return tostring(math.abs(n.x + 0.2425) < 0.001)"), "true");
     EXPECT_EQ(lua("local hit = terrain:raycast(m.ray3d({8, 30, 8}, {0, -1, 0})) return hit.point.y .. ' ' .. hit.distance"), "2.0 28.0");
     EXPECT_EQ(lua("return terrain.resolution .. ' ' .. terrain.size .. ' ' .. terrain.spacing .. ' ' .. terrain.levelCount .. ' ' .. terrain.bounds.max.y"), "33 32.0 1.0 3 8.0");
+    EXPECT_EQ(lua("local heights = terrain:heights() return #heights .. ' ' .. heights[5] .. ' ' .. heights[33 + 5]"), "1089 1.0 1.0");
 }
 
 TEST_F(Terrain3DTest, TakesSixteenBitHeightsFromBytes) {
@@ -60,6 +61,12 @@ TEST_F(Terrain3DTest, EditsWithBrushesAndUndoes) {
         terrain:applyBrush({kind = 'hole', center = {20, 0, 20}, radius = 0.5})
         return terrain:weight(2, 4, 4) .. ' ' .. terrain:weight(1, 4, 4) .. ' ' .. terrain:density(1, 4, 4) .. ' ' .. tostring(terrain:isHole(20, 20)) .. ' ' .. terrain.holeCount
     )"), "255 0 255 true 1");
+    EXPECT_EQ(lua(R"(
+        terrain:setHole(3, 3)
+        local cut = terrain:isHole(3, 3)
+        terrain:setHole(3, 3, false)
+        return tostring(cut) .. ' ' .. tostring(terrain:isHole(3, 3)) .. ' ' .. terrain:sampleDensity(1, 4, 4) .. ' ' .. tostring(terrain:sampleDensity(1, 40, 4) == 0)
+    )"), "true false 1.0 true");
     // clang-format on
     EXPECT_EQ(lua("local ok, message = pcall(terrain.applyBrush, terrain, {kind = 'paint', layer = 3}) return message"), "A brush paints one of the paint layers of the terrain, and this terrain has 2.");
     EXPECT_EQ(lua("local ok, message = pcall(terrain.applyBrush, terrain, {kind = 'dig'}) return tostring(message:find('dig') ~= nil)"), "true");

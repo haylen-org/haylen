@@ -36,6 +36,7 @@ TEST_F(XrTest, OpensAnInlineSessionAndReadsItsViewInTheFrame) {
     EXPECT_NE(fixture.lua("session:locate('stage')").find("The runtime \"inline\" tracks nothing"), std::string::npos);
     EXPECT_EQ(fixture.lua("local stats = session:stats() return tostring(stats.frames > 0) .. ' ' .. stats.missedFrames .. ' ' .. session.foveation"), "true 0 0.0");
     EXPECT_NE(fixture.lua("session:requestViewScale(0.5)").find("The runtime \"inline\" draws its view at the size of the window."), std::string::npos);
+    EXPECT_NE(fixture.lua("session:requestFrameRate(90)").find("The runtime \"inline\" takes no frame rate, since the window paces its sessions."), std::string::npos);
     EXPECT_NE(fixture.lua("session.foveation = 0.5").find("so it has no foveation."), std::string::npos);
     EXPECT_NE(fixture.lua("session:locate('orbit')").find("unknown value 'orbit'"), std::string::npos);
     EXPECT_NE(fixture.lua("xr.sessionSupportAsync('holographic')").find("unknown value 'holographic'"), std::string::npos);

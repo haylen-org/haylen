@@ -148,7 +148,7 @@ TEST(Physics2DTest, ReadsTheEventsOfAStepInOneCall) {
         zone.data = 'zone'
         crate = world:addBody({position = {0, 0}, shape = physics2d.newBox({32, 32})})
         crate.data = 'crate'
-        heard, read, entered, contacts, hits, sensed = {}, {}, {}, {}, {}, {}
+        heard, read, entered, left, contacts, hits, sensed = {}, {}, {}, {}, {}, {}, {}
         world:on('contactBegin', function(a, b) heard[#heard + 1] = a.data .. ' ' .. b.data end)
         repeat
             world:step(1 / 60)
@@ -158,6 +158,9 @@ TEST(Physics2DTest, ReadsTheEventsOfAStepInOneCall) {
             for index = 1, world:readSensorBegins(sensed) do
                 entered[#entered + 1] = sensed[index].sensorData .. ' ' .. sensed[index].visitorData
             end
+            for index = 1, world:readSensorEnds(sensed) do
+                left[#left + 1] = sensed[index].sensorData .. ' ' .. sensed[index].visitorData
+            end
         until world:readHits(hits) > 0
         function readHitsAgain() return world:readHits(hits) end
     )");
@@ -165,6 +168,8 @@ TEST(Physics2DTest, ReadsTheEventsOfAStepInOneCall) {
 
     EXPECT_EQ(fixture.lua("return tostring(table.concat(read, ',') == table.concat(heard, ',')) .. ' ' .. #read"), "true 1");
     EXPECT_EQ(fixture.lua("return table.concat(entered, ',')"), "zone crate");
+    EXPECT_EQ(fixture.lua("return table.concat(left, ',')"), "zone crate");
+    EXPECT_EQ(fixture.lua("crate.position = {0, -300} world:step(1 / 60) local count = world:readContactEnds(contacts) local a, b = contacts[1].firstData, contacts[1].secondData return count .. ' ' .. tostring(a .. b == 'groundcrate' or a .. b == 'crateground')"), "1 true");
     EXPECT_EQ(fixture.lua("local a, b = hits[1].firstData, hits[1].secondData return tostring(a .. b == 'groundcrate' or a .. b == 'crateground') .. ' ' .. tostring(hits[1].speed > 0) .. ' ' .. tostring(hits[1].normalY ~= 0)"), "true true true");
 
     lua_State* L = fixture.lua();

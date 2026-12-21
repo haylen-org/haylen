@@ -25,6 +25,9 @@ TEST(Nodes3DTest, BuildsFindsAndPlacesNodesFromLua) {
     EXPECT_EQ(fixture.lua("tank.x = 20 return round(gun:toWorld(m.vec3(0, 0, 0)).x)"), "20.0");
     EXPECT_EQ(fixture.lua("return place(gun:toLocal(gun:toWorld(m.vec3(1, 2, 3))))"), "1.0 2.0 3.0");
     EXPECT_EQ(fixture.lua("return #tree:findTagged('vehicle') .. ' ' .. tostring(tank:hasTag('vehicle'))"), "1 true");
+    EXPECT_EQ(fixture.lua("gun:addTag('weapon') gun:addTag('weapon') tank:removeTag('vehicle') tank:removeTag('vehicle') return #gun.tags .. ' ' .. #tree:findTagged('weapon') .. ' ' .. #tree:findTagged('vehicle') .. ' ' .. tostring(tank:hasTag('vehicle'))"), "1 1 0 false");
+    EXPECT_EQ(fixture.lua("tank:addTag('vehicle') return tostring(tree:findByKey(gun.key) == gun) .. ' ' .. tostring(tree:findByKey(tree:add({name = 'gone'}).key) ~= nil)"), "true true");
+    EXPECT_EQ(fixture.lua("local gone = tree:find('gone') local key = gone.key gone:destroy() return tostring(tree:findByKey(key))"), "nil");
 
     // Parts of the parent that a node does not inherit, a move that keeps the world place and a look at a target.
     EXPECT_EQ(fixture.lua("gun.inheritPosition = false local p = gun.worldPosition gun.inheritPosition = true return place(p)"), "1.0 0.0 0.0");

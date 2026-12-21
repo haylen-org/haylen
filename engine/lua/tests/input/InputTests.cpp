@@ -702,6 +702,14 @@ TEST_F(InputTest, GivesEachPlayerAnActionMapWithItsOwnDevices) {
     fixture.frames(1, 0.0);
     EXPECT_EQ(lua("return second:stepButtons({'fire', 'missing', 'jump'})"), "5");
 
+    // A map of one player defines its actions apart from the actions of the app.
+    EXPECT_EQ(lua("return table.concat(second:names(), ',')"), "jump,fire");
+    lua("second:define({name = 'taunt', type = 'button', bindings = {'button:north'}})");
+    lua("second:define({name = 'jump', type = 'button', bindings = {'button:east'}})");
+    EXPECT_EQ(lua("return table.concat(second:names(), ',') .. ' ' .. second:definition('jump').bindings[1] .. ' ' .. second:definition('taunt').bindings[1]"), "jump,fire,taunt button:east button:north");
+    EXPECT_EQ(lua("return tostring(second:definition('fly')) .. ' ' .. tostring(input.actionDefinition('taunt')) .. ' ' .. #keyboard:names()"), "nil nil 2");
+    lua("second:define({name = 'jump', type = 'button', bindings = {'button:south'}}) second:remove('taunt')");
+
     EXPECT_EQ(lua("second.devices = {gamepad = 1} second.pressThreshold = 0.25 return second.pressThreshold"), "0.25");
     fixture.frames(1);
     EXPECT_EQ(lua("return second:down('jump')"), "false");

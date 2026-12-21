@@ -65,7 +65,7 @@ TEST_F(StateGraphTest, MovesBetweenStatesByConditionsTriggersAndExitTimes) {
         player:set('speed', 1)
         player:update(0.016)
         note()
-        player:set('attack', true)
+        player:trigger('attack')
         player:update(0.016)
         player:update(0.016)
         note()
@@ -84,6 +84,8 @@ TEST_F(StateGraphTest, MovesBetweenStatesByConditionsTriggersAndExitTimes) {
         return table.concat(trail, ' ') .. ' ' .. table.concat(changes, ',') .. ' ' .. animator.current
     )"), "idle:idleDown run:runDown slash:slash slash:slash idle:idleDown run:runDown fall:fall idle>run,run>slash,slash>idle,idle>run,run>fall fall");
     // clang-format on
+    EXPECT_EQ(fixture.lua("player:set('attack', true) return tostring(player:get('attack'))"), "false");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(player.trigger, player, 'speed') return message:match('The parameter.*')"), "The parameter \"speed\" is a number, not a trigger.");
 }
 
 TEST_F(StateGraphTest, TurnsTheBlendSpaceWithHysteresisAndKeepsTheShareOfThePass) {

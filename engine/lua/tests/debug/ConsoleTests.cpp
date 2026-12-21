@@ -33,6 +33,8 @@ TEST(ConsoleTest, RunsTheCommandsOfLuaUntilTheirOwnerEnds) {
     EXPECT_EQ(fixture.lua("for _, command in ipairs(debugging.commands()) do if command.name == 'gold' then return command.usage .. ' ' .. command.help end end"), "gold <integer> [word] Adds gold.");
     EXPECT_NE(fixture.lua("debugging.addCommand('x', print, {args = {'colour'}})").find("The argument kind \"colour\" is unknown."), std::string::npos);
     EXPECT_NE(fixture.lua("debugging.addCommand('x', print, {sound = true})").find("Unknown option \"sound\"."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return tostring(debugging.removeCommand('table')) .. ' ' .. tostring(debugging.removeCommand('table'))"), "true false");
+    EXPECT_EQ(fixture.lua("local ok, output = debugging.runCommand('table') return output"), "There is no command \"table\". Type \"help\" to list the commands.");
 
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
     fixture.frames(1);
@@ -55,6 +57,8 @@ TEST(ConsoleTest, RunsLinesFromOutsideOnlyInDevelopmentOrWhenTheAppTurnsItOn) {
         EXPECT_EQ(answer, "The console is off outside development runs. Set \"debug.console\" to true in \"haylen.json\" to turn it on.");
         EXPECT_EQ(commands, haylen::core::Json::array());
         EXPECT_EQ(fixture.lua("local ok, output = require('haylen.debug').runCommand('timeScale 0.5') return output"), "The time scale is 0.5.");
+        EXPECT_EQ(fixture.lua("local debugging = require('haylen.debug') return tostring(debugging.consoleEnabled()) .. ' ' .. tostring(debugging.inspectorVisible())"), "false false");
+        EXPECT_NE(fixture.lua("require('haylen.debug').setInspectorVisible(true)").find("The inspector is off outside development runs."), std::string::npos);
         EXPECT_DOUBLE_EQ(fixture.engine().getClock().getTimeScale(), 0.5);
     }
 
@@ -68,6 +72,7 @@ TEST(ConsoleTest, RunsLinesFromOutsideOnlyInDevelopmentOrWhenTheAppTurnsItOn) {
         fixture.frames(1);
         EXPECT_EQ(answer, "The app is paused.");
         EXPECT_TRUE(fixture.engine().isPaused());
+        EXPECT_EQ(fixture.lua("local debugging = require('haylen.debug') debugging.setInspectorVisible(true) local shown = debugging.inspectorVisible() debugging.setInspectorVisible(false) return tostring(debugging.consoleEnabled()) .. ' ' .. tostring(shown) .. ' ' .. tostring(debugging.inspectorVisible())"), "true true false");
 
         const auto draw = std::ranges::find(commands, "draw", [](const haylen::core::Json& command) { return command.at("name").get<std::string>(); });
         ASSERT_NE(draw, commands.end());

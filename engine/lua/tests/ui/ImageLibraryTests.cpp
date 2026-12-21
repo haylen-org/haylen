@@ -96,6 +96,11 @@ TEST_F(ImageLibraryTest, ShowsSvgDocumentsAtTheSizeTheyGiveThemselves) {
     EXPECT_EQ(getBounds(*gui, "badge").getSize(), haylen::math::Vec2(48.0F, 24.0F));
     EXPECT_EQ(getBounds(*gui, "button").getSize(), haylen::math::Vec2(24.0F, 12.0F));
     EXPECT_EQ(getContext().getImageSize("icons/badge.svg"), haylen::math::Vec2(24.0F, 12.0F));
+
+    // The constructor of Lua makes the same button, scaled by its property.
+    getFixture().runLua("ui = require('haylen.ui') made = ui.mount(ui.column{ui.imageButton{id = 'plain', image = 'icons/badge.svg'}, ui.imageButton{id = 'scaled', image = 'icons/badge.svg', scale = 2}}, {placement = 'screen'})");
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getFixture().lua("local area = made:bounds('scaled') return tostring(area ~= nil and area.width > 0)") == "true"; }));
+    EXPECT_EQ(getFixture().lua("local plain, scaled = made:bounds('plain'), made:bounds('scaled') return tostring(scaled.width == plain.width * 2 and scaled.height == plain.height * 2 and plain.width == plain.height * 2)"), "true");
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 

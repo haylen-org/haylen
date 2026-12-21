@@ -892,6 +892,23 @@ TEST_F(NavigationTest, NavigatesFromLua) {
     getFixture().runLua("sheet:dismiss()");
     frames(20);
     EXPECT_EQ(getFixture().lua("return tostring(closed) .. tostring(sheet.dismissed) .. ui.screenState(sheet.screen)"), "truetrueremoved");
+
+    // The stack of a tab that does not show takes changes, a deep link replaces every screen of a stack, and a split shows its detail and takes it away.
+    // clang-format off
+    getFixture().runLua(R"(
+        tabs:stack('a'):push(Page('song'))
+        stack:replaceAll({Page('inbox'), Page('chat')}, {effect = 'none'})
+        pane = ui.mount(ui.row{ui.column{id = 'list', grow = 1}, ui.column{id = 'detail', grow = 1}}, {placement = 'screen'})
+        split = ui.newNavigationSplit{primary = {gui = pane, id = 'list'}, detail = {gui = pane, id = 'detail'}, root = Page('people')}
+        person = Page('person')
+        split:showDetail(person)
+    )");
+    // clang-format on
+    frames(20);
+    EXPECT_EQ(getFixture().lua("return tostring(tabs:stack('b') == tabs.current) .. ' ' .. tabs:stack('a').top.name .. ' ' .. stack.size .. ' ' .. stack.screens[1].name .. ' ' .. stack.top.name .. ' ' .. tostring(split.hasDetail)"), "true song 2 inbox chat true");
+    getFixture().runLua("split:clearDetail()");
+    frames(20);
+    EXPECT_EQ(getFixture().lua("return tostring(split.hasDetail) .. ' ' .. ui.screenState(person)"), "false removed");
 }
 
 // A back hook that pops its stack itself takes the back, so the screen under it stays.

@@ -107,6 +107,45 @@ TEST_F(ComponentTest, DrawsEveryKind) {
     EXPECT_GT(getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances, 0U);
 }
 
+// The constructors of Lua make the nodes of the layout, form and status kinds, which the GUI builds and lays out like the nodes of a file.
+TEST_F(ComponentTest, LaysOutTheNodesThatTheConstructorsOfLuaMake) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        made = ui.mount(ui.scroll{height = 1080, ui.column{padding = 16,
+            ui.sectionTitle{id = 'title', text = 'Audio'},
+            ui.emptyState{id = 'empty', title = 'Nothing here', message = 'Chop some trees'},
+            ui.grid{id = 'grid', columns = 3, ui.badge{id = 'badge', text = 'New', tone = 'accent', solid = true}, ui.statusIndicator{id = 'status', text = 'Online'}, ui.avatar{id = 'avatar', name = 'Ana Souza'}},
+            ui.stack{id = 'stack', height = 80, ui.panel{}, ui.label{text = 'Over', align = 'center'}},
+            ui.divider{id = 'divider'},
+            ui.filterField{id = 'filter', value = 'wood'},
+            ui.chip{id = 'chip', text = 'Chip', selected = true},
+            ui.tabs{id = 'tabs', items = {{id = 'one', text = 'One'}, {id = 'two', text = 'Two'}}, ui.label{text = 'First'}, ui.label{text = 'Second'}},
+            ui.settingsForm{id = 'form', ui.settingsRow{id = 'row', label = 'Fullscreen', ui.toggle{}}, ui.settingsActions{id = 'actions', ui.button{text = 'Save', variant = 'primary'}}},
+            ui.safeArea{id = 'safe', ui.spacer{height = 10}},
+            ui.touchButton{id = 'touch', action = 'jump', text = 'A', size = 80},
+        }}, {placement = 'screen'})
+    )");
+    // clang-format on
+    frames(3);
+
+    ASSERT_EQ(getEngine().getError(), nullptr) << getEngine().getError()->what();
+    // clang-format off
+    EXPECT_EQ(script.lua(R"(
+        local laid = {}
+        for _, node in ipairs(made:inspect()) do
+            if node.id and (node.measured.width > 0 or node.measured.height > 0) then laid[node.id] = node.kind end
+        end
+        local kinds = {}
+        for _, id in ipairs({'title', 'empty', 'grid', 'badge', 'status', 'avatar', 'stack', 'divider', 'filter', 'chip', 'tabs', 'form', 'row', 'actions', 'safe', 'touch'}) do
+            kinds[#kinds + 1] = tostring(laid[id])
+        end
+        return table.concat(kinds, ',')
+    )"), "sectionTitle,emptyState,grid,badge,statusIndicator,avatar,stack,divider,filterField,chip,tabs,settingsForm,settingsRow,settingsActions,safeArea,touchButton");
+    // clang-format on
+}
+
 TEST_F(ComponentTest, WrapsTextTheSameWayAtItsMeasuredWidth) {
     frames();
     const std::string text = "Thrusts push enemies away. Special charges ahead, and every word must stay on its measured line.";

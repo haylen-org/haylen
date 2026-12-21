@@ -40,6 +40,7 @@ TEST_F(Articulation3DTest, SwingsATreeOfLinksWhoseJointsStayClosed) {
     EXPECT_EQ(fixture.lua("return tostring(load.position.x > 0.5)"), "true");
     EXPECT_EQ(fixture.lua("local angle = arm:jointPosition(7) return tostring(angle >= -0.52 and angle <= 0.52)"), "true");
     EXPECT_EQ(fixture.lua("arm:setJointPosition(7, 0.25) return string.format('%.2f', arm:jointPosition(7))"), "0.25");
+    EXPECT_EQ(fixture.lua("arm:setJointRotation(2, m.fromAxisAngle({1, 0, 0}, 0.3)) arm:setJointAngularVelocity(2, {0, 0, 2}) local rotation, spin = arm:jointRotation(2), arm:jointAngularVelocity(2) return string.format('%.2f %.2f %.2f', rotation.x, rotation.w, spin.z)"), "0.15 0.99 2.00");
 }
 
 TEST_F(Articulation3DTest, HangsFromABodyFallsAsleepAndPlacesItsFreeRoot) {

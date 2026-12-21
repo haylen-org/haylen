@@ -40,6 +40,11 @@ TEST(ConversationTest, LoadsAssetsLocalizesLinesAndEndsListenersWithTheirOwner) 
     EXPECT_NE(fixture.lua("talk:start('start', {speed = 1})").find("Unknown option \"speed\"."), std::string::npos);
     EXPECT_NE(fixture.lua("conversation.newConversation({nodes = {a = {next = 'b'}}})").find("The key \"nodes.a.next\" of the table of \"conversation.newConversation\" leads to the node \"b\", which the conversation does not have."), std::string::npos);
     EXPECT_EQ(fixture.lua("return table.concat(talk.texts, ',') .. ' ' .. talk.nodes[1]"), "smith.hello,Plain text.,choice.buy,choice.leave start");
+
+    // A variable that the app changes during a walk reaches the choices that the walk offers later.
+    EXPECT_EQ(fixture.lua("local poor = talk:start('start', {variables = {gold = 5}}) poor:advance() poor:advance() return #poor.choices"), "1");
+    EXPECT_EQ(fixture.lua("local rich = talk:start('start', {variables = {gold = 5}}) rich:setVariable('gold', 50) rich:advance() rich:advance() return #rich.choices .. ' ' .. tostring(rich.variables.gold == 50)"), "2 true");
+    EXPECT_NE(fixture.lua("talk:start('start'):setVariable('gold', print)").find("A function cannot be converted to JSON."), std::string::npos);
 }
 
 TEST(ConversationTest, ListenersWithoutAnOwnerEndWithTheirStateAndNeverKeepItAlive) {

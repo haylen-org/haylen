@@ -181,6 +181,9 @@ TEST_F(SnapshotsTest, HoldsTheSoundsOfTheStepsThatPlayAgain) {
 
     EXPECT_EQ(fixture.lua("return tostring(held.active) .. ' ' .. tostring(holding) .. ' ' .. tostring(played.active) .. ' ' .. tostring(snapshots.resimulating())"), "false true true false");
     EXPECT_EQ(fixture.lua("return table.concat(changes, ' ')"), "true false");
+
+    // An app holds the plays for a reason of its own, apart from the steps that play again.
+    EXPECT_EQ(fixture.lua("audio.setHoldingPlays(true) local quiet = audio.play(sound) local holds = audio.holdingPlays() audio.setHoldingPlays(false) return tostring(quiet.active) .. ' ' .. tostring(holds) .. ' ' .. tostring(audio.holdingPlays()) .. ' ' .. tostring(audio.play(sound).active)"), "false true false true");
 }
 
 } // namespace haylen::lua::core

@@ -37,6 +37,23 @@ TEST_F(Skeleton2DTest, PosesSkeletonsThroughClipPlayers) {
     // clang-format on
     EXPECT_EQ(fixture.lua("hero:setIkTarget('reach', 220, 250) hero:setIkMix('reach', 1) hero:computeWorldTransforms() local bounds = hero:bounds() return tostring(bounds.width > 0) .. ' ' .. hero.skeleton:duration('lift')"), "true 1.0");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(animation2d.newClipPlayer, hero.skeleton, 'fly') return message:match('The skeleton.*')"), "The skeleton has no clip \"fly\".");
+
+    // A target that the pose stops naming gives the constraint back its target bone, which stands at the same place.
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local tip = function() local x, y = hero:point('tip') return string.format('%.1f %.1f', x, y) end
+        local reached = tip()
+        hero:clearIkTarget('reach')
+        hero:computeWorldTransforms()
+        local bone = tip()
+        hero:setIkTarget('reach', 300, 300)
+        hero:computeWorldTransforms()
+        return tostring(bone ~= reached) .. ' ' .. tostring(tip() == bone)
+    )"), "true true");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("hero:setAttachment('tip', nil) local hidden = hero:point('tip') hero:setAttachment('tip', 'tip') return tostring(hidden) .. ' ' .. tostring(hero:point('tip') ~= nil)"), "nil true");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(hero.setAttachment, hero, 'wing', 'tip') return message:match('The skeleton.*')"), "The skeleton has no slot \"wing\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(hero.setAttachment, hero, 'tip', 'spark') return message:match('The slot.*')"), "The slot \"tip\" has no attachment \"spark\" in the skin \"sword\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(animation2d.newSkeleton, {bones = {{name = 'root', x = 'left'}}}, assets.load('hero.json', 'spriteAtlas2d')) return message:match('The key.*')"), "The key \"bones[0].x\" of \"animation2d.newSkeleton\" needs a number, not \"left\".");
 }
 

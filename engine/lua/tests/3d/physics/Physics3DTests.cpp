@@ -206,6 +206,7 @@ TEST(Physics3DTest, MakesShapesInMetersWithTheirVolumeAndMass) {
     EXPECT_EQ(fixture.lua("return string.format('%.3f %.1f %.2f %s %s', hull.volume, tall.mass, low.centerOfMass.y, tostring(pair.solid), ball.backend)"), "1.000 1000.0 -0.40 true jolt");
     EXPECT_EQ(fixture.lua("return tostring(ball == ball) .. ' ' .. tostring(ball == crate)"), "true false");
     EXPECT_EQ(fixture.lua("local corners = physics3d.newBox({1, 2, 3}, {convexRadius = 0}):triangles() return string.format('%d %.1f', #corners, math.abs(corners[1]) + math.abs(corners[2]) + math.abs(corners[3]))"), "108 3.0");
+    EXPECT_EQ(fixture.lua("local barrel, limb = physics3d.newCylinder(1, 0.5), physics3d.newTaperedCapsule(1, 0.2, 0.3) return string.format('%s %s %.3f %.2f %.2f', barrel.kind, limb.kind, barrel.volume, barrel.bounds.max.y, limb.bounds.max.y - limb.bounds.min.y)"), "cylinder taperedCapsule 0.785 0.50 1.00");
 }
 
 // A drawing of a shape reads the geometry the physics holds, with the fields that make its kind, so a small box gives the rounding it resolved and a compound its children in its own space.
