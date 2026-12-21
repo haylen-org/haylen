@@ -1,6 +1,6 @@
 # 🧱 Network architecture
 
-This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the thread of each part, what each platform carries, how a plugin brings a peer of its own and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
+This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the WebRTC sessions of the browser, the thread of each part, what each platform carries, how a plugin brings a peer of its own and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
 
 ## The layers
 
@@ -9,7 +9,7 @@ Each layer reaches only the layer under it, so a layer changes without touching 
 | Layer | What it holds | Where it lives |
 | --- | --- | --- |
 | Transports | The HTTP client, the WebSocket client, the TCP and UDP sockets and servers of Varn, and MessagePack. | The engine, on every platform that allows each one. |
-| Peers | `net::Peer`, the connection of one player to a session of players, and the local network. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
+| Peers | `net::Peer`, the connection of one player to a session of players, the local network and the WebRTC session. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
 | Sessions and models | Matchmaking, the server of a game and the models that keep a match in step, such as one that rolls back. | Plugins and apps. |
 
 The code of the top layer reaches the network only through `net::Peer`, so it runs on every transport. The engine holds only the general pieces that every model of a match uses, and each model is a plugin that apps choose. A client of the game server of another company is a plugin too, written in Lua on the transports of the first layer with the model of its own server, so it skips the peers.
@@ -74,6 +74,59 @@ for index = 1, 4 do
 end
 ```
 
+## WebRTC
+
+A WebRTC session connects the player of a page to other players over the data channels of WebRTC, which browsers carry directly between two players where their networks allow it and through a TURN server where they do not. The session holds the peer of its player, so a match runs on it as it runs on the local network. Every connection opens three channels, one for each channel of the peer, so a message of the `unreliable` channel is sent once and never again. The largest message is 256 KiB on the reliable channels and 1200 bytes on the unreliable one, which fits in one packet of a network.
+
+The app gives every player its ID, such as the ID of its lobby, and carries the signals between two players, since WebRTC needs a way to reach a player before the connection exists. The session hands each signal to the app with `receive`, the app sends it to the other player through its server or a WebSocket, and that player hands it to its session with `signal`. One of the two players connects, and the other answers the first signal it gets.
+
+```lua
+local net = require('haylen.net')
+local json = require('json')
+
+local session = net.newWebRtcSession({iceServers = {{urls = {'stun:stun.example.com'}}}})
+local peer = session:addPeer('member', lobby.localId)
+for _, member in ipairs(lobby.members) do
+    if member.id > lobby.localId then
+        session:connect(member.id)
+    end
+end
+
+-- The server of the lobby carries the signals between its members.
+socket:on('message', function(text)
+    local message = json.decode(text)
+    session:signal(message.from, message.signal)
+end)
+
+local scene = {}
+
+function scene:update(dt)
+    for _, item in ipairs(session:receive()) do
+        if item.kind == 'signal' then
+            socket:send(json.encode({to = item.player, signal = item.text}))
+        end
+    end
+
+    for _, event in ipairs(peer:receive()) do
+        -- The same events as on the local network.
+    end
+end
+
+return scene
+```
+
+```cpp
+#include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/WebRtcSession.hpp"
+
+haylen::net::NetPlugin& plugin = engine.getService<haylen::net::NetPlugin>();
+const std::shared_ptr<haylen::net::WebRtcSession> session = plugin.createWebRtcSession({.iceServers = {{.urls = {"stun:stun.example.com"}}}});
+haylen::net::Peer peer = session->addPeer(haylen::net::Peer::Role::Member, 1);
+session->connect(2);
+```
+
+The page carries the connections through the service `haylen.platform.PeerConnections` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and their events reach the engine at the next frame. The round trip of `stats` is the one that the browser measures, and its loss is `0`, since the reliable channels send again what was lost. The tests `WebRtcSessionTest` run the suite `PeerContractTest` on a session whose connections a fake platform carries in memory.
+
 ## Threads and the path of a message
 
 Every peer and every transport of the engine works on the frame thread, and no call of a peer blocks it. A message of the local network is a copy in the memory of the network, which `advance` moves to the peer it goes to. Once the buffers of the network have grown to the size of a step, a send, a step and a receive allocate nothing.
@@ -85,6 +138,7 @@ A WebSocket of the engine runs on the sockets of the event loop of the engine on
 | Transport | Desktops | iOS, iPadOS, tvOS and Mac Catalyst | Android | Web |
 | --- | --- | --- | --- | --- |
 | Local network | Yes | Yes | Yes | Yes |
+| WebRTC session | No, since the engine holds no library of WebRTC | No, for the same reason | No, for the same reason | Yes, through the `RTCPeerConnection` of the page |
 | WebSocket client | Yes | Yes | Yes | Yes, through the WebSocket of the page |
 | HTTP client | Yes | Yes, through `NSURLSession` | Yes, through `HttpURLConnection` | Yes, through `fetch` of the page |
 | TCP and UDP sockets | Yes | Yes | Yes | No, since browsers open no raw sockets |

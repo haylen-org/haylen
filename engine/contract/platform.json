@@ -160,6 +160,56 @@
       ]
     },
     {
+      "name": "PeerConnection",
+      "documentation": "One connection of `haylen.platform.PeerConnections`, which signals and sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, so the other side hears it close, and no call reaches it after that.",
+      "enums": [
+        {
+          "name": "Channel",
+          "documentation": "How a channel delivers its messages.",
+          "values": [
+            {"name": "reliableOrdered", "documentation": "Every message once and in order."},
+            {"name": "reliableUnordered", "documentation": "Every message once in any order."},
+            {"name": "unreliable", "documentation": "A message at most once, which nothing sends again."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "offer",
+          "documentation": "Starts the connection on this side, which then reports the signals that the other side needs.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "signal",
+          "documentation": "Hands the connection a signal that the other side reported, as the other side reported it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "text", "type": "string", "documentation": "The signal of the other side."}
+          ]
+        },
+        {
+          "name": "send",
+          "documentation": "Sends a message on a channel of the open connection.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "channel", "type": "enum<Channel>", "documentation": "The channel of the message."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes of the message."}
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Ends the connection without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "VideoDecoder",
       "documentation": "A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.",
       "enums": [
@@ -615,6 +665,52 @@
             {"name": "events", "type": "callback<Event>", "documentation": "The callback that receives what happens to the connection, which the connection releases with itself."}
           ],
           "returns": {"type": "object<WebSocketConnection>", "documentation": "The connection, which the caller releases."}
+        }
+      ]
+    },
+    {
+      "name": "PeerConnections",
+      "kind": "singleton",
+      "documentation": "The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the platform provides it, and a port brings its own.",
+      "absent": "This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.",
+      "enums": [
+        {
+          "name": "EventKind",
+          "documentation": "What happened to a connection.",
+          "values": [
+            {"name": "signal", "documentation": "The connection has a signal for the other side, a description of the session or a candidate of its network, which the app carries to the other side as it is."},
+            {"name": "opened", "documentation": "Every channel of the connection opened."},
+            {"name": "received", "documentation": "A message of the other side arrived whole on a channel."},
+            {"name": "measured", "documentation": "The connection measured the time of a round trip to the other side."},
+            {"name": "failed", "documentation": "The connection failed, which a closed event follows."},
+            {"name": "closed", "documentation": "The connection ended, after which it reports nothing more."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Event",
+          "documentation": "What happened to a connection, with what it carries.",
+          "fields": [
+            {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
+            {"name": "channel", "type": "enum<PeerConnection.Channel>", "documentation": "The channel that a message arrived on."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes of a message that arrived, which stay valid while the callback runs."},
+            {"name": "roundTrip", "type": "f64", "documentation": "The seconds of a round trip that the connection measured."},
+            {"name": "text", "type": "string", "documentation": "The signal for the other side or the sentence of a failure, which stays valid while the callback runs."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Makes a connection with the configuration of its network, which starts once `offer` asks it to on one side and the first signal of that side reaches the other, and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "configuration", "type": "string", "documentation": "The JSON of the configuration of the network of the connection, an object whose `iceServers` lists the STUN and TURN servers, each with its `urls` and, for a TURN server, its `username` and `credential`."},
+            {"name": "events", "type": "callback<Event>", "documentation": "The callback that receives what happens to the connection, which the connection releases with itself."}
+          ],
+          "returns": {"type": "object<PeerConnection>", "documentation": "The connection, which the caller releases."}
         }
       ]
     },

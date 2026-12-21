@@ -3441,6 +3441,182 @@ class HaylenWorkerEditor extends HaylenEditor {
 }
 
 // The Worker mode: the runtime runs in a dedicated worker that `haylen-worker.js` starts next to the runtime script of `Module.haylen.runtimeUrl`, `haylen.js` next to the page by default. The worker draws into the canvas as an `OffscreenCanvas` and reaches the page through messages: the page posts the input over the canvas, the state of the page that the engine reads during a frame, the requests of the editor and the calls of the page into the engine, and the worker posts the calls of the engine into the page, the answers of the editor and a heartbeat. So an editor ends a runtime that stops answering with `Module.haylen.editor.terminate()` while the page goes on. The bridge offers the page side the same functions as the engine side does on the page.
+// The WebRTC connections of the app, which `BrowserPeerConnections.cpp` drives by the id of each one. Browsers run WebRTC only on the page, so in the Worker mode the worker reaches them through messages and the bytes of each message cross to the worker. Each connection has three data channels that both sides make with the same ids, so neither announces them, in the order of `PeerConnection.Channel` of the plugin contract: one that delivers every message once and in order, one that delivers every message once in any order and one that sends nothing again. The signals of a connection are JSON with its `description` or a `candidate` of its network, and the work of each connection runs in the order its signals arrive, so a candidate never reaches the connection before the description it belongs to.
+class HaylenPeerConnections {
+    static kChannels = [{ id: 0, ordered: true }, { id: 1, ordered: false }, { id: 2, ordered: false, maxRetransmits: 0 }];
+    static kStatsMilliseconds = 1000;
+
+    constructor(page) {
+        this.page = page;
+        this.connections = new Map();
+    }
+
+    // A browser without WebRTC or a configuration that it refuses fails the connection, which then closes.
+    open(id, configuration) {
+        if (typeof RTCPeerConnection === "undefined") {
+            this.end(id, "This browser has no WebRTC, so the app cannot connect to other players directly.");
+            return;
+        }
+
+        let connection;
+        try {
+            connection = new RTCPeerConnection(JSON.parse(configuration));
+        } catch (error) {
+            this.end(id, "The browser refused the configuration of the WebRTC connection: " + error.message);
+            return;
+        }
+
+        const entry = { connection, channels: [], open: 0, work: Promise.resolve(), timer: null };
+        this.connections.set(id, entry);
+        connection.onicecandidate = (event) => {
+            if (event.candidate !== null) {
+                this.page.callEngine("haylen_web_peer_signal", ["number", "string"], [id, JSON.stringify({ candidate: event.candidate.toJSON() })]);
+            }
+        };
+        connection.onconnectionstatechange = () => {
+            if (connection.connectionState === "failed") {
+                this.fail(id, "The WebRTC connection found no way to the other player, such as through a TURN server.");
+            }
+        };
+        entry.channels = HaylenPeerConnections.kChannels.map((options, channel) => {
+            const dataChannel = connection.createDataChannel("haylen-" + channel, { negotiated: true, ...options });
+            dataChannel.binaryType = "arraybuffer";
+            dataChannel.onopen = () => this.channelOpened(id, entry);
+            dataChannel.onmessage = (event) => this.page.callEngine("haylen_web_peer_received", ["number", "number", "buffers"], [id, channel, [new Uint8Array(event.data)]]);
+            dataChannel.onclose = () => this.end(id, null);
+            return dataChannel;
+        });
+    }
+
+    // The connection opened once every channel opened, and from then on the page measures its round trip.
+    channelOpened(id, entry) {
+        entry.open += 1;
+        if (entry.open < entry.channels.length) {
+            return;
+        }
+
+        this.page.callEngine("haylen_web_peer_opened", ["number"], [id]);
+        entry.timer = setInterval(() => this.measure(id, entry), HaylenPeerConnections.kStatsMilliseconds);
+    }
+
+    // The round trip is the one of the pair of network candidates that carries the connection, and a connection that ended meanwhile reports nothing.
+    measure(id, entry) {
+        entry.connection.getStats().then(
+            (report) => {
+                if (this.connections.get(id) !== entry) {
+                    return;
+                }
+
+                for (const stats of report.values()) {
+                    if (stats.type === "candidate-pair" && stats.nominated && stats.state === "succeeded" && stats.currentRoundTripTime !== undefined) {
+                        this.page.callEngine("haylen_web_peer_measured", ["number", "number"], [id, stats.currentRoundTripTime]);
+                        return;
+                    }
+                }
+            },
+            (error) => {
+                if (this.connections.get(id) === entry) {
+                    this.fail(id, "The WebRTC connection could not measure its round trip: " + error.message);
+                }
+            },
+        );
+    }
+
+    // Runs the work of a connection after the work before it, and a step that fails fails the connection.
+    queue(id, work) {
+        const entry = this.connections.get(id);
+        if (entry === undefined) {
+            return;
+        }
+
+        entry.work = entry.work.then(() => work(entry.connection)).catch((error) => this.fail(id, "The WebRTC connection could not negotiate with the other player: " + error.message));
+    }
+
+    offer(id) {
+        this.queue(id, async (connection) => {
+            await connection.setLocalDescription(await connection.createOffer());
+            this.page.callEngine("haylen_web_peer_signal", ["number", "string"], [id, JSON.stringify({ description: connection.localDescription.toJSON() })]);
+        });
+    }
+
+    // An offer of the other side gets the answer of this side, and a signal that is no JSON fails the connection.
+    signal(id, text) {
+        this.queue(id, async (connection) => {
+            const signal = JSON.parse(text);
+            if (signal.candidate !== undefined) {
+                await connection.addIceCandidate(signal.candidate);
+                return;
+            }
+
+            await connection.setRemoteDescription(signal.description);
+            if (signal.description.type === "offer") {
+                await connection.setLocalDescription(await connection.createAnswer());
+                this.page.callEngine("haylen_web_peer_signal", ["number", "string"], [id, JSON.stringify({ description: connection.localDescription.toJSON() })]);
+            }
+        });
+    }
+
+    // A message for a channel that no longer opens is dropped, like the browser drops data sent while a connection closes, since the end of the connection follows. A channel that refuses a message fails the connection.
+    send(id, channel, bytes) {
+        const entry = this.connections.get(id);
+        if (entry === undefined || entry.channels[channel].readyState !== "open") {
+            return;
+        }
+
+        try {
+            entry.channels[channel].send(bytes);
+        } catch (error) {
+            this.fail(id, "The WebRTC connection could not send a message: " + error.message);
+        }
+    }
+
+    fail(id, message) {
+        if (this.connections.has(id)) {
+            this.end(id, message);
+        }
+    }
+
+    // Ends the connection once, with the sentence of its failure if it failed, and tells the engine.
+    end(id, message) {
+        const known = this.connections.has(id);
+        this.release(id);
+        if (message !== null) {
+            this.page.callEngine("haylen_web_peer_failed", ["number", "string"], [id, message]);
+        }
+
+        if (known || message !== null) {
+            this.page.callEngine("haylen_web_peer_closed", ["number"], [id]);
+        }
+    }
+
+    // Ends the connection without telling the engine.
+    release(id) {
+        const entry = this.connections.get(id);
+        if (entry === undefined) {
+            return;
+        }
+
+        this.connections.delete(id);
+        clearInterval(entry.timer);
+        for (const dataChannel of entry.channels) {
+            dataChannel.onopen = null;
+            dataChannel.onmessage = null;
+            dataChannel.onclose = null;
+        }
+
+        entry.connection.onicecandidate = null;
+        entry.connection.onconnectionstatechange = null;
+        entry.connection.close();
+    }
+
+    // Ends every connection, once the worker that held them ended without releasing them.
+    releaseEvery() {
+        for (const id of [...this.connections.keys()]) {
+            this.release(id);
+        }
+    }
+}
+
 class HaylenWorkerBridge {
     // The kinds of input that the worker translates, in the order of `worker::Runtime::Change` and `Touches::Phase` of the engine.
     static kChanges = { focusGained: 0, focusLost: 1, mouseEnter: 2, mouseLeave: 3, resized: 4 };
@@ -3710,6 +3886,7 @@ class HaylenWorkerBridge {
         page.wakeLock.release();
         page.pointerLock.release();
         page.device.stopEvery();
+        page.peerConnections.releaseEvery();
         return page.audio.dispose();
     }
 
@@ -3907,6 +4084,7 @@ class HaylenPage {
         this.wakeLock = new HaylenWakeLock(this);
         this.clipboard = new HaylenClipboard(this);
         this.screenOrientation = new HaylenOrientation(this);
+        this.peerConnections = new HaylenPeerConnections(this);
         // The engine side: the `HaylenRuntime` of `haylen-runtime.js` on the page, and the bridge to the worker in the Worker mode.
         this.worker = this.hostedInWorker ? new HaylenWorkerBridge(this) : null;
         this.engine = this.worker ?? runtime;

@@ -1097,6 +1097,7 @@ class HaylenPageLink {
         this.accessibility = new HaylenAccessibilityLink(this);
         this.textFields = new HaylenTextFieldsLink(this);
         this.device = new HaylenDeviceLink(this);
+        this.peerConnections = new HaylenPeerConnectionsLink(this);
     }
 
     // The buffers of the values of a call, which move to the page, while the memory of the module stays.
@@ -1452,6 +1453,33 @@ class HaylenDeviceLink {
 
     stop(report) {
         this.link.callPage("device.stop", [report]);
+    }
+}
+
+// The WebRTC connections of the page in the Worker mode, since browsers run WebRTC only on the page.
+class HaylenPeerConnectionsLink {
+    constructor(link) {
+        this.link = link;
+    }
+
+    open(id, configuration) {
+        this.link.callPage("peerConnections.open", [id, configuration]);
+    }
+
+    offer(id) {
+        this.link.callPage("peerConnections.offer", [id]);
+    }
+
+    signal(id, text) {
+        this.link.callPage("peerConnections.signal", [id, text]);
+    }
+
+    send(id, channel, bytes) {
+        this.link.callPage("peerConnections.send", [id, channel, bytes]);
+    }
+
+    release(id) {
+        this.link.callPage("peerConnections.release", [id]);
     }
 }
 

@@ -7,6 +7,8 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
+#include "haylen/platform/PeerConnectionClient.hpp"
+#include "haylen/platform/PeerConnectionsClient.hpp"
 #include "haylen/platform/WebSocketConnectionClient.hpp"
 #include "haylen/platform/WebSocketsClient.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -14,6 +16,7 @@
 #include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
 #include "platform/web/BrowserAudioOutput.hpp"
+#include "platform/web/BrowserPeerConnections.hpp"
 #include "platform/web/BrowserWebSockets.hpp"
 #include "platform/web/WebAccessibilitySettings.hpp"
 #include "platform/web/WebBattery.hpp"
@@ -228,6 +231,31 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_socket_closed(int id, int code, const char*
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_socket_failed(int id, const char* message) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::net::BrowserWebSockets>().report(id, {.kind = haylen::platform::WebSocketsClient::EventKind::Failed, .text = message}); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_peer_signal(int id, const char* text) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::BrowserPeerConnections>().report(id, {.kind = haylen::platform::PeerConnectionsClient::EventKind::Signal, .text = text}); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_peer_opened(int id) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::BrowserPeerConnections>().report(id, {.kind = haylen::platform::PeerConnectionsClient::EventKind::Opened}); });
+}
+
+// The page hands the bytes of a message as a table of one address and one size, which stay valid while the call runs.
+EMSCRIPTEN_KEEPALIVE void haylen_web_peer_received(int id, int channel, const std::uint32_t* buffers, int) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::BrowserPeerConnections>().report(id, {.kind = haylen::platform::PeerConnectionsClient::EventKind::Received, .channel = static_cast<haylen::platform::PeerConnectionClient::Channel>(channel), .data = std::span(reinterpret_cast<const std::byte*>(static_cast<std::uintptr_t>(buffers[0])), buffers[1])}); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_peer_measured(int id, double roundTrip) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::BrowserPeerConnections>().report(id, {.kind = haylen::platform::PeerConnectionsClient::EventKind::Measured, .roundTrip = roundTrip}); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_peer_failed(int id, const char* message) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::BrowserPeerConnections>().report(id, {.kind = haylen::platform::PeerConnectionsClient::EventKind::Failed, .text = message}); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_peer_closed(int id) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::BrowserPeerConnections>().report(id, {.kind = haylen::platform::PeerConnectionsClient::EventKind::Closed}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_store_received(int request, const std::uint8_t* bytes, int size, int ok) {

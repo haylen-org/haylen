@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `100a66a3dd8b3ea48fae3de341e26bbc3c6f488d458f9c9862a7dfa33f563079`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5cf941073847a7ab968de44ec8ca02537cb6075b586cd7f153cbc4a8288a67bc`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -80,6 +80,9 @@ static const uint64_t HAYLEN_PLATFORM_GPU_SURFACE_TYPE = 0xA61928966D150EECULL;
 
 // The kind of a message.
 enum HaylenPlatformWebSocketConnectionMessageKind { HAYLEN_PLATFORM_WEB_SOCKET_CONNECTION_MESSAGE_KIND_TEXT = 0, HAYLEN_PLATFORM_WEB_SOCKET_CONNECTION_MESSAGE_KIND_BINARY = 1 };
+
+// How a channel delivers its messages.
+enum HaylenPlatformPeerConnectionChannel { HAYLEN_PLATFORM_PEER_CONNECTION_CHANNEL_RELIABLE_ORDERED = 0, HAYLEN_PLATFORM_PEER_CONNECTION_CHANNEL_RELIABLE_UNORDERED = 1, HAYLEN_PLATFORM_PEER_CONNECTION_CHANNEL_UNRELIABLE = 2 };
 
 // What a read of a frame found.
 enum HaylenPlatformVideoDecoderRead { HAYLEN_PLATFORM_VIDEO_DECODER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_DECODER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_DECODER_READ_END = 2 };
@@ -222,6 +225,22 @@ typedef struct HaylenPlatformWebSocketsEvent {
 
 // The id of the type of `HaylenPlatformWebSocketsEvent`, the hash of `haylen.platform.WebSockets.Event`.
 static const uint64_t HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_TYPE = 0x40287905C39CE36FULL;
+
+// What happened to a connection.
+enum HaylenPlatformPeerConnectionsEventKind { HAYLEN_PLATFORM_PEER_CONNECTIONS_EVENT_KIND_SIGNAL = 0, HAYLEN_PLATFORM_PEER_CONNECTIONS_EVENT_KIND_OPENED = 1, HAYLEN_PLATFORM_PEER_CONNECTIONS_EVENT_KIND_RECEIVED = 2, HAYLEN_PLATFORM_PEER_CONNECTIONS_EVENT_KIND_MEASURED = 3, HAYLEN_PLATFORM_PEER_CONNECTIONS_EVENT_KIND_FAILED = 4, HAYLEN_PLATFORM_PEER_CONNECTIONS_EVENT_KIND_CLOSED = 5 };
+
+// What happened to a connection, with what it carries.
+typedef struct HaylenPlatformPeerConnectionsEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    uint32_t channel;
+    HaylenBytes data;
+    double roundTrip;
+    HaylenString text;
+} HaylenPlatformPeerConnectionsEvent;
+
+// The id of the type of `HaylenPlatformPeerConnectionsEvent`, the hash of `haylen.platform.PeerConnections.Event`.
+static const uint64_t HAYLEN_PLATFORM_PEER_CONNECTIONS_EVENT_TYPE = 0xFD5234671172867CULL;
 
 // The orientation that the person turns the device to.
 enum HaylenPlatformTurnScreenOrientation { HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_LANDSCAPE = 0, HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_PORTRAIT = 1 };
@@ -868,6 +887,18 @@ typedef struct HaylenPlatformWebSocketConnectionTable {
     void (*release)(void* self);
 } HaylenPlatformWebSocketConnectionTable;
 
+// One connection of `haylen.platform.PeerConnections`, which signals and sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, so the other side hears it close, and no call reaches it after that.
+typedef struct HaylenPlatformPeerConnectionTable {
+    // Starts the connection on this side, which then reports the signals that the other side needs.
+    HaylenResult (*offer)(void* self, HaylenError* error);
+    // Hands the connection a signal that the other side reported, as the other side reported it.
+    HaylenResult (*signal)(void* self, HaylenString text, HaylenError* error);
+    // Sends a message on a channel of the open connection.
+    HaylenResult (*send)(void* self, uint32_t channel, HaylenBytes data, HaylenError* error);
+    // Ends the connection without reporting anything more and lets the object go.
+    void (*release)(void* self);
+} HaylenPlatformPeerConnectionTable;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -960,6 +991,15 @@ typedef struct HaylenPlatformWebSocketsTable {
     // Opens a connection to a `ws://` or `wss://` address that offers the subprotocols, and reports what happens to it through the callback on the frame thread until the connection closes or the one who opened it releases it.
     HaylenResult (*open)(void* self, HaylenString url, const HaylenString* protocols, size_t protocolsCount, HaylenCallback events, HaylenObject* result, HaylenError* error);
 } HaylenPlatformWebSocketsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformPeerConnectionsTable`.
+static const char HAYLEN_PLATFORM_PEER_CONNECTIONS_SERVICE[] = "haylen.platform.PeerConnections";
+
+// The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the platform provides it, and a port brings its own.
+typedef struct HaylenPlatformPeerConnectionsTable {
+    // Makes a connection with the configuration of its network, which starts once `offer` asks it to on one side and the first signal of that side reaches the other, and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it.
+    HaylenResult (*open)(void* self, HaylenString configuration, HaylenCallback events, HaylenObject* result, HaylenError* error);
+} HaylenPlatformPeerConnectionsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformTurnScreenTable`.
 static const char HAYLEN_PLATFORM_TURN_SCREEN_SERVICE[] = "haylen.platform.TurnScreen";

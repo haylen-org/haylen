@@ -1,6 +1,6 @@
 # 📖 `haylen.net`
 
-The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
+The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app or over the WebRTC connections of a browser. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
 
 ```lua
 local net = require('haylen.net')
@@ -121,6 +121,25 @@ local net = require('haylen.net')
 local network = net.newLocalNetwork({latency = 0.05, jitter = 0.01, loss = 0.02})
 local server = network:addPeer('server')
 local client = network:addPeer('client')
+```
+
+### net.newWebRtcSession(options)
+
+Makes a session of WebRTC connections between the player of this app and other players, over the data channels that a browser carries, and returns a [`WebRtcSession`](#webrtcsession). The app carries the signals that find the way between two players, such as through its server or a WebSocket. Only the browser build offers WebRTC, and other platforms raise `This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.`. The [network architecture guide](../network/architecture.md#webrtc) explains it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `iceServers` | table | `{}` | The STUN and TURN servers that find the way between the networks of the players, each a table with `urls`, a list of addresses, and for a TURN server `username` and `credential`. |
+
+```lua
+local net = require('haylen.net')
+
+local session = net.newWebRtcSession({
+    iceServers = {
+        {urls = {'stun:stun.example.com'}},
+        {urls = {'turn:turn.example.com'}, username = 'player', credential = 'secret'},
+    },
+})
 ```
 
 ## WebSocket
@@ -507,7 +526,7 @@ print(client:maxMessageSize('unreliable')) -- 1200
 
 ### peer:stats(player)
 
-Returns how the connection to a player performs, as a table with `roundTrip`, the seconds that a message and its answer take, `loss`, the share of the packets lost from `0` to `1`, and `sentBytes` and `receivedBytes`.
+Returns how the connection to a player performs, as a table with `roundTrip`, the seconds that a message and its answer take, `loss`, the share of the packets lost from `0` to `1`, and `sentBytes` and `receivedBytes`. A peer of WebRTC reports the round trip that the browser measures, and a loss of `0`, since its reliable channels send again what was lost.
 
 ```lua
 local stats = client:stats(server.localPlayer)
@@ -546,6 +565,60 @@ Read-only string with the place of the peer in its session: `'server'`, `'client
 print(server.role) -- server
 ```
 
+## WebRtcSession
+
+A `WebRtcSession`, named `haylen.WebRtcSession` in messages, is the session that [`net.newWebRtcSession`](#netnewwebrtcsessionoptions) makes. It holds the [peer](#peer) of the player of this app, whose players are the IDs that the app gives them, such as the IDs of its lobby. Its peer keeps it alive.
+
+### session:addPeer(role, player)
+
+Adds the peer of the player of this app with its ID `player` above `0` and returns it. The `role` is `'server'`, `'client'` or `'member'`. A session holds one peer. A client connects to its server alone, while a server and members connect to any number of players.
+
+```lua
+local peer = session:addPeer('member', lobby.localId)
+```
+
+### session:connect(player)
+
+Starts the connection to the player with the ID `player`, whose signals then reach [`session:receive`](#sessionreceive). One of the two players connects, and the other answers the first signal it gets. The peer hears the player join once every channel of the connection opened.
+
+```lua
+for _, member in ipairs(lobby.members) do
+    if member.id > lobby.localId then
+        session:connect(member.id)
+    end
+end
+```
+
+### session:signal(player, text)
+
+Hands the session a signal that the player with the ID `player` sent, as the app received it. The first signal of a player that the peer does not connect to yet starts a connection that answers it.
+
+```lua
+socket:on('message', function(text)
+    local message = json.decode(text)
+    session:signal(message.from, message.signal)
+end)
+```
+
+### session:receive()
+
+Returns the list of what the session asks of the app since the last call, in order. Each item is a table with `kind`, `player` and `text`.
+
+| Kind | Meaning |
+| --- | --- |
+| `'signal'` | A signal for the player `player`, which the app carries to that player as it is and hands to its session with `session:signal`. |
+| `'failed'` | The connection to the player `player` failed with the sentence `text` of the browser. The app may connect again. |
+
+```lua
+for _, item in ipairs(session:receive()) do
+    if item.kind == 'signal' then
+        socket:send(json.encode({to = item.player, signal = item.text}))
+    else
+        print('Player ' .. item.player .. ' did not connect: ' .. item.text)
+    end
+end
+```
+
 ## Errors
 
 These messages are raised by the functions and methods.
@@ -574,6 +647,16 @@ These messages are raised by the functions and methods.
 | `A local network needs messages of 1 byte or more on every channel.` | The option `maxReliableSize` or `maxUnreliableSize` of `net.newLocalNetwork` is `0`. |
 | `A local network advances by a finite step of 0 seconds or more.` | The step of `network:advance` is negative or not finite. |
 | `A local network holds one server at most.` | The method `network:addPeer` adds a second server. |
+| `This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.` | The function `net.newWebRtcSession` ran outside the browser build. |
+| `Every item of "iceServers" is a table with "urls" and, for a TURN server, "username" and "credential".` | An item of the option `iceServers` is not a table. |
+| `Every ICE server of a WebRTC session needs one address or more in "urls".` | An item of the option `iceServers` has no address. |
+| `The player of a WebRTC session has an ID above 0.` | The method `session:addPeer` got the ID `0`. |
+| `A WebRTC session holds the peer of one player, which it already has.` | The method `session:addPeer` ran a second time. |
+| `Add the peer of this WebRTC session with "addPeer" before it connects.` | The method `session:connect` or `session:signal` ran before `session:addPeer`. |
+| `The peer of this WebRTC session left the session, so the session connects no more.` | The method `session:connect` or `session:signal` ran after the peer closed. |
+| `The player <id> connects to other players with IDs above 0, never to the player <other>.` | The method `session:connect` or `session:signal` named the ID `0` or the player of the session. |
+| `The player <id> connects to the player <other> already.` | The method `session:connect` named a player that the peer connects to. |
+| `The client <id> connects to its server alone, so it cannot connect to the player <other>.` | A client connects to a second player. |
 | `A client joins a local network that holds a server, so add the server first.` | The method `network:addPeer` adds a client to a network without a server. |
 | `A local network holds a server with its clients or members, never both.` | The method `network:addPeer` mixes members with a server or clients. |
 | `The player <id> does not reach the player <other>.` | The methods `peer:send`, `peer:stats` or `peer:disconnect` name a player that the peer does not reach. |

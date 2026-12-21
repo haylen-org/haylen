@@ -43,4 +43,13 @@ TEST_F(PeerLuaTest, PlaysASessionOnALocalNetworkFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+TEST_F(PeerLuaTest, RefusesAWebRtcSessionWhereThePlatformHasNoConnections) {
+    test::LuaFixture fixture;
+
+    EXPECT_NE(fixture.lua("require('haylen.net').newWebRtcSession({iceServers = {{urls = {'stun:stun.example.com'}}}})").find("This platform has no WebRTC connections"), std::string::npos);
+    EXPECT_NE(fixture.lua("require('haylen.net').newWebRtcSession({servers = {}})").find("Unknown option \"servers\""), std::string::npos);
+    EXPECT_NE(fixture.lua("require('haylen.net').newWebRtcSession({iceServers = {'stun:stun.example.com'}})").find("Every item of \"iceServers\" is a table"), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 } // namespace haylen::lua::net

@@ -36,6 +36,7 @@
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/WindowService.hpp"
 #include "platform/web/BrowserAudioOutput.hpp"
+#include "platform/web/BrowserPeerConnections.hpp"
 #include "platform/web/BrowserWebSockets.hpp"
 #include "platform/web/WebAccessibilitySettings.hpp"
 #include "platform/web/WebBattery.hpp"
@@ -203,6 +204,9 @@ void WebServices::provide(RuntimePlugin& runtime, const std::shared_ptr<WebPage>
     const auto webSockets = std::make_shared<net::BrowserWebSockets>();
     runtime.addCapability(webSockets);
     runtime.provide(port::Provision::of(webSockets));
+    const auto peerConnections = std::make_shared<BrowserPeerConnections>();
+    runtime.addCapability(peerConnections);
+    runtime.provide(port::Provision::of(peerConnections));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)));
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce, AccessibilityService::LiveRegions::Platform)));
     runtime.addObserver(std::make_unique<WebLanguages>());

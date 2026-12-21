@@ -1355,6 +1355,27 @@ The kind of a message.
 | `text` | A message of text in UTF-8. |
 | `binary` | A message of bytes. |
 
+### `haylen.platform.PeerConnection`
+
+An interface. One connection of `haylen.platform.PeerConnections`, which signals and sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, so the other side hears it close, and no call reaches it after that. The C++ layer calls it through `platform::PeerConnectionClient` and implements it through `platform::PeerConnectionProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `offer()` | Nothing | `frame` | `failed` | Starts the connection on this side, which then reports the signals that the other side needs. |
+| `signal(text: string)` | Nothing | `frame` | `failed` | Hands the connection a signal that the other side reported, as the other side reported it. |
+| `send(channel: enum<Channel>, data: bytes)` | Nothing | `frame` | `failed` | Sends a message on a channel of the open connection. |
+| `release()` | Nothing | `frame` | None | Ends the connection without reporting anything more and lets the object go. |
+
+#### The enum `PeerConnection.Channel` of platform
+
+How a channel delivers its messages.
+
+| Value | Description |
+| --- | --- |
+| `reliableOrdered` | Every message once and in order. |
+| `reliableUnordered` | Every message once in any order. |
+| `unreliable` | A message at most once, which nothing sends again. |
+
 ### `haylen.platform.VideoDecoder`
 
 An interface. A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `platform::VideoDecoderClient` and implements it through `platform::VideoDecoderProvider`.
@@ -1645,6 +1666,41 @@ What happened to a connection, with what it carries.
 | `message` | `enum<WebSocketConnection.MessageKind>` | Whether a message that arrived is text or binary. |
 | `code` | `i32` | The status that a closed connection ended with. |
 | `text` | `string` | The subprotocol of an opened connection, the reason of a closed one or the sentence of a failure, which stays valid while the callback runs. |
+
+### `haylen.platform.PeerConnections`
+
+A singleton service. The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the platform provides it, and a port brings its own. The C++ layer calls it through `platform::PeerConnectionsClient` and implements it through `platform::PeerConnectionsProvider`.
+
+Without a provider: This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(configuration: string, events: callback<Event>)` | `object<PeerConnection>` | `frame` | `failed`, `unsupported` | Makes a connection with the configuration of its network, which starts once `offer` asks it to on one side and the first signal of that side reaches the other, and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it. |
+
+#### The enum `PeerConnections.EventKind` of platform
+
+What happened to a connection.
+
+| Value | Description |
+| --- | --- |
+| `signal` | The connection has a signal for the other side, a description of the session or a candidate of its network, which the app carries to the other side as it is. |
+| `opened` | Every channel of the connection opened. |
+| `received` | A message of the other side arrived whole on a channel. |
+| `measured` | The connection measured the time of a round trip to the other side. |
+| `failed` | The connection failed, which a closed event follows. |
+| `closed` | The connection ended, after which it reports nothing more. |
+
+#### The struct `PeerConnections.Event` of platform
+
+What happened to a connection, with what it carries.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `channel` | `enum<PeerConnection.Channel>` | The channel that a message arrived on. |
+| `data` | `bytes` | The bytes of a message that arrived, which stay valid while the callback runs. |
+| `roundTrip` | `f64` | The seconds of a round trip that the connection measured. |
+| `text` | `string` | The signal for the other side or the sentence of a failure, which stays valid while the callback runs. |
 
 ### `haylen.platform.TurnScreen`
 

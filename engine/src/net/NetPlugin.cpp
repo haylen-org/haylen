@@ -21,6 +21,7 @@ void NetPlugin::define(core::PluginDefinition& definition) {
     definition.require(core::EventsClient::kName, eventsObject);
     definition.require(platform::NetworkClient::kName, networkObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::WebSocketsClient::kName, webSocketsObject, core::PluginDefinition::Need::Optional);
+    definition.require(platform::PeerConnectionsClient::kName, peerConnectionsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&NetPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&NetPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
@@ -34,6 +35,7 @@ void NetPlugin::start(core::Engine& engine) {
     jobs = &engine.getJobs();
     network = platform::NetworkClient(networkObject);
     webSockets = platform::WebSocketsClient(webSocketsObject);
+    peerConnections = platform::PeerConnectionsClient(peerConnectionsObject);
 }
 
 std::shared_ptr<WebSocket> NetPlugin::connectWebSocket(std::string url, WebSocket::Options options) {
@@ -56,6 +58,12 @@ std::shared_ptr<Socket> NetPlugin::connectSocket(std::string host, int port, Soc
     auto socket = std::make_shared<Socket>(*jobs, std::move(host), port, std::move(options));
     tcpSockets.push_back(socket);
     return socket;
+}
+
+std::shared_ptr<WebRtcSession> NetPlugin::createWebRtcSession(const WebRtcSession::Options& options) {
+    std::shared_ptr<WebRtcSession> session = WebRtcSession::create(peerConnections, options);
+    webRtcSessions.push_back(session);
+    return session;
 }
 
 // The socket drops these listeners when it closes, and the plugin drops them when it stops, so they never outlive the events of the engine.
@@ -88,6 +96,7 @@ void NetPlugin::stop(core::Engine&) {
 
     sockets.clear();
     tcpSockets.clear();
+    webRtcSessions.clear();
 }
 
 // Listeners run during the pump, so the sockets are pumped from a copy, and sockets they open wait for the next frame. The copy keeps its memory from frame to frame.
@@ -104,7 +113,7 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
         delivered = socket->pump() || delivered;
     }
 
-    if (delivered) {
+    if (delivered || hasWebRtcEvents()) {
         engine.requestRedraw();
     }
 
@@ -118,6 +127,16 @@ void NetPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageCon
     if (isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
     }
+}
+
+bool NetPlugin::hasWebRtcEvents() {
+    std::erase_if(webRtcSessions, [](const std::weak_ptr<WebRtcSession>& session) { return session.expired(); });
+    // clang-format off
+    return std::ranges::any_of(webRtcSessions, [](const std::weak_ptr<WebRtcSession>& session) {
+        const std::shared_ptr<WebRtcSession> held = session.lock();
+        return held && held->hasEvents();
+    });
+    // clang-format on
 }
 
 bool NetPlugin::isMoving() const {
