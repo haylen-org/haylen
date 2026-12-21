@@ -156,6 +156,8 @@ class UiPlugin final : public core::Plugin {
 
     // Returns the mounted GUI at an address, such as the one the focus navigator names, or nothing when no mounted GUI lives there.
     [[nodiscard]] std::shared_ptr<ui::Gui> findMounted(const ui::Gui* gui) const;
+    // Writes the mounted GUIs in the order they mounted into storage that the caller reuses.
+    void collectMounted(std::vector<std::shared_ptr<ui::Gui>>& out) const;
 
     // Hands out the events of every mounted GUI once per frame, before the app updates, to the listeners of the GUIs and then to the handlers of its nodes, which listen with the lowest priority.
     core::Signal<ui::Gui&, const ui::NodeEvent&> events;

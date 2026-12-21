@@ -623,6 +623,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/DebugWindowFrame.cpp
   src/debug/DebugWindowsService.cpp
   src/debug/DrawingsService.cpp
+  src/debug/GuiCommands.cpp
   src/debug/Inspector.cpp
   src/debug/InspectorService.cpp
   src/debug/InspectorWindow.cpp

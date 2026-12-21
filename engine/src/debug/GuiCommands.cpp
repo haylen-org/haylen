@@ -1,0 +1,135 @@
+#include "debug/GuiCommands.hpp"
+
+#include <format>
+#include <memory>
+#include <stdexcept>
+#include <vector>
+
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/ui/Component.hpp"
+#include "haylen/ui/Context.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/InteractionState.hpp"
+#include "haylen/ui/UiPlugin.hpp"
+#include "haylen/ui/motion/Transition.hpp"
+#include "haylen/ui/style/StyleLayer.hpp"
+#include "haylen/ui/tools/GuiInspector.hpp"
+
+namespace haylen::debug {
+
+// Each node takes one line, indented by its depth, with its kind, its id, its bounds in UI units, the states it holds and how many times it recorded its paint.
+std::string GuiCommands::describeTree(ui::UiPlugin& ui) {
+    std::vector<std::shared_ptr<ui::Gui>> guis;
+    ui.collectMounted(guis);
+    if (guis.empty()) {
+        return "No GUI is mounted.";
+    }
+
+    const ui::Context& context = ui.getContext();
+    std::vector<ui::GuiInspector::Node> nodes;
+    std::string text;
+    for (std::size_t index = 0; index < guis.size(); ++index) {
+        appendLine(text, std::format("GUI {}", index + 1));
+        context.getInspector().collectNodes(context, *guis[index], nodes);
+        for (const ui::GuiInspector::Node& node : nodes) {
+            std::string states;
+            for (const auto& [name, state] : core::EnumNames<ui::InteractionState::State>::kNames) {
+                if (node.states.has(state)) {
+                    states += std::format(" {}", name);
+                }
+            }
+
+            const ui::Component* component = node.id.empty() ? nullptr : guis[index]->find(node.id);
+            const std::string records = component != nullptr ? std::format(", painted {} times", component->getPaintRecords()) : std::string();
+            const std::string id = node.id.empty() ? std::string() : std::format(" \"{}\"", node.id);
+            appendLine(text, std::format("{:{}}{}{} at {:g}, {:g}, {:g} by {:g}{}{}{}", "", (node.depth + 1) * 2, node.kind, id, node.bounds.x, node.bounds.y, node.bounds.width, node.bounds.height, node.visible ? "" : ", hidden", node.enabled ? "" : ", disabled", records + states));
+        }
+    }
+
+    return text;
+}
+
+// Every value of every layer, in the order they apply, with the layer, the block and whether a later value sets the key over it.
+std::string GuiCommands::describeStyle(ui::UiPlugin& ui, std::string_view id) {
+    std::vector<std::shared_ptr<ui::Gui>> guis;
+    ui.collectMounted(guis);
+    for (const std::shared_ptr<ui::Gui>& gui : guis) {
+        const ui::Component* node = gui->find(id);
+        if (node == nullptr) {
+            continue;
+        }
+
+        const ui::GuiInspector::NodeStyle style = ui::GuiInspector::inspectStyle(ui.getContext(), *node);
+        std::string text = std::format("The node \"{}\" resolves its style for \"{}\".", id, style.key.empty() ? "base" : style.key);
+        for (const ui::GuiInspector::StyleValue& value : style.values) {
+            const std::string part = value.part.empty() ? std::string() : value.part + ".";
+            const std::string layer = value.name.empty() ? std::string(core::EnumNames<ui::StyleLayer>::name(value.layer)) : std::format("{} \"{}\"", core::EnumNames<ui::StyleLayer>::name(value.layer), value.name);
+            const std::string block = value.block.empty() ? std::string() : std::format(" in \"{}\"", value.block);
+            appendLine(text, std::format("  {}{} = {} from {}{}{}", part, value.key, value.value.dump(), layer, block, value.applied ? "" : ", set over"));
+        }
+
+        for (const ui::GuiInspector::Motion& motion : style.motions) {
+            appendLine(text, std::format("  {}{} moves, {:.2f} s in", motion.part.empty() ? "" : motion.part + ".", core::EnumNames<ui::Transition::Property>::name(motion.property), motion.elapsed));
+        }
+
+        return text;
+    }
+
+    throw std::invalid_argument(std::format("No mounted GUI has a node with the id \"{}\".", id));
+}
+
+// The nodes from the root of the GUI to the one with the focus, then the targets of the last frame that the search of the focus saw.
+std::string GuiCommands::describeFocus(ui::UiPlugin& ui) {
+    const ui::FocusNavigator& focus = ui.getFocus();
+    const std::shared_ptr<ui::Gui> gui = ui.findMounted(focus.getFocusedGui());
+    std::string text;
+    if (!gui) {
+        text = "No node holds the focus.";
+    } else {
+        std::vector<const ui::Component*> path;
+        ui::GuiInspector::collectFocusPath(*gui, path);
+        text = "The focus is on";
+        for (const ui::Component* node : path) {
+            text += node->getId().empty() ? std::format(" > {}", node->getKind()) : std::format(" > {} \"{}\"", node->getKind(), node->getId());
+        }
+
+        text += ".";
+    }
+
+    std::vector<ui::FocusNavigator::DrawnTarget> targets;
+    focus.collectTargets(targets);
+    appendLine(text, std::format("The search of the focus saw {} targets.", targets.size()));
+    for (const ui::FocusNavigator::DrawnTarget& target : targets) {
+        const math::Rect2D& bounds = target.bounds;
+        const std::string item = target.item.empty() ? std::string() : std::format(", item \"{}\"", target.item);
+        appendLine(text, std::format("  \"{}\"{} at {:g}, {:g}, {:g} by {:g}{}{}{}", target.node, item, bounds.x, bounds.y, bounds.width, bounds.height, target.focused ? ", focused" : "", target.play ? ", play area" : "", target.shown ? "" : ", out of view"));
+    }
+
+    return text;
+}
+
+std::string GuiCommands::describeEvents(ui::UiPlugin& ui) {
+    const ui::GuiInspector& inspector = ui.getContext().getInspector();
+    if (inspector.getEvents().empty()) {
+        return inspector.isInspecting() ? "No node reported an event yet." : "The log of the events is off. Turn it on with \"guiEvents true\".";
+    }
+
+    std::string text;
+    for (const ui::GuiInspector::Event& event : inspector.getEvents()) {
+        const std::string item = event.item.empty() ? std::string() : std::format(" of the item \"{}\"", event.item);
+        appendLine(text, std::format("Frame {}: {} \"{}\"{} reported \"{}\" {}", event.frame, event.kind, event.node, item, event.name, event.value.dump()));
+    }
+
+    return text;
+}
+
+void GuiCommands::appendLine(std::string& text, std::string_view line) {
+    if (!text.empty()) {
+        text += '\n';
+    }
+
+    text += line;
+}
+
+} // namespace haylen::debug

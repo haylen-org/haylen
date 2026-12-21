@@ -761,6 +761,17 @@ std::shared_ptr<ui::Gui> UiPlugin::findMounted(const ui::Gui* gui) const {
     return host ? host->findMounted(gui) : nullptr;
 }
 
+void UiPlugin::collectMounted(std::vector<std::shared_ptr<ui::Gui>>& out) const {
+    out.clear();
+    if (!host) {
+        return;
+    }
+
+    for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
+        out.push_back(entry.gui);
+    }
+}
+
 bool UiPlugin::isComplete(const ui::Gui& gui) const {
     return host->isComplete(gui);
 }

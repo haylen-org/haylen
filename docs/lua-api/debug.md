@@ -795,6 +795,11 @@ The engine registers these commands:
 | `inspector [boolean]` | Shows or hides the [inspector](#inspector) window, or switches it when the line leaves the state out. |
 | `inspect [word]` | Lists the values at a path of the inspector, such as `inspect scenes.1`, or its roots when the line names none. |
 | `set <word> <text>` | Sets a number, a boolean or a string at a path of the inspector, such as `set watched.player.speed 300`. |
+| `guiTree` | Lists the nodes of every mounted GUI with their kind, id, bounds, states and how many times they painted, as the [GUI inspector](../tools/developer-tools.md#the-gui-inspector) describes. |
+| `guiStyle <word>` | Lists the style of the node with the id, every value with the layer and the block that gave it, such as `guiStyle play`. An id that no mounted GUI has fails with `No mounted GUI has a node with the id "<id>".`. |
+| `guiFocus` | Shows the nodes from the root of a GUI to the one with the focus, and the targets that the search of the focus saw in the last frame. |
+| `guiEvents [boolean]` | Lists the events that the nodes reported in the last frames, or turns the log of the events on or off. |
+| `layoutBounds [boolean]` | Draws the bounds, the margins, the paddings and the clips of the nodes of every GUI, or switches them when the line leaves the state out. |
 | `gpuCapture [integer]` | Captures the next frames of the GPU, 1 unless the line names more, with the capture tool of the graphics API, as [GPU captures](#gpu-captures) describes, and prints the path of the file once it ends. |
 | `lua <text>` | Runs Lua code in the app and prints what it returns, such as `lua player.speed`. Only development runs have it. |
 

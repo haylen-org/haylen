@@ -212,6 +212,7 @@ set(HAYLEN_TEST_SOURCES
   debug/ConsoleTests.cpp
   debug/CountersTests.cpp
   debug/DebugServicesTests.cpp
+  debug/GuiCommandsTests.cpp
   debug/PickingTests.cpp
   debug/ProfilerTests.cpp
   debug/TraceRecorderTests.cpp
