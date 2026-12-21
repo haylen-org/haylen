@@ -353,7 +353,7 @@ int Senses2DBinding::getVisible(lua_State* L) {
 int Senses2DBinding::debugDraw(lua_State* L) {
     const Sight2D& sight = check<Sight>(L).sense;
     haylen::graphics2d::DebugDraw2D drawing(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
-    sight.debugDraw(drawing);
+    sight.debugDraw(drawing.getClient());
     return 0;
 }
 
