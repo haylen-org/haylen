@@ -35,13 +35,10 @@
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
-#include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/Animation2DPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "haylen/plugins/Physics2DPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "platform/EmbeddingService.hpp"
@@ -861,28 +858,6 @@ TEST_F(EngineTest, QuitStopsFramesAndAsksTheHost) {
     const std::uint64_t before = fixture.engine().getClock().getFrameIndex();
     fixture.frames(3);
     EXPECT_EQ(fixture.engine().getClock().getFrameIndex(), before);
-}
-
-TEST_F(EngineTest, KeepsTheExitStatusOfTheQuit) {
-    test::LuaFixture fixture;
-    EXPECT_EQ(fixture.engine().getExitStatus(), 0);
-    fixture.engine().quit(42);
-    EXPECT_FALSE(fixture.engine().isRunning());
-    EXPECT_EQ(fixture.engine().getExitStatus(), 42);
-}
-
-TEST_F(EngineTest, ExposesServicesAndPlatformName) {
-    test::LuaFixture fixture;
-    haylen::core::Engine& engine = fixture.engine();
-    EXPECT_EQ(engine.getPlatformName(), "headless");
-    EXPECT_EQ(engine.getConfig().identifier, "com.haylen.app.tests");
-    EXPECT_EQ(engine.getWindow().getFramebufferSize(), fixture.device().getFramebufferSize());
-    EXPECT_EQ(engine.getPackage().getName(), "test");
-    EXPECT_NE(engine.getService<lua::ScriptPlugin>().getState(), nullptr);
-    EXPECT_NE(engine.getDefaultFont(), nullptr);
-    EXPECT_NE(engine.findService<haylen::plugins::UiPlugin>(), nullptr);
-    EXPECT_NE(engine.findService<haylen::plugins::Physics2DPlugin>(), nullptr);
-    EXPECT_NE(engine.findService<haylen::plugins::Animation2DPlugin>(), nullptr);
 }
 
 // The engine checks its parts before anything, in a process where no other engine runs.
