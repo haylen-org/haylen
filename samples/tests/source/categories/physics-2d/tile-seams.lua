@@ -99,7 +99,7 @@ function TileSeams:launch()
                 body = half.world:addBody({shape = TileSeams.ballShape, friction = 0.2, x = x, y = top - 16, vx = self.speed})
                 Look.dress(body, 'yellow', {spin = true})
             else
-                body = half.world:addBody({shape = TileSeams.boxShape, friction = 0, x = x, y = top - 18, vx = self.speed, lockRotation = kind == 2})
+                body = half.world:addBody({shape = TileSeams.boxShape, friction = 0, x = x, y = top - 18, vx = self.speed, locks = {rotation = kind == 2}})
                 Look.dress(body, kind == 1 and 'red' or 'teal')
             end
             half.shots[#half.shots + 1] = {body = body, kind = kind, age = 0, start = x, top = top, furthest = x, speed = self.speed, rest = 0}
@@ -134,7 +134,7 @@ end
 -- A shot that suddenly loses most of its speed has caught on the joint ahead of it, which a red mark shows at once.
 function TileSeams:follow(half, shot, step)
     local body = shot.body
-    local speed = body.velocity.x
+    local speed = body.linearVelocity.x
     if not shot.caught and shot.speed > 150 and speed < shot.speed * (1 - TileSeams.catchLoss) and body.x < half.right then
         shot.caught = true
         local joint = half.left + math.floor((body.x + 18 - half.left) / TileSeams.tile + 0.5) * TileSeams.tile
@@ -142,7 +142,7 @@ function TileSeams:follow(half, shot, step)
     end
     shot.speed = math.max(speed, 0)
     shot.furthest = math.max(shot.furthest, body.x)
-    shot.rest = body.velocity:length() < 15 and shot.rest + step or 0
+    shot.rest = body.linearVelocity:length() < 15 and shot.rest + step or 0
     local fell = body.y > shot.top or body.x < half.left
     if body.x > half.right or fell or shot.rest > TileSeams.restTime or shot.age > TileSeams.lifetime then
         half.distances[shot.kind] = half.distances[shot.kind] + math.min(shot.furthest, half.right) - shot.start

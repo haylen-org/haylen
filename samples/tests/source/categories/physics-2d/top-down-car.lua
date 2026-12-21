@@ -185,7 +185,7 @@ function TopDownCar:update(dt)
     car.handbrake = input.down('handbrake')
 
     local body = car.body
-    self.rig:update(body.x + body.velocity.x * 0.25, body.y + body.velocity.y * 0.25, dt)
+    self.rig:update(body.x + body.linearVelocity.x * 0.25, body.y + body.linearVelocity.y * 0.25, dt)
     local speed = math.floor(math.abs(car.speed) / 64 * 3.6 + 0.5)
     self:status(string.format('The car %s at %d km/h with the wheels turned %d degrees.', car.drifting and 'drifts' or 'grips the road', speed, math.abs(PhysicsTest.degrees(car.steeringAngle))))
 end

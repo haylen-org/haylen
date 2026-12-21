@@ -26,7 +26,7 @@ class BodyTransferTest : public ::testing::Test {
 
 TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
     const std::shared_ptr<const CollisionShape2D> circle = CollisionShape2D::make(CollisionShape2D::Circle{20.0F});
-    Body2D ball = ground.addBody({.shape = circle, .material = {.density = 2.0F, .friction = 0.3F, .restitution = 0.8F}, .position = {100.0F, -50.0F}, .rotation = 0.5F, .velocity = {300.0F, -120.0F}, .angularVelocity = 2.0F, .linearDamping = 0.25F, .angularDamping = 0.5F, .gravityScale = 1.5F, .bullet = true, .sleepThreshold = 3.0F});
+    Body2D ball = ground.addBody({.shape = circle, .material = {.density = 2.0F, .friction = 0.3F, .restitution = 0.8F}, .position = {100.0F, -50.0F}, .rotation = 0.5F, .linearVelocity = {300.0F, -120.0F}, .angularVelocity = 2.0F, .linearDamping = 0.25F, .angularDamping = 0.5F, .gravityScale = 1.5F, .bullet = true, .sleepThreshold = 3.0F});
     const float mass = ball.getMass();
     // The built-in backend holds a rotation as an approximate cosine and sine, so the moved body matches the rotation the body had, not the angle it was made with, within the error of that approximation.
     const float rotation = ball.getRotation();
@@ -39,8 +39,8 @@ TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
     EXPECT_NEAR(moved.getPosition().x, 100.0F, 1e-3F);
     EXPECT_NEAR(moved.getPosition().y, -50.0F, 1e-3F);
     EXPECT_NEAR(moved.getRotation(), rotation, 2e-3F);
-    EXPECT_NEAR(moved.getVelocity().x, 300.0F, 1e-2F);
-    EXPECT_NEAR(moved.getVelocity().y, -120.0F, 1e-2F);
+    EXPECT_NEAR(moved.getLinearVelocity().x, 300.0F, 1e-2F);
+    EXPECT_NEAR(moved.getLinearVelocity().y, -120.0F, 1e-2F);
     EXPECT_NEAR(moved.getAngularVelocity(), 2.0F, 1e-4F);
     EXPECT_FLOAT_EQ(moved.getLinearDamping(), 0.25F);
     EXPECT_FLOAT_EQ(moved.getAngularDamping(), 0.5F);
@@ -57,7 +57,7 @@ TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
     // The world without gravity no longer pulls it down, so only the damping slows it.
     moved.setLinearDamping(0.0F);
     simulate(space, 1.0F);
-    EXPECT_NEAR(moved.getVelocity().y, -120.0F, 1.0F);
+    EXPECT_NEAR(moved.getLinearVelocity().y, -120.0F, 1.0F);
 }
 
 TEST_F(BodyTransferTest, EveryKindOfShapeGoesAcrossWithItsMaterialFilterAndBehavior) {
@@ -99,7 +99,7 @@ TEST_F(BodyTransferTest, EveryKindOfShapeGoesAcrossWithItsMaterialFilterAndBehav
 
 TEST_F(BodyTransferTest, KeepsSizeSpeedAndHandSetMassInAWorldOfAnotherScale) {
     World2D fine({.gravity = {}, .pixelsPerMeter = 16.0F}, backend);
-    Body2D block = ground.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{64.0F, 32.0F}}), .velocity = {200.0F, 0.0F}});
+    Body2D block = ground.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{64.0F, 32.0F}}), .linearVelocity = {200.0F, 0.0F}});
     block.setMassData({.mass = 5.0F, .center = {10.0F, 0.0F}, .inertia = 9000.0F});
 
     Body2D moved = block.moveToWorld(fine);
@@ -108,7 +108,7 @@ TEST_F(BodyTransferTest, KeepsSizeSpeedAndHandSetMassInAWorldOfAnotherScale) {
     ASSERT_EQ(outlines[0].points.size(), 4U);
     EXPECT_NEAR(outlines[0].points[0].x, -32.0F, 1e-3F);
     EXPECT_NEAR(outlines[0].points[0].y, -16.0F, 1e-3F);
-    EXPECT_NEAR(moved.getVelocity().x, 200.0F, 1e-2F);
+    EXPECT_NEAR(moved.getLinearVelocity().x, 200.0F, 1e-2F);
     EXPECT_NEAR(moved.getMass(), 5.0F, 1e-4F);
     EXPECT_NEAR(moved.getCenterOfMass().x, 10.0F, 1e-3F);
     EXPECT_NEAR(moved.getInertia(), 9000.0F, 1.0F);
@@ -120,7 +120,7 @@ TEST_F(BodyTransferTest, KeepsSizeSpeedAndHandSetMassInAWorldOfAnotherScale) {
 TEST_F(BodyTransferTest, JointsEndAndTheSameWorldIsRefused) {
     const Body2D anchor = ground.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{10.0F, 10.0F}})});
     Body2D swing = ground.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F}), .position = {50.0F, 0.0F}});
-    const Joint2D joint = ground.addJoint(Joint2D::Type::Revolute, anchor, swing, {.anchorA = {0.0F, 0.0F}});
+    const Joint2D joint = ground.addJoint(Joint2D::Type::Hinge, anchor, swing, {.point = {0.0F, 0.0F}});
 
     EXPECT_THROW((void)swing.moveToWorld(ground), std::invalid_argument);
     EXPECT_TRUE(swing.isValid());

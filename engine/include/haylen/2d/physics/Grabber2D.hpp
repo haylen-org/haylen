@@ -12,7 +12,7 @@ namespace haylen::physics2d {
 
 class World2D;
 
-// Drags dynamic bodies with a mouse, a finger or a cursor alike. It takes the body nearest to a point within its pick radius, holds it by the point it took, and pulls that point toward a target with a soft spring whose force grows with everything joined to the body, so one hand of a ragdoll drags the whole figure and a heavy chain follows as well as a pebble. The grabber owns a static anchor body and must go before its world.
+// Drags dynamic bodies with a mouse, a finger or a cursor alike. It takes the body nearest to a point within its pick radius, holds it by the point it took, and pulls that point toward a target with a soft spring whose force grows with everything joined to the body, so one hand of a ragdoll drags the whole figure and a heavy chain follows as well as a pebble. It holds the body with a target joint to the world and must go before its world.
 class Grabber2D final {
   public:
     // The pick radius is in world units, and the mask holds the categories of the bodies it takes. The strength is the pull as a multiple of the weight under standard gravity, `math::Math::kStandardGravity`, of the bodies the held one is joined to, so the same strength drags a coin and a ragdoll alike.
@@ -55,12 +55,12 @@ class Grabber2D final {
     void setDampingRatio(float value);
 
   private:
-    // Returns the mass of the body and of every dynamic body joined to it, directly or through others.
+    // Returns the mass of the body and of every dynamic body joined to it, directly or through others, and the pull that the strength gives it.
     [[nodiscard]] float getConnectedMass(const Body2D& body) const;
+    [[nodiscard]] float getPull(const Body2D& body) const;
 
     World2D& world;
     Options options;
-    Body2D anchor;
     Body2D held;
     Joint2D joint;
     math::Vec2 target{};

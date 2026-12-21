@@ -65,9 +65,9 @@ TEST_F(AssemblyTest, RopesChainTheirSegmentsAndHang) {
 
 TEST_F(AssemblyTest, BridgesHoldLoadsBetweenPinnedEnds) {
     Rope2D bridge = Rope2D::createBridge(world, {.start = {0.0F, 100.0F}, .end = {300.0F, 100.0F}, .segments = 12, .thickness = 8.0F});
-    // Eleven joints between planks, one at each end, the length limit and two anchors of their own.
-    EXPECT_EQ(bridge.getJoints().size(), 14U);
-    EXPECT_EQ(world.getBodyCount(), 14U);
+    // Eleven joints between planks and one at each end, which the world holds, so the bridge needs no length limit.
+    EXPECT_EQ(bridge.getJoints().size(), 13U);
+    EXPECT_EQ(world.getBodyCount(), 12U);
 
     Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{30.0F, 30.0F}}), .position = {150.0F, 60.0F}});
     simulate(3.0F);
@@ -112,15 +112,15 @@ TEST_F(AssemblyTest, OneWayPlatformsLetBodiesUpFromBelow) {
 
     // A ball thrown up from below passes through, then lands on top.
     const std::shared_ptr<const CollisionShape2D> circle = CollisionShape2D::make(CollisionShape2D::Circle{8.0F});
-    Body2D ball = world.addBody({.shape = circle, .position = {0.0F, 60.0F}, .velocity = {0.0F, -700.0F}});
+    Body2D ball = world.addBody({.shape = circle, .position = {0.0F, 60.0F}, .linearVelocity = {0.0F, -700.0F}});
     simulate(2.5F);
     EXPECT_LT(ball.getPosition().y, -5.0F);
-    EXPECT_NEAR(ball.getVelocity().y, 0.0F, 1.0F);
+    EXPECT_NEAR(ball.getLinearVelocity().y, 0.0F, 1.0F);
 
     // A solid platform stops the same throw from below.
     platform.setMaterial({});
     EXPECT_FALSE(platform.getMaterial().oneWay.has_value());
-    Body2D blocked = world.addBody({.shape = circle, .position = {60.0F, 60.0F}, .velocity = {0.0F, -700.0F}});
+    Body2D blocked = world.addBody({.shape = circle, .position = {60.0F, 60.0F}, .linearVelocity = {0.0F, -700.0F}});
     simulate(2.0F);
     EXPECT_GT(blocked.getPosition().y, 5.0F);
     EXPECT_THROW(platform.setMaterial({.oneWay = math::Vec2{}}), std::invalid_argument);
@@ -131,7 +131,7 @@ TEST_F(AssemblyTest, OneWayDirectionsTurnWithTheirBody) {
     (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 10.0F}}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {0.0F, 0.0F}, .rotation = std::numbers::pi_v<float>});
     const std::shared_ptr<const CollisionShape2D> circle = CollisionShape2D::make(CollisionShape2D::Circle{8.0F});
     const Body2D falling = world.addBody({.shape = circle, .position = {-50.0F, -60.0F}});
-    const Body2D thrown = world.addBody({.shape = circle, .position = {50.0F, 60.0F}, .velocity = {0.0F, -700.0F}});
+    const Body2D thrown = world.addBody({.shape = circle, .position = {50.0F, 60.0F}, .linearVelocity = {0.0F, -700.0F}});
     simulate(1.0F);
     EXPECT_GT(falling.getPosition().y, 20.0F);
     EXPECT_GT(thrown.getPosition().y, 5.0F);
@@ -144,11 +144,11 @@ TEST_F(AssemblyTest, ConveyorsCarryBodiesAlongTheirSurface) {
     const Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}}), .position = {0.0F, -20.0F}});
     simulate(2.0F);
     EXPECT_GT(crate.getPosition().x, 100.0F);
-    EXPECT_NEAR(crate.getVelocity().x, 120.0F, 10.0F);
+    EXPECT_NEAR(crate.getLinearVelocity().x, 120.0F, 10.0F);
 
     belt.setMaterial({.friction = 0.8F, .tangentSpeed = -120.0F});
     simulate(2.0F);
-    EXPECT_LT(crate.getVelocity().x, -100.0F);
+    EXPECT_LT(crate.getLinearVelocity().x, -100.0F);
 }
 
 TEST_F(AssemblyTest, MaterialsReachBodiesAtRest) {
@@ -160,15 +160,15 @@ TEST_F(AssemblyTest, MaterialsReachBodiesAtRest) {
     Body2D ramp = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 10.0F}}), .material = {.friction = 1.0F}, .position = {0.0F, 400.0F}, .rotation = 0.3F});
     Body2D block = world.addBody({.shape = box, .material = {.friction = 1.0F}, .position = {6.0F, 380.0F}, .rotation = 0.3F, .sleepEnabled = false});
     simulate(1.0F);
-    EXPECT_NEAR(crate.getVelocity().x, 0.0F, 1.0F);
-    EXPECT_LT(block.getVelocity().getLength(), 1.0F);
+    EXPECT_NEAR(crate.getLinearVelocity().x, 0.0F, 1.0F);
+    EXPECT_LT(block.getLinearVelocity().getLength(), 1.0F);
 
     belt.setMaterial({.friction = 0.8F, .tangentSpeed = 120.0F});
     ramp.setMaterial({.friction = 0.0F});
     block.setMaterial({.friction = 0.0F});
     simulate(1.0F);
-    EXPECT_NEAR(crate.getVelocity().x, 120.0F, 10.0F);
-    EXPECT_GT(block.getVelocity().getLength(), 100.0F);
+    EXPECT_NEAR(crate.getLinearVelocity().x, 120.0F, 10.0F);
+    EXPECT_GT(block.getLinearVelocity().getLength(), 100.0F);
 }
 
 TEST_F(AssemblyTest, RopesWithALengthLimitHoldHeavyLoads) {
@@ -221,12 +221,12 @@ TEST_F(AssemblyTest, RagdollsComputeJointStiffnessFromTheirSize) {
     const Ragdoll2D small = Ragdoll2D::create(world, {.height = 100.0F, .stiffness = 0.5F});
     const Ragdoll2D tall = Ragdoll2D::create(world, {.position = {400.0F, 0.0F}, .height = 200.0F, .stiffness = 0.5F, .filter = {.group = -2}});
     const Ragdoll2D limp = Ragdoll2D::create(world, {.position = {800.0F, 0.0F}, .stiffness = 0.0F, .filter = {.group = -3}});
-    const float smallTorque = small.getJoints()[1].getMaxMotorTorque();
-    const float tallTorque = tall.getJoints()[1].getMaxMotorTorque();
+    const float smallTorque = small.getJoints()[1].getMotor().maxTorque;
+    const float tallTorque = tall.getJoints()[1].getMotor().maxTorque;
     EXPECT_GT(smallTorque, 0.0F);
     // Mass grows with the area and the lever with the height, so the torque grows eight times when the height doubles.
     EXPECT_NEAR(tallTorque / smallTorque, 8.0F, 0.1F);
-    EXPECT_FALSE(limp.getJoints()[1].isMotorEnabled());
+    EXPECT_EQ(limp.getJoints()[1].getMotor().state, Joint2D::MotorState::Off);
     EXPECT_NEAR(small.getMass() * 4.0F, tall.getMass(), tall.getMass() * 0.01F);
 }
 
@@ -265,7 +265,7 @@ TEST_F(AssemblyTest, GrabbersLiftWholeAssemblies) {
 
     for (int index = 1; index < 10; ++index) {
         const Body2D body = world.addBody({.shape = link, .position = {static_cast<float>(index) * 20.0F, 0.0F}});
-        (void)world.addJoint(Joint2D::Type::Revolute, previous, body, {.anchorA = {static_cast<float>(index) * 20.0F - 10.0F, 0.0F}});
+        (void)world.addJoint(Joint2D::Type::Hinge, previous, body, {.point = {static_cast<float>(index) * 20.0F - 10.0F, 0.0F}});
         previous = body;
     }
 
@@ -288,7 +288,7 @@ TEST_F(AssemblyTest, OneWayPlatformsDoNotSnapBodiesUpFromInside) {
     (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 40.0F}}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {0.0F, 0.0F}});
     // From 60 units below the top surface at 20 units, a throw that peaks 10 units inside the platform needs this speed.
     const float speed = std::sqrt(2.0F * 980.0F * 50.0F);
-    const Body2D ball = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{8.0F}), .position = {0.0F, 80.0F}, .velocity = {0.0F, -speed}});
+    const Body2D ball = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{8.0F}), .position = {0.0F, 80.0F}, .linearVelocity = {0.0F, -speed}});
     simulate(2.0F);
     EXPECT_GT(ball.getPosition().y, 20.0F);
 }
@@ -298,12 +298,12 @@ TEST_F(AssemblyTest, OneWayPlatformsCatchFastFalls) {
     const std::shared_ptr<const CollisionShape2D> surface = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 8.0F}});
     const Material2D oneWay{.oneWay = math::Vec2{0.0F, -1.0F}};
     (void)world.addBody({.type = Body2D::Type::Static, .shape = surface, .material = oneWay, .position = {0.0F, 0.0F}});
-    (void)world.addBody({.type = Body2D::Type::Kinematic, .shape = surface, .material = oneWay, .position = {1000.0F, 0.0F}, .velocity = {0.0F, -40.0F}});
+    (void)world.addBody({.type = Body2D::Type::Kinematic, .shape = surface, .material = oneWay, .position = {1000.0F, 0.0F}, .linearVelocity = {0.0F, -40.0F}});
     const std::shared_ptr<const CollisionShape2D> capsule = CollisionShape2D::make(CollisionShape2D::Capsule{{0.0F, -10.0F}, {0.0F, 10.0F}, 8.0F});
     std::vector<Body2D> fallers;
     for (int index = 0; index < 10; ++index) {
         for (const float x : {-180.0F + static_cast<float>(index) * 40.0F, 820.0F + static_cast<float>(index) * 40.0F}) {
-            fallers.push_back(world.addBody({.shape = capsule, .position = {x, -300.0F}, .velocity = {0.0F, 1500.0F}, .bullet = x > 500.0F}));
+            fallers.push_back(world.addBody({.shape = capsule, .position = {x, -300.0F}, .linearVelocity = {0.0F, 1500.0F}, .bullet = x > 500.0F}));
         }
     }
 

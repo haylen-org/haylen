@@ -115,7 +115,7 @@ function Collisions:throw(kind)
         self:keep(body)
     else
         local body = self:addCrate(x, -360, self.random:range(40, 80))
-        body.velocity, body.angularVelocity = {vx, vy}, spin
+        body.linearVelocity, body.angularVelocity = {vx, vy}, spin
     end
 end
 

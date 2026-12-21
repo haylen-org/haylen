@@ -102,13 +102,13 @@ world.debugRays = false
 
 ### Rope
 
-A `Rope2D`, named `haylen.Rope2D` in messages, is a chain of segments joined by revolute joints. The functions `physics2d.newRope` and `physics2d.newBridge` make one.
+A `Rope2D`, named `haylen.Rope2D` in messages, is a chain of segments joined by hinges. The functions `physics2d.newRope` and `physics2d.newBridge` make one.
 
 #### physics2d.newRope(world, options)
 
-Builds a chain of segments from `from` to `to`, joined by revolute joints, and returns a `Rope`. An end can hang from a body. An end can also be pinned in place by a static anchor, which the rope creates and destroys with itself. The table `options` is required, and an unknown key raises `Unknown option "<key>".`.
+Builds a chain of segments from `from` to `to`, joined by hinges, and returns a `Rope`. An end can hang from a body. An end can also be pinned in place by a hinge to the world. The table `options` is required, and an unknown key raises `Unknown option "<key>".`.
 
-With `limitLength`, on by default, a slack distance joint between the two ends keeps the rope from stretching past its length. A chain of revolute joints alone stretches under a load much heavier than its segments. The limit goes in the next step after any other joint of the rope is destroyed, breaks or goes with its segment. So the pieces of a cut rope fall apart.
+With `limitLength`, on by default, a slack distance joint between the two ends keeps the rope from stretching past its length. A chain of hinges alone stretches under a load much heavier than its segments. The limit goes in the next step after any other joint of the rope is destroyed, breaks or goes with its segment. So the pieces of a cut rope fall apart.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -118,7 +118,7 @@ With `limitLength`, on by default, a slack distance joint between the two ends k
 | `density`, `friction` | number | `1`, `0.6` | Material of the segments. |
 | `linearDamping`, `angularDamping` | number | `0`, `0.5` | Damping of the segments, which calms the swing. |
 | `planks` | boolean | `false` | Makes the segments boxes instead of capsules. |
-| `pinStart`, `pinEnd` | boolean | `false` | Pins an end that has no body to a static anchor. |
+| `pinStart`, `pinEnd` | boolean | `false` | Pins an end that has no body to the world with a hinge. |
 | `limitLength` | boolean | `true` | Adds the slack joint that keeps the rope from stretching past its length while the rope is whole. |
 | `startBody`, `endBody` | Body2D | `nil` | Hangs an end from a body, at the end point. |
 | `category`, `mask`, `group` | integer | `1`, all bits, `0` | Collision filter of the segments. |
@@ -127,7 +127,7 @@ These errors can happen, and a rope that fails leaves none of its bodies in the 
 
 - A rope with a segment count outside 1 to 4096, with both ends in the same place or without thickness raises `A rope needs from 1 to 4096 segments, two distinct ends and a positive thickness.`.
 - An invalid material or damping raises the errors of the options of [`world:addBody`](#worldaddbodyoptions).
-- An end body that is destroyed or belongs to another world raises `A joint needs two bodies of this world.`.
+- An end body that is destroyed or belongs to another world raises `A joint needs live bodies of this world, and two different ones when it has a second body.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -230,7 +230,7 @@ scene.push({
 
 #### rope:destroy()
 
-Removes the segments, their joints and the anchors of the rope.
+Removes the segments and their joints.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -262,7 +262,7 @@ A `Ragdoll2D`, named `haylen.Ragdoll2D` in messages, is a human figure seen from
 
 #### physics2d.newRagdoll(world, options)
 
-Builds a figure of eleven capsules joined by revolute joints, with the angle limits of real joints, and returns a `Ragdoll`. Its parts share a negative collision group, so they never collide with each other. They collide with the rest of the world through the category and mask of the options. Two figures with the same group pass through each other, so figures that should collide take a negative group each.
+Builds a figure of eleven capsules joined by hinges, with the angle limits of real joints, and returns a `Ragdoll`. Its parts share a negative collision group, so they never collide with each other. They collide with the rest of the world through the category and mask of the options. Two figures with the same group pass through each other, so figures that should collide take a negative group each.
 
 Every joint resists bending with a motor that aims at no motion, whose torque comes from `stiffness`. At 1, a joint holds the limb below it straight out against standard gravity, [`m.standardGravity`](math.md#mstandardgravity) of `haylen.math`, whatever the height of the figure and the scale of the world. At 0, the figure is limp. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
@@ -440,7 +440,7 @@ local physics2d = require('haylen.physics2d')
 local world = physics2d.newWorld()
 local vehicle = physics2d.newVehicle(world)
 for _, suspension in ipairs(vehicle:joints()) do
-    suspension.hertz = 3
+    suspension.spring = {frequency = 3, damping = 0.7}
 end
 ```
 
@@ -1106,9 +1106,9 @@ A world has many methods. This section describes those that step and read the wo
 
 | Topic | Members |
 | --- | --- |
-| Stepping and reading | [`world:step`](#worldstepdeltaseconds), [`world:wakeAll`](#worldwakeall), [`world:destroy`](#worlddestroy), [`world:readTransforms`](#worldreadtransformsbodies-buffer-first-interpolated), [`world:writeTransforms`](#worldwritetransformsbodies-buffer-first), [`world:stats`](#worldstats), [`world:stateHash`](#worldstatehashbodies) and [`world:debugDraw`](#worlddebugdraworder) |
+| Stepping and reading | [`world:step`](#worldstepdeltaseconds), [`world:wakeAll`](#worldwakeall), [`world:destroy`](#worlddestroy), [`world:readTransforms`](#worldreadtransformsbodies-buffer-first-interpolated), [`world:writeTransforms`](#worldwritetransformsbodies-buffer-first), [`world:stats`](#worldstats), [`world:stateHash`](#worldstatehash) and [`world:debugDraw`](#worlddebugdraworder) |
 | Bodies | [`world:addBody`](#worldaddbodyoptions) |
-| Joints | [`world:addJoint`](#worldaddjointtype-a-b-options) |
+| Joints | [`world:addJoint`](#worldaddjointtype-first-second-options) |
 | Characters | [`world:addCharacter`](#worldaddcharacteroptions) |
 | Tiled maps | [`world:addTileCollision`](#worldaddtilecollisionmap-options) |
 | Queries | [`world:queryPoint`](#worldquerypointpoint-filter-results), [`world:queryCircle`](#worldquerycirclecircle-filter-results), [`world:queryRect`](#worldqueryrectrect-filter-results), [`world:overlapShape`](#worldoverlapshapeshape-position-options-results) and [`world:pick`](#worldpickpoint-options-results) |
@@ -1348,9 +1348,9 @@ scene.push({
 })
 ```
 
-### world:stateHash(bodies)
+### world:stateHash()
 
-Returns an integer hash of the positions, rotations and velocities of the bodies in the list `bodies`, bit for bit. Two runs that should match compare one number, such as a replay and its recording, or the same world on another number of threads. A body that is destroyed or belongs to another world raises `A state hash needs live bodies of this world.`.
+Returns an integer hash of the whole world, bit for bit: the position, rotation, velocities and sleep of every body in the order of their ids, and the load of every joint. Two runs that should match compare one number, such as a replay and its recording, or the same world on another number of threads.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1365,7 +1365,7 @@ scene.push({
         world:step(step)
         steps = steps + 1
         if steps == 60 then
-            print('State after one second', world:stateHash({ball}))
+            print('State after one second', world:stateHash())
         end
     end,
 })
@@ -2093,14 +2093,14 @@ end)
 
 #### jointBreak(joint, info)
 
-Raised for every joint that the step broke, because its force passed its `breakForce` or its torque passed its `breakTorque`. The handle `joint` already reports `valid == false`. The table `info` holds `first` and `second`, the bodies the joint held, each `nil` when it is gone. It also holds `force`, a `Vec2`, and `torque`, the load that broke the joint, in world units.
+Raised for every joint that the step broke, because its force passed its `breakForce` or its torque passed its `breakTorque`. The handle `joint` already reports `valid == false`. The table `info` holds `first` and `second`, the bodies the joint held, each `nil` when it is gone and `second` `nil` for a joint to the world. It also holds `force` and `torque`, the size of the load that broke the joint, in world units.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
 world:on('jointBreak', function(joint, info)
-    print('A joint broke under', math.abs(info.force.y), 'with', info.second and info.second.data)
+    print('A joint broke under', info.force, 'with', info.first and info.first.data)
 end)
 ```
 
@@ -2241,7 +2241,7 @@ Makes a capsule: the segment from `first` to `second`, rounded by `radius`. The 
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local hero = world:addBody({x = 0, y = 0, lockRotation = true, shape = physics2d.newCapsule({0, -16}, {0, 16}, 12), friction = 0})
+local hero = world:addBody({x = 0, y = 0, locks = {rotation = true}, shape = physics2d.newCapsule({0, -16}, {0, 16}, 12), friction = 0})
 ```
 
 ### physics2d.newSegment(first, second)
@@ -2389,13 +2389,12 @@ Adds a body to the world and returns it. The table `options` is optional, and an
 | `shape` | CollisionShape2D | `nil` | The [shape](#collisionshape2d) the body collides with. |
 | `x`, `y` | number | `0` | Position of the body origin. |
 | `rotation` | number | `0` | Angle in radians. |
-| `vx`, `vy` | number | `0` | Starting velocity in units per second. |
+| `vx`, `vy` | number | `0` | Starting linear velocity in units per second. |
 | `angularVelocity` | number | `0` | Starting spin in radians per second. |
 | `linearDamping` | number | `0` | Slows the linear velocity over time. |
 | `angularDamping` | number | `0` | Slows the spin over time. |
 | `gravityScale` | number | `1` | Multiplies the world gravity for this body. |
-| `lockX`, `lockY` | boolean | `false` | Keeps the body from moving along the x or the y axis of the world, as the [guide](../2d/physics.md#bodies-held-on-one-line) explains. |
-| `lockRotation` | boolean | `false` | Keeps the body from rotating. |
+| `locks` | table | nothing locked | The motion locks `{x, y, rotation}`, booleans that keep the body from moving along the x or the y axis of the world or from rotating, as the [guide](../2d/physics.md#bodies-held-on-one-line) explains. A lock left out is off. |
 | `bullet` | boolean | `false` | Sweeps the body against dynamic and kinematic bodies too, not only static ones, so a fast projectile never passes a thin moving body. |
 | `continuousThreshold` | number | `0.5` | How far the body may move in one step before continuous collision sweeps it, as a share of the distance at which it could pass through a surface. A lower value also sweeps slower bodies, as the [guide](../2d/physics.md#fast-bodies-pass-through-walls) explains. |
 | `fastRotation` | boolean | `false` | Lifts the limit of 45 degrees of rotation per step, so wheels and rotors spin as fast as they are driven. Only creation sets it. |
@@ -2433,7 +2432,7 @@ local world = physics2d.newWorld()
 local floor = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({800, 40}), friction = 0.8})
 local platform = world:addBody({type = 'kinematic', x = 0, y = 100, vx = 60, shape = physics2d.newBox({160, 16})})
 local arrow = world:addBody({x = -300, y = 0, vx = 900, rotation = 0.1, bullet = true, gravityScale = 0.5, shape = physics2d.newBox({24, 4})})
-local player = world:addBody({x = 0, y = 0, lockRotation = true, linearDamping = 0.2, sleepEnabled = false, shape = physics2d.newCapsule({0, -16}, {0, 16}, 12)})
+local player = world:addBody({x = 0, y = 0, locks = {rotation = true}, linearDamping = 0.2, sleepEnabled = false, shape = physics2d.newCapsule({0, -16}, {0, 16}, 12)})
 local wheel = world:addBody({x = 200, y = 0, fastRotation = true, sleepThreshold = 1, shape = physics2d.newCircle(20), density = 2})
 local coin = world:addBody({type = 'static', x = 100, y = 250, shape = physics2d.newCircle(8), sensor = true})
 ```
@@ -2587,7 +2586,7 @@ local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
 local ground = world:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({800, 40})})
-local player = world:addBody({x = 0, y = 0, lockRotation = true, shape = physics2d.newCapsule({0, -16}, {0, 16}, 12)})
+local player = world:addBody({x = 0, y = 0, locks = {rotation = true}, shape = physics2d.newCapsule({0, -16}, {0, 16}, 12)})
 
 -- The ground lies below the player, so its normal points down, toward positive y.
 local function standing(body)
@@ -2648,7 +2647,7 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local player = world:addBody({lockRotation = true, shape = physics2d.newBox({32, 48})})
+local player = world:addBody({locks = {rotation = true}, shape = physics2d.newBox({32, 48})})
 
 scene.push({
     update = function(self, dt)
@@ -2771,7 +2770,7 @@ local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
 local ledge = world:addBody({type = 'static', x = 0, y = 100, shape = physics2d.newBox({240, 8}), oneWay = {0, -1}})
-local player = world:addBody({x = 0, y = 60, lockRotation = true, shape = physics2d.newCapsule({0, -12}, {0, 12}, 10)})
+local player = world:addBody({x = 0, y = 60, locks = {rotation = true}, shape = physics2d.newCapsule({0, -12}, {0, 12}, 10)})
 
 scene.push({
     update = function(self, dt)
@@ -2853,7 +2852,7 @@ print(rock.world == space, rock.data.name)
 | `x`, `y` | number | read and write | Position of the body origin. Writing teleports the body. |
 | `position` | Vec2 | read and write | Position as a `Vec2`. Writing takes a `Vec2` or `{x, y}` and teleports the body. |
 | `rotation` | number | read and write | Angle in radians. |
-| `velocity` | Vec2 | read and write | Linear velocity in units per second. Writing takes a `Vec2` or `{x, y}`. |
+| `linearVelocity` | Vec2 | read and write | Linear velocity in units per second. Writing takes a `Vec2` or `{x, y}`. |
 | `angularVelocity` | number | read and write | Spin in radians per second. |
 | `shape` | CollisionShape2D or nil | read and write | The [shape](#collisionshape2d) the body collides with. Writing a shape builds the parts again and gives the body the mass of their density and area, and the body keeps its material, filter, sensor flag and events. Writing `nil` leaves the body without collision. |
 | `childCount` | integer | read | The number of children of the compound of the body, and 0 for a body without a shape. Another kind of shape raises `Only a body whose shape is a compound, or that has no shape, takes children.`. |
@@ -2868,8 +2867,7 @@ print(rock.world == space, rock.data.name)
 | `linearDamping` | number | read and write | Slows the linear velocity over time. It must be finite and not negative. |
 | `angularDamping` | number | read and write | Slows the spin over time. It must be finite and not negative. |
 | `gravityScale` | number | read and write | Multiplies the world gravity for this body. |
-| `lockX`, `lockY` | boolean | read and write | Keeps the body from moving along the x or the y axis of the world. |
-| `lockRotation` | boolean | read and write | Keeps the body from rotating. |
+| `locks` | table | read and write | The motion locks `{x, y, rotation}`, as the option `locks` of `world:addBody` describes. Writing takes a new table, and a lock it leaves out turns off. |
 | `bullet` | boolean | read and write | Sweeps the body against dynamic and kinematic bodies too. |
 | `droppingThrough` | boolean | read | Whether the body passes through one-way platforms now for the time that `body:dropThrough` gave it. |
 | `continuousThreshold` | number | read and write | How far the body may move in one step before continuous collision sweeps it, as a share of the distance at which it could pass through a surface. |
@@ -2901,12 +2899,12 @@ local physics2d = require('haylen.physics2d')
 local world = physics2d.newWorld()
 local crate = world:addBody({x = 0, y = 0, shape = physics2d.newBox({32, 32})})
 crate.data = {name = 'crate', health = 3}
-crate.velocity = {120, 0}
+crate.linearVelocity = {120, 0}
 crate.centerOfMass = {0, 12}
 crate.sleepThreshold = 1
 crate.type = 'kinematic'
 crate.x = 50
-print(crate.position.x, crate.velocity.x, crate.mass, crate.inertia, crate.worldCenter.y, crate.awake, crate.world == world)
+print(crate.position.x, crate.linearVelocity.x, crate.mass, crate.inertia, crate.worldCenter.y, crate.awake, crate.world == world)
 ```
 
 ### Collision filtering
@@ -2951,7 +2949,7 @@ for _, y in ipairs({0, 120, 240}) do
     world:addBody({type = 'static', x = 0, y = y, shape = physics2d.newBox({240, 8}), oneWay = {0, -1}})
 end
 
-local player = world:addBody({x = 0, y = -40, lockRotation = true, shape = physics2d.newCapsule({0, -12}, {0, 12}, 10)})
+local player = world:addBody({x = 0, y = -40, locks = {rotation = true}, shape = physics2d.newCapsule({0, -12}, {0, 12}, 10)})
 
 scene.push({
     update = function(self, dt)
@@ -2994,53 +2992,47 @@ scene.push({
 
 ## Joint2D
 
-A `Joint2D`, named `haylen.Joint2D` in messages, connects two bodies of the same world. The method `world:addJoint()` makes one. Every setting a joint type takes at creation also changes while the joint runs, and a change wakes the bodies of the joint. Every member except `valid` and `destroy` raises `The physics joint was destroyed.` once the joint or one of its bodies is gone. A member that the type of the joint lacks raises an error that names the joint types that have it. Two handles of the same joint compare equal with `==`.
+A `Joint2D`, named `haylen.Joint2D` in messages, holds two bodies of a world together, or one body to the world. The method [`world:addJoint`](#worldaddjointtype-first-second-options) makes one. Every setting also changes while the joint runs, and a change wakes the bodies of the joint. Every member except `valid` and `destroy` raises `The physics joint was destroyed.` once the joint or one of its bodies is gone. A member that the type of the joint lacks raises a sentence that names the joint types that have it, such as `Only hinges have an angle.`. Two handles of the same joint compare equal with `==`. The [guide](../2d/physics.md#what-a-world-holds) explains which joint suits which object.
 
-### world:addJoint(type, a, b, options)
+### world:addJoint(type, first, second, options)
 
-Connects the bodies `a` and `b` of this world with a joint of the given `type` and returns it. Anchors and targets are world positions. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`. An unknown type raises a bad argument error with `unknown value '<type>'`. Bodies that are destroyed, or that belong to another world, raise `A joint needs two bodies of this world.`.
+Makes a joint of the type between the bodies `first` and `second` of this world, or between `first` and the world when `second` is `nil`, and returns it. Every point and axis is a world position as the bodies stand when the joint is made. The angles, positions, limits and motors measure the second body against the first, and the body against the world in a joint to the world. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`. An unknown type raises a bad argument error with `unknown value '<type>'`.
 
-| Type | Behavior |
+| Type | Holds |
 | --- | --- |
-| `'distance'` | Keeps the anchor `ax, ay` on `a` and the anchor `bx, by` on `b` apart, at their current distance unless `length` is given. It can be springy, limited between a shortest and a longest length, and driven by a motor that changes its length. A spring of 0 hertz with a limit makes a rope that goes slack below its longest length. |
-| `'revolute'` | Pins both bodies at `ax, ay` and lets them rotate around it, like a hinge or a wheel axle. Its angle is 0 in the pose the bodies have when the joint is created. Its spring pulls toward `targetAngle`. |
-| `'prismatic'` | Lets `b` slide relative to `a` along the axis through `ax, ay`, like a piston or an elevator. It keeps the angle between them that they have when the joint is created. Its spring pulls toward `targetTranslation`. |
-| `'weld'` | Glues both bodies together at `ax, ay`, rigidly or on a spring. |
-| `'wheel'` | Lets `b` slide along the axis through `ax, ay`, usually on a spring, and rotate freely, like a car suspension. |
-| `'mouse'` | Pulls the point `bx, by` of `b` on a soft spring toward a target that starts there. The target moves with `a`, which is usually a static body. |
-| `'motor'` | Drives `b` on a spring toward an offset and an angle from `a`. Both start at those the bodies have when the joint is created. |
-| `'filter'` | Only keeps `a` and `b` from colliding with each other, without holding them together. |
+| `'fixed'` | The bodies glued at `point`, rigidly or on its `spring`. |
+| `'distance'` | The anchors `point` and `secondPoint` apart by `restLength`, which is the distance between them unless the option says otherwise. A `spring` of a positive frequency makes it springy, and `lower` and `upper` let it move freely between a shortest and a longest length, like a rope that goes slack. Its motor changes its length. |
+| `'hinge'` | The bodies turning around `point`, like a door or a wheel axle. Its angle is 0 in the pose the bodies have when the joint is made. |
+| `'slider'` | The bodies moving along `axis` through `point`, like a piston or an elevator, at the angle between them when the joint is made. |
+| `'wheel'` | The bodies moving along `axis` through `point` on its `spring` and turning freely, like the suspension of a car. |
+| `'target'` | The `point` of the first body pulled on a soft spring toward a target at `secondPoint`, which stays in the world in a joint to the world and moves with the second body otherwise, and which starts at `point` when `secondPoint` is left out. |
+| `'motor'` | The second body driven on its `spring` toward the offset and the angle from the first body that it has when the joint is made. |
+| `'filter'` | The two bodies kept from colliding with each other, without holding them together. It needs a second body. |
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `ax`, `ay` | number | `0` | Anchor on `a`. Revolute, prismatic, weld and wheel joints use it as their shared anchor. |
-| `bx`, `by` | number | `0` | Anchor on `b` for distance and mouse joints, where a mouse joint starts its target. |
+| `point` | Vec2 or `{x, y}` | `{0, 0}` | Where the joint holds the first body, and the second unless `secondPoint` says otherwise. |
+| `secondPoint` | Vec2 or `{x, y}` | `point` | Where the joint holds the second body, or the world in a joint to the world. |
+| `axis` | Vec2 or `{x, y}` | `{1, 0}` | The axis of a slider or a wheel, which cannot be zero. |
+| `lower`, `upper` | number | none | The limits of a hinge in radians, within 0.99 pi of zero, of a slider or a wheel in world units, and the shortest and longest length of a distance joint. Both or neither, and without them a hinge, a slider and a wheel are free. |
+| `motor` | table | off | The motor of a hinge, a slider, a wheel or a distance joint, and the most pull of a target or a motor joint, as [Motors](#motors) describes. |
+| `spring` | table | rigid | The spring of a fixed joint, a distance joint, a wheel, a target joint or a motor joint, as [Springs](#springs) describes. |
+| `restLength` | number | `0` | The rest length of a distance joint. Zero keeps the distance between its anchors. |
 | `collideConnected` | boolean | `false` | Lets the two bodies keep colliding with each other. |
-| `enableLimit` | boolean | `false` | Turns on the `lower` and `upper` limits of revolute, prismatic, wheel and distance joints. |
-| `lower`, `upper` | number | `0` | The limits: angles in radians for revolute joints, measured from the pose at creation, translations in world units for prismatic and wheel joints, and the shortest and longest length for distance joints. |
-| `enableMotor` | boolean | `false` | Turns on the motor of revolute, prismatic, wheel and distance joints. |
-| `motorSpeed` | number | `0` | Motor speed in radians per second for revolute and wheel joints, or in world units per second for prismatic and distance joints. |
-| `maxMotorForce` | number | `0` | The most force of the motor of prismatic and distance joints, of the spring of motor joints and of the pull of mouse joints, as a force in world units. |
-| `maxMotorTorque` | number | `0` | The most torque of the motor of revolute and wheel joints, and of the spring of motor joints, as a torque in world units. |
-| `enableSpring` | boolean | `false` | Makes distance, revolute, prismatic and wheel joints springy. |
-| `hertz` | number | `0` | Spring stiffness in cycles per second. Weld and motor joints use it for both the linear and the angular spring, and 0 keeps a weld joint rigid. |
-| `dampingRatio` | number | `0` | Spring damping. At 1 the oscillation stops without overshoot. |
-| `targetAngle` | number | `0` | Angle in radians that the spring of a revolute joint pulls toward. |
-| `targetTranslation` | number | `0` | Translation in world units that the spring of a prismatic joint pulls toward. |
-| `axisX`, `axisY` | number | `1`, `0` | Slide axis of prismatic and wheel joints, which cannot be zero. |
-| `length` | number | `0` | Rest length of a distance joint. Zero keeps the distance that the anchors have when the joint is created. |
-| `breakForce` | number | `nil` | Force at which a step breaks the joint, as [breaking joints](#breaking-joints) describes. Without it, the joint never breaks from a force. |
-| `breakTorque` | number | `nil` | Torque at which a step breaks the joint. Without it, the joint never breaks from a torque. |
+| `breakForce`, `breakTorque` | number | none | The force or the torque in world units that breaks the joint, as [Breaking joints](#breaking-joints) describes. |
 
-Mouse joints have their own values for the settings left at 0. Their `hertz` is 4 and their `dampingRatio` is 1. Their `maxMotorForce` is a pull that accelerates `b` at up to `1000 * pixelsPerMeter` units per second squared. They also keep `b` from spinning around the point they hold, with a torque of a hundredth of their pull at the radius of gyration of `b`, the distance from its center of mass at which its whole mass would turn the same way. Motor joints drive both their offset and their angle with a `hertz` of 10 and a `dampingRatio` of 1 when those are left at 0, which closes most of the gap within a frame. Their spring pulls with at most `maxMotorForce` and turns with at most `maxMotorTorque`, so a motor joint without them does nothing. Filter joints ignore every option. Every setting also changes while the joint runs, as [Joint2D properties](#joint2d-properties) lists.
+A target joint pulls with a spring of 4 hertz and a damping of 1 when its spring is left at 0, and with a pull that accelerates its body at up to `1000 * pixelsPerMeter` units per second squared when its motor names no `maxForce`. It also keeps its body from spinning around the point it holds, with a torque of a hundredth of its pull at the radius of gyration of the body, the distance from its center of mass at which its whole mass would turn the same way. A motor joint drives its offset and its angle with a spring of 10 hertz and a damping of 1 when its spring is left at 0, which closes most of the gap within a frame, with at most the `maxForce` and the `maxTorque` of its motor.
 
-The world checks limits even while `enableLimit` is `false`. So the joint is not created when its limits are out of range:
+These errors can happen, and the joint is not made:
 
-- A distance joint shorter than 0.005 meters raises `A distance joint needs a length of at least 0.005 meters.`. That is 0.32 world units at the default 64 pixels per meter. The default options put both anchors at `0, 0`, which is too short, so give a distance joint its anchors or a `length`.
-- Revolute limits must lie within 0.99 pi radians of zero, with `lower` not above `upper`. Otherwise the call raises `A revolute joint needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.`.
-- Prismatic, wheel and distance joints with `lower` above `upper` raise `A prismatic, wheel or distance joint needs a lower limit that is not above the upper one.`.
-- A prismatic or wheel joint whose `axisX` and `axisY` are both 0 raises `A prismatic or wheel joint needs an axis that is not zero.`.
-- A negative `breakForce` or `breakTorque` raises `A joint needs a break force and a break torque of zero or more.`.
+- A body that is destroyed or belongs to another world, or one body twice, raises `A joint needs live bodies of this world, and two different ones when it has a second body.`.
+- A filter joint without a second body raises `A filter joint needs a second body.`.
+- A distance joint shorter than 0.005 meters raises `A distance joint needs a rest length of at least 0.005 meters.`. That is 0.32 world units at the default 64 pixels per meter, so give a distance joint its anchors or a `restLength`.
+- One limit without the other raises `A 2D joint takes both of its limits or neither.`.
+- Limits of a joint type without them raise `Only hinges, sliders, wheels and distance joints take limits.`.
+- Hinge limits beyond 0.99 pi radians or in the wrong order raise `A hinge needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.`, and other limits in the wrong order raise `A joint needs finite limits whose lower one is not above the upper one.`.
+- A slider or a wheel whose axis is zero raises `A slider or a wheel needs an axis that is not zero.`.
+- The errors of [Motors](#motors), [Springs](#springs) and [Breaking joints](#breaking-joints).
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -3049,26 +3041,80 @@ local world = physics2d.newWorld()
 local ceiling = world:addBody({type = 'static', x = 0, y = -200, shape = physics2d.newBox({400, 20})})
 
 local lamp = world:addBody({x = 0, y = -80, shape = physics2d.newCircle(16)})
-local cord = world:addJoint('distance', ceiling, lamp, {ax = 0, ay = -200, bx = 0, by = -80, enableSpring = true, hertz = 2, dampingRatio = 0.3})
+local cord = world:addJoint('distance', ceiling, lamp, {point = {0, -200}, secondPoint = {0, -80}, spring = {frequency = 2, damping = 0.3}})
 
 local bucket = world:addBody({x = -100, y = -60, shape = physics2d.newBox({30, 30})})
-local winch = world:addJoint('distance', ceiling, bucket, {ax = -100, ay = -200, bx = -100, by = -60, enableSpring = true, enableLimit = true, lower = 20, upper = 300, enableMotor = true, motorSpeed = -40, maxMotorForce = 5000})
+local winch = world:addJoint('distance', ceiling, bucket, {point = {-100, -200}, secondPoint = {-100, -60}, lower = 20, upper = 300, motor = {state = 'velocity', targetVelocity = -40, maxForce = 5000}})
 
 local door = world:addBody({x = 100, y = -150, shape = physics2d.newBox({10, 80})})
-local hinge = world:addJoint('revolute', ceiling, door, {ax = 100, ay = -190, enableLimit = true, lower = -1.2, upper = 1.2, enableSpring = true, hertz = 1, targetAngle = 0.5})
+local hinge = world:addJoint('hinge', door, nil, {point = {100, -190}, lower = -1.2, upper = 1.2, motor = {state = 'position', targetPosition = 0.5, spring = {frequency = 1, damping = 1}}})
 
 local lift = world:addBody({x = -150, y = -100, shape = physics2d.newBox({80, 10})})
-local piston = world:addJoint('prismatic', ceiling, lift, {ax = -150, ay = -100, axisX = 0, axisY = 1, enableLimit = true, lower = -50, upper = 150, enableMotor = true, motorSpeed = 40, maxMotorForce = 500})
+local piston = world:addJoint('slider', lift, nil, {point = {-150, -100}, axis = {0, 1}, lower = -50, upper = 150, motor = {state = 'velocity', targetVelocity = 40, maxForce = 500}})
 
 local chassis = world:addBody({x = 0, y = 100, shape = physics2d.newBox({120, 30})})
 local wheel = world:addBody({x = 40, y = 125, shape = physics2d.newCircle(18)})
-local suspension = world:addJoint('wheel', chassis, wheel, {ax = 40, ay = 125, axisX = 0, axisY = 1, enableSpring = true, hertz = 4, dampingRatio = 0.7, enableMotor = true, motorSpeed = 10, maxMotorTorque = 4000})
+local suspension = world:addJoint('wheel', chassis, wheel, {point = {40, 125}, axis = {0, 1}, spring = {frequency = 4, damping = 0.7}, motor = {state = 'velocity', targetVelocity = 10, maxTorque = 4000}})
 
 local handle = world:addBody({x = 0, y = 60, shape = physics2d.newBox({20, 20})})
-local glue = world:addJoint('weld', chassis, handle, {ax = 0, ay = 80, breakForce = handle.mass * 980 * 20})
+local glue = world:addJoint('fixed', chassis, handle, {point = {0, 80}, breakForce = handle.mass * 980 * 20})
 
 local ghost = world:addBody({x = 0, y = 0, shape = physics2d.newBox({20, 20})})
 world:addJoint('filter', ceiling, ghost)
+```
+
+### Springs
+
+A spring is a table `{frequency, damping}`: `frequency` is its stiffness in hertz, and `damping` is the ratio of its damping, where 1 stops it without a bounce. A frequency of 0 keeps a fixed joint rigid and turns the spring of a distance joint or a wheel off. A frequency or a damping that is negative or not finite raises `A joint spring needs a finite frequency and damping ratio of zero or more.`.
+
+```lua
+glue.spring = {frequency = 24, damping = 0.7}
+```
+
+### Motors
+
+A motor is a table `{state, targetVelocity, targetPosition, maxForce, maxTorque, spring}`. Its `state` is `'off'`, `'velocity'`, which drives at `targetVelocity` in radians per second for a hinge or a wheel and in world units per second for a slider or a distance joint, or `'position'`, which drives a hinge or a slider toward `targetPosition` in radians or world units through its `spring`, 2 hertz with a damping of 1 unless it says otherwise. The motor drives with at most `maxForce` along an axis and `maxTorque` around one, in world units, and without a bound when they are left out. A target joint pulls with at most `maxForce`, and a motor joint with at most `maxForce` and `maxTorque`, whatever the state.
+
+These errors can happen:
+
+- A target or a most force or torque that is not finite, or a most force or torque below zero, raises `A joint motor needs a finite target velocity and target position, and a finite most force and torque of zero or more.`.
+- A motor of position on a joint other than a hinge or a slider raises `Only hinges and sliders drive toward a position.`.
+- A motor of velocity on a joint other than a hinge, a slider, a wheel or a distance joint raises `Only hinges, sliders, wheels and distance joints drive at a velocity.`.
+
+```lua
+suspension.motor = {state = 'velocity', targetVelocity = 12, maxTorque = 4000}
+```
+
+### Breaking joints
+
+A joint with a `breakForce` breaks once the force it applies to hold its bodies reaches that value. A joint with a `breakTorque` breaks once its torque reaches that value. Both are in world units, and a negative one raises `A joint needs a break force and a break torque of zero or more.`. The backend `box2d` checks the load in every sub-step, so a short jolt within a step breaks the joint too. The step that loads the joint to its limit destroys it after the simulation advances the bodies, and the world reports the event [`jointBreak`](#jointbreakjoint-info) of `world:on` once for it, in the order of the joints. Without a listener the joint breaks all the same.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+local shelf = world:addBody({x = 0, y = 40, shape = physics2d.newBox({80, 10})})
+local bracket = world:addJoint('fixed', shelf, nil, {point = {0, 0}, breakForce = shelf.mass * 980 * 5})
+local anvil = world:addBody({x = 0, y = -200, shape = physics2d.newBox({40, 40}), density = 20})
+
+world:on('jointBreak', function(joint, info)
+    print(joint == bracket, joint.valid, info.first == shelf, info.second, info.force)
+end)
+
+scene.push({
+    fixedUpdate = function(self, step)
+        world:step(step)
+    end,
+})
+```
+
+### joint:setLimits(lower, upper)
+
+Changes both limits of a hinge, a slider, a wheel or a distance joint at once and turns them on, so the lower one never passes the upper one between two writes. The limits follow the option `lower` and `upper` of [`world:addJoint`](#worldaddjointtype-first-second-options), and they raise its errors.
+
+```lua
+hinge:setLimits(-0.5, 0.5)
 ```
 
 ### joint:destroy()
@@ -3079,57 +3125,37 @@ Removes the joint, so its bodies move on their own again. Destroying a joint twi
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local a = world:addBody({type = 'static'})
 local b = world:addBody({x = 50, shape = physics2d.newCircle(10)})
-local link = world:addJoint('weld', a, b)
+local link = world:addJoint('fixed', b, nil, {point = {50, 0}})
 link:destroy()
 print(link.valid)
 ```
 
 ### Joint2D properties
 
-| Property | Joints | Access | Meaning |
+| Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `valid` | All | read | The value is `false` once the joint or one of its bodies is destroyed. |
-| `type` | All | read | The joint type, such as `'revolute'`. |
-| `bodyA`, `bodyB` | All | read | The two bodies the joint connects. |
-| `anchorA`, `anchorB` | All | read | Where the joint holds each body now, in world units, as a `Vec2`. Draw a rope or a spring between the bodies there. |
-| `constraintForce` | All | read | The force the joint applied in the last step to hold its bodies, as a `Vec2` in world units. |
-| `constraintTorque` | All | read | The torque the joint applied in the last step. |
-| `linearSeparation` | All | read | How far the anchors drifted apart in world units, which grows while a joint stretches. |
-| `angularSeparation` | All | read | How far the angle drifted from what the joint holds, in radians. |
-| `constraintHertz` | All | read and write | Stiffness that holds the joint together in cycles per second, `60` by default. Lower values make the joint soft. |
-| `constraintDampingRatio` | All | read and write | Damping of that stiffness, `2` by default. |
-| `breakForce`, `breakTorque` | All | read and write | The load beyond which a step breaks the joint, or `nil` for a joint that never breaks from it. |
-| `target` | Mouse | read and write | The point the joint pulls `bodyB` toward, as a `Vec2`, which moves with `bodyA`. Writing takes a `Vec2` or `{x, y}`. |
-| `angle` | Revolute | read | The angle from the pose at creation, in radians. |
-| `translation` | Prismatic | read | The translation along the axis, in world units. |
-| `currentLength` | Distance | read | The distance between the anchors. |
-| `length` | Distance | read and write | The rest length. |
-| `enableLimit` | Revolute, prismatic, wheel, distance | read and write | Whether the limits hold. |
-| `lower`, `upper` | Revolute, prismatic, wheel, distance | read and write | The limits: angles for revolute joints, translations for prismatic and wheel joints, and the shortest and longest length for distance joints. |
-| `enableMotor` | Revolute, prismatic, wheel, distance | read and write | Whether the motor drives the joint. |
-| `motorSpeed` | Revolute, prismatic, wheel, distance | read and write | The motor speed, as [`joint.motorSpeed`](#jointmotorspeed) describes. |
-| `maxMotorForce` | Prismatic, distance, mouse, motor | read and write | The most force the motor, the pull or the spring applies. |
-| `maxMotorTorque` | Revolute, wheel, motor | read and write | The most torque the motor or the spring applies. |
-| `motorForce` | Prismatic, distance | read | The force the motor applied in the last step. |
-| `motorTorque` | Revolute, wheel | read | The torque the motor applied in the last step. |
-| `enableSpring` | Distance, revolute, prismatic, wheel, mouse, motor, weld | read and write | Whether the spring acts. Mouse, motor and weld joints are always springy and read `true`. Only distance, revolute, prismatic and wheel joints can switch it. |
-| `hertz`, `dampingRatio` | Distance, revolute, prismatic, wheel, mouse, motor, weld | read and write | The stiffness of the spring in cycles per second, and its damping. A weld joint of 0 hertz is rigid. |
-| `targetAngle` | Revolute | read and write | The angle the spring pulls toward. |
-| `targetTranslation` | Prismatic | read and write | The translation the spring pulls toward. |
-| `linearOffset`, `angularOffset` | Motor | read and write | The offset of `bodyB` from `bodyA` in the space of `bodyA`, as a `Vec2`, and the angle between them, which the joint drives toward. |
+| `valid` | boolean | read | Whether the joint, its bodies and its world live. |
+| `type` | string | read | The type of the joint, such as `'hinge'`. |
+| `first`, `second` | Body2D | read | The bodies of the joint, `second` `nil` for a joint to the world. |
+| `point`, `secondPoint` | Vec2 | read | Where the joint holds its first body and its second body, or the world, now, in world units. Draw a rope or a spring between them. |
+| `force`, `torque` | number | read | The size of the force and of the torque that held the joint in the last step, in world units. |
+| `linearSeparation`, `angularSeparation` | number | read | How far the anchors drifted apart in world units and the angle from what the joint holds in radians, which grow while a joint stretches. |
+| `constraintSpring` | table | read and write | The spring `{frequency, damping}` that holds the joint together, 60 hertz with a damping of 2 by default. Lower values make the joint soft. A frequency that is not positive or a negative damping raises `A joint needs a constraint spring of a positive frequency and a finite damping ratio of zero or more.`. |
+| `breakForce`, `breakTorque` | number or nil | read and write | The options of the same names, `nil` for a joint that never breaks from them. |
+| `target` | Vec2 | read and write | The target of a target joint, as [`joint.target`](#jointtarget) describes. |
+| `angle` | number | read | The angle of a hinge from the pose at creation, in radians. |
+| `position` | number | read | The position of a slider along its axis, in world units. |
+| `length` | number | read | The distance between the anchors of a distance joint. |
+| `restLength` | number | read and write | The option `restLength` of a distance joint, which raises its error. |
+| `lower`, `upper` | number | read | The limits of a hinge, a slider, a wheel or a distance joint, which [`joint:setLimits`](#jointsetlimitslower-upper) changes. |
+| `motor` | table | read and write | The option `motor` of a hinge, a slider, a wheel, a distance joint, a target joint or a motor joint. |
+| `motorForce` | number | read | The force the motor of a slider or a distance joint applied in the last step. |
+| `motorTorque` | number | read | The torque the motor of a hinge or a wheel applied in the last step. |
+| `spring` | table | read and write | The option `spring` of a fixed joint, a distance joint, a wheel, a target joint or a motor joint. |
+| `linearOffset`, `angularOffset` | Vec2, number | read and write | The offset of the second body of a motor joint in the space of the first, and the angle between them, which the joint drives toward. |
 
-A member that the joint type lacks raises one of these messages: `Only mouse joints have a target.`, `Only revolute joints have an angle.`, `Only prismatic joints have a translation.`, `Only distance joints have a current length.`, `Only distance joints have a length.`, `Only revolute, prismatic, wheel and distance joints have limits.`, `Only revolute, prismatic, wheel and distance joints have a motor.`, `Only revolute, prismatic, wheel and distance joints have a motor speed.`, `Only prismatic, distance, mouse and motor joints have a maximum motor force.`, `Only revolute, wheel and motor joints have a maximum motor torque.`, `Only prismatic and distance joints report a motor force.`, `Only revolute and wheel joints report a motor torque.`, `Only distance, revolute, prismatic, wheel, mouse, motor and weld joints have a spring.`, `Only distance, revolute, prismatic and wheel joints switch their spring.`, `Only revolute joints have a target angle.`, `Only prismatic joints have a target translation.` or `Only motor joints have offsets.`.
-
-Values out of range raise these errors:
-
-- A `lower` above `upper` raises `A joint needs a lower limit that is not above the upper one.`. Revolute limits beyond 0.99 pi radians raise `A revolute joint needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.`.
-- A distance joint shorter than 0.005 meters raises `A distance joint needs a length of at least 0.005 meters.`.
-- A maximum motor force or torque that is negative or not finite raises `A joint needs a finite maximum motor force of zero or more.` or `A joint needs a finite maximum motor torque of zero or more.`.
-- A spring stiffness or damping that is negative or not finite raises `A joint spring needs a finite stiffness and damping ratio of zero or more.`.
-- A constraint stiffness that is not positive raises `A joint needs a positive constraint stiffness.`. A negative or infinite constraint damping raises `A joint needs a finite constraint damping ratio of zero or more.`.
-- A negative break limit raises `A joint needs a break force and a break torque of zero or more.`.
+A member that the joint type lacks raises one of these sentences: `Only target joints have a target.`, `Only hinges have an angle.`, `Only sliders have a position.`, `Only distance joints have a length.`, `Only distance joints have a rest length.`, `Only hinges, sliders, wheels and distance joints have limits.`, `Only hinges, sliders, wheels, distance joints, target joints and motor joints have a motor.`, `Only sliders and distance joints report a motor force.`, `Only hinges and wheels report a motor torque.`, `Only fixed, distance, wheel, target and motor joints have a spring.` or `Only motor joints have offsets.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -3138,21 +3164,20 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local base = world:addBody({type = 'static'})
 local lever = world:addBody({x = 60, y = 0, shape = physics2d.newBox({120, 10})})
-local hinge = world:addJoint('revolute', base, lever, {enableSpring = true, hertz = 3, dampingRatio = 0.5})
+local hinge = world:addJoint('hinge', lever, nil, {motor = {state = 'position', spring = {frequency = 3, damping = 0.5}}})
 local hook = world:addBody({x = 0, y = 100, shape = physics2d.newCircle(10)})
-local cable = world:addJoint('distance', base, hook, {bx = 0, by = 100, enableSpring = true, enableLimit = true, upper = 100})
+local cable = world:addJoint('distance', hook, nil, {point = {0, 100}, secondPoint = {0, 0}, lower = 1, upper = 100})
 
 scene.push({
     update = function(self, dt)
         if input.keyPressed('up') then
-            hinge.targetAngle = -1
+            hinge.motor = {state = 'position', targetPosition = -1, spring = {frequency = 3, damping = 0.5}}
         elseif input.keyPressed('down') then
-            hinge.targetAngle = 0.5
+            hinge.motor = {state = 'position', targetPosition = 0.5, spring = {frequency = 3, damping = 0.5}}
         end
         if input.keyDown('space') then
-            cable.upper = math.max(20, cable.upper - 100 * dt)
+            cable:setLimits(1, math.max(20, cable.upper - 100 * dt))
         end
     end,
     fixedUpdate = function(self, step)
@@ -3160,14 +3185,14 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginScreen()
-        graphics2d.drawText(nil, string.format('Angle %.2f, cable %.0f', hinge.angle, cable.currentLength), 40, 40, {size = 28})
+        graphics2d.drawText(nil, string.format('Angle %.2f, cable %.0f', hinge.angle, cable.length), 40, 40, {size = 28})
     end,
 })
 ```
 
 #### joint.target
 
-The target of a mouse joint, which a write moves. This scene drags a crate with the mouse. The [grabber](#grabber2d) drags bodies this way, with a pull sized for everything joined to the body it holds.
+The target of a target joint, which a write moves and which takes a `Vec2` or `{x, y}`. A target that is not finite raises `A target joint needs a finite target.`. This scene drags a crate with the mouse. The [grabber](#grabber2d) drags bodies this way, with a pull sized for everything joined to the body it holds.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -3176,7 +3201,6 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local anchor = world:addBody({type = 'static'})
 local crate = world:addBody({x = 0, y = 0, shape = physics2d.newBox({32, 32})})
 local drag = nil
 
@@ -3187,7 +3211,7 @@ scene.push({
     update = function(self, dt)
         local x, y = self.camera:screenToWorld(input.mousePosition())
         if input.mousePressed() then
-            drag = world:addJoint('mouse', anchor, crate, {bx = x, by = y})
+            drag = world:addJoint('target', crate, nil, {point = {x, y}})
         elseif input.mouseReleased() and drag then
             drag:destroy()
             drag = nil
@@ -3195,46 +3219,6 @@ scene.push({
             drag.target = {x, y}
         end
     end,
-    fixedUpdate = function(self, step)
-        world:step(step)
-    end,
-})
-```
-
-#### joint.motorSpeed
-
-The motor speed of a revolute or wheel joint in radians per second, or of a prismatic or distance joint in world units per second. A write changes it and wakes the bodies.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local base = world:addBody({type = 'static'})
-local blade = world:addBody({shape = physics2d.newBox({100, 8})})
-local fan = world:addJoint('revolute', base, blade, {enableMotor = true, motorSpeed = 2, maxMotorTorque = 20000})
-fan.motorSpeed = -fan.motorSpeed * 2
-print(fan.motorSpeed) -- -4.0
-```
-
-### Breaking joints
-
-A joint with a `breakForce` breaks once the force it applies to hold its bodies reaches that value. A joint with a `breakTorque` breaks once its torque reaches that value. Both are in world units. The backend `box2d` checks the load in every sub-step, so a short jolt within a step breaks the joint too. The step that loads the joint to its limit destroys it after the simulation advances the bodies. It then raises [`jointBreak`](#jointbreakjoint-info) with it, in the order of the joints. Without a listener the joint breaks all the same.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
-local wall = world:addBody({type = 'static', x = 0, y = 0})
-local shelf = world:addBody({x = 0, y = 40, shape = physics2d.newBox({80, 10})})
-local bracket = world:addJoint('weld', wall, shelf, {ax = 0, ay = 0, breakForce = shelf.mass * 980 * 5})
-local anvil = world:addBody({x = 0, y = -200, shape = physics2d.newBox({40, 40}), density = 20})
-
-world:on('jointBreak', function(joint, info)
-    print(joint == bracket, joint.valid, info.second == shelf, math.abs(info.force.y))
-end)
-
-scene.push({
     fixedUpdate = function(self, step)
         world:step(step)
     end,
@@ -3564,11 +3548,11 @@ print(hero.x, hero.y, hero.radius, hero.height, hero.stepHeight, hero.onWall, he
 
 ## Grabber2D
 
-A `Grabber2D`, named `haylen.Grabber2D` in messages, drags dynamic bodies with a mouse, a finger or a cursor. The function `physics2d.newGrabber` makes one. The [guide](../2d/physics.md#dragging-bodies-with-a-mouse-or-a-finger) explains why it pulls better than a mouse joint.
+A `Grabber2D`, named `haylen.Grabber2D` in messages, drags dynamic bodies with a mouse, a finger or a cursor. The function `physics2d.newGrabber` makes one. The [guide](../2d/physics.md#dragging-bodies-with-a-mouse-or-a-finger) explains why it pulls better than a target joint alone.
 
 ### physics2d.newGrabber(world, options)
 
-Creates a `Grabber2D`. It takes the body nearest to a point within its pick radius, holds it by the point it took, and pulls that point toward a target with a soft spring. The force of the spring grows with everything joined to the body. So one hand of a ragdoll drags the whole figure, and a heavy chain follows as well as a pebble. A point outside the shapes takes the body by the nearest point of its shape, so the pull never jumps. The grabber never takes sensors, static bodies or kinematic bodies. It owns a static anchor body of its world. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Creates a `Grabber2D`. It takes the body nearest to a point within its pick radius, holds it by the point it took, and pulls that point toward a target with a soft spring. The force of the spring grows with everything joined to the body. So one hand of a ragdoll drags the whole figure, and a heavy chain follows as well as a pebble. A point outside the shapes takes the body by the nearest point of its shape, so the pull never jumps. The grabber never takes sensors, static bodies or kinematic bodies. It holds the body with a target joint to the world. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -4058,7 +4042,6 @@ Invalid input raises Lua errors with these messages.
 | `Body transforms take three floats for each body.` | The buffer of `world:readTransforms()` or `world:writeTransforms()` is too short. |
 | `the first position is outside the buffer` | The position `first` of `world:readTransforms()` or `world:writeTransforms()` lies outside the buffer. It comes inside a bad argument error. |
 | `Only a world created with interpolation blends the transforms of its bodies.` | The method `world:readTransforms()` asked for interpolated transforms of a world without `interpolate`. |
-| `A state hash needs live bodies of this world.` | The method `world:stateHash()` got a destroyed body or one of another world. |
 | `A path prediction needs a positive step, from 1 to 65536 steps, and a radius and damping of zero or more.` | The method `world:predictPath()` got bad options. |
 | `The <what> of a 2D physics query must be a point of finite numbers within the hundred kilometers around the origin that a 2D world holds.` | A query or a cast got a point, such as the origin of a ray or the center of a circle, that is not finite or lies past the hundred kilometers that a world holds. |
 | `The direction of the ray of a 2D physics query must have a length of one. Make the ray with "ray2d" of "haylen.math", which scales its direction.` | A ray cast or a ray of a batch has a direction of another length. |
@@ -4122,18 +4105,22 @@ Invalid input raises Lua errors with these messages.
 | `Only polygons and chains have points.` | The property `shape.points` was read on another kind of shape. |
 | `Only chains close into a loop.` | The property `shape.loop` was read on another kind of shape. |
 | `Only compounds have children.` | The property `shape.children` was read on another kind of shape. |
-| `A joint needs two bodies of this world.` | A body of a joint, or an end body of a rope, is destroyed or belongs to another world. |
-| `A distance joint needs a length of at least 0.005 meters.` | A distance joint has no `length` and anchors in about the same place, or a `length` that is too short. |
-| `A revolute joint needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.` | A revolute joint got limits in the wrong order or beyond 0.99 pi radians. |
-| `A prismatic, wheel or distance joint needs a lower limit that is not above the upper one.` | The method `world:addJoint()` got limits in the wrong order. |
-| `A joint needs a lower limit that is not above the upper one.` | The property `joint.lower` or `joint.upper` got a limit past the other one. |
+| `A joint needs live bodies of this world, and two different ones when it has a second body.` | A body of a joint, or an end body of a rope, is destroyed, belongs to another world or is given twice. |
+| `A filter joint needs a second body.` | The method `world:addJoint()` got a filter joint to the world. |
+| `A distance joint needs a rest length of at least 0.005 meters.` | A distance joint has no `restLength` and anchors in about the same place, or a `restLength` that is too short. |
+| `A 2D joint takes both of its limits or neither.` | The method `world:addJoint()` got `lower` without `upper` or `upper` without `lower`. |
+| `Only hinges, sliders, wheels and distance joints take limits.` | The method `world:addJoint()` got limits for a joint type without them. |
+| `A hinge needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.` | A hinge got limits in the wrong order or beyond 0.99 pi radians. |
+| `A joint needs finite limits whose lower one is not above the upper one.` | A slider, a wheel or a distance joint got limits in the wrong order. |
+| `A slider or a wheel needs an axis that is not zero.` | A slider or a wheel got an `axis` of zero. |
 | `A joint needs a break force and a break torque of zero or more.` | A break limit is negative. |
-| `A joint needs a positive constraint stiffness.` | The property `joint.constraintHertz` got a value that is not positive. |
-| `A joint needs a finite constraint damping ratio of zero or more.` | The property `joint.constraintDampingRatio` got a negative or infinite value. |
-| `A joint needs a finite maximum motor force of zero or more.` | The property `joint.maxMotorForce` got a negative or infinite value. |
-| `A joint needs a finite maximum motor torque of zero or more.` | The property `joint.maxMotorTorque` got a negative or infinite value. |
-| `A joint spring needs a finite stiffness and damping ratio of zero or more.` | The property `joint.hertz` or `joint.dampingRatio` got a negative or infinite value. |
-| `Only mouse joints have a target.` and the other messages that start with `Only` | A joint property was used on a joint type that lacks it, as [Joint2D properties](#joint2d-properties) lists. |
+| `A joint needs a constraint spring of a positive frequency and a finite damping ratio of zero or more.` | The property `joint.constraintSpring` got a frequency that is not positive or a negative or infinite damping. |
+| `A joint motor needs a finite target velocity and target position, and a finite most force and torque of zero or more.` | The option or the property `motor` got a target that is not finite or a negative most force or torque. |
+| `Only hinges and sliders drive toward a position.` | A motor of position went to a joint other than a hinge or a slider. |
+| `Only hinges, sliders, wheels and distance joints drive at a velocity.` | A motor of velocity went to a joint without one. |
+| `A joint spring needs a finite frequency and damping ratio of zero or more.` | The option or the property `spring`, or the spring of a motor, got a negative or infinite value. |
+| `A target joint needs a finite target.` | The property `joint.target` got a target that is not finite. |
+| `Only target joints have a target.` and the other messages that start with `Only` | A joint property was used on a joint type that lacks it, as [Joint2D properties](#joint2d-properties) lists. |
 | `The physics joint was destroyed.` | A destroyed joint was used. |
 | `A rope needs from 1 to 4096 segments, two distinct ends and a positive thickness.` | The function `physics2d.newRope()` or `physics2d.newBridge()` got bad options. |
 | `A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1.` | The function `physics2d.newRagdoll()` got bad options. |

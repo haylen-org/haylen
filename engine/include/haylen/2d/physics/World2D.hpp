@@ -52,13 +52,12 @@ class World2D final {
     // A world steps on at most this many threads.
     static constexpr int kMaxThreads = 32;
 
-    // A joint the last step destroyed because its force or torque passed its break limit in one of its sub-steps, with the force and torque it held at the end of the step.
+    // A joint the last step destroyed because its force or torque passed its break limit in one of its sub-steps, with its bodies, where a joint to the world has no second one, and the load it held at the end of the step.
     struct JointBreak {
         Joint2D joint;
         Body2D first;
-        Body2D second;
-        math::Vec2 force{};
-        float torque = 0.0F;
+        std::optional<Body2D> second;
+        Joint2D::Load load{};
     };
 
     // Hooks run before the simulation advances, where forces apply, or after it, where the new positions are known.
@@ -85,10 +84,8 @@ class World2D final {
     // Throws `std::invalid_argument` for a material, damping, continuous threshold or sleep threshold out of its range and for a chain that is a sensor, and as the simulation does for a shape it cannot build at its scale.
     Body2D addBody(const Body2D::Options& options = {});
 
-    // Anchors are world positions. Distance joints keep the anchors apart, at their current distance unless a length is given. Revolute joints pin the bodies at `anchorA`, prismatic and wheel joints slide along the axis, and weld joints glue the bodies. Mouse joints pull `anchorB` on the second body toward a target that starts there and moves with the first body, with 4 hertz, a damping ratio of 1 and enough force to accelerate the second body at a thousand meters per second squared unless the options set them. Motor joints drive the second body on a spring of 10 hertz and a damping ratio of 1, unless the options set them, toward its current offset and angle from the first.
-    // Prismatic motors, distance motors, mouse joints and motor joints limit their force with `maxMotorForce`, and revolute motors, wheel motors and motor joints limit their torque with `maxMotorTorque`. A joint with a break force or torque is destroyed by the first step that loads it to them in one of its sub-steps.
-    // Revolute and prismatic joints measure their angle from the pose the bodies have at creation, so revolute limits are angles away from that pose. Throws `std::invalid_argument` for a distance joint shorter than 0.005 meters, revolute limits beyond 0.99 pi radians, any limits whose lower value is above the upper one and negative break limits.
-    Joint2D addJoint(Joint2D::Type type, Body2D first, Body2D second, const Joint2D::Options& options = {});
+    // Joins two bodies of this world, or holds the first body to the world without a second one, as `Joint2D::Options` describes. Throws `std::invalid_argument` for a body that is not a live body of this world, a filter joint without a second body, and options out of their range, such as a distance joint shorter than 0.005 meters, limits of a hinge beyond 0.99 pi radians, a lower limit above the upper one, a motor that the type cannot drive and negative break limits.
+    Joint2D addJoint(Joint2D::Type type, const Body2D& first, const std::optional<Body2D>& second, const Joint2D::Options& options = {});
 
     // Releases the length limits of the ropes that lost a link, runs the hooks before the step, advances the simulation, which breaks the joints loaded beyond their limits, and runs the hooks after the step.
     void step(float deltaSeconds);
@@ -206,14 +203,19 @@ class World2D final {
     // Casts the batch on the workers of the job system while frames go on and calls `completion` on the frame thread once every ray is cast. Until then the batch takes no change, and a call that changes the world first finishes the casts on its own thread, so a cast never sees the world change. Throws as `raycastBatch` does, and `std::logic_error` without the job system of the engine.
     void raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion);
 
-    // Hashes the transforms and velocities of the bodies bit for bit, so two runs that should match can compare one number.
-    [[nodiscard]] std::uint64_t computeStateHash(std::span<const Body2D> bodies) const;
+    // Hashes the whole state of the world bit for bit, the transforms, velocities and sleep of every body and the loads of every joint, in an order that the same steps always give, so two runs or two players that should match compare one number.
+    [[nodiscard]] std::uint64_t computeStateHash() const;
 
     // Draws shape outlines, joints and contacts into a debug drawing, such as the open canvas of the 2D renderer, which helps while tuning collisions.
     void debugDraw(const debug::DebugDrawClient& target) const;
 
     [[nodiscard]] float getPixelsPerMeter() const noexcept {
         return settings.pixelsPerMeter;
+    }
+
+    // The key of the slot and generation of the world, which the handles of its bodies and joints keep.
+    [[nodiscard]] std::uint64_t getKey() const noexcept {
+        return key;
     }
     [[nodiscard]] std::size_t getBodyCount() const;
     [[nodiscard]] std::size_t getAwakeBodyCount() const;
@@ -306,12 +308,6 @@ class World2D final {
     static debug::ObjectCounter& bodyCounter;
     static debug::ObjectCounter& contactCounter;
 
-    // Revolute limits stay within this many radians of zero, short of the half turn where the angle of the joint wraps.
-    static const float kRevoluteLimit;
-
-    // The shortest distance joint, in meters.
-    static constexpr float kMinJointLength = 0.005F;
-
     // Throws `std::logic_error` once the world is destroyed.
     void checkLive() const;
 
@@ -342,7 +338,6 @@ class World2D final {
     void checkTransforms(std::span<const Body2D> bodies, std::size_t valueCount) const;
     void forgetBody(std::uint64_t id);
     [[nodiscard]] Body2D::Transform blendMotion(const Body2D& body, float blend) const;
-    [[nodiscard]] Joint2D::Options checkJoint(Joint2D::Type type, Body2D first, Body2D second, const Joint2D::Options& options) const;
 
     WorldSettings2D settings;
     Backend2D& backend;

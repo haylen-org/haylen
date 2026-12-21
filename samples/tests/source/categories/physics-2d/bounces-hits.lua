@@ -85,7 +85,7 @@ function BouncesHits:drop()
     for _, half in ipairs(self.halves) do
         for slot, ball in ipairs(half.balls) do
             ball:setTransform(ball.x, BouncesHits.ground - BouncesHits.radius - BouncesHits.heights[slot], 0)
-            ball.velocity = {0, 0}
+            ball.linearVelocity = {0, 0}
             ball.awake = true
         end
     end
@@ -104,7 +104,7 @@ end
 function BouncesHits:bouncing(half)
     local count = 0
     for _, ball in ipairs(half.balls) do
-        count = count + ((BouncesHits.ground - BouncesHits.radius - ball.y > 1 or math.abs(ball.velocity.y) > 4) and 1 or 0)
+        count = count + ((BouncesHits.ground - BouncesHits.radius - ball.y > 1 or math.abs(ball.linearVelocity.y) > 4) and 1 or 0)
     end
     return count
 end

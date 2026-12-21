@@ -1,4 +1,4 @@
--- Joints under heavy loads side by side, the problems on the left and their solutions on the right. A rope of light segments holds a heavy weight: without `limitLength` it stretches like rubber, and with it a slack joint between its ends keeps its length. A heavy ball hangs from a chain: with links nine hundred times lighter than the ball the chain stretches, and with links ten times denser, eight sub-steps and stiffer joints through `constraintHertz` it holds. A dashed line marks where each load hangs at rest, and an arrow how far below it the load sags. The plates under the loads and the status show the same stretch.
+-- Joints under heavy loads side by side, the problems on the left and their solutions on the right. A rope of light segments holds a heavy weight: without `limitLength` it stretches like rubber, and with it a slack joint between its ends keeps its length. A heavy ball hangs from a chain: with links nine hundred times lighter than the ball the chain stretches, and with links ten times denser, eight sub-steps and stiffer joints through `constraintSpring` it holds. A dashed line marks where each load hangs at rest, and an arrow how far below it the load sags. The plates under the loads and the status show the same stretch.
 local haylen = require('haylen')
 local input = require('haylen.input')
 local physics2d = require('haylen.physics2d')
@@ -15,7 +15,7 @@ JointStability.code = [[
 local world = physics2d.newWorld({subSteps = 8})
 physics2d.newRope(world, {from = top, to = bottom, startBody = beam, endBody = weight, limitLength = true})
 world:addBody({shape = physics2d.newBox({10, 22}), density = 10})  -- Links closer in mass to the load.
-joint.constraintHertz = 240  -- Stiffer than the default of 60.]]
+joint.constraintSpring = {frequency = 240, damping = 2}  -- Stiffer than the default of 60 hertz.]]
 
 JointStability.top = -236
 JointStability.ground = 360
@@ -52,7 +52,7 @@ function JointStability:build()
         {x = -600, kind = 'rope', limit = false, subSteps = 4, title = 'A rope without a limit'},
         {x = -200, kind = 'chain', subSteps = 4, linkDensity = 1, title = 'Light links'},
         {x = 200, kind = 'rope', limit = true, subSteps = 4, title = 'A rope with a length limit'},
-        {x = 600, kind = 'chain', subSteps = 8, linkDensity = 10, constraintHertz = 240, title = 'Denser and stiffer links'},
+        {x = 600, kind = 'chain', subSteps = 8, linkDensity = 10, constraintSpring = {frequency = 240, damping = 2}, title = 'Denser and stiffer links'},
     }
     for _, case in ipairs(layout) do
         case.top = JointStability.top
@@ -85,20 +85,20 @@ function JointStability:buildChain(case)
         local y = case.top + 7 + (index - 0.5) * length
         local link = case.world:addBody({shape = linkShape, density = case.linkDensity, x = case.x, y = y})
         Look.dress(link, 'steel')
-        self:stiffen(case, case.world:addJoint('revolute', previous, link, {ax = case.x, ay = y - length / 2}))
+        self:stiffen(case, case.world:addJoint('hinge', previous, link, {point = {case.x, y - length / 2}}))
         case.links[index] = link
         previous = link
     end
     local bottom = case.top + 7 + JointStability.links * length
     case.load = case.world:addBody({shape = physics2d.newCircle(40), density = self.density, x = case.x, y = bottom + 40})
     Look.dress(case.load, 'iron')
-    self:stiffen(case, case.world:addJoint('revolute', previous, case.load, {ax = case.x, ay = bottom}))
+    self:stiffen(case, case.world:addJoint('hinge', previous, case.load, {point = {case.x, bottom}}))
     case.rest = bottom + 40
 end
 
 function JointStability:stiffen(case, joint)
-    if case.constraintHertz then
-        joint.constraintHertz = case.constraintHertz
+    if case.constraintSpring then
+        joint.constraintSpring = case.constraintSpring
     end
 end
 

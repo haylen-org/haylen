@@ -131,7 +131,7 @@ function Vehicle:update(dt)
     self.car.throttle = input.value('throttle')
     self.car.brake = input.down('brake') and 1 or 0
     local chassis = self.car.chassis
-    self.rig:update(chassis.x + chassis.velocity.x * 0.3, chassis.y - 150, dt)
+    self.rig:update(chassis.x + chassis.linearVelocity.x * 0.3, chassis.y - 150, dt)
     local speed = math.floor(math.abs(self.car.speed) * Vehicle.metersPerUnit * 3.6 + 0.5)
     local where = self.car.grounded and 'on the road' or 'in the air'
     local driving = self.car.brake > 0 and 'braking' or self.car.throttle > 0.05 and 'speeding up' or self.car.throttle < -0.05 and 'reversing' or 'coasting'

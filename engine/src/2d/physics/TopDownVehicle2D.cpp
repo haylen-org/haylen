@@ -41,7 +41,7 @@ void TopDownVehicle2D::setBrake(float value) {
 }
 
 float TopDownVehicle2D::getSpeed() const {
-    return math::Vec2::dot(body.getVelocity(), math::Vec2::fromAngle(body.getRotation()));
+    return math::Vec2::dot(body.getLinearVelocity(), math::Vec2::fromAngle(body.getRotation()));
 }
 
 float TopDownVehicle2D::getSlip() const {
@@ -101,7 +101,7 @@ void TopDownVehicle2D::update(float deltaSeconds) {
 
     const math::Vec2 forward = math::Vec2::fromAngle(body.getRotation());
     const float drag = std::min(1.0F, options.rollingDrag * deltaSeconds);
-    body.applyImpulse(forward * (-math::Vec2::dot(body.getVelocity(), forward) * body.getMass() * drag));
+    body.applyImpulse(forward * (-math::Vec2::dot(body.getLinearVelocity(), forward) * body.getMass() * drag));
 }
 
 void TopDownVehicle2D::destroy() {

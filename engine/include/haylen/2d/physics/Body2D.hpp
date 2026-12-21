@@ -66,7 +66,7 @@ class Body2D final {
         Events events{};
         math::Vec2 position{};
         float rotation = 0.0F;
-        math::Vec2 velocity{};
+        math::Vec2 linearVelocity{};
         float angularVelocity = 0.0F;
         float linearDamping = 0.0F;
         float angularDamping = 0.0F;
@@ -102,18 +102,18 @@ class Body2D final {
     // Gives the body the velocity that brings it to the transform after `seconds`, normally one fixed step, so a kinematic platform driven by a path or a tween pushes and carries what touches it. Throws `std::invalid_argument` unless the time is positive.
     void moveTo(math::Vec2 position, float rotation, float seconds);
 
-    [[nodiscard]] math::Vec2 getVelocity() const;
-    void setVelocity(math::Vec2 value);
+    [[nodiscard]] math::Vec2 getLinearVelocity() const;
+    void setLinearVelocity(math::Vec2 value);
     [[nodiscard]] float getAngularVelocity() const;
     void setAngularVelocity(float value);
 
     // Returns the velocity of a world point that moves with the body, which includes the spin of the body, such as the speed of the ground under the feet of a character.
     [[nodiscard]] math::Vec2 getVelocityAt(math::Vec2 point) const;
 
-    // The mass, center of mass and inertia come from the density and area of the shapes until they are set, and `resetMassData` computes them from the shapes again. Setting the mass alone scales the inertia with it. Throws `std::invalid_argument` for a negative or infinite mass or inertia.
+    // The mass, center of mass and inertia come from the density and area of the shapes until they are set, and `resetMass` computes them from the shapes again. Setting the mass alone scales the inertia with it. Throws `std::invalid_argument` for a negative or infinite mass or inertia.
     [[nodiscard]] MassData getMassData() const;
     void setMassData(const MassData& value);
-    void resetMassData();
+    void resetMass();
     [[nodiscard]] float getMass() const;
     void setMass(float value);
     [[nodiscard]] math::Vec2 getCenterOfMass() const;
@@ -190,6 +190,9 @@ class Body2D final {
 
     [[nodiscard]] std::uint64_t getId() const noexcept {
         return id;
+    }
+    [[nodiscard]] std::uint64_t getWorldKey() const noexcept {
+        return worldKey;
     }
     [[nodiscard]] World2D* getWorld() const noexcept {
         return world;

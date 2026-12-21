@@ -14,8 +14,8 @@ local Scenery = require('categories.physics-2d.scenery')
 local LocksAndAir = haylen.class('LocksAndAir', PhysicsTest)
 
 LocksAndAir.code = [[
-local sledge = world:addBody({x = -520, y = 40, lockY = true, lockRotation = true})
-local turnstile = world:addBody({x = -390, y = 220, lockX = true, lockY = true})
+local sledge = world:addBody({x = -520, y = 40, locks = {y = true, rotation = true}})
+local turnstile = world:addBody({x = -390, y = 220, locks = {x = true, y = true}})
 world:addBody({type = 'static', shape = physics2d.newBox({6, 320}), sensor = true})  -- Shots that cross it within one step still count.
 local shot = world:addBody({x = -170, y = 110, vx = 4800, continuousThreshold = 0.1})
 physics2d.newForceField(world, {kind = 'wind', x = 520, y = 60, width = 480, height = 560,
@@ -121,9 +121,9 @@ end
 -- Turns the locks of the three bodies of the left stage on or off, so they hold their lines or fall like any body.
 function LocksAndAir:lock(value)
     self.locked = value
-    self.liftBody.lockX, self.liftBody.lockRotation = value, value
-    self.sledge.lockY, self.sledge.lockRotation = value, value
-    self.turnstile.lockX, self.turnstile.lockY = value, value
+    self.liftBody.locks = {x = value, rotation = value}
+    self.sledge.locks = {y = value, rotation = value}
+    self.turnstile.locks = {x = value, y = value}
     for _, body in ipairs({self.liftBody, self.sledge, self.turnstile}) do
         body.awake = true
     end

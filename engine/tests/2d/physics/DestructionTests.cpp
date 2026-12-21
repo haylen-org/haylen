@@ -157,8 +157,8 @@ TEST_F(DestructionTest, TerrainExplosionsCarveAndPush) {
     ASSERT_EQ(hits.size(), 1U);
     EXPECT_EQ(hits.front().body, near);
     EXPECT_FALSE(terrain.isSolid({180.0F, 150.0F}));
-    EXPECT_GT(near.getVelocity().x, 0.0F);
-    EXPECT_LT(near.getVelocity().y, 0.0F);
+    EXPECT_GT(near.getLinearVelocity().x, 0.0F);
+    EXPECT_LT(near.getLinearVelocity().y, 0.0F);
 }
 
 TEST_F(DestructionTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
@@ -170,9 +170,9 @@ TEST_F(DestructionTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
 
     const std::vector<Explosion2D::Hit> hits = Explosion2D::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .occlusion = true});
     ASSERT_EQ(hits.size(), 2U);
-    EXPECT_GT(close.getVelocity().x, far.getVelocity().x);
-    EXPECT_GT(far.getVelocity().x, 0.0F);
-    EXPECT_TRUE(behind.getVelocity().isZero());
+    EXPECT_GT(close.getLinearVelocity().x, far.getLinearVelocity().x);
+    EXPECT_GT(far.getLinearVelocity().x, 0.0F);
+    EXPECT_TRUE(behind.getLinearVelocity().isZero());
 
     for (const Explosion2D::Hit& hit : hits) {
         EXPECT_LE(hit.impulse.getLength(), 100.0F);
@@ -186,7 +186,7 @@ TEST_F(DestructionTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
         EXPECT_NEAR(hit.impulse.getLength(), 100.0F, 1e-3F);
     }
 
-    EXPECT_GT(behind.getVelocity().y, 0.0F);
+    EXPECT_GT(behind.getLinearVelocity().y, 0.0F);
 
     EXPECT_EQ(core::EnumNames<Explosion2D::Falloff>::fromName("quadratic"), Explosion2D::Falloff::Quadratic);
     EXPECT_EQ(core::EnumNames<Explosion2D::Falloff>::name(Explosion2D::Falloff::None), "none");
@@ -203,8 +203,8 @@ TEST_F(DestructionTest, ExplosionsSeeThroughSensorsAndBodiesTheirFilterSkips) {
 
     const std::vector<Explosion2D::Hit> hits = Explosion2D::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .occlusion = true, .mask = 1});
     EXPECT_EQ(hits.size(), 2U);
-    EXPECT_GT(belowSensor.getVelocity().y, 0.0F);
-    EXPECT_LT(aboveGlass.getVelocity().y, 0.0F);
+    EXPECT_GT(belowSensor.getLinearVelocity().y, 0.0F);
+    EXPECT_LT(aboveGlass.getLinearVelocity().y, 0.0F);
 }
 
 TEST_F(DestructionTest, FracturesSplitShapesIntoCoveringPieces) {
@@ -222,7 +222,7 @@ TEST_F(DestructionTest, FracturesSplitShapesIntoCoveringPieces) {
 
 TEST_F(DestructionTest, ShatteringReplacesABodyWithMovingPieces) {
     world.setGravity({});
-    Body2D box = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 40.0F}}), .material = {.density = 2.0F, .friction = 0.2F}, .position = {50.0F, 50.0F}, .rotation = 0.3F, .velocity = {30.0F, 0.0F}});
+    Body2D box = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 40.0F}}), .material = {.density = 2.0F, .friction = 0.2F}, .position = {50.0F, 50.0F}, .rotation = 0.3F, .linearVelocity = {30.0F, 0.0F}});
     const float mass = box.getMass();
     const float rotation = box.getRotation();
 
@@ -232,7 +232,7 @@ TEST_F(DestructionTest, ShatteringReplacesABodyWithMovingPieces) {
     float total = 0.0F;
     for (const Body2D& fragment : fragments) {
         total += fragment.getMass();
-        EXPECT_NEAR(fragment.getVelocity().x, 30.0F, 1e-3F);
+        EXPECT_NEAR(fragment.getLinearVelocity().x, 30.0F, 1e-3F);
         EXPECT_NEAR(fragment.getRotation(), rotation, 5e-3F);
     }
 

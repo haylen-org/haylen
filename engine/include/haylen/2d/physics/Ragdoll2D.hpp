@@ -17,7 +17,7 @@ namespace haylen::physics2d {
 
 class World2D;
 
-// A human figure seen from the side, made of eleven capsules joined by revolute joints with the angle limits of real joints. Its parts share a negative collision group, so they never collide with each other, and collide with the rest of the world through its category and mask.
+// A human figure seen from the side, made of eleven capsules joined by hinges with the angle limits of real joints. Its parts share a negative collision group, so they never collide with each other, and collide with the rest of the world through its category and mask.
 class Ragdoll2D final {
   public:
     enum class Part : std::uint8_t {

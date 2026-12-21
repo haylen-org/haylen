@@ -1,4 +1,4 @@
--- Dragging a ragdoll up the stairs with the same strength in two worlds. On the left a mouse joint pulls with a force sized to the one limb it holds, which drags the figure along the steps without lifting it, and on the right `physics2d.newGrabber` sizes the pull to the limb and everything joined to it, so the figure follows the pointer like a crate does. The walls of the two worlds meet in one stone pillar between the sides.
+-- Dragging a ragdoll up the stairs with the same strength in two worlds. On the left a target joint pulls with a force sized to the one limb it holds, which drags the figure along the steps without lifting it, and on the right `physics2d.newGrabber` sizes the pull to the limb and everything joined to it, so the figure follows the pointer like a crate does. The walls of the two worlds meet in one stone pillar between the sides.
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
@@ -17,7 +17,7 @@ local hand = physics2d.newGrabber(world, {strength = 8})
 hand:grab(x, y)
 hand:moveTo(x, y)  -- Lifts the limb and everything joined to it.
 local force = 8 * limb.mass * m.standardGravity * world.pixelsPerMeter  -- One limb only.
-local joint = world:addJoint('mouse', anchor, limb, {bx = x, by = y, maxMotorForce = force})
+local joint = world:addJoint('target', limb, nil, {point = {x, y}, motor = {maxForce = force}})
 joint.target = {x, y}]]
 
 Dragging.strength = 8
@@ -82,7 +82,6 @@ function Dragging:build()
         local top = steps[Dragging.steps].top
         half.crate = world:addBody({shape = physics2d.newBox({56, 56}), density = 2, x = origin + 300, y = top - 30})
         Look.dress(half.crate, 'woodCrate')
-        half.anchor = world:addBody({type = 'static'})
         if grabber then
             half.hand = physics2d.newGrabber(world, {strength = self.strength})
         end
@@ -96,7 +95,7 @@ function Dragging:setStrength(value)
     self.halves[2].hand.strength = value
 end
 
--- The left side builds the mouse joint itself, with a force of the same strength times the weight of the one body it holds.
+-- The left side builds the target joint itself, with a force of the same strength times the weight of the one body it holds.
 function Dragging:take(half, x, y, radius)
     if half.grabber then
         half.hand.pickRadius = radius
@@ -105,7 +104,7 @@ function Dragging:take(half, x, y, radius)
     for _, body in ipairs(half.world:queryCircle({center = {x, y}, radius = radius})) do
         if body.type == 'dynamic' then
             local force = self.strength * body.mass * m.standardGravity * half.world.pixelsPerMeter
-            half.joint = half.world:addJoint('mouse', half.anchor, body, {bx = x, by = y, maxMotorForce = force, hertz = 5, dampingRatio = 0.7})
+            half.joint = half.world:addJoint('target', body, nil, {point = {x, y}, motor = {maxForce = force}, spring = {frequency = 5, damping = 0.7}})
             half.held = body
             return true
         end

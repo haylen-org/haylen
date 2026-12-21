@@ -18,11 +18,10 @@ Grabber2D::Grabber2D(World2D& owner, const Options& settings) : world(owner) {
     setHertz(settings.hertz);
     setDampingRatio(settings.dampingRatio);
     options.mask = settings.mask;
-    anchor = world.addBody({.type = Body2D::Type::Static});
 }
 
 Grabber2D::~Grabber2D() {
-    anchor.destroy();
+    release();
 }
 
 void Grabber2D::setPickRadius(float value) {
@@ -36,22 +35,26 @@ void Grabber2D::setPickRadius(float value) {
 void Grabber2D::setStrength(float value) {
     options.strength = ValueValidator2D::checkPositive(value, "A grabber needs a positive strength, stiffness and damping ratio.");
     if (isHolding()) {
-        joint.setMaxMotorForce(options.strength * getConnectedMass(held) * math::Math::kStandardGravity * world.getPixelsPerMeter());
+        joint.setMotor({.maxForce = getPull(held)});
     }
 }
 
 void Grabber2D::setHertz(float value) {
     options.hertz = ValueValidator2D::checkPositive(value, "A grabber needs a positive strength, stiffness and damping ratio.");
     if (isHolding()) {
-        joint.setHertz(options.hertz);
+        joint.setSpring({.frequency = options.hertz, .damping = options.dampingRatio});
     }
 }
 
 void Grabber2D::setDampingRatio(float value) {
     options.dampingRatio = ValueValidator2D::checkPositive(value, "A grabber needs a positive strength, stiffness and damping ratio.");
     if (isHolding()) {
-        joint.setDampingRatio(options.dampingRatio);
+        joint.setSpring({.frequency = options.hertz, .damping = options.dampingRatio});
     }
+}
+
+float Grabber2D::getPull(const Body2D& body) const {
+    return options.strength * getConnectedMass(body) * math::Math::kStandardGravity * world.getPixelsPerMeter();
 }
 
 float Grabber2D::getConnectedMass(const Body2D& body) const {
@@ -68,7 +71,11 @@ float Grabber2D::getConnectedMass(const Body2D& body) const {
 
         for (const Simulation2D::JointId link : joints) {
             const auto [first, second] = simulation.getJointBodies(link);
-            const Simulation2D::BodyId other = first == current ? second : first;
+            if (!second) {
+                continue;
+            }
+
+            const Simulation2D::BodyId other = first == current ? *second : first;
             if (simulation.getBodyType(other) == Body2D::Type::Dynamic && std::ranges::find(seen, other) == seen.end()) {
                 seen.push_back(other);
                 pending.push_back(other);
@@ -82,7 +89,6 @@ float Grabber2D::getConnectedMass(const Body2D& body) const {
 std::optional<Body2D> Grabber2D::grab(math::Vec2 point) {
     release();
 
-    const float scale = world.getPixelsPerMeter();
     const Simulation2D& simulation = world.getSimulation();
     world.pick(point, options.pickRadius, picked, {.mask = options.mask});
     for (const Body2D& body : picked) {
@@ -98,8 +104,8 @@ std::optional<Body2D> Grabber2D::grab(math::Vec2 point) {
 
         const math::Vec2 hold = *grip;
 
-        const float force = options.strength * getConnectedMass(body) * math::Math::kStandardGravity * scale;
-        joint = world.addJoint(Joint2D::Type::Mouse, anchor, body, {.anchorB = hold, .maxMotorForce = force, .hertz = options.hertz, .dampingRatio = options.dampingRatio});
+        const Joint2D::Options pull{.point = hold, .motor = {.maxForce = getPull(body)}, .spring = {.frequency = options.hertz, .damping = options.dampingRatio}};
+        joint = world.addJoint(Joint2D::Type::Target, body, std::nullopt, pull);
         held = body;
         target = hold;
         handle = simulation.toLocalPoint(body.getId(), hold);
@@ -141,7 +147,7 @@ math::Vec2 Grabber2D::getHandle() const {
 }
 
 float Grabber2D::getForce() const {
-    return isHolding() ? joint.getMaxMotorForce() : 0.0F;
+    return isHolding() ? joint.getMotor().maxForce : 0.0F;
 }
 
 } // namespace haylen::physics2d

@@ -101,7 +101,7 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
     }
 
     // Every piece moves like the point of the original body where it sits, spinning at the same rate.
-    const math::Vec2 velocity = body.getVelocity();
+    const math::Vec2 velocity = body.getLinearVelocity();
     const float spin = body.getAngularVelocity();
     const math::Vec2 center = body.getWorldCenter();
     const Body2D::Options settings{.type = body.getType(), .material = body.getMaterial(), .filter = body.getFilter(), .position = position, .rotation = rotation, .angularVelocity = spin, .linearDamping = body.getLinearDamping(), .angularDamping = body.getAngularDamping(), .gravityScale = body.getGravityScale(), .bullet = body.isBullet()};
@@ -125,7 +125,7 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
 
             Body2D::Options placed = settings;
             placed.shape = CollisionShape2D::make(std::move(compound));
-            placed.velocity = velocity + math::Vec2{-spin * offset.y, spin * offset.x};
+            placed.linearVelocity = velocity + math::Vec2{-spin * offset.y, spin * offset.x};
             fragments.push_back(world.addBody(placed));
         }
     } catch (...) {

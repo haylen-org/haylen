@@ -123,7 +123,7 @@ function Thrusters:steer()
     if self.state ~= 'flying' then
         return 0, 0
     end
-    local velocity = lander.velocity
+    local velocity = lander.linearVelocity
     local cruise = Thrusters.cruise
     local offset = pad[1] - lander.x
     local wantedX = m.clamp(offset * 0.5, -cruise.speed, cruise.speed)
@@ -167,7 +167,7 @@ end
 
 -- The status and the gauge show the fuel of the same moment, a few times a second, so the numbers stay readable and always agree.
 function Thrusters:showReadout()
-    local speed = math.floor(self.lander.velocity:length() + 0.5)
+    local speed = math.floor(self.lander.linearVelocity:length() + 0.5)
     local fuel = math.floor(self.fuel / Thrusters.fuelTank * 100 + 0.5)
     local text
     if self.state == 'crashed' then
@@ -197,7 +197,7 @@ function Thrusters:fixedUpdate(step)
     end
     self:simulate(self.world, step)
 
-    local velocity = lander.velocity
+    local velocity = lander.linearVelocity
     local resting = velocity:length() < Thrusters.landSpeed and math.abs(lander.rotation) < 0.25
     local overPad = #self.padBody:overlaps() > 0
     self.still = resting and overPad and self.still + step or 0

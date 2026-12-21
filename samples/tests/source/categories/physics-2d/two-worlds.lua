@@ -160,7 +160,7 @@ function TwoWorlds:launch()
     local velocity = self.pull * -TwoWorlds.power
     self.shot.type = 'dynamic'
     self.shot.bullet = true
-    self.shot.velocity = velocity
+    self.shot.linearVelocity = velocity
     self.shot.data.trail = {}
     self.shots[#self.shots + 1] = self.shot
     self.bodies[#self.bodies + 1] = self.shot
@@ -219,7 +219,7 @@ function TwoWorlds:cross()
                 end
             end
             self.crossings = self.crossings + 1
-            self:log('A body entered the bubble of %s at %.0f units per second.', planet.spec.name, moved.velocity:length())
+            self:log('A body entered the bubble of %s at %.0f units per second.', planet.spec.name, moved.linearVelocity:length())
         elseif body.x ^ 2 + body.y ^ 2 > TwoWorlds.lostDistance ^ 2 then
             self:remove(body)
         end

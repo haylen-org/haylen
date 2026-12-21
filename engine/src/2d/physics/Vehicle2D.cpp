@@ -44,15 +44,12 @@ void Vehicle2D::build() {
         Body2D& wheel = wheels[index];
         wheel = world.addBody({.shape = tire, .material = {.density = options.wheelDensity, .friction = options.wheelFriction}, .filter = options.filter, .position = center, .bullet = options.bullet, .fastRotation = true});
         const Joint2D::Options joint{
-            .anchorA = center,
-            .enableLimit = true,
+            .point = center,
+            .axis = {0.0F, 1.0F},
             .lower = -options.suspensionTravel,
             .upper = options.suspensionTravel,
-            .enableMotor = true,
-            .enableSpring = true,
-            .hertz = options.suspensionHertz,
-            .dampingRatio = options.suspensionDamping,
-            .axis = {0.0F, 1.0F},
+            .motor = {.state = Joint2D::MotorState::Velocity, .maxTorque = 0.0F},
+            .spring = {.frequency = options.suspensionHertz, .damping = options.suspensionDamping},
         };
         suspension[index] = world.addJoint(Joint2D::Type::Wheel, chassis, wheel, joint);
     }
@@ -89,14 +86,11 @@ void Vehicle2D::applyControls() {
     for (std::size_t index = 0; index < suspension.size(); ++index) {
         Joint2D& joint = suspension[index];
         if (brake > 0.0F) {
-            joint.setMotorSpeed(0.0F);
-            joint.setMaxMotorTorque(brake * brakeTorque);
+            joint.setMotor({.state = Joint2D::MotorState::Velocity, .maxTorque = brake * brakeTorque});
         } else if (throttle != 0.0F && isDriven(index)) {
-            joint.setMotorSpeed(std::copysign(wheelSpeed, throttle));
-            joint.setMaxMotorTorque(std::abs(throttle) * driveTorque);
+            joint.setMotor({.state = Joint2D::MotorState::Velocity, .targetVelocity = std::copysign(wheelSpeed, throttle), .maxTorque = std::abs(throttle) * driveTorque});
         } else {
-            joint.setMotorSpeed(0.0F);
-            joint.setMaxMotorTorque(kRollingDrag * driveTorque);
+            joint.setMotor({.state = Joint2D::MotorState::Velocity, .maxTorque = kRollingDrag * driveTorque});
         }
     }
 }
@@ -107,7 +101,7 @@ bool Vehicle2D::isGrounded() const {
 }
 
 float Vehicle2D::getSpeed() const {
-    return math::Vec2::dot(chassis.getVelocity(), math::Vec2::fromAngle(chassis.getRotation()));
+    return math::Vec2::dot(chassis.getLinearVelocity(), math::Vec2::fromAngle(chassis.getRotation()));
 }
 
 // The compression of a wheel is how far it rose along the suspension axis from where it started, in world units.

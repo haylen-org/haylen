@@ -16,11 +16,11 @@ local SoftBodies = haylen.class('SoftBodies', PhysicsTest)
 
 SoftBodies.code = [[
 local node = world:addBody({shape = physics2d.newCircle(9), group = -1, friction = 0.8})  -- The parts of one blob never collide.
-world:addJoint('distance', center, node, {ax = center.x, ay = center.y, bx = node.x, by = node.y,
-    enableSpring = true, hertz = 5, dampingRatio = 0.4, enableLimit = true, lower = 28, upper = 87.5})
-world:addJoint('distance', node, neighbor, {ax = node.x, ay = node.y, bx = neighbor.x, by = neighbor.y,
-    enableSpring = true, hertz = 10, dampingRatio = 0.4})
-joint.hertz = 8  -- Stiffens the spring while it runs.]]
+world:addJoint('distance', center, node, {point = center.position, secondPoint = node.position,
+    spring = {frequency = 5, damping = 0.4}, lower = 28, upper = 87.5})
+world:addJoint('distance', node, neighbor, {point = node.position, secondPoint = neighbor.position,
+    spring = {frequency = 10, damping = 0.4}})
+joint.spring = {frequency = 8, damping = 0.4}  -- Stiffens the spring while it runs.]]
 
 SoftBodies.nodes = 16
 SoftBodies.radius = 70
@@ -103,8 +103,8 @@ function SoftBodies:blob(x, y)
     local chord = 2 * radius * math.sin(math.pi / count)
     for index, node in ipairs(nodes) do
         local neighbor = nodes[index % count + 1]
-        joints[#joints + 1] = self.world:addJoint('distance', center, node, {ax = center.x, ay = center.y, bx = node.x, by = node.y, enableSpring = true, hertz = self.hertz, dampingRatio = 0.4, enableLimit = true, lower = radius * 0.4, upper = radius * 1.25})
-        joints[#joints + 1] = self.world:addJoint('distance', node, neighbor, {ax = node.x, ay = node.y, bx = neighbor.x, by = neighbor.y, enableSpring = true, hertz = self.hertz * 2, dampingRatio = 0.4, enableLimit = true, lower = chord * 0.5, upper = chord * 1.3})
+        joints[#joints + 1] = self.world:addJoint('distance', center, node, {point = center.position, secondPoint = node.position, spring = {frequency = self.hertz, damping = 0.4}, lower = radius * 0.4, upper = radius * 1.25})
+        joints[#joints + 1] = self.world:addJoint('distance', node, neighbor, {point = node.position, secondPoint = neighbor.position, spring = {frequency = self.hertz * 2, damping = 0.4}, lower = chord * 0.5, upper = chord * 1.3})
     end
     nodes[count + 1] = center
 
@@ -131,7 +131,7 @@ function SoftBodies:setStiffness(hertz)
     self.hertz = hertz
     for _, blob in ipairs(self.blobs) do
         for index, joint in ipairs(blob.joints) do
-            joint.hertz = index % 2 == 1 and hertz or hertz * 2
+            joint.spring = {frequency = index % 2 == 1 and hertz or hertz * 2, damping = 0.4}
         end
     end
 end

@@ -1,4 +1,4 @@
--- Joints with a `breakForce` or `breakTorque` that the world destroys when the load passes it: shelves welded to a wall, a bridge of planks between two stone piers, and lamps hanging on chains, with sparks and the force where the `jointBreak` event of the world reports each break. Weights fall on the shelves and the bridge by themselves when the test opens.
+-- Joints with a `breakForce` or `breakTorque` that the world destroys when the load passes it: shelves fixed to a wall, a bridge of planks between two stone piers, and lamps hanging on chains, with sparks and the force where the `jointBreak` event of the world reports each break. Weights fall on the shelves and the bridge by themselves when the test opens.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -18,9 +18,9 @@ local BreakingJoints = haylen.class('BreakingJoints', PhysicsTest)
 
 BreakingJoints.code = [[
 local weight = crate.mass * 980  -- The weight of one crate.
-local shelf = world:addJoint('weld', wall, board, {ax = -740, ay = -170})
+local shelf = world:addJoint('fixed', wall, board, {point = {-740, -170}})
 shelf.breakForce, shelf.breakTorque = weight * 12, weight * 480
-local hinge = world:addJoint('revolute', plank, nextPlank, {ax = x, ay = 110})
+local hinge = world:addJoint('hinge', plank, nextPlank, {point = {x, 110}})
 hinge.breakForce = weight * 12
 world:on('jointBreak', function(joint, info) spark(info.second, info.force) end)]]
 
@@ -101,7 +101,7 @@ function BreakingJoints:build()
     for row = 0, 2 do
         local y = -170 + row * 140
         local shelf = self:add(-640, y, BreakingJoints.shapes.shelf, 'wood')
-        self.world:addJoint('weld', wall, shelf, {ax = -740, ay = y, breakForce = weight * self.strength, breakTorque = weight * self.strength * 40})
+        self.world:addJoint('fixed', wall, shelf, {point = {-740, y}, breakForce = weight * self.strength, breakTorque = weight * self.strength * 40})
         self.shelves[#self.shelves + 1] = shelf
     end
 
@@ -113,10 +113,10 @@ function BreakingJoints:build()
         local a, b = joints[plank], joints[plank + 1]
         local body = self:add((a[1] + b[1]) / 2, deck + (a[2] + b[2]) / 2, plankShape, 'wood')
         body.rotation = math.atan(b[2] - a[2], b[1] - a[1])
-        self.world:addJoint('revolute', previous, body, {ax = a[1], ay = deck + a[2], breakForce = weight * self.strength})
+        self.world:addJoint('hinge', previous, body, {point = {a[1], deck + a[2]}, breakForce = weight * self.strength})
         previous = body
     end
-    self.world:addJoint('revolute', previous, wall, {ax = 640, ay = deck, breakForce = weight * self.strength})
+    self.world:addJoint('hinge', previous, wall, {point = {640, deck}, breakForce = weight * self.strength})
 
     for _, x in ipairs(BreakingJoints.lamps) do
         local hook, link = wall, nil
@@ -125,13 +125,13 @@ function BreakingJoints:build()
         local linkShape = physics2d.newBox({6, length})
         for index = 1, BreakingJoints.links do
             link = self:add(x, top + (index - 0.5) * length, linkShape)
-            self.world:addJoint('revolute', hook, link, {ax = x, ay = top + (index - 1) * length, breakForce = weight * self.strength * 0.5})
+            self.world:addJoint('hinge', hook, link, {point = {x, top + (index - 1) * length}, breakForce = weight * self.strength * 0.5})
             links[index] = link
             hook = link
         end
         local bottom = top + BreakingJoints.links * length
         local shade = self:add(x, bottom + 20, BreakingJoints.shapes.shade, 'gold')
-        self.world:addJoint('revolute', hook, shade, {ax = x, ay = bottom, breakForce = weight * self.strength * 0.5})
+        self.world:addJoint('hinge', hook, shade, {point = {x, bottom}, breakForce = weight * self.strength * 0.5})
         self.lamps[#self.lamps + 1] = {links = links, shade = shade}
     end
 
@@ -140,7 +140,7 @@ function BreakingJoints:build()
         local body = info.second or info.first
         if body then
             self.sparks:fire(body.x, body.y)
-            self:note(body.x, body.y, math.sqrt(info.force.x ^ 2 + info.force.y ^ 2) / weight)
+            self:note(body.x, body.y, info.force / weight)
         end
     end)
 end

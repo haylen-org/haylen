@@ -53,7 +53,7 @@ class ContactTest : public ::testing::Test {
 
     box2d::Backend2D backend;
     World2D world{{.gravity = {}, .pixelsPerMeter = 64.0F}, backend};
-    Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .position = {0.0F, 0.0F}, .velocity = {0.0F, kSpeed}});
+    Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .position = {0.0F, 0.0F}, .linearVelocity = {0.0F, kSpeed}});
 };
 
 // A contact that begins reports the impact the step solved: how fast its points closed in before the solve, the normal, the impulse of each point that stopped the crate and where the points are.
@@ -92,7 +92,7 @@ TEST_F(ContactTest, LetsAContactListenerChangeTheMaterialOfAContact) {
     ASSERT_EQ(stepUntilContact().size(), 1U);
     world.step(kStep);
     EXPECT_TRUE(listener.adjusted);
-    EXPECT_LT(crate.getVelocity().y, -kSpeed * 0.8F);
+    EXPECT_LT(crate.getLinearVelocity().y, -kSpeed * 0.8F);
 }
 
 // A listener that refuses a pair lets its bodies pass through each other, and a crate already at rest falls through the floor once a listener that refuses it joins the world, until the listener leaves.

@@ -96,14 +96,13 @@ function DebugDrawings:build()
         self.bodies[#self.bodies + 1] = body
     end
 
-    local anchor = self.world:addBody({type = 'static', x = pivot[1], y = pivot[2]})
     self.bob = self.world:addBody({shape = physics2d.newBox({52, 62}), density = 2, x = pivot[1] + 180, y = pivot[2] + 120})
-    self.world:addJoint('revolute', anchor, self.bob, {ax = pivot[1], ay = pivot[2]})
+    self.world:addJoint('hinge', self.bob, nil, {point = pivot})
 
     local coin = physics2d.newCircle(30)
     local left = self.world:addBody({shape = coin, x = 460, y = 120})
     local right = self.world:addBody({shape = coin, x = 640, y = 120})
-    self.world:addJoint('distance', left, right, {ax = 460, ay = 120, bx = 640, by = 120, enableSpring = true, hertz = 2, dampingRatio = 0.2})
+    self.world:addJoint('distance', left, right, {point = {460, 120}, secondPoint = {640, 120}, spring = {frequency = 2, damping = 0.2}})
     self.coins = {left, right}
     self.bodies[#self.bodies + 1] = self.bob
     self.bodies[#self.bodies + 1] = left

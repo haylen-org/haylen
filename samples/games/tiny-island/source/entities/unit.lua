@@ -10,7 +10,7 @@ unit.__index = unit
 
 -- Creates the body and the sprite of a unit. The animator gives the sprite its frame and the pivot at the feet every time it moves.
 function unit.setup(self, world, character, x, y, radius, category, mask)
-    self.body = world:addBody({type = 'dynamic', shape = physics2d.newCircle(radius), category = category, mask = mask, friction = 0, x = x, y = y, lockRotation = true, linearDamping = 8})
+    self.body = world:addBody({type = 'dynamic', shape = physics2d.newCircle(radius), category = category, mask = mask, friction = 0, x = x, y = y, locks = {rotation = true}, linearDamping = 8})
     self.radius = radius
     self.animator, self.sprite = art.newAnimator(character, {layer = config.layer.entities})
     self.shadow = art.effects()
@@ -34,7 +34,7 @@ function unit.move(self, vx, vy, dt)
     local fade = math.exp(-10 * dt)
     self.knockback.x = self.knockback.x * fade
     self.knockback.y = self.knockback.y * fade
-    self.body.velocity = {vx + self.knockback.x, vy + self.knockback.y}
+    self.body.linearVelocity = {vx + self.knockback.x, vy + self.knockback.y}
     if math.abs(vx) > 1 then
         self.facing = vx > 0 and 1 or -1
     end

@@ -182,6 +182,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/Grabber2D.cpp
   src/2d/physics/Hearing2D.cpp
   src/2d/physics/Joint2D.cpp
+  src/2d/physics/JointValidator2D.cpp
   src/2d/physics/Material2D.cpp
   src/2d/physics/PathPredictor2D.cpp
   src/2d/physics/Physics2DPlugin.cpp

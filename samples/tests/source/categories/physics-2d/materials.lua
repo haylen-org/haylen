@@ -16,7 +16,7 @@ world:addBody({shape = physics2d.newBox({52, 52}), friction = 0.05})  -- Slides 
 world:addBody({shape = physics2d.newCircle(26), restitution = 0.75})  -- Keeps three quarters of its speed in a bounce.
 world:addBody({shape = physics2d.newBox({48, 48}), density = 12})  -- Outweighs a large crate of density 0.5.
 block.friction = slider.value  -- Materials change while the body moves.
-world:addJoint('revolute', pivot, plank, {ax = 560, ay = 228, enableLimit = true, lower = -0.22, upper = 0.22})]]
+world:addJoint('hinge', pivot, plank, {point = {560, 228}, lower = -0.22, upper = 0.22})]]
 
 Materials.ground = 330
 Materials.titleY = -330
@@ -130,7 +130,7 @@ function Materials:buildDensity()
     plank:addChild(stop, {position = {-224, -24}})
     plank:addChild(stop, {position = {224, -24}})
     Look.dress(plank, 'wood')
-    self.world:addJoint('revolute', pivot, plank, {ax = 560, ay = top - 32, enableLimit = true, lower = -0.22, upper = 0.22})
+    self.world:addJoint('hinge', pivot, plank, {point = {560, top - 32}, lower = -0.22, upper = 0.22})
 
     self.iron = self.world:addBody({shape = physics2d.newBox({48, 48}), density = self.values.density, friction = 1, x = 375, y = top - 32 - 9 - 24 - 2})
     Look.dress(self.iron, 'iron')

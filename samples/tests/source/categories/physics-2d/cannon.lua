@@ -17,10 +17,10 @@ local Cannon = haylen.class('Cannon', PhysicsTest)
 
 Cannon.code = [[
 local shot = world:addBody({shape = physics2d.newCircle(14), density = 10, restitution = 0.1, x = muzzleX, y = muzzleY, bullet = true})
-shot.velocity = {dx * power, dy * power}
+shot.linearVelocity = {dx * power, dy * power}
 carriage:applyImpulse(-dx * shot.mass * power, -dy * shot.mass * power, x, y)
-local spring = {ax = -760, ay = 340, bx = -650, by = 326, enableSpring = true, hertz = 1.2}
-world:addJoint('distance', stake, carriage, spring)]]
+local spring = {frequency = 1.2, damping = 0.5}
+world:addJoint('distance', stake, carriage, {point = {-760, 340}, secondPoint = {-650, 326}, spring = spring})]]
 
 Cannon.actions = {
     {name = 'adjust', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left', 'virtualStick:adjust'}},
@@ -88,10 +88,10 @@ function Cannon:build()
     for _, x in ipairs({-616, -504}) do
         local wheel = self.world:addBody({shape = wheelShape, density = 2, friction = 0.9, rollingResistance = 0.05, x = x, y = Cannon.ground - 34})
         Look.dress(wheel, Cannon.wheel)
-        self.world:addJoint('revolute', self.carriage, wheel, {ax = x, ay = Cannon.ground - 34})
+        self.world:addJoint('hinge', self.carriage, wheel, {point = {x, Cannon.ground - 34}})
         self.wheels[#self.wheels + 1] = wheel
     end
-    self.world:addJoint('distance', stake, self.carriage, {ax = -760, ay = Cannon.ground - 50, bx = -645, by = Cannon.ground - 64, enableSpring = true, hertz = 1.2, dampingRatio = 0.5})
+    self.world:addJoint('distance', stake, self.carriage, {point = {-760, Cannon.ground - 50}, secondPoint = {-645, Cannon.ground - 64}, spring = {frequency = 1.2, damping = 0.5}})
 
     self.blocks, self.bullets = {}, {}
     local blockShape = physics2d.newBox({50, 50})
@@ -137,8 +137,8 @@ function Cannon:fire()
     local bullet = self.world:addBody({shape = Cannon.bulletShape, density = 10, restitution = 0.1, x = x + dx * length, y = y + dy * length, bullet = true})
     Look.dress(bullet, 'iron')
     bullet.data.bullet = true
-    local velocity = self.carriage.velocity
-    bullet.velocity = {velocity.x + dx * self.power, velocity.y + dy * self.power}
+    local velocity = self.carriage.linearVelocity
+    bullet.linearVelocity = {velocity.x + dx * self.power, velocity.y + dy * self.power}
     self.carriage:applyImpulse(-dx * bullet.mass * self.power, -dy * bullet.mass * self.power, x, y)
     self.bullets[#self.bullets + 1] = bullet
     if #self.bullets > Cannon.maxBullets then

@@ -153,10 +153,10 @@ TEST_F(FluidTest, SlowTouchesNeverSplash) {
     Body2D crate = world.addBody({.shape = box, .material = {.density = 0.4F}, .position = {-70.0F, surface - 24.0F}});
     simulate(2.0F);
 
-    Body2D paddle = world.addBody({.type = Body2D::Type::Kinematic, .shape = box, .position = {100.0F, surface - 24.0F}, .velocity = {0.0F, 40.0F}});
+    Body2D paddle = world.addBody({.type = Body2D::Type::Kinematic, .shape = box, .position = {100.0F, surface - 24.0F}, .linearVelocity = {0.0F, 40.0F}});
     float top = 0.0F;
     for (int step = 0; step < 120; ++step) {
-        crate.setVelocity({40.0F, crate.getVelocity().y});
+        crate.setLinearVelocity({40.0F, crate.getLinearVelocity().y});
         world.step(1.0F / 60.0F);
         top = std::min(top, getTop(fluid));
     }
@@ -164,7 +164,7 @@ TEST_F(FluidTest, SlowTouchesNeverSplash) {
     EXPECT_GT(top, surface - 20.0F);
     EXPECT_LT(std::abs(crate.getAngularVelocity()), 1.0F);
 
-    paddle.setVelocity({});
+    paddle.setLinearVelocity({});
     simulate(3.0F);
     EXPECT_LT(getFastest(fluid), 40.0F);
     EXPECT_EQ(countOutside(fluid, 320.0F), 0U);
@@ -186,7 +186,7 @@ TEST_F(FluidTest, FloatsVeryLightBodiesCalmly) {
     simulate(5.0F);
 
     for (const Body2D& crate : crates) {
-        EXPECT_LT(crate.getVelocity().getLength(), 40.0F);
+        EXPECT_LT(crate.getLinearVelocity().getLength(), 40.0F);
         EXPECT_LT(std::abs(crate.getAngularVelocity()), 1.0F);
         EXPECT_NEAR(crate.getPosition().y, surface, 40.0F);
     }

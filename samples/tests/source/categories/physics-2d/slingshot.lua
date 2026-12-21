@@ -18,7 +18,7 @@ local shot = world:addBody({type = 'kinematic', shape = physics2d.newCircle(22),
 local vx, vy = -pullX * 7.5, -pullY * 7.5
 local points, hit = world:predictPath(shot.position, {vx, vy}, {steps = 150, radius = 22, mask = {kWorld, kTargets}})
 shot.type = 'dynamic'
-shot.velocity = {vx, vy}  -- It follows the predicted path.
+shot.linearVelocity = {vx, vy}  -- It follows the predicted path.
 world:on('hit', function(a, b, contact) if contact.speed > 260 then pop(a, b) end end)]]
 
 Slingshot.actions = {
@@ -122,7 +122,7 @@ function Slingshot:launch()
         return
     end
     self.shot.type = 'dynamic'
-    self.shot.velocity = self.pull * -Slingshot.power
+    self.shot.linearVelocity = self.pull * -Slingshot.power
     self.shots[#self.shots + 1] = self.shot
     if #self.shots > Slingshot.maxShots then
         table.remove(self.shots, 1):destroy()

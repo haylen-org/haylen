@@ -20,8 +20,12 @@ class BodyBinding final {
     // A drop of a body or a character through one-way platforms lasts this many seconds unless the call names its time.
     static constexpr float kDropSeconds = 0.2F;
     static constexpr std::array<std::string_view, 1> kPushFields{"wake"};
+    static constexpr std::array<std::string_view, 3> kLockFields{"x", "y", "rotation"};
 
     static void install(lua_State* L);
+
+    // Reads the table `{x, y, rotation}` of the motion locks of a body, where a missing key leaves its axis free.
+    [[nodiscard]] static haylen::physics2d::Body2D::MotionLocks readLocks(lua_State* L, int index);
 
   private:
     [[nodiscard]] static haylen::physics2d::Body2D& check(lua_State* L);
@@ -44,8 +48,8 @@ class BodyBinding final {
     static int setPosition(lua_State* L);
     static int getRotation(lua_State* L);
     static int setRotation(lua_State* L);
-    static int getVelocity(lua_State* L);
-    static int setVelocity(lua_State* L);
+    static int getLinearVelocity(lua_State* L);
+    static int setLinearVelocity(lua_State* L);
     static int getAngularVelocity(lua_State* L);
     static int setAngularVelocity(lua_State* L);
     static int getMass(lua_State* L);
@@ -69,12 +73,9 @@ class BodyBinding final {
     static int setAngularDamping(lua_State* L);
     static int getGravityScale(lua_State* L);
     static int setGravityScale(lua_State* L);
-    static int isLockedX(lua_State* L);
-    static int setLockedX(lua_State* L);
-    static int isLockedY(lua_State* L);
-    static int setLockedY(lua_State* L);
-    static int isRotationLocked(lua_State* L);
-    static int setRotationLocked(lua_State* L);
+    static void pushLocks(lua_State* L, const haylen::physics2d::Body2D::MotionLocks& locks);
+    static int getLocks(lua_State* L);
+    static int setLocks(lua_State* L);
     static int isBullet(lua_State* L);
     static int setBullet(lua_State* L);
     static int getContinuousThreshold(lua_State* L);

@@ -261,7 +261,7 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
     EXPECT_EQ(lua("return tuned.contactHertz .. ' ' .. tuned.contactDampingRatio .. ' ' .. math.floor(tuned.contactPushSpeed + 0.5) .. ' ' .. math.floor(tuned.maxSpeed + 0.5) .. ' ' .. math.floor(tuned.restitutionThreshold + 0.5) .. ' ' .. math.floor(tuned.hitThreshold + 0.5)"), "40.0 5.0 300 50000 10 20");
     EXPECT_EQ(lua("tuned.subSteps = 2 tuned.continuous = true tuned.sleepEnabled = true tuned.maxSpeed = 20000 tuned.contactHertz = 30 tuned.contactDampingRatio = 10 tuned.contactPushSpeed = 192 tuned.restitutionThreshold = 64 tuned.hitThreshold = 64 return tuned.subSteps .. ' ' .. tostring(tuned.continuous) .. ' ' .. math.floor(tuned.maxSpeed + 0.5)"), "2 true 20000");
     EXPECT_EQ(lua("local stats = tuned:stats() return stats.bodies .. ' ' .. stats.awakeBodies .. ' ' .. tostring(stats.stepMilliseconds >= 0) .. ' ' .. tostring(stats.contacts >= 1) .. ' ' .. tuned.awakeBodyCount"), "2 1 true true 1");
-    EXPECT_EQ(lua("local hash = tuned:stateHash({crate}) return math.type(hash) .. ' ' .. tostring(hash == tuned:stateHash({crate}))"), "integer true");
+    EXPECT_EQ(lua("local hash = tuned:stateHash() return math.type(hash) .. ' ' .. tostring(hash == tuned:stateHash())"), "integer true");
     EXPECT_EQ(lua("local x, y, rotation = crate:renderTransform() return tostring(math.abs(y - crate.y) < 20) .. ' ' .. tostring(rotation ~= nil)"), "true true");
     EXPECT_EQ(lua("local buffer = require('haylen.collections').newFloatBuffer(3) tuned:readTransforms({crate}, buffer, 1, true) return tostring(math.abs(buffer:get(2) - crate.y) < 20)"), "true");
     EXPECT_EQ(lua("tuned:wakeAll() return crate.awake"), "true");
@@ -276,15 +276,15 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
         broken = nil
         holder = tuned:addBody({type = 'static', x = 400, y = -100})
         shelf = tuned:addBody({x = 400, y = -60, shape = physics2d.newBox({40, 10})})
-        weld = tuned:addJoint('weld', holder, shelf, {ax = 400, ay = -100, breakForce = shelf.mass * 980 * 5})
-        tuned:on('jointBreak', function(joint, info) broken = {valid = joint.valid, a = info.first, force = math.abs(info.force.y)} end)
+        fixed = tuned:addJoint('fixed', holder, shelf, {point = {400, -100}, breakForce = shelf.mass * 980 * 5})
+        tuned:on('jointBreak', function(joint, info) broken = {valid = joint.valid, first = info.first, second = info.second, force = info.force} end)
         for i = 1, 10 do tuned:step(1 / 60) end
-        intact = weld.valid
+        intact = fixed.valid
         anvil = tuned:addBody({x = 400, y = -150, shape = physics2d.newBox({40, 40}), density = 20})
         for i = 1, 60 do tuned:step(1 / 60) end
     )");
     // clang-format on
-    EXPECT_EQ(lua("return tostring(intact) .. ' ' .. tostring(weld.valid) .. ' ' .. tostring(broken.valid) .. ' ' .. tostring(broken.a == holder) .. ' ' .. tostring(broken.force > 0)"), "true false false true true");
+    EXPECT_EQ(lua("return tostring(intact) .. ' ' .. tostring(fixed.valid) .. ' ' .. tostring(broken.valid) .. ' ' .. tostring(broken.first == holder) .. ' ' .. tostring(broken.second == shelf) .. ' ' .. tostring(broken.force > 0)"), "true false false true true true");
     EXPECT_NE(lua("tuned.subSteps = 0").find("from 1 to 64 sub-steps"), std::string::npos);
     EXPECT_NE(lua("physics2d.newWorld({threads = 0})").find("at least one thread"), std::string::npos);
     EXPECT_NE(lua("tuned.maxSpeed = -1").find("A physics speed needs to be finite and zero or more."), std::string::npos);
@@ -313,33 +313,35 @@ TEST_F(PhysicsFeaturesLuaTest, ChangesBodiesAndJointsWhileRunning) {
     EXPECT_EQ(lua("box.sleepEnabled = false box.sleepThreshold = 2 return tostring(box.sleepEnabled) .. ' ' .. box.sleepThreshold"), "false 2.0");
 
     // A platform moved to targets moves by velocity, and the velocity of a point includes the spin.
-    EXPECT_EQ(lua("platform:moveTo(510, -6, 0, 1 / 60) return string.format('%.0f %.0f', platform.velocity.x, platform.velocity.y)"), "600 -360");
-    EXPECT_EQ(lua("platform.angularVelocity = 2 platform.velocity = {0, 0} local v = platform:velocityAt({500, 50}) return string.format('%.0f %.0f', v.x, v.y)"), "-100 0");
+    EXPECT_EQ(lua("platform:moveTo(510, -6, 0, 1 / 60) return string.format('%.0f %.0f', platform.linearVelocity.x, platform.linearVelocity.y)"), "600 -360");
+    EXPECT_EQ(lua("platform.angularVelocity = 2 platform.linearVelocity = {0, 0} local v = platform:velocityAt({500, 50}) return string.format('%.0f %.0f', v.x, v.y)"), "-100 0");
     EXPECT_EQ(lua("local before = box.droppingThrough box:dropThrough() box:dropThrough(0.5) return tostring(box.awake) .. ' ' .. tostring(before) .. ' ' .. tostring(box.droppingThrough)"), "true false true");
 
     // Joints read and change every setting they have, and the members of other joint types raise errors that name the types.
     // clang-format off
     fixture.runLua(R"(
-        hinge = world:addJoint('revolute', ground, box, {ax = 0, ay = 70, enableSpring = true, hertz = 3, targetAngle = 0.2})
-        rope = world:addJoint('distance', ground, box, {ax = 0, ay = 0, bx = 0, by = 70, enableSpring = true, enableLimit = true, lower = 10, upper = 100})
-        slider = world:addJoint('prismatic', ground, box, {ax = 0, ay = 70, axisX = 0, axisY = 1, targetTranslation = 5, breakForce = 1000000})
-        puppet = world:addJoint('motor', ground, box, {maxMotorForce = 100, maxMotorTorque = 100})
+        hinge = world:addJoint('hinge', ground, box, {point = {0, 70}, motor = {state = 'position', targetPosition = 0.2, spring = {frequency = 3, damping = 1}}})
+        rope = world:addJoint('distance', ground, box, {point = {0, 0}, secondPoint = {0, 70}, lower = 10, upper = 100})
+        slider = world:addJoint('slider', ground, box, {point = {0, 70}, axis = {0, 1}, motor = {state = 'position', targetPosition = 5, spring = {frequency = 2, damping = 1}}, breakForce = 1000000})
+        puppet = world:addJoint('motor', ground, box, {motor = {maxForce = 100, maxTorque = 100}})
     )");
     // clang-format on
-    EXPECT_EQ(lua("return hinge.type .. ' ' .. tostring(hinge.bodyA == ground) .. ' ' .. tostring(hinge.bodyB == box) .. ' ' .. hinge.hertz .. ' ' .. tostring(math.abs(hinge.targetAngle - 0.2) < 1e-6) .. ' ' .. tostring(hinge.enableSpring)"), "revolute true true 3.0 true true");
-    EXPECT_EQ(lua("hinge.enableLimit = true hinge.lower = -0.5 hinge.upper = 0.5 hinge.enableMotor = true hinge.maxMotorTorque = 50 hinge.motorSpeed = 1 hinge.dampingRatio = 0.4 hinge.targetAngle = 0.1 return tostring(hinge.enableLimit) .. ' ' .. hinge.lower .. ' ' .. hinge.upper .. ' ' .. tostring(hinge.enableMotor) .. ' ' .. math.floor(hinge.maxMotorTorque + 0.5) .. ' ' .. hinge.motorSpeed .. ' ' .. tostring(math.abs(hinge.dampingRatio - 0.4) < 1e-6)"), "true -0.5 0.5 true 50 1.0 true");
-    EXPECT_EQ(lua("rope.length = 60 rope.upper = 90 return math.floor(rope.length + 0.5) .. ' ' .. math.floor(rope.lower + 0.5) .. ' ' .. math.floor(rope.upper + 0.5) .. ' ' .. tostring(rope.currentLength > 0)"), "60 10 90 true");
-    EXPECT_EQ(lua("slider.targetTranslation = 8 return math.floor(slider.targetTranslation + 0.5) .. ' ' .. math.floor(slider.breakForce + 0.5) .. ' ' .. tostring(slider.translation ~= nil) .. ' ' .. tostring(slider.breakTorque)"), "8 1000000 true nil");
-    EXPECT_EQ(lua("puppet.linearOffset = {0, -20} puppet.angularOffset = 0.3 puppet.maxMotorForce = 200 return puppet.linearOffset.y .. ' ' .. tostring(math.abs(puppet.angularOffset - 0.3) < 1e-6) .. ' ' .. math.floor(puppet.maxMotorForce + 0.5)"), "-20.0 true 200");
-    EXPECT_EQ(lua("hinge.constraintHertz = 30 hinge.constraintDampingRatio = 1 return hinge.constraintHertz .. ' ' .. hinge.constraintDampingRatio .. ' ' .. tostring(hinge.constraintForce ~= nil) .. ' ' .. tostring(hinge.linearSeparation >= 0) .. ' ' .. tostring(hinge.angle ~= nil)"), "30.0 1.0 true true true");
+    EXPECT_EQ(lua("return hinge.type .. ' ' .. tostring(hinge.first == ground) .. ' ' .. tostring(hinge.second == box) .. ' ' .. hinge.motor.state .. ' ' .. tostring(math.abs(hinge.motor.targetPosition - 0.2) < 1e-6) .. ' ' .. hinge.motor.spring.frequency"), "hinge true true position true 3.0");
+    EXPECT_EQ(lua("hinge:setLimits(-0.5, 0.5) hinge.motor = {state = 'velocity', targetVelocity = 1, maxTorque = 50} return hinge.lower .. ' ' .. hinge.upper .. ' ' .. hinge.motor.state .. ' ' .. math.floor(hinge.motor.maxTorque + 0.5) .. ' ' .. hinge.motor.targetVelocity .. ' ' .. tostring(hinge.motorTorque ~= nil)"), "-0.5 0.5 velocity 50 1.0 true");
+    EXPECT_EQ(lua("rope.restLength = 60 rope:setLimits(10, 90) return math.floor(rope.restLength + 0.5) .. ' ' .. math.floor(rope.lower + 0.5) .. ' ' .. math.floor(rope.upper + 0.5) .. ' ' .. tostring(rope.length > 0)"), "60 10 90 true");
+    EXPECT_EQ(lua("slider.motor = {state = 'position', targetPosition = 8, spring = {frequency = 2, damping = 1}} return math.floor(slider.motor.targetPosition + 0.5) .. ' ' .. math.floor(slider.breakForce + 0.5) .. ' ' .. tostring(slider.position ~= nil) .. ' ' .. tostring(slider.breakTorque)"), "8 1000000 true nil");
+    EXPECT_EQ(lua("puppet.linearOffset = {0, -20} puppet.angularOffset = 0.3 puppet.motor = {maxForce = 200, maxTorque = 100} puppet.spring = {frequency = 5, damping = 0.5} return puppet.linearOffset.y .. ' ' .. tostring(math.abs(puppet.angularOffset - 0.3) < 1e-6) .. ' ' .. math.floor(puppet.motor.maxForce + 0.5) .. ' ' .. puppet.spring.frequency"), "-20.0 true 200 5.0");
+    EXPECT_EQ(lua("hinge.constraintSpring = {frequency = 30, damping = 1} return hinge.constraintSpring.frequency .. ' ' .. hinge.constraintSpring.damping .. ' ' .. tostring(hinge.force >= 0) .. ' ' .. tostring(hinge.torque >= 0) .. ' ' .. tostring(hinge.linearSeparation >= 0) .. ' ' .. tostring(hinge.angle ~= nil)"), "30.0 1.0 true true true true");
     EXPECT_EQ(lua("slider.breakForce = nil return tostring(slider.breakForce) .. ' ' .. tostring(hinge == hinge)"), "nil true");
-    EXPECT_EQ(lua("local a, b = hinge.anchorA, hinge.anchorB return math.floor(a.x + 0.5) .. ' ' .. math.floor(a.y + 0.5) .. ' ' .. tostring(math.abs(b.x - a.x) < 1 and math.abs(b.y - a.y) < 1)"), "0 70 true");
-    EXPECT_NE(lua("return puppet.angle").find("Only revolute joints have an angle."), std::string::npos);
+    EXPECT_EQ(lua("local a, b = hinge.point, hinge.secondPoint return math.floor(a.x + 0.5) .. ' ' .. math.floor(a.y + 0.5) .. ' ' .. tostring(math.abs(b.x - a.x) < 1 and math.abs(b.y - a.y) < 1)"), "0 70 true");
+    EXPECT_NE(lua("return puppet.angle").find("Only hinges have an angle."), std::string::npos);
     EXPECT_NE(lua("return hinge.length").find("Only distance joints have a length."), std::string::npos);
-    EXPECT_NE(lua("puppet.enableLimit = true").find("Only revolute, prismatic, wheel and distance joints have limits."), std::string::npos);
-    EXPECT_NE(lua("hinge.lower = 2").find("A joint needs a lower limit that is not above the upper one."), std::string::npos);
-    EXPECT_NE(lua("rope.length = 0").find("A distance joint needs a length of at least 0.005 meters."), std::string::npos);
-    EXPECT_NE(lua("hinge:destroy() return hinge.hertz").find("The physics joint was destroyed."), std::string::npos);
+    EXPECT_NE(lua("puppet:setLimits(-1, 1)").find("Only hinges, sliders, wheels and distance joints have limits."), std::string::npos);
+    EXPECT_NE(lua("hinge.spring = {frequency = 1, damping = 1}").find("Only fixed, distance, wheel, target and motor joints have a spring."), std::string::npos);
+    EXPECT_NE(lua("slider:setLimits(2, 1)").find("A joint needs finite limits whose lower one is not above the upper one."), std::string::npos);
+    EXPECT_NE(lua("rope.restLength = 0").find("A distance joint needs a rest length of at least 0.005 meters."), std::string::npos);
+    EXPECT_NE(lua("hinge.constraintSpring = {frequency = 0, damping = 1}").find("A joint needs a constraint spring of a positive frequency"), std::string::npos);
+    EXPECT_NE(lua("hinge:destroy() return hinge.motor").find("The physics joint was destroyed."), std::string::npos);
     EXPECT_NE(lua("box.mass = -1").find("A physics body needs a finite mass"), std::string::npos);
     EXPECT_NE(lua("box:moveTo(0, 0, 0, 0)").find("A physics body moves to a target over a positive time."), std::string::npos);
     EXPECT_NE(lua("box.friction = -1").find("A physics material needs a finite density"), std::string::npos);

@@ -110,7 +110,7 @@ TEST_F(Character2DTest, SnapsToTheGroundOverCrests) {
 
 TEST_F(Character2DTest, RidesMovingPlatforms) {
     // A character standing on a kinematic platform keeps its place on it while the platform moves.
-    const Body2D platform = world.addBody({.type = Body2D::Type::Kinematic, .shape = CollisionShape2D::make(CollisionShape2D::Box{{300.0F, 20.0F}}), .position = {0.0F, 100.0F}, .velocity = {100.0F, -40.0F}});
+    const Body2D platform = world.addBody({.type = Body2D::Type::Kinematic, .shape = CollisionShape2D::make(CollisionShape2D::Box{{300.0F, 20.0F}}), .position = {0.0F, 100.0F}, .linearVelocity = {100.0F, -40.0F}});
     Character2D character(world, {.position = {0.0F, 60.0F}});
     walk(character, 0.0F, 0.2F);
     const math::Vec2 offset = character.getPosition() - platform.getPosition();

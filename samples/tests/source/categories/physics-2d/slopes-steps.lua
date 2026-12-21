@@ -103,7 +103,7 @@ function SlopesSteps:build()
     local left, right = self.halves[1], self.halves[2]
     local reach = SlopesSteps.height / 2 - SlopesSteps.radius
     local capsule = physics2d.newCapsule({0, -reach}, {0, reach}, SlopesSteps.radius)
-    self.capsule = left.world:addBody({shape = capsule, friction = 0, x = left.origin - 160, y = 80, lockRotation = true, sleepEnabled = false})
+    self.capsule = left.world:addBody({shape = capsule, friction = 0, x = left.origin - 160, y = 80, locks = {rotation = true}, sleepEnabled = false})
     self.character = right.world:addCharacter({position = {right.origin - 160, 80}, radius = SlopesSteps.radius, height = SlopesSteps.height, stepHeight = 20, floorDistance = 20, maxSlopeAngle = self.maxSlope})
     self.velocity = {x = 0, y = 0}
 end
@@ -143,11 +143,11 @@ function SlopesSteps:update(dt)
         self.jumping = true
     end
     local capsuleGrounded = self:capsuleGrounded()
-    self.heroes[1]:update(dt, self.capsule.velocity.x, capsuleGrounded)
+    self.heroes[1]:update(dt, self.capsule.linearVelocity.x, capsuleGrounded)
     self.heroes[2]:update(dt, self.velocity.x, self.character.onGround)
     local normal = self.character:ground().normal
     local slope = math.floor(math.deg(math.atan(math.abs(normal.x), -normal.y)) + 0.5)
-    self:status(string.format('The capsule %s, and the character %s%s.', SlopesSteps.describe(self.capsule.velocity.x, capsuleGrounded), SlopesSteps.describe(self.velocity.x, self.character.onGround), self.character.onGround and slope > 0 and string.format(' on a slope of %d degrees', slope) or ''))
+    self:status(string.format('The capsule %s, and the character %s%s.', SlopesSteps.describe(self.capsule.linearVelocity.x, capsuleGrounded), SlopesSteps.describe(self.velocity.x, self.character.onGround), self.character.onGround and slope > 0 and string.format(' on a slope of %d degrees', slope) or ''))
 end
 
 function SlopesSteps:fixedUpdate(step)
@@ -157,11 +157,11 @@ function SlopesSteps:fixedUpdate(step)
 
     -- The capsule takes the input as its horizontal velocity and keeps the vertical one that gravity gives it.
     local capsule = self.capsule
-    local vy = capsule.velocity.y
+    local vy = capsule.linearVelocity.y
     if jump and self:capsuleGrounded() then
         vy = -SlopesSteps.jump
     end
-    capsule.velocity = {move * SlopesSteps.speed, vy}
+    capsule.linearVelocity = {move * SlopesSteps.speed, vy}
 
     -- The character integrates its own velocity, moves by it and drops the part that pushes into what it hit.
     local character = self.character

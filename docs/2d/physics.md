@@ -10,7 +10,7 @@ A world is the space where the simulation runs. Create one with [`physics2d.newW
 
 - **Bodies** are the objects that move. A body has a position, a rotation and a velocity. Add one with [`world:addBody`](../lua-api/physics2d.md#worldaddbodyoptions).
 - **Shapes** give a body its collision. A body without a shape collides with nothing. Make shapes with [`physics2d.newBox`](../lua-api/physics2d.md#physics2dnewboxsize) and the other `new` functions of the module, and give one to a body with its `shape` option.
-- **Joints** connect two bodies of the same world. Add one with [`world:addJoint`](../lua-api/physics2d.md#worldaddjointtype-a-b-options).
+- **Joints** connect two bodies of the same world, or one body to the world. Add one with [`world:addJoint`](../lua-api/physics2d.md#worldaddjointtype-first-second-options).
 
 A body has one of three types:
 
@@ -26,16 +26,18 @@ The body holds everything else about its collision. Its material is its density,
 
 A compound joins other shapes into one, each child at its own place and angle, such as the bed and the two wheels of a cart. A child can take its own material, filter and sensor flag, so a ship can have a heavy hull, a light mast and a sensor that warns of rocks ahead. The children count from 1 in the order of the list, and ray hits, contacts and sensor events name the child they met by that number. The method [`body:addChild`](../lua-api/physics2d.md#bodyaddchildshape-options) adds a child to a body while the game runs, such as a plank that the player nails to a raft, and `body:removeChild` takes one away.
 
-A joint holds two bodies together in one of these ways:
+A joint holds two bodies together, or one body to the world when it has no second body, with the same words as the joints of 3D, in one of these ways:
 
-- A hinge, `'revolute'`, such as a door or a wheel axle.
-- A slider, `'prismatic'`, such as a piston or an elevator.
+- A hinge, `'hinge'`, such as a door or a wheel axle.
+- A slider, `'slider'`, such as a piston or an elevator.
 - A spring or a rope, `'distance'`.
-- A weld, `'weld'`, which glues the bodies.
+- A fixed joint, `'fixed'`, which glues the bodies.
 - A wheel on a suspension, `'wheel'`.
-- A drag toward a point, `'mouse'`.
+- A pull toward a target, `'target'`, such as a body dragged by a finger.
 - A motor, `'motor'`, which drives one body toward a place next to the other.
 - A filter, `'filter'`, which only keeps the two bodies from colliding.
+
+A joint takes its points, its axis, its limits, its `motor` and its `spring` as options, and a motor drives at a velocity or toward a position, as the [reference](../lua-api/physics2d.md#joint2d) lists. A joint to the world needs no static body to hang from, so a lamp hangs from the ceiling with `world:addJoint('hinge', lamp, nil, {point = {0, -200}})`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -135,10 +137,10 @@ Box2D works in meters, kilograms and seconds. Each world converts between world 
 | Angle, angular velocity | Radians, and radians per second | A `rotation` of `math.pi` turns a body upside down. |
 | Density | Kilograms per square meter | The mass of a body is its density times the area of its shape in square meters. |
 | Mass | Kilograms | The property `body.mass`. |
-| Force, `maxMotorForce`, `breakForce`, `constraintForce` | Kilograms times units per second squared | The call `body:applyForce(0, -body.mass * 600)` pushes a body upward at 600 units per second squared. |
+| Force, `maxForce`, `breakForce`, `joint.force` | Kilograms times units per second squared | The call `body:applyForce(0, -body.mass * 600)` pushes a body upward at 600 units per second squared. |
 | Linear impulse | Kilograms times units per second | The call `body:applyImpulse(body.mass * 100, 0)` adds 100 units per second to the horizontal velocity. |
 | Rotational inertia | Kilograms times squared units | The `body.inertia` of a disc of radius `r` is `body.mass * r * r / 2`. |
-| Torque, `maxMotorTorque`, `breakTorque`, `constraintTorque` | Kilograms times squared units per second squared | The call `body:applyTorque(body.inertia * 3)` speeds the spin up by 3 radians per second every second. |
+| Torque, `maxTorque`, `breakTorque`, `joint.torque` | Kilograms times squared units per second squared | The call `body:applyTorque(body.inertia * 3)` speeds the spin up by 3 radians per second every second. |
 | Angular impulse | Kilograms times squared units per second | The call `body:applyAngularImpulse(body.inertia * 2)` adds 2 radians per second to the spin at once. |
 
 So `body:applyForce(0, -body.mass * 980)` holds a body up against the default gravity at any scale.
@@ -156,7 +158,7 @@ local physics2d = require('haylen.physics2d')
 
 -- A game of 16-pixel tiles, whose hero of 24 units stands about 0.75 meters tall.
 local world = physics2d.newWorld({pixelsPerMeter = 32})
-local hero = world:addBody({x = 0, y = 0, lockRotation = true, shape = physics2d.newCapsule({0, -6}, {0, 6}, 6)})
+local hero = world:addBody({x = 0, y = 0, locks = {rotation = true}, shape = physics2d.newCapsule({0, -6}, {0, 6}, 6)})
 print(world.maxSpeed) -- 12800.0, which is 400 meters per second at this scale.
 ```
 
@@ -253,7 +255,7 @@ Box2D splits a step into tasks, such as finding contacts, or solving the constra
 
 A world steps on the number of threads of its `threads` option. The default is the number of workers of the job system, but at most 4, because the solver gains little from more workers and slow cores hold it back. A world uses at most 32 threads, whatever it asks for. It uses its threads only while at least 1000 of its bodies are awake. Below that, waking the workers costs more than they save. So a world of a few hundred bodies steps on the frame thread at no extra cost. The web build has one thread, so every world there steps on one thread and `world.threads` reads 1.
 
-Threads never change the result. Box2D solves in the same order on any number of threads. So a world steps to the same positions and velocities, bit for bit, on one thread or on eight. The method [`world:stateHash(bodies)`](../lua-api/physics2d.md#worldstatehashbodies) returns the same number for both. It also checks that a replay matches its recording. The physics benchmark steps a pile of 4000 falling boxes in 2.12 milliseconds on one thread, 1.75 on two, 1.53 on four and 1.52 on eight.
+Threads never change the result. Box2D solves in the same order on any number of threads. So a world steps to the same positions and velocities, bit for bit, on one thread or on eight. The method [`world:stateHash()`](../lua-api/physics2d.md#worldstatehash) hashes the whole world, every body and every joint, and returns the same number for both. It also checks that a replay matches its recording. The physics benchmark steps a pile of 4000 falling boxes in 2.12 milliseconds on one thread, 1.75 on two, 1.53 on four and 1.52 on eight.
 
 Fluids run their passes with `JobSystem::parallelFor`, and ray batches spread their rays the same way, whatever the threads of the world.
 
@@ -263,14 +265,13 @@ local physics2d = require('haylen.physics2d')
 -- Two worlds with the same bodies step to the same state on one thread and on four.
 local function run(threads)
     local world = physics2d.newWorld({threads = threads})
-    local bodies = {}
     for index = 1, 50 do
-        bodies[index] = world:addBody({x = index * 3, y = -index * 20, shape = physics2d.newBox({10, 10})})
+        world:addBody({x = index * 3, y = -index * 20, shape = physics2d.newBox({10, 10})})
     end
     for _ = 1, 120 do
         world:step(1 / 60)
     end
-    return world:stateHash(bodies)
+    return world:stateHash()
 end
 
 print(run(1) == run(4)) -- true
@@ -532,7 +533,7 @@ Physics games meet the same problems again and again. Each problem below names t
 | [Ragdolls that get stuck](#ragdolls-that-get-stuck) | The `stiffness` of `physics2d.newRagdoll` | `PHY-007`, `PHY-027` |
 | [Vehicles that flip](#vehicles-that-flip) | `physics2d.newVehicle` and `physics2d.newTopDownVehicle` | `PHY-008`, `PHY-028` |
 | [Tall bodies that tip over](#tall-bodies-that-tip-over) | The body property `centerOfMass` | `PHY-029` |
-| [Bodies held on one line](#bodies-held-on-one-line) | The body options `lockX`, `lockY` and `lockRotation` | `PHY-067` |
+| [Bodies held on one line](#bodies-held-on-one-line) | The body option `locks` | `PHY-067` |
 | [Balls that roll forever](#balls-that-roll-forever) | The body option `rollingResistance` | `PHY-036` |
 | [Wind, magnets, planets and water](#wind-magnets-planets-and-water) | Force fields | `PHY-048` to `PHY-051`, `PHY-067` |
 | [Aiming throws](#aiming-throws) | `world:predictPath` | `PHY-035` |
@@ -594,7 +595,7 @@ local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
 local ledge = world:addBody({type = 'static', x = 0, y = 0, shape = physics2d.newBox({200, 8}), oneWay = {0, -1}})
-local crate = world:addBody({x = -60, y = -40, lockRotation = true, shape = physics2d.newBox({24, 24})})
+local crate = world:addBody({x = -60, y = -40, locks = {rotation = true}, shape = physics2d.newBox({24, 24})})
 local hero = world:addCharacter({position = {60, -40}})
 -- Called when the player presses down while standing on the ledge.
 crate:dropThrough()
@@ -657,7 +658,7 @@ A chain of many bodies stretches under a heavy load, because the solver cannot h
 - More sub-steps make joints stiffer.
 - Keep the masses of joined bodies within about ten to one of each other. Then the solver stays accurate. So a heavy lamp hangs from a few strong links rather than many light ones.
 - A rope made with [`physics2d.newRope`](../lua-api/physics2d.md#physics2dnewropeworld-options) adds a slack distance joint between its two ends, unless `limitLength` is `false`. It holds a load a hundred times heavier than a segment at the length of the rope. The limit holds only while the rope is whole. In the next step after a link is cut, breaks or loses its segment, the limit goes too, and the pieces fall apart.
-- Each joint holds itself together with a stiffness of `constraintHertz`, 60 by default, damped by `constraintDampingRatio`, 2 by default. Lower values make a joint soft on purpose, like rubber.
+- Each joint holds itself together with its `constraintSpring`, 60 hertz with a damping of 2 by default. Lower values make a joint soft on purpose, like rubber.
 - A joint that should give way under a load breaks at `breakForce` or `breakTorque`, instead of tearing its bodies apart. The event `jointBreak` of the world reports it, as [breaking joints](../lua-api/physics2d.md#breaking-joints) shows.
 
 Joints explode when they fight each other or fight the contacts. Two joints that pin a body at different points do this, and so do bodies held inside each other. So let joined bodies keep their own space, or keep `collideConnected` off, which is the default.
@@ -706,7 +707,7 @@ local pebble = world:addBody({x = 0, y = 0, shape = physics2d.newCircle(4), cont
 
 ### Dragging bodies with a mouse or a finger
 
-A mouse joint pulls one body toward the pointer with a force sized for that one body. So a heavy chain or a ragdoll held by one hand barely moves, while a pebble flies off.
+A target joint pulls one body toward the pointer with a force sized for that one body. So a heavy chain or a ragdoll held by one hand barely moves, while a pebble flies off.
 
 The helper [`physics2d.newGrabber`](../lua-api/physics2d.md#physics2dnewgrabberworld-options) solves this. It takes the dynamic body nearest to the pointer within its `pickRadius`, and holds it by the point it took. It pulls with a soft spring whose force is `strength` times the weight of the held body and of everything joined to it. So one hand of a ragdoll drags the whole figure, and a chain follows as well as a coin. A finger covers more than one point, so a pick radius the size of a fingertip finds thin and small bodies near the touch.
 
@@ -783,15 +784,15 @@ buoy.centerOfMass = {0, 50}
 
 ### Bodies held on one line
 
-A piston, a sliding door or a bead on a wire moves along one line, and a turnstile only turns. A joint to a static body holds such a body, but the body options `lockX`, `lockY` and `lockRotation` do it without one. A body locked along the x axis of the world keeps its x whatever pushes it, and still falls and bounces along y. A body locked in rotation keeps its angle, which keeps characters upright. The locks are properties too, so a crate can freeze in place along one axis and move again later.
+A piston, a sliding door or a bead on a wire moves along one line, and a turnstile only turns. A joint to the world holds such a body, but the body option `locks` does it without a joint. A body locked along the x axis of the world keeps its x whatever pushes it, and still falls and bounces along y. A body locked in rotation keeps its angle, which keeps characters upright. The locks are a property too, so a crate can freeze in place along one axis and move again later.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local elevator = world:addBody({x = 0, y = 0, lockX = true, lockRotation = true, shape = physics2d.newBox({120, 16})})
-local hero = world:addBody({x = 200, y = 0, lockRotation = true, shape = physics2d.newCapsule({0, -20}, {0, 20}, 12)})
-elevator.lockY = true -- The elevator stops where it is.
+local elevator = world:addBody({x = 0, y = 0, locks = {x = true, rotation = true}, shape = physics2d.newBox({120, 16})})
+local hero = world:addBody({x = 200, y = 0, locks = {rotation = true}, shape = physics2d.newCapsule({0, -20}, {0, 20}, 12)})
+elevator.locks = {x = true, y = true, rotation = true} -- The elevator stops where it is.
 ```
 
 ### Balls that roll forever
@@ -916,7 +917,7 @@ The command `haylen engine bench --suite physics` builds `haylen-physics-benchma
 | Pyramid of 40 rows, 2 sub-steps | A step of a pyramid of 820 boxes that never sleep, on four threads, with 2 sub-steps. | 0.27 |
 | Pyramid of 40 rows, 4 sub-steps | The same pyramid with 4 sub-steps. | 0.36 |
 | Pyramid of 40 rows, 8 sub-steps | The same pyramid with 8 sub-steps. | 0.54 |
-| Chain of 300 links with a heavy ball | A step of 300 capsules joined by revolute joints that swing a ball twenty times denser. | 0.064 |
+| Chain of 300 links with a heavy ball | A step of 300 capsules joined by hinges that swing a ball twenty times denser. | 0.064 |
 | 20 ragdolls tumbling down stairs | A step of 20 ragdolls 200 units tall that fall down ten stairs. | 0.10 |
 | Fluid of 1800 particles, whole step | A step of a tank of fluid with six floating crates, the fluid included. | 0.57 |
 | Fluid of 4000 particles, whole step | The same tank with 4000 particles. | 1.0 |
@@ -972,14 +973,14 @@ What follows from it:
 The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 
 - A `World2D` takes its `WorldSettings2D`, the `Backend2D` that simulates it and, for more than one thread, the job system of the engine, as in `physics2d::World2D world({.threads = 4}, backend, &engine.getJobs())`. The plugin `Physics2DPlugin` makes a world on the job system of the engine with the selected backend through `createWorld(settings)`, or with another one of its registry through `createWorld(settings, backend)`, starting from `getDefaultSettings()`, which holds the `physics2d` section of `haylen.json` that `WorldSettings2D::readSection` read, with the categories of `getCategories()`, a `CollisionCategories2D`, and its debug drawing shows every world it made, while `Physics2DPlugin::OwnedWorld` is the `Connection` link that destroys a world when its owner ends. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
-- `Body2D` and `Joint2D` are handles. A handle turns invalid when what it refers to goes, or when its world goes.
+- `Body2D` and `Joint2D` are handles. A handle turns invalid when what it refers to goes, or when its world goes, and `getWorldKey` names the world it belongs to, the `getKey` of its `World2D`, which no other world of the process shares. `World2D::addJoint` takes the type, the first body, the second body or `std::nullopt` for a joint to the world, and the `Joint2D::Options` with its `Joint2D::Motor` and `Joint2D::Spring`, and a `World2D::JointBreak` holds the joint, its bodies and the `Joint2D::Load` that broke it.
 - `CollisionShape2D` is a value that never changes, which `CollisionShape2D::make` returns as a `std::shared_ptr<const CollisionShape2D>` that bodies of any world share. Its `Geometry` is one of `Circle`, `Box`, `Capsule`, `Segment`, `Polygon`, `Chain` and `Compound`, whose `Child` holds the shape, its place and an optional `Material2D`, `CollisionFilter2D` and sensor flag. A body takes the shape, the material, the filter, the sensor flag and the events in its `Body2D::Options` and changes them with `setShape`, `setMaterial`, `setFilter`, `setSensor`, `setEvents`, `addChild` and `removeChild`.
 - The queries live in the world: `World2D::raycast`, `raycastAny` and `raycastAll` take a `math::Ray2D`, `castShape`, `castShapeAny` and `castShapeAll` take a shape, a `Body2D::Transform` and a motion, and `overlapShape`, `queryPoint`, `queryCircle`, `queryRect` and `pick` fill a list of `Body2D` values, each body once. Each one takes a `QueryFilter2D` last, and `raycastBatch` casts a `RayBatch2D` on the job system of the world with a filter without `accept`. The method `raycastBatchAsync` takes the batch as a `std::shared_ptr`, casts it on the workers while frames go on and calls its completion on the frame thread once every ray is cast, and it throws `std::logic_error` with `A 2D physics world casts a ray batch in the background only with the job system of the engine.` for a world without one. The lists are arguments that the query clears first and that allocate nothing once they grew, so a query in every frame costs no allocation.
 - A `RaycastHit2D` holds a `math::RayHit2D` with the point, the normal, the distance and the fraction, the body, and the index of the child of the compound it met as `shape`, counted from 0 in C++, as a `ContactEvent2D` and a `SensorEvent2D` do. A `CollisionFilter2D` holds a `category` and a `mask` of 32 bits and a `group`, with `canCollide` for two parts and `canFind` for a query.
 - A query throws `std::invalid_argument` with a sentence that names what to change for a point that is not finite or lies past the hundred kilometers that a world holds, for a ray whose direction is not of length one and for bodies to ignore that are not live bodies of the world.
 - `Rope2D`, `Ragdoll2D`, `Vehicle2D`, `TopDownVehicle2D`, `Character2D`, `Grabber2D`, `ForceField2D`, `Fluid2D`, `Terrain2D`, `Explosion2D`, `Fracture2D`, `PathPredictor2D` and `RayBatch2D` are the helpers that the Lua module wraps, with the same options and errors.
 - Code that acts on a world in every step adds a function with `World2D::addStepHook(World2D::StepPhase::Before, hook)`, which runs before the simulation advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
-- `World2D::getInterpolatedTransform` blends one body, `World2D::computeStateHash` hashes a list of bodies and `World2D::getStats` returns a `WorldStats2D` with the counts and times of the last step.
+- `World2D::getInterpolatedTransform` blends one body, `World2D::computeStateHash` hashes every body and joint of the world and `World2D::getStats` returns a `WorldStats2D` with the counts and times of the last step.
 
 ### Contact listeners
 

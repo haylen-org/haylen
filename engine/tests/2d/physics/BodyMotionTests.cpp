@@ -36,7 +36,7 @@ TEST_F(BodyMotionTest, KinematicPlatformsMovedToTargetsCarryBodies) {
 
     for (int step = 1; step <= 60; ++step) {
         platform.moveTo({static_cast<float>(step) * 2.0F, -static_cast<float>(step) * 3.0F}, 0.0F, 1.0F / 60.0F);
-        EXPECT_NEAR(platform.getVelocity().y, -180.0F, 0.1F);
+        EXPECT_NEAR(platform.getLinearVelocity().y, -180.0F, 0.1F);
         world.step(1.0F / 60.0F);
     }
 
@@ -50,13 +50,13 @@ TEST_F(BodyMotionTest, KinematicPlatformsMovedToTargetsCarryBodies) {
     world.step(1.0F / 60.0F);
     EXPECT_NEAR(math::Vec2::distance(platform.getPosition(), stop), 0.0F, 1e-3F);
     platform.moveTo(stop + math::Vec2{0.5F, 0.0F}, 0.0F, 1.0F);
-    EXPECT_NEAR(platform.getVelocity().x, 0.5F, 1e-3F);
+    EXPECT_NEAR(platform.getLinearVelocity().x, 0.5F, 1e-3F);
     EXPECT_THROW(platform.moveTo({}, 0.0F, 0.0F), std::invalid_argument);
 }
 
 TEST_F(BodyMotionTest, ReportsTheVelocityOfWorldPoints) {
     World2D space({.gravity = {}}, backend);
-    const Body2D wheel = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{50.0F}), .position = {0.0F, 0.0F}, .velocity = {10.0F, 0.0F}, .angularVelocity = 2.0F});
+    const Body2D wheel = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{50.0F}), .position = {0.0F, 0.0F}, .linearVelocity = {10.0F, 0.0F}, .angularVelocity = 2.0F});
     const math::Vec2 rim = wheel.getVelocityAt({0.0F, 50.0F});
     EXPECT_NEAR(rim.x, 10.0F - 100.0F, 0.01F);
     EXPECT_NEAR(rim.y, 0.0F, 0.01F);
@@ -76,7 +76,7 @@ TEST_F(BodyMotionTest, LowCentersOfMassTurnBodiesUpright) {
 
     tumbler.setMass(data.mass * 2.0F);
     EXPECT_NEAR(tumbler.getInertia(), data.inertia * 2.0F, data.inertia * 0.01F);
-    tumbler.resetMassData();
+    tumbler.resetMass();
     EXPECT_NEAR(tumbler.getMass(), data.mass, 1e-4F);
     EXPECT_NEAR(tumbler.getCenterOfMass().y, 0.0F, 1e-3F);
     EXPECT_THROW(tumbler.setMass(-1.0F), std::invalid_argument);
@@ -85,12 +85,12 @@ TEST_F(BodyMotionTest, LowCentersOfMassTurnBodiesUpright) {
 TEST_F(BodyMotionTest, RollingResistanceStopsBalls) {
     floor(100.0F);
     const std::shared_ptr<const CollisionShape2D> ball = CollisionShape2D::make(CollisionShape2D::Circle{20.0F});
-    const Body2D rolling = world.addBody({.shape = ball, .position = {-500.0F, 60.0F}, .velocity = {300.0F, 0.0F}});
-    const Body2D braked = world.addBody({.shape = ball, .material = {.rollingResistance = 0.3F}, .position = {500.0F, 60.0F}, .velocity = {300.0F, 0.0F}});
+    const Body2D rolling = world.addBody({.shape = ball, .position = {-500.0F, 60.0F}, .linearVelocity = {300.0F, 0.0F}});
+    const Body2D braked = world.addBody({.shape = ball, .material = {.rollingResistance = 0.3F}, .position = {500.0F, 60.0F}, .linearVelocity = {300.0F, 0.0F}});
     EXPECT_FLOAT_EQ(braked.getMaterial().rollingResistance, 0.3F);
     simulate(4.0F);
-    EXPECT_GT(std::abs(rolling.getVelocity().x), 100.0F);
-    EXPECT_LT(std::abs(braked.getVelocity().x), 5.0F);
+    EXPECT_GT(std::abs(rolling.getLinearVelocity().x), 100.0F);
+    EXPECT_LT(std::abs(braked.getLinearVelocity().x), 5.0F);
 }
 
 TEST_F(BodyMotionTest, FastRotationLetsWheelsSpinPastAnEighthOfATurnPerStep) {
@@ -112,7 +112,7 @@ TEST_F(BodyMotionTest, ChangesMaterialsAndSleepWhileRunning) {
     EXPECT_GT(math::Vec2::distance(start, box.getPosition()), 20.0F);
 
     box.setTransform(start, std::numbers::pi_v<float> / 6.0F);
-    box.setVelocity({});
+    box.setLinearVelocity({});
     box.setAngularVelocity(0.0F);
     box.setMaterial({.density = 3.0F, .friction = 1.0F, .restitution = 0.2F});
     EXPECT_FLOAT_EQ(box.getMaterial().friction, 1.0F);
@@ -153,7 +153,7 @@ TEST_F(BodyMotionTest, OpenChainsCollideAlongEveryListedSegment) {
     // A ball thrown at the last segment of an open chain, which a chain whose end segments only guide their neighbors would leave without collision, bounces back.
     World2D space({.gravity = {}}, backend);
     Body2D walls = space.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = {{300.0F, 100.0F}, {100.0F, 100.0F}, {100.0F, -100.0F}}})});
-    const Body2D ball = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{8.0F}), .material = {.restitution = 1.0F}, .velocity = {400.0F, 0.0F}});
+    const Body2D ball = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{8.0F}), .material = {.restitution = 1.0F}, .linearVelocity = {400.0F, 0.0F}});
 
     for (int step = 0; step < 60; ++step) {
         space.step(1.0F / 60.0F);

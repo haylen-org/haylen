@@ -137,7 +137,7 @@ function Magnets:fixedUpdate(step)
             body:moveTo(nextX, nextY, 0)
             magnet.field.position = {nextX, nextY + Magnets.poleOffset}
         else
-            body.velocity = {0, 0}
+            body.linearVelocity = {0, 0}
         end
     end
     self:simulate(self.world, step)

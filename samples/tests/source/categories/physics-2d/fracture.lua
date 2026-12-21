@@ -78,10 +78,9 @@ function Fracture:build()
     end
     self:object(-475, bottom - 121, crate, 'woodCrate')
 
-    local pivot = self.world:addBody({type = 'static', x = Fracture.pivot[1], y = Fracture.pivot[2]})
     self.ball = self.world:addBody({shape = physics2d.newCircle(50), density = 20, x = Fracture.pivot[1], y = bottom - 90, bullet = true})
     Look.dress(self.ball, 'iron')
-    self.world:addJoint('distance', pivot, self.ball, {ax = Fracture.pivot[1], ay = Fracture.pivot[2], bx = Fracture.pivot[1], by = bottom - 90})
+    self.world:addJoint('distance', self.ball, nil, {point = {Fracture.pivot[1], bottom - 90}, secondPoint = Fracture.pivot})
 
     self.world:on('hit', function(a, b, contact)
         if contact.speed > Fracture.breakSpeed then

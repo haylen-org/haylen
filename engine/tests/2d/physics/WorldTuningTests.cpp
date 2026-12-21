@@ -70,7 +70,7 @@ TEST_F(WorldTuningTest, StopsFastBodiesAtThinWalls) {
         World2D world({.gravity = {}, .continuous = continuous}, backend);
         EXPECT_EQ(world.isContinuousEnabled(), continuous);
         (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Segment{{0.0F, -100.0F}, {0.0F, 100.0F}}), .position = {100.0F, 0.0F}});
-        const Body2D ball = world.addBody({.shape = circle(4.0F), .velocity = {20000.0F, 0.0F}});
+        const Body2D ball = world.addBody({.shape = circle(4.0F), .linearVelocity = {20000.0F, 0.0F}});
         world.step(1.0F / 60.0F);
         EXPECT_EQ(ball.getPosition().x < 100.0F, continuous);
     }
@@ -79,8 +79,8 @@ TEST_F(WorldTuningTest, StopsFastBodiesAtThinWalls) {
         World2D world({.gravity = {}}, backend);
         Body2D anchor = world.addBody({.type = Body2D::Type::Static, .position = {300.0F, -200.0F}});
         Body2D plate = world.addBody({.shape = box({4.0F, 200.0F}), .material = {.density = 20.0F}, .position = {300.0F, 0.0F}});
-        (void)world.addJoint(Joint2D::Type::Weld, anchor, plate, {.anchorA = {300.0F, -200.0F}});
-        const Body2D ball = world.addBody({.shape = circle(4.0F), .velocity = {6000.0F, 0.0F}, .bullet = bullet});
+        (void)world.addJoint(Joint2D::Type::Fixed, anchor, plate, {.point = {300.0F, -200.0F}});
+        const Body2D ball = world.addBody({.shape = circle(4.0F), .linearVelocity = {6000.0F, 0.0F}, .bullet = bullet});
         simulate(world, 0.2F);
         EXPECT_EQ(ball.getPosition().x < 300.0F, bullet);
     }
@@ -89,13 +89,13 @@ TEST_F(WorldTuningTest, StopsFastBodiesAtThinWalls) {
 TEST_F(WorldTuningTest, ClampsSpeedsToTheWorldLimit) {
     World2D world({.gravity = {}}, backend);
     EXPECT_NEAR(world.getMaxSpeed(), 400.0F * 64.0F, 1.0F);
-    Body2D ball = world.addBody({.shape = circle(4.0F), .velocity = {40000.0F, 0.0F}});
+    Body2D ball = world.addBody({.shape = circle(4.0F), .linearVelocity = {40000.0F, 0.0F}});
     world.step(1.0F / 60.0F);
-    EXPECT_NEAR(ball.getVelocity().x, 25600.0F, 1.0F);
+    EXPECT_NEAR(ball.getLinearVelocity().x, 25600.0F, 1.0F);
     world.setMaxSpeed(60000.0F);
-    ball.setVelocity({40000.0F, 0.0F});
+    ball.setLinearVelocity({40000.0F, 0.0F});
     world.step(1.0F / 60.0F);
-    EXPECT_NEAR(ball.getVelocity().x, 40000.0F, 1.0F);
+    EXPECT_NEAR(ball.getLinearVelocity().x, 40000.0F, 1.0F);
     EXPECT_THROW(world.setMaxSpeed(-1.0F), std::invalid_argument);
 }
 
@@ -135,14 +135,14 @@ TEST_F(WorldTuningTest, RestitutionAndHitThresholdsDecideSlowImpacts) {
         World2D world({.gravity = {}, .restitutionThreshold = threshold, .hitThreshold = threshold}, backend);
         EXPECT_NEAR(world.getRestitutionThreshold(), threshold, 1e-3F);
         (void)world.addBody({.type = Body2D::Type::Static, .shape = box({20.0F, 200.0F}), .position = {100.0F, 0.0F}});
-        const Body2D ball = world.addBody({.shape = circle(8.0F), .material = {.restitution = 1.0F}, .velocity = {40.0F, 0.0F}});
+        const Body2D ball = world.addBody({.shape = circle(8.0F), .material = {.restitution = 1.0F}, .linearVelocity = {40.0F, 0.0F}});
         std::size_t hits = 0;
         for (int step = 0; step < 180; ++step) {
             world.step(1.0F / 60.0F);
             hits += world.getContactHits().size();
         }
 
-        EXPECT_EQ(ball.getVelocity().x < -30.0F, threshold < 40.0F);
+        EXPECT_EQ(ball.getLinearVelocity().x < -30.0F, threshold < 40.0F);
         EXPECT_EQ(hits > 0, threshold < 40.0F);
     }
 }
@@ -173,7 +173,7 @@ TEST_F(WorldTuningTest, BodiesReportOnlyTheEventsTheyAskFor) {
 TEST_F(WorldTuningTest, InterpolatesBodiesBetweenSteps) {
     World2D world({.gravity = {}, .interpolate = true}, backend);
     EXPECT_TRUE(world.isInterpolating());
-    Body2D body = world.addBody({.shape = circle(4.0F), .velocity = {60.0F, 0.0F}});
+    Body2D body = world.addBody({.shape = circle(4.0F), .linearVelocity = {60.0F, 0.0F}});
     world.step(1.0F / 60.0F);
     world.step(1.0F / 60.0F);
     EXPECT_NEAR(world.getInterpolatedTransform(body, 0.0F).position.x, 1.0F, 1e-3F);
@@ -194,7 +194,7 @@ TEST_F(WorldTuningTest, InterpolatesBodiesBetweenSteps) {
 TEST_F(WorldTuningTest, PredictsTheFlightOfABody) {
     // The predicted points match the positions of a body thrown with the same speed, gravity scale and damping.
     World2D world{{}, backend};
-    const Body2D thrown = world.addBody({.shape = circle(4.0F), .position = {0.0F, 0.0F}, .velocity = {400.0F, -600.0F}, .linearDamping = 0.2F, .gravityScale = 0.8F});
+    const Body2D thrown = world.addBody({.shape = circle(4.0F), .position = {0.0F, 0.0F}, .linearVelocity = {400.0F, -600.0F}, .linearDamping = 0.2F, .gravityScale = 0.8F});
     const PathPredictor2D::Path path = PathPredictor2D::predict(world, {0.0F, 0.0F}, {400.0F, -600.0F}, {.steps = 60, .gravityScale = 0.8F, .linearDamping = 0.2F, .ignore = {thrown}});
     ASSERT_EQ(path.points.size(), 61U);
 

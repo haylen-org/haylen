@@ -718,7 +718,7 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 | `PHY-001` | Bodies and shapes | Boxes, circles, capsules, convex and concave polygons, segments and chains, dragged with a grabber. |  |
 | `PHY-002` | Materials | Friction on a ramp, restitution of bouncing balls and density on a seesaw. |  |
 | `PHY-003` | Sensors and contacts | A sensor zone that counts its visitors and the contact, hit and sensor events of the world. |  |
-| `PHY-004` | Joints | Distance, revolute with a motor and limits, prismatic, weld, wheel, motor and filter joints. |  |
+| `PHY-004` | Joints | Distance joints, hinges with a motor and limits, sliders, fixed, wheel, motor and filter joints. |  |
 | `PHY-005` | Ropes | Chains of segments pinned in place or hung from bodies, which can be cut. |  |
 | `PHY-006` | Bridge | A bridge of planks between two cliffs that bends under falling crates. |  |
 | `PHY-007` | Ragdolls | Human figures with limited and stiff joints tumbling down the stairs and dragged over them by any limb. |  |
@@ -740,7 +740,7 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 | `PHY-024` | Sleeping | A pyramid that keeps the solver busy with sleeping off next to one that falls asleep, wakes where it is touched and costs almost nothing. |  |
 | `PHY-025` | Smooth slow motion | One world drawn where its last step left it, moving in jumps in slow motion, and drawn interpolated between steps, gliding. |  |
 | `PHY-026` | Bounces and hits | Bouncy balls from five heights that stop dead and report no hits under the default thresholds and keep bouncing with low ones. |  |
-| `PHY-027` | Dragging | A ragdoll dragged up stairs by a mouse joint sized to one limb, which only scrapes it along, next to a grabber sized to the whole figure. |  |
+| `PHY-027` | Dragging | A ragdoll dragged up stairs by a target joint sized to one limb, which only scrapes it along, next to a grabber sized to the whole figure. |  |
 | `PHY-028` | Top-down car | A car seen from above on a closed track that grips, drifts with the handbrake and pushes cones, driven with keys, a gamepad or touch. |  |
 | `PHY-029` | Center of mass | Tall blocks with the center of mass where their shapes put it, which fall over, next to the same blocks with it moved low, which rock back upright. |  |
 | `PHY-030` | Breaking joints | Shelves, a bridge and lamps whose joints break when their load passes their break force, with the force of each break shown where it happened. |  |

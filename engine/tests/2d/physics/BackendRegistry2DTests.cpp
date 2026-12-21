@@ -104,7 +104,7 @@ class BackendRegistry2DTest : public ::testing::Test {
                 return transforms.size();
             }
             void drawDebug(const debug::DebugDrawClient&) const override {}
-            [[nodiscard]] std::uint64_t computeStateHash(std::span<const BodyId>) const override {
+            [[nodiscard]] std::uint64_t computeStateHash() const override {
                 return static_cast<std::uint64_t>(record->steps);
             }
 
@@ -140,7 +140,7 @@ class BackendRegistry2DTest : public ::testing::Test {
             [[nodiscard]] math::Vec2 getBodyVector(BodyId, BodyVector) const override {
                 throw std::logic_error(kUnused);
             }
-            void setBodyVelocity(BodyId, math::Vec2) override {
+            void setBodyLinearVelocity(BodyId, math::Vec2) override {
                 throw std::logic_error(kUnused);
             }
             [[nodiscard]] float getBodyValue(BodyId, BodyValue) const override {
@@ -170,7 +170,7 @@ class BackendRegistry2DTest : public ::testing::Test {
             void setMassData(BodyId, const Body2D::MassData&) override {
                 throw std::logic_error(kUnused);
             }
-            void resetMassData(BodyId) override {
+            void resetMass(BodyId) override {
                 throw std::logic_error(kUnused);
             }
             [[nodiscard]] math::Vec2 getVelocityAt(BodyId, math::Vec2) const override {
@@ -240,7 +240,7 @@ class BackendRegistry2DTest : public ::testing::Test {
                 throw std::logic_error(kUnused);
             }
 
-            [[nodiscard]] JointId addJoint(Joint2D::Type, BodyId, BodyId, const Joint2D::Options&) override {
+            [[nodiscard]] JointId addJoint(Joint2D::Type, BodyId, std::optional<BodyId>, const Joint2D::Options&) override {
                 throw std::logic_error(kUnused);
             }
             void destroyJoint(JointId) override {
@@ -252,7 +252,7 @@ class BackendRegistry2DTest : public ::testing::Test {
             [[nodiscard]] Joint2D::Type getJointType(JointId) const override {
                 throw std::logic_error(kUnused);
             }
-            [[nodiscard]] std::pair<BodyId, BodyId> getJointBodies(JointId) const override {
+            [[nodiscard]] std::pair<BodyId, std::optional<BodyId>> getJointBodies(JointId) const override {
                 throw std::logic_error(kUnused);
             }
             void collectBodyJoints(BodyId, std::vector<JointId>& joints) const override {
@@ -270,10 +270,25 @@ class BackendRegistry2DTest : public ::testing::Test {
             void setJointVector(JointId, JointVector, math::Vec2) override {
                 throw std::logic_error(kUnused);
             }
-            [[nodiscard]] bool getJointFlag(JointId, JointFlag) const override {
+            [[nodiscard]] Joint2D::Load getJointLoad(JointId) const override {
                 throw std::logic_error(kUnused);
             }
-            void setJointFlag(JointId, JointFlag, bool) override {
+            [[nodiscard]] Joint2D::Spring getConstraintSpring(JointId) const override {
+                throw std::logic_error(kUnused);
+            }
+            void setConstraintSpring(JointId, const Joint2D::Spring&) override {
+                throw std::logic_error(kUnused);
+            }
+            [[nodiscard]] Joint2D::Spring getJointSpring(JointId) const override {
+                throw std::logic_error(kUnused);
+            }
+            void setJointSpring(JointId, const Joint2D::Spring&) override {
+                throw std::logic_error(kUnused);
+            }
+            [[nodiscard]] Joint2D::Motor getJointMotor(JointId) const override {
+                throw std::logic_error(kUnused);
+            }
+            void setJointMotor(JointId, const Joint2D::Motor&) override {
                 throw std::logic_error(kUnused);
             }
             void setJointLimits(JointId, float, float) override {
@@ -411,7 +426,7 @@ TEST_F(BackendRegistry2DTest, GivesTheBackendOfAPluginOnlyCheckedValues) {
     world.step(1.0F / 60.0F);
     EXPECT_EQ(record->configurations, 1);
     EXPECT_EQ(record->settings.subSteps, 2);
-    EXPECT_EQ(world.computeStateHash({}), 1U);
+    EXPECT_EQ(world.computeStateHash(), 1U);
 
     world.destroy();
     EXPECT_THROW(world.step(1.0F / 60.0F), std::logic_error);

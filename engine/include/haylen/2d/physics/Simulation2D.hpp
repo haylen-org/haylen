@@ -61,9 +61,9 @@ class Simulation2D {
         SleepThreshold,
     };
 
-    // The vectors of a body, of which the world sets only the velocity, since the world center follows the position and the center of mass.
+    // The vectors of a body, of which the world sets only the linear velocity, since the world center follows the position and the center of mass.
     enum class BodyVector : std::uint8_t {
-        Velocity,
+        LinearVelocity,
         WorldCenter,
     };
 
@@ -80,46 +80,29 @@ class Simulation2D {
         Impulse,
     };
 
-    // The values of a joint in world units, which the world checked the joint to have. A break force or torque that is infinite never breaks the joint. The world sets only the tuning of the constraint, the break limits, the motor speed and its most force and torque, the spring, the length, the targets and the angular offset.
+    // The values of a joint in world units, which the world checked the joint to have. A break force or torque that is infinite never breaks the joint. The world sets only the break limits, the rest length and the angular offset.
     enum class JointValue : std::uint8_t {
-        ConstraintTorque,
         LinearSeparation,
         AngularSeparation,
-        ConstraintHertz,
-        ConstraintDampingRatio,
         BreakForce,
         BreakTorque,
         Angle,
-        Translation,
-        CurrentLength,
+        Position,
+        Length,
         Lower,
         Upper,
-        MotorSpeed,
-        MaxMotorForce,
-        MaxMotorTorque,
+        RestLength,
         MotorForce,
         MotorTorque,
-        Hertz,
-        DampingRatio,
-        Length,
-        TargetAngle,
-        TargetTranslation,
         AngularOffset,
     };
 
-    // The points and vectors of a joint in world units. The world sets only the target of a mouse joint and the linear offset of a motor joint.
+    // The points and vectors of a joint in world units. The world sets only the target of a target joint and the linear offset of a motor joint.
     enum class JointVector : std::uint8_t {
-        AnchorA,
-        AnchorB,
-        ConstraintForce,
+        Point,
+        SecondPoint,
         Target,
         LinearOffset,
-    };
-
-    enum class JointFlag : std::uint8_t {
-        Limit,
-        Motor,
-        Spring,
     };
 
     // The events of the last step that the world reads.
@@ -143,13 +126,12 @@ class Simulation2D {
         std::size_t pointCount = 0;
     };
 
-    // A joint that the last step destroyed because its load passed its break limits, with the force and torque that it held at the end of the step.
+    // A joint that the last step destroyed because its load passed its break limits, with its bodies, where a joint to the world has no second body, and the load that it held at the end of the step.
     struct Break {
         JointId joint = 0;
         BodyId first = 0;
-        BodyId second = 0;
-        math::Vec2 force{};
-        float torque = 0.0F;
+        std::optional<BodyId> second{};
+        Joint2D::Load load{};
     };
 
     // A body that the last step moved, with the transform it ended at.
@@ -262,8 +244,8 @@ class Simulation2D {
     // Draws the shapes, joints and contacts in world units through a debug drawing.
     virtual void drawDebug(const debug::DebugDrawClient& target) const = 0;
 
-    // Hashes the transforms and velocities of the bodies bit for bit, in the units the backend holds them in.
-    [[nodiscard]] virtual std::uint64_t computeStateHash(std::span<const BodyId> bodies) const = 0;
+    // Hashes the whole state of the simulation bit for bit, in the units the backend holds it in and in an order that the same steps always give: the transforms, velocities and sleep of every body and the loads of every joint.
+    [[nodiscard]] virtual std::uint64_t computeStateHash() const = 0;
 
     // Makes a body of options that the world checked with its shape. Throws `std::invalid_argument` with a sentence that says what to change when the simulation cannot build a part of the shape at its scale, and leaves no body behind.
     [[nodiscard]] virtual BodyId addBody(const Body2D::Options& options) = 0;
@@ -284,7 +266,7 @@ class Simulation2D {
     virtual void moveBody(BodyId id, const Body2D::Transform& target, float seconds) = 0;
 
     [[nodiscard]] virtual math::Vec2 getBodyVector(BodyId id, BodyVector which) const = 0;
-    virtual void setBodyVelocity(BodyId id, math::Vec2 value) = 0;
+    virtual void setBodyLinearVelocity(BodyId id, math::Vec2 value) = 0;
     [[nodiscard]] virtual float getBodyValue(BodyId id, BodyValue which) const = 0;
     virtual void setBodyValue(BodyId id, BodyValue which, float value) = 0;
     [[nodiscard]] virtual bool getBodyFlag(BodyId id, BodyFlag which) const = 0;
@@ -298,7 +280,7 @@ class Simulation2D {
     virtual void setMassData(BodyId id, const Body2D::MassData& value) = 0;
 
     // Takes the mass, the center of mass and the inertia from the parts of the body again.
-    virtual void resetMassData(BodyId id) = 0;
+    virtual void resetMass(BodyId id) = 0;
 
     [[nodiscard]] virtual math::Vec2 getVelocityAt(BodyId id, math::Vec2 point) const = 0;
 
@@ -351,12 +333,13 @@ class Simulation2D {
     [[nodiscard]] virtual math::Vec2 toLocalPoint(BodyId id, math::Vec2 point) const = 0;
     [[nodiscard]] virtual math::Vec2 toWorldVector(BodyId id, math::Vec2 local) const = 0;
 
-    // Makes a joint of options that the world checked between two bodies of the simulation, as `World2D::addJoint` describes. Throws `std::invalid_argument` with a sentence that says what to change for a joint that the simulation cannot hold at its scale.
-    [[nodiscard]] virtual JointId addJoint(Joint2D::Type type, BodyId first, BodyId second, const Joint2D::Options& options) = 0;
+    // Makes a joint of options that the world checked between two bodies of the simulation, or between a body and the world without a second one, as `World2D::addJoint` describes. Throws `std::invalid_argument` with a sentence that says what to change for a joint that the simulation cannot hold at its scale.
+    [[nodiscard]] virtual JointId addJoint(Joint2D::Type type, BodyId first, std::optional<BodyId> second, const Joint2D::Options& options) = 0;
     virtual void destroyJoint(JointId id) = 0;
     [[nodiscard]] virtual bool isJointValid(JointId id) const noexcept = 0;
     [[nodiscard]] virtual Joint2D::Type getJointType(JointId id) const = 0;
-    [[nodiscard]] virtual std::pair<BodyId, BodyId> getJointBodies(JointId id) const = 0;
+    // The first body of the joint and its second one, which a joint to the world lacks.
+    [[nodiscard]] virtual std::pair<BodyId, std::optional<BodyId>> getJointBodies(JointId id) const = 0;
 
     // Fills `joints` with the joints of a body, after clearing it.
     virtual void collectBodyJoints(BodyId id, std::vector<JointId>& joints) const = 0;
@@ -366,8 +349,15 @@ class Simulation2D {
     virtual void setJointValue(JointId id, JointValue which, float value) = 0;
     [[nodiscard]] virtual math::Vec2 getJointVector(JointId id, JointVector which) const = 0;
     virtual void setJointVector(JointId id, JointVector which, math::Vec2 value) = 0;
-    [[nodiscard]] virtual bool getJointFlag(JointId id, JointFlag which) const = 0;
-    virtual void setJointFlag(JointId id, JointFlag which, bool value) = 0;
+    [[nodiscard]] virtual Joint2D::Load getJointLoad(JointId id) const = 0;
+    [[nodiscard]] virtual Joint2D::Spring getConstraintSpring(JointId id) const = 0;
+    virtual void setConstraintSpring(JointId id, const Joint2D::Spring& value) = 0;
+    [[nodiscard]] virtual Joint2D::Spring getJointSpring(JointId id) const = 0;
+    virtual void setJointSpring(JointId id, const Joint2D::Spring& value) = 0;
+    [[nodiscard]] virtual Joint2D::Motor getJointMotor(JointId id) const = 0;
+    virtual void setJointMotor(JointId id, const Joint2D::Motor& value) = 0;
+
+    // Sets the limits of the joint and turns them on.
     virtual void setJointLimits(JointId id, float lower, float upper) = 0;
 
     // Makes the motion of a character of options that the character checked around its kinematic body.

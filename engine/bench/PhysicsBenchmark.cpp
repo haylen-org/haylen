@@ -381,12 +381,12 @@ class PhysicsBenchmark final {
         const std::shared_ptr<const physics2d::CollisionShape2D> capsule = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Capsule{{-6.0F, 0.0F}, {6.0F, 0.0F}, 2.0F});
         for (int link = 0; link < kLinks; ++link) {
             const physics2d::Body2D body = world.addBody({.shape = capsule, .position = {static_cast<float>(link) * 16.0F + 8.0F, 0.0F}});
-            (void)world.addJoint(physics2d::Joint2D::Type::Revolute, previous, body, {.anchorA = {static_cast<float>(link) * 16.0F, 0.0F}});
+            (void)world.addJoint(physics2d::Joint2D::Type::Hinge, previous, body, {.point = {static_cast<float>(link) * 16.0F, 0.0F}});
             previous = body;
         }
 
         const physics2d::Body2D ball = world.addBody({.shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Circle{20.0F}), .material = {.density = 20.0F}, .position = {static_cast<float>(kLinks) * 16.0F + 20.0F, 0.0F}});
-        (void)world.addJoint(physics2d::Joint2D::Type::Revolute, previous, ball, {.anchorA = {static_cast<float>(kLinks) * 16.0F, 0.0F}});
+        (void)world.addJoint(physics2d::Joint2D::Type::Hinge, previous, ball, {.point = {static_cast<float>(kLinks) * 16.0F, 0.0F}});
         measureSteps("Chain of 300 links with a heavy ball", world, 0, 240);
     }
 

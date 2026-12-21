@@ -49,30 +49,35 @@ void Rope2D::build(World2D& world, const Options& options) {
         const Body2D body = bodies.emplace_back(world.addBody({.shape = shape, .material = material, .filter = options.filter, .position = center, .rotation = angle, .linearDamping = options.linearDamping, .angularDamping = options.angularDamping}));
 
         if (bodies.size() > 1) {
-            joints.push_back(world.addJoint(Joint2D::Type::Revolute, bodies[bodies.size() - 2], body, {.anchorA = center - direction * (segmentLength * 0.5F)}));
+            joints.push_back(world.addJoint(Joint2D::Type::Hinge, bodies[bodies.size() - 2], body, {.point = center - direction * (segmentLength * 0.5F)}));
         }
     }
 
+    // Returns what holds an end: its body, nothing for an end that the world holds, or the segment itself for a free end.
     // clang-format off
-    const auto attach = [&](std::optional<Body2D> holder, bool pinned, math::Vec2 point, Body2D segment) {
-        if (!holder && pinned) {
-            holder = anchors.emplace_back(world.addBody({.type = Body2D::Type::Static, .position = point}));
-        }
-
+    const auto attach = [&](std::optional<Body2D> holder, bool pinned, math::Vec2 point, Body2D segment) -> std::optional<Body2D> {
         if (holder) {
-            joints.push_back(world.addJoint(Joint2D::Type::Revolute, *holder, segment, {.anchorA = point}));
+            joints.push_back(world.addJoint(Joint2D::Type::Hinge, *holder, segment, {.point = point}));
+            return holder;
         }
 
-        return holder.value_or(segment);
+        if (pinned) {
+            joints.push_back(world.addJoint(Joint2D::Type::Hinge, segment, std::nullopt, {.point = point}));
+            return std::nullopt;
+        }
+
+        return segment;
     };
     // clang-format on
-    const Body2D first = attach(options.startBody, options.pinStart, options.start, bodies.front());
-    const Body2D last = attach(options.endBody, options.pinEnd, options.end, bodies.back());
+    const std::optional<Body2D> first = attach(options.startBody, options.pinStart, options.start, bodies.front());
+    const std::optional<Body2D> last = attach(options.endBody, options.pinEnd, options.end, bodies.back());
 
-    // A spring without stiffness leaves the joint slack below its length, and the limit stops it at the length of the rope until a link of the rope goes.
-    if (options.limitLength && first != last) {
+    // A distance joint with limits stays slack below its length, and stops the rope at its length until a link of the rope goes. An end that the world holds keeps the limit in the world.
+    if (options.limitLength && (first || last) && first != last) {
         const float length = span.getLength();
-        const Joint2D limit = world.addJoint(Joint2D::Type::Distance, first, last, {.anchorA = options.start, .anchorB = options.end, .enableLimit = true, .upper = length, .enableSpring = true, .length = length});
+        const Body2D& held = first ? *first : *last;
+        const Joint2D::Options slack{.point = first ? options.start : options.end, .secondPoint = first ? options.end : options.start, .lower = 0.0F, .upper = length, .restLength = length};
+        const Joint2D limit = world.addJoint(Joint2D::Type::Distance, held, first ? last : std::nullopt, slack);
         world.tieToChain(limit, joints);
         joints.push_back(limit);
     }
@@ -119,12 +124,7 @@ void Rope2D::destroy() {
         body.destroy();
     }
 
-    for (Body2D& anchor : anchors) {
-        anchor.destroy();
-    }
-
     bodies.clear();
-    anchors.clear();
     joints.clear();
 }
 

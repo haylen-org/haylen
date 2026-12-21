@@ -5,8 +5,10 @@
 #include <optional>
 #include <type_traits>
 
+#include "2d/physics/BodyBinding.hpp"
 #include "2d/physics/Character2DBinding.hpp"
 #include "2d/physics/CollisionShape2DBinding.hpp"
+#include "2d/physics/JointBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/Senses2DBinding.hpp"
 #include "2d/physics/TileCollision2DBinding.hpp"
@@ -107,54 +109,22 @@ haylen::physics2d::Body2D::Options WorldBinding::readBodyOptions(lua_State* L, i
     fields.read("x", options.position.x);
     fields.read("y", options.position.y);
     fields.read("rotation", options.rotation);
-    fields.read("vx", options.velocity.x);
-    fields.read("vy", options.velocity.y);
+    fields.read("vx", options.linearVelocity.x);
+    fields.read("vy", options.linearVelocity.y);
     fields.read("angularVelocity", options.angularVelocity);
     fields.read("linearDamping", options.linearDamping);
     fields.read("angularDamping", options.angularDamping);
     fields.read("gravityScale", options.gravityScale);
-    fields.read("lockX", options.locks.x);
-    fields.read("lockY", options.locks.y);
-    fields.read("lockRotation", options.locks.rotation);
+    if (lua_getfield(L, index, "locks") != LUA_TNIL) {
+        options.locks = BodyBinding::readLocks(L, lua_gettop(L));
+    }
+
+    lua_pop(L, 1);
     fields.read("bullet", options.bullet);
     fields.read("continuousThreshold", options.continuousThreshold);
     fields.read("fastRotation", options.fastRotation);
     fields.read("sleepEnabled", options.sleepEnabled);
     fields.read("sleepThreshold", options.sleepThreshold);
-    return options;
-}
-
-// Reads `{ax, ay, bx, by, lower, upper, motorSpeed, maxMotorForce, maxMotorTorque, hertz, breakForce, ...}`.
-haylen::physics2d::Joint2D::Options WorldBinding::readJointOptions(lua_State* L, int index) {
-    haylen::physics2d::Joint2D::Options options;
-    if (lua_isnoneornil(L, index)) {
-        return options;
-    }
-
-    luaL_checktype(L, index, LUA_TTABLE);
-    const lua::Options fields(L, index, {kJointFields});
-    fields.read("ax", options.anchorA.x);
-    fields.read("ay", options.anchorA.y);
-    fields.read("bx", options.anchorB.x);
-    fields.read("by", options.anchorB.y);
-    fields.read("collideConnected", options.collideConnected);
-    fields.read("enableLimit", options.enableLimit);
-    fields.read("lower", options.lower);
-    fields.read("upper", options.upper);
-    fields.read("enableMotor", options.enableMotor);
-    fields.read("motorSpeed", options.motorSpeed);
-    fields.read("maxMotorForce", options.maxMotorForce);
-    fields.read("maxMotorTorque", options.maxMotorTorque);
-    fields.read("enableSpring", options.enableSpring);
-    fields.read("hertz", options.hertz);
-    fields.read("dampingRatio", options.dampingRatio);
-    fields.read("targetAngle", options.targetAngle);
-    fields.read("targetTranslation", options.targetTranslation);
-    fields.read("axisX", options.axis.x);
-    fields.read("axisY", options.axis.y);
-    fields.read("length", options.length);
-    fields.read("breakForce", options.breakForce);
-    fields.read("breakTorque", options.breakTorque);
     return options;
 }
 
@@ -206,18 +176,21 @@ void WorldBinding::dispatchSensors(lua_State* L, int worldIndex, Event event, co
     }
 }
 
-// Calls each listener with the broken joint, which reports `valid == false`, and `{first, second, force, torque}`.
+// Calls each listener with the broken joint, which reports `valid == false`, and `{first, second, force, torque}`, where a joint to the world has no `second`.
 void WorldBinding::dispatchJointBreaks(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::World2D::JointBreak>& breaks) {
     for (const haylen::physics2d::World2D::JointBreak& broken : breaks) {
         Physics2DBinding::push(L, worldIndex, broken.joint);
         lua_createtable(L, 0, 4);
         pushBodyOrNil(L, worldIndex, broken.first);
         lua_setfield(L, -2, "first");
-        pushBodyOrNil(L, worldIndex, broken.second);
-        lua_setfield(L, -2, "second");
-        lua::Stack::push(L, broken.force);
+        if (broken.second) {
+            pushBodyOrNil(L, worldIndex, *broken.second);
+            lua_setfield(L, -2, "second");
+        }
+
+        lua::Stack::push(L, broken.load.force);
         lua_setfield(L, -2, "force");
-        lua::Stack::push(L, broken.torque);
+        lua::Stack::push(L, broken.load.torque);
         lua_setfield(L, -2, "torque");
         getEvents(L, worldIndex).dispatch(L, Event::JointBreak, 2);
     }
@@ -307,20 +280,24 @@ int WorldBinding::readSensorEnds(lua_State* L) {
     return readSensors(L, check(L).getSensorEnds());
 }
 
-// Creates a body with `addBody({type, x, y, rotation, vx, vy, angularVelocity, linearDamping, angularDamping, gravityScale, lockX, lockY, lockRotation, bullet, continuousThreshold, fastRotation, sleepEnabled, sleepThreshold})`.
+// Creates a body with `addBody({type, x, y, rotation, vx, vy, angularVelocity, linearDamping, angularDamping, gravityScale, locks, bullet, continuousThreshold, fastRotation, sleepEnabled, sleepThreshold})`.
 int WorldBinding::addBody(lua_State* L) {
     haylen::physics2d::World2D& world = check(L);
     Physics2DBinding::push(L, 1, world.addBody(readBodyOptions(L, 2)));
     return 1;
 }
 
-// Joins two bodies with `addJoint(type, a, b, {ax, ay, bx, by, lower, upper, motorSpeed, maxMotorForce, maxMotorTorque, hertz, ...})`.
+// Joins two bodies with `addJoint(type, first, second, options)`, or holds the first body to the world when `second` is `nil`.
 int WorldBinding::addJoint(lua_State* L) {
     haylen::physics2d::World2D& world = check(L);
     const auto type = lua::Stack::read<haylen::physics2d::Joint2D::Type>(L, 2);
     const haylen::physics2d::Body2D first = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 3).handle;
-    const haylen::physics2d::Body2D second = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 4).handle;
-    Physics2DBinding::push(L, 1, world.addJoint(type, first, second, readJointOptions(L, 5)));
+    std::optional<haylen::physics2d::Body2D> second;
+    if (!lua_isnoneornil(L, 4)) {
+        second = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 4).handle;
+    }
+
+    Physics2DBinding::push(L, 1, world.addJoint(type, first, second, JointBinding::readOptions(L, 5)));
     return 1;
 }
 
@@ -471,10 +448,9 @@ int WorldBinding::stats(lua_State* L) {
     return 1;
 }
 
-// Returns the hash of the transforms and velocities of a list of bodies with `stateHash(bodies)`, as an integer.
+// Returns the hash of the whole state of the world with `stateHash()`, as an integer.
 int WorldBinding::stateHash(lua_State* L) {
-    const std::span<const haylen::physics2d::Body2D> bodies = readBodies(L, 2);
-    lua_pushinteger(L, static_cast<lua_Integer>(check(L).computeStateHash(bodies)));
+    lua_pushinteger(L, static_cast<lua_Integer>(check(L).computeStateHash()));
     return 1;
 }
 

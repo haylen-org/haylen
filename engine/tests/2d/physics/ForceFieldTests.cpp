@@ -42,7 +42,7 @@ TEST_F(ForceFieldTest, RadialFieldsPullWhatTheirMaskSees) {
     EXPECT_GT(metal.getPosition().getLength(), 100.0F);
     magnet.setEnabled(false);
     const math::Vec2 resting = metal.getPosition();
-    metal.setVelocity({});
+    metal.setLinearVelocity({});
     simulate(space, 1.0F);
     EXPECT_EQ(metal.getPosition(), resting);
     EXPECT_THROW(ForceField2D(space, {}), std::invalid_argument);
@@ -68,7 +68,7 @@ TEST_F(ForceFieldTest, CircularOrbitsKeepTheirRadius) {
     ForceField2D planet(space, {.kind = ForceField2D::Kind::Radial, .radius = 2000.0F, .strength = gravity, .falloff = ForceField2D::Falloff::InverseSquare, .minDistance = surface});
     const float orbit = 300.0F;
     const float speed = std::sqrt(gravity * surface * surface / orbit);
-    Body2D moon = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{4.0F}), .position = {orbit, 0.0F}, .velocity = {0.0F, speed}});
+    Body2D moon = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{4.0F}), .position = {orbit, 0.0F}, .linearVelocity = {0.0F, speed}});
     const float period = 2.0F * 3.14159265F * orbit / speed;
     for (int step = 0; step < static_cast<int>(period * 60.0F); ++step) {
         space.step(1.0F / 60.0F);
@@ -83,12 +83,12 @@ TEST_F(ForceFieldTest, WindPushesLightBodiesHarder) {
     Body2D light = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}}), .material = {.density = 0.5F}, .position = {0.0F, -100.0F}});
     Body2D heavy = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}}), .material = {.density = 2.0F}, .position = {0.0F, 100.0F}});
     simulate(space, 1.0F);
-    EXPECT_NEAR(light.getVelocity().x / heavy.getVelocity().x, 4.0F, 0.2F);
+    EXPECT_NEAR(light.getLinearVelocity().x / heavy.getLinearVelocity().x, 4.0F, 0.2F);
 
     ForceField2D vortex(space, {.kind = ForceField2D::Kind::Vortex, .position = {0.0F, 2000.0F}, .radius = 500.0F, .strength = 500.0F});
     Body2D leaf = ball(space, {200.0F, 2000.0F});
     simulate(space, 0.2F);
-    EXPECT_GT(leaf.getVelocity().y, 50.0F);
+    EXPECT_GT(leaf.getLinearVelocity().y, 50.0F);
 }
 
 TEST_F(ForceFieldTest, WindFieldsCarryLightBodiesUpToTheWindSpeed) {
@@ -98,16 +98,16 @@ TEST_F(ForceFieldTest, WindFieldsCarryLightBodiesUpToTheWindSpeed) {
     Body2D plate = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 6.0F}}), .material = {.density = 2.5F}, .position = {-1000.0F, 0.0F}, .rotation = 1.5707963F});
     Body2D boulder = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{30.0F}), .material = {.density = 20.0F}, .position = {-1000.0F, 400.0F}});
     simulate(space, 3.0F);
-    EXPECT_GT(plate.getVelocity().x, 200.0F);
-    EXPECT_LT(plate.getVelocity().x, 310.0F);
-    EXPECT_LT(boulder.getVelocity().x, plate.getVelocity().x * 0.5F);
+    EXPECT_GT(plate.getLinearVelocity().x, 200.0F);
+    EXPECT_LT(plate.getLinearVelocity().x, 310.0F);
+    EXPECT_LT(boulder.getLinearVelocity().x, plate.getLinearVelocity().x * 0.5F);
     EXPECT_EQ(wind.getBodyCount(), 2U);
 
     World2D tilted({.gravity = {}}, backend);
     ForceField2D sail(tilted, {.kind = ForceField2D::Kind::Wind, .size = {4000.0F, 4000.0F}, .strength = 300.0F, .lift = 1.0F});
     Body2D leaf = tilted.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 6.0F}}), .material = {.density = 2.5F}, .rotation = 0.4F, .locks = {.rotation = true}});
     simulate(tilted, 1.0F);
-    EXPECT_GT(std::abs(leaf.getVelocity().y), 20.0F);
+    EXPECT_GT(std::abs(leaf.getLinearVelocity().y), 20.0F);
     sail.setLift(0.0F);
     sail.setAirDrag(0.5F);
     EXPECT_FLOAT_EQ(sail.getOptions().airDrag, 0.5F);

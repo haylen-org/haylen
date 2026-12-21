@@ -18,7 +18,7 @@ world.gravity = {0, 980}  -- Writing it wakes every body.
 local body = world:addBody({shape = physics2d.newBox({60, 60}), density = 1, friction = 0.6, restitution = 0.3, x = x, y = y, linearDamping = 0.2, angularDamping = 0.5, gravityScale = 1})
 body.restitution = 0.9  -- The material changes while it moves.
 body:applyImpulse(dragX * strength, dragY * strength)
-print(body.mass, body.velocity:length())]]
+print(body.mass, body.linearVelocity:length())]]
 
 Playground.tools = {{id = 'drop', text = 'Drop'}, {id = 'grab', text = 'Grab'}, {id = 'push', text = 'Push'}, {id = 'shoot', text = 'Shoot'}}
 Playground.kinds = {{id = 'box', text = 'Box'}, {id = 'ball', text = 'Ball'}, {id = 'triangle', text = 'Triangle'}}
@@ -209,7 +209,7 @@ end
 function Playground:drawCard(body)
     local unit = Look.pixel
     local bounds = graphics2d.canvasBounds()
-    local lines = string.format('Mass %.2f kg\nDensity %.1f, friction %.2f\nRestitution %.2f\nDamping %.1f, spin damping %.1f\nGravity scale %.1f\nSpeed %d units a second\nSpin %.1f radians a second', body.mass, body.density, body.friction, body.restitution, body.linearDamping, body.angularDamping, body.gravityScale, PhysicsTest.round(body.velocity:length()), body.angularVelocity)
+    local lines = string.format('Mass %.2f kg\nDensity %.1f, friction %.2f\nRestitution %.2f\nDamping %.1f, spin damping %.1f\nGravity scale %.1f\nSpeed %d units a second\nSpin %.1f radians a second', body.mass, body.density, body.friction, body.restitution, body.linearDamping, body.angularDamping, body.gravityScale, PhysicsTest.round(body.linearVelocity:length()), body.angularVelocity)
     local width, height = 330 * unit, (Playground.cardLines * 27 + 24) * unit
     local x = math.min(bounds.x + bounds.width - width - 16 * unit, body.x + 70)
     local y = math.max(bounds.y + 16 * unit, math.min(bounds.y + bounds.height - height - 16 * unit, body.y - height / 2))

@@ -67,13 +67,13 @@ TEST_F(TileLayerCollision2DTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
 
     const std::shared_ptr<const CollisionShape2D> crate = CollisionShape2D::make(CollisionShape2D::Box{{30.0F, 30.0F}});
     for (World2D* space : {&separate, &world}) {
-        const Body2D box = space->addBody({.shape = crate, .material = {.friction = 0.0F}, .position = {0.0F, 10.0F * kCell - 15.0F}, .velocity = {600.0F, 0.0F}, .locks = {.rotation = true}});
+        const Body2D box = space->addBody({.shape = crate, .material = {.friction = 0.0F}, .position = {0.0F, 10.0F * kCell - 15.0F}, .linearVelocity = {600.0F, 0.0F}, .locks = {.rotation = true}});
 
         for (int step = 0; step < 120; ++step) {
             space->step(1.0F / 60.0F);
         }
 
-        EXPECT_EQ(box.getVelocity().x > 599.0F, space == &world);
+        EXPECT_EQ(box.getLinearVelocity().x > 599.0F, space == &world);
     }
 }
 
@@ -109,7 +109,7 @@ TEST_F(TileLayerCollision2DTest, MergesTouchingCellsAndTracesHoles) {
     }
 
     ring.update();
-    const Body2D ball = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{4.0F}), .material = {.restitution = 1.0F}, .position = {kCell * 1.5F, kCell * 1.5F}, .velocity = {900.0F, 400.0F}});
+    const Body2D ball = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{4.0F}), .material = {.restitution = 1.0F}, .position = {kCell * 1.5F, kCell * 1.5F}, .linearVelocity = {900.0F, 400.0F}});
 
     for (int step = 0; step < 120; ++step) {
         space.step(1.0F / 60.0F);

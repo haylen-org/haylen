@@ -48,6 +48,9 @@ Simulation2D::Simulation2D(const WorldSettings2D& value, core::JobSystem* jobs) 
         throw std::runtime_error("Too many physics worlds exist at once to create another one.");
     }
 
+    const b2BodyDef groundDef = b2DefaultBodyDef();
+    ground = b2CreateBody(world, &groundDef);
+
     b2World_SetPreSolveCallback(world, &ContactFilter2D::preSolve, &ContactFilter2D::preContinuous, this);
 }
 
@@ -97,17 +100,13 @@ void Simulation2D::breakJoints() {
             continue;
         }
 
-        breaks.push_back({
-            .joint = b2StoreJointId(joint),
-            .first = b2StoreBodyId(b2Joint_GetBodyA(joint)),
-            .second = b2StoreBodyId(b2Joint_GetBodyB(joint)),
-            .force = Converter2D::toPixels(b2Joint_GetConstraintForce(joint), scale),
-            .torque = b2Joint_GetConstraintTorque(joint) * scale * scale,
-        });
+        const JointId id = b2StoreJointId(joint);
+        const auto [first, second] = getJointBodies(id);
+        breaks.push_back({.joint = id, .first = first, .second = second, .load = Joints2D::getLoad(joint, scale)});
         b2DestroyJoint(joint);
     }
 
-    std::erase_if(mouseJoints, [](std::uint64_t joint) { return !b2Joint_IsValid(b2LoadJointId(joint)); });
+    std::erase_if(targetJoints, [](std::uint64_t joint) { return !b2Joint_IsValid(b2LoadJointId(joint)); });
 }
 
 void Simulation2D::readEvents(Event kind, std::vector<Contact>& contacts) const {
@@ -224,7 +223,7 @@ WorldStats2D Simulation2D::getStats() const {
     const b2Counters counters = b2World_GetCounters(world);
     const b2Profile profile = b2World_GetProfile(world);
     return {
-        .bodies = counters.bodyCount,
+        .bodies = counters.bodyCount - 1,
         .awakeBodies = b2World_GetAwakeBodyCount(world),
         .shapes = counters.shapeCount,
         .contacts = counters.contactCount,
@@ -246,14 +245,37 @@ void Simulation2D::drawDebug(const debug::DebugDrawClient& target) const {
     DebugDraw2D(target, getScale()).draw(world);
 }
 
-std::uint64_t Simulation2D::computeStateHash(std::span<const BodyId> bodies) const {
+// The bodies go in the order of their ids, and each joint goes once with its second Box2D body, in the order that the body lists its joints.
+std::uint64_t Simulation2D::computeStateHash() const {
+    hashedBodies.clear();
+    for (const auto& [body, shape] : bodyShapes) {
+        hashedBodies.push_back(body);
+    }
+
+    std::ranges::sort(hashedBodies);
     core::Fnv1a<std::uint64_t> hash;
-    for (const BodyId body : bodies) {
+    for (const BodyId body : hashedBodies) {
         const b2BodyId id = b2LoadBodyId(body);
         const b2Transform transform = b2Body_GetTransform(id);
         const b2Vec2 velocity = b2Body_GetLinearVelocity(id);
+        hash.mix(body);
+        hash.mix(b2Body_IsAwake(id) ? 1U : 0U);
         for (const float value : {transform.p.x, transform.p.y, transform.q.c, transform.q.s, velocity.x, velocity.y, b2Body_GetAngularVelocity(id)}) {
             hash.mix(std::bit_cast<std::uint32_t>(value));
+        }
+
+        hashedJoints.resize(static_cast<std::size_t>(b2Body_GetJointCount(id)));
+        hashedJoints.resize(static_cast<std::size_t>(b2Body_GetJoints(id, hashedJoints.data(), static_cast<int>(hashedJoints.size()))));
+        for (const b2JointId joint : hashedJoints) {
+            if (!B2_ID_EQUALS(b2Joint_GetBodyB(joint), id)) {
+                continue;
+            }
+
+            const b2Vec2 force = b2Joint_GetConstraintForce(joint);
+            hash.mix(b2StoreJointId(joint));
+            for (const float value : {force.x, force.y, b2Joint_GetConstraintTorque(joint)}) {
+                hash.mix(std::bit_cast<std::uint32_t>(value));
+            }
         }
     }
 
@@ -267,7 +289,7 @@ Simulation2D::BodyId Simulation2D::addBody(const Body2D::Options& options) {
     def.type = Converter2D::toBodyType(options.type);
     def.position = Converter2D::toMeters(options.position, scale);
     def.rotation = b2MakeRot(options.rotation);
-    def.linearVelocity = Converter2D::toMeters(options.velocity, scale);
+    def.linearVelocity = Converter2D::toMeters(options.linearVelocity, scale);
     def.angularVelocity = options.angularVelocity;
     def.linearDamping = options.linearDamping;
     def.angularDamping = options.angularDamping;
@@ -353,7 +375,7 @@ void Simulation2D::moveBody(BodyId id, const Body2D::Transform& target, float se
 math::Vec2 Simulation2D::getBodyVector(BodyId id, BodyVector which) const {
     const b2BodyId body = b2LoadBodyId(id);
     switch (which) {
-    case BodyVector::Velocity:
+    case BodyVector::LinearVelocity:
         return Converter2D::toPixels(b2Body_GetLinearVelocity(body), getScale());
     case BodyVector::WorldCenter:
         return Converter2D::toPixels(b2Body_GetWorldCenter(body), getScale());
@@ -362,7 +384,7 @@ math::Vec2 Simulation2D::getBodyVector(BodyId id, BodyVector which) const {
     return {};
 }
 
-void Simulation2D::setBodyVelocity(BodyId id, math::Vec2 value) {
+void Simulation2D::setBodyLinearVelocity(BodyId id, math::Vec2 value) {
     b2Body_SetLinearVelocity(b2LoadBodyId(id), Converter2D::toMeters(value, getScale()));
 }
 
@@ -469,7 +491,7 @@ void Simulation2D::setMassData(BodyId id, const Body2D::MassData& value) {
     b2Body_SetMassData(b2LoadBodyId(id), {.mass = value.mass, .center = Converter2D::toMeters(value.center, scale), .rotationalInertia = value.inertia / (scale * scale)});
 }
 
-void Simulation2D::resetMassData(BodyId id) {
+void Simulation2D::resetMass(BodyId id) {
     b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
 }
 
@@ -696,13 +718,13 @@ math::Vec2 Simulation2D::toWorldVector(BodyId id, math::Vec2 local) const {
     return {turned.x, turned.y};
 }
 
-Simulation2D::JointId Simulation2D::addJoint(Joint2D::Type type, BodyId first, BodyId second, const Joint2D::Options& options) {
+Simulation2D::JointId Simulation2D::addJoint(Joint2D::Type type, BodyId first, std::optional<BodyId> second, const Joint2D::Options& options) {
     return Joints2D::add(*this, type, first, second, options);
 }
 
 void Simulation2D::destroyJoint(JointId id) {
     b2DestroyJoint(b2LoadJointId(id));
-    mouseJoints.erase(id);
+    targetJoints.erase(id);
 }
 
 bool Simulation2D::isJointValid(JointId id) const noexcept {
@@ -713,9 +735,20 @@ Joint2D::Type Simulation2D::getJointType(JointId id) const {
     return Joints2D::getType(*this, id);
 }
 
-std::pair<Simulation2D::BodyId, Simulation2D::BodyId> Simulation2D::getJointBodies(JointId id) const {
+// A joint to the world holds the ground as its first Box2D body and the body of the caller as its second, and a target joint holds its bodies the other way around.
+std::pair<Simulation2D::BodyId, std::optional<Simulation2D::BodyId>> Simulation2D::getJointBodies(JointId id) const {
     const b2JointId joint = b2LoadJointId(id);
-    return {b2StoreBodyId(b2Joint_GetBodyA(joint)), b2StoreBodyId(b2Joint_GetBodyB(joint))};
+    const b2BodyId a = b2Joint_GetBodyA(joint);
+    const b2BodyId b = b2Joint_GetBodyB(joint);
+    if (B2_ID_EQUALS(a, ground)) {
+        return {b2StoreBodyId(b), std::nullopt};
+    }
+
+    if (Joints2D::isReversed(*this, joint)) {
+        return {b2StoreBodyId(b), b2StoreBodyId(a)};
+    }
+
+    return {b2StoreBodyId(a), b2StoreBodyId(b)};
 }
 
 void Simulation2D::collectBodyJoints(BodyId id, std::vector<JointId>& joints) const {
@@ -744,12 +777,36 @@ void Simulation2D::setJointVector(JointId id, JointVector which, math::Vec2 valu
     Joints2D::setVector(*this, id, which, value);
 }
 
-bool Simulation2D::getJointFlag(JointId id, JointFlag which) const {
-    return Joints2D::getFlag(*this, id, which);
+Joint2D::Load Simulation2D::getJointLoad(JointId id) const {
+    return Joints2D::getLoad(b2LoadJointId(id), getScale());
 }
 
-void Simulation2D::setJointFlag(JointId id, JointFlag which, bool value) {
-    Joints2D::setFlag(*this, id, which, value);
+Joint2D::Spring Simulation2D::getConstraintSpring(JointId id) const {
+    Joint2D::Spring spring;
+    b2Joint_GetConstraintTuning(b2LoadJointId(id), &spring.frequency, &spring.damping);
+    return spring;
+}
+
+void Simulation2D::setConstraintSpring(JointId id, const Joint2D::Spring& value) {
+    const b2JointId joint = b2LoadJointId(id);
+    b2Joint_SetConstraintTuning(joint, value.frequency, value.damping);
+    b2Joint_WakeBodies(joint);
+}
+
+Joint2D::Spring Simulation2D::getJointSpring(JointId id) const {
+    return Joints2D::getSpring(*this, id);
+}
+
+void Simulation2D::setJointSpring(JointId id, const Joint2D::Spring& value) {
+    Joints2D::setSpring(*this, id, value);
+}
+
+Joint2D::Motor Simulation2D::getJointMotor(JointId id) const {
+    return Joints2D::getMotor(*this, id);
+}
+
+void Simulation2D::setJointMotor(JointId id, const Joint2D::Motor& value) {
+    Joints2D::setMotor(*this, id, value);
 }
 
 void Simulation2D::setJointLimits(JointId id, float lower, float upper) {

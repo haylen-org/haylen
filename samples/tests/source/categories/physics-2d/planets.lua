@@ -172,7 +172,7 @@ function Planets:update(dt)
     for _, ship in ipairs(self.ships) do
         flying = flying + (ship.data.crashed and 0 or 1)
     end
-    local moon = math.floor(self.orbiters[1].velocity:length() + 0.5)
+    local moon = math.floor(self.orbiters[1].linearVelocity:length() + 0.5)
     self:status(string.format('%d %s in flight, %d crashed and %d lost in space. The inner moon circles at %d units per second.', flying, flying == 1 and 'ship is' or 'ships are', self.crashed, self.lost, moon))
 end
 
@@ -222,7 +222,7 @@ end
 -- A ship points along its flight with a flickering flame behind its nozzle, and a wreck fades out.
 function Planets:drawShip(ship)
     local data = ship.data
-    local velocity = ship.velocity
+    local velocity = ship.linearVelocity
     if not data.crashed and velocity:length() > 1 then
         data.angle = math.atan(velocity.y, velocity.x)
     end

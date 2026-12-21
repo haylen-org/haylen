@@ -448,7 +448,7 @@ class Fluid2D::Collider final {
             .inverseInertia = inertia > 0.0F ? 1.0F / inertia : 0.0F,
             .fall = fluid.world.getGravity() * (body.getGravityScale() * stepSeconds),
             .center = body.getWorldCenter(),
-            .velocity = body.getVelocity(),
+            .velocity = body.getLinearVelocity(),
             .angularVelocity = body.getAngularVelocity(),
         });
         return static_cast<std::uint32_t>(bodies.size() - 1);

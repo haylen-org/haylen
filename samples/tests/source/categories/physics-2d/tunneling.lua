@@ -68,10 +68,9 @@ function Tunneling:build()
         Look.dress(wall, 'steel', {thickness = 5})
         local shelf = world:addBody({type = 'static', shape = physics2d.newSegment({origin - 150, Tunneling.shelfY}, {origin + 150, Tunneling.shelfY})})
         Look.dress(shelf, 'wood', {thickness = 6})
-        local hinge = world:addBody({type = 'static', x = origin + Tunneling.wallX, y = Tunneling.movingLane - 90})
         local plate = world:addBody({shape = physics2d.newBox({5, 160}), density = 20, x = origin + Tunneling.wallX, y = Tunneling.movingLane})
         Look.dress(plate, 'steel')
-        world:addJoint('revolute', hinge, plate, {ax = origin + Tunneling.wallX, ay = Tunneling.movingLane - 80, enableSpring = true, hertz = 2, dampingRatio = 0.5})
+        world:addJoint('hinge', plate, nil, {point = {origin + Tunneling.wallX, Tunneling.movingLane - 80}, motor = {state = 'position', spring = {frequency = 2, damping = 0.5}}})
         self.halves[index] = {world = world, origin = origin, bullet = fixed, statics = {wall, shelf, plate}, plate = plate, shots = {}, through = {0, 0, 0}, stopped = {0, 0, 0}}
     end
     self.clock = 0
@@ -107,13 +106,13 @@ function Tunneling:count(half, step)
             end
         else
             local past = shot.lane == 3 and body.y > Tunneling.shelfY + 20 or shot.lane ~= 3 and body.x > half.origin + Tunneling.wallX + 20
-            local resting = shot.age > 0.3 and body.velocity:length() < 30
+            local resting = shot.age > 0.3 and body.linearVelocity:length() < 30
             if past or resting or shot.age > Tunneling.lifetime then
                 local tally = past and half.through or half.stopped
                 tally[shot.lane] = tally[shot.lane] + 1
                 shot.counted = 0
                 if shot.lane ~= 3 then
-                    body.velocity = {0, 0}
+                    body.linearVelocity = {0, 0}
                 end
             end
         end
@@ -153,7 +152,7 @@ function Tunneling:drawShot(shot)
     if not body.valid then
         return
     end
-    local velocity = body.velocity
+    local velocity = body.linearVelocity
     local speed = velocity:length()
     if shot.lane ~= 3 and speed > 200 and not shot.counted then
         local length = math.min(speed / 60, 160)

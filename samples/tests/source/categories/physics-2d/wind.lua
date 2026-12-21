@@ -272,7 +272,7 @@ function Wind:drawBalloon(balloon)
     local unit = Look.pixel
     local material = balloon.data.balloon
     local x, y = balloon.x, balloon.y
-    local velocity = balloon.velocity
+    local velocity = balloon.linearVelocity
     local path = self.string
     path[1], path[2] = x, y + 30
     for point = 1, 3 do

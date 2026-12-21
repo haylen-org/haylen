@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "2d/physics/JointValidator2D.hpp"
 #include "2d/physics/QueryJobs2D.hpp"
 #include "2d/physics/ValueValidator2D.hpp"
 #include "2d/physics/WorldQueries2D.hpp"
@@ -16,7 +17,6 @@
 
 namespace haylen::physics2d {
 
-const float World2D::kRevoluteLimit = 0.99F * math::Math::kPi;
 debug::ObjectCounter& World2D::bodyCounter = *new debug::ObjectCounter("PhysicsBody2D", debug::ObjectCounter::Kind::Native);
 debug::ObjectCounter& World2D::contactCounter = *new debug::ObjectCounter("PhysicsContact2D", debug::ObjectCounter::Kind::Native);
 
@@ -143,44 +143,17 @@ void World2D::countObjects() {
     liveContacts.set(static_cast<std::size_t>(stats.contacts));
 }
 
-Joint2D World2D::addJoint(Joint2D::Type type, Body2D first, Body2D second, const Joint2D::Options& options) {
+Joint2D World2D::addJoint(Joint2D::Type type, const Body2D& first, const std::optional<Body2D>& second, const Joint2D::Options& options) {
     Simulation2D& simulated = changeSimulation();
-    const Joint2D::Options checked = checkJoint(type, first, second, options);
-    return {this, simulated.addJoint(type, first.getId(), second.getId(), checked)};
-}
-
-// A distance joint without a length takes the distance between its anchors, and the limits of a joint must hold even while they are disabled.
-Joint2D::Options World2D::checkJoint(Joint2D::Type type, Body2D first, Body2D second, const Joint2D::Options& options) const {
-    if (!first.isValid() || !second.isValid() || first.getWorld() != this || second.getWorld() != this) {
-        throw std::invalid_argument("A joint needs two bodies of this world.");
+    const bool firstLive = first.isValid() && first.getWorld() == this;
+    const bool secondLive = !second || (second->isValid() && second->getWorld() == this && *second != first);
+    if (!firstLive || !secondLive) {
+        throw std::invalid_argument("A joint needs live bodies of this world, and two different ones when it has a second body.");
     }
 
-    const bool ordered = options.lower <= options.upper;
-    if (type == Joint2D::Type::Revolute && (!ordered || options.lower < -kRevoluteLimit || options.upper > kRevoluteLimit)) {
-        throw std::invalid_argument("A revolute joint needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.");
-    }
-
-    if ((type == Joint2D::Type::Prismatic || type == Joint2D::Type::Wheel || type == Joint2D::Type::Distance) && !ordered) {
-        throw std::invalid_argument("A prismatic, wheel or distance joint needs a lower limit that is not above the upper one.");
-    }
-
-    if ((type == Joint2D::Type::Prismatic || type == Joint2D::Type::Wheel) && options.axis.isZero()) {
-        throw std::invalid_argument("A prismatic or wheel joint needs an axis that is not zero.");
-    }
-
-    if ((options.breakForce && !(*options.breakForce >= 0.0F)) || (options.breakTorque && !(*options.breakTorque >= 0.0F))) {
-        throw std::invalid_argument("A joint needs a break force and a break torque of zero or more.");
-    }
-
-    Joint2D::Options checked = options;
-    if (type == Joint2D::Type::Distance) {
-        checked.length = options.length > 0.0F ? options.length : math::Vec2::distance(options.anchorA, options.anchorB);
-        if (!(checked.length / getPixelsPerMeter() >= kMinJointLength)) {
-            throw std::invalid_argument("A distance joint needs a length of at least 0.005 meters.");
-        }
-    }
-
-    return checked;
+    const Joint2D::Options checked = JointValidator2D::check(type, options, !second, getPixelsPerMeter());
+    const std::optional<Simulation2D::BodyId> secondId = second ? std::optional(second->getId()) : std::nullopt;
+    return {this, simulated.addJoint(type, first.getId(), secondId, checked)};
 }
 
 void World2D::addContactListener(ContactListener2D& listener) {
@@ -297,7 +270,8 @@ void World2D::step(float deltaSeconds) {
 void World2D::collectJointBreaks() {
     jointBreaks.clear();
     for (const Simulation2D::Break& broken : simulation->getJointBreaks()) {
-        jointBreaks.push_back({.joint = {this, broken.joint}, .first = toBody(broken.first), .second = toBody(broken.second), .force = broken.force, .torque = broken.torque});
+        const std::optional<Body2D> second = broken.second ? std::optional(toBody(*broken.second)) : std::nullopt;
+        jointBreaks.push_back({.joint = {this, broken.joint}, .first = toBody(broken.first), .second = second, .load = broken.load});
     }
 }
 
@@ -588,18 +562,8 @@ void World2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const 
     queries->raycastBatchAsync(batch, filter, std::move(completion));
 }
 
-std::uint64_t World2D::computeStateHash(std::span<const Body2D> bodies) const {
-    std::vector<Simulation2D::BodyId> ids;
-    ids.reserve(bodies.size());
-    for (const Body2D& body : bodies) {
-        if (body.getWorld() != this || !body.isValid()) {
-            throw std::invalid_argument("A state hash needs live bodies of this world.");
-        }
-
-        ids.push_back(body.getId());
-    }
-
-    return getSimulation().computeStateHash(ids);
+std::uint64_t World2D::computeStateHash() const {
+    return getSimulation().computeStateHash();
 }
 
 void World2D::debugDraw(const debug::DebugDrawClient& target) const {

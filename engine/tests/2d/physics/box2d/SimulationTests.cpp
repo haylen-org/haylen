@@ -38,13 +38,12 @@ TEST_F(Simulation2DTest, ThreadedStepsMatchSingleThreadedSteps) {
         EXPECT_EQ(world.getThreads(), threads);
         (void)world.addBody({.type = Body2D::Type::Static, .shape = box({3000.0F, 40.0F}), .position = {0.0F, 400.0F}});
         const std::shared_ptr<const CollisionShape2D> crate = box({20.0F, 20.0F});
-        std::vector<Body2D> boxes;
         for (int index = 0; index < Simulation2D::kParallelBodies + 200; ++index) {
-            boxes.push_back(world.addBody({.shape = crate, .position = {static_cast<float>(index % 40) * 30.0F - 600.0F, 360.0F - static_cast<float>(index / 40) * 22.0F}, .rotation = static_cast<float>(index) * 0.1F}));
+            (void)world.addBody({.shape = crate, .position = {static_cast<float>(index % 40) * 30.0F - 600.0F, 360.0F - static_cast<float>(index / 40) * 22.0F}, .rotation = static_cast<float>(index) * 0.1F});
         }
 
         simulate(world, 1.0F);
-        hashes.push_back(world.computeStateHash(boxes));
+        hashes.push_back(world.computeStateHash());
     }
 
     EXPECT_EQ(hashes[0], hashes[1]);

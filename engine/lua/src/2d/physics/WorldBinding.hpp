@@ -36,7 +36,7 @@ class WorldBinding final {
 
     static void install(lua_State* L);
 
-    // Reads `{type, x, y, rotation, vx, vy, angularVelocity, linearDamping, angularDamping, gravityScale, lockX, lockY, lockRotation, bullet, continuousThreshold, fastRotation, sleepEnabled, sleepThreshold}`, where `nil` gives the defaults.
+    // Reads `{type, x, y, rotation, vx, vy, angularVelocity, linearDamping, angularDamping, gravityScale, locks, bullet, continuousThreshold, fastRotation, sleepEnabled, sleepThreshold}`, where `nil` gives the defaults.
     [[nodiscard]] static haylen::physics2d::Body2D::Options readBodyOptions(lua_State* L, int index);
 
     // Gives the world object at `index` a new state table, without listeners, step hooks or data of its bodies.
@@ -46,10 +46,7 @@ class WorldBinding final {
     [[nodiscard]] static haylen::physics2d::World2D& check(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 23> kBodyFields{"type", "shape", "sensor", "contactEvents", "hitEvents", "sensorEvents", "x", "y", "rotation", "vx", "vy", "angularVelocity", "linearDamping", "angularDamping", "gravityScale", "lockX", "lockY", "lockRotation", "bullet", "continuousThreshold", "fastRotation", "sleepEnabled", "sleepThreshold"};
-    static constexpr std::array<std::string_view, 22> kJointFields{"ax", "ay", "bx", "by", "collideConnected", "enableLimit", "lower", "upper", "enableMotor", "motorSpeed", "maxMotorForce", "maxMotorTorque", "enableSpring", "hertz", "dampingRatio", "targetAngle", "targetTranslation", "axisX", "axisY", "length", "breakForce", "breakTorque"};
-
-    [[nodiscard]] static haylen::physics2d::Joint2D::Options readJointOptions(lua_State* L, int index);
+    static constexpr std::array<std::string_view, 21> kBodyFields{"type", "shape", "sensor", "contactEvents", "hitEvents", "sensorEvents", "x", "y", "rotation", "vx", "vy", "angularVelocity", "linearDamping", "angularDamping", "gravityScale", "locks", "bullet", "continuousThreshold", "fastRotation", "sleepEnabled", "sleepThreshold"};
     static void pushBodyOrNil(lua_State* L, int worldIndex, const haylen::physics2d::Body2D& body);
     [[nodiscard]] static lua::ObjectEvents& getEvents(lua_State* L, int worldIndex);
     static void releaseDestroyedData(lua_State* L, int worldIndex);

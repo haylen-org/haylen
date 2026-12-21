@@ -3,6 +3,7 @@
 #include <box2d/box2d.h>
 
 #include <cstdint>
+#include <optional>
 
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
@@ -12,38 +13,46 @@ namespace haylen::physics2d::box2d {
 
 class Simulation2D;
 
-// Makes the Box2D joints of a simulation and reads and changes their values in world units, whose types the world checked the joints to have. Every change wakes the bodies of the joint, since Box2D leaves sleeping bodies asleep when a motor or a target changes.
+// Makes the Box2D joints of a simulation and reads and changes their values in world units, whose types the world checked the joints to have. Every change wakes the bodies of the joint, since Box2D leaves sleeping bodies asleep when a motor or a target changes. A joint to the world holds the ground of the simulation as its first Box2D body and its body as its second, and a target joint holds its second body as its first Box2D body and its first body as its second.
 class Joints2D final {
   public:
     using JointValue = physics2d::Simulation2D::JointValue;
     using JointVector = physics2d::Simulation2D::JointVector;
-    using JointFlag = physics2d::Simulation2D::JointFlag;
 
-    [[nodiscard]] static std::uint64_t add(Simulation2D& simulation, Joint2D::Type type, std::uint64_t first, std::uint64_t second, const Joint2D::Options& options);
+    [[nodiscard]] static std::uint64_t add(Simulation2D& simulation, Joint2D::Type type, std::uint64_t first, std::optional<std::uint64_t> second, const Joint2D::Options& options);
     [[nodiscard]] static Joint2D::Type getType(const Simulation2D& simulation, std::uint64_t id);
+    [[nodiscard]] static Joint2D::Load getLoad(b2JointId joint, float scale);
     [[nodiscard]] static float getValue(const Simulation2D& simulation, std::uint64_t id, JointValue which);
     static void setValue(Simulation2D& simulation, std::uint64_t id, JointValue which, float value);
     [[nodiscard]] static math::Vec2 getVector(const Simulation2D& simulation, std::uint64_t id, JointVector which);
     static void setVector(Simulation2D& simulation, std::uint64_t id, JointVector which, math::Vec2 value);
-    [[nodiscard]] static bool getFlag(const Simulation2D& simulation, std::uint64_t id, JointFlag which);
-    static void setFlag(Simulation2D& simulation, std::uint64_t id, JointFlag which, bool value);
+    [[nodiscard]] static Joint2D::Spring getSpring(const Simulation2D& simulation, std::uint64_t id);
+    static void setSpring(Simulation2D& simulation, std::uint64_t id, const Joint2D::Spring& value);
+    [[nodiscard]] static Joint2D::Motor getMotor(const Simulation2D& simulation, std::uint64_t id);
+    static void setMotor(Simulation2D& simulation, std::uint64_t id, const Joint2D::Motor& value);
     static void setLimits(Simulation2D& simulation, std::uint64_t id, float lower, float upper);
 
-  private:
-    // The spring of a motor joint of 10 hertz and a damping ratio of 1 closes most of its gap within a frame, as stiff as a joint that corrects a third of its error in every sub-step.
-    static constexpr float kMouseHertz = 4.0F;
-    static constexpr float kMouseDampingRatio = 1.0F;
-    static constexpr float kMouseAcceleration = 1000.0F;
-    static constexpr float kMouseTurnFriction = 0.01F;
-    static constexpr float kMotorHertz = 10.0F;
-    static constexpr float kMotorDampingRatio = 1.0F;
+    // Tells whether the first body of the joint is its second Box2D body, as in a joint to the world and a target joint, whose second point stays on the ground or on the second body.
+    [[nodiscard]] static bool isReversed(Joint2D::Type type, bool hasSecond) noexcept;
+    [[nodiscard]] static bool isReversed(const Simulation2D& simulation, b2JointId joint);
 
-    // Returns the most torque, in Box2D units, with which a mouse joint keeps its body from spinning around the grabbed point.
-    [[nodiscard]] static float getMouseTurnFriction(b2BodyId body, float force);
-    [[nodiscard]] static float getSpring(const Simulation2D& simulation, b2JointId joint, JointValue which);
-    static void setSpring(const Simulation2D& simulation, b2JointId joint, JointValue which, float value);
-    [[nodiscard]] static float getMotor(const Simulation2D& simulation, b2JointId joint, JointValue which);
-    static void setMotor(Simulation2D& simulation, b2JointId joint, JointValue which, float value);
+  private:
+    static constexpr float kTargetFrequency = 4.0F;
+    static constexpr float kTargetDamping = 1.0F;
+    static constexpr float kTargetAcceleration = 1000.0F;
+    static constexpr float kTargetTurnFriction = 0.01F;
+
+    // The spring of a motor joint of 10 hertz and a damping ratio of 1 closes most of its gap within a frame, as stiff as a joint that corrects a third of its error in every sub-step.
+    static constexpr float kMotorFrequency = 10.0F;
+    static constexpr float kMotorDamping = 1.0F;
+
+    // Returns the most torque, in Box2D units, with which a target joint keeps its body from spinning around the held point.
+    [[nodiscard]] static float getTargetTurnFriction(b2BodyId body, float force);
+
+    // Converts a most force or torque between world units and Box2D units by dividing by the factor, where the largest float stays the largest float, a bound that never holds.
+    [[nodiscard]] static float toBox2D(float value, float factor);
+    [[nodiscard]] static float fromBox2D(float value, float factor);
+
     [[nodiscard]] static float getLimit(const Simulation2D& simulation, b2JointId joint, JointValue which);
 };
 

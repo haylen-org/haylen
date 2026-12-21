@@ -150,7 +150,7 @@ TEST_F(VehicleTest, TopDownCarsSteerGripAndDrift) {
         flat.step(1.0F / 60.0F);
     }
 
-    EXPECT_NEAR(car.getBody().getVelocity().getLength(), 0.0F, 5.0F);
+    EXPECT_NEAR(car.getBody().getLinearVelocity().getLength(), 0.0F, 5.0F);
     EXPECT_THROW(TopDownVehicle2D(flat, {.grip = 0.0F}), std::invalid_argument);
     EXPECT_THROW(TopDownVehicle2D(flat, {.frontAxle = -40.0F}), std::invalid_argument);
 }

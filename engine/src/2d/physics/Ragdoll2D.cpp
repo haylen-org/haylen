@@ -63,7 +63,7 @@ void Ragdoll2D::build(World2D& world, const Options& options) {
         const float middle = (bone.top + bone.bottom) * 0.5F;
         const float reach = (bone.bottom - bone.top) * 0.5F * scale;
         const std::shared_ptr<const CollisionShape2D> shape = reach > 0.0F ? CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, -reach}, .second = {0.0F, reach}, .radius = bone.radius * scale}) : CollisionShape2D::make(CollisionShape2D::Circle{.radius = bone.radius * scale});
-        bodies[part] = world.addBody({.shape = shape, .material = material, .filter = options.filter, .position = options.position + math::Vec2{0.0F, middle * scale}, .velocity = options.velocity});
+        bodies[part] = world.addBody({.shape = shape, .material = material, .filter = options.filter, .position = options.position + math::Vec2{0.0F, middle * scale}, .linearVelocity = options.velocity});
     }
 
     // Each joint resists bending with the torque that holds the limb below it out against standard gravity, times the stiffness, as a motor that aims at no motion.
@@ -71,8 +71,9 @@ void Ragdoll2D::build(World2D& world, const Options& options) {
         float mass = 0.0F;
         const float reach = measureLimb(link.child, link.at, mass) * scale;
         const float torque = options.stiffness * mass * math::Math::kStandardGravity * world.getPixelsPerMeter() * reach;
-        const Joint2D::Options joint{.anchorA = options.position + math::Vec2{0.0F, link.at * scale}, .enableLimit = true, .lower = link.lower, .upper = link.upper, .enableMotor = torque > 0.0F, .maxMotorTorque = torque};
-        joints.push_back(world.addJoint(Joint2D::Type::Revolute, getBody(link.parent), getBody(link.child), joint));
+        const Joint2D::MotorState state = torque > 0.0F ? Joint2D::MotorState::Velocity : Joint2D::MotorState::Off;
+        const Joint2D::Options joint{.point = options.position + math::Vec2{0.0F, link.at * scale}, .lower = link.lower, .upper = link.upper, .motor = {.state = state, .maxTorque = torque}};
+        joints.push_back(world.addJoint(Joint2D::Type::Hinge, getBody(link.parent), getBody(link.child), joint));
     }
 }
 

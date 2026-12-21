@@ -17,7 +17,7 @@ OneWay.code = [[
 local platform = world:addBody({type = 'static', shape = physics2d.newBox({300, 22}), oneWay = {0, -1}, friction = 0.8})  -- Solid only from above.
 hero:dropThrough(0.3)  -- Falls through the platform it stands on.
 platform.oneWay = nil  -- Makes the platform solid from every side.
-lift.velocity = {0, math.cos(time * 0.8) * 120}  -- A lift that the hero rides.]]
+lift.linearVelocity = {0, math.cos(time * 0.8) * 120}  -- A lift that the hero rides.]]
 
 OneWay.heroCategory = 1
 OneWay.solidCategory = 2
@@ -86,7 +86,7 @@ function OneWay:build()
 
     local reach = OneWay.height / 2 - OneWay.radius
     local capsule = physics2d.newCapsule({0, -reach}, {0, reach}, OneWay.radius)
-    self.hero = self.world:addBody({shape = capsule, friction = 0, category = OneWay.heroCategory, x = -660, y = OneWay.groundY - OneWay.height / 2 - 4, lockRotation = true, sleepEnabled = false})
+    self.hero = self.world:addBody({shape = capsule, friction = 0, category = OneWay.heroCategory, x = -660, y = OneWay.groundY - OneWay.height / 2 - 4, locks = {rotation = true}, sleepEnabled = false})
 end
 
 function OneWay:platform(kind, x, y, width)
@@ -104,7 +104,7 @@ end
 
 -- Returns the body the hero stands on, which it stands on when it is not rising and a short ray from its feet meets the ground or a platform.
 function OneWay:ground()
-    if self.hero.velocity.y < -50 then
+    if self.hero.linearVelocity.y < -50 then
         return nil
     end
     local x, y = self.hero.x, self.hero.y + OneWay.height / 2
@@ -144,7 +144,7 @@ function OneWay:update(dt)
         self:build()
     end
     local moveX, moveY = input.vector('move')
-    local velocity = self.hero.velocity
+    local velocity = self.hero.linearVelocity
     local ground = self:ground()
     if input.pressed('jump') and ground then
         if moveY > 0.5 then
@@ -154,15 +154,15 @@ function OneWay:update(dt)
         end
     end
     -- The hero keeps the speed of the platform it stands on, so it rides the moving one.
-    local carried = ground and ground.velocity.x or 0
-    self.hero.velocity = {moveX * OneWay.speed + carried, velocity.y}
+    local carried = ground and ground.linearVelocity.x or 0
+    self.hero.linearVelocity = {moveX * OneWay.speed + carried, velocity.y}
     self.heroArt:update(dt, moveX * OneWay.speed, ground ~= nil)
     self:status(self:place(ground) .. '.')
 end
 
 function OneWay:fixedUpdate(step)
     self.time = self.time + step
-    self.lift.velocity = {0, math.cos(self.time * 0.8) * OneWay.liftTravel * 0.8}
+    self.lift.linearVelocity = {0, math.cos(self.time * 0.8) * OneWay.liftTravel * 0.8}
     self:simulate(self.world, step)
 end
 

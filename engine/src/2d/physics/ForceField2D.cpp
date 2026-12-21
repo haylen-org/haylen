@@ -223,7 +223,7 @@ void ForceField2D::push(Body2D body) {
 
     const float mass = body.getMass();
     math::Vec2 force = options.acceleration ? pull * mass : pull;
-    force -= (body.getVelocity() - options.flow) * (options.linearDrag * mass);
+    force -= (body.getLinearVelocity() - options.flow) * (options.linearDrag * mass);
     body.applyForce(force, std::nullopt, false);
 
     if (options.angularDrag > 0.0F) {

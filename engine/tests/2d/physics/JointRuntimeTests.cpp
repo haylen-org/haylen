@@ -23,17 +23,17 @@ class JointRuntimeTest : public ::testing::Test {
 
     box2d::Backend2D backend;
     World2D world{{}, backend};
-    Body2D anchor = world.addBody({.type = Body2D::Type::Static});
 };
 
-TEST_F(JointRuntimeTest, RevoluteJointsReportTheirAngleAndChangeWhileRunning) {
+TEST_F(JointRuntimeTest, HingesReportTheirAngleAndChangeWhileRunning) {
     World2D space({.gravity = {}}, backend);
     const Body2D pin = space.addBody({.type = Body2D::Type::Static});
     Body2D lever = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 10.0F}}), .position = {50.0F, 0.0F}});
-    Joint2D hinge = space.addJoint(Joint2D::Type::Revolute, pin, lever, {.enableSpring = true, .hertz = 4.0F, .dampingRatio = 0.7F});
-    EXPECT_EQ(hinge.getType(), Joint2D::Type::Revolute);
-    EXPECT_EQ(hinge.getBodyA(), pin);
-    EXPECT_EQ(hinge.getBodyB(), lever);
+    const Joint2D::Motor spring{.state = Joint2D::MotorState::Position, .spring = {.frequency = 4.0F, .damping = 0.7F}};
+    Joint2D hinge = space.addJoint(Joint2D::Type::Hinge, pin, lever, {.motor = spring});
+    EXPECT_EQ(hinge.getType(), Joint2D::Type::Hinge);
+    EXPECT_EQ(hinge.getFirst(), pin);
+    EXPECT_EQ(hinge.getSecond(), lever);
     // clang-format off
     const auto run = [&space](float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
@@ -44,124 +44,139 @@ TEST_F(JointRuntimeTest, RevoluteJointsReportTheirAngleAndChangeWhileRunning) {
     run(2.0F);
     EXPECT_NEAR(hinge.getAngle(), 0.0F, 0.05F);
 
-    // The spring pulls the lever to a new target, and limits stop it short of the target.
-    hinge.setTargetAngle(0.8F);
-    EXPECT_FLOAT_EQ(hinge.getTargetAngle(), 0.8F);
+    // The motor of position pulls the lever to a new target, and limits stop it short of the target.
+    hinge.setMotor({.state = Joint2D::MotorState::Position, .targetPosition = 0.8F, .spring = {.frequency = 4.0F, .damping = 0.7F}});
+    EXPECT_FLOAT_EQ(hinge.getMotor().targetPosition, 0.8F);
     run(3.0F);
     EXPECT_NEAR(hinge.getAngle(), 0.8F, 0.05F);
     EXPECT_NEAR(hinge.getAngle(), lever.getRotation(), 1e-3F);
     hinge.setLimits(-0.2F, 0.3F);
-    hinge.setLimitEnabled(true);
-    EXPECT_TRUE(hinge.isLimitEnabled());
     EXPECT_FLOAT_EQ(hinge.getLower(), -0.2F);
     EXPECT_FLOAT_EQ(hinge.getUpper(), 0.3F);
     run(2.0F);
     EXPECT_LT(hinge.getAngle(), 0.32F);
 
-    hinge.setHertz(2.0F);
-    hinge.setDampingRatio(0.2F);
-    EXPECT_FLOAT_EQ(hinge.getHertz(), 2.0F);
-    EXPECT_FLOAT_EQ(hinge.getDampingRatio(), 0.2F);
-    hinge.setMotorEnabled(true);
-    hinge.setMaxMotorTorque(1000.0F);
-    EXPECT_NEAR(hinge.getMaxMotorTorque(), 1000.0F, 0.1F);
+    hinge.setMotor({.state = Joint2D::MotorState::Velocity, .maxTorque = 1000.0F});
+    const Joint2D::Motor motor = hinge.getMotor();
+    EXPECT_EQ(motor.state, Joint2D::MotorState::Velocity);
+    EXPECT_NEAR(motor.maxTorque, 1000.0F, 0.1F);
     EXPECT_THROW(hinge.setLimits(1.0F, 0.0F), std::invalid_argument);
     EXPECT_THROW(hinge.setLimits(-4.0F, 0.0F), std::invalid_argument);
+    EXPECT_THROW(hinge.setMotor({.maxTorque = -1.0F}), std::invalid_argument);
     EXPECT_THROW((void)hinge.getLength(), std::logic_error);
     EXPECT_THROW((void)hinge.getTarget(), std::logic_error);
+    EXPECT_THROW((void)hinge.getSpring(), std::logic_error);
 }
 
-TEST_F(JointRuntimeTest, RopeJointsSlackAndLimitTheirLength) {
-    // A distance joint with a spring of no stiffness is slack below its maximum, which reeling in shortens.
+TEST_F(JointRuntimeTest, RopesToTheWorldSlackAndLimitTheirLength) {
+    // A distance joint with limits is slack below its upper limit, which reeling in shortens, and a joint to the world holds its second point in the world.
     Body2D hero = box({0.0F, 100.0F});
-    Joint2D rope = world.addJoint(Joint2D::Type::Distance, anchor, hero, {.anchorB = {0.0F, 100.0F}, .enableLimit = true, .lower = 0.0F, .upper = 200.0F, .enableSpring = true});
+    Joint2D rope = world.addJoint(Joint2D::Type::Distance, hero, std::nullopt, {.point = {0.0F, 100.0F}, .secondPoint = math::Vec2{}, .lower = 0.0F, .upper = 200.0F});
+    EXPECT_EQ(rope.getFirst(), hero);
+    EXPECT_FALSE(rope.getSecond().has_value());
     float farthest = 0.0F;
     for (int step = 0; step < 300; ++step) {
         world.step(1.0F / 60.0F);
         farthest = std::max(farthest, hero.getPosition().getLength());
     }
 
-    EXPECT_NEAR(rope.getCurrentLength(), 200.0F, 2.0F);
+    EXPECT_NEAR(rope.getLength(), 200.0F, 2.0F);
     EXPECT_LT(farthest, 203.0F);
-    EXPECT_NEAR(math::Vec2::distance(rope.getAnchorA(), {0.0F, 0.0F}), 0.0F, 0.01F);
-    EXPECT_NEAR(math::Vec2::distance(rope.getAnchorB(), hero.getPosition()), 0.0F, 0.01F);
+    EXPECT_NEAR(math::Vec2::distance(rope.getPoint(), hero.getPosition()), 0.0F, 0.01F);
+    EXPECT_NEAR(math::Vec2::distance(rope.getSecondPoint(), {0.0F, 0.0F}), 0.0F, 0.01F);
 
     rope.setLimits(0.0F, 120.0F);
     simulate(2.0F);
-    EXPECT_LT(rope.getCurrentLength(), 122.0F);
-    rope.setLength(80.0F);
-    EXPECT_NEAR(rope.getLength(), 80.0F, 1e-3F);
-    EXPECT_THROW(rope.setLength(0.0F), std::invalid_argument);
+    EXPECT_LT(rope.getLength(), 122.0F);
+    rope.setRestLength(80.0F);
+    EXPECT_NEAR(rope.getRestLength(), 80.0F, 1e-3F);
+    EXPECT_THROW(rope.setRestLength(0.0F), std::invalid_argument);
+    EXPECT_THROW((void)world.addJoint(Joint2D::Type::Distance, hero, std::nullopt, {.lower = 0.0F}), std::invalid_argument);
+    EXPECT_THROW((void)world.addJoint(Joint2D::Type::Filter, hero, std::nullopt), std::invalid_argument);
+    EXPECT_THROW((void)world.addJoint(Joint2D::Type::Fixed, hero, hero), std::invalid_argument);
 }
 
-TEST_F(JointRuntimeTest, PrismaticLiftsCarryLoadsToTheirLimit) {
+TEST_F(JointRuntimeTest, SliderLiftsCarryLoadsToTheirLimit) {
     // A lift whose motor force is twice the weight of itself and its load raises the load to the upper limit.
     Body2D lift = box({0.0F, 0.0F});
-    Joint2D piston = world.addJoint(Joint2D::Type::Prismatic, anchor, lift, {.enableLimit = true, .lower = -300.0F, .upper = 0.0F, .enableMotor = true, .motorSpeed = -200.0F, .axis = {0.0F, 1.0F}});
+    Joint2D piston = world.addJoint(Joint2D::Type::Slider, lift, std::nullopt, {.axis = {0.0F, 1.0F}, .lower = -300.0F, .upper = 0.0F, .motor = {.state = Joint2D::MotorState::Velocity, .targetVelocity = -200.0F, .maxForce = 0.0F}});
     Body2D crate = box({0.0F, -21.0F});
     const float weight = (lift.getMass() + crate.getMass()) * 980.0F;
-    piston.setMaxMotorForce(weight * 2.0F);
-    EXPECT_NEAR(piston.getMaxMotorForce(), weight * 2.0F, weight * 0.01F);
+    piston.setMotor({.state = Joint2D::MotorState::Velocity, .targetVelocity = -200.0F, .maxForce = weight * 2.0F});
+    EXPECT_NEAR(piston.getMotor().maxForce, weight * 2.0F, weight * 0.01F);
     simulate(3.0F);
-    EXPECT_NEAR(piston.getTranslation(), -300.0F, 1.0F);
+    EXPECT_NEAR(piston.getPosition(), -300.0F, 1.0F);
     EXPECT_LT(crate.getPosition().y, -310.0F);
-    piston.setTargetTranslation(-100.0F);
-    EXPECT_NEAR(piston.getTargetTranslation(), -100.0F, 1e-3F);
+    piston.setMotor({.state = Joint2D::MotorState::Position, .targetPosition = -100.0F});
+    EXPECT_NEAR(piston.getMotor().targetPosition, -100.0F, 1e-3F);
+    EXPECT_EQ(piston.getMotor().state, Joint2D::MotorState::Position);
+    EXPECT_THROW((void)world.addJoint(Joint2D::Type::Wheel, crate, std::nullopt, {.motor = {.state = Joint2D::MotorState::Position}}), std::invalid_argument);
 }
 
 TEST_F(JointRuntimeTest, JointsBreakAboveTheirBreakForce) {
-    // A weld holds a box under a break force of five times its weight, and lets go once the load passes it.
+    // A fixed joint holds a box to the world under a break force of five times its weight, and lets go once the load passes it.
     Body2D shelf = box({0.0F, 0.0F});
     const float weight = shelf.getMass() * 980.0F;
-    Joint2D weld = world.addJoint(Joint2D::Type::Weld, anchor, shelf, {.breakForce = weight * 5.0F});
-    EXPECT_NEAR(weld.getBreakForce().value_or(0.0F), weight * 5.0F, weight * 0.01F);
+    Joint2D glue = world.addJoint(Joint2D::Type::Fixed, shelf, std::nullopt, {.breakForce = weight * 5.0F});
+    EXPECT_NEAR(glue.getBreakForce().value_or(0.0F), weight * 5.0F, weight * 0.01F);
     simulate(2.0F);
-    EXPECT_TRUE(weld.isValid());
-    EXPECT_NEAR(weld.getConstraintForce().getLength(), weight, weight * 0.05F);
+    EXPECT_TRUE(glue.isValid());
+    EXPECT_NEAR(glue.getLoad().force, weight, weight * 0.05F);
 
     Body2D anvil = box({0.0F, -100.0F}, 10.0F);
     std::size_t breaks = 0;
     for (int step = 0; step < 120 && breaks == 0; ++step) {
         world.step(1.0F / 60.0F);
-        breaks += world.getJointBreaks().size();
+        for (const World2D::JointBreak& broken : world.getJointBreaks()) {
+            EXPECT_EQ(broken.first, shelf);
+            EXPECT_FALSE(broken.second.has_value());
+            EXPECT_GT(broken.load.force, weight * 5.0F);
+            ++breaks;
+        }
     }
 
     EXPECT_EQ(breaks, 1U);
-    EXPECT_FALSE(weld.isValid());
+    EXPECT_FALSE(glue.isValid());
     EXPECT_GT(anvil.getMass(), 0.0F);
-    EXPECT_THROW((void)world.addJoint(Joint2D::Type::Weld, anchor, anvil, {.breakTorque = -1.0F}), std::invalid_argument);
+    EXPECT_THROW((void)world.addJoint(Joint2D::Type::Fixed, anvil, std::nullopt, {.breakTorque = -1.0F}), std::invalid_argument);
 }
 
-TEST_F(JointRuntimeTest, MotorAndMouseJointsChangeWhileRunning) {
+TEST_F(JointRuntimeTest, MotorAndTargetJointsChangeWhileRunning) {
     Body2D puppet = box({100.0F, 0.0F});
-    Joint2D motor = world.addJoint(Joint2D::Type::Motor, anchor, puppet, {.maxMotorForce = 100000.0F, .maxMotorTorque = 100000.0F});
+    Joint2D motor = world.addJoint(Joint2D::Type::Motor, puppet, std::nullopt, {.motor = {.maxForce = 100000.0F, .maxTorque = 100000.0F}});
     EXPECT_NEAR(motor.getLinearOffset().x, 100.0F, 1e-3F);
     motor.setLinearOffset({0.0F, -100.0F});
     motor.setAngularOffset(0.5F);
     simulate(2.0F);
     EXPECT_NEAR(puppet.getPosition().y, -100.0F, 2.0F);
     EXPECT_NEAR(puppet.getRotation(), 0.5F, 0.05F);
-    EXPECT_TRUE(motor.isSpringEnabled());
-    motor.setHertz(4.0F);
-    motor.setDampingRatio(0.5F);
-    EXPECT_FLOAT_EQ(motor.getHertz(), 4.0F);
-    EXPECT_FLOAT_EQ(motor.getDampingRatio(), 0.5F);
+    motor.setSpring({.frequency = 4.0F, .damping = 0.5F});
+    EXPECT_EQ(motor.getSpring(), (Joint2D::Spring{.frequency = 4.0F, .damping = 0.5F}));
 
     Body2D crate = box({400.0F, 0.0F});
-    Joint2D drag = world.addJoint(Joint2D::Type::Mouse, anchor, crate, {.anchorB = {400.0F, 0.0F}});
-    drag.setMaxMotorForce(crate.getMass() * 40000.0F);
-    drag.setHertz(6.0F);
+    Joint2D drag = world.addJoint(Joint2D::Type::Target, crate, std::nullopt, {.point = {400.0F, 0.0F}});
+    drag.setMotor({.maxForce = crate.getMass() * 40000.0F});
+    drag.setSpring({.frequency = 6.0F, .damping = 1.0F});
     drag.setTarget({400.0F, -200.0F});
     simulate(1.0F);
     EXPECT_NEAR(crate.getPosition().y, -200.0F, 5.0F);
-    EXPECT_EQ(drag.getType(), Joint2D::Type::Mouse);
+    EXPECT_EQ(drag.getType(), Joint2D::Type::Target);
     EXPECT_EQ(motor.getType(), Joint2D::Type::Motor);
     EXPECT_NEAR(drag.getTarget().y, -200.0F, 1e-3F);
-    drag.setConstraintHertz(30.0F);
-    drag.setConstraintDampingRatio(1.0F);
-    EXPECT_FLOAT_EQ(drag.getConstraintHertz(), 30.0F);
-    EXPECT_FLOAT_EQ(drag.getConstraintDampingRatio(), 1.0F);
-    EXPECT_THROW(drag.setConstraintHertz(0.0F), std::invalid_argument);
+    drag.setConstraintSpring({.frequency = 30.0F, .damping = 1.0F});
+    EXPECT_EQ(drag.getConstraintSpring(), (Joint2D::Spring{.frequency = 30.0F, .damping = 1.0F}));
+    EXPECT_THROW(drag.setConstraintSpring({.frequency = 0.0F, .damping = 1.0F}), std::invalid_argument);
+    EXPECT_THROW(drag.setMotor({.state = Joint2D::MotorState::Velocity}), std::invalid_argument);
+
+    // A target joint between two bodies pulls the point of its first body toward its second point, which moves with the second body.
+    Body2D load = box({600.0F, 0.0F});
+    Joint2D tow = world.addJoint(Joint2D::Type::Target, load, crate, {.point = {600.0F, 0.0F}, .secondPoint = crate.getPosition()});
+    EXPECT_EQ(tow.getFirst(), load);
+    EXPECT_EQ(tow.getSecond(), crate);
+    EXPECT_NEAR(tow.getPoint().x, 600.0F, 1e-3F);
+    EXPECT_NEAR(tow.getTarget().x, crate.getPosition().x, 1e-3F);
+    EXPECT_NEAR(tow.getTarget().y, crate.getPosition().y, 1e-3F);
+    EXPECT_EQ(tow.getTarget(), tow.getSecondPoint());
 }
 
 } // namespace haylen::physics2d
