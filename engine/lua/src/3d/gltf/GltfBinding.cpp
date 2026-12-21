@@ -464,9 +464,21 @@ void GltfBinding::setTextureInfo(lua_State* L, int graph, const char* key, const
         return;
     }
 
-    lua_createtable(L, 0, 4);
+    lua_createtable(L, 0, 5);
     setReference(L, graph, "texture", "textures", texture->index);
     set(L, "texCoord", texture->texCoord);
+    if (texture->transform) {
+        lua_createtable(L, 0, 4);
+        set(L, "offset", texture->transform->offset);
+        set(L, "rotation", texture->transform->rotation);
+        set(L, "scale", texture->transform->scale);
+        if (texture->transform->texCoord) {
+            set(L, "texCoord", *texture->transform->texCoord);
+        }
+
+        lua_setfield(L, -2, "transform");
+    }
+
     setJson(L, "extras", texture->extras);
     setJson(L, "extensions", texture->extensions);
     lua_setfield(L, -2, key);
@@ -629,6 +641,71 @@ void GltfBinding::fillMaterial(lua_State* L, int graph, const haylen::gltf::Mate
     set(L, "doubleSided", material.doubleSided);
     setJson(L, "pbrExtras", material.pbrExtras);
     setJson(L, "pbrExtensions", material.pbrExtensions);
+    fillMaterialLayers(L, graph, material);
+}
+
+// Each layer is a table of the values and textures of its extension, set only for a material that has the extension.
+void GltfBinding::fillMaterialLayers(lua_State* L, int graph, const haylen::gltf::Material& material) {
+    if (material.clearcoat) {
+        lua_createtable(L, 0, 6);
+        set(L, "factor", material.clearcoat->factor);
+        setTextureInfo(L, graph, "texture", material.clearcoat->texture);
+        set(L, "roughnessFactor", material.clearcoat->roughnessFactor);
+        setTextureInfo(L, graph, "roughnessTexture", material.clearcoat->roughnessTexture);
+        setTextureInfo(L, graph, "normalTexture", material.clearcoat->normalTexture);
+        set(L, "normalScale", material.clearcoat->normalScale);
+        lua_setfield(L, -2, "clearcoat");
+    }
+
+    if (material.specular) {
+        lua_createtable(L, 0, 4);
+        set(L, "factor", material.specular->factor);
+        setTextureInfo(L, graph, "texture", material.specular->texture);
+        set(L, "colorFactor", material.specular->colorFactor);
+        setTextureInfo(L, graph, "colorTexture", material.specular->colorTexture);
+        lua_setfield(L, -2, "specular");
+    }
+
+    if (material.sheen) {
+        lua_createtable(L, 0, 4);
+        set(L, "colorFactor", material.sheen->colorFactor);
+        setTextureInfo(L, graph, "colorTexture", material.sheen->colorTexture);
+        set(L, "roughnessFactor", material.sheen->roughnessFactor);
+        setTextureInfo(L, graph, "roughnessTexture", material.sheen->roughnessTexture);
+        lua_setfield(L, -2, "sheen");
+    }
+
+    if (material.iridescence) {
+        lua_createtable(L, 0, 6);
+        set(L, "factor", material.iridescence->factor);
+        setTextureInfo(L, graph, "texture", material.iridescence->texture);
+        set(L, "ior", material.iridescence->ior);
+        set(L, "thicknessMinimum", material.iridescence->thicknessMinimum);
+        set(L, "thicknessMaximum", material.iridescence->thicknessMaximum);
+        setTextureInfo(L, graph, "thicknessTexture", material.iridescence->thicknessTexture);
+        lua_setfield(L, -2, "iridescence");
+    }
+
+    if (material.anisotropy) {
+        lua_createtable(L, 0, 3);
+        set(L, "strength", material.anisotropy->strength);
+        set(L, "rotation", material.anisotropy->rotation);
+        setTextureInfo(L, graph, "texture", material.anisotropy->texture);
+        lua_setfield(L, -2, "anisotropy");
+    }
+
+    if (material.diffuseTransmission) {
+        lua_createtable(L, 0, 4);
+        set(L, "factor", material.diffuseTransmission->factor);
+        setTextureInfo(L, graph, "texture", material.diffuseTransmission->texture);
+        set(L, "colorFactor", material.diffuseTransmission->colorFactor);
+        setTextureInfo(L, graph, "colorTexture", material.diffuseTransmission->colorTexture);
+        lua_setfield(L, -2, "diffuseTransmission");
+    }
+
+    if (material.dispersion) {
+        set(L, "dispersion", *material.dispersion);
+    }
 }
 
 void GltfBinding::fillMesh(lua_State* L, int graph, const haylen::gltf::Mesh& mesh) {

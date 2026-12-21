@@ -67,6 +67,11 @@ class DocumentParser final {
 
     [[nodiscard]] Accessor::Sparse readSparse(const core::Json& object, const std::string& owner);
     [[nodiscard]] std::optional<Material::TextureInfo> readTextureInfo(const core::Json& object, std::string_view key, const std::string& owner);
+    [[nodiscard]] std::optional<Material::TextureTransform> readTextureTransform(const core::Json& extensions, const std::string& owner);
+    void readMaterialLayers(Material& material, const std::string& owner);
+    [[nodiscard]] float readShare(const core::Json& object, std::string_view key, const std::string& owner, float fallback) const;
+    [[nodiscard]] math::Vec3 readColor(const core::Json& object, std::string_view key, const std::string& owner, math::Vec3 fallback, bool unit);
+    [[nodiscard]] math::Vec2 readPair(const core::Json& object, std::string_view key, const std::string& owner, math::Vec2 fallback);
     [[nodiscard]] Mesh::Primitive readPrimitive(const core::Json& object, const std::string& owner);
     [[nodiscard]] std::vector<Mesh::Attribute> readAttributes(const core::Json& object, const std::string& owner);
     void readNodeTransform(const core::Json& object, const std::string& owner, Node& node);

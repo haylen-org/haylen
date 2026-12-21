@@ -216,6 +216,42 @@ TEST_F(ReaderTest, ReadsCamerasAndKeepsExtensionsItOnlyUses) {
     EXPECT_EQ(document.nodes.at(3).extensions.at("KHR_lights_punctual").at("light"), 0);
 }
 
+// The extensions of the layers of materials read into the values of the material with the defaults of their specifications, and the texture transform into the texture that a layer reads.
+TEST_F(ReaderTest, ReadsTheLayersOfMaterialsAndTheTransformsOfTheirTextures) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["extensionsUsed"] = {"KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_dispersion", "KHR_materials_iridescence", "KHR_texture_transform"};
+    file.document["extensionsRequired"] = {"KHR_materials_clearcoat"};
+    file.document["textures"] = {core::Json::object()};
+    const core::Json transform = {{"KHR_texture_transform", {{"offset", {0.5, 0.25}}, {"rotation", 1.5}, {"texCoord", 1}}}};
+    const core::Json clearcoat = {{"clearcoatFactor", 1.0}, {"clearcoatRoughnessFactor", 0.2}, {"clearcoatNormalTexture", {{"index", 0}, {"scale", 0.5}, {"extensions", transform}}}};
+    const core::Json layers = {{"KHR_materials_clearcoat", clearcoat}, {"KHR_materials_sheen", {{"sheenColorFactor", {1.0, 0.5, 0.0}}}}, {"KHR_materials_dispersion", {{"dispersion", 0.4}}}, {"KHR_materials_iridescence", core::Json::object()}};
+    file.document["materials"] = {{{"extensions", layers}}};
+    const Document document = Reader::read(test::GltfFiles::glb(file), "models/triangle.glb");
+
+    const Material& material = document.materials.at(0);
+    ASSERT_TRUE(material.clearcoat.has_value());
+    EXPECT_EQ(material.clearcoat->factor, 1.0F);
+    EXPECT_EQ(material.clearcoat->roughnessFactor, 0.2F);
+    EXPECT_EQ(material.clearcoat->normalScale, 0.5F);
+    ASSERT_TRUE(material.clearcoat->normalTexture.has_value());
+    ASSERT_TRUE(material.clearcoat->normalTexture->transform.has_value());
+    EXPECT_EQ(material.clearcoat->normalTexture->transform->offset, (math::Vec2{0.5F, 0.25F}));
+    EXPECT_EQ(material.clearcoat->normalTexture->transform->rotation, 1.5F);
+    EXPECT_EQ(material.clearcoat->normalTexture->transform->scale, (math::Vec2{1.0F, 1.0F}));
+    EXPECT_EQ(material.clearcoat->normalTexture->transform->texCoord, 1U);
+    ASSERT_TRUE(material.sheen.has_value());
+    EXPECT_EQ(material.sheen->colorFactor.y, 0.5F);
+    EXPECT_EQ(material.dispersion, 0.4F);
+    ASSERT_TRUE(material.iridescence.has_value());
+    EXPECT_EQ(material.iridescence->ior, 1.3F);
+    EXPECT_EQ(material.iridescence->thicknessMaximum, 400.0F);
+    EXPECT_FALSE(material.specular.has_value());
+    EXPECT_FALSE(material.anisotropy.has_value());
+
+    file.document["materials"][0]["extensions"]["KHR_materials_sheen"]["sheenColorFactor"] = {1.5, 0.0, 0.0};
+    EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(file), "models/triangle.glb")), ReadError);
+}
+
 // A grid of 49 materials that share one sphere keeps a material for every metalness and roughness.
 TEST_F(ReaderTest, ReadsTheGridOfMaterials) {
     const Document document = read("material-grid.glb");

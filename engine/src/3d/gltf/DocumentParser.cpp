@@ -557,7 +557,139 @@ std::optional<Material::TextureInfo> DocumentParser::readTextureInfo(const core:
     texture.texCoord = static_cast<std::uint32_t>(readOptionalInteger(*info, "texCoord", infoOwner, 0, 999999999).value_or(0));
     texture.extras = readExtras(*info);
     texture.extensions = readExtensions(*info, infoOwner);
+    texture.transform = readTextureTransform(texture.extensions, infoOwner);
     return texture;
+}
+
+std::optional<Material::TextureTransform> DocumentParser::readTextureTransform(const core::Json& extensions, const std::string& owner) {
+    const core::Json* object = extensions.is_object() ? findObject(extensions, "KHR_texture_transform", owner) : nullptr;
+    if (object == nullptr) {
+        return std::nullopt;
+    }
+
+    const std::string transformOwner = Diagnostics::key("KHR_texture_transform", owner);
+    Material::TextureTransform transform;
+    transform.offset = readPair(*object, "offset", transformOwner, {});
+    transform.rotation = readOptionalFloat(*object, "rotation", transformOwner).value_or(0.0F);
+    transform.scale = readPair(*object, "scale", transformOwner, {1.0F, 1.0F});
+    if (const std::optional<std::uint64_t> texCoord = readOptionalInteger(*object, "texCoord", transformOwner, 0, 999999999)) {
+        transform.texCoord = static_cast<std::uint32_t>(*texCoord);
+    }
+
+    return transform;
+}
+
+// Each extension of the layers of a material keeps the ranges that the specification of glTF gives its values.
+void DocumentParser::readMaterialLayers(Material& material, const std::string& owner) {
+    const core::Json& extensions = material.extensions;
+    if (!extensions.is_object()) {
+        return;
+    }
+
+    if (const core::Json* object = findObject(extensions, "KHR_materials_clearcoat", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_clearcoat", owner);
+        Material::Clearcoat clearcoat;
+        clearcoat.factor = readShare(*object, "clearcoatFactor", layerOwner, 0.0F);
+        clearcoat.texture = readTextureInfo(*object, "clearcoatTexture", layerOwner);
+        clearcoat.roughnessFactor = readShare(*object, "clearcoatRoughnessFactor", layerOwner, 0.0F);
+        clearcoat.roughnessTexture = readTextureInfo(*object, "clearcoatRoughnessTexture", layerOwner);
+        clearcoat.normalTexture = readTextureInfo(*object, "clearcoatNormalTexture", layerOwner);
+        if (clearcoat.normalTexture) {
+            clearcoat.normalScale = readOptionalFloat(object->at("clearcoatNormalTexture"), "scale", Diagnostics::key("clearcoatNormalTexture", layerOwner)).value_or(1.0F);
+        }
+
+        material.clearcoat = clearcoat;
+    }
+
+    if (const core::Json* object = findObject(extensions, "KHR_materials_specular", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_specular", owner);
+        Material::Specular specular;
+        specular.factor = readShare(*object, "specularFactor", layerOwner, 1.0F);
+        specular.texture = readTextureInfo(*object, "specularTexture", layerOwner);
+        specular.colorFactor = readColor(*object, "specularColorFactor", layerOwner, {1.0F, 1.0F, 1.0F}, false);
+        specular.colorTexture = readTextureInfo(*object, "specularColorTexture", layerOwner);
+        material.specular = specular;
+    }
+
+    if (const core::Json* object = findObject(extensions, "KHR_materials_sheen", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_sheen", owner);
+        Material::Sheen sheen;
+        sheen.colorFactor = readColor(*object, "sheenColorFactor", layerOwner, {}, true);
+        sheen.colorTexture = readTextureInfo(*object, "sheenColorTexture", layerOwner);
+        sheen.roughnessFactor = readShare(*object, "sheenRoughnessFactor", layerOwner, 0.0F);
+        sheen.roughnessTexture = readTextureInfo(*object, "sheenRoughnessTexture", layerOwner);
+        material.sheen = sheen;
+    }
+
+    if (const core::Json* object = findObject(extensions, "KHR_materials_iridescence", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_iridescence", owner);
+        Material::Iridescence iridescence;
+        iridescence.factor = readShare(*object, "iridescenceFactor", layerOwner, 0.0F);
+        iridescence.texture = readTextureInfo(*object, "iridescenceTexture", layerOwner);
+        iridescence.ior = readOptionalFloat(*object, "iridescenceIor", layerOwner).value_or(1.3F);
+        requireRange(iridescence.ior, 1.0, std::numeric_limits<double>::max(), "iridescenceIor", layerOwner);
+        iridescence.thicknessMinimum = readOptionalFloat(*object, "iridescenceThicknessMinimum", layerOwner).value_or(100.0F);
+        requireRange(iridescence.thicknessMinimum, 0.0, std::numeric_limits<double>::max(), "iridescenceThicknessMinimum", layerOwner);
+        iridescence.thicknessMaximum = readOptionalFloat(*object, "iridescenceThicknessMaximum", layerOwner).value_or(400.0F);
+        requireRange(iridescence.thicknessMaximum, 0.0, std::numeric_limits<double>::max(), "iridescenceThicknessMaximum", layerOwner);
+        iridescence.thicknessTexture = readTextureInfo(*object, "iridescenceThicknessTexture", layerOwner);
+        material.iridescence = iridescence;
+    }
+
+    if (const core::Json* object = findObject(extensions, "KHR_materials_anisotropy", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_anisotropy", owner);
+        Material::Anisotropy anisotropy;
+        anisotropy.strength = readShare(*object, "anisotropyStrength", layerOwner, 0.0F);
+        anisotropy.rotation = readOptionalFloat(*object, "anisotropyRotation", layerOwner).value_or(0.0F);
+        anisotropy.texture = readTextureInfo(*object, "anisotropyTexture", layerOwner);
+        material.anisotropy = anisotropy;
+    }
+
+    if (const core::Json* object = findObject(extensions, "KHR_materials_diffuse_transmission", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_diffuse_transmission", owner);
+        Material::DiffuseTransmission transmission;
+        transmission.factor = readShare(*object, "diffuseTransmissionFactor", layerOwner, 0.0F);
+        transmission.texture = readTextureInfo(*object, "diffuseTransmissionTexture", layerOwner);
+        transmission.colorFactor = readColor(*object, "diffuseTransmissionColorFactor", layerOwner, {1.0F, 1.0F, 1.0F}, true);
+        transmission.colorTexture = readTextureInfo(*object, "diffuseTransmissionColorTexture", layerOwner);
+        material.diffuseTransmission = transmission;
+    }
+
+    if (const core::Json* object = findObject(extensions, "KHR_materials_dispersion", owner)) {
+        const std::string layerOwner = Diagnostics::key("KHR_materials_dispersion", owner);
+        const float dispersion = readOptionalFloat(*object, "dispersion", layerOwner).value_or(0.0F);
+        requireRange(dispersion, 0.0, std::numeric_limits<double>::max(), "dispersion", layerOwner);
+        material.dispersion = dispersion;
+    }
+}
+
+float DocumentParser::readShare(const core::Json& object, std::string_view key, const std::string& owner, float fallback) const {
+    const float value = readOptionalFloat(object, key, owner).value_or(fallback);
+    requireRange(value, 0.0, 1.0, key, owner);
+    return value;
+}
+
+// A color of three numbers, each from 0 to 1 or, for a color that may brighten, of 0 or more.
+math::Vec3 DocumentParser::readColor(const core::Json& object, std::string_view key, const std::string& owner, math::Vec3 fallback, bool unit) {
+    if (find(object, key) == nullptr) {
+        return fallback;
+    }
+
+    const std::vector<float> color = readFloats(object, key, owner, 3);
+    for (const float component : color) {
+        requireRange(component, 0.0, unit ? 1.0 : std::numeric_limits<double>::max(), key, owner);
+    }
+
+    return {color[0], color[1], color[2]};
+}
+
+math::Vec2 DocumentParser::readPair(const core::Json& object, std::string_view key, const std::string& owner, math::Vec2 fallback) {
+    if (find(object, key) == nullptr) {
+        return fallback;
+    }
+
+    const std::vector<float> pair = readFloats(object, key, owner, 2);
+    return {pair[0], pair[1]};
 }
 
 void DocumentParser::readMaterials() {
@@ -567,14 +699,6 @@ void DocumentParser::readMaterials() {
         const std::string owner = Diagnostics::item("material", index);
         Material material;
         material.name = readOptionalString(object, "name", owner).value_or("");
-        // clang-format off
-        const auto readUnit = [&](const core::Json& holder, std::string_view key, const std::string& holderName, float fallback) {
-            const float value = readOptionalFloat(holder, key, holderName).value_or(fallback);
-            requireRange(value, 0.0, 1.0, key, holderName);
-            return value;
-        };
-        // clang-format on
-
         if (const core::Json* pbr = findObject(object, "pbrMetallicRoughness", owner)) {
             const std::string pbrOwner = Diagnostics::key("pbrMetallicRoughness", owner);
             if (find(*pbr, "baseColorFactor") != nullptr) {
@@ -587,8 +711,8 @@ void DocumentParser::readMaterials() {
             }
 
             material.baseColorTexture = readTextureInfo(*pbr, "baseColorTexture", pbrOwner);
-            material.metallicFactor = readUnit(*pbr, "metallicFactor", pbrOwner, 1.0F);
-            material.roughnessFactor = readUnit(*pbr, "roughnessFactor", pbrOwner, 1.0F);
+            material.metallicFactor = readShare(*pbr, "metallicFactor", pbrOwner, 1.0F);
+            material.roughnessFactor = readShare(*pbr, "roughnessFactor", pbrOwner, 1.0F);
             material.metallicRoughnessTexture = readTextureInfo(*pbr, "metallicRoughnessTexture", pbrOwner);
             material.pbrExtras = readExtras(*pbr);
             material.pbrExtensions = readExtensions(*pbr, pbrOwner);
@@ -601,7 +725,7 @@ void DocumentParser::readMaterials() {
 
         material.occlusionTexture = readTextureInfo(object, "occlusionTexture", owner);
         if (material.occlusionTexture) {
-            material.occlusionStrength = readUnit(object.at("occlusionTexture"), "strength", Diagnostics::key("occlusionTexture", owner), 1.0F);
+            material.occlusionStrength = readShare(object.at("occlusionTexture"), "strength", Diagnostics::key("occlusionTexture", owner), 1.0F);
         }
 
         material.emissiveTexture = readTextureInfo(object, "emissiveTexture", owner);
@@ -631,6 +755,7 @@ void DocumentParser::readMaterials() {
         material.doubleSided = readBool(object, "doubleSided", owner);
         material.extras = readExtras(object);
         material.extensions = readExtensions(object, owner);
+        readMaterialLayers(material, owner);
         document.materials.push_back(std::move(material));
     }
 }

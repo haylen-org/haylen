@@ -8,6 +8,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 
@@ -22,12 +23,72 @@ struct Material {
         Blend,
     };
 
-    // A texture that a material reads, with the set of texture coordinates it reads at, `TEXCOORD_<texCoord>` of the primitive.
+    // The texture transform of `KHR_texture_transform`, which scales the texture coordinates, turns them by the rotation in radians and moves them by the offset, and may read another set of texture coordinates.
+    struct TextureTransform {
+        math::Vec2 offset{};
+        float rotation = 0.0F;
+        math::Vec2 scale{1.0F, 1.0F};
+        std::optional<std::uint32_t> texCoord;
+    };
+
+    // A texture that a material reads, with the set of texture coordinates it reads at, `TEXCOORD_<texCoord>` of the primitive, and its texture transform.
     struct TextureInfo {
         std::size_t index = 0;
         std::uint32_t texCoord = 0;
+        std::optional<TextureTransform> transform;
         core::Json extras;
         core::Json extensions;
+    };
+
+    // The clear coat of `KHR_materials_clearcoat`: its share in the red channel of its texture, its roughness in the green channel of its roughness texture, and its normal texture with its scale.
+    struct Clearcoat {
+        float factor = 0.0F;
+        std::optional<TextureInfo> texture;
+        float roughnessFactor = 0.0F;
+        std::optional<TextureInfo> roughnessTexture;
+        std::optional<TextureInfo> normalTexture;
+        float normalScale = 1.0F;
+    };
+
+    // The specular layer of `KHR_materials_specular`: its strength in the alpha channel of its texture and its linear color in the colors of its color texture, which is sRGB.
+    struct Specular {
+        float factor = 1.0F;
+        std::optional<TextureInfo> texture;
+        math::Vec3 colorFactor{1.0F, 1.0F, 1.0F};
+        std::optional<TextureInfo> colorTexture;
+    };
+
+    // The sheen of `KHR_materials_sheen`: its linear color in the colors of its color texture, which is sRGB, and its roughness in the alpha channel of its roughness texture.
+    struct Sheen {
+        math::Vec3 colorFactor{0.0F, 0.0F, 0.0F};
+        std::optional<TextureInfo> colorTexture;
+        float roughnessFactor = 0.0F;
+        std::optional<TextureInfo> roughnessTexture;
+    };
+
+    // The thin film of `KHR_materials_iridescence`: its share in the red channel of its texture, its index of refraction, and its thickness in nanometers from the minimum to the maximum by the green channel of its thickness texture.
+    struct Iridescence {
+        float factor = 0.0F;
+        std::optional<TextureInfo> texture;
+        float ior = 1.3F;
+        float thicknessMinimum = 100.0F;
+        float thicknessMaximum = 400.0F;
+        std::optional<TextureInfo> thicknessTexture;
+    };
+
+    // The stretched highlight of `KHR_materials_anisotropy`: its strength, the turn in radians of its direction from the tangent, and its texture, whose red and green channels hold the direction and blue channel the strength.
+    struct Anisotropy {
+        float strength = 0.0F;
+        float rotation = 0.0F;
+        std::optional<TextureInfo> texture;
+    };
+
+    // The diffuse transmission of `KHR_materials_diffuse_transmission`: its share in the alpha channel of its texture and its linear color in the colors of its color texture, which is sRGB.
+    struct DiffuseTransmission {
+        float factor = 0.0F;
+        std::optional<TextureInfo> texture;
+        math::Vec3 colorFactor{1.0F, 1.0F, 1.0F};
+        std::optional<TextureInfo> colorTexture;
     };
 
     std::string name;
@@ -51,6 +112,15 @@ struct Material {
     // The alpha under which a masked material draws nothing, which only the mode `Mask` uses.
     float alphaCutoff = 0.5F;
     bool doubleSided = false;
+
+    // The layers of the extensions of materials that the reader knows, each set only for a material that has its extension, and the dispersion of `KHR_materials_dispersion`, 20 over the Abbe number of the volume.
+    std::optional<Clearcoat> clearcoat;
+    std::optional<Specular> specular;
+    std::optional<Sheen> sheen;
+    std::optional<Iridescence> iridescence;
+    std::optional<Anisotropy> anisotropy;
+    std::optional<DiffuseTransmission> diffuseTransmission;
+    std::optional<float> dispersion;
 
     // The extras and extensions of the part `pbrMetallicRoughness`, apart from those of the material.
     core::Json pbrExtras;

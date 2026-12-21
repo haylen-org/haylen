@@ -127,6 +127,7 @@ class GltfBinding final {
     static void fillCamera(lua_State* L, const haylen::gltf::Camera& camera);
     static void fillImage(lua_State* L, int graph, const haylen::gltf::Image& image);
     static void fillMaterial(lua_State* L, int graph, const haylen::gltf::Material& material);
+    static void fillMaterialLayers(lua_State* L, int graph, const haylen::gltf::Material& material);
     static void fillMesh(lua_State* L, int graph, const haylen::gltf::Mesh& mesh);
     static void fillNode(lua_State* L, int graph, const haylen::gltf::Node& node);
     static void fillSampler(lua_State* L, const haylen::gltf::Sampler& sampler);
