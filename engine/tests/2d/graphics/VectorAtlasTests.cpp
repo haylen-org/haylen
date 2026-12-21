@@ -13,7 +13,7 @@
 
 namespace haylen::graphics2d {
 
-class VectorAtlasTest : public ::testing::Test {
+class VectorAtlas2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static graphics::VectorImage parse(std::string_view svg) {
         return graphics::VectorImage::parse(std::span(reinterpret_cast<const std::uint8_t*>(svg.data()), svg.size()));
@@ -23,7 +23,7 @@ class VectorAtlasTest : public ::testing::Test {
 };
 
 // A page sends the GPU only the region of the rasters it placed since the last upload, so a new image costs its own pixels, never the whole page.
-TEST_F(VectorAtlasTest, UploadsOnlyTheRegionOfTheRastersAPageTook) {
+TEST_F(VectorAtlas2DTest, UploadsOnlyTheRegionOfTheRastersAPageTook) {
     fixture.frames(1);
     VectorAtlas atlas(fixture.engine().getGraphics(), fixture.engine().getJobs());
     const graphics::VectorImage first = parse(R"(<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>)");

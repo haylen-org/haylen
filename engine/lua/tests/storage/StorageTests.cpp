@@ -24,7 +24,7 @@
 
 namespace haylen::lua::storage {
 
-TEST(StorageLuaTest, ReadsAndWritesUserFiles) {
+TEST(StorageTest, ReadsAndWritesUserFiles) {
     test::LuaFixture fixture;
     fixture.runLua("storage = require('haylen.storage')");
 
@@ -45,7 +45,7 @@ TEST(StorageLuaTest, ReadsAndWritesUserFiles) {
     EXPECT_NE(fixture.lua("storage.writeJson('bad.json', {callback = print})").find("cannot be converted to JSON"), std::string::npos);
 }
 
-TEST(StorageLuaTest, SharesTheFolderWithVarnFs) {
+TEST(StorageTest, SharesTheFolderWithVarnFs) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -70,7 +70,7 @@ TEST(StorageLuaTest, SharesTheFolderWithVarnFs) {
     EXPECT_EQ(fixture.lua("return storage.root()"), fixture.engine().getStorage().getRoot().generic_string());
 }
 
-TEST(StorageLuaTest, SavesSlotsPreferencesAndEngineState) {
+TEST(StorageTest, SavesSlotsPreferencesAndEngineState) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -126,7 +126,7 @@ TEST(StorageLuaTest, SavesSlotsPreferencesAndEngineState) {
 }
 
 // An app whose platform keeps the user data from it, such as on a web page whose user data another tab holds, starts and runs, while every call of its storage fails with the sentence of the platform and nothing reaches the folder.
-TEST(StorageLuaTest, RefusesTheUserDataThatThePlatformKeepsFromTheApp) {
+TEST(StorageTest, RefusesTheUserDataThatThePlatformKeepsFromTheApp) {
     const std::string refusal = "Another tab of this site uses its user data, so this page keeps no user data. Close the other tab and load this page again.";
     test::LuaFixture fixture;
     const std::filesystem::path folder = fixture.engine().getStorage().getRoot();
@@ -150,7 +150,7 @@ TEST(StorageLuaTest, RefusesTheUserDataThatThePlatformKeepsFromTheApp) {
     EXPECT_FALSE(std::filesystem::exists(folder));
 }
 
-TEST(StorageLuaTest, SavesWhatTheListenersOfTheBackgroundChange) {
+TEST(StorageTest, SavesWhatTheListenersOfTheBackgroundChange) {
     test::LuaFixture fixture;
     fixture.runLua("local preferences = require('haylen.preferences') require('haylen.events').on('appBackground', function() preferences.set('session.screen', 'map') end)");
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
@@ -159,7 +159,7 @@ TEST(StorageLuaTest, SavesWhatTheListenersOfTheBackgroundChange) {
     EXPECT_NE(fixture.engine().getStorage().readText("preferences.json").find("\"screen\": \"map\""), std::string::npos);
 }
 
-TEST(StorageLuaTest, KeepsTheResumeStateForALaunchAfterTheBackground) {
+TEST(StorageTest, KeepsTheResumeStateForALaunchAfterTheBackground) {
     test::LuaFixture fixture;
     fixture.runLua("storage = require('haylen.storage') storage.setResumeState({screen = 'shop', items = {3, 5}})");
     EXPECT_EQ(fixture.lua("return select('#', storage.resumeState())"), "0");
@@ -187,7 +187,7 @@ TEST(StorageLuaTest, KeepsTheResumeStateForALaunchAfterTheBackground) {
     EXPECT_EQ(fixture.lua("require('haylen.storage').setResumeState(nil) return 'ok'"), "ok");
 }
 
-TEST(StorageLuaTest, RefusesValuesThatJsonCannotHold) {
+TEST(StorageTest, RefusesValuesThatJsonCannotHold) {
     test::LuaFixture fixture;
     fixture.runLua("storage = require('haylen.storage') preferences = require('haylen.preferences') invalid = string.char(255)");
     EXPECT_EQ(fixture.lua("preferences.set('name', invalid)"), "error: test:1: A string that is not valid UTF-8 cannot be converted to JSON.");
@@ -204,7 +204,7 @@ TEST(StorageLuaTest, RefusesValuesThatJsonCannotHold) {
     EXPECT_FALSE(fixture.engine().getStorage().exists("saves/slot.json"));
 }
 
-TEST(StorageLuaTest, KeepsBusesWhoseNamesHoldDotsApart) {
+TEST(StorageTest, KeepsBusesWhoseNamesHoldDotsApart) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -227,7 +227,7 @@ TEST(StorageLuaTest, KeepsBusesWhoseNamesHoldDotsApart) {
     EXPECT_NE(fixture.lua("preferences.set('audio.muted', {voice = 'yes'}) preferences.apply()").find("The preference \"audio.muted.voice\" has a value of the wrong type."), std::string::npos);
 }
 
-TEST(StorageLuaTest, MigratesSlotsAndMovesThemBetweenDevices) {
+TEST(StorageTest, MigratesSlotsAndMovesThemBetweenDevices) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -269,7 +269,7 @@ TEST(StorageLuaTest, MigratesSlotsAndMovesThemBetweenDevices) {
     EXPECT_NE(fixture.lua("storage.addMigration(0, print)").find("A save migration needs a version from 1 and a function."), std::string::npos);
 }
 
-TEST(StorageLuaTest, RejectsAnAsynchronousReadWhoseVersionOrMigrationFails) {
+TEST(StorageTest, RejectsAnAsynchronousReadWhoseVersionOrMigrationFails) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -295,7 +295,7 @@ TEST(StorageLuaTest, RejectsAnAsynchronousReadWhoseVersionOrMigrationFails) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-TEST(StorageLuaTest, RunsAsynchronousOperationsInOrderOnTheIoPool) {
+TEST(StorageTest, RunsAsynchronousOperationsInOrderOnTheIoPool) {
     test::LuaFixture fixture;
     const int persisted = fixture.device().getPersistCount();
     // clang-format off
@@ -337,7 +337,7 @@ TEST(StorageLuaTest, RunsAsynchronousOperationsInOrderOnTheIoPool) {
 }
 
 // An operation that its owner or its cancellation gives up rejects as cancelled, while one that reached the queue still runs, so a write still lands.
-TEST(StorageLuaTest, TheOwnerOrTheCancellationGivesUpAQueuedOperation) {
+TEST(StorageTest, TheOwnerOrTheCancellationGivesUpAQueuedOperation) {
     test::LuaFixture fixture;
     std::promise<void> gate;
     std::shared_future<void> opened = gate.get_future().share();
@@ -374,7 +374,7 @@ TEST(StorageLuaTest, TheOwnerOrTheCancellationGivesUpAQueuedOperation) {
 }
 
 // The event tells what the write stored, even when an operation queued after it changed the slot before the frame thread heard of it.
-TEST(StorageLuaTest, ReportsTheRevisionThatAnAsynchronousWriteStored) {
+TEST(StorageTest, ReportsTheRevisionThatAnAsynchronousWriteStored) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -391,7 +391,7 @@ TEST(StorageLuaTest, ReportsTheRevisionThatAnAsynchronousWriteStored) {
     EXPECT_EQ(fixture.lua("return results .. ' ' .. written"), "true true a:1:1");
 }
 
-TEST(StorageLuaTest, FinishesQueuedOperationsWhenTheAppStops) {
+TEST(StorageTest, FinishesQueuedOperationsWhenTheAppStops) {
     test::LuaFixture fixture;
     fixture.runLua("local storage = require('haylen.storage') for index = 1, 50 do storage.writeSlotAsync('slot-' .. index, {index = index}) end");
     haylen::storage::StoragePlugin& plugin = fixture.engine().getService<haylen::storage::StoragePlugin>();

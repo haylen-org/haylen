@@ -18,7 +18,7 @@
 
 namespace haylen::physics2d {
 
-class DestructionTest : public ::testing::Test {
+class Destruction2DTest : public ::testing::Test {
   protected:
     void simulate(float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
@@ -34,7 +34,7 @@ class DestructionTest : public ::testing::Test {
     World2D world{{}, backend};
 };
 
-TEST_F(DestructionTest, TerrainBuildsChainsFromFilledShapes) {
+TEST_F(Destruction2DTest, TerrainBuildsChainsFromFilledShapes) {
     // A 512 by 256 area of 4 unit cells in chunks of 32 cells, filled below y = 102, between two rows of samples.
     Terrain2D terrain(world, {.columns = 129, .rows = 65, .cellSize = 4.0F});
     EXPECT_EQ(terrain.getChunkCount(), 8U);
@@ -72,7 +72,7 @@ TEST_F(DestructionTest, TerrainBuildsChainsFromFilledShapes) {
     EXPECT_NEAR(ball.getPosition().y, 94.0F, 1.5F);
 }
 
-TEST_F(DestructionTest, CarvingRebuildsOnlyTheChunksItTouches) {
+TEST_F(Destruction2DTest, CarvingRebuildsOnlyTheChunksItTouches) {
     Terrain2D terrain(world, {.columns = 129, .rows = 65, .cellSize = 4.0F, .chunkSize = 32});
     std::vector<std::uint8_t> solid(129U * 65U, 0);
     std::fill(solid.begin() + 129 * 20, solid.end(), std::uint8_t{255});
@@ -115,7 +115,7 @@ TEST_F(DestructionTest, CarvingRebuildsOnlyTheChunksItTouches) {
 }
 
 // Hard samples put every point of an outline in the middle of the edge of a cell, so a gentle slope of them would trace as stairs half a cell high, and the outline relaxes into the slope instead, in its drawing and its collision alike.
-TEST_F(DestructionTest, TerrainSmoothsTheStairsOfHardSamples) {
+TEST_F(Destruction2DTest, TerrainSmoothsTheStairsOfHardSamples) {
     constexpr int kColumns = 129;
     constexpr int kRows = 65;
     constexpr float kCell = 4.0F;
@@ -146,7 +146,7 @@ TEST_F(DestructionTest, TerrainSmoothsTheStairsOfHardSamples) {
     EXPECT_LT(worst, kCell * 0.25F);
 }
 
-TEST_F(DestructionTest, TerrainExplosionsCarveAndPush) {
+TEST_F(Destruction2DTest, TerrainExplosionsCarveAndPush) {
     Terrain2D terrain(world, {.columns = 65, .rows = 33, .cellSize = 8.0F});
     terrain.fill(std::vector<math::Vec2>{{0.0F, 128.0F}, {512.0F, 128.0F}, {512.0F, 256.0F}, {0.0F, 256.0F}});
     terrain.update();
@@ -161,7 +161,7 @@ TEST_F(DestructionTest, TerrainExplosionsCarveAndPush) {
     EXPECT_LT(near.getLinearVelocity().y, 0.0F);
 }
 
-TEST_F(DestructionTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
+TEST_F(Destruction2DTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
     world.setGravity({});
     Body2D close = crate({40.0F, 0.0F});
     Body2D far = crate({100.0F, -60.0F});
@@ -193,7 +193,7 @@ TEST_F(DestructionTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
     EXPECT_THROW((void)Explosion2D::apply(world, {.radius = 0.0F}), std::invalid_argument);
 }
 
-TEST_F(DestructionTest, ExplosionsSeeThroughSensorsAndBodiesTheirFilterSkips) {
+TEST_F(Destruction2DTest, ExplosionsSeeThroughSensorsAndBodiesTheirFilterSkips) {
     world.setGravity({});
     const Body2D belowSensor = crate({0.0F, 80.0F});
     const Body2D aboveGlass = crate({0.0F, -80.0F});
@@ -207,7 +207,7 @@ TEST_F(DestructionTest, ExplosionsSeeThroughSensorsAndBodiesTheirFilterSkips) {
     EXPECT_LT(aboveGlass.getLinearVelocity().y, 0.0F);
 }
 
-TEST_F(DestructionTest, FracturesSplitShapesIntoCoveringPieces) {
+TEST_F(Destruction2DTest, FracturesSplitShapesIntoCoveringPieces) {
     const std::vector<std::vector<math::Vec2>> square{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}}};
     const auto pieces = Fracture2D::split(square, {.pieces = 12, .impact = math::Vec2{20.0F, 30.0F}, .seed = 3, .minimumArea = 0.0F});
     ASSERT_GE(pieces.size(), 10U);
@@ -220,7 +220,7 @@ TEST_F(DestructionTest, FracturesSplitShapesIntoCoveringPieces) {
     EXPECT_THROW((void)Fracture2D::split(square, {.pieces = 0}), std::invalid_argument);
 }
 
-TEST_F(DestructionTest, ShatteringReplacesABodyWithMovingPieces) {
+TEST_F(Destruction2DTest, ShatteringReplacesABodyWithMovingPieces) {
     world.setGravity({});
     Body2D box = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 40.0F}}), .material = {.density = 2.0F, .friction = 0.2F}, .position = {50.0F, 50.0F}, .rotation = 0.3F, .linearVelocity = {30.0F, 0.0F}});
     const float mass = box.getMass();
@@ -251,7 +251,7 @@ TEST_F(DestructionTest, ShatteringReplacesABodyWithMovingPieces) {
     EXPECT_EQ(world.getBodyCount(), bodies);
 }
 
-TEST_F(DestructionTest, ShatteringIntoManyPiecesLeavesOutOnlySlivers) {
+TEST_F(Destruction2DTest, ShatteringIntoManyPiecesLeavesOutOnlySlivers) {
     // Thirty cells gathered around the impact meet in slivers thinner than the simulation of the world holds, which the fracture leaves out instead of failing, and the pieces keep nearly all the mass, short of slivers and of dust below the minimum area.
     const std::shared_ptr<const CollisionShape2D> box = CollisionShape2D::make(CollisionShape2D::Box{{80.0F, 80.0F}});
     for (std::uint64_t seed = 1; seed <= 40; ++seed) {

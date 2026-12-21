@@ -13,7 +13,7 @@
 
 namespace haylen::navigation2d {
 
-class CrowdTest : public ::testing::Test {
+class Avoidance2DTest : public ::testing::Test {
   protected:
     // Places agents on a circle, each heading for the opposite side, which makes them all meet in the middle.
     static std::vector<navigation2d::Avoidance2D::AgentId> swapAcrossCircle(navigation2d::Avoidance2D& crowd, int count, float radius) {
@@ -41,7 +41,7 @@ class CrowdTest : public ::testing::Test {
     }
 };
 
-TEST_F(CrowdTest, SwapsSidesWithoutAgentsOverlapping) {
+TEST_F(Avoidance2DTest, SwapsSidesWithoutAgentsOverlapping) {
     navigation2d::Avoidance2D crowd;
     const std::vector<navigation2d::Avoidance2D::AgentId> ring = swapAcrossCircle(crowd, 8, 200.0F);
 
@@ -72,7 +72,7 @@ TEST_F(CrowdTest, SwapsSidesWithoutAgentsOverlapping) {
     }
 }
 
-TEST_F(CrowdTest, WalksAroundObstaclesAndWalls) {
+TEST_F(Avoidance2DTest, WalksAroundObstaclesAndWalls) {
     navigation2d::Avoidance2D crowd;
     const std::vector<math::Vec2> block{{-40.0F, -40.0F}, {-40.0F, 40.0F}, {40.0F, 40.0F}, {40.0F, -40.0F}};
     crowd.addObstacle(block);
@@ -109,7 +109,7 @@ TEST_F(CrowdTest, WalksAroundObstaclesAndWalls) {
     EXPECT_GT(crowd.getPosition(walker).x, 150.0F);
 }
 
-TEST_F(CrowdTest, StepsTheSameWayOnEveryThread) {
+TEST_F(Avoidance2DTest, StepsTheSameWayOnEveryThread) {
     test::EngineFixture fixture;
     navigation2d::Avoidance2D serial;
     navigation2d::Avoidance2D parallel;
@@ -126,7 +126,7 @@ TEST_F(CrowdTest, StepsTheSameWayOnEveryThread) {
     }
 }
 
-TEST_F(CrowdTest, FlocksAndManagesAgents) {
+TEST_F(Avoidance2DTest, FlocksAndManagesAgents) {
     navigation2d::Avoidance2D crowd({.separation = 0.0F, .alignment = 0.0F, .cohesion = 1.0F});
     const navigation2d::Avoidance2D::AgentId left = crowd.addAgent({.position = {-60.0F, 0.0F}, .radius = 5.0F, .maxSpeed = 40.0F});
     const navigation2d::Avoidance2D::AgentId right = crowd.addAgent({.position = {60.0F, 0.0F}, .radius = 5.0F, .maxSpeed = 40.0F});
@@ -163,7 +163,7 @@ TEST_F(CrowdTest, FlocksAndManagesAgents) {
 }
 
 // Every edge of an obstacle needs a direction, and an agent right at the center of its flock or right on the corner of an obstacle still steps.
-TEST_F(CrowdTest, RefusesObstaclesWithRepeatedPointsAndStepsAgentsWithoutADirection) {
+TEST_F(Avoidance2DTest, RefusesObstaclesWithRepeatedPointsAndStepsAgentsWithoutADirection) {
     navigation2d::Avoidance2D crowd({.separation = 0.0F, .alignment = 0.0F, .cohesion = 1.0F});
     EXPECT_THROW(crowd.addObstacle(std::vector<math::Vec2>{{0.0F, 0.0F}, {0.0F, 0.0F}, {10.0F, 0.0F}}), std::invalid_argument);
     EXPECT_THROW(crowd.addObstacle(std::vector<math::Vec2>{{0.0F, 0.0F}, {0.0F, 0.0F}}), std::invalid_argument);

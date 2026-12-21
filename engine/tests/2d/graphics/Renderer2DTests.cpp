@@ -678,7 +678,7 @@ TEST(Renderer2DTest, DrawsCameraViewports) {
     fixture.frames(1);
 }
 
-TEST(SpriteBatchTest, AddsUpdatesRemovesDrawsAndBakes) {
+TEST(SpriteBatch2DTest, AddsUpdatesRemovesDrawsAndBakes) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     SpriteBatch batch(texture);
@@ -863,7 +863,7 @@ TEST(Renderer2DTest, DrawsMetaballsFromManyPoints) {
 }
 
 // A frame that draws a little more than every frame before, such as a text whose numbers grow a digit, grows the buffers of the frame once with room to spare, so the frames after it that each draw a little more allocate no more than frames that repeat. The draw starts at a size whose next frames outgrow the room that the growth of a standard library leaves, so only the growth of the renderer keeps them from allocating.
-TEST(RendererTest, GrowsTheBuffersOfAFrameOnceForADrawThatKeepsGrowing) {
+TEST(Renderer2DTest, GrowsTheBuffersOfAFrameOnceForADrawThatKeepsGrowing) {
     test::EngineFixture fixture;
     std::vector<MeshVertex> vertices;
     std::vector<std::uint32_t> indices;

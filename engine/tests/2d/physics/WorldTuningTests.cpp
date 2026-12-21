@@ -19,7 +19,7 @@
 
 namespace haylen::physics2d {
 
-class WorldTuningTest : public ::testing::Test {
+class WorldTuning2DTest : public ::testing::Test {
   protected:
     // Reads a `physics2d` section of `haylen.json` into settings and categories, and returns the sentence that refuses it, or nothing.
     static std::string readSection(const char* text, WorldSettings2D& settings, CollisionCategories2D& categories) {
@@ -64,7 +64,7 @@ class WorldTuningTest : public ::testing::Test {
     box2d::Backend2D backend;
 };
 
-TEST_F(WorldTuningTest, StopsFastBodiesAtThinWalls) {
+TEST_F(WorldTuning2DTest, StopsFastBodiesAtThinWalls) {
     // Continuous collision stops a fast body at a thin static wall and only a bullet at a thin dynamic wall.
     for (const bool continuous : {true, false}) {
         World2D world({.gravity = {}, .continuous = continuous}, backend);
@@ -86,7 +86,7 @@ TEST_F(WorldTuningTest, StopsFastBodiesAtThinWalls) {
     }
 }
 
-TEST_F(WorldTuningTest, ClampsSpeedsToTheWorldLimit) {
+TEST_F(WorldTuning2DTest, ClampsSpeedsToTheWorldLimit) {
     World2D world({.gravity = {}}, backend);
     EXPECT_NEAR(world.getMaxLinearSpeed(), 400.0F * 64.0F, 1.0F);
     Body2D ball = world.addBody({.shape = circle(4.0F), .linearVelocity = {40000.0F, 0.0F}});
@@ -99,7 +99,7 @@ TEST_F(WorldTuningTest, ClampsSpeedsToTheWorldLimit) {
     EXPECT_THROW(world.setMaxLinearSpeed(-1.0F), std::invalid_argument);
 }
 
-TEST_F(WorldTuningTest, StacksSettleAndSleep) {
+TEST_F(WorldTuning2DTest, StacksSettleAndSleep) {
     World2D world{{}, backend};
     const std::vector<Body2D> boxes = stack(world, 10);
     simulate(world, 1.0F);
@@ -129,7 +129,7 @@ TEST_F(WorldTuningTest, StacksSettleAndSleep) {
     EXPECT_GE(stats.contacts, 5);
 }
 
-TEST_F(WorldTuningTest, RestitutionAndHitThresholdsDecideSlowImpacts) {
+TEST_F(WorldTuning2DTest, RestitutionAndHitThresholdsDecideSlowImpacts) {
     // A slow ball with full restitution stops dead under the threshold and bounces once the threshold is lowered.
     for (const float threshold : {64.0F, 1.0F}) {
         World2D world({.gravity = {}, .restitutionThreshold = threshold, .hitThreshold = threshold}, backend);
@@ -147,7 +147,7 @@ TEST_F(WorldTuningTest, RestitutionAndHitThresholdsDecideSlowImpacts) {
     }
 }
 
-TEST_F(WorldTuningTest, BodiesReportOnlyTheEventsTheyAskFor) {
+TEST_F(WorldTuning2DTest, BodiesReportOnlyTheEventsTheyAskFor) {
     World2D world{{}, backend};
     const Body2D::Events silent{.contact = false, .hit = false};
     (void)world.addBody({.type = Body2D::Type::Static, .shape = box({1000.0F, 20.0F}), .events = silent, .position = {0.0F, 100.0F}});
@@ -170,7 +170,7 @@ TEST_F(WorldTuningTest, BodiesReportOnlyTheEventsTheyAskFor) {
     EXPECT_TRUE(quiet.getEvents().sensor);
 }
 
-TEST_F(WorldTuningTest, InterpolatesBodiesBetweenSteps) {
+TEST_F(WorldTuning2DTest, InterpolatesBodiesBetweenSteps) {
     World2D world({.gravity = {}, .interpolate = true}, backend);
     EXPECT_TRUE(world.isInterpolating());
     Body2D body = world.addBody({.shape = circle(4.0F), .linearVelocity = {60.0F, 0.0F}});
@@ -191,7 +191,7 @@ TEST_F(WorldTuningTest, InterpolatesBodiesBetweenSteps) {
     EXPECT_THROW((void)plain.getInterpolatedTransform(other, 0.5F), std::logic_error);
 }
 
-TEST_F(WorldTuningTest, PredictsTheFlightOfABody) {
+TEST_F(WorldTuning2DTest, PredictsTheFlightOfABody) {
     // The predicted points match the positions of a body thrown with the same speed, gravity scale and damping.
     World2D world{{}, backend};
     const Body2D thrown = world.addBody({.shape = circle(4.0F), .position = {0.0F, 0.0F}, .linearVelocity = {400.0F, -600.0F}, .linearDamping = 0.2F, .gravityScale = 0.8F});
@@ -213,7 +213,7 @@ TEST_F(WorldTuningTest, PredictsTheFlightOfABody) {
     EXPECT_THROW((void)PathPredictor2D::predict(world, {}, {}, {.steps = 0}), std::invalid_argument);
 }
 
-TEST_F(WorldTuningTest, PicksTheNearestBodiesWithinARadius) {
+TEST_F(WorldTuning2DTest, PicksTheNearestBodiesWithinARadius) {
     World2D world({.gravity = {}}, backend);
     const Body2D rod = world.addBody({.shape = box({4.0F, 100.0F}), .position = {10.0F, 0.0F}});
     const Body2D coin = world.addBody({.shape = circle(3.0F), .position = {-20.0F, 0.0F}});
@@ -227,7 +227,7 @@ TEST_F(WorldTuningTest, PicksTheNearestBodiesWithinARadius) {
 }
 
 // The `physics2d` section of `haylen.json` sets the defaults of every world and names the categories by their bits, and refuses a key or a value out of its range with a sentence that names the key.
-TEST_F(WorldTuningTest, ReadsTheSectionOfHaylenJson) {
+TEST_F(WorldTuning2DTest, ReadsTheSectionOfHaylenJson) {
     WorldSettings2D settings;
     CollisionCategories2D categories;
     EXPECT_EQ(readSection(R"({"gravity": [0, 500], "subSteps": 8, "maxLinearSpeed": 2000, "sleepEnabled": false, "categories": ["ground", "player"]})", settings, categories), "");

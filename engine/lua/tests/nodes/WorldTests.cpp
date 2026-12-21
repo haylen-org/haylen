@@ -5,7 +5,7 @@
 namespace haylen::lua::nodes {
 
 // The world of a Lua scene holds its trees and the physics worlds of its plugins from its load until it unloads, and a world that a script makes ends with its owner.
-class WorldLuaTest : public ::testing::Test {
+class WorldTest : public ::testing::Test {
   protected:
     void SetUp() override {
         // clang-format off
@@ -33,7 +33,7 @@ class WorldLuaTest : public ::testing::Test {
     test::LuaFixture fixture;
 };
 
-TEST_F(WorldLuaTest, LoadsEntersPausesExitsAndUnloadsWithItsScene) {
+TEST_F(WorldTest, LoadsEntersPausesExitsAndUnloadsWithItsScene) {
     fixture.runLua("level = Level.new() scene.push(level)");
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return tostring(scene.world(level) == level.world) .. ' ' .. tostring(level.world.paused) .. ' ' .. tostring(level.world.destroyed)"), "true false false");
@@ -56,7 +56,7 @@ TEST_F(WorldLuaTest, LoadsEntersPausesExitsAndUnloadsWithItsScene) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(nodes2d.tree, level.world) return message:match('The world.*')"), "The world is destroyed, so it holds no trees or parts anymore. Use the world of the scene that runs, or make a new one with \"nodes.newWorld\".");
 }
 
-TEST_F(WorldLuaTest, KeepsThePhysicsWorldsOfStackedScenesApart) {
+TEST_F(WorldTest, KeepsThePhysicsWorldsOfStackedScenesApart) {
     fixture.runLua("below = Level.new() scene.push(below)");
     fixture.frames(2);
     fixture.runLua("above = Level.new() scene.push(above)");
@@ -72,7 +72,7 @@ TEST_F(WorldLuaTest, KeepsThePhysicsWorldsOfStackedScenesApart) {
 }
 
 // A world that a script makes builds prefabs in the tree of their dimension, holds a physics world of each dimension, and its owner destroys it as it ends, while a world without an owner lives as long as a script holds it.
-TEST_F(WorldLuaTest, EndsTheWorldsThatScriptsMakeWithTheirOwner) {
+TEST_F(WorldTest, EndsTheWorldsThatScriptsMakeWithTheirOwner) {
     // clang-format off
     fixture.runLua(R"(
         owner = {}
@@ -96,7 +96,7 @@ TEST_F(WorldLuaTest, EndsTheWorldsThatScriptsMakeWithTheirOwner) {
 }
 
 // A scene table that owns a world it made before it was pushed keeps it while it runs and ends it as it unloads, whether a pop or a replace takes it off the stack, while scripts still hold the table.
-TEST_F(WorldLuaTest, EndsTheWorldsOfASceneTableAsTheSceneUnloads) {
+TEST_F(WorldTest, EndsTheWorldsOfASceneTableAsTheSceneUnloads) {
     // clang-format off
     fixture.runLua(R"(
         Stage = {}

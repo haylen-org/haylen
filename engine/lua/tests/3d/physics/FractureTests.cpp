@@ -6,7 +6,7 @@
 
 namespace haylen::lua::physics3d {
 
-TEST(PhysicsFracture3DLuaTest, BreaksACrateThatFallsHardIntoPiecesThatKeepItsMass) {
+TEST(PhysicsFracture3DTest, BreaksACrateThatFallsHardIntoPiecesThatKeepItsMass) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -32,7 +32,7 @@ TEST(PhysicsFracture3DLuaTest, BreaksACrateThatFallsHardIntoPiecesThatKeepItsMas
     EXPECT_EQ(fixture.lua("return tostring(fracture.pieceCount == #broken.pieces) .. ' ' .. tostring(broken.energy >= 50)"), "true true");
 }
 
-TEST(PhysicsFracture3DLuaTest, CutsAndSplitsShapesIntoPiecesThatShatterUses) {
+TEST(PhysicsFracture3DTest, CutsAndSplitsShapesIntoPiecesThatShatterUses) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

@@ -355,7 +355,7 @@ TEST(HashGrid3DTest, RefusesEntriesTooLargeOrTooFarForItsCells) {
     EXPECT_EQ(found, (std::vector<std::uint64_t>{1, 2}));
 }
 
-TEST(OctreeTest, SplitsByItsSettingsAndFoldsBackTogether) {
+TEST(Octree3DTest, SplitsByItsSettingsAndFoldsBackTogether) {
     EXPECT_THROW(Octree({{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 1.0F}}), std::invalid_argument);
     EXPECT_THROW(Octree({{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, {.maxEntries = 0}), std::invalid_argument);
     EXPECT_THROW(Octree({{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, {.maxDepth = 17}), std::invalid_argument);
@@ -390,7 +390,7 @@ TEST(AabbTree3DTest, StaysShallowAndSkipsMovesInsideItsMargin) {
     EXPECT_EQ(tree.getBounds(3), (math::Box3D{{3.2F, 0.2F, 0.2F}, {3.7F, 0.7F, 0.7F}}));
 }
 
-TEST(BvhTest, RefusesQueriesOnATreeThatChangedSinceItsBuild) {
+TEST(Bvh3DTest, RefusesQueriesOnATreeThatChangedSinceItsBuild) {
     Bvh tree;
     tree.set(1, {{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}});
     std::vector<std::uint64_t> found;

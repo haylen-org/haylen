@@ -6,7 +6,7 @@
 
 namespace haylen::lua::physics3d {
 
-TEST(PhysicsHelper3DLuaTest, PushesASleepingBodyOnlyWhenTheForceOrTorqueWakesIt) {
+TEST(PhysicsHelper3DTest, PushesASleepingBodyOnlyWhenTheForceOrTorqueWakesIt) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -29,7 +29,7 @@ TEST(PhysicsHelper3DLuaTest, PushesASleepingBodyOnlyWhenTheForceOrTorqueWakesIt)
     EXPECT_EQ(fixture.lua("local ok, message = pcall(ball.applyTorque, ball, {0, 1, 0}, {wake = false, gently = true}) return message:match('Unknown.*')"), "Unknown option \"gently\".");
 }
 
-TEST(PhysicsHelper3DLuaTest, RunsStepHooksBeforeAndAfterEachStepUntilRemovedOrTheirOwnerEnds) {
+TEST(PhysicsHelper3DTest, RunsStepHooksBeforeAndAfterEachStepUntilRemovedOrTheirOwnerEnds) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -60,7 +60,7 @@ TEST(PhysicsHelper3DLuaTest, RunsStepHooksBeforeAndAfterEachStepUntilRemovedOrTh
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addStepHook, world, 'during', function() end) return message:match('unknown value.*')"), "unknown value 'during')");
 }
 
-TEST(PhysicsHelper3DLuaTest, PullsWithForceFieldsPushesWithExplosionsAndDragsWithGrabbers) {
+TEST(PhysicsHelper3DTest, PullsWithForceFieldsPushesWithExplosionsAndDragsWithGrabbers) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -90,7 +90,7 @@ TEST(PhysicsHelper3DLuaTest, PullsWithForceFieldsPushesWithExplosionsAndDragsWit
 }
 
 // A step hook floats a crate of half the density of water without waking it, so the crate settles with half of it under the surface and falls asleep, and water that wakes it floats it again.
-TEST(PhysicsHelper3DLuaTest, FloatsABodyFromAStepHook) {
+TEST(PhysicsHelper3DTest, FloatsABodyFromAStepHook) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

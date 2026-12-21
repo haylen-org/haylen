@@ -9,7 +9,7 @@
 
 namespace haylen::lua::nodes {
 
-TEST(ComponentLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
+TEST(NodeComponentTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
     test::LuaFixture fixture;
     fixture.engine().getService<haylen::nodes::NodesPlugin>().getComponentTypes().add(std::make_shared<test::SpinnerComponent3D>(fixture.engine().getTypes()));
     // clang-format off
@@ -42,7 +42,7 @@ TEST(ComponentLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
 }
 
 // A component type of Lua keeps its values in C++ and calls its script once for each phase with the nodes that are on, until its owner ends, which takes its components out of every tree.
-TEST(ComponentLuaTest, RunsComponentTypesOfLuaOncePerPhase) {
+TEST(NodeComponentTest, RunsComponentTypesOfLuaOncePerPhase) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

@@ -7,7 +7,7 @@
 namespace haylen::lua::physics2d {
 
 // Runs the `body2d` component of 2D nodes and the body that `physics2d.body` finds for it from Lua on the headless engine.
-class BodyComponent2DLuaTest : public ::testing::Test {
+class BodyComponent2DTest : public ::testing::Test {
   protected:
     void SetUp() override {
         // clang-format off
@@ -37,7 +37,7 @@ class BodyComponent2DLuaTest : public ::testing::Test {
 };
 
 // A crate of nodes falls onto the ground with its node, its body answers through `physics2d.body` once it built, and its properties take the names of their values.
-TEST_F(BodyComponent2DLuaTest, DropsACrateOfNodes) {
+TEST_F(BodyComponent2DTest, DropsACrateOfNodes) {
     // clang-format off
     fixture.runLua(R"(
         crate = tree:add({name = 'crate', x = 0, y = 100})
@@ -56,7 +56,7 @@ TEST_F(BodyComponent2DLuaTest, DropsACrateOfNodes) {
 }
 
 // A chain of points makes the ground of a node, and a kinematic platform follows its node until the physics world of its world is destroyed.
-TEST_F(BodyComponent2DLuaTest, FollowsNodesUntilTheirPhysicsWorldIsDestroyed) {
+TEST_F(BodyComponent2DTest, FollowsNodesUntilTheirPhysicsWorldIsDestroyed) {
     // clang-format off
     fixture.runLua(R"(
         hill = tree:add({name = 'hill', y = 200}):addComponent('body2d', {type = 'static', shape = 'chain', points = {{-100, 0}, {0, -20}, {100, 0}}})

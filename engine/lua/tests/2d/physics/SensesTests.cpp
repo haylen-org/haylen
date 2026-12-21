@@ -7,7 +7,7 @@
 namespace haylen::lua::physics2d {
 
 // Gives bodies of 2D worlds sights and hearings from Lua and checks the events of their perceptions after each step, with the bodies they perceived and positions of two dimensions.
-class PhysicsSenses2DLuaTest : public ::testing::Test {
+class PhysicsSenses2DTest : public ::testing::Test {
   protected:
     void SetUp() override {
         // clang-format off
@@ -29,7 +29,7 @@ class PhysicsSenses2DLuaTest : public ::testing::Test {
     test::LuaFixture fixture;
 };
 
-TEST_F(PhysicsSenses2DLuaTest, SeesHearsAndForgetsWithTheStepsOfTheWorld) {
+TEST_F(PhysicsSenses2DTest, SeesHearsAndForgetsWithTheStepsOfTheWorld) {
     // clang-format off
     fixture.runLua(R"(
         memory = ai.newPerception({forgetAfter = 0.5})

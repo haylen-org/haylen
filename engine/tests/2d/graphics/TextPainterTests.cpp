@@ -29,7 +29,7 @@
 
 namespace haylen::graphics2d {
 
-class TextPainterTest : public ::testing::Test {
+class TextPainter2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] text::RichText make(const std::string& markup, text::RichTextOptions options = {}) {
         const std::shared_ptr<text::RichTextRegistry> registry = fixture.engine().getService<text::TextPlugin>().getRegistry();
@@ -85,7 +85,7 @@ class TextPainterTest : public ::testing::Test {
 };
 
 // A synthetic bold spreads the glyph by a share of its quad along the baseline instead of moving the edge of its field, so the gaps above and below its strokes stay as the font draws them. The outline and the bold glyph draw with the text program, and the italic glyph and the fill over the outline, which fill their shapes alone, with the program of plain glyphs.
-TEST_F(TextPainterTest, PacksSyntheticStylesIntoTheGlyphParameters) {
+TEST_F(TextPainter2DTest, PacksSyntheticStylesIntoTheGlyphParameters) {
     text::RichText styled = make("[b]b[/b][i]i[/i][outline=2 color=red]o[/outline]", {.size = 32.0F});
     const std::vector<TextPainter::Batch> batches = paint(styled);
     ASSERT_EQ(batches.size(), 2U);
@@ -121,7 +121,7 @@ TEST_F(TextPainterTest, PacksSyntheticStylesIntoTheGlyphParameters) {
 }
 
 // The syntax colors of code fill the letters of each run in its color, and the letters between the runs in the color of the style.
-TEST_F(TextPainterTest, FillsTheCharactersOfEachRunInItsColor) {
+TEST_F(TextPainter2DTest, FillsTheCharactersOfEachRunInItsColor) {
     text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const text::Style style{.size = 24.0F, .color = math::Color::white()};
     const std::array<text::ColorRun, 2> runs{{{.begin = 0, .end = 2, .color = math::Color::fromHex(0xFF0000FFU)}, {.begin = 3, .end = 5, .color = math::Color::fromHex(0x0000FFFFU)}}};
@@ -138,7 +138,7 @@ TEST_F(TextPainterTest, FillsTheCharactersOfEachRunInItsColor) {
 }
 
 // An outline that reaches past the side of its glyph would cover the letter next to it if it drew with its own fill, so every outline draws first.
-TEST_F(TextPainterTest, DrawsEveryOutlineUnderEveryFill) {
+TEST_F(TextPainter2DTest, DrawsEveryOutlineUnderEveryFill) {
     text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const text::Style style{.size = 48.0F, .color = math::Color::white(), .outlineWidth = 4.0F, .outlineColor = math::Color::black()};
     TextPainter painter = makePainter();
@@ -174,7 +174,7 @@ TEST_F(TextPainterTest, DrawsEveryOutlineUnderEveryFill) {
     }
 }
 
-TEST_F(TextPainterTest, ScalesAndTintsRichTextFromItsCorner) {
+TEST_F(TextPainter2DTest, ScalesAndTintsRichTextFromItsCorner) {
     text::RichText boxed = make("[bgcolor=white]ab[/bgcolor]", {.size = 20.0F});
     TextPainter painter = makePainter();
     painter.paintRichText(boxed.getLayout(), {10.0F, 20.0F}, {}, {2.0F, 3.0F}, math::Color{1.0F, 1.0F, 1.0F, 0.5F});
@@ -191,7 +191,7 @@ TEST_F(TextPainterTest, ScalesAndTintsRichTextFromItsCorner) {
     EXPECT_FLOAT_EQ(glyph.size[0], laid.size.x * 2.0F);
 }
 
-TEST_F(TextPainterTest, DrawsShadowsAndGlowsUnderTheGlyphs) {
+TEST_F(TextPainter2DTest, DrawsShadowsAndGlowsUnderTheGlyphs) {
     text::RichText lit = make("[bgcolor=#203040][glow=6 color=yellow][shadow=3,3 blur=2]g[/shadow][/glow][/bgcolor][u]u[/u]", {.size = 32.0F});
     const std::vector<TextPainter::Batch> batches = paint(lit);
     ASSERT_EQ(batches.size(), 4U);
@@ -217,7 +217,7 @@ TEST_F(TextPainterTest, DrawsShadowsAndGlowsUnderTheGlyphs) {
     EXPECT_EQ(glyph.parameters[3], 0U);
 }
 
-TEST_F(TextPainterTest, DrawsBitmapGlyphsAsSprites) {
+TEST_F(TextPainter2DTest, DrawsBitmapGlyphsAsSprites) {
     const graphics::Texture page = fixture.engine().getGraphics().createTexture(graphics::Image(16, 8, math::Color::white()));
     const std::shared_ptr<text::Font> grid = makeGridFont(page);
     text::RichText pixel = make("A[b]B[/b][i]A[/i][shadow=1,1]B[/shadow]", {.family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = grid}), .size = 16.0F});
@@ -252,7 +252,7 @@ TEST_F(TextPainterTest, DrawsBitmapGlyphsAsSprites) {
 }
 
 // A color glyph draws the raster of its vector image through the sprite program in its own colors with the alpha of the text, its shadow is its silhouette, and it takes no outline.
-TEST_F(TextPainterTest, DrawsColorGlyphsAsRastersInTheirOwnColors) {
+TEST_F(TextPainter2DTest, DrawsColorGlyphsAsRastersInTheirOwnColors) {
     const std::shared_ptr<text::FontFamily> family = makeEmojiFamily();
     text::RichText mixed = make("A\U0001F600", {.family = family, .size = 32.0F, .color = math::Color{1.0F, 0.0F, 0.0F, 0.5F}});
     const std::vector<TextPainter::Batch> batches = paint(mixed);
@@ -283,7 +283,7 @@ TEST_F(TextPainterTest, DrawsColorGlyphsAsRastersInTheirOwnColors) {
     EXPECT_EQ(painter.getBatches()[0].texture, atlas.find(glyph.image, scale, 1).texture);
 }
 
-TEST_F(TextPainterTest, StretchesPlainTextByTheScaleOfItsStyle) {
+TEST_F(TextPainter2DTest, StretchesPlainTextByTheScaleOfItsStyle) {
     const graphics::Texture page = fixture.engine().getGraphics().createTexture(graphics::Image(16, 8, math::Color::white()));
     const std::shared_ptr<text::Font> grid = makeGridFont(page);
     const text::Style style{.size = 8.0F};
@@ -307,7 +307,7 @@ TEST_F(TextPainterTest, StretchesPlainTextByTheScaleOfItsStyle) {
 }
 
 // A plain layout serves its text in every color, so its underline takes the color of each style that draws it.
-TEST_F(TextPainterTest, DrawsTheLinesOfPlainTextInTheColorOfTheStyle) {
+TEST_F(TextPainter2DTest, DrawsTheLinesOfPlainTextInTheColorOfTheStyle) {
     text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const graphics::Texture& white = fixture.engine().getGraphics().getWhiteTexture();
     for (const math::Color color : {math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}}) {
@@ -322,7 +322,7 @@ TEST_F(TextPainterTest, DrawsTheLinesOfPlainTextInTheColorOfTheStyle) {
 }
 
 // On a display with two pixels a unit, snapped text moves as one block to the nearest pixel column and puts every baseline on the nearest pixel row.
-TEST_F(TextPainterTest, SnapsSmallTextToWholePixels) {
+TEST_F(TextPainter2DTest, SnapsSmallTextToWholePixels) {
     text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const text::Style style{.size = 11.0F, .lineSpacing = 1.13F, .pixelSnap = true};
     const std::shared_ptr<const text::Layout> layout = font.layout("Snap\nGrid", style);
@@ -370,7 +370,7 @@ TEST_F(TextPainterTest, SnapsSmallTextToWholePixels) {
 }
 
 // A glyph with a gradient draws through the gradient text program with the record of its gradient after it, which runs from the top of its line to the bottom, so every line shows the whole gradient.
-TEST_F(TextPainterTest, FillsGlyphsWithTheGradientOfTheirLine) {
+TEST_F(TextPainter2DTest, FillsGlyphsWithTheGradientOfTheirLine) {
     text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const std::array<math::Color, 2> colors{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x0000FFFFU)};
     const text::Style style{.size = 32.0F, .color = math::Color{1.0F, 1.0F, 1.0F, 0.5F}, .gradient = text::Gradient::fromColors(colors)};
@@ -399,7 +399,7 @@ TEST_F(TextPainterTest, FillsGlyphsWithTheGradientOfTheirLine) {
 }
 
 // The position along a gradient follows the text as it turns and stretches, so the gradient keeps its place in the letters.
-TEST_F(TextPainterTest, TurnsAndStretchesTheGradientWithTheText) {
+TEST_F(TextPainter2DTest, TurnsAndStretchesTheGradientWithTheText) {
     text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const std::array<math::Color, 2> colors{math::Color::white(), math::Color::black()};
     const text::Style style{.size = 32.0F, .gradient = text::Gradient::fromColors(colors, 0.0F), .anchor = {0.5F, 0.5F}, .rotation = 0.7F, .scale = {2.0F, 0.5F}};
@@ -422,7 +422,7 @@ TEST_F(TextPainterTest, TurnsAndStretchesTheGradientWithTheText) {
 }
 
 // Rich text fills the glyphs of a gradient tag with it, over their outlines and beside plain glyphs, while bitmap glyphs keep their color.
-TEST_F(TextPainterTest, FillsTheGlyphsOfAGradientTag) {
+TEST_F(TextPainter2DTest, FillsTheGlyphsOfAGradientTag) {
     text::RichText tagged = make("[outline=2][gradient=#FF0000,#0000FF offsets=0.2,0.6]G[/gradient][/outline]x", {.size = 32.0F});
     const std::vector<TextPainter::Batch> batches = paint(tagged);
     ASSERT_EQ(batches.size(), 3U);

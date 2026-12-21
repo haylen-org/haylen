@@ -10,7 +10,7 @@
 
 namespace haylen::lua::animation2d {
 
-TEST(Animation2DLuaTest, AnimatesSpritesFromLua) {
+TEST(Animation2DTest, AnimatesSpritesFromLua) {
     const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 32, 0xFFFFFFFFU);
     test::LuaFixture fixture({{"content/ui/hero.json", test::SpriteAtlasFiles::kTaggedAtlas}, {"content/ui/hero.png", std::string(image.begin(), image.end())}, {"content/units/warrior.png", std::string(image.begin(), image.end())}});
     // clang-format off
@@ -67,7 +67,7 @@ TEST(Animation2DLuaTest, AnimatesSpritesFromLua) {
     EXPECT_NE(fixture.lua("animator:update(5)").find("finish failed"), std::string::npos);
 }
 
-TEST(Animation2DLuaTest, SeeksTheCurrentAnimationWithoutCallbacks) {
+TEST(Animation2DTest, SeeksTheCurrentAnimationWithoutCallbacks) {
     const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 32, 0xFFFFFFFFU);
     test::LuaFixture fixture({{"content/units/warrior.png", std::string(image.begin(), image.end())}});
     // clang-format off
@@ -89,7 +89,7 @@ TEST(Animation2DLuaTest, SeeksTheCurrentAnimationWithoutCallbacks) {
 }
 
 // The build of an atlas on the task pool gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
-TEST(Animation2DLuaTest, GivesUpTheBuildOfAnAtlasWhenTheOwnerOrTheCancellationEndsFirst) {
+TEST(Animation2DTest, GivesUpTheBuildOfAnAtlasWhenTheOwnerOrTheCancellationEndsFirst) {
     test::LuaFixture fixture;
     test::GiveUpCheck check(fixture);
     // clang-format off

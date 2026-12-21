@@ -22,7 +22,7 @@
 namespace haylen::graphics2d {
 
 // Builds strokes one pixel to the unit and reads back their sections, the four vertices each cross section adds.
-class StrokeBuilderTest : public ::testing::Test {
+class StrokeBuilder2DTest : public ::testing::Test {
   protected:
     void build(std::span<const math::Vec2> points, const Stroke& stroke, math::Vec2 textureSize = {1.0F, 1.0F}) {
         builder.build(points, stroke, 1.0F, textureSize);
@@ -50,7 +50,7 @@ class StrokeBuilderTest : public ::testing::Test {
     const std::array<math::Vec2, 3> corner{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}}};
 };
 
-TEST_F(StrokeBuilderTest, FadesTheEdgesAndButtEndsOverOnePixel) {
+TEST_F(StrokeBuilder2DTest, FadesTheEdgesAndButtEndsOverOnePixel) {
     build(line, {.width = 10.0F});
     ASSERT_EQ(sections(), 4U);
     EXPECT_EQ(builder.getIndices().size(), 3U * 18U);
@@ -73,7 +73,7 @@ TEST_F(StrokeBuilderTest, FadesTheEdgesAndButtEndsOverOnePixel) {
     EXPECT_NEAR(alpha(1, 1), 0.5F, 0.01F);
 }
 
-TEST_F(StrokeBuilderTest, ExtendsSquareCapsAndRoundsRoundCaps) {
+TEST_F(StrokeBuilder2DTest, ExtendsSquareCapsAndRoundsRoundCaps) {
     build(line, {.width = 10.0F, .cap = Stroke::Cap::Square});
     ASSERT_EQ(sections(), 6U);
     test::VectorExpectations::expectNear(at(1, 1), {-5.0F, 4.5F});
@@ -91,7 +91,7 @@ TEST_F(StrokeBuilderTest, ExtendsSquareCapsAndRoundsRoundCaps) {
     }
 }
 
-TEST_F(StrokeBuilderTest, JoinsTurnsWithMitersBevelsAndArcs) {
+TEST_F(StrokeBuilder2DTest, JoinsTurnsWithMitersBevelsAndArcs) {
     // A right angle mitres at the square root of two of the half width, with the inner corner on the side the stroke turns to.
     build(corner, {.width = 10.0F});
     ASSERT_EQ(sections(), 5U);
@@ -121,7 +121,7 @@ TEST_F(StrokeBuilderTest, JoinsTurnsWithMitersBevelsAndArcs) {
 }
 
 // The inner corner of a sharp turn stays within its shorter segment at the outer edge of the fade too, so a needle-thin triangle of a thin or a sub-pixel stroke never folds its fade past its points into slivers that draw as dots.
-TEST_F(StrokeBuilderTest, KeepsTheFadeOfSharpTurnsWithinTheirSegments) {
+TEST_F(StrokeBuilder2DTest, KeepsTheFadeOfSharpTurnsWithinTheirSegments) {
     const std::array<math::Vec2, 3> needle{math::Vec2{0.0F, 0.0F}, math::Vec2{100.0F, 1.0F}, math::Vec2{100.0F, -1.0F}};
     for (const float width : {2.0F, 0.5F}) {
         build(needle, {.width = width, .join = Stroke::Join::Round, .closed = true});
@@ -133,7 +133,7 @@ TEST_F(StrokeBuilderTest, KeepsTheFadeOfSharpTurnsWithinTheirSegments) {
     }
 }
 
-TEST_F(StrokeBuilderTest, ClosesPathsWithoutASeam) {
+TEST_F(StrokeBuilder2DTest, ClosesPathsWithoutASeam) {
     const std::array<math::Vec2, 5> square{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}, {0.0F, 0.0F}}};
     build(square, {.width = 4.0F, .closed = true});
     ASSERT_EQ(sections(), 5U);
@@ -154,7 +154,7 @@ TEST_F(StrokeBuilderTest, ClosesPathsWithoutASeam) {
     EXPECT_EQ(sections(), 4U);
 }
 
-TEST_F(StrokeBuilderTest, BlendsWidthsAndColorsAndRunsTexturesAlong) {
+TEST_F(StrokeBuilder2DTest, BlendsWidthsAndColorsAndRunsTexturesAlong) {
     const std::array<float, 3> widths{2.0F, 10.0F, 20.0F};
     const std::array<math::Color, 3> colors{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x00FF00FFU), math::Color::fromHex(0x0000FFFFU)};
     build(corner, {.widths = widths, .colors = colors});
@@ -172,7 +172,7 @@ TEST_F(StrokeBuilderTest, BlendsWidthsAndColorsAndRunsTexturesAlong) {
     EXPECT_FLOAT_EQ(u(2), 4.0F);
 }
 
-TEST_F(StrokeBuilderTest, SplitsDashesAlongTheWholeLength) {
+TEST_F(StrokeBuilder2DTest, SplitsDashesAlongTheWholeLength) {
     const std::array<float, 2> pattern{10.0F, 10.0F};
     build(line, {.width = 2.0F, .dashes = pattern});
     ASSERT_EQ(sections(), 5U * 4U);
@@ -197,7 +197,7 @@ TEST_F(StrokeBuilderTest, SplitsDashesAlongTheWholeLength) {
     EXPECT_EQ(sections(), 0U);
 }
 
-TEST_F(StrokeBuilderTest, DropsTheEndOfADashThatRoundsOntoThePointBesideIt) {
+TEST_F(StrokeBuilder2DTest, DropsTheEndOfADashThatRoundsOntoThePointBesideIt) {
     // The end of the first dash lies a ten millionth past the turn, which the coordinates near 1000 round onto the turn itself.
     const std::array<math::Vec2, 3> turn{{{1000.0F, 1000.0F}, {1000.5F, 1000.0F}, {1000.5F, 1001.0F}}};
     const std::array<float, 2> pattern{0.5000001F, 0.25F};
@@ -208,7 +208,7 @@ TEST_F(StrokeBuilderTest, DropsTheEndOfADashThatRoundsOntoThePointBesideIt) {
     }
 }
 
-TEST_F(StrokeBuilderTest, RejectsStrokesThatCannotDraw) {
+TEST_F(StrokeBuilder2DTest, RejectsStrokesThatCannotDraw) {
     const std::array<float, 1> oneWidth{2.0F};
     EXPECT_THROW(build(line, {.widths = oneWidth}), std::invalid_argument);
     EXPECT_THROW(build(line, {.width = -1.0F}), std::invalid_argument);
@@ -226,7 +226,7 @@ TEST_F(StrokeBuilderTest, RejectsStrokesThatCannotDraw) {
 }
 
 // Lines, polylines and the outlines of rectangles draw as strokes of the mesh program, with four vertices for every cross section and no sprite, so their edges fade like the edges of strokes, a line thinner than a pixel still draws and a polyline covers its turns once.
-TEST(StrokeDrawTest, DrawsLinesPolylinesAndOutlinesAsStrokes) {
+TEST(StrokeDraw2DTest, DrawsLinesPolylinesAndOutlinesAsStrokes) {
     test::EngineFixture fixture;
     const std::array<math::Vec2, 3> turn{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}}};
     // clang-format off
@@ -255,7 +255,7 @@ TEST(StrokeDrawTest, DrawsLinesPolylinesAndOutlinesAsStrokes) {
     EXPECT_EQ(render([](Renderer2D& renderer) { renderer.drawLine({0.0F, 0.0F}, {10.0F, 0.0F}, 0.0F, math::Color::white()); }).vertices, 0U);
 }
 
-TEST(MeshTest, DeformsKeptVerticesAndDrawsThemWithoutAllocating) {
+TEST(Mesh2DTest, DeformsKeptVerticesAndDrawsThemWithoutAllocating) {
     Mesh grid = Mesh::grid({}, 4, 2, {10.0F, 20.0F, 40.0F, 20.0F});
     EXPECT_EQ(grid.getVertices().size(), 15U);
     EXPECT_EQ(grid.getIndices().size(), 4U * 2U * 6U);

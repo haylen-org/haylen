@@ -6,7 +6,7 @@
 
 namespace haylen::lua::graphics2d {
 
-class CameraRig2DLuaTest : public ::testing::Test {
+class CameraRig2DTest : public ::testing::Test {
   protected:
     void SetUp() override {
         fixture.runLua("graphics2d = require('haylen.graphics2d') camera = graphics2d.newCamera()");
@@ -19,7 +19,7 @@ class CameraRig2DLuaTest : public ::testing::Test {
     test::LuaFixture fixture;
 };
 
-TEST_F(CameraRig2DLuaTest, FollowsThroughItsDeadZoneAndProperties) {
+TEST_F(CameraRig2DTest, FollowsThroughItsDeadZoneAndProperties) {
     lua("rig = graphics2d.newCameraRig('follow', camera, {deadZone = {100, 60}}) rig:snapTo(0, 0)");
     EXPECT_EQ(lua("return rig.kind .. ' ' .. tostring(rig.camera == camera)"), "follow true");
 
@@ -49,7 +49,7 @@ TEST_F(CameraRig2DLuaTest, FollowsThroughItsDeadZoneAndProperties) {
     EXPECT_NE(lua("rig.kind = 'rail'").find("no writable property \"kind\""), std::string::npos);
 }
 
-TEST_F(CameraRig2DLuaTest, HoldsTheZonesAndTheRailOfItsKind) {
+TEST_F(CameraRig2DTest, HoldsTheZonesAndTheRailOfItsKind) {
     // clang-format off
     fixture.runLua(R"(
         zones = graphics2d.newCameraRig('zones', camera, {limits = {0, 0, 3000, 1000}, blendTime = 0, zones = {
@@ -91,7 +91,7 @@ TEST_F(CameraRig2DLuaTest, HoldsTheZonesAndTheRailOfItsKind) {
     EXPECT_NE(lua("zones:frame({{0, 0}}, 0, 1)").find("Only a camera rig of the kind \"follow\" frames points."), std::string::npos);
 }
 
-TEST_F(CameraRig2DLuaTest, ReadsAndChangesItsOptionsAndZones) {
+TEST_F(CameraRig2DTest, ReadsAndChangesItsOptionsAndZones) {
     // clang-format off
     fixture.runLua(R"(
         rig = graphics2d.newCameraRig('zones', camera, {limits = {0, 0, 3000, 1000}, zoom = 2, zones = {{name = 'cave', area = {0, 0, 500, 400}, zoom = 3}}})
@@ -111,12 +111,12 @@ TEST_F(CameraRig2DLuaTest, ReadsAndChangesItsOptionsAndZones) {
 }
 
 // The rig keeps its camera alive while the app holds only the rig.
-TEST_F(CameraRig2DLuaTest, KeepsItsCameraAlive) {
+TEST_F(CameraRig2DTest, KeepsItsCameraAlive) {
     lua("rig = graphics2d.newCameraRig('follow', graphics2d.newCamera()) collectgarbage() collectgarbage()");
     EXPECT_EQ(lua("rig:snapTo(30, 40) rig:update(30, 40, 0.1) return rig.camera.x .. ',' .. rig.camera.y"), "30.0,40.0");
 }
 
-TEST_F(CameraRig2DLuaTest, DrawsItsDebugShapes) {
+TEST_F(CameraRig2DTest, DrawsItsDebugShapes) {
     // clang-format off
     fixture.runLua(R"(
         rig = graphics2d.newCameraRig('follow', camera, {deadZone = {40, 40}})

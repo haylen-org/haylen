@@ -7,7 +7,7 @@
 namespace haylen::lua::physics3d {
 
 // Gives bodies of 3D worlds sights and hearings from Lua and checks the events of their perceptions after each step, with the bodies they perceived.
-class PhysicsSenses3DLuaTest : public ::testing::Test {
+class PhysicsSenses3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
         // clang-format off
@@ -30,7 +30,7 @@ class PhysicsSenses3DLuaTest : public ::testing::Test {
     test::LuaFixture fixture;
 };
 
-TEST_F(PhysicsSenses3DLuaTest, SeesAndLosesTheBodiesInItsConeAfterEachStep) {
+TEST_F(PhysicsSenses3DTest, SeesAndLosesTheBodiesInItsConeAfterEachStep) {
     // clang-format off
     fixture.runLua(R"(
         sight = physics3d.newSight(guard, {angle = math.pi / 2, range = 15, mask = 2})
@@ -50,7 +50,7 @@ TEST_F(PhysicsSenses3DLuaTest, SeesAndLosesTheBodiesInItsConeAfterEachStep) {
     EXPECT_EQ(lua("return #sight:debugLines(8) .. ' ' .. tostring(sight.valid)"), "72 true");
 }
 
-TEST_F(PhysicsSenses3DLuaTest, HearsNoisesIntoAPerceptionThatSensesShare) {
+TEST_F(PhysicsSenses3DTest, HearsNoisesIntoAPerceptionThatSensesShare) {
     // clang-format off
     fixture.runLua(R"(
         memory = ai.newPerception({forgetAfter = 2})

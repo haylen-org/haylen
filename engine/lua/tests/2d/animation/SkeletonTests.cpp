@@ -9,7 +9,7 @@
 
 namespace haylen::lua::animation2d {
 
-class SkeletonLuaTest : public ::testing::Test {
+class Skeleton2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static test::LuaFixture makeFixture() {
         const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 96, 0xFFFFFFFFU);
@@ -17,7 +17,7 @@ class SkeletonLuaTest : public ::testing::Test {
     }
 };
 
-TEST_F(SkeletonLuaTest, PosesSkeletonsThroughClipPlayers) {
+TEST_F(Skeleton2DTest, PosesSkeletonsThroughClipPlayers) {
     test::LuaFixture fixture = makeFixture();
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
@@ -40,7 +40,7 @@ TEST_F(SkeletonLuaTest, PosesSkeletonsThroughClipPlayers) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(animation2d.newSkeleton, {bones = {{name = 'root', x = 'left'}}}, assets.load('hero.json', 'spriteAtlas2d')) return message:match('The key.*')"), "The key \"bones[0].x\" of \"animation2d.newSkeleton\" needs a number, not \"left\".");
 }
 
-TEST_F(SkeletonLuaTest, PlaysOneClipIntoAPose) {
+TEST_F(Skeleton2DTest, PlaysOneClipIntoAPose) {
     test::LuaFixture fixture = makeFixture();
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(

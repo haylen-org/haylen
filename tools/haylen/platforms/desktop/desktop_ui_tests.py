@@ -15,9 +15,9 @@ from haylen.pipeline.ui_test_run import UiTestRun
 
 
 class DesktopUiTests:
-    """Runs the UI tests of an app on this Windows machine: the app builds for the processor of this machine through the build that the pipeline hands the backend, and pytest runs the Python tests of the folder `ui-tests/windows` of the app, which derive from `HaylenUiTestCase` of `engine/tests/ui/windows`. They drive the app through UI Automation, which reads the accessibility tree that the engine gives the screen readers of Windows, and through the mouse and the keys of `SendInput`, which reach the window in front of the desktop of the person who is signed in, so the machine runs nothing else meanwhile. The run fails on a failed test and keeps the screenshots of the tests."""
+    """Runs the UI tests of an app on this Windows machine: the app builds for the processor of this machine through the build that the pipeline hands the backend, and pytest runs the Python tests of the folder `ui-tests/windows` of the app, which derive from `HaylenUiTestCase` of `engine/tests/devices/windows`. They drive the app through UI Automation, which reads the accessibility tree that the engine gives the screen readers of Windows, and through the mouse and the keys of `SendInput`, which reach the window in front of the desktop of the person who is signed in, so the machine runs nothing else meanwhile. The run fails on a failed test and keeps the screenshots of the tests."""
 
-    SUPPORT = Repository.ENGINE / "tests" / "ui" / "windows"
+    SUPPORT = Repository.ENGINE / "tests" / "devices" / "windows"
     # The folder of the tests of the runner inside the folder of the UI tests of an app, with their language and their files.
     RUNNER = "windows"
     LANGUAGE = "Python"

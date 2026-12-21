@@ -21,7 +21,7 @@
 
 namespace haylen::lua::animation2d {
 
-class FrameDataTest : public ::testing::Test {
+class FrameData2DTest : public ::testing::Test {
   protected:
     // Four frames of 32 by 32, the second trimmed by 8 pixels on its left, with a hitbox from the second frame to the third, a hand point on every frame and a pivot on the feet.
     // clang-format off
@@ -58,7 +58,7 @@ class FrameDataTest : public ::testing::Test {
     }
 };
 
-TEST_F(FrameDataTest, ReadsBoxesPointsPivotsAndEventsFromAtlases) {
+TEST_F(FrameData2DTest, ReadsBoxesPointsPivotsAndEventsFromAtlases) {
     test::LuaFixture fixture;
     const haylen::animation2d::SpriteAtlas atlas = parseAtlas(fixture);
 
@@ -81,7 +81,7 @@ TEST_F(FrameDataTest, ReadsBoxesPointsPivotsAndEventsFromAtlases) {
 }
 
 // A frame that reaches past the image of the atlas would draw pixels the image does not hold, so the atlas refuses it.
-TEST_F(FrameDataTest, RefusesFramesOutsideTheImageOfTheAtlas) {
+TEST_F(FrameData2DTest, RefusesFramesOutsideTheImageOfTheAtlas) {
     test::LuaFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(64, 32));
     // clang-format off
@@ -103,7 +103,7 @@ TEST_F(FrameDataTest, RefusesFramesOutsideTheImageOfTheAtlas) {
     }
 }
 
-TEST_F(FrameDataTest, RunsTheEventsOfEveryFrameItPassesInOrder) {
+TEST_F(FrameData2DTest, RunsTheEventsOfEveryFrameItPassesInOrder) {
     test::LuaFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(64, 16));
     haylen::animation2d::SpriteAnimator2D animator;
@@ -144,7 +144,7 @@ TEST_F(FrameDataTest, RunsTheEventsOfEveryFrameItPassesInOrder) {
     EXPECT_EQ(animator.getCurrent(), "bounce");
 }
 
-TEST_F(FrameDataTest, StepsTickAnimationsExactly) {
+TEST_F(FrameData2DTest, StepsTickAnimationsExactly) {
     test::LuaFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(64, 16));
     haylen::animation2d::SpriteAnimator2D animator;
@@ -186,7 +186,7 @@ TEST_F(FrameDataTest, StepsTickAnimationsExactly) {
     EXPECT_THROW(animator.add("mixed", mixed), std::invalid_argument);
 }
 
-TEST_F(FrameDataTest, PlacesBoxesAndPointsWithTheSprite) {
+TEST_F(FrameData2DTest, PlacesBoxesAndPointsWithTheSprite) {
     test::LuaFixture fixture;
     const haylen::animation2d::SpriteAtlas atlas = parseAtlas(fixture);
     haylen::animation2d::SpriteAnimator2D animator;
@@ -226,7 +226,7 @@ TEST_F(FrameDataTest, PlacesBoxesAndPointsWithTheSprite) {
     EXPECT_FALSE(region.getBox("guard", sprite).has_value());
 }
 
-TEST_F(FrameDataTest, ExposesFrameDataToLua) {
+TEST_F(FrameData2DTest, ExposesFrameDataToLua) {
     const std::vector<std::uint8_t> image = test::TestFiles::pngImage(128, 32, 0xFFFFFFFFU);
     test::LuaFixture fixture({{"content/fighter.json", kAtlas}, {"content/fighter.png", std::string(image.begin(), image.end())}});
     // clang-format off

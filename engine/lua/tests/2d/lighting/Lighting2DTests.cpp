@@ -7,7 +7,7 @@
 
 namespace haylen::lua::lighting2d {
 
-TEST(Lighting2DLuaTest, FlickersFromLua) {
+TEST(Lighting2DTest, FlickersFromLua) {
     test::LuaFixture fixture;
     fixture.runLua("lighting2d = require('haylen.lighting2d')");
 
@@ -17,7 +17,7 @@ TEST(Lighting2DLuaTest, FlickersFromLua) {
     EXPECT_NE(fixture.lua("lighting2d.flicker(1, 'fast')").find("error: "), std::string::npos);
 }
 
-TEST(Lighting2DLuaTest, CreatesLightsAndAsksWhereTheyReach) {
+TEST(Lighting2DTest, CreatesLightsAndAsksWhereTheyReach) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -58,7 +58,7 @@ TEST(Lighting2DLuaTest, CreatesLightsAndAsksWhereTheyReach) {
     EXPECT_NE(fixture.lua("flat:shadowedAt(0, 0, {})").find("A light radius must be positive."), std::string::npos);
 }
 
-TEST(Lighting2DLuaTest, BuildsOccludersFromTables) {
+TEST(Lighting2DTest, BuildsOccludersFromTables) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -77,7 +77,7 @@ TEST(Lighting2DLuaTest, BuildsOccludersFromTables) {
     EXPECT_NE(fixture.lua("lighting2d.newOccluder({point = {}})").find("Unknown option \"point\""), std::string::npos);
 }
 
-TEST(Lighting2DLuaTest, BuildsOccludersFromTheObjectsOfAMap) {
+TEST(Lighting2DTest, BuildsOccludersFromTheObjectsOfAMap) {
     test::LuaFixture fixture(test::TiledMaps::packageFiles());
     fixture.runLua("lighting2d = require('haylen.lighting2d') asset = require('haylen.assets').load('maps/island.tmj') map = require('haylen.tiled').newMap(asset)");
 

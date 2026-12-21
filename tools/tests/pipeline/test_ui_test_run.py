@@ -69,7 +69,7 @@ class UiTestRunTest:
         assert UiTestRun.QUIET_SECONDS > AppleUiRunner.TEST_SECONDS
 
     def test_every_scheme_runs_its_tests_without_a_debugger(self):
-        spec = (Repository.ENGINE / "tests" / "ui" / "apple" / "project.yml").read_text(encoding="utf-8")
+        spec = (Repository.ENGINE / "tests" / "devices" / "apple" / "project.yml").read_text(encoding="utf-8")
         schemes = spec.split("\nschemes:\n")[1]
         assert re.findall(r"^  (\w+):$", schemes, re.MULTILINE) == ["iOS", "tvOS", "visionOS", "macOS"]
         assert schemes.count("debugEnabled: false") == 4

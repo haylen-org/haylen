@@ -14,7 +14,7 @@
 
 namespace haylen::lighting2d {
 
-class ShadowMapTest : public ::testing::Test {
+class ShadowMap2DTest : public ::testing::Test {
   protected:
     // Casts the shadow map row of a light over some occluders, the way the renderer does for a canvas that shows the bounds, and reads it the way the light shader does.
     struct CastRow {
@@ -58,7 +58,7 @@ class ShadowMapTest : public ::testing::Test {
     }
 };
 
-TEST(LightFlickerTest, WaversBelowOneDeterministically) {
+TEST(LightFlicker2DTest, WaversBelowOneDeterministically) {
     float lowest = 2.0F;
     float highest = 0.0F;
     for (int step = 0; step < 200; ++step) {
@@ -89,7 +89,7 @@ TEST(LightFlickerTest, WaversBelowOneDeterministically) {
     EXPECT_NE(forward[1], forward[2]);
 }
 
-TEST(LightTest, RejectsValuesOutOfRange) {
+TEST(Light2DTest, RejectsValuesOutOfRange) {
     EXPECT_NO_THROW(Light{}.validate());
     EXPECT_NO_THROW((Light{.type = Light::Type::Directional, .radius = 0.0F}).validate());
     EXPECT_THROW((Light{.radius = 0.0F}).validate(), std::invalid_argument);
@@ -102,7 +102,7 @@ TEST(LightTest, RejectsValuesOutOfRange) {
     EXPECT_THROW((Light{.shadowSmoothness = -1.0F}).validate(), std::invalid_argument);
 }
 
-TEST(LightTest, FallsOffAroundPointsInsideSpotConesAndEverywhereFromDirections) {
+TEST(Light2DTest, FallsOffAroundPointsInsideSpotConesAndEverywhereFromDirections) {
     const Light point{.position = {100.0F, 100.0F}, .radius = 50.0F};
     EXPECT_FLOAT_EQ(point.getStrengthAt({100.0F, 100.0F}), 1.0F);
     EXPECT_FLOAT_EQ(point.getStrengthAt({125.0F, 100.0F}), Light::falloff(0.5F));
@@ -127,7 +127,7 @@ TEST(LightTest, FallsOffAroundPointsInsideSpotConesAndEverywhereFromDirections) 
     EXPECT_FLOAT_EQ(directional.getStrengthAt({-5000.0F, 9000.0F}), 1.0F);
 }
 
-TEST(LightTest, CombinesBlendModesInDrawOrderBeyondOne) {
+TEST(Light2DTest, CombinesBlendModesInDrawOrderBeyondOne) {
     const haylen::math::Color ambient{0.2F, 0.2F, 0.2F, 1.0F};
     const Light bright{.radius = 100.0F, .intensity = 3.0F};
     const Light dimmer{.radius = 100.0F, .color = haylen::math::Color::white(), .intensity = 0.5F, .blend = Light::Blend::Subtract};
@@ -147,7 +147,7 @@ TEST(LightTest, CombinesBlendModesInDrawOrderBeyondOne) {
     EXPECT_EQ(Light::illuminate(ambient, {}, {}), ambient);
 }
 
-TEST(LightTest, KeepsTheBrighterChannelWithTheMaximumBlend) {
+TEST(Light2DTest, KeepsTheBrighterChannelWithTheMaximumBlend) {
     EXPECT_EQ(core::EnumNames<Light::Blend>::fromName("max"), Light::Blend::Max);
     const Light warm{.radius = 100.0F, .color = {1.0F, 0.5F, 0.0F, 1.0F}, .intensity = 0.8F, .blend = Light::Blend::Max};
     const Light torch{.position = {40.0F, 0.0F}, .radius = 100.0F, .color = {0.6F, 0.6F, 0.6F, 1.0F}, .blend = Light::Blend::Max};
@@ -160,7 +160,7 @@ TEST(LightTest, KeepsTheBrighterChannelWithTheMaximumBlend) {
     EXPECT_EQ(again, lit);
 }
 
-TEST(LightTest, ReachesDrawsByLightMaskAndLayerRange) {
+TEST(Light2DTest, ReachesDrawsByLightMaskAndLayerRange) {
     const Light light{.radius = 100.0F, .itemMask = 0b0110, .layerMin = -1, .layerMax = 2};
     EXPECT_TRUE(light.affects(0b0010, 0));
     EXPECT_TRUE(light.affects(0b0100, 2));
@@ -180,7 +180,7 @@ TEST(LightTest, ReachesDrawsByLightMaskAndLayerRange) {
     EXPECT_FLOAT_EQ(Light::illuminate(ambient, lights, {}, 0b0001, 0).r, 0.0F);
 }
 
-TEST_F(ShadowMapTest, ShadowsWhatLiesBehindOccludersOfPointLights) {
+TEST_F(ShadowMap2DTest, ShadowsWhatLiesBehindOccludersOfPointLights) {
     const Light light{.position = {100.0F, 100.0F}, .radius = 400.0F, .shadows = true};
     const std::vector<Occluder> occluders{box({300.0F, 100.0F})};
     const CastRow cast(light, occluders);
@@ -208,7 +208,7 @@ TEST_F(ShadowMapTest, ShadowsWhatLiesBehindOccludersOfPointLights) {
 
 // A light on a corner or on an edge of an occluder sees the edges through it from the side, so they shadow no direction, while the other edges still cast.
 // After the map, every smaller copy keeps in each texel the nearest occluder of the two texels it covers, so the soft filter reads wide windows from few texels and never misses an occluder, even one a texel thin.
-TEST_F(ShadowMapTest, KeepsTheNearestOccluderInEverySmallerCopy) {
+TEST_F(ShadowMap2DTest, KeepsTheNearestOccluderInEverySmallerCopy) {
     const Light light{.position = {500.0F, 500.0F}, .radius = 400.0F, .shadows = true};
     const CastRow cast(light, {box({700.0F, 500.0F}), {.points = {{-1.0F, 0.0F}, {1.0F, 0.0F}}, .closed = false, .position = {500.0F, 200.0F}}});
     const std::vector<float>& row = cast.row;
@@ -230,7 +230,7 @@ TEST_F(ShadowMapTest, KeepsTheNearestOccluderInEverySmallerCopy) {
     EXPECT_NEAR(row[above], 300.0F / 400.0F, 0.01F);
 }
 
-TEST_F(ShadowMapTest, LightsAroundTheEdgesThatPassThroughTheLight) {
+TEST_F(ShadowMap2DTest, LightsAroundTheEdgesThatPassThroughTheLight) {
     const Light light{.position = {100.0F, 100.0F}, .radius = 400.0F, .shadows = true};
     const std::vector<Occluder> corner{box({80.0F, 120.0F})};
     const CastRow cornerCast(light, corner);
@@ -252,7 +252,7 @@ TEST_F(ShadowMapTest, LightsAroundTheEdgesThatPassThroughTheLight) {
     EXPECT_TRUE(light.isShadowedAt({100.0F, 200.0F}, edge));
 }
 
-TEST_F(ShadowMapTest, SkipsEdgesByCullModeAndMask) {
+TEST_F(ShadowMap2DTest, SkipsEdgesByCullModeAndMask) {
     const Light light{.position = {100.0F, 100.0F}, .radius = 400.0F, .shadows = true};
     const haylen::math::Vec2 inside{300.0F, 100.0F};
     const haylen::math::Vec2 behind{400.0F, 100.0F};
@@ -277,7 +277,7 @@ TEST_F(ShadowMapTest, SkipsEdgesByCullModeAndMask) {
     EXPECT_FALSE(CastRow(light, {open}).shadows(light, behind));
 }
 
-TEST_F(ShadowMapTest, CastsParallelShadowsOfDirectionalLights) {
+TEST_F(ShadowMap2DTest, CastsParallelShadowsOfDirectionalLights) {
     // The sun travels down and to the right at 45 degrees.
     const Light sun{.type = Light::Type::Directional, .rotation = haylen::math::Math::kPi * 0.25F, .shadows = true};
     const std::vector<Occluder> occluders{box({200.0F, 200.0F})};
@@ -293,7 +293,7 @@ TEST_F(ShadowMapTest, CastsParallelShadowsOfDirectionalLights) {
     EXPECT_GT(ShadowMap::getBias(sun, cast.axis), 0.0F);
 }
 
-TEST(OccluderTest, PlacesPointsAndBuildsFromMaps) {
+TEST(Occluder2DTest, PlacesPointsAndBuildsFromMaps) {
     const Occluder turned{.points = {{10.0F, 0.0F}, {10.0F, 5.0F}}, .closed = false, .position = {100.0F, 100.0F}, .rotation = haylen::math::Math::kHalfPi, .scale = {2.0F, 1.0F}};
     const std::vector<haylen::math::Vec2> placed = turned.getWorldPoints();
     EXPECT_NEAR(placed[0].x, 100.0F, 1e-4F);

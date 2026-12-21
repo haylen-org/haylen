@@ -11,7 +11,7 @@
 
 namespace haylen::lua::debug {
 
-TEST(ConsoleLuaTest, RunsTheCommandsOfLuaUntilTheirOwnerEnds) {
+TEST(ConsoleTest, RunsTheCommandsOfLuaUntilTheirOwnerEnds) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -39,7 +39,7 @@ TEST(ConsoleLuaTest, RunsTheCommandsOfLuaUntilTheirOwnerEnds) {
     EXPECT_EQ(fixture.lua("local ok, output = debugging.runCommand('gold 1') return output"), "There is no command \"gold\". Type \"help\" to list the commands.");
 }
 
-TEST(ConsoleLuaTest, RunsLinesFromOutsideOnlyInDevelopmentOrWhenTheAppTurnsItOn) {
+TEST(ConsoleTest, RunsLinesFromOutsideOnlyInDevelopmentOrWhenTheAppTurnsItOn) {
     {
         test::LuaFixture fixture;
         haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
@@ -76,7 +76,7 @@ TEST(ConsoleLuaTest, RunsLinesFromOutsideOnlyInDevelopmentOrWhenTheAppTurnsItOn)
     }
 }
 
-TEST(ConsoleLuaTest, CyclesTheStatisticsAndSwitchesEveryDrawingWithoutArguments) {
+TEST(ConsoleTest, CyclesTheStatisticsAndSwitchesEveryDrawingWithoutArguments) {
     test::LuaFixture fixture({}, nullptr, {.development = true});
     haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     fixture.runLua("player = {speed = 220} debugging = require('haylen.debug')");
@@ -95,7 +95,7 @@ TEST(ConsoleLuaTest, CyclesTheStatisticsAndSwitchesEveryDrawingWithoutArguments)
     EXPECT_TRUE(plugin.isDrawing("bounds2d"));
 }
 
-TEST(ConsoleLuaTest, NamesTheArgumentsThatAreNotAList) {
+TEST(ConsoleTest, NamesTheArgumentsThatAreNotAList) {
     test::LuaFixture fixture;
     EXPECT_NE(fixture.lua("require('haylen.debug').addCommand('gold', function() end, {args = 1})").find("The option \"args\" of \"addCommand\" is invalid: table expected, got number."), std::string::npos);
 }

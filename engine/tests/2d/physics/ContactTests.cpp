@@ -13,12 +13,12 @@
 namespace haylen::physics2d {
 
 // A crate flung at the floor at 10 meters per second, in a world without gravity, so its impact is the only thing that stops it.
-class ContactTest : public ::testing::Test {
+class Contact2DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr float kSpeed = 640.0F;
 
-    ContactTest() {
+    Contact2DTest() {
         (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .position = {0.0F, 200.0F}});
     }
 
@@ -57,7 +57,7 @@ class ContactTest : public ::testing::Test {
 };
 
 // A contact that begins reports the impact the step solved: how fast its points closed in before the solve, the normal, the impulse of each point that stopped the crate and where the points are.
-TEST_F(ContactTest, ReportsTheImpactOfAContactThatBegins) {
+TEST_F(Contact2DTest, ReportsTheImpactOfAContactThatBegins) {
     const std::vector<ContactEvent2D> begins = stepUntilContact();
     ASSERT_EQ(begins.size(), 1U);
     const ContactEvent2D& impact = begins[0];
@@ -71,7 +71,7 @@ TEST_F(ContactTest, ReportsTheImpactOfAContactThatBegins) {
 }
 
 // A hit reports the approach speed and the points of the contact it hit with.
-TEST_F(ContactTest, ReportsTheContactOfAHit) {
+TEST_F(Contact2DTest, ReportsTheContactOfAHit) {
     std::vector<ContactEvent2D> hits;
     for (int step = 0; step < 120 && hits.empty(); ++step) {
         world.step(kStep);
@@ -84,7 +84,7 @@ TEST_F(ContactTest, ReportsTheContactOfAHit) {
 }
 
 // A listener changes the material of a contact before the solver takes it, with the points and the approach speed of the contact, so a crate that would stop bounces back at its speed.
-TEST_F(ContactTest, LetsAContactListenerChangeTheMaterialOfAContact) {
+TEST_F(Contact2DTest, LetsAContactListenerChangeTheMaterialOfAContact) {
     BouncyListener listener;
     world.addContactListener(listener);
     world.addContactListener(listener);
@@ -96,7 +96,7 @@ TEST_F(ContactTest, LetsAContactListenerChangeTheMaterialOfAContact) {
 }
 
 // A listener that refuses a pair lets its bodies pass through each other, and a crate already at rest falls through the floor once a listener that refuses it joins the world, until the listener leaves.
-TEST_F(ContactTest, RefusesThePairsOfABodyAtRestOnceTheListenerJoins) {
+TEST_F(Contact2DTest, RefusesThePairsOfABodyAtRestOnceTheListenerJoins) {
     World2D resting({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
     (void)resting.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .position = {0.0F, 100.0F}});
     const Body2D box = resting.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{40.0F, 40.0F}}), .position = {0.0F, 70.0F}, .sleepEnabled = false});
@@ -118,7 +118,7 @@ TEST_F(ContactTest, RefusesThePairsOfABodyAtRestOnceTheListenerJoins) {
 }
 
 // A crate at rest on the floor pushes it with its weight, so the impulses of its contact over a sub-step stand for its mass times the gravity, and it closes in on nothing.
-TEST(ContactRestTest, ReportsTheWeightOfABodyAtRest) {
+TEST(ContactRest2DTest, ReportsTheWeightOfABodyAtRest) {
     box2d::Backend2D backend;
     World2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
     const Body2D floor = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .position = {0.0F, 100.0F}});

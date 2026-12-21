@@ -9,7 +9,7 @@
 
 namespace haylen::lua::physics2d {
 
-class PhysicsQuery2DLuaTest : public ::testing::Test {
+class PhysicsQuery2DTest : public ::testing::Test {
   protected:
     // Three thin posts along x at 100, 200 and 300, whose categories are 1, 2 and 1, two mirrors of the category 4 at x = -400 and x = 400, and the ray `across` through every post to the right mirror.
     static void addScene(test::LuaFixture& fixture) {
@@ -47,7 +47,7 @@ class PhysicsQuery2DLuaTest : public ::testing::Test {
     }
 };
 
-TEST_F(PhysicsQuery2DLuaTest, CastsRaysAndReturnsHitTables) {
+TEST_F(PhysicsQuery2DTest, CastsRaysAndReturnsHitTables) {
     test::LuaFixture fixture;
     addScene(fixture);
 
@@ -59,7 +59,7 @@ TEST_F(PhysicsQuery2DLuaTest, CastsRaysAndReturnsHitTables) {
     EXPECT_EQ(fixture.lua("return names(world:raycastAll(across, {accept = function(hit) return hit.point.x > 150 end}))"), "post2,post3,right");
 }
 
-TEST_F(PhysicsQuery2DLuaTest, CastsAndOverlapsShapesAndFindsBodiesByPointCircleAndRect) {
+TEST_F(PhysicsQuery2DTest, CastsAndOverlapsShapesAndFindsBodiesByPointCircleAndRect) {
     test::LuaFixture fixture;
     addScene(fixture);
     // clang-format off
@@ -82,7 +82,7 @@ TEST_F(PhysicsQuery2DLuaTest, CastsAndOverlapsShapesAndFindsBodiesByPointCircleA
     EXPECT_EQ(fixture.lua("return bodyNames(world:pick({202, 0}, {radius = 100}))"), "post2,post3,post1");
 }
 
-TEST_F(PhysicsQuery2DLuaTest, FillsTheResultsTablesThatQueriesTake) {
+TEST_F(PhysicsQuery2DTest, FillsTheResultsTablesThatQueriesTake) {
     test::LuaFixture fixture;
     addScene(fixture);
     // clang-format off
@@ -98,7 +98,7 @@ TEST_F(PhysicsQuery2DLuaTest, FillsTheResultsTablesThatQueriesTake) {
 }
 
 // A bounce measures each hit along the whole path, and a fan answers `false` for a ray that hit nothing.
-TEST_F(PhysicsQuery2DLuaTest, BouncesRaysAndCastsFans) {
+TEST_F(PhysicsQuery2DTest, BouncesRaysAndCastsFans) {
     test::LuaFixture fixture;
     addScene(fixture);
 
@@ -106,7 +106,7 @@ TEST_F(PhysicsQuery2DLuaTest, BouncesRaysAndCastsFans) {
     EXPECT_EQ(fixture.lua("return names(world:rayFan({0, 0}, 0, math.pi, 5, 1000, {mask = 4}))"), "miss,right,right,right,miss");
 }
 
-TEST_F(PhysicsQuery2DLuaTest, CastsABatchOfRaysThroughFloatBuffers) {
+TEST_F(PhysicsQuery2DTest, CastsABatchOfRaysThroughFloatBuffers) {
     test::LuaFixture fixture;
     addScene(fixture);
     // clang-format off
@@ -138,7 +138,7 @@ TEST_F(PhysicsQuery2DLuaTest, CastsABatchOfRaysThroughFloatBuffers) {
     EXPECT_EQ(fixture.lua("return string.format('%.0f %.0f %.1f %.0f', hits[1], hits[2], hits[5], hits[7])"), "1 95 -1.0 0");
 }
 
-TEST_F(PhysicsQuery2DLuaTest, CastsABatchOfRaysInTheBackground) {
+TEST_F(PhysicsQuery2DTest, CastsABatchOfRaysInTheBackground) {
     test::LuaFixture fixture;
     addScene(fixture);
     // clang-format off
@@ -164,7 +164,7 @@ TEST_F(PhysicsQuery2DLuaTest, CastsABatchOfRaysInTheBackground) {
 }
 
 // A batch cast in the background gives its call up when the owner ends or the cancellation is cancelled first, and rejects when its world is destroyed before the casts reach the frame thread, so its promise always settles and the app goes on.
-TEST_F(PhysicsQuery2DLuaTest, GivesUpABatchWhenTheOwnerOrTheCancellationEndsOrTheWorldGoes) {
+TEST_F(PhysicsQuery2DTest, GivesUpABatchWhenTheOwnerOrTheCancellationEndsOrTheWorldGoes) {
     test::LuaFixture fixture;
     addScene(fixture);
     test::GiveUpCheck check(fixture);
@@ -193,7 +193,7 @@ TEST_F(PhysicsQuery2DLuaTest, GivesUpABatchWhenTheOwnerOrTheCancellationEndsOrTh
     EXPECT_NE(fixture.lua("world:raycastBatchAsync(aimed(), {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
-TEST_F(PhysicsQuery2DLuaTest, RefusesQueriesWithSentencesThatSayWhatToChange) {
+TEST_F(PhysicsQuery2DTest, RefusesQueriesWithSentencesThatSayWhatToChange) {
     test::LuaFixture fixture;
     addScene(fixture);
     fixture.runLua("batch = physics2d.newRayBatch(1)");
@@ -214,7 +214,7 @@ TEST_F(PhysicsQuery2DLuaTest, RefusesQueriesWithSentencesThatSayWhatToChange) {
 }
 
 // Recorded casts and single rays draw inside a world canvas, and the world point under a screen point picks the bodies there.
-TEST_F(PhysicsQuery2DLuaTest, DrawsRecordedRaysAndPicksBodiesUnderAScreenPoint) {
+TEST_F(PhysicsQuery2DTest, DrawsRecordedRaysAndPicksBodiesUnderAScreenPoint) {
     test::LuaFixture fixture;
     addScene(fixture);
 

@@ -17,9 +17,9 @@
 namespace haylen::graphics2d {
 
 // Renders one frame of a transition between two images and returns how many sprites it drew.
-class SceneTransitionTest : public ::testing::Test {
+class SceneTransition2DTest : public ::testing::Test {
   protected:
-    SceneTransitionTest() : outgoing(fixture.engine().getGraphics().createRenderTarget(64, 36)), incoming(fixture.engine().getGraphics().createRenderTarget(64, 36)) {}
+    SceneTransition2DTest() : outgoing(fixture.engine().getGraphics().createRenderTarget(64, 36)), incoming(fixture.engine().getGraphics().createRenderTarget(64, 36)) {}
 
     [[nodiscard]] std::size_t spritesAt(SceneTransition::Kind kind, float progress) {
         SceneTransition transition(kind, {});
@@ -33,7 +33,7 @@ class SceneTransitionTest : public ::testing::Test {
 };
 
 // An image that shrinks to nothing or grows from nothing draws nothing at that end, instead of the whole image at its own size.
-TEST_F(SceneTransitionTest, DrawsNothingOfAnImageWithNoSizeLeft) {
+TEST_F(SceneTransition2DTest, DrawsNothingOfAnImageWithNoSizeLeft) {
     EXPECT_EQ(spritesAt(SceneTransition::Kind::OutIn, 1.0F), 1U);
     EXPECT_EQ(spritesAt(SceneTransition::Kind::OutIn, 0.5F), 2U);
     EXPECT_EQ(spritesAt(SceneTransition::Kind::InOut, 0.0F), 1U);
@@ -41,7 +41,7 @@ TEST_F(SceneTransitionTest, DrawsNothingOfAnImageWithNoSizeLeft) {
 }
 
 // The 2D graphics plugin offers every kind to the scene manager under its own name, which the scene manager gives back while the plugin runs.
-TEST_F(SceneTransitionTest, OffersEveryKindToTheSceneManagerByItsName) {
+TEST_F(SceneTransition2DTest, OffersEveryKindToTheSceneManagerByItsName) {
     std::set<SceneTransition::Kind> kinds;
     for (const auto& [name, kind] : core::EnumNames<SceneTransition::Kind>::kNames) {
         kinds.insert(kind);

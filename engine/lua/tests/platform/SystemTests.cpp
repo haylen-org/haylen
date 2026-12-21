@@ -9,7 +9,7 @@
 
 namespace haylen::lua::platform {
 
-TEST(SystemLuaTest, ReportsTheInfoThemeAndBattery) {
+TEST(SystemTest, ReportsTheInfoThemeAndBattery) {
     test::LuaFixture fixture;
     fixture.runLua("system = require('haylen.system')");
     EXPECT_EQ(fixture.lua("local info = system.info() return info.deviceKind .. ' ' .. tostring(info.cpuCores > 0) .. ' ' .. tostring(info.gpuName) .. ' ' .. #system.languages()"), "desktop true nil 0");
@@ -60,7 +60,7 @@ TEST(SystemLuaTest, ReportsTheInfoThemeAndBattery) {
     EXPECT_EQ(fixture.lua("return system.thermalState() .. ' ' .. heard[#heard]"), "serious thermal serious");
 }
 
-TEST(SystemLuaTest, WritesAndReadsTheClipboardOrSaysWhyNot) {
+TEST(SystemTest, WritesAndReadsTheClipboardOrSaysWhyNot) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -90,7 +90,7 @@ TEST(SystemLuaTest, WritesAndReadsTheClipboardOrSaysWhyNot) {
 }
 
 // A clipboard call that its owner or its cancellation gives up rejects as cancelled, while a write still reaches the clipboard.
-TEST(SystemLuaTest, TheOwnerOrTheCancellationGivesUpAClipboardCall) {
+TEST(SystemTest, TheOwnerOrTheCancellationGivesUpAClipboardCall) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

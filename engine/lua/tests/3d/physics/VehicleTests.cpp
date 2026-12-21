@@ -6,7 +6,7 @@
 
 namespace haylen::lua::physics3d {
 
-TEST(PhysicsVehicle3DLuaTest, DrivesACarAndReportsItsWheels) {
+TEST(PhysicsVehicle3DTest, DrivesACarAndReportsItsWheels) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -57,7 +57,7 @@ TEST(PhysicsVehicle3DLuaTest, DrivesACarAndReportsItsWheels) {
 }
 
 // The tank turns on the spot from rest with its tracks running opposite ways, then drives straight with both running forward.
-TEST(PhysicsVehicle3DLuaTest, DrivesATankOnItsTracksAndTurnsItOnTheSpot) {
+TEST(PhysicsVehicle3DTest, DrivesATankOnItsTracksAndTurnsItOnTheSpot) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -102,7 +102,7 @@ TEST(PhysicsVehicle3DLuaTest, DrivesATankOnItsTracksAndTurnsItOnTheSpot) {
     EXPECT_EQ(fixture.lua("tank:destroy() return string.format('%s %d', tostring(tank.valid), world.bodyCount)"), "false 1");
 }
 
-TEST(PhysicsVehicle3DLuaTest, SailsABoatOnWater) {
+TEST(PhysicsVehicle3DTest, SailsABoatOnWater) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -135,7 +135,7 @@ TEST(PhysicsVehicle3DLuaTest, SailsABoatOnWater) {
 }
 
 // A vehicle and a character that outlive the end of their world turn invalid, and the collector frees them without reaching into the simulation that ended.
-TEST(PhysicsVehicle3DLuaTest, OutlivesTheEndOfItsWorld) {
+TEST(PhysicsVehicle3DTest, OutlivesTheEndOfItsWorld) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

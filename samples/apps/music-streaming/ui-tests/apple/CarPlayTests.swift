@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
 // Haylen Music in CarPlay as an audio app. The car lists the library in tabs, plays a song of an album from the list of its songs, and its Now Playing screen shows the song, pauses, plays and skips, while the phone shows its Home Screen. The app plays while the phone shows its Home Screen, so the song that the car started ends by itself and the next one follows it. CarPlay also starts the app for its scene alone, as the car does once the phone connects or the driver opens the app there, and the app lists its library and plays while it does not run on the phone, lists it while it waits in the background and while the phone is locked, each test connecting the car again first as a phone that is plugged in. The system counts an app whose CarPlay scene shows as an app in the front, so the test checks the Home Screen of the phone instead of the state of the app. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
-class CarPlayTests: HaylenUITestCase {
+class CarPlayTests: HaylenUiTestCase {
     static let carPlay = "com.apple.CarPlayApp"
     static let templates = "com.apple.CarPlayTemplateUIHost"
     static let appName = "Haylen Music"
@@ -184,7 +184,7 @@ class CarPlayTests: HaylenUITestCase {
     }
 
     // The place in the album of the song that the Now Playing screen shows, at the place of the first song or after it.
-    func playingIndex(of titles: [String], in templates: XCUIApplication, from first: Int, timeout: TimeInterval = HaylenUITestCase.timeout) throws -> Int {
+    func playingIndex(of titles: [String], in templates: XCUIApplication, from first: Int, timeout: TimeInterval = HaylenUiTestCase.timeout) throws -> Int {
         var shown: Int?
         waitUntil("The Now Playing screen of the car shows no song of the album from \"\(titles[first])\" on.", timeout: timeout) {
             shown = titles.indices.dropFirst(first).first { isNowPlaying(titles[$0], in: templates) }
@@ -199,7 +199,7 @@ class CarPlayTests: HaylenUITestCase {
 
     // The title of the song on the Now Playing screen, which is no row of a list.
     @discardableResult
-    func nowPlaying(_ title: String, in templates: XCUIApplication, timeout: TimeInterval = HaylenUITestCase.timeout) -> XCUIElement {
+    func nowPlaying(_ title: String, in templates: XCUIApplication, timeout: TimeInterval = HaylenUiTestCase.timeout) -> XCUIElement {
         let text = templates.staticTexts.matching(NSPredicate(format: "label == %@ AND identifier != 'CPListItemTitle'", title)).firstMatch
         return waitFor(text, timeout: timeout)
     }

@@ -6,7 +6,7 @@
 
 namespace haylen::lua::math {
 
-TEST(SignalFilterLuaTest, SmoothsNumbersAndVectorsFromLua) {
+TEST(SignalFilterTest, SmoothsNumbersAndVectorsFromLua) {
     test::LuaFixture fixture;
     fixture.runLua("m = require('haylen.math') average = m.newMovingAverage({window = 2, dimensions = 2})");
     EXPECT_EQ(fixture.lua("average:update(0, 10) local x, y = average:update(4, 20) return x .. ' ' .. y"), "2.0 15.0");

@@ -12,7 +12,7 @@
 
 namespace haylen::lua::graphics2d {
 
-TEST(SpriteLayoutTest, MovesSpriteFieldsThroughFloats) {
+TEST(SpriteLayout2DTest, MovesSpriteFieldsThroughFloats) {
     const haylen::graphics2d::SpriteLayout layout(std::array{haylen::graphics2d::SpriteLayout::Field::X, haylen::graphics2d::SpriteLayout::Field::Y, haylen::graphics2d::SpriteLayout::Field::Rotation, haylen::graphics2d::SpriteLayout::Field::Alpha}, {.size = {4.0F, 4.0F}});
     EXPECT_EQ(layout.getStride(), 4U);
     const std::vector<float> values{1.0F, 2.0F, 0.5F, 0.25F, 3.0F, 4.0F, 1.0F, 1.0F, 9.0F};
@@ -33,7 +33,7 @@ TEST(SpriteLayoutTest, MovesSpriteFieldsThroughFloats) {
 }
 
 // Every field a layout names reads and writes the value of the sprite or of its data that it stands for, where the texture counts from 1.
-TEST(SpriteLayoutTest, StoresAndAppliesEveryField) {
+TEST(SpriteLayout2DTest, StoresAndAppliesEveryField) {
     std::vector<haylen::graphics2d::SpriteLayout::Field> fields;
     std::vector<float> values;
     for (int field = 0; field <= static_cast<int>(haylen::graphics2d::SpriteLayout::Field::Data4); ++field) {
@@ -62,7 +62,7 @@ TEST(SpriteLayoutTest, StoresAndAppliesEveryField) {
     EXPECT_EQ(stored, values);
 }
 
-TEST(SpriteLayoutTest, UpdatesBatchesInBulk) {
+TEST(SpriteLayout2DTest, UpdatesBatchesInBulk) {
     test::LuaFixture fixture;
     haylen::graphics2d::SpriteBatch batch(fixture.engine().getGraphics().getWhiteTexture());
     batch.resize(3, {.size = {2.0F, 2.0F}});
@@ -80,7 +80,7 @@ TEST(SpriteLayoutTest, UpdatesBatchesInBulk) {
     EXPECT_THROW(batch.readFields(read, layout, 4), std::out_of_range);
 }
 
-TEST(SpriteLayoutTest, DrawsAndUpdatesSpritesFromBuffersInLua) {
+TEST(SpriteLayout2DTest, DrawsAndUpdatesSpritesFromBuffersInLua) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -114,7 +114,7 @@ TEST(SpriteLayoutTest, DrawsAndUpdatesSpritesFromBuffersInLua) {
     EXPECT_NE(fixture.lua("batch:resize(-1)").find("the count cannot be negative"), std::string::npos);
 }
 
-TEST(SpriteLayoutTest, CopiesBodyTransformsAndParticlePositionsInBulk) {
+TEST(SpriteLayout2DTest, CopiesBodyTransformsAndParticlePositionsInBulk) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

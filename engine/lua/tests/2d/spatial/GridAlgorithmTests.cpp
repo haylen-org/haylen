@@ -6,7 +6,7 @@
 
 namespace haylen::lua::spatial2d {
 
-TEST(GridAlgorithmsLuaTest, RunsGridAlgorithmsFromLua) {
+TEST(GridAlgorithms2DTest, RunsGridAlgorithmsFromLua) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

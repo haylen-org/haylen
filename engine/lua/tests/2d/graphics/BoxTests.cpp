@@ -9,7 +9,7 @@
 
 namespace haylen::lua::graphics2d {
 
-class BoxLuaTest : public ::testing::Test {
+class Box2DTest : public ::testing::Test {
   protected:
     void SetUp() override {
         fixture.runLua("graphics2d = require('haylen.graphics2d')");
@@ -44,7 +44,7 @@ class BoxLuaTest : public ::testing::Test {
 };
 
 // A box takes a background color or gradient, a border with its sides, one radius or four with two axes each, the shapes of its corners, shadows and an outline, and a plain rounded box draws as one shape.
-TEST_F(BoxLuaTest, DrawsBoxesWithEveryOption) {
+TEST_F(Box2DTest, DrawsBoxesWithEveryOption) {
     // clang-format off
     const std::string body = R"(
         graphics2d.beginScreen()
@@ -63,7 +63,7 @@ TEST_F(BoxLuaTest, DrawsBoxesWithEveryOption) {
     EXPECT_EQ(lua("local s = graphics2d.stats() return s.instances .. ' ' .. s.vertices .. ' ' .. s.sprites"), "17 0 0");
 }
 
-TEST_F(BoxLuaTest, NamesWhatABoxCannotTake) {
+TEST_F(Box2DTest, NamesWhatABoxCannotTake) {
     EXPECT_NE(draw("{radii = 4}").find("Unknown option \"radii\"."), std::string::npos);
     EXPECT_NE(draw("{border = {thickness = 2}}").find("Unknown option \"thickness\"."), std::string::npos);
     EXPECT_NE(draw("{border = {top = {width = 2, style = 'solid'}}}").find("Unknown option \"style\"."), std::string::npos);
@@ -85,7 +85,7 @@ TEST_F(BoxLuaTest, NamesWhatABoxCannotTake) {
 }
 
 // Boxes whose options a script keeps draw every frame without allocating, shadows included, once the storage of the renderer has grown.
-TEST_F(BoxLuaTest, DrawsBoxesEveryFrameWithoutAllocating) {
+TEST_F(Box2DTest, DrawsBoxesEveryFrameWithoutAllocating) {
     // clang-format off
     lua(R"(
         rects = {}

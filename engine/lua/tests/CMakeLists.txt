@@ -1,14 +1,15 @@
 # The tests of the Lua layer: every test that runs Lua, the bindings, the modules, the runtime of the scripts, the Lua development tools, the headless player and the content tool, which compiles Lua modules. They run Lua through the headless engine with `test::LuaFixture` and share the helpers of the tests of the core.
 set(HAYLEN_LUA_TEST_SOURCES
   2d/animation/AnimatedBatchTests.cpp
-  2d/animation/Animator2DLuaTests.cpp
+  2d/animation/Animator2DTests.cpp
   2d/animation/ChainTests.cpp
   2d/animation/FrameDataTests.cpp
   2d/animation/SkeletonTests.cpp
   2d/animation/SpriteAtlasTests.cpp
   2d/graphics/BoxTests.cpp
   2d/graphics/CameraRig2DTests.cpp
-  2d/graphics/Graphics2DLuaTests.cpp
+  2d/graphics/Graphics2DTests.cpp
+  2d/graphics/MaterialTests.cpp
   2d/graphics/MeshFringeTests.cpp
   2d/graphics/PartMaskTests.cpp
   2d/graphics/PathTests.cpp
@@ -21,47 +22,47 @@ set(HAYLEN_LUA_TEST_SOURCES
   2d/graphics/TileMapRenderer2DTests.cpp
   2d/graphics/VectorAtlasTests.cpp
   2d/lighting/Lighting2DTests.cpp
-  2d/navigation/NavigationLuaTests.cpp
+  2d/navigation/Navigation2DTests.cpp
   2d/nodes/NodeTree2DTests.cpp
-  2d/particles/Particles2DLuaTests.cpp
+  2d/particles/Particles2DTests.cpp
   2d/physics/BodyComponent2DTests.cpp
   2d/physics/CollisionShape2DTests.cpp
   2d/physics/Physics2DTests.cpp
-  2d/physics/PhysicsFeaturesLuaTests.cpp
+  2d/physics/PhysicsFeaturesTests.cpp
   2d/physics/QueryTests.cpp
   2d/physics/SensesTests.cpp
   2d/procedural/PlacementTests.cpp
-  2d/procedural/Procedural2DLuaTests.cpp
+  2d/procedural/Procedural2DTests.cpp
   2d/spatial/GridAlgorithmTests.cpp
   2d/spatial/OverlapWorldTests.cpp
   2d/spatial/Spatial2DTests.cpp
   2d/tiled/MapQueryTests.cpp
   2d/tiled/TiledTests.cpp
-  3d/animation/Animation3DLuaTests.cpp
-  3d/animation/Animation3DRedrawLuaTests.cpp
-  3d/animation/Animator3DLuaTests.cpp
-  3d/animation/BoneAttachment3DLuaTests.cpp
-  3d/animation/MorphTargets3DLuaTests.cpp
-  3d/animation/Skeleton3DLuaTests.cpp
+  3d/animation/Animation3DRedrawTests.cpp
+  3d/animation/Animation3DTests.cpp
+  3d/animation/Animator3DTests.cpp
+  3d/animation/BoneAttachment3DTests.cpp
+  3d/animation/MorphTargets3DTests.cpp
+  3d/animation/Skeleton3DTests.cpp
   3d/gltf/GltfTests.cpp
-  3d/graphics/Anchor3DLuaTests.cpp
-  3d/graphics/Camera3DLuaTests.cpp
-  3d/graphics/CameraControl3DLuaTests.cpp
-  3d/graphics/CameraEffects3DLuaTests.cpp
-  3d/graphics/Gizmo3DLuaTests.cpp
-  3d/graphics/Mesh3DLuaTests.cpp
-  3d/graphics/MeshTools3DLuaTests.cpp
-  3d/graphics/Model3DLuaTests.cpp
-  3d/graphics/PostMaterial3DLuaTests.cpp
-  3d/graphics/Primitives3DLuaTests.cpp
-  3d/graphics/RawShaders3DLuaTests.cpp
-  3d/graphics/Renderer3DLuaTests.cpp
-  3d/graphics/Renderer3DViewsLuaTests.cpp
-  3d/graphics/RenderWorld3DLuaTests.cpp
-  3d/graphics/SceneTransition3DLuaTests.cpp
-  3d/graphics/Shaders3DLuaTests.cpp
-  3d/graphics/SurfaceShaders3DLuaTests.cpp
-  3d/navigation/Navigation3DLuaTests.cpp
+  3d/graphics/Anchor3DTests.cpp
+  3d/graphics/Camera3DTests.cpp
+  3d/graphics/CameraControl3DTests.cpp
+  3d/graphics/CameraEffects3DTests.cpp
+  3d/graphics/Gizmo3DTests.cpp
+  3d/graphics/Mesh3DTests.cpp
+  3d/graphics/MeshTools3DTests.cpp
+  3d/graphics/Model3DTests.cpp
+  3d/graphics/PostMaterial3DTests.cpp
+  3d/graphics/Primitives3DTests.cpp
+  3d/graphics/RawShaders3DTests.cpp
+  3d/graphics/Renderer3DTests.cpp
+  3d/graphics/Renderer3DViewsTests.cpp
+  3d/graphics/RenderWorld3DTests.cpp
+  3d/graphics/SceneTransition3DTests.cpp
+  3d/graphics/Shaders3DTests.cpp
+  3d/graphics/SurfaceShaders3DTests.cpp
+  3d/navigation/Navigation3DTests.cpp
   3d/nodes/NodeTree3DTests.cpp
   3d/particles/Particles3DTests.cpp
   3d/physics/ArticulationTests.cpp
@@ -81,32 +82,33 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/physics/VehicleComponentTests.cpp
   3d/physics/VehicleTests.cpp
   3d/physics/WaterTests.cpp
-  3d/spatial/Spatial3DLuaTests.cpp
-  3d/terrain/Terrain3DLuaTests.cpp
-  ai/DecisionLuaTests.cpp
-  ai/PerceptionLuaTests.cpp
+  3d/spatial/Spatial3DTests.cpp
+  3d/terrain/Terrain3DTests.cpp
+  ai/DecisionTests.cpp
+  ai/PerceptionTests.cpp
   ai/StateMachineTests.cpp
   animation/StateGraphTests.cpp
-  assets/AssetsLuaTests.cpp
+  assets/AssetsTests.cpp
   assets/AssetTests.cpp
-  audio/AcousticsLuaTests.cpp
-  audio/AnalyzerLuaTests.cpp
-  audio/AudioLuaTests.cpp
+  assets/PackageTests.cpp
+  audio/AcousticsTests.cpp
+  audio/AnalyzerTests.cpp
   audio/AudioOutputTests.cpp
-  audio/AudioStreamLuaTests.cpp
-  audio/AudioTapLuaTests.cpp
-  audio/BinauralLuaTests.cpp
-  audio/MixerLuaTests.cpp
+  audio/AudioStreamTests.cpp
+  audio/AudioTapTests.cpp
+  audio/AudioTests.cpp
+  audio/BinauralTests.cpp
+  audio/MixerTests.cpp
   content/BootstrapTests.cpp
   content/BootstrapWriterTests.cpp
   content/BytecodeCompilerTests.cpp
   content/CatalogTests.cpp
   content/ChannelPublisherTests.cpp
   content/CollisionBakerTests.cpp
-  content/ContentLuaTests.cpp
   content/ContentManagerTests.cpp
   content/ContentPackTests.cpp
   content/ContentStartTests.cpp
+  content/ContentTests.cpp
   content/ContentToolTests.cpp
   content/FractureBakerTests.cpp
   content/HostileInputTests.cpp
@@ -116,36 +118,36 @@ set(HAYLEN_LUA_TEST_SOURCES
   content/ReleaseAcceptanceTests.cpp
   content/ReleaseBuilderTests.cpp
   content/ReleaseInspectorTests.cpp
-  content/ReleaseLuaTests.cpp
   content/ReleaseStagerTests.cpp
   content/ReleaseStreamingTests.cpp
+  content/ReleaseTests.cpp
   content/UpdaterTests.cpp
   conversation/ConversationTests.cpp
-  core/BytesLuaTests.cpp
-  core/CollectionsLuaTests.cpp
-  core/CoreLuaTests.cpp
+  core/BytesTests.cpp
+  core/CollectionsTests.cpp
+  core/CoreTests.cpp
   core/EngineTests.cpp
   core/ErrorReportTests.cpp
   core/ErrorScreenTests.cpp
-  core/EventsLuaTests.cpp
-  core/FloatBufferLuaTests.cpp
+  core/EventsTests.cpp
+  core/FloatBufferTests.cpp
   core/MessagePackTests.cpp
   core/RedrawTests.cpp
-  core/SceneLuaTests.cpp
-  core/SnapshotsLuaTests.cpp
-  core/StagesLuaTests.cpp
-  core/TaskLuaTests.cpp
-  core/TweenLuaTests.cpp
-  core/TypesLuaTests.cpp
+  core/SceneTests.cpp
+  core/SnapshotsTests.cpp
+  core/StagesTests.cpp
+  core/TaskTests.cpp
+  core/TweenTests.cpp
+  core/TypesTests.cpp
   debug/ConsoleTests.cpp
   debug/DebugTests.cpp
   debug/DebugWindowTests.cpp
   debug/DrawingTests.cpp
   debug/GpuCaptureTests.cpp
-  debug/InspectorTests.cpp
   debug/InspectorWindowTests.cpp
   debug/Picking3DTests.cpp
   debug/PickingTests.cpp
+  debug/ScriptInspectorTests.cpp
   debug/StatsTests.cpp
   debug/TraceRecorderTests.cpp
   development/AssetReloadTests.cpp
@@ -162,60 +164,58 @@ set(HAYLEN_LUA_TEST_SOURCES
   development/PackageWatcherTests.cpp
   development/ThreadWalkTests.cpp
   graphics/GradientTests.cpp
-  graphics/GraphicsLuaTests.cpp
+  graphics/GraphicsTests.cpp
   graphics/ImageFiltersTests.cpp
   graphics/ImagePaletteTests.cpp
-  graphics/MaterialLuaTests.cpp
   graphics/VectorImageTests.cpp
   graphics/VideoTests.cpp
   input/GamepadMotionTests.cpp
   input/GestureTests.cpp
-  input/InputLuaTests.cpp
-  input/InputRecordingLuaTests.cpp
-  io/IoTests.cpp
+  input/InputRecordingTests.cpp
+  input/InputTests.cpp
   localization/FormatTests.cpp
   localization/LocalizationTests.cpp
-  math/ColorSpaceLuaTests.cpp
+  math/ColorSpaceTests.cpp
   math/ColorTransformTests.cpp
-  math/Curve3DLuaTests.cpp
-  math/Geometry3DLuaTests.cpp
-  math/GeometryLuaTests.cpp
-  math/GerstnerWaves3DLuaTests.cpp
-  math/MathLuaTests.cpp
-  math/MatrixLuaTests.cpp
-  math/Noise3DLuaTests.cpp
+  math/Curve3DTests.cpp
+  math/Geometry3DTests.cpp
+  math/GeometryTests.cpp
+  math/GerstnerWaves3DTests.cpp
+  math/MathTests.cpp
+  math/MatrixTests.cpp
+  math/Noise3DTests.cpp
   math/ProceduralTests.cpp
-  math/QuatLuaTests.cpp
+  math/QuatTests.cpp
   math/Raycast2DTests.cpp
   math/SignalFilterTests.cpp
-  math/SphericalLuaTests.cpp
-  math/Transform3DLuaTests.cpp
-  math/VectorLuaTests.cpp
-  net/CommandHistoryLuaTests.cpp
+  math/SphericalTests.cpp
+  math/Transform3DTests.cpp
+  math/VectorTests.cpp
+  net/CommandHistoryTests.cpp
   net/HttpDownloadTests.cpp
-  net/MatchClockLuaTests.cpp
-  net/NetLuaTests.cpp
+  net/MatchClockTests.cpp
   net/NetPluginTests.cpp
-  net/NetworkExtensionsLuaTests.cpp
-  net/PeerLuaTests.cpp
+  net/NetTests.cpp
+  net/NetworkExtensionsTests.cpp
+  net/PeerTests.cpp
   nodes/ComponentTests.cpp
   nodes/WorldTests.cpp
   platform/AccessibilityTests.cpp
   platform/AppCoverTests.cpp
   platform/AppPluginTests.cpp
-  platform/BridgeLuaTests.cpp
+  platform/BridgeTests.cpp
   platform/CrashGuardTests.cpp
   platform/DevelopmentConnectionTests.cpp
-  platform/DisplayLuaTests.cpp
+  platform/DisplayTests.cpp
   platform/FoldTests.cpp
   platform/HeadlessPlayerTests.cpp
-  platform/native/NativeLuaTests.cpp
+  platform/native/NativeTests.cpp
   platform/NativeOverlaysTests.cpp
   platform/SafeAreaTests.cpp
   platform/ScreensTests.cpp
   platform/StreamTests.cpp
   platform/SystemTests.cpp
-  platform/WindowLuaTests.cpp
+  platform/WindowTests.cpp
   runtime/ConfigTests.cpp
   runtime/ScriptedPluginTests.cpp
   runtime/YieldTests.cpp
@@ -223,24 +223,25 @@ set(HAYLEN_LUA_TEST_SOURCES
   support/ContentAppFixture.cpp
   support/DebugClient.cpp
   support/LuaFixture.cpp
-  text/DocumentLuaTests.cpp
+  text/DocumentTests.cpp
   text/SystemFontTests.cpp
-  text/TextLuaTests.cpp
+  text/TextTests.cpp
   toolkit/ObjectEventsTests.cpp
   toolkit/PluginModulesTests.cpp
   toolkit/ReferenceTests.cpp
   toolkit/ToolkitTests.cpp
   ui/accessibility/AccessibilityTreeTests.cpp
   ui/AnchorTests.cpp
-  ui/CollectionLuaTests.cpp
+  ui/CollectionTests.cpp
+  ui/components/containers/SplitterTests.cpp
   ui/ComponentTests.cpp
-  ui/GestureLuaTests.cpp
+  ui/GestureTests.cpp
   ui/GuiReloadTests.cpp
   ui/ImageLibraryTests.cpp
   ui/InspectorTests.cpp
   ui/LanguageProviderTests.cpp
   ui/MessageTests.cpp
-  ui/NativeViewLuaTests.cpp
+  ui/NativeViewTests.cpp
   ui/NavigationTests.cpp
   ui/NodeEventTests.cpp
   ui/PlayAreaTests.cpp
@@ -251,11 +252,10 @@ set(HAYLEN_LUA_TEST_SOURCES
   ui/TextInputTests.cpp
   ui/ThemeSoundTests.cpp
   ui/TransformTests.cpp
-  ui/UiLuaFontTests.cpp
-  ui/UiLuaTests.cpp
-  ui/containers/SplitterLuaTests.cpp
-  viewport/ViewportLuaTests.cpp
-  xr/XrLuaTests.cpp
+  ui/UiFontTests.cpp
+  ui/UiTests.cpp
+  viewport/ViewportTests.cpp
+  xr/XrTests.cpp
 )
 
 add_executable(haylen-lua-tests ${HAYLEN_LUA_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/runtime/headless/Player.cpp")

@@ -10,7 +10,7 @@
 namespace haylen::graphics2d {
 
 // Two triangles that meet tip to tip, a bowtie, meet at a corner where the normals of their four edges cancel, so the corner has no way out and its fringe stays on it.
-TEST(MeshFringeTest, KeepsTheFringeOnACornerWhoseNormalsCancel) {
+TEST(MeshFringe2DTest, KeepsTheFringeOnACornerWhoseNormalsCancel) {
     const std::vector<GpuVertex> vertices{
         {{0.0F, 0.0F}, {0.0F, 0.0F}, 0xFFFFFFFFU}, {{-10.0F, -5.0F}, {0.0F, 0.0F}, 0xFFFFFFFFU}, {{-10.0F, 5.0F}, {0.0F, 0.0F}, 0xFFFFFFFFU}, {{0.0F, 0.0F}, {0.0F, 0.0F}, 0xFFFFFFFFU}, {{10.0F, 5.0F}, {0.0F, 0.0F}, 0xFFFFFFFFU}, {{10.0F, -5.0F}, {0.0F, 0.0F}, 0xFFFFFFFFU},
     };

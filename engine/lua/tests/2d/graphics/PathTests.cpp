@@ -7,7 +7,7 @@
 namespace haylen::lua::graphics2d {
 
 // The path of Lua chains its commands, fills and strokes itself at a place with a rotation and a scale, gives its outlines as a shape and names what it cannot take.
-TEST(PathLuaTest, BuildsFillsStrokesAndFlattensPaths) {
+TEST(Path2DTest, BuildsFillsStrokesAndFlattensPaths) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

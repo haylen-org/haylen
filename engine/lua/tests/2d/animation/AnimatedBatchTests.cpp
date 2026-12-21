@@ -8,7 +8,7 @@
 
 namespace haylen::lua::animation2d {
 
-TEST(AnimatedBatchLuaTest, PlaysCrowdsFromLua) {
+TEST(AnimatedBatch2DTest, PlaysCrowdsFromLua) {
     const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 16, 0xFFFFFFFFU);
     test::LuaFixture fixture({{"content/units.png", std::string(image.begin(), image.end())}});
     // clang-format off

@@ -6,7 +6,7 @@
 
 namespace haylen::lua::math {
 
-TEST(Raycast2DLuaTest, CastsRaysFromLua) {
+TEST(Raycast2DTest, CastsRaysFromLua) {
     test::LuaFixture fixture;
     fixture.runLua("m = require('haylen.math')");
 
@@ -30,7 +30,7 @@ TEST(Raycast2DLuaTest, CastsRaysFromLua) {
 }
 
 // A ray keeps a unit direction, so the distances along it are lengths in world units, and a ray without a length has no end.
-TEST(Raycast2DLuaTest, MakesRaysWithAUnitDirection) {
+TEST(Raycast2DTest, MakesRaysWithAUnitDirection) {
     test::LuaFixture fixture;
     fixture.runLua("m = require('haylen.math')");
 

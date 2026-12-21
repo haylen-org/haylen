@@ -9,7 +9,7 @@
 
 namespace haylen::physics2d {
 
-class JointRuntimeTest : public ::testing::Test {
+class JointRuntime2DTest : public ::testing::Test {
   protected:
     void simulate(float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
@@ -25,7 +25,7 @@ class JointRuntimeTest : public ::testing::Test {
     World2D world{{}, backend};
 };
 
-TEST_F(JointRuntimeTest, HingesReportTheirAngleAndChangeWhileRunning) {
+TEST_F(JointRuntime2DTest, HingesReportTheirAngleAndChangeWhileRunning) {
     World2D space({.gravity = {}}, backend);
     const Body2D pin = space.addBody({.type = Body2D::Type::Static});
     Body2D lever = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 10.0F}}), .position = {50.0F, 0.0F}});
@@ -68,7 +68,7 @@ TEST_F(JointRuntimeTest, HingesReportTheirAngleAndChangeWhileRunning) {
     EXPECT_THROW((void)hinge.getSpring(), std::logic_error);
 }
 
-TEST_F(JointRuntimeTest, RopesToTheWorldSlackAndLimitTheirLength) {
+TEST_F(JointRuntime2DTest, RopesToTheWorldSlackAndLimitTheirLength) {
     // A distance joint with limits is slack below its upper limit, which reeling in shortens, and a joint to the world holds its second point in the world.
     Body2D hero = box({0.0F, 100.0F});
     Joint2D rope = world.addJoint(Joint2D::Type::Distance, hero, std::nullopt, {.point = {0.0F, 100.0F}, .secondPoint = math::Vec2{}, .lower = 0.0F, .upper = 200.0F});
@@ -96,7 +96,7 @@ TEST_F(JointRuntimeTest, RopesToTheWorldSlackAndLimitTheirLength) {
     EXPECT_THROW((void)world.addJoint(Joint2D::Type::Fixed, hero, hero), std::invalid_argument);
 }
 
-TEST_F(JointRuntimeTest, SliderLiftsCarryLoadsToTheirLimit) {
+TEST_F(JointRuntime2DTest, SliderLiftsCarryLoadsToTheirLimit) {
     // A lift whose motor force is twice the weight of itself and its load raises the load to the upper limit.
     Body2D lift = box({0.0F, 0.0F});
     Joint2D piston = world.addJoint(Joint2D::Type::Slider, lift, std::nullopt, {.axis = {0.0F, 1.0F}, .lower = -300.0F, .upper = 0.0F, .motor = {.state = Joint2D::MotorState::Velocity, .targetVelocity = -200.0F, .maxForce = 0.0F}});
@@ -113,7 +113,7 @@ TEST_F(JointRuntimeTest, SliderLiftsCarryLoadsToTheirLimit) {
     EXPECT_THROW((void)world.addJoint(Joint2D::Type::Wheel, crate, std::nullopt, {.motor = {.state = Joint2D::MotorState::Position}}), std::invalid_argument);
 }
 
-TEST_F(JointRuntimeTest, JointsBreakAboveTheirBreakForce) {
+TEST_F(JointRuntime2DTest, JointsBreakAboveTheirBreakForce) {
     // A fixed joint holds a box to the world under a break force of five times its weight, and lets go once the load passes it.
     Body2D shelf = box({0.0F, 0.0F});
     const float weight = shelf.getMass() * 980.0F;
@@ -141,7 +141,7 @@ TEST_F(JointRuntimeTest, JointsBreakAboveTheirBreakForce) {
     EXPECT_THROW((void)world.addJoint(Joint2D::Type::Fixed, anvil, std::nullopt, {.breakTorque = -1.0F}), std::invalid_argument);
 }
 
-TEST_F(JointRuntimeTest, MotorAndTargetJointsChangeWhileRunning) {
+TEST_F(JointRuntime2DTest, MotorAndTargetJointsChangeWhileRunning) {
     Body2D puppet = box({100.0F, 0.0F});
     Joint2D motor = world.addJoint(Joint2D::Type::Motor, puppet, std::nullopt, {.motor = {.maxForce = 100000.0F, .maxTorque = 100000.0F}});
     EXPECT_NEAR(motor.getLinearOffset().x, 100.0F, 1e-3F);

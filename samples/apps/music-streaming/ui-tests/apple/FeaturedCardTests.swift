@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // The card of the mix of the day on an iPad mini in portrait, whose sidebar leaves the card too little room for the illustration beside its texts: the column of the texts keeps the width it needs to read, and the illustration goes down to a line of its own. The illustration is decoration that screen readers skip, so the test measures the texts around it.
-class FeaturedCardTests: HaylenUITestCase {
+class FeaturedCardTests: HaylenUiTestCase {
     // The size of a UI unit of the app, which draws in the scale mode "physical", where a unit is three quarters of a point.
     static let pointsPerUnit: CGFloat = 0.75
     // The width that the column of the texts keeps, "Style.size.featuredText", and the height of the illustration, in UI units.

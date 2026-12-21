@@ -2,7 +2,7 @@ import XCTest
 
 #if !os(tvOS)
 // The menu of the test project answers a tap, which the visionOS simulator delivers as a look and a pinch.
-class MenuTests: HaylenUITestCase {
+class MenuTests: HaylenUiTestCase {
     // The test opened before the menu, whose category is the last one, so the menu comes back scrolled to it and the first categories lie out of sight above the list on a short screen.
     override var launchArguments: [String] {
         ["--test", "VRN-008"]

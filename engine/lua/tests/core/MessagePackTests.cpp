@@ -9,7 +9,7 @@
 
 namespace haylen::lua::core {
 
-TEST(MessagePackLuaTest, EncodesAndDecodesOnTheFrameThreadAndOffIt) {
+TEST(MessagePackTest, EncodesAndDecodesOnTheFrameThreadAndOffIt) {
     test::LuaFixture fixture;
     fixture.runLua("net = require('haylen.net') bridge = require('haylen.bridge')");
     EXPECT_EQ(fixture.lua("local value = net.decodeMessagePack(net.encodeMessagePack({o = 30, t = 12, name = 'stone', list = {1, 2, 3}, raw = bridge.bytes('\\0\\1\\2')})) return value.o .. ' ' .. value.t .. ' ' .. value.name .. ' ' .. #value.list .. ' ' .. #value.raw .. ' ' .. value.raw:byte(3)"), "30 12 stone 3 3 2");
@@ -37,7 +37,7 @@ TEST(MessagePackLuaTest, EncodesAndDecodesOnTheFrameThreadAndOffIt) {
 }
 
 // Maps keep keys of any type, so an integer key stays an integer, and a key that a Lua table cannot hold is refused by name.
-TEST(MessagePackLuaTest, KeepsTheKeysAndTheIntegersOfMessages) {
+TEST(MessagePackTest, KeepsTheKeysAndTheIntegersOfMessages) {
     test::LuaFixture fixture;
     fixture.runLua("net = require('haylen.net')");
     EXPECT_EQ(fixture.lua("local value = net.decodeMessagePack(net.encodeMessagePack({[1] = 'a', [5] = 'b', [true] = 'c'})) local kind for key, item in pairs(value) do if item == 'b' then kind = math.type(key) end end return kind .. ' ' .. value[5] .. ' ' .. value[1] .. ' ' .. value[true]"), "integer b a c");
@@ -65,7 +65,7 @@ TEST(MessagePackLuaTest, KeepsTheKeysAndTheIntegersOfMessages) {
 }
 
 // The extensions that the app adds decode their types and encode the values of their metatables on the frame thread, on both paths of the decode, until their connection or their owner ends.
-TEST(MessagePackLuaTest, DecodesAndEncodesTheExtensionsThatTheAppAdds) {
+TEST(MessagePackTest, DecodesAndEncodesTheExtensionsThatTheAppAdds) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -113,7 +113,7 @@ TEST(MessagePackLuaTest, DecodesAndEncodesTheExtensionsThatTheAppAdds) {
 }
 
 // A decode on the task pool gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
-TEST(MessagePackLuaTest, GivesUpADecodeWhenTheOwnerOrTheCancellationEndsFirst) {
+TEST(MessagePackTest, GivesUpADecodeWhenTheOwnerOrTheCancellationEndsFirst) {
     test::LuaFixture fixture;
     test::GiveUpCheck check(fixture);
     // clang-format off

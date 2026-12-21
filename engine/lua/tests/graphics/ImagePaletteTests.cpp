@@ -6,7 +6,7 @@
 
 namespace haylen::lua::graphics {
 
-TEST(ImagePaletteLuaTest, ReadsThePaletteSwatchesAndPlaceholdersOfAnImage) {
+TEST(ImagePaletteTest, ReadsThePaletteSwatchesAndPlaceholdersOfAnImage) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

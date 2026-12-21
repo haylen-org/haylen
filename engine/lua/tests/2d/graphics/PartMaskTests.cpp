@@ -21,7 +21,7 @@
 
 namespace haylen::lua::graphics2d {
 
-class PartMaskTest : public ::testing::Test {
+class PartMask2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] haylen::graphics::Texture makeTexture() {
         return fixture.engine().getGraphics().createTexture(haylen::graphics::Image(8, 8, haylen::math::Color::white()));
@@ -35,7 +35,7 @@ class PartMaskTest : public ::testing::Test {
 };
 
 // The record after a recolored sprite holds the colors of its red, green, blue and yellow parts in its first sixteen bytes.
-TEST_F(PartMaskTest, PacksThePartColorsIntoTheRecordAfterTheSprite) {
+TEST_F(PartMask2DTest, PacksThePartColorsIntoTheRecordAfterTheSprite) {
     const haylen::graphics2d::PartColors colors{.red = haylen::math::Color::fromHex(0xC03030FFU), .green = haylen::math::Color::fromHex(0x30C030FFU), .blue = haylen::math::Color::fromHex(0x3030C080U), .yellow = haylen::math::Color::transparent()};
     const haylen::graphics2d::GpuInstance packed = haylen::graphics2d::GpuInstance::makeParts(colors);
     std::array<std::uint32_t, 4> read{};
@@ -47,7 +47,7 @@ TEST_F(PartMaskTest, PacksThePartColorsIntoTheRecordAfterTheSprite) {
 }
 
 // Recolored sprites take two records each and still share one draw call when they share their texture and mask, while sprites without a mask draw apart.
-TEST_F(PartMaskTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
+TEST_F(PartMask2DTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
     const haylen::graphics::Texture texture = makeTexture();
     const haylen::graphics::Texture mask = makeTexture();
     const std::vector<haylen::graphics2d::SpriteInstance> sprites(5, haylen::graphics2d::SpriteInstance{.size = {8.0F, 8.0F}});
@@ -80,7 +80,7 @@ TEST_F(PartMaskTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
     EXPECT_EQ(sorted.drawCalls, 1U);
 }
 
-TEST_F(PartMaskTest, RejectsMaterialsBakedBatchesAndTheirOwnTarget) {
+TEST_F(PartMask2DTest, RejectsMaterialsBakedBatchesAndTheirOwnTarget) {
     const haylen::graphics::Texture texture = makeTexture();
     const haylen::graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
     haylen::graphics2d::Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
@@ -95,7 +95,7 @@ TEST_F(PartMaskTest, RejectsMaterialsBakedBatchesAndTheirOwnTarget) {
     fixture.frames(1);
 }
 
-TEST_F(PartMaskTest, KeepsThePartColorsOfABatchWithItsSprites) {
+TEST_F(PartMask2DTest, KeepsThePartColorsOfABatchWithItsSprites) {
     haylen::graphics2d::SpriteBatch batch(makeTexture());
     batch.add({});
     batch.add({});
@@ -117,7 +117,7 @@ TEST_F(PartMaskTest, KeepsThePartColorsOfABatchWithItsSprites) {
     EXPECT_EQ(batch.getPartColors(0), haylen::graphics2d::PartColors{});
 }
 
-TEST_F(PartMaskTest, RecolorsFromLua) {
+TEST_F(PartMask2DTest, RecolorsFromLua) {
     lua("graphics = require('haylen.graphics') graphics2d = require('haylen.graphics2d') base = graphics.newTexture(4, 4) mask = graphics.newTexture(4, 4)");
     lua("hero = graphics2d.newSprite(base, {partMask = mask, partColors = {red = '#FFC03030', yellow = '#FFE0C040'}})");
     EXPECT_EQ(lua("return tostring(hero.partMask == mask) .. ' ' .. hero.partColors.red:toHex() .. ' ' .. hero.partColors.green:toHex() .. ' ' .. hero.partColors.yellow:toHex()"), "true #FFC03030 #FFFFFFFF #FFE0C040");

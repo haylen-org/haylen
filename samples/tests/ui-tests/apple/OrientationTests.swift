@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // An iPad turns and resizes the window of every app, so the test project, an app of landscape, asks to turn the device while a tall window fills the screen, and fits its whole design into a tall window beside another app.
-class OrientationTests: HaylenUITestCase {
+class OrientationTests: HaylenUiTestCase {
     static let turnCaption = "Turn your device to landscape."
 
     // The test project is an app of landscape.

@@ -5,7 +5,7 @@
 
 namespace haylen::lua::nodes3d {
 
-TEST(Nodes3DLuaTest, BuildsFindsAndPlacesNodesFromLua) {
+TEST(Nodes3DTest, BuildsFindsAndPlacesNodesFromLua) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -45,7 +45,7 @@ TEST(Nodes3DLuaTest, BuildsFindsAndPlacesNodesFromLua) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tank.on, tank, 'moved', function() end) return message:match('The node .*')"), "The node has no event \"moved\". Its events are \"destroyed\", \"parentChanged\", \"childAdded\", \"childRemoved\" and \"enabledChanged\".");
 }
 
-TEST(Nodes3DLuaTest, CallsListenersWithTheirOwnersAndRefusesGoneNodes) {
+TEST(Nodes3DTest, CallsListenersWithTheirOwnersAndRefusesGoneNodes) {
     test::LuaFixture fixture;
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
@@ -74,7 +74,7 @@ TEST(Nodes3DLuaTest, CallsListenersWithTheirOwnersAndRefusesGoneNodes) {
 }
 
 // A listener ends with its owner, so the nodes and the tree call none of the listeners of an owner that ended.
-TEST(Nodes3DLuaTest, CallsNoListenerOfAnOwnerThatEnded) {
+TEST(Nodes3DTest, CallsNoListenerOfAnOwnerThatEnded) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -91,7 +91,7 @@ TEST(Nodes3DLuaTest, CallsNoListenerOfAnOwnerThatEnded) {
     EXPECT_EQ(fixture.lua("root:add({name = 'leaf'}):destroy() return table.concat(heard, ',')"), "kept leaf");
 }
 
-TEST(Nodes3DLuaTest, MovesManyNodesAndUpdatesOnTheJobSystem) {
+TEST(Nodes3DTest, MovesManyNodesAndUpdatesOnTheJobSystem) {
     test::LuaFixture fixture;
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
@@ -119,7 +119,7 @@ TEST(Nodes3DLuaTest, MovesManyNodesAndUpdatesOnTheJobSystem) {
 }
 
 // A frame moves a hundred thousand nodes from a float buffer and reads them back in two calls of Lua, which walk a list of the tree in place and allocate nothing.
-TEST(Nodes3DLuaTest, MovesAHundredThousandNodesInFramesThatAllocateNothing) {
+TEST(Nodes3DTest, MovesAHundredThousandNodesInFramesThatAllocateNothing) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -149,7 +149,7 @@ TEST(Nodes3DLuaTest, MovesAHundredThousandNodesInFramesThatAllocateNothing) {
     EXPECT_EQ(fixture.lua("return worlds[699994] .. ' ' .. worlds[700000]"), "100000.0 1.0");
 }
 
-TEST(Nodes3DLuaTest, TweensNodesNatively) {
+TEST(Nodes3DTest, TweensNodesNatively) {
     test::LuaFixture fixture;
     fixture.runLua("m = require('haylen.math') nodes3d = require('haylen.nodes3d') tween = require('haylen.tween') nodesWorld = require('haylen.nodes').newWorld() tree = nodes3d.tree(nodesWorld) node = tree:add({}) tween.to(node, 0.5, {x = 100, rotation = m.fromAxisAngle(m.up(), math.pi / 2)})");
     fixture.frames(60);
@@ -157,7 +157,7 @@ TEST(Nodes3DLuaTest, TweensNodesNatively) {
 }
 
 // A tree joins the snapshots as a part, so a restore brings back the nodes that went with their keys, tags and components and takes away the nodes that came, whose keys the steps that play again give out once more.
-TEST(Nodes3DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsNodes) {
+TEST(Nodes3DTest, JoinsTheSnapshotsAsAPartThatRollsBackItsNodes) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -184,7 +184,7 @@ TEST(Nodes3DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsNodes) {
     EXPECT_EQ(fixture.lua("local again = base:add({name = 'made'}) return tostring(again.key == madeKey) .. ' ' .. tree.size"), "true 3");
 }
 
-TEST(Nodes3DLuaTest, RollsBackTheDataTablesOfItsNodesThroughTheSnapshots) {
+TEST(Nodes3DTest, RollsBackTheDataTablesOfItsNodesThroughTheSnapshots) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

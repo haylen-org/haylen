@@ -7,7 +7,7 @@
 
 namespace haylen::lua::physics3d {
 
-TEST(SoftBody3DLuaTest, HangsAClothAndReadsItsVerticesInOneCall) {
+TEST(SoftBody3DTest, HangsAClothAndReadsItsVerticesInOneCall) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -35,7 +35,7 @@ TEST(SoftBody3DLuaTest, HangsAClothAndReadsItsVerticesInOneCall) {
     EXPECT_EQ(fixture.lua("return tostring(world:raycast(m.ray3d({0, 3, 0.2}, {0, -1, 0}, 10)))"), "nil");
 }
 
-TEST(SoftBody3DLuaTest, MakesBoxesBalloonsRopesAndMeshesFromTables) {
+TEST(SoftBody3DTest, MakesBoxesBalloonsRopesAndMeshesFromTables) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -63,7 +63,7 @@ TEST(SoftBody3DLuaTest, MakesBoxesBalloonsRopesAndMeshesFromTables) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newCloth, {pin = 'bottom'}) return tostring(ok)"), "false");
 }
 
-TEST(SoftBody3DLuaTest, AttachesMovesAndBlowsItsVertices) {
+TEST(SoftBody3DTest, AttachesMovesAndBlowsItsVertices) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -98,7 +98,7 @@ TEST(SoftBody3DLuaTest, AttachesMovesAndBlowsItsVertices) {
     EXPECT_EQ(fixture.lua("flag:applyWind({0, 0, 5}, 1, 1 / 60, {acceleration = false}) return tostring(flag.awake)"), "true");
 }
 
-TEST(SoftBody3DLuaTest, SkinsAClothToMatricesOfAFloatBuffer) {
+TEST(SoftBody3DTest, SkinsAClothToMatricesOfAFloatBuffer) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -124,7 +124,7 @@ TEST(SoftBody3DLuaTest, SkinsAClothToMatricesOfAFloatBuffer) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(cloth.skin, cloth, collections.newFloatBuffer(15)) return message:match('The matrices.*')"), "The matrices of the skin of a 3D soft body take sixteen numbers for each joint, column by column.");
 }
 
-TEST(SoftBody3DLuaTest, RaisesOnceTheSoftBodyOrItsWorldIsGone) {
+TEST(SoftBody3DTest, RaisesOnceTheSoftBodyOrItsWorldIsGone) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -147,7 +147,7 @@ TEST(SoftBody3DLuaTest, RaisesOnceTheSoftBodyOrItsWorldIsGone) {
 }
 
 // The template of a soft body on the task pool gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
-TEST(SoftBody3DLuaTest, GivesUpTheTemplateWhenTheOwnerOrTheCancellationEndsFirst) {
+TEST(SoftBody3DTest, GivesUpTheTemplateWhenTheOwnerOrTheCancellationEndsFirst) {
     test::LuaFixture fixture;
     test::GiveUpCheck check(fixture);
     // clang-format off

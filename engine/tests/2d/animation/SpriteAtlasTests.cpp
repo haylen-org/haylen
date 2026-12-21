@@ -21,7 +21,7 @@
 
 namespace haylen::animation2d {
 
-TEST(SpriteAtlasTest, ReadsArrayFramesTagsAndSlices) {
+TEST(SpriteAtlas2DTest, ReadsArrayFramesTagsAndSlices) {
     test::EngineFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(64, 32));
     const auto document = nlohmann::ordered_json::parse(test::SpriteAtlasFiles::kTaggedAtlas);
@@ -57,7 +57,7 @@ TEST(SpriteAtlasTest, ReadsArrayFramesTagsAndSlices) {
 }
 
 // Slice bounds are relative to the untrimmed canvas of their frame, so a trimmed frame moves its slice by the pixels it dropped.
-TEST(SpriteAtlasTest, PlacesTheSlicesOfTrimmedFramesInTheSheet) {
+TEST(SpriteAtlas2DTest, PlacesTheSlicesOfTrimmedFramesInTheSheet) {
     test::EngineFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(64, 32));
     // clang-format off
@@ -84,7 +84,7 @@ TEST(SpriteAtlasTest, PlacesTheSlicesOfTrimmedFramesInTheSheet) {
     }
 }
 
-TEST(SpriteAtlasTest, ReadsHashFramesAndRejectsUnsupportedData) {
+TEST(SpriteAtlas2DTest, ReadsHashFramesAndRejectsUnsupportedData) {
     test::EngineFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(32, 32));
 
@@ -100,7 +100,7 @@ TEST(SpriteAtlasTest, ReadsHashFramesAndRejectsUnsupportedData) {
     EXPECT_THROW((void)parse(R"({"frames": [{"filename": "a", "frame": {"x": 0, "y": 0, "w": 8, "h": 8}}], "meta": {"frameTags": [{"name": "t", "from": 0, "to": 0, "repeat": "3"}]}})"), std::invalid_argument);
 }
 
-TEST(SpriteAtlasTest, KeepsHashFramesInFileOrder) {
+TEST(SpriteAtlas2DTest, KeepsHashFramesInFileOrder) {
     // Frames named `hero 0` to `hero 11` keep the order of the file, where `hero 10` comes after `hero 9`, because frame tags count positions in it.
     std::string frames;
     for (int index = 0; index < 12; ++index) {
@@ -120,7 +120,7 @@ TEST(SpriteAtlasTest, KeepsHashFramesInFileOrder) {
     }
 }
 
-TEST(SpriteAtlasTest, LoadsThroughAssetsAndSharesItsTexture) {
+TEST(SpriteAtlas2DTest, LoadsThroughAssetsAndSharesItsTexture) {
     const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 32, 0xFFFFFFFFU);
     test::EngineFixture fixture({{"content/ui/hero.json", test::SpriteAtlasFiles::kTaggedAtlas}, {"content/ui/hero.png", std::string(image.begin(), image.end())}});
     haylen::assets::Manager& assets = fixture.engine().getAssets();

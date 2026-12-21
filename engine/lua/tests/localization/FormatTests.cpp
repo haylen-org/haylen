@@ -6,7 +6,7 @@
 
 namespace haylen::lua::localization {
 
-TEST(LocalizationFormatLuaTest, FormatsAndPicksPluralFormsFromLua) {
+TEST(LocalizationFormatTest, FormatsAndPicksPluralFormsFromLua) {
     test::LuaFixture fixture({{"content/i18n/ru/voice/intro.ogg", "x"}, {"content/voice/intro.ogg", "x"}});
     // clang-format off
     fixture.runLua(R"(
@@ -40,14 +40,14 @@ TEST(LocalizationFormatLuaTest, FormatsAndPicksPluralFormsFromLua) {
     EXPECT_NE(fixture.lua("localization.formatList({'a'}, {type = 'xor'})").find("The type of a list must be \"and\" or \"or\"."), std::string::npos);
 }
 
-TEST(LocalizationFormatLuaTest, ReadsTheLanguageOptionInAnyFormOfItsTag) {
+TEST(LocalizationFormatTest, ReadsTheLanguageOptionInAnyFormOfItsTag) {
     test::LuaFixture fixture;
     fixture.runLua("localization = require('haylen.localization')");
     EXPECT_EQ(fixture.lua("return localization.pluralCategory(3, {language = 'RU'}) .. ' ' .. localization.formatNumber(1234.5, {language = 'PT_br'})"), "few 1.234,5");
     EXPECT_NE(fixture.lua("localization.formatList({'a'}, {language = 'not a tag'})").find("The language tag \"not a tag\" is not valid."), std::string::npos);
 }
 
-TEST(LocalizationFormatLuaTest, ReadsTheCalendarOfEachLanguage) {
+TEST(LocalizationFormatTest, ReadsTheCalendarOfEachLanguage) {
     test::LuaFixture fixture;
     fixture.runLua("localization = require('haylen.localization')");
     EXPECT_EQ(fixture.lua("return localization.firstDay({language = 'en'}) .. ' ' .. localization.firstDay({language = 'de'}) .. ' ' .. localization.firstDay({language = 'ar'})"), "sunday monday saturday");

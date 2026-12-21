@@ -16,6 +16,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/GlassTests.cpp
   2d/graphics/GpuInstanceTests.cpp
   2d/graphics/GroupTests.cpp
+  2d/graphics/MaterialTests.cpp
   2d/graphics/MeshFringeTests.cpp
   2d/graphics/NineSliceTests.cpp
   2d/graphics/NodeDrawer2DTests.cpp
@@ -271,7 +272,6 @@ set(HAYLEN_TEST_SOURCES
   graphics/GraphicsTests.cpp
   graphics/ImageFiltersTests.cpp
   graphics/ImagePaletteTests.cpp
-  graphics/MaterialTests.cpp
   graphics/MemoryTrimTests.cpp
   graphics/ShaderTests.cpp
   graphics/WebpImageTests.cpp
@@ -470,6 +470,8 @@ set(HAYLEN_TEST_SOURCES
   ui/CollectionTreeTests.cpp
   ui/CommandPaletteTests.cpp
   ui/ComponentAssetTests.cpp
+  ui/components/containers/SplitterTests.cpp
+  ui/components/containers/SplitterTouchTests.cpp
   ui/ConstraintsTests.cpp
   ui/DataGridTests.cpp
   ui/DatePickerTests.cpp
@@ -521,8 +523,6 @@ set(HAYLEN_TEST_SOURCES
   ui/ScrollerTests.cpp
   ui/SizeCacheTests.cpp
   ui/SmoothEdgeTests.cpp
-  ui/containers/SplitterTests.cpp
-  ui/containers/SplitterTouchTests.cpp
   ui/motion/InterpolationTests.cpp
   ui/motion/MotionTests.cpp
   ui/style/ComponentStyleTests.cpp

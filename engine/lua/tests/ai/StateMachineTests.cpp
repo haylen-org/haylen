@@ -6,7 +6,7 @@
 
 namespace haylen::lua::ai {
 
-TEST(AiLuaTest, RunsLuaStatesWithArguments) {
+TEST(AiTest, RunsLuaStatesWithArguments) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -57,7 +57,7 @@ TEST(AiLuaTest, RunsLuaStatesWithArguments) {
     EXPECT_EQ(fixture.lua("log = {} changes:disconnect() machine:change('idle') return table.concat(log, ', ')"), "enter idle nil");
 }
 
-TEST(AiLuaTest, ChangesQueuedByAnEnterKeepTheirOwnArguments) {
+TEST(AiTest, ChangesQueuedByAnEnterKeepTheirOwnArguments) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -74,7 +74,7 @@ TEST(AiLuaTest, ChangesQueuedByAnEnterKeepTheirOwnArguments) {
 }
 
 // The machine reads the callbacks from the table of states when it calls them, so edits of that table reach it, and a state whose table is gone changes without callbacks.
-TEST(AiLuaTest, ReadsTheCallbacksOfStatesFromTheirTable) {
+TEST(AiTest, ReadsTheCallbacksOfStatesFromTheirTable) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

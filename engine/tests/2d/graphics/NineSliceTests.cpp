@@ -20,7 +20,7 @@
 
 namespace haylen::graphics2d {
 
-class NineSliceTest : public ::testing::Test {
+class NineSlice2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] graphics::Texture makeTexture(int width, int height) {
         return fixture.engine().getGraphics().createTexture(graphics::Image(width, height));
@@ -35,7 +35,7 @@ class NineSliceTest : public ::testing::Test {
     test::EngineFixture fixture;
 };
 
-TEST_F(NineSliceTest, BuildsPiecesFromBorders) {
+TEST_F(NineSlice2DTest, BuildsPiecesFromBorders) {
     const graphics::Texture texture = makeTexture(30, 20);
     const NineSlice slice = NineSlice::fromBorders(texture, {}, {5.0F, 4.0F, 6.0F, 3.0F});
     EXPECT_EQ(slice.pieces[0], (math::Rect2D{0.0F, 0.0F, 5.0F, 4.0F}));
@@ -49,7 +49,7 @@ TEST_F(NineSliceTest, BuildsPiecesFromBorders) {
     EXPECT_EQ(NineSlice::fromPieces(texture, pieces).getBorders(), math::Insets::uniform(2.0F));
 }
 
-TEST_F(NineSliceTest, RejectsBordersThatDoNotFitTheirSource) {
+TEST_F(NineSlice2DTest, RejectsBordersThatDoNotFitTheirSource) {
     const graphics::Texture texture = makeTexture(30, 20);
     EXPECT_THROW((void)NineSlice::fromBorders(texture, {}, {16.0F, 0.0F, 16.0F, 0.0F}), std::invalid_argument);
     EXPECT_THROW((void)NineSlice::fromBorders(texture, {0.0F, 0.0F, 10.0F, 10.0F}, {0.0F, 6.0F, 0.0F, 6.0F}), std::invalid_argument);
@@ -58,14 +58,14 @@ TEST_F(NineSliceTest, RejectsBordersThatDoNotFitTheirSource) {
 }
 
 // Separate pieces of different sizes, such as those an atlas packs, give each side the size of its largest piece.
-TEST_F(NineSliceTest, TakesEachBorderFromTheLargestPieceOfItsSide) {
+TEST_F(NineSlice2DTest, TakesEachBorderFromTheLargestPieceOfItsSide) {
     const std::array<math::Rect2D, 9> pieces{
         math::Rect2D{0.0F, 0.0F, 6.0F, 5.0F}, math::Rect2D{10.0F, 0.0F, 4.0F, 3.0F}, math::Rect2D{20.0F, 0.0F, 2.0F, 2.0F}, math::Rect2D{0.0F, 10.0F, 4.0F, 4.0F}, math::Rect2D{10.0F, 10.0F, 4.0F, 4.0F}, math::Rect2D{20.0F, 10.0F, 7.0F, 4.0F}, math::Rect2D{0.0F, 20.0F, 3.0F, 1.0F}, math::Rect2D{10.0F, 20.0F, 4.0F, 8.0F}, math::Rect2D{20.0F, 20.0F, 2.0F, 2.0F},
     };
     EXPECT_EQ(NineSlice::fromPieces(makeTexture(32, 32), pieces).getBorders(), (math::Insets{.left = 6.0F, .top = 5.0F, .right = 7.0F, .bottom = 8.0F}));
 }
 
-TEST_F(NineSliceTest, LaysOutCornersEdgesAndCenterAtTheBorderScale) {
+TEST_F(NineSlice2DTest, LaysOutCornersEdgesAndCenterAtTheBorderScale) {
     const NineSlice slice = NineSlice::fromBorders(makeTexture(30, 20), {}, {5.0F, 4.0F, 6.0F, 3.0F});
     const std::vector<NineSlice::Patch> patches = layout(slice, {10.0F, 20.0F, 100.0F, 50.0F}, 2.0F);
     ASSERT_EQ(patches.size(), 9U);
@@ -79,7 +79,7 @@ TEST_F(NineSliceTest, LaysOutCornersEdgesAndCenterAtTheBorderScale) {
 }
 
 // Every border shrinks by the same factor until the borders of the tighter axis meet, so the corners keep their shape, and the pieces between the borders that meet draw nothing.
-TEST_F(NineSliceTest, ShrinksBordersThatDoNotFitTheArea) {
+TEST_F(NineSlice2DTest, ShrinksBordersThatDoNotFitTheArea) {
     const NineSlice slice = NineSlice::fromBorders(makeTexture(30, 20), {}, {5.0F, 4.0F, 6.0F, 3.0F});
     const std::vector<NineSlice::Patch> patches = layout(slice, {0.0F, 0.0F, 11.0F, 100.0F}, 2.0F);
     ASSERT_EQ(patches.size(), 6U);
@@ -104,7 +104,7 @@ TEST_F(NineSliceTest, ShrinksBordersThatDoNotFitTheArea) {
 }
 
 // The edges repeat along their length and the center on both axes, and every last copy shows the start of its piece.
-TEST_F(NineSliceTest, TilesEdgesAndCenterAndCropsTheLastCopies) {
+TEST_F(NineSlice2DTest, TilesEdgesAndCenterAndCropsTheLastCopies) {
     NineSlice slice = NineSlice::fromBorders(makeTexture(12, 12), {}, math::Insets::uniform(4.0F));
     slice.fill = NineSlice::Fill::Tile;
     const std::vector<NineSlice::Patch> patches = layout(slice, {0.0F, 0.0F, 30.0F, 30.0F});
@@ -119,7 +119,7 @@ TEST_F(NineSliceTest, TilesEdgesAndCenterAndCropsTheLastCopies) {
 }
 
 // A tiled edge piece thinner than its border stretches across the border and keeps its shape along it, instead of repeating across it.
-TEST_F(NineSliceTest, KeepsTheShapeOfTiledEdgesAcrossTheirBorder) {
+TEST_F(NineSlice2DTest, KeepsTheShapeOfTiledEdgesAcrossTheirBorder) {
     std::array<math::Rect2D, 9> pieces{};
     pieces.fill({0.0F, 0.0F, 4.0F, 4.0F});
     pieces[1] = {4.0F, 0.0F, 4.0F, 2.0F};
@@ -139,7 +139,7 @@ TEST_F(NineSliceTest, KeepsTheShapeOfTiledEdgesAcrossTheirBorder) {
 }
 
 // A tiled frame squeezed far below its borders, such as a panel whose width animates to zero, stretches its copies instead of making millions of them.
-TEST_F(NineSliceTest, BoundsTheCopiesOfASqueezedTiledFrame) {
+TEST_F(NineSlice2DTest, BoundsTheCopiesOfASqueezedTiledFrame) {
     NineSlice slice = NineSlice::fromBorders(makeTexture(16, 16), {}, math::Insets::uniform(4.0F));
     slice.fill = NineSlice::Fill::Tile;
     const std::vector<NineSlice::Patch> patches = layout(slice, {0.0F, 0.0F, 0.001F, 500.0F});
@@ -153,7 +153,7 @@ TEST_F(NineSliceTest, BoundsTheCopiesOfASqueezedTiledFrame) {
 }
 
 // A length that is a whole number of tiles up to the error of floats draws no sliver of an extra tile.
-TEST_F(NineSliceTest, LeavesOutSliversOfRoundingError) {
+TEST_F(NineSlice2DTest, LeavesOutSliversOfRoundingError) {
     NineSlice slice = NineSlice::fromBorders(makeTexture(10, 10), {}, {});
     slice.fill = NineSlice::Fill::Tile;
     const std::vector<NineSlice::Patch> patches = layout(slice, {0.0F, 0.0F, 0.3F * 10.0F + 1e-6F, 1.0F}, 0.1F);
@@ -165,7 +165,7 @@ TEST_F(NineSliceTest, LeavesOutSliversOfRoundingError) {
 }
 
 // Pieces in pixels become texture coordinates of their texture at every size.
-TEST_F(NineSliceTest, TurnsPiecesIntoTextureCoordinatesAtEverySize) {
+TEST_F(NineSlice2DTest, TurnsPiecesIntoTextureCoordinatesAtEverySize) {
     const auto decode = [](std::uint16_t value, int size) { return static_cast<float>(value) / 65535.0F * static_cast<float>(size); };
     core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
     graphics::Device device(std::make_unique<gpu::NullDevice>(), jobs);

@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
 // CarPlay starts the app for its Dashboard as its display attaches while the app is installed, without the phone, and gives the Dashboard scene only to that process, so the test connects the car again and attaches to that process for every check. The car display of CarPlay shows the city map of the app under the map template, whose bar and map buttons carry the images that the app rendered and hide by themselves, and previews the trips of the app. The Dashboard shows the map of the app with the shortcuts to its trips, and a shortcut previews its trip on the car display. The trip that the driver starts there is guided with the maneuvers of the Lua route while the phone shows its Home Screen, goes on after the person opens the app on the phone and leaves it for the Home Screen, and the Dashboard shows the map of the app with that guidance. When the person ends the app in the app switcher of the phone, CarPlay goes back to its home screen of apps and starts the app again for its scenes, so the app opens again on the car display. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
-class CarPlayTests: HaylenUITestCase {
+class CarPlayTests: HaylenUiTestCase {
     static let carPlay = "com.apple.CarPlayApp"
     static let templates = "com.apple.CarPlayTemplateUIHost"
     // CarPlay hides the bar and the map buttons of a map template about ten seconds after the last touch.

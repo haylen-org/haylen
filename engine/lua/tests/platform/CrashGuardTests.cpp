@@ -8,7 +8,7 @@
 
 namespace haylen::lua::platform {
 
-TEST(CrashLuaTest, HandsTheReportOfALastCrashToTheNextStartAndKeepsBreadcrumbs) {
+TEST(CrashTest, HandsTheReportOfALastCrashToTheNextStartAndKeepsBreadcrumbs) {
     test::LuaFixture fixture;
     haylen::storage::UserStorage& files = fixture.engine().getStorage();
     const std::u8string report = (files.getRoot() / "crash-report.json").u8string();

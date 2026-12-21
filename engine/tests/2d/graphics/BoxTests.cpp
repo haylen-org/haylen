@@ -37,7 +37,7 @@
 namespace haylen::graphics2d {
 
 // Records the boxes of one canvas into a renderer state of its own and reads the records they pack at the offsets the vertex layout of the box program gives them.
-class BoxTest : public ::testing::Test {
+class Box2DTest : public ::testing::Test {
   protected:
     // Opens a world canvas of one unit to a pixel.
     void SetUp() override {
@@ -99,7 +99,7 @@ class BoxTest : public ::testing::Test {
 };
 
 // A box that only rounds its corners alike and draws one solid border records the very instance that the same shape records, in the call of the shapes.
-TEST_F(BoxTest, DrawsAPlainRoundedBoxAsTheShapeItIs) {
+TEST_F(Box2DTest, DrawsAPlainRoundedBoxAsTheShapeItIs) {
     Box2D box;
     box.background.color = math::Color::fromHex(0x4FA3E0FFU);
     box.setRadius(12.0F);
@@ -123,7 +123,7 @@ TEST_F(BoxTest, DrawsAPlainRoundedBoxAsTheShapeItIs) {
 }
 
 // Each feature that a box shows picks the variant of the box program that adds its work alone, while radii that differ between the axes, or widths that differ between the sides in one color, need no feature at all.
-TEST_F(BoxTest, PicksTheVariantOfEveryFeature) {
+TEST_F(Box2DTest, PicksTheVariantOfEveryFeature) {
     Box2D elliptical;
     elliptical.background.color = math::Color::white();
     for (Box2D::Corner& corner : elliptical.corners) {
@@ -188,7 +188,7 @@ TEST_F(BoxTest, PicksTheVariantOfEveryFeature) {
 }
 
 // Outer shadows draw below the body from the last to the first, inner shadows over the background inside the border, and the outline last, every part standing where the body stands.
-TEST_F(BoxTest, DrawsShadowsBodyAndOutlineInOrder) {
+TEST_F(Box2DTest, DrawsShadowsBodyAndOutlineInOrder) {
     Box2D box;
     box.background.color = math::Color::white();
     box.setRadius(6.0F);
@@ -217,7 +217,7 @@ TEST_F(BoxTest, DrawsShadowsBodyAndOutlineInOrder) {
 }
 
 // The border lies inside the rectangle, across its edge or outside it, and the round corners grow with it, while radii that do not fit a side shrink together by one share.
-TEST_F(BoxTest, LaysTheBorderOutByItsAlignment) {
+TEST_F(Box2DTest, LaysTheBorderOutByItsAlignment) {
     Box2D box;
     box.setBorder(4.0F, math::Color::white());
     box.setRadius(10.0F);
@@ -262,7 +262,7 @@ TEST_F(BoxTest, LaysTheBorderOutByItsAlignment) {
 }
 
 // The outline runs at its offset around the body with corners that keep their center, and the padding that inner shadows fall into lies inside every side.
-TEST_F(BoxTest, LaysTheOutlineAndThePaddingAroundTheBody) {
+TEST_F(Box2DTest, LaysTheOutlineAndThePaddingAroundTheBody) {
     Box2D box;
     box.setRadius(8.0F);
     box.border.sides = {{{.width = 2.0F}, {.width = 4.0F}, {.width = 6.0F}, {.width = 8.0F}}};
@@ -284,7 +284,7 @@ TEST_F(BoxTest, LaysTheOutlineAndThePaddingAroundTheBody) {
 }
 
 // The first record holds the center and half size, the margin, the fill and the color of the widest side, the widths and the horizontal radii as shares, and the second the vertical radii, the exponents, the color of each side and the dashes.
-TEST_F(BoxTest, PacksTheRecordsTheBoxProgramReads) {
+TEST_F(Box2DTest, PacksTheRecordsTheBoxProgramReads) {
     Box2D box;
     box.background.color = math::Color::fromHex(0xFF8040C0U);
     box.border.sides = {{
@@ -331,7 +331,7 @@ TEST_F(BoxTest, PacksTheRecordsTheBoxProgramReads) {
 }
 
 // A gradient lies over the rectangle of the box and reads the row of its ramp, and a box of the same gradient in the next frame reads the same row.
-TEST_F(BoxTest, PacksTheGradientsOnTheirRows) {
+TEST_F(Box2DTest, PacksTheGradientsOnTheirRows) {
     Box2D box;
     box.background.gradient = seeded(7);
     box.background.gradient->setAngle(0.0F);
@@ -360,7 +360,7 @@ TEST_F(BoxTest, PacksTheGradientsOnTheirRows) {
 }
 
 // An outer shadow reaches three deviations of its blur past the box that its offset moves and its spread grows, and an inner one covers the box it falls into.
-TEST_F(BoxTest, BoundsTheQuadOfEveryShadow) {
+TEST_F(Box2DTest, BoundsTheQuadOfEveryShadow) {
     Box2D box;
     const BoxInstance::Part body = BoxInstance::layOut({0.0F, 0.0F, 40.0F, 20.0F}, box);
     std::array<GpuInstance, BoxInstance::kShadowRecords> records{};
@@ -381,7 +381,7 @@ TEST_F(BoxTest, BoundsTheQuadOfEveryShadow) {
     EXPECT_EQ(BoxInstance::getBounds(records, true), (math::Rect2D{-2.0F, -2.0F, 44.0F, 24.0F}));
 }
 
-TEST_F(BoxTest, RejectsWhatABoxCannotDraw) {
+TEST_F(Box2DTest, RejectsWhatABoxCannotDraw) {
     std::vector<std::string> errors;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
@@ -417,7 +417,7 @@ TEST_F(BoxTest, RejectsWhatABoxCannotDraw) {
 }
 
 // Every variant of the box program and of its shadows makes its pipeline and draws on a plain and a lit canvas, and boxes of one variant merge into one call.
-TEST_F(BoxTest, DrawsEveryVariantOnPlainAndLitCanvases) {
+TEST_F(Box2DTest, DrawsEveryVariantOnPlainAndLitCanvases) {
     std::vector<Box2D> boxes;
     for (unsigned features = 0; features < 16; ++features) {
         Box2D box;
@@ -480,7 +480,7 @@ TEST_F(BoxTest, DrawsEveryVariantOnPlainAndLitCanvases) {
     EXPECT_EQ(stats.sprites, 0U);
 }
 
-TEST_F(BoxTest, DrawsTheSameBoxesEveryFrameWithoutAllocating) {
+TEST_F(Box2DTest, DrawsTheSameBoxesEveryFrameWithoutAllocating) {
     std::vector<Box2D> boxes(100);
     for (std::size_t index = 0; index < boxes.size(); ++index) {
         Box2D& box = boxes[index];
@@ -520,7 +520,7 @@ TEST_F(BoxTest, DrawsTheSameBoxesEveryFrameWithoutAllocating) {
 }
 
 // A gradient keeps its row while it draws, a frame that takes more gradients than the rows fails with a sentence, and a row that no draw of the frame took goes to the next new gradient.
-TEST_F(BoxTest, KeepsARowForEveryGradientOfTheFrame) {
+TEST_F(Box2DTest, KeepsARowForEveryGradientOfTheFrame) {
     GradientRamps ramps(fixture.engine().getGraphics());
     const int first = ramps.find(seeded(0), 1);
     EXPECT_EQ(ramps.find(seeded(0), 1), first);

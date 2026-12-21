@@ -8,7 +8,7 @@
 
 namespace haylen::lua::tiled {
 
-TEST(MapQueryLuaTest, CastsRaysOverMapsFromLua) {
+TEST(MapQueryTest, CastsRaysOverMapsFromLua) {
     const std::vector<std::uint8_t> image = test::TestFiles::pngImage(32, 16, 0xFFFFFFFFU);
     // clang-format off
     const std::string map = R"({

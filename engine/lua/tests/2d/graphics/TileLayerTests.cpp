@@ -22,9 +22,9 @@
 
 namespace haylen::lua::graphics2d {
 
-class TileLayerTest : public ::testing::Test {
+class TileLayer2DTest : public ::testing::Test {
   protected:
-    TileLayerTest() : fixture({{"content/tiles.png", png(64, 32)}, {"content/props.png", png(32, 32)}}) {}
+    TileLayer2DTest() : fixture({{"content/tiles.png", png(64, 32)}, {"content/props.png", png(32, 32)}}) {}
 
     [[nodiscard]] static std::string png(int width, int height) {
         const std::vector<std::uint8_t> bytes = test::TestFiles::pngImage(width, height, 0xFFFFFFFFU);
@@ -43,7 +43,7 @@ class TileLayerTest : public ::testing::Test {
     test::LuaFixture fixture;
 };
 
-TEST_F(TileLayerTest, KeepsSparseChunksAndBakesOnlyChangedOnes) {
+TEST_F(TileLayer2DTest, KeepsSparseChunksAndBakesOnlyChangedOnes) {
     haylen::graphics2d::TileLayer layer = makeLayer(4);
     layer.setCell(0, 0, 1);
     layer.setCell(-1, -1, 2);
@@ -92,7 +92,7 @@ TEST_F(TileLayerTest, KeepsSparseChunksAndBakesOnlyChangedOnes) {
     EXPECT_EQ(draw({}).sprites, 0U);
 }
 
-TEST_F(TileLayerTest, DrawsOnlyTheChunksInViewWithoutAllocating) {
+TEST_F(TileLayer2DTest, DrawsOnlyTheChunksInViewWithoutAllocating) {
     haylen::graphics2d::TileLayer layer = makeLayer(16);
     std::vector<float> ids(256UL * 256UL, 1.0F);
     layer.setCells(0, 0, 256, ids);
@@ -126,7 +126,7 @@ TEST_F(TileLayerTest, DrawsOnlyTheChunksInViewWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
-TEST_F(TileLayerTest, DrawsFramesAtTheirSizeOrTheSizeOfTheirSource) {
+TEST_F(TileLayer2DTest, DrawsFramesAtTheirSizeOrTheSizeOfTheirSource) {
     haylen::graphics2d::TileLayer layer = makeLayer(4);
     layer.defineFrame(4, {.source = {0.0F, 0.0F, 16.0F, 16.0F}, .size = {40.0F, 24.0F}});
     layer.setCell(0, 0, 1);
@@ -147,7 +147,7 @@ TEST_F(TileLayerTest, DrawsFramesAtTheirSizeOrTheSizeOfTheirSource) {
     EXPECT_EQ(sizes[0], haylen::math::Vec2(56.0F, 24.0F));
 }
 
-TEST_F(TileLayerTest, KeepsTheCellsAtTheEndsOfTheIntegerRangeAndTheIdsOfARectangleInRange) {
+TEST_F(TileLayer2DTest, KeepsTheCellsAtTheEndsOfTheIntegerRangeAndTheIdsOfARectangleInRange) {
     haylen::graphics2d::TileLayer layer = makeLayer(3);
     const int lowest = std::numeric_limits<int>::min();
     const int highest = std::numeric_limits<int>::max();
@@ -176,7 +176,7 @@ TEST_F(TileLayerTest, KeepsTheCellsAtTheEndsOfTheIntegerRangeAndTheIdsOfARectang
     EXPECT_EQ(failure(highest - 1, 2, {1.0F, 1.0F}), "no error");
 }
 
-TEST_F(TileLayerTest, RejectsBrokenFramesAndOptions) {
+TEST_F(TileLayer2DTest, RejectsBrokenFramesAndOptions) {
     haylen::assets::Manager& assets = fixture.engine().getAssets();
     EXPECT_THROW(haylen::graphics2d::TileLayer({}, {}), std::invalid_argument);
     EXPECT_THROW(haylen::graphics2d::TileLayer({assets.load<haylen::graphics::Texture>("texture", "tiles.png")}, {.chunkSize = 0}), std::invalid_argument);
@@ -191,7 +191,7 @@ TEST_F(TileLayerTest, RejectsBrokenFramesAndOptions) {
     EXPECT_THROW(layer.setCells(0, 0, 2, ids), std::invalid_argument);
 }
 
-TEST_F(TileLayerTest, BuildsLayersFromLua) {
+TEST_F(TileLayer2DTest, BuildsLayersFromLua) {
     // clang-format off
     fixture.runLua(R"(
         graphics2d = require('haylen.graphics2d')

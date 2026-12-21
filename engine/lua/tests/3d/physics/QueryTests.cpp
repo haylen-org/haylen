@@ -7,7 +7,7 @@
 
 namespace haylen::lua::physics3d {
 
-class PhysicsQuery3DLuaTest : public ::testing::Test {
+class PhysicsQuery3DTest : public ::testing::Test {
   protected:
     // A floor whose top lies at zero, a crate of one meter at two meters and a sensor above it.
     static void addScene(test::LuaFixture& fixture) {
@@ -28,7 +28,7 @@ class PhysicsQuery3DLuaTest : public ::testing::Test {
     }
 };
 
-TEST_F(PhysicsQuery3DLuaTest, CastsRaysAndReturnsHitTables) {
+TEST_F(PhysicsQuery3DTest, CastsRaysAndReturnsHitTables) {
     test::LuaFixture fixture;
     addScene(fixture);
 
@@ -39,7 +39,7 @@ TEST_F(PhysicsQuery3DLuaTest, CastsRaysAndReturnsHitTables) {
     EXPECT_EQ(fixture.lua("return string.format('%.1f', world:raycast(m.ray3d({0, 900, 0}, {0, -1, 0})).distance)"), "897.5");
 }
 
-TEST_F(PhysicsQuery3DLuaTest, CastsAndOverlapsShapesAndFindsBodiesByPointSphereAndBox) {
+TEST_F(PhysicsQuery3DTest, CastsAndOverlapsShapesAndFindsBodiesByPointSphereAndBox) {
     test::LuaFixture fixture;
     addScene(fixture);
 
@@ -52,7 +52,7 @@ TEST_F(PhysicsQuery3DLuaTest, CastsAndOverlapsShapesAndFindsBodiesByPointSphereA
     EXPECT_EQ(fixture.lua("return #world:queryBox(m.box3d({-1, -1, -1}, {1, 3, 1}))"), "2");
 }
 
-TEST_F(PhysicsQuery3DLuaTest, FillsTheResultsTablesThatQueriesTake) {
+TEST_F(PhysicsQuery3DTest, FillsTheResultsTablesThatQueriesTake) {
     test::LuaFixture fixture;
     addScene(fixture);
     // clang-format off
@@ -69,7 +69,7 @@ TEST_F(PhysicsQuery3DLuaTest, FillsTheResultsTablesThatQueriesTake) {
     EXPECT_EQ(fixture.lua("return string.format('%s %d %s %d %s %d', tostring(hits == results), hitCount, tostring(bodies == results), #results, tostring(results[3]), part)"), "true 2 true 2 nil 2");
 }
 
-TEST_F(PhysicsQuery3DLuaTest, RefusesQueriesWithSentencesThatSayWhatToChange) {
+TEST_F(PhysicsQuery3DTest, RefusesQueriesWithSentencesThatSayWhatToChange) {
     test::LuaFixture fixture;
     addScene(fixture);
 
@@ -80,7 +80,7 @@ TEST_F(PhysicsQuery3DLuaTest, RefusesQueriesWithSentencesThatSayWhatToChange) {
     EXPECT_EQ(fixture.lua("local otherPlace = nodes.newWorld() local other = physics3d.world(otherPlace) local stranger = other:addBody({type = 'static', shape = ball}) local ok, message = pcall(world.raycast, world, down, {ignore = {stranger}}) return message:match('The bodies.*')"), "The bodies that a 3D physics query ignores must be live bodies of its world.");
 }
 
-TEST_F(PhysicsQuery3DLuaTest, CastsABatchOfRaysThroughFloatBuffersAndInTheBackground) {
+TEST_F(PhysicsQuery3DTest, CastsABatchOfRaysThroughFloatBuffersAndInTheBackground) {
     test::LuaFixture fixture;
     addScene(fixture);
     // clang-format off
@@ -117,7 +117,7 @@ TEST_F(PhysicsQuery3DLuaTest, CastsABatchOfRaysThroughFloatBuffersAndInTheBackgr
 }
 
 // A batch cast in the background gives its call up when the owner ends or the cancellation is cancelled first, and rejects when its world is destroyed before the casts reach the frame thread, so its promise always settles and the app goes on.
-TEST_F(PhysicsQuery3DLuaTest, GivesUpABatchWhenTheOwnerOrTheCancellationEndsOrTheWorldGoes) {
+TEST_F(PhysicsQuery3DTest, GivesUpABatchWhenTheOwnerOrTheCancellationEndsOrTheWorldGoes) {
     test::LuaFixture fixture;
     addScene(fixture);
     test::GiveUpCheck check(fixture);
@@ -146,7 +146,7 @@ TEST_F(PhysicsQuery3DLuaTest, GivesUpABatchWhenTheOwnerOrTheCancellationEndsOrTh
     EXPECT_NE(fixture.lua("world:raycastBatchAsync(aimed(), {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
-TEST_F(PhysicsQuery3DLuaTest, KeepsTheHitsOfRayAndShapeCastsAfterEveryStep) {
+TEST_F(PhysicsQuery3DTest, KeepsTheHitsOfRayAndShapeCastsAfterEveryStep) {
     test::LuaFixture fixture;
     addScene(fixture);
     // clang-format off

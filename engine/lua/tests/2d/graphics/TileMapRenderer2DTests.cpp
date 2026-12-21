@@ -7,7 +7,7 @@
 
 namespace haylen::lua::graphics2d {
 
-TEST(TileMapRenderer2DLuaTest, DrawsMapsAndFollowsTheirEdits) {
+TEST(TileMapRenderer2DTest, DrawsMapsAndFollowsTheirEdits) {
     test::LuaFixture fixture(test::TiledMaps::packageFiles());
     // clang-format off
     fixture.runLua(R"(
@@ -45,7 +45,7 @@ TEST(TileMapRenderer2DLuaTest, DrawsMapsAndFollowsTheirEdits) {
     EXPECT_NE(fixture.lua("graphics2d.newTileMapRenderer(require('haylen.assets').load('maps/island.tmj'))").find("haylen.Map2D expected, got haylen.MapAsset2D"), std::string::npos);
 }
 
-TEST(TileMapRenderer2DLuaTest, CullsWithTheActiveCanvasAndPlacesWorldMaps) {
+TEST(TileMapRenderer2DTest, CullsWithTheActiveCanvasAndPlacesWorldMaps) {
     test::LuaFixture fixture(test::TiledMaps::packageFiles());
     // clang-format off
     fixture.runLua(R"(

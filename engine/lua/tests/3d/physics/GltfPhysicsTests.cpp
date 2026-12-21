@@ -8,7 +8,7 @@
 
 namespace haylen::lua::physics3d {
 
-class PhysicsGltf3DLuaTest : public ::testing::Test {
+class PhysicsGltf3DTest : public ::testing::Test {
   protected:
     // The glTF test files with the collision categories that the filters of `physics.gltf` name.
     [[nodiscard]] static std::map<std::string, std::string> files() {
@@ -18,7 +18,7 @@ class PhysicsGltf3DLuaTest : public ::testing::Test {
     }
 };
 
-TEST_F(PhysicsGltf3DLuaTest, AddsTheBodiesTriggersAndJointsOfADocument) {
+TEST_F(PhysicsGltf3DTest, AddsTheBodiesTriggersAndJointsOfADocument) {
     test::LuaFixture fixture(files());
     // clang-format off
     fixture.runLua(R"(

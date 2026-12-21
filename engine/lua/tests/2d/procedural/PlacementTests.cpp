@@ -9,7 +9,7 @@
 namespace haylen::lua::procedural2d {
 
 // Lua places kinds counted from 1 with shape tables, returns the entities and what each kind left out, and does the same work on a worker thread.
-TEST(PlacementLuaTest, PlacesKindsFromLua) {
+TEST(Placement2DTest, PlacesKindsFromLua) {
     test::LuaFixture fixture;
     fixture.runLua("procedural2d = require('haylen.procedural2d')");
     // clang-format off
@@ -42,7 +42,7 @@ TEST(PlacementLuaTest, PlacesKindsFromLua) {
 }
 
 // A placement on a worker thread gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
-TEST(PlacementLuaTest, GivesUpAPlacementWhenTheOwnerOrTheCancellationEndsFirst) {
+TEST(Placement2DTest, GivesUpAPlacementWhenTheOwnerOrTheCancellationEndsFirst) {
     test::LuaFixture fixture;
     test::GiveUpCheck check(fixture);
     // clang-format off

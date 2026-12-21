@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
 // The Native Demo plugin starts a background task as the app finishes launching, before the scene of the window connects, as the launch handler of a task of BGTaskScheduler does once the system wakes the app, since the simulator refuses the requests of BGTaskScheduler. The app starts without a window and runs "source/background.lua", and once the window joins, the app that people see shows how the task ran and that the system heard its success.
-class BackgroundTaskTests: HaylenUITestCase {
+class BackgroundTaskTests: HaylenUiTestCase {
     override var launchArguments: [String] {
         ["--background-task"]
     }

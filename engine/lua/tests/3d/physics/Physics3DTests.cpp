@@ -12,7 +12,7 @@
 
 namespace haylen::lua::physics3d {
 
-TEST(Physics3DLuaTest, MakesAndStepsWorldsInMeters) {
+TEST(Physics3DTest, MakesAndStepsWorldsInMeters) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -36,7 +36,7 @@ TEST(Physics3DLuaTest, MakesAndStepsWorldsInMeters) {
 }
 
 // The worlds of Lua draw in the views of 3D under the drawing `physics3d` while they live.
-TEST(Physics3DLuaTest, DrawsItsWorldsWhileTheDrawingIsOn) {
+TEST(Physics3DTest, DrawsItsWorldsWhileTheDrawingIsOn) {
     test::LuaFixture fixture;
     fixture.runLua("physics3d = require('haylen.physics3d') place = require('haylen.nodes').newWorld() world = physics3d.world(place) world:addBody({shape = physics3d.newBox({1, 1, 1})}) require('haylen.debug').setDrawing('physics3d', true)");
     haylen::debug::DebugPlugin& debugging = fixture.engine().getService<haylen::debug::DebugPlugin>();
@@ -51,14 +51,14 @@ TEST(Physics3DLuaTest, DrawsItsWorldsWhileTheDrawingIsOn) {
     EXPECT_TRUE(draw.getLines().empty());
 }
 
-TEST(Physics3DLuaTest, MovesTheOriginOfAWorldWithItsBodies) {
+TEST(Physics3DTest, MovesTheOriginOfAWorldWithItsBodies) {
     test::LuaFixture fixture;
     fixture.runLua("physics3d = require('haylen.physics3d') place = require('haylen.nodes').newWorld() world = physics3d.world(place, {gravity = {0, 0, 0}}) ball = world:addBody({shape = physics3d.newSphere(0.5), position = {1000, 2, 500}, linearVelocity = {3, 0, 0}}) world:shiftOrigin({1000, 0, 500})");
     EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f %.2f %.2f', ball.x, ball.y, ball.z, ball.linearVelocity.x)"), "0.00 2.00 0.00 3.00");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.shiftOrigin, world, {0 / 0, 0, 0}) return message:match('The offset.*')"), "The offset of the origin of a 3D physics world must be a vector of three finite numbers.");
 }
 
-TEST(Physics3DLuaTest, MakesWorldsAndShapesWithTheBackendThatTheirOptionsName) {
+TEST(Physics3DTest, MakesWorldsAndShapesWithTheBackendThatTheirOptionsName) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -82,7 +82,7 @@ TEST(Physics3DLuaTest, MakesWorldsAndShapesWithTheBackendThatTheirOptionsName) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newBox, {1, 1, 1}, {backend = 1}) return tostring(message:find('string expected, got number', 1, true) ~= nil)"), "true");
 }
 
-TEST(Physics3DLuaTest, ChangesTheSettingsOfAWorldAndRefusesValuesOutOfRange) {
+TEST(Physics3DTest, ChangesTheSettingsOfAWorldAndRefusesValuesOutOfRange) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -103,7 +103,7 @@ TEST(Physics3DLuaTest, ChangesTheSettingsOfAWorldAndRefusesValuesOutOfRange) {
 }
 
 // A physics world ends with its world, which the owner of the world holds until the owner ends.
-TEST(Physics3DLuaTest, EndsAWorldWithTheOwnerOfItsWorldOrWhenDestroyed) {
+TEST(Physics3DTest, EndsAWorldWithTheOwnerOfItsWorldOrWhenDestroyed) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -128,7 +128,7 @@ TEST(Physics3DLuaTest, EndsAWorldWithTheOwnerOfItsWorldOrWhenDestroyed) {
 }
 
 // A world tells its listeners that it ended at once when Lua destroys it, and in a later frame when the owner of its world ends it.
-TEST(Physics3DLuaTest, TellsItsListenersThatTheWorldEnded) {
+TEST(Physics3DTest, TellsItsListenersThatTheWorldEnded) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -160,7 +160,7 @@ TEST(Physics3DLuaTest, TellsItsListenersThatTheWorldEnded) {
 }
 
 // The types of the 3D physics reach the tools of Lua through the type registry, by the names that Lua gives them.
-TEST(Physics3DLuaTest, DescribesItsTypesThroughTheTypeRegistry) {
+TEST(Physics3DTest, DescribesItsTypesThroughTheTypeRegistry) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -179,12 +179,12 @@ TEST(Physics3DLuaTest, DescribesItsTypesThroughTheTypeRegistry) {
     EXPECT_EQ(fixture.lua("return tostring(property('PhysicsWorld3D', 'gravity') ~= nil) .. ' ' .. tostring(property('SoftBody3D', 'volume').readOnly) .. ' ' .. tostring(types.describe('Character3D') ~= nil)"), "true true true");
 }
 
-TEST(Physics3DLuaTest, StartsEveryWorldFromThePhysics3DSectionOfHaylenJson) {
+TEST(Physics3DTest, StartsEveryWorldFromThePhysics3DSectionOfHaylenJson) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Moon Base", "identifier": "com.haylen.app.moon", "physics3d": {"gravity": [0, -1.62, 0], "velocitySteps": 8, "maxContactConstraints": 4096}})"}});
     EXPECT_EQ(fixture.lua("local place = require('haylen.nodes').newWorld() local world = require('haylen.physics3d').world(place, {positionSteps = 1}) return string.format('%.2f %d %d %d', world.gravity.y, world.velocitySteps, world.positionSteps, world.maxContactConstraints)"), "-1.62 8 1 4096");
 }
 
-TEST(Physics3DLuaTest, MakesShapesInMetersWithTheirVolumeAndMass) {
+TEST(Physics3DTest, MakesShapesInMetersWithTheirVolumeAndMass) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -209,7 +209,7 @@ TEST(Physics3DLuaTest, MakesShapesInMetersWithTheirVolumeAndMass) {
 }
 
 // A drawing of a shape reads the geometry the physics holds, with the fields that make its kind, so a small box gives the rounding it resolved and a compound its children in its own space.
-TEST(Physics3DLuaTest, DescribesTheGeometryOfEachShapeWithTheFieldsThatMakeIt) {
+TEST(Physics3DTest, DescribesTheGeometryOfEachShapeWithTheFieldsThatMakeIt) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -239,7 +239,7 @@ TEST(Physics3DLuaTest, DescribesTheGeometryOfEachShapeWithTheFieldsThatMakeIt) {
     EXPECT_EQ(fixture.lua("local children = ship:geometry().children return string.format('%s %d %s %s %.2f', ship.kind, #children, children[1].shape.kind, children[2].shape.kind, children[2].position.y)"), "mutableCompound 2 box capsule 1.00");
 }
 
-TEST(Physics3DLuaTest, MakesSurfacesFromBuffersMeshTreesAndHeights) {
+TEST(Physics3DTest, MakesSurfacesFromBuffersMeshTreesAndHeights) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -261,7 +261,7 @@ TEST(Physics3DLuaTest, MakesSurfacesFromBuffersMeshTreesAndHeights) {
 }
 
 // The cube of the node "Box" of the file measures 2, 6 and 1 meters in the world, which its shapes take.
-TEST(Physics3DLuaTest, MakesShapesOfTheMeshesOfGltfNodes) {
+TEST(Physics3DTest, MakesShapesOfTheMeshesOfGltfNodes) {
     test::LuaFixture fixture(test::GltfFiles::getPackageFiles());
     // clang-format off
     fixture.runLua(R"(
@@ -279,7 +279,7 @@ TEST(Physics3DLuaTest, MakesShapesOfTheMeshesOfGltfNodes) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newMesh, document, 2) return message:match('table expected.*')"), "table expected, got number)");
 }
 
-TEST(Physics3DLuaTest, BuildsHeavyShapesOnTheTaskPool) {
+TEST(Physics3DTest, BuildsHeavyShapesOnTheTaskPool) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -301,7 +301,7 @@ TEST(Physics3DLuaTest, BuildsHeavyShapesOnTheTaskPool) {
 }
 
 // The heavy shapes give their call up when the owner ends or the cancellation is cancelled first, and the app goes on.
-TEST(Physics3DLuaTest, GivesUpHeavyShapesWhenTheOwnerOrTheCancellationEndsFirst) {
+TEST(Physics3DTest, GivesUpHeavyShapesWhenTheOwnerOrTheCancellationEndsFirst) {
     test::LuaFixture fixture;
     test::GiveUpCheck check(fixture);
     // clang-format off
@@ -328,7 +328,7 @@ TEST(Physics3DLuaTest, GivesUpHeavyShapesWhenTheOwnerOrTheCancellationEndsFirst)
     EXPECT_NE(fixture.lua("physics3d.newHeightFieldAsync(heights, 3, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
-TEST(Physics3DLuaTest, RefusesShapesWithSentencesThatSayWhatTheyTake) {
+TEST(Physics3DTest, RefusesShapesWithSentencesThatSayWhatTheyTake) {
     test::LuaFixture fixture;
     fixture.runLua("physics3d = require('haylen.physics3d')");
 
@@ -341,7 +341,7 @@ TEST(Physics3DLuaTest, RefusesShapesWithSentencesThatSayWhatTheyTake) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newScaled, physics3d.newSphere(1), {1, 2, 1}) return message:match('The scale.*')"), "The scale does not suit the shape it scales. Spheres and capsules take the same scale on every axis, cylinders the same scale on x and z, and the children of a compound the scales their own shapes take.");
 }
 
-TEST(Physics3DLuaTest, MakesBodiesThatFallRestAndKeepTheirData) {
+TEST(Physics3DTest, MakesBodiesThatFallRestAndKeepTheirData) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -361,7 +361,7 @@ TEST(Physics3DLuaTest, MakesBodiesThatFallRestAndKeepTheirData) {
     EXPECT_EQ(fixture.lua("return string.format('%.1f %s %s', ball.mass, ball.motionQuality, tostring(ball.locks.y))"), "65.4 discrete false");
 }
 
-TEST(Physics3DLuaTest, PushesMovesAndTeleportsBodies) {
+TEST(Physics3DTest, PushesMovesAndTeleportsBodies) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -391,7 +391,7 @@ TEST(Physics3DLuaTest, PushesMovesAndTeleportsBodies) {
 }
 
 // A body gives the inverse of its inertia in the axes of the world as it is turned now, so an app can find how a push at a point moves that point.
-TEST(Physics3DLuaTest, ReadsTheInverseInertiaOfABodyInTheAxesOfTheWorld) {
+TEST(Physics3DTest, ReadsTheInverseInertiaOfABodyInTheAxesOfTheWorld) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -410,7 +410,7 @@ TEST(Physics3DLuaTest, ReadsTheInverseInertiaOfABodyInTheAxesOfTheWorld) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return wall.inverseInertia end) return message:match('Only.*')"), "Only a dynamic 3D body has an inverse inertia.");
 }
 
-TEST(Physics3DLuaTest, TweensTheTransformOfABodyNatively) {
+TEST(Physics3DTest, TweensTheTransformOfABodyNatively) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -435,7 +435,7 @@ TEST(Physics3DLuaTest, TweensTheTransformOfABodyNatively) {
     EXPECT_EQ(fixture.lua("return string.format('%.1f %s', door.x, tostring(gone.valid))"), "4.0 false");
 }
 
-TEST(Physics3DLuaTest, ReadsAndWritesTheTransformsOfManyBodiesThroughABuffer) {
+TEST(Physics3DTest, ReadsAndWritesTheTransformsOfManyBodiesThroughABuffer) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -465,7 +465,7 @@ TEST(Physics3DLuaTest, ReadsAndWritesTheTransformsOfManyBodiesThroughABuffer) {
 }
 
 // A list of bodies reads like an array of Lua and holds only live bodies of its world, so the bulk calls read it in place.
-TEST(Physics3DLuaTest, KeepsTheBodiesOfAListInOrder) {
+TEST(Physics3DTest, KeepsTheBodiesOfAListInOrder) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -499,7 +499,7 @@ TEST(Physics3DLuaTest, KeepsTheBodiesOfAListInOrder) {
     EXPECT_EQ(fixture.lua("bodies:clear() local ok, message = pcall(function() bodies:remove() end) return #bodies .. ' ' .. message:match('The list.*')"), "0 The list is empty, so it has nothing to remove.");
 }
 
-TEST(Physics3DLuaTest, ChangesTheChildrenOfTheOwnCompoundOfABody) {
+TEST(Physics3DTest, ChangesTheChildrenOfTheOwnCompoundOfABody) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -521,7 +521,7 @@ TEST(Physics3DLuaTest, ChangesTheChildrenOfTheOwnCompoundOfABody) {
     EXPECT_EQ(fixture.lua("first:removeChild(1) return first.childCount"), "1");
 }
 
-TEST(Physics3DLuaTest, RefusesBodiesThatTheirOptionsDoNotSuitAndHandlesThatOutliveThem) {
+TEST(Physics3DTest, RefusesBodiesThatTheirOptionsDoNotSuitAndHandlesThatOutliveThem) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -548,7 +548,7 @@ TEST(Physics3DLuaTest, RefusesBodiesThatTheirOptionsDoNotSuitAndHandlesThatOutli
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return stranger.mass end) return message:match('The 3D.*')"), "The 3D physics world of the body was destroyed.");
 }
 
-TEST(Physics3DLuaTest, FiltersCollisionsByTheCategoriesOfHaylenJson) {
+TEST(Physics3DTest, FiltersCollisionsByTheCategoriesOfHaylenJson) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Layers", "identifier": "com.haylen.app.layers", "physics3d": {"categories": ["ground", "player", "ghost"]}})"}});
     // clang-format off
     fixture.runLua(R"(
@@ -571,7 +571,7 @@ TEST(Physics3DLuaTest, FiltersCollisionsByTheCategoriesOfHaylenJson) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() hero.mask = -1 end) return message:match('The option.*')"), "The option \"mask\" of a 3D body takes the names of categories or whole numbers of 32 bits.");
 }
 
-TEST(Physics3DLuaTest, HoldsBodiesWithJointsAndReportsEachBreakOnce) {
+TEST(Physics3DTest, HoldsBodiesWithJointsAndReportsEachBreakOnce) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -607,7 +607,7 @@ TEST(Physics3DLuaTest, HoldsBodiesWithJointsAndReportsEachBreakOnce) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:on('jointBroke', function() end) end) return message:match('The 3D.*')"), "The 3D physics world has no event \"jointBroke\". Its events are \"contactBegin\", \"contactPersist\", \"contactEnd\", \"hit\", \"sensorBegin\", \"sensorEnd\", \"bodyWake\", \"bodySleep\", \"jointBreak\" and \"destroyed\".");
 }
 
-TEST(Physics3DLuaTest, MakesSixDofPathAndGearJointsFromTables) {
+TEST(Physics3DTest, MakesSixDofPathAndGearJointsFromTables) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -635,7 +635,7 @@ TEST(Physics3DLuaTest, MakesSixDofPathAndGearJointsFromTables) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() six:setAxis('rotationX', {motor = {state = 'position', targetPosition = 1}}) end) return message:match('The motor.*')"), "The motor of a turning axis of a six degrees of freedom 3D joint takes no target position. Set the target rotation of the joint, which its motors of position drive toward.");
 }
 
-TEST(Physics3DLuaTest, SavesAStateInMemoryAndStepsFromItToTheSameHash) {
+TEST(Physics3DTest, SavesAStateInMemoryAndStepsFromItToTheSameHash) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -669,7 +669,7 @@ TEST(Physics3DLuaTest, SavesAStateInMemoryAndStepsFromItToTheSameHash) {
     EXPECT_EQ(fixture.lua("return tostring((pcall(world.restore, world, 'bytes')))"), "false");
 }
 
-TEST(Physics3DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsSteps) {
+TEST(Physics3DTest, JoinsTheSnapshotsAsAPartThatRollsBackItsSteps) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -696,7 +696,7 @@ TEST(Physics3DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsSteps) {
     EXPECT_EQ(fixture.lua("return tostring(snapshots.hash(15) == first) .. ' ' .. tostring(replayed == ahead) .. ' ' .. tostring(world:stateHash() ~= ahead) .. ' ' .. tostring(crate.position.x > 0.1)"), "true true true true");
 }
 
-TEST(Physics3DLuaTest, RestoresAPortableStateFromBytesIntoAWorldBuiltInTheSameOrder) {
+TEST(Physics3DTest, RestoresAPortableStateFromBytesIntoAWorldBuiltInTheSameOrder) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

@@ -10,7 +10,7 @@
 
 namespace haylen::lua::animation2d {
 
-class ChainTest : public ::testing::Test {
+class Chain2DTest : public ::testing::Test {
   protected:
     // Expects every segment to keep its length.
     static void expectLengths(const haylen::animation2d::Chain& chain) {
@@ -32,7 +32,7 @@ class ChainTest : public ::testing::Test {
     }
 };
 
-TEST_F(ChainTest, ReachesATargetInReachAndKeepsItsRootAndLengths) {
+TEST_F(Chain2DTest, ReachesATargetInReachAndKeepsItsRootAndLengths) {
     haylen::animation2d::Chain arm({.root = {10.0F, 20.0F}, .lengths = {50.0F, 40.0F, 30.0F}});
     EXPECT_FLOAT_EQ(arm.getTotalLength(), 120.0F);
     EXPECT_NEAR(arm.getEnd().x, 130.0F, 1e-3F);
@@ -43,7 +43,7 @@ TEST_F(ChainTest, ReachesATargetInReachAndKeepsItsRootAndLengths) {
     expectLengths(arm);
 }
 
-TEST_F(ChainTest, StretchesStraightTowardATargetOutOfReach) {
+TEST_F(Chain2DTest, StretchesStraightTowardATargetOutOfReach) {
     haylen::animation2d::Chain arm({.lengths = {30.0F, 30.0F}});
     EXPECT_FALSE(arm.reach({0.0F, 200.0F}, {}));
     EXPECT_NEAR(arm.getPoints()[1].y, 30.0F, 1e-4F);
@@ -52,7 +52,7 @@ TEST_F(ChainTest, StretchesStraightTowardATargetOutOfReach) {
     EXPECT_TRUE(arm.reach({0.0F, 60.0F}, {}));
 }
 
-TEST_F(ChainTest, BendsItsJointsTowardThePole) {
+TEST_F(Chain2DTest, BendsItsJointsTowardThePole) {
     // The leg starts straight, so the pole alone decides the side of the knee, and it changes sides when the pole does.
     haylen::animation2d::Chain leg({.lengths = {50.0F, 50.0F}});
     EXPECT_TRUE(leg.reach({60.0F, 0.0F}, {.pole = haylen::math::Vec2{30.0F, -100.0F}}));
@@ -67,7 +67,7 @@ TEST_F(ChainTest, BendsItsJointsTowardThePole) {
     EXPECT_GT(leg.getPoints()[1].y, 10.0F);
 }
 
-TEST_F(ChainTest, FollowsAHeadWithinTheBendLimit) {
+TEST_F(Chain2DTest, FollowsAHeadWithinTheBendLimit) {
     haylen::animation2d::Chain body({.root = {0.0F, 0.0F}, .lengths = std::vector<float>(12, 10.0F), .angle = haylen::math::Math::kPi, .maxBend = 0.4F});
     for (int step = 0; step < 240; ++step) {
         const float turn = static_cast<float>(step) * 0.08F;
@@ -90,7 +90,7 @@ TEST_F(ChainTest, FollowsAHeadWithinTheBendLimit) {
     expectLengths(body);
 }
 
-TEST_F(ChainTest, ReachingAndFollowingNeverAllocate) {
+TEST_F(Chain2DTest, ReachingAndFollowingNeverAllocate) {
     haylen::animation2d::Chain tail({.lengths = std::vector<float>(30, 8.0F), .maxBend = 0.5F});
     const test::AllocationTracker tracker;
 
@@ -102,13 +102,13 @@ TEST_F(ChainTest, ReachingAndFollowingNeverAllocate) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
-TEST_F(ChainTest, RefusesChainsWithoutSegmentsOrWithEmptyOnes) {
+TEST_F(Chain2DTest, RefusesChainsWithoutSegmentsOrWithEmptyOnes) {
     EXPECT_THROW(haylen::animation2d::Chain({}), std::invalid_argument);
     EXPECT_THROW(haylen::animation2d::Chain({.lengths = {10.0F, 0.0F}}), std::invalid_argument);
     EXPECT_THROW(haylen::animation2d::Chain({.lengths = {NAN}}), std::invalid_argument);
 }
 
-TEST_F(ChainTest, BendsLegsAndBodiesFromLua) {
+TEST_F(Chain2DTest, BendsLegsAndBodiesFromLua) {
     test::LuaFixture fixture;
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(

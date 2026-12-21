@@ -13,7 +13,7 @@
 
 namespace haylen::lua::platform {
 
-TEST(StreamsLuaTest, HandsPluginModulesTheStreamsOfTheirNativeParts) {
+TEST(StreamsTest, HandsPluginModulesTheStreamsOfTheirNativeParts) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"cam-kit": {}}})"}, {"plugins/cam-kit/plugin.json", R"({"contract": 1, "id": "cam-kit", "version": "1.0.0", "platforms": ["ios"]})"}});
     fixture.runLua("bridge = require('haylen.bridge') collections = require('haylen.collections') audio = require('haylen.audio') cam = bridge.plugin('cam-kit')");
     EXPECT_EQ(fixture.lua("return tostring(cam:videoStream('preview')) .. ' ' .. tostring(cam:audioStream('mic'))"), "nil nil");

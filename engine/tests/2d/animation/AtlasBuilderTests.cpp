@@ -14,7 +14,7 @@
 
 namespace haylen::animation2d {
 
-class AtlasBuilderTest : public ::testing::Test {
+class AtlasBuilder2DTest : public ::testing::Test {
   protected:
     // An image of the size with a square of the color at the area, transparent around it.
     [[nodiscard]] static std::shared_ptr<graphics::Image> sprite(int width, int height, const graphics::Image::Area& area, math::Color color) {
@@ -30,7 +30,7 @@ class AtlasBuilderTest : public ::testing::Test {
     test::EngineFixture fixture;
 };
 
-TEST_F(AtlasBuilderTest, PacksTrimmedFramesWithoutOverlapAndKeepsTheirPlace) {
+TEST_F(AtlasBuilder2DTest, PacksTrimmedFramesWithoutOverlapAndKeepsTheirPlace) {
     const math::Color red = math::Color::fromHex(0xFF0000FFU);
     AtlasBuilder builder;
     builder.add("ring", sprite(40, 30, {10, 5, 20, 20}, red));
@@ -79,7 +79,7 @@ TEST_F(AtlasBuilderTest, PacksTrimmedFramesWithoutOverlapAndKeepsTheirPlace) {
     EXPECT_EQ(whole.frames.front().second.offset, math::Vec2(0.0F, 0.0F));
 }
 
-TEST_F(AtlasBuilderTest, CarriesTheFramesAndAnimationsOfAtlases) {
+TEST_F(AtlasBuilder2DTest, CarriesTheFramesAndAnimationsOfAtlases) {
     auto sheet = std::make_shared<graphics::Image>(64, 32);
     sheet->fill({0, 0, 32, 32}, math::Color::fromHex(0xFF0000FFU));
     sheet->fill({40, 8, 16, 16}, math::Color::fromHex(0x00FF00FFU));
@@ -119,7 +119,7 @@ TEST_F(AtlasBuilderTest, CarriesTheFramesAndAnimationsOfAtlases) {
     EXPECT_FALSE(hero.hasFrame("extra"));
 }
 
-TEST_F(AtlasBuilderTest, RejectsWhatCannotPack) {
+TEST_F(AtlasBuilder2DTest, RejectsWhatCannotPack) {
     AtlasBuilder builder;
     EXPECT_THROW((void)builder.pack({}), std::invalid_argument);
     builder.add("big", sprite(300, 20, {0, 0, 300, 20}, math::Color::white()));

@@ -7,7 +7,7 @@
 
 namespace haylen::lua::input {
 
-TEST(GestureLuaTest, ListsGesturesOfTheFrame) {
+TEST(GestureTest, ListsGesturesOfTheFrame) {
     test::LuaFixture fixture;
     fixture.runLua("input = require('haylen.input') seen = {} require('haylen.scene').push({update = function() for _, g in ipairs(input.gestures()) do seen[#seen + 1] = string.format('%s@%g,%g:%g,%g*%g/%.2f', g.type, g.x, g.y, g.dx, g.dy, g.scale, g.rotation) end end})");
     // clang-format off

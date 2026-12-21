@@ -6,7 +6,7 @@
 
 namespace haylen::lua::graphics {
 
-TEST(GradientLuaTest, FillsImagesWithGradients) {
+TEST(GradientTest, FillsImagesWithGradients) {
     test::LuaFixture fixture;
     fixture.runLua("graphics = require('haylen.graphics') image = graphics.newImage(4, 4, '#FF000000')");
     EXPECT_EQ(fixture.lua("image:fillGradient({colors = {'#FF000000', '#FFFFFFFF'}, dither = false}) return image:pixel(0, 0):toHex() .. ' ' .. image:pixel(3, 3):toHex()"), "#FF202020 #FFDFDFDF");

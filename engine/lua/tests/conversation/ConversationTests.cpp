@@ -6,7 +6,7 @@
 
 namespace haylen::lua::conversation {
 
-TEST(ConversationLuaTest, LoadsAssetsLocalizesLinesAndEndsListenersWithTheirOwner) {
+TEST(ConversationTest, LoadsAssetsLocalizesLinesAndEndsListenersWithTheirOwner) {
     // clang-format off
     test::LuaFixture fixture({{"content/talk/smith.conversation", R"({
         "variables": {"gold": 30},
@@ -42,7 +42,7 @@ TEST(ConversationLuaTest, LoadsAssetsLocalizesLinesAndEndsListenersWithTheirOwne
     EXPECT_EQ(fixture.lua("return table.concat(talk.texts, ',') .. ' ' .. talk.nodes[1]"), "smith.hello,Plain text.,choice.buy,choice.leave start");
 }
 
-TEST(ConversationLuaTest, ListenersWithoutAnOwnerEndWithTheirStateAndNeverKeepItAlive) {
+TEST(ConversationTest, ListenersWithoutAnOwnerEndWithTheirStateAndNeverKeepItAlive) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -64,7 +64,7 @@ TEST(ConversationLuaTest, ListenersWithoutAnOwnerEndWithTheirStateAndNeverKeepIt
     EXPECT_NE(fixture.lua("talk:start('start', {seed = 1.5})").find("The option \"seed\" of \"start\" is invalid: number has no integer representation."), std::string::npos);
 }
 
-TEST(ConversationLuaTest, FillsThePlaceholdersOfTextsThatAreNotKeys) {
+TEST(ConversationTest, FillsThePlaceholdersOfTextsThatAreNotKeys) {
     // clang-format off
     test::LuaFixture fixture({{"content/talk/smith.conversation", R"({
         "variables": {"swords": 0},

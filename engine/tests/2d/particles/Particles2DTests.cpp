@@ -35,7 +35,7 @@
 
 namespace haylen::particles2d {
 
-class ParticlesTest : public ::testing::Test {
+class Particles2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] graphics::Texture texture(int width = 4, int height = 4) {
         return fixture.engine().getGraphics().createTexture(graphics::Image(width, height, math::Color::white()));
@@ -63,7 +63,7 @@ class ParticlesTest : public ::testing::Test {
     physics2d::box2d::Backend2D backend;
 };
 
-TEST_F(ParticlesTest, EmitsMovesAndExpiresParticles) {
+TEST_F(Particles2DTest, EmitsMovesAndExpiresParticles) {
     Emitter emitter({.texture = texture(), .rate = 10.0F, .maxParticles = 5, .lifetime = {1.0F, 1.0F}, .speed = {10.0F, 10.0F}, .direction = 0.0F, .spread = 0.0F, .gravity = {0.0F, 20.0F}}, 7);
     emitter.position = {100.0F, 100.0F};
     emitter.update(0.25F);
@@ -88,7 +88,7 @@ TEST_F(ParticlesTest, EmitsMovesAndExpiresParticles) {
     EXPECT_THROW(emitter.setConfig({}), std::invalid_argument);
 }
 
-TEST_F(ParticlesTest, DrawsEveryShapeAndColorRamp) {
+TEST_F(Particles2DTest, DrawsEveryShapeAndColorRamp) {
     const graphics::Texture sheet = texture(16, 8);
     std::vector<std::unique_ptr<Emitter>> emitters;
     for (const EmitterConfig::Shape shape : {EmitterConfig::Shape::Point, EmitterConfig::Shape::Circle, EmitterConfig::Shape::Ring, EmitterConfig::Shape::Rectangle}) {
@@ -115,7 +115,7 @@ TEST_F(ParticlesTest, DrawsEveryShapeAndColorRamp) {
     EXPECT_THROW(Emitter({.texture = sheet, .colors = {}}), std::invalid_argument);
 }
 
-TEST_F(ParticlesTest, RunsEmissionCyclesWithBurstsAndLoops) {
+TEST_F(Particles2DTest, RunsEmissionCyclesWithBurstsAndLoops) {
     Emitter once({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.5F, .count = {3, 3}}, {.time = 0.0F, .count = {5, 5}}}, .cycle = EmitterConfig::Cycle::Once, .duration = 1.0F, .lifetime = {10.0F, 10.0F}});
     once.update(0.1F);
     EXPECT_EQ(once.getCount(), 5U);
@@ -148,7 +148,7 @@ TEST_F(ParticlesTest, RunsEmissionCyclesWithBurstsAndLoops) {
     EXPECT_THROW(Emitter({.texture = texture(), .prewarm = -1.0F}), std::invalid_argument);
 }
 
-TEST_F(ParticlesTest, KeepsHugeRatesBurstsAndFramesWithinItsRoom) {
+TEST_F(Particles2DTest, KeepsHugeRatesBurstsAndFramesWithinItsRoom) {
     // Spawning stops at `maxParticles` at once, however many particles a burst or a rate asks for.
     Emitter flood({.texture = texture(), .rate = 1.0e30F, .maxParticles = 5, .lifetime = {10.0F, 10.0F}});
     flood.update(0.1F);
@@ -174,7 +174,7 @@ TEST_F(ParticlesTest, KeepsHugeRatesBurstsAndFramesWithinItsRoom) {
     EXPECT_NO_THROW(Emitter({.texture = texture(), .cycle = EmitterConfig::Cycle::Loop, .duration = 0.001F, .prewarm = 60.0F}));
 }
 
-TEST_F(ParticlesTest, PrewarmsConesAndAcceleratesAroundTheEmitter) {
+TEST_F(Particles2DTest, PrewarmsConesAndAcceleratesAroundTheEmitter) {
     // Prewarming waits for the first update, so it starts where the app placed the emitter.
     Emitter warm({.texture = texture(), .rate = 10.0F, .prewarm = 1.0F, .lifetime = {5.0F, 5.0F}, .speed = {0.0F, 0.0F}}, 1);
     EXPECT_EQ(warm.getCount(), 0U);
@@ -216,7 +216,7 @@ TEST_F(ParticlesTest, PrewarmsConesAndAcceleratesAroundTheEmitter) {
     EXPECT_GT(before.x * after.y - before.y * after.x, 0.0F);
 }
 
-TEST_F(ParticlesTest, UpdatesLargeEmittersInParallel) {
+TEST_F(Particles2DTest, UpdatesLargeEmittersInParallel) {
     const EmitterConfig config{.texture = texture(), .rate = 0.0F, .maxParticles = 20000, .lifetime = {0.5F, 2.0F}, .gravity = {0.0F, 30.0F}, .radialAcceleration = {-20.0F, 20.0F}, .tangentialAcceleration = {5.0F, 15.0F}, .damping = 0.3F, .turbulence = {.strength = 40.0F}, .attractors = {{.position = {30.0F, 0.0F}, .strength = 50.0F, .radius = 60.0F, .killRadius = 2.0F}}, .collision = {.type = EmitterConfig::Collision::Type::Floor, .y = 30.0F}, .shape = EmitterConfig::Shape::Circle, .shapeSize = {40.0F, 0.0F}};
     Emitter serial(config, 9);
     Emitter parallel(config, 9);
@@ -234,7 +234,7 @@ TEST_F(ParticlesTest, UpdatesLargeEmittersInParallel) {
     EXPECT_TRUE(std::equal(serial.getPositions().begin(), serial.getPositions().end(), parallel.getPositions().begin()));
 }
 
-TEST_F(ParticlesTest, ColorsFollowTheirStopsStepsAndTints) {
+TEST_F(Particles2DTest, ColorsFollowTheirStopsStepsAndTints) {
     const math::Color red{1.0F, 0.0F, 0.0F, 1.0F};
     const math::Color green{0.0F, 1.0F, 0.0F, 1.0F};
     const math::Color blue{0.0F, 0.0F, 1.0F, 1.0F};
@@ -273,7 +273,7 @@ TEST_F(ParticlesTest, ColorsFollowTheirStopsStepsAndTints) {
     EXPECT_THROW(Emitter({.texture = texture(), .colors = {red, green}, .colorTimes = {0.6F, 0.4F}}), std::invalid_argument);
 }
 
-TEST_F(ParticlesTest, SizesSpeedsAndSpinsFollowTheirCurves) {
+TEST_F(Particles2DTest, SizesSpeedsAndSpinsFollowTheirCurves) {
     Emitter popping({.texture = texture(), .rate = 0.0F, .lifetime = {1.0F, 1.0F}, .speed = {0.0F, 0.0F}, .startSize = {0.0F, 0.0F}, .endSize = {10.0F, 10.0F}, .sizeCurve = math::EasingCurve::points({{0.0F, 0.0F}, {0.5F, 1.5F}, {1.0F, 1.0F}})});
     popping.burst(1);
     popping.update(0.5F);
@@ -332,7 +332,7 @@ TEST_F(ParticlesTest, SizesSpeedsAndSpinsFollowTheirCurves) {
     EXPECT_GT(lateEnd, 120.0F);
 }
 
-TEST_F(ParticlesTest, ParticlesTurnStretchAndSnap) {
+TEST_F(Particles2DTest, ParticlesTurnStretchAndSnap) {
     // Rotations start in their range and snap to quarter turns, and aligned particles follow their motion.
     Emitter stepped({.texture = texture(), .rate = 0.0F, .rotation = {0.3F, 1.2F}, .rotationStep = 1.5707964F}, 2);
     stepped.burst(20);
@@ -363,7 +363,7 @@ TEST_F(ParticlesTest, ParticlesTurnStretchAndSnap) {
 }
 
 // A tilted emitter draws its particles on a plane through the emitter, nearer to it by the cosine of the tilt along the height of the screen, while they move as before, and its sprites lie on the same plane.
-TEST_F(ParticlesTest, TiltedEmittersLayTheirParticlesOnAPlane) {
+TEST_F(Particles2DTest, TiltedEmittersLayTheirParticlesOnAPlane) {
     Emitter tilted({.texture = texture(), .rate = 0.0F, .lifetime = {2.0F, 2.0F}, .speed = {100.0F, 100.0F}, .direction = 0.7853982F, .spread = 0.0F, .tilt = math::Math::kPi / 3.0F, .localSpace = true});
     tilted.position = {100.0F, 200.0F};
     tilted.burst(1);
@@ -379,7 +379,7 @@ TEST_F(ParticlesTest, TiltedEmittersLayTheirParticlesOnAPlane) {
     EXPECT_THROW(Emitter({.texture = texture(), .tilt = 1.6F}), std::invalid_argument);
 }
 
-TEST_F(ParticlesTest, FramesPlayInEveryMode) {
+TEST_F(Particles2DTest, FramesPlayInEveryMode) {
     const graphics::Texture sheet = texture(64, 32);
     Emitter grid({.texture = sheet, .frameGrid = {.columns = 4, .rows = 2, .count = 6}, .rate = 0.0F, .lifetime = {1.0F, 1.0F}});
     grid.burst(1);
@@ -414,7 +414,7 @@ TEST_F(ParticlesTest, FramesPlayInEveryMode) {
     EXPECT_THROW(Emitter({.texture = sheet, .frameRate = 0.0F}), std::invalid_argument);
 }
 
-TEST_F(ParticlesTest, TurbulenceAndAttractorsMoveParticles) {
+TEST_F(Particles2DTest, TurbulenceAndAttractorsMoveParticles) {
     Emitter calm({.texture = texture(), .rate = 0.0F, .lifetime = {5.0F, 5.0F}, .speed = {0.0F, 0.0F}, .shape = EmitterConfig::Shape::Rectangle, .shapeSize = {200.0F, 200.0F}}, 6);
     Emitter stirred({.texture = texture(), .rate = 0.0F, .lifetime = {5.0F, 5.0F}, .speed = {0.0F, 0.0F}, .turbulence = {.strength = 300.0F, .frequency = 0.02F}, .shape = EmitterConfig::Shape::Rectangle, .shapeSize = {200.0F, 200.0F}}, 6);
     calm.burst(20);
@@ -450,7 +450,7 @@ TEST_F(ParticlesTest, TurbulenceAndAttractorsMoveParticles) {
     EXPECT_THROW(world.setAttractor(1, {}), std::out_of_range);
 }
 
-TEST_F(ParticlesTest, ParticlesCollideWithFloorsBoundsAndWorlds) {
+TEST_F(Particles2DTest, ParticlesCollideWithFloorsBoundsAndWorlds) {
     using Collision = EmitterConfig::Collision;
     Emitter bouncing({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {200.0F, 200.0F}, .direction = 1.5707964F, .spread = 0.0F, .collision = {.type = Collision::Type::Floor, .y = 10.0F, .bounce = 0.5F}});
     bouncing.burst(1);
@@ -497,7 +497,7 @@ TEST_F(ParticlesTest, ParticlesCollideWithFloorsBoundsAndWorlds) {
     EXPECT_THROW(Emitter({.texture = texture(), .collision = {.sizeScale = -1.0F}}), std::invalid_argument);
 }
 
-TEST_F(ParticlesTest, ParticlesTouchSurfacesAtTheShareOfTheirSize) {
+TEST_F(Particles2DTest, ParticlesTouchSurfacesAtTheShareOfTheirSize) {
     using Collision = EmitterConfig::Collision;
     // clang-format off
     const auto rest = [this](Collision collision, float direction, std::shared_ptr<physics2d::World2D> world) {
@@ -525,7 +525,7 @@ TEST_F(ParticlesTest, ParticlesTouchSurfacesAtTheShareOfTheirSize) {
     EXPECT_NEAR(rest({.type = Collision::Type::World, .result = Collision::Result::Stick}, 0.0F, world).x, 80.0F, 0.05F);
 }
 
-TEST_F(ParticlesTest, ParticlesOfTheRateSpreadTheirBirthsOverTheStep) {
+TEST_F(Particles2DTest, ParticlesOfTheRateSpreadTheirBirthsOverTheStep) {
     Emitter stream({.texture = texture(), .rate = 100.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .direction = 0.0F, .spread = 0.0F});
     stream.update(0.1F);
     ASSERT_EQ(stream.getCount(), 10U);
@@ -538,7 +538,7 @@ TEST_F(ParticlesTest, ParticlesOfTheRateSpreadTheirBirthsOverTheStep) {
     }
 }
 
-TEST_F(ParticlesTest, BoundsKillOrWrapParticles) {
+TEST_F(Particles2DTest, BoundsKillOrWrapParticles) {
     Emitter killing({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .direction = 0.0F, .spread = 0.0F, .bounds = math::Rect2D{-50.0F, -50.0F, 100.0F, 100.0F}});
     killing.burst(1);
     killing.update(0.4F);
@@ -554,7 +554,7 @@ TEST_F(ParticlesTest, BoundsKillOrWrapParticles) {
     EXPECT_THROW(Emitter({.texture = texture(), .bounds = math::Rect2D{0.0F, 0.0F, 0.0F, 10.0F}}), std::invalid_argument);
 }
 
-TEST_F(ParticlesTest, ShapesAndDirectionModesPlaceParticles) {
+TEST_F(Particles2DTest, ShapesAndDirectionModesPlaceParticles) {
     using Shape = EmitterConfig::Shape;
     Emitter ellipse({.texture = texture(), .rate = 0.0F, .shape = Shape::Ellipse, .shapeSize = {40.0F, 10.0F}}, 1);
     ellipse.burst(50);
@@ -635,7 +635,7 @@ TEST_F(ParticlesTest, ShapesAndDirectionModesPlaceParticles) {
     EXPECT_THROW(Emitter({.texture = texture(), .shape = Shape::Image}), std::invalid_argument);
 }
 
-TEST_F(ParticlesTest, ImageShapesSpawnOnVisiblePixelsInTheirColors) {
+TEST_F(Particles2DTest, ImageShapesSpawnOnVisiblePixelsInTheirColors) {
     graphics::Image image(4, 2);
     image.setPixel(0, 0, math::Color{1.0F, 0.0F, 0.0F, 1.0F});
     image.setPixel(3, 1, math::Color{0.0F, 0.0F, 1.0F, 1.0F});
@@ -660,7 +660,7 @@ TEST_F(ParticlesTest, ImageShapesSpawnOnVisiblePixelsInTheirColors) {
     }
 }
 
-TEST_F(ParticlesTest, MovingEmittersInheritVelocityAndEmitOverDistance) {
+TEST_F(Particles2DTest, MovingEmittersInheritVelocityAndEmitOverDistance) {
     Emitter exhaust({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .inheritVelocity = 0.5F});
     exhaust.update(0.1F);
     exhaust.position = {10.0F, 0.0F};
@@ -689,7 +689,7 @@ TEST_F(ParticlesTest, MovingEmittersInheritVelocityAndEmitOverDistance) {
     EXPECT_NEAR(particle.sprite.rotation, 1.5707964F, 1e-5F);
 }
 
-TEST_F(ParticlesTest, DelaysAndRicherBurstsTimeTheEmission) {
+TEST_F(Particles2DTest, DelaysAndRicherBurstsTimeTheEmission) {
     Emitter delayed({.texture = texture(), .rate = 10.0F, .delay = 0.5F, .lifetime = {10.0F, 10.0F}});
     delayed.update(0.3F);
     EXPECT_EQ(delayed.getCount(), 0U);
@@ -716,7 +716,7 @@ TEST_F(ParticlesTest, DelaysAndRicherBurstsTimeTheEmission) {
     EXPECT_THROW(Emitter({.texture = texture(), .delay = -1.0F}), std::invalid_argument);
 }
 
-TEST_F(ParticlesTest, SubEmittersSpawnOnEveryTrigger) {
+TEST_F(Particles2DTest, SubEmittersSpawnOnEveryTrigger) {
     using Trigger = EmitterConfig::SubEmitter::Trigger;
     const auto spark = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = 50.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .colors = {math::Color{0.5F, 0.5F, 0.5F, 1.0F}}, .localSpace = true});
     const math::Color red{1.0F, 0.0F, 0.0F, 1.0F};
@@ -758,7 +758,7 @@ TEST_F(ParticlesTest, SubEmittersSpawnOnEveryTrigger) {
     EXPECT_THROW(Emitter({.texture = texture(), .subEmitters = {{.trigger = Trigger::Death}}}), std::invalid_argument);
 }
 
-TEST_F(ParticlesTest, LivingParticlesSpreadTheBirthsOfTheirSubEmittersOverTheStep) {
+TEST_F(Particles2DTest, LivingParticlesSpreadTheBirthsOfTheirSubEmittersOverTheStep) {
     using Trigger = EmitterConfig::SubEmitter::Trigger;
     const auto smoke = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .bounds = math::Rect2D{5.0F, -50.0F, 100.0F, 100.0F}});
     Emitter rocket({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .direction = 0.0F, .spread = 0.0F, .subEmitters = {{.config = smoke, .trigger = Trigger::Alive, .rate = 100.0F}}});
@@ -771,7 +771,7 @@ TEST_F(ParticlesTest, LivingParticlesSpreadTheBirthsOfTheirSubEmittersOverTheSte
 }
 
 // A rate that no step can fire as a whole number of births still fires no more than the sub-emitter holds.
-TEST_F(ParticlesTest, LivingParticlesFireNoMoreThanTheirSubEmitterHolds) {
+TEST_F(Particles2DTest, LivingParticlesFireNoMoreThanTheirSubEmitterHolds) {
     using Trigger = EmitterConfig::SubEmitter::Trigger;
     const auto spark = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = 0.0F, .maxParticles = 4, .lifetime = {10.0F, 10.0F}});
     Emitter living({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .subEmitters = {{.config = spark, .trigger = Trigger::Alive, .rate = 1e30F}}});
@@ -781,14 +781,14 @@ TEST_F(ParticlesTest, LivingParticlesFireNoMoreThanTheirSubEmitterHolds) {
     EXPECT_EQ(drawFrame({&living}).sprites, 5U);
 }
 
-TEST_F(ParticlesTest, BoundsTheCyclesOfABurstAndTheCellsOfAFrameGrid) {
+TEST_F(Particles2DTest, BoundsTheCyclesOfABurstAndTheCellsOfAFrameGrid) {
     EXPECT_THROW(Emitter({.texture = texture(), .bursts = {{.time = 0.0F, .count = {1, 1}, .cycles = 65537}}}), std::invalid_argument);
     EXPECT_NO_THROW(Emitter({.texture = texture(), .bursts = {{.time = 0.0F, .count = {1, 1}, .cycles = 65536}}}));
     EXPECT_THROW(Emitter({.texture = texture(), .frameGrid = {.columns = 65536, .rows = 2}}), std::invalid_argument);
     EXPECT_THROW(Emitter({.texture = texture(), .frameGrid = {.columns = 65536, .rows = 65536, .count = 1}}), std::invalid_argument);
 }
 
-TEST_F(ParticlesTest, LightsDrawOnlyInLitCanvases) {
+TEST_F(Particles2DTest, LightsDrawOnlyInLitCanvases) {
     Emitter fire({.texture = texture(), .rate = 0.0F, .lifetime = {1.0F, 1.0F}, .light = EmitterConfig::Light{.radius = 200.0F, .flicker = {.speed = 8.0F, .amount = 0.2F}}, .particleLights = EmitterConfig::ParticleLights{.max = 4}});
     fire.burst(10);
     fire.update(0.1F);
@@ -806,14 +806,14 @@ TEST_F(ParticlesTest, LightsDrawOnlyInLitCanvases) {
 }
 
 // Distortion particles bend the image of composited canvases, and plain canvases skip them.
-TEST_F(ParticlesTest, DistortionParticlesBendOnlyCompositedCanvases) {
+TEST_F(Particles2DTest, DistortionParticlesBendOnlyCompositedCanvases) {
     Emitter haze({.texture = texture(), .rate = 0.0F, .lifetime = {1.0F, 1.0F}, .order = {.distortion = 0.6F}});
     haze.burst(5);
     EXPECT_EQ(drawFrame({&haze}).sprites, 0U);
     EXPECT_EQ(drawFrame({&haze}, math::Color::white()).sprites, 5U);
 }
 
-TEST_F(ParticlesTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
+TEST_F(Particles2DTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
     Emitter streaks({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .trail = {.length = 4, .lifetime = 0.4F}});
     streaks.burst(2);
 
@@ -892,7 +892,7 @@ TEST_F(ParticlesTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
     EXPECT_EQ(crowdedVertices, smoothVertices);
 }
 
-TEST_F(ParticlesTest, SystemsMoveScaleAndRestartTheirEmitters) {
+TEST_F(Particles2DTest, SystemsMoveScaleAndRestartTheirEmitters) {
     Effect effect;
     effect.parts.push_back({.name = "core", .config = {.texture = texture(), .rate = 0.0F, .bursts = {{.count = {2, 2}}}, .cycle = EmitterConfig::Cycle::Once, .duration = 0.1F, .speed = {0.0F, 0.0F}}});
     effect.parts.push_back({.name = "ring", .offset = {10.0F, 0.0F}, .scale = 2.0F, .config = {.texture = texture(), .rate = 0.0F, .bursts = {{.count = {3, 3}}}, .delay = 0.2F, .cycle = EmitterConfig::Cycle::Once, .duration = 0.1F, .speed = {0.0F, 0.0F}}});
@@ -929,7 +929,7 @@ TEST_F(ParticlesTest, SystemsMoveScaleAndRestartTheirEmitters) {
     EXPECT_TRUE(system.isAlive());
 }
 
-TEST(EffectTest, LoadsEffectFilesAsAssets) {
+TEST(Effect2DTest, LoadsEffectFilesAsAssets) {
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(8, 8, 0xFFFFFFFFU);
     test::EngineFixture loaded({
         // clang-format off

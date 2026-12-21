@@ -2,7 +2,7 @@ import XCTest
 
 // Runs a benchmark of the engine in the test app on an iPhone or an iPad of AWS Device Farm, whose hosts start apps only through XCTest and read no container of an app. The file "benchmark-runs.json" that "haylen engine bench" writes next to this test names the arguments of each run and the file of results that the app shows, and the test prints the exit status and the rows of each run after a marker, which the command reads from the log of the job.
 @MainActor
-final class BenchmarkTests: HaylenUITestCase {
+final class BenchmarkTests: HaylenUiTestCase {
     struct Runs: Decodable {
         let results: String
         let runs: [[String]]

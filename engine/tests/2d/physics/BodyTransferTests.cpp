@@ -11,7 +11,7 @@
 
 namespace haylen::physics2d {
 
-class BodyTransferTest : public ::testing::Test {
+class BodyTransfer2DTest : public ::testing::Test {
   protected:
     static void simulate(World2D& world, float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
@@ -24,7 +24,7 @@ class BodyTransferTest : public ::testing::Test {
     World2D space{{.gravity = {0.0F, 0.0F}}, backend};
 };
 
-TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
+TEST_F(BodyTransfer2DTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
     const std::shared_ptr<const CollisionShape2D> circle = CollisionShape2D::make(CollisionShape2D::Circle{20.0F});
     Body2D ball = ground.addBody({.shape = circle, .material = {.density = 2.0F, .friction = 0.3F, .restitution = 0.8F}, .position = {100.0F, -50.0F}, .rotation = 0.5F, .linearVelocity = {300.0F, -120.0F}, .angularVelocity = 2.0F, .linearDamping = 0.25F, .angularDamping = 0.5F, .gravityScale = 1.5F, .bullet = true, .sleepVelocity = 3.0F});
     const float mass = ball.getMass();
@@ -60,7 +60,7 @@ TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
     EXPECT_NEAR(moved.getLinearVelocity().y, -120.0F, 1.0F);
 }
 
-TEST_F(BodyTransferTest, EveryKindOfShapeGoesAcrossWithItsMaterialFilterAndBehavior) {
+TEST_F(BodyTransfer2DTest, EveryKindOfShapeGoesAcrossWithItsMaterialFilterAndBehavior) {
     std::vector<CollisionShape2D::Child> children;
     children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Box{{80.0F, 40.0F}}), .rotation = 0.3F, .material = Material2D{.tangentSpeed = 50.0F}, .filter = CollisionFilter2D{.category = 4, .mask = 6, .group = -2}});
     children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Capsule{{-30.0F, 30.0F}, {30.0F, 30.0F}, 10.0F}), .sensor = true});
@@ -97,7 +97,7 @@ TEST_F(BodyTransferTest, EveryKindOfShapeGoesAcrossWithItsMaterialFilterAndBehav
     }
 }
 
-TEST_F(BodyTransferTest, KeepsSizeSpeedAndHandSetMassInAWorldOfAnotherScale) {
+TEST_F(BodyTransfer2DTest, KeepsSizeSpeedAndHandSetMassInAWorldOfAnotherScale) {
     World2D fine({.gravity = {}, .pixelsPerMeter = 16.0F}, backend);
     Body2D block = ground.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{64.0F, 32.0F}}), .linearVelocity = {200.0F, 0.0F}});
     block.setMassData({.mass = 5.0F, .center = {10.0F, 0.0F}, .inertia = 9000.0F});
@@ -117,7 +117,7 @@ TEST_F(BodyTransferTest, KeepsSizeSpeedAndHandSetMassInAWorldOfAnotherScale) {
     EXPECT_NEAR(moved.getPosition().x, 200.0F, 1.0F);
 }
 
-TEST_F(BodyTransferTest, JointsEndAndTheSameWorldIsRefused) {
+TEST_F(BodyTransfer2DTest, JointsEndAndTheSameWorldIsRefused) {
     const Body2D anchor = ground.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{10.0F, 10.0F}})});
     Body2D swing = ground.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F}), .position = {50.0F, 0.0F}});
     const Joint2D joint = ground.addJoint(Joint2D::Type::Hinge, anchor, swing, {.point = {0.0F, 0.0F}});

@@ -15,7 +15,7 @@
 
 namespace haylen::lua::platform {
 
-TEST(AccessibilityLuaTest, ReadsTheSettingsAndHearsTheirChanges) {
+TEST(AccessibilityTest, ReadsTheSettingsAndHearsTheirChanges) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -37,7 +37,7 @@ TEST(AccessibilityLuaTest, ReadsTheSettingsAndHearsTheirChanges) {
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "2.0 true");
 }
 
-TEST(AccessibilityLuaTest, ReadsTheColorsThatTheSystemForces) {
+TEST(AccessibilityTest, ReadsTheColorsThatTheSystemForces) {
     test::LuaFixture fixture;
     fixture.runLua("accessibility = require('haylen.accessibility')");
     EXPECT_EQ(fixture.lua("return tostring(accessibility.settings().forcedColors)"), "false");
@@ -58,7 +58,7 @@ TEST(AccessibilityLuaTest, ReadsTheColorsThatTheSystemForces) {
     EXPECT_EQ(fixture.lua("return heard"), "true #FFFFFF00");
 }
 
-TEST(AccessibilityLuaTest, ScalesTextByTheTextSizeOfTheSystem) {
+TEST(AccessibilityTest, ScalesTextByTheTextSizeOfTheSystem) {
     test::LuaFixture fixture;
     fixture.runLua("accessibility = require('haylen.accessibility')");
     EXPECT_EQ(fixture.lua("return accessibility.scaleText(17)"), "17.0");
@@ -75,7 +75,7 @@ TEST(AccessibilityLuaTest, ScalesTextByTheTextSizeOfTheSystem) {
     EXPECT_NE(fixture.lua("return accessibility.scaleText(12, 'huge')").find("huge"), std::string::npos);
 }
 
-TEST(AccessibilityLuaTest, ShortensAndSkipsTheMotionThatOptsIn) {
+TEST(AccessibilityTest, ShortensAndSkipsTheMotionThatOptsIn) {
     test::LuaFixture fixture;
     fixture.device().setAccessibilitySettings({.reducedMotion = true});
     fixture.frames(1);
@@ -95,7 +95,7 @@ TEST(AccessibilityLuaTest, ShortensAndSkipsTheMotionThatOptsIn) {
 }
 
 // A script reads the live setting and the text of an element as a screen reader moves through it, and selects or replaces that text the way a screen reader does.
-TEST(AccessibilityLuaTest, ReadsTheTextOfAnElementAndSelectsOrReplacesIt) {
+TEST(AccessibilityTest, ReadsTheTextOfAnElementAndSelectsOrReplacesIt) {
     test::LuaFixture fixture;
     using Element = haylen::platform::AccessibilityElement;
     const std::vector<Element> tree{{.id = 4, .role = Element::Role::TextField, .label = "Name", .value = "Ana Lu", .actions = static_cast<std::uint8_t>(Element::SetSelection | Element::ReplaceText), .live = Element::Live::Polite, .text = {.graphemes = {1, 1, 1, 1, 1, 1}, .wordStarts = {0, 4}, .lineStarts = {0}, .selectionStart = 2, .selectionEnd = 2}}};

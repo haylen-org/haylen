@@ -6,7 +6,7 @@
 
 namespace haylen::lua::physics3d {
 
-class Ragdoll3DLuaTest : public ::testing::Test {
+class Ragdoll3DTest : public ::testing::Test {
   protected:
     // A world with a floor and a small figure of four parts on the bones of a skeleton, with a pose of that skeleton.
     void SetUp() override {
@@ -36,7 +36,7 @@ class Ragdoll3DLuaTest : public ::testing::Test {
     test::LuaFixture fixture;
 };
 
-TEST_F(Ragdoll3DLuaTest, FallsLimpAndHandsOutItsBodiesAndJoints) {
+TEST_F(Ragdoll3DTest, FallsLimpAndHandsOutItsBodiesAndJoints) {
     // clang-format off
     fixture.runLua(R"(
         place = nodes.newWorld()
@@ -53,7 +53,7 @@ TEST_F(Ragdoll3DLuaTest, FallsLimpAndHandsOutItsBodiesAndJoints) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(ragdoll.body, ragdoll, 5) return message:match('the part.*')"), "the part is outside the ragdoll)");
 }
 
-TEST_F(Ragdoll3DLuaTest, FollowsAPoseWithItsMotorsAndReadsItBack) {
+TEST_F(Ragdoll3DTest, FollowsAPoseWithItsMotorsAndReadsItBack) {
     // clang-format off
     fixture.runLua(R"(
         place = nodes.newWorld()
@@ -74,7 +74,7 @@ TEST_F(Ragdoll3DLuaTest, FollowsAPoseWithItsMotorsAndReadsItBack) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() ragdoll.motorStrength = 2 end) return message:match('The motor.*')"), "The motor strength of a 3D ragdoll goes from 0, limp, to 1, which drives at its max motor torque.");
 }
 
-TEST_F(Ragdoll3DLuaTest, MovesAlongAnAnimationAndFallsOnFromIt) {
+TEST_F(Ragdoll3DTest, MovesAlongAnAnimationAndFallsOnFromIt) {
     // clang-format off
     fixture.runLua(R"(
         place = nodes.newWorld()
@@ -94,7 +94,7 @@ TEST_F(Ragdoll3DLuaTest, MovesAlongAnAnimationAndFallsOnFromIt) {
     EXPECT_EQ(fixture.lua("return string.format('%.1f %s', ragdoll:body(1).linearVelocity.x, ragdoll:body(1).type)"), "2.0 dynamic");
 }
 
-TEST_F(Ragdoll3DLuaTest, RaisesOnBadPartsAndOnceItIsGone) {
+TEST_F(Ragdoll3DTest, RaisesOnBadPartsAndOnceItIsGone) {
     // clang-format off
     fixture.runLua(R"(
         place = nodes.newWorld()

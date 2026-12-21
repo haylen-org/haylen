@@ -30,7 +30,7 @@
 
 namespace haylen::graphics2d {
 
-class GroupTest : public ::testing::Test {
+class Group2DTest : public ::testing::Test {
   protected:
     // Runs the call and records the message of what it throws, or an empty message when it throws nothing.
     static void record(std::vector<std::string>& errors, const std::function<void()>& call) {
@@ -75,7 +75,7 @@ class GroupTest : public ::testing::Test {
     Camera camera;
 };
 
-TEST_F(GroupTest, RendersGroupsApartAndDrawsThemAsOneImage) {
+TEST_F(Group2DTest, RendersGroupsApartAndDrawsThemAsOneImage) {
     std::size_t visited = 0;
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
@@ -102,7 +102,7 @@ TEST_F(GroupTest, RendersGroupsApartAndDrawsThemAsOneImage) {
     EXPECT_EQ(stats.passes, 1U);
 }
 
-TEST_F(GroupTest, NestsGroupsAndMasksWithEveryKindOfDraw) {
+TEST_F(Group2DTest, NestsGroupsAndMasksWithEveryKindOfDraw) {
     const std::array<math::Vec2, 3> points{{{0.0F, 0.0F}, {8.0F, 0.0F}, {4.0F, 6.0F}}};
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
@@ -130,7 +130,7 @@ TEST_F(GroupTest, NestsGroupsAndMasksWithEveryKindOfDraw) {
 }
 
 // A mask of a world canvas renders its shape and its content first, and the screen draws the canvas with its own draws around the image of the mask.
-TEST_F(GroupTest, DrawsTheCanvasOfAMaskOnTheScreen) {
+TEST_F(Group2DTest, DrawsTheCanvasOfAMaskOnTheScreen) {
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
@@ -157,7 +157,7 @@ TEST_F(GroupTest, DrawsTheCanvasOfAMaskOnTheScreen) {
 }
 
 // A group that a hover fades in and out takes back the image it left in the frames before, and the spare image goes back to the device once it waited longer than its age.
-TEST_F(GroupTest, KeepsTheImageOfAGroupThatComesBackInTheNextFrames) {
+TEST_F(Group2DTest, KeepsTheImageOfAGroupThatComesBackInTheNextFrames) {
     gpu::NullDevice& gpu = fixture.device().getGpu();
     // clang-format off
     const auto drawPlain = [this](core::Engine& engine) {
@@ -180,7 +180,7 @@ TEST_F(GroupTest, KeepsTheImageOfAGroupThatComesBackInTheNextFrames) {
     EXPECT_LT(gpu.getImageCount(), withGroup);
 }
 
-TEST_F(GroupTest, ClosesWhatACanvasLeavesOpen) {
+TEST_F(Group2DTest, ClosesWhatACanvasLeavesOpen) {
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
@@ -198,7 +198,7 @@ TEST_F(GroupTest, ClosesWhatACanvasLeavesOpen) {
     EXPECT_EQ(stats.canvases, 8U);
 }
 
-TEST_F(GroupTest, RejectsCallsThatMatchNothing) {
+TEST_F(Group2DTest, RejectsCallsThatMatchNothing) {
     std::vector<std::string> errors;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
@@ -228,7 +228,7 @@ TEST_F(GroupTest, RejectsCallsThatMatchNothing) {
     EXPECT_EQ(errors[8], errors[1]);
 }
 
-TEST_F(GroupTest, BlendsAGroupWithACopyOfWhatLiesBelowIt) {
+TEST_F(Group2DTest, BlendsAGroupWithACopyOfWhatLiesBelowIt) {
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
@@ -246,7 +246,7 @@ TEST_F(GroupTest, BlendsAGroupWithACopyOfWhatLiesBelowIt) {
     EXPECT_EQ(stats.passes, 4U);
 }
 
-TEST_F(GroupTest, KeepsTheModesThatReadWhatLiesBelowForGroups) {
+TEST_F(Group2DTest, KeepsTheModesThatReadWhatLiesBelowForGroups) {
     std::vector<std::string> errors;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
@@ -264,7 +264,7 @@ TEST_F(GroupTest, KeepsTheModesThatReadWhatLiesBelowForGroups) {
 }
 
 // A group that cannot close when its frame ends fails that frame alone, and the next frame draws none of what the failed one drew.
-TEST_F(GroupTest, DropsAFrameWhoseGroupsCannotCloseAtItsEnd) {
+TEST_F(Group2DTest, DropsAFrameWhoseGroupsCannotCloseAtItsEnd) {
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
@@ -278,7 +278,7 @@ TEST_F(GroupTest, DropsAFrameWhoseGroupsCannotCloseAtItsEnd) {
 }
 
 // The colors of a filter grade the image of the group as it composites, in a variant of the program that only groups with colors take, so they cost no pass and no draw.
-TEST_F(GroupTest, GradesTheColorsOfAGroupAsItComposites) {
+TEST_F(Group2DTest, GradesTheColorsOfAGroupAsItComposites) {
     const Renderer2D::Stats plain = renderGroup({});
     const Renderer2D::Stats graded = renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Sepia, .amount = 1.0F}, {.kind = Filter2D::Kind::Contrast, .amount = 1.5F}})});
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -296,7 +296,7 @@ TEST_F(GroupTest, GradesTheColorsOfAGroupAsItComposites) {
 }
 
 // A blur and a drop shadow blur the image of the group through images of their own, and the shadow draws once more under the group.
-TEST_F(GroupTest, BlursAGroupAndCastsItsShadowUnderIt) {
+TEST_F(Group2DTest, BlursAGroupAndCastsItsShadowUnderIt) {
     const Renderer2D::Stats plain = renderGroup({});
     const Renderer2D::Stats blurred = renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 6.0F}})});
     const Renderer2D::Stats shadowed = renderGroup({.filter = makeFilter({makeShadow({4.0F, 6.0F}, 0.0F)})});
@@ -316,7 +316,7 @@ TEST_F(GroupTest, BlursAGroupAndCastsItsShadowUnderIt) {
 }
 
 // The group composites the whole image of its blur and of the blur of its shadow, so the blurs, which draw only around the pixels of the group, clear the rest of every image instead of leaving what the GPU or an earlier frame left there.
-TEST_F(GroupTest, ClearsTheImagesOfItsBlursAroundWhatTheyBlur) {
+TEST_F(Group2DTest, ClearsTheImagesOfItsBlursAroundWhatTheyBlur) {
     (void)renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 6.0F}, makeShadow({4.0F, 6.0F}, 10.0F)})});
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
@@ -334,7 +334,7 @@ TEST_F(GroupTest, ClearsTheImagesOfItsBlursAroundWhatTheyBlur) {
 }
 
 // A mask cuts the group by a gradient or a picture, through the shape of a mask that the group draws for it.
-TEST_F(GroupTest, MasksAGroupByAGradientOrAPicture) {
+TEST_F(Group2DTest, MasksAGroupByAGradientOrAPicture) {
     const Renderer2D::Stats plain = renderGroup({});
     const Renderer2D::Stats masked = renderGroup({.mask = Renderer2D::GroupMask{.area = {-40.0F, -40.0F, 80.0F, 80.0F}, .gradient = makeFade()}});
     const Renderer2D::Stats blurred = renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 4.0F}}), .mask = Renderer2D::GroupMask{.area = {-40.0F, -40.0F, 80.0F, 80.0F}, .gradient = makeFade(), .mode = Renderer2D::MaskMode::Outside}});
@@ -364,7 +364,7 @@ TEST_F(GroupTest, MasksAGroupByAGradientOrAPicture) {
 }
 
 // A group keeps its images and the images of its blurs, so a frame that draws a blurred, shadowed and masked group again allocates nothing.
-TEST_F(GroupTest, DrawsABlurredGroupEveryFrameWithoutAllocating) {
+TEST_F(Group2DTest, DrawsABlurredGroupEveryFrameWithoutAllocating) {
     const Renderer2D::GroupOptions options{
         .opacity = 0.8F,
         .filter = makeFilter({{.kind = Filter2D::Kind::Saturate, .amount = 0.4F}, {.kind = Filter2D::Kind::Blur, .amount = 8.0F}, makeShadow({0.0F, 6.0F}, 12.0F)}),
@@ -388,7 +388,7 @@ TEST_F(GroupTest, DrawsABlurredGroupEveryFrameWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
-TEST_F(GroupTest, DrawsTheSameGroupsEveryFrameWithoutAllocating) {
+TEST_F(Group2DTest, DrawsTheSameGroupsEveryFrameWithoutAllocating) {
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();

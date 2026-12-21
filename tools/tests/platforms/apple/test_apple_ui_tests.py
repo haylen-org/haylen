@@ -171,7 +171,7 @@ class AppleUiTestsTest:
         assert results.bundle == results.folder / "tests.xcresult"
         command = AppleUiRunner.command("test-without-building", Path("/runner.xcodeproj"), "tvOS", "id=TV", Path("/derived"), ["RemoteTextInputTests"], results.bundle)
         assert [str(part) for part in command[-2:]] == ["-resultBundlePath", str(results.bundle)]
-        failure = "/tests/HaylenUITestCase.swift:83: error: -[HaylenUITests.RemoteTextInputTests testTheKeyboardOfTheSystemTypesIntoTheSearch] : Failed to get matching snapshots: Timed out while evaluating UI query."
+        failure = "/tests/HaylenUiTestCase.swift:83: error: -[HaylenUITests.RemoteTextInputTests testTheKeyboardOfTheSystemTypesIntoTheSearch] : Failed to get matching snapshots: Timed out while evaluating UI query."
         assert UiTestResults.FAILURE.search(failure)
         assert not UiTestResults.FAILURE.search("Test Case '-[HaylenUITests.RemoteTextInputTests testTheKeyboardOfTheSystemTypesIntoTheSearch]' started.")
         for line in (

@@ -13,7 +13,7 @@
 
 namespace haylen::lua::graphics2d {
 
-class VectorAtlasTest : public ::testing::Test {
+class VectorAtlas2DTest : public ::testing::Test {
   protected:
     static constexpr const char* kSquare = R"(<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#FF8000"/></svg>)";
 
@@ -24,7 +24,7 @@ class VectorAtlasTest : public ::testing::Test {
     test::LuaFixture fixture;
 };
 
-TEST_F(VectorAtlasTest, RoundsScalesUpToQuarterOctaveSteps) {
+TEST_F(VectorAtlas2DTest, RoundsScalesUpToQuarterOctaveSteps) {
     EXPECT_EQ(haylen::graphics2d::VectorAtlas::stepOf(1.0F), 0);
     EXPECT_EQ(haylen::graphics2d::VectorAtlas::stepOf(1.1F), 1);
     EXPECT_EQ(haylen::graphics2d::VectorAtlas::stepOf(2.0F), 4);
@@ -34,7 +34,7 @@ TEST_F(VectorAtlasTest, RoundsScalesUpToQuarterOctaveSteps) {
 }
 
 // The first raster of an image is there at once, a new scale draws the nearest raster until its own arrives from the task pool, and rasters of every image share a page.
-TEST_F(VectorAtlasTest, MakesTheFirstRasterAtOnceAndTheOthersInTheBackground) {
+TEST_F(VectorAtlas2DTest, MakesTheFirstRasterAtOnceAndTheOthersInTheBackground) {
     haylen::graphics2d::VectorAtlas atlas(fixture.engine().getGraphics(), fixture.engine().getJobs());
     const haylen::graphics::VectorImage image = square();
     const haylen::graphics2d::VectorAtlas::Raster first = atlas.find(image, 1.0F, 1);
@@ -54,7 +54,7 @@ TEST_F(VectorAtlasTest, MakesTheFirstRasterAtOnceAndTheOthersInTheBackground) {
 }
 
 // Once the atlas holds as many pages as it may, the page that drew longest ago starts over with a new texture, while the pages drawn in the frame stay.
-TEST_F(VectorAtlasTest, StartsTheLeastRecentPageOverWhenFull) {
+TEST_F(VectorAtlas2DTest, StartsTheLeastRecentPageOverWhenFull) {
     haylen::graphics2d::VectorAtlas atlas(fixture.engine().getGraphics(), fixture.engine().getJobs());
     const float large = static_cast<float>(haylen::graphics2d::VectorAtlas::kPageSize) * 0.06F;
     std::vector<haylen::graphics::VectorImage> images;
@@ -77,7 +77,7 @@ TEST_F(VectorAtlasTest, StartsTheLeastRecentPageOverWhenFull) {
 }
 
 // A raster that arrives from the task pool after its image left the atlas and came back with the same step keeps the place it already has, so the pages that start over later forget each raster once.
-TEST_F(VectorAtlasTest, KeepsOnePlaceForARasterThatCameBackWhileItWasMade) {
+TEST_F(VectorAtlas2DTest, KeepsOnePlaceForARasterThatCameBackWhileItWasMade) {
     haylen::graphics2d::VectorAtlas atlas(fixture.engine().getGraphics(), fixture.engine().getJobs());
     const float large = static_cast<float>(haylen::graphics2d::VectorAtlas::kPageSize) * 0.06F;
     const float larger = large * 1.5F;
@@ -105,7 +105,7 @@ TEST_F(VectorAtlasTest, KeepsOnePlaceForARasterThatCameBackWhileItWasMade) {
 }
 
 // An image drawn far larger than the largest page draws the largest raster that fits in one, so no page outgrows the bound, whatever the device holds.
-TEST_F(VectorAtlasTest, BoundsThePagesOfImagesDrawnHuge) {
+TEST_F(VectorAtlas2DTest, BoundsThePagesOfImagesDrawnHuge) {
     haylen::graphics2d::VectorAtlas atlas(fixture.engine().getGraphics(), fixture.engine().getJobs());
     ASSERT_GT(fixture.engine().getGraphics().getMaxTextureSize(), haylen::graphics2d::VectorAtlas::kMaxPageSize);
     const haylen::graphics::VectorImage image = square();
@@ -118,7 +118,7 @@ TEST_F(VectorAtlasTest, BoundsThePagesOfImagesDrawnHuge) {
     EXPECT_EQ(atlas.getPendingCount(), 0U);
 }
 
-TEST_F(VectorAtlasTest, DrawsVectorImagesFromLua) {
+TEST_F(VectorAtlas2DTest, DrawsVectorImagesFromLua) {
     // clang-format off
     fixture.runLua(R"(
         graphics = require('haylen.graphics') graphics2d = require('haylen.graphics2d') scene = require('haylen.scene')

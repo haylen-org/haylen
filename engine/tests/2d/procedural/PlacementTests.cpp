@@ -16,7 +16,7 @@
 namespace haylen::procedural2d {
 
 // Places entities and checks them against the shapes they occupy, in map coordinates.
-class PlacementTest : public ::testing::Test {
+class Placement2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static haylen::math::Vec2 turn(haylen::math::Vec2 point, float angle) {
         return {point.x * std::cos(angle) - point.y * std::sin(angle), point.x * std::sin(angle) + point.y * std::cos(angle)};
@@ -53,7 +53,7 @@ class PlacementTest : public ::testing::Test {
 };
 
 // Every circle lies inside the area, keeps the larger gap of the two kinds from every other circle and the margin of its kind from the forbidden lake.
-TEST_F(PlacementTest, KeepsEveryFootprintApartAndInsideTheArea) {
+TEST_F(Placement2DTest, KeepsEveryFootprintApartAndInsideTheArea) {
     Placement::Options options{.area = {0.0F, 0.0F, 800.0F, 600.0F}};
     options.kinds.push_back({.count = 40, .footprint = {.center = {0.0F, 6.0F}, .radius = 12.0F}, .spacing = 10.0F, .margin = 30.0F});
     options.kinds.push_back({.count = 60, .footprint = {.radius = 6.0F}, .spacing = 2.0F, .margin = 4.0F});
@@ -85,7 +85,7 @@ TEST_F(PlacementTest, KeepsEveryFootprintApartAndInsideTheArea) {
 }
 
 // A large kind without a gap and a small kind with a wide one keep the wider gap from each other, which reaches farther than either kind reaches from its own kind.
-TEST_F(PlacementTest, KeepsTheWiderGapBetweenKindsOfDifferentSizes) {
+TEST_F(Placement2DTest, KeepsTheWiderGapBetweenKindsOfDifferentSizes) {
     Placement::Options options{.area = {0.0F, 0.0F, 1000.0F, 21.0F}, .order = Placement::Order::Listed};
     options.kinds.push_back({.count = 30, .footprint = {.radius = 10.0F}});
     options.kinds.push_back({.count = 200, .footprint = {.radius = 0.1F}, .spacing = 15.0F});
@@ -109,7 +109,7 @@ TEST_F(PlacementTest, KeepsTheWiderGapBetweenKindsOfDifferentSizes) {
 }
 
 // A long thin map holds its entities in a grid of a bounded count of cells, not in one cell per stretch of the size of an entity along its length.
-TEST_F(PlacementTest, BoundsTheGridOfALongThinMap) {
+TEST_F(Placement2DTest, BoundsTheGridOfALongThinMap) {
     Placement::Options options{.area = {0.0F, 0.0F, 1.0e8F, 4.0F}};
     options.kinds.push_back({.count = 1, .footprint = {.radius = 1.0F}});
     haylen::math::Random random(1);
@@ -122,7 +122,7 @@ TEST_F(PlacementTest, BoundsTheGridOfALongThinMap) {
 }
 
 // Long thin planks stack row over row, which only their real rectangles allow, and turned rectangles and triangles never overlap one another or the forbidden polygon.
-TEST_F(PlacementTest, MeasuresTheRealShapesOfRectanglesAndPolygons) {
+TEST_F(Placement2DTest, MeasuresTheRealShapesOfRectanglesAndPolygons) {
     Placement::Options planks{.area = {0.0F, 0.0F, 100.0F, 60.0F}, .attempts = 400};
     planks.kinds.push_back({.count = 8, .footprint = {.kind = Placement::Shape::Kind::Rectangle, .size = {80.0F, 4.0F}}, .spacing = 1.0F});
     haylen::math::Random random(3);
@@ -157,7 +157,7 @@ TEST_F(PlacementTest, MeasuresTheRealShapesOfRectanglesAndPolygons) {
 }
 
 // A map without room for everything places what fits and counts what it left out of each kind, shared among the kinds when shuffled and taken from the last kinds when listed.
-TEST_F(PlacementTest, PlacesWhatFitsAndCountsWhatItLeavesOut) {
+TEST_F(Placement2DTest, PlacesWhatFitsAndCountsWhatItLeavesOut) {
     Placement::Options options{.area = {0.0F, 0.0F, 200.0F, 200.0F}};
     options.kinds.push_back({.count = 40, .footprint = {.radius = 20.0F}});
     options.kinds.push_back({.count = 40, .footprint = {.radius = 20.0F}});
@@ -176,7 +176,7 @@ TEST_F(PlacementTest, PlacesWhatFitsAndCountsWhatItLeavesOut) {
     EXPECT_EQ(listed.entities.front().kind, 0U);
 }
 
-TEST_F(PlacementTest, RejectsOptionsThatCannotPlace) {
+TEST_F(Placement2DTest, RejectsOptionsThatCannotPlace) {
     haylen::math::Random random(1);
     EXPECT_THROW(static_cast<void>(Placement::place({.area = {0.0F, 0.0F, 0.0F, 10.0F}}, random)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Placement::place({.area = {0.0F, 0.0F, 10.0F, 10.0F}, .attempts = 0}, random)), std::invalid_argument);

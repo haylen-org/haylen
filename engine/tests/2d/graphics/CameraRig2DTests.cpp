@@ -234,7 +234,7 @@ TEST_F(CameraRig2DTest, DrawsTheBoxAndTheTargetItFollows) {
     EXPECT_EQ(vertices(), 0U);
 }
 
-TEST(PixelCanvasTest, RendersAtWholePixelsAndShiftsByThePartBetween) {
+TEST(PixelCanvas2DTest, RendersAtWholePixelsAndShiftsByThePartBetween) {
     test::EngineFixture fixture;
     PixelCanvas canvas(fixture.engine().getGraphics(), 320, 180, {});
     EXPECT_EQ(canvas.getTarget().getSize(), haylen::math::Vec2(322.0F, 182.0F));

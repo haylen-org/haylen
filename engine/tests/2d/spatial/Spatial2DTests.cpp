@@ -84,7 +84,7 @@ TEST(HashGrid2DTest, CastsEndlessRaysAndRejectsInvalidCellSizes) {
     EXPECT_EQ(hash.getCellSize(), 4.0F);
 }
 
-TEST(QuadTreeTest, SplitsFullQuadrantsAndMergesEmptyOnes) {
+TEST(QuadTree2DTest, SplitsFullQuadrantsAndMergesEmptyOnes) {
     QuadTree tree({0.0F, 0.0F, 100.0F, 100.0F}, {.maxEntries = 2, .maxDepth = 3});
     EXPECT_EQ(tree.getBounds(), (haylen::math::Rect2D{0.0F, 0.0F, 100.0F, 100.0F}));
     EXPECT_EQ(tree.getNodeCount(), 1U);
@@ -111,7 +111,7 @@ TEST(QuadTreeTest, SplitsFullQuadrantsAndMergesEmptyOnes) {
     EXPECT_THROW(QuadTree({0.0F, 0.0F, 10.0F, 10.0F}, {.maxEntries = 0}), std::invalid_argument);
 }
 
-TEST(QuadTreeTest, StopsSplittingCoincidentEntriesAtTheDepthLimit) {
+TEST(QuadTree2DTest, StopsSplittingCoincidentEntriesAtTheDepthLimit) {
     QuadTree tree({0.0F, 0.0F, 100.0F, 100.0F}, {.maxEntries = 1, .maxDepth = QuadTree::kMaxDepth});
     for (std::uint64_t id = 1; id <= 3; ++id) {
         tree.set(id, {10.0F, 10.0F, 0.0F, 0.0F});
@@ -241,7 +241,7 @@ TEST(KdTree2DTest, TreatsEntriesWithRadiusAsCircles) {
 }
 
 // Builds each structure under test and checks that it answers like the reference.
-template <typename Structure> class SpatialStructureTest : public ::testing::Test {
+template <typename Structure> class SpatialStructure2DTest : public ::testing::Test {
   public:
     // GoogleTest names each run of the suite after its structure through the static function "GetName" of this generator.
     struct Names {
@@ -381,23 +381,23 @@ template <typename Structure> class SpatialStructureTest : public ::testing::Tes
     }
 };
 
-template <> HashGrid2D SpatialStructureTest<HashGrid2D>::makeStructure() {
+template <> HashGrid2D SpatialStructure2DTest<HashGrid2D>::makeStructure() {
     return HashGrid2D(24.0F);
 }
 
-template <> QuadTree SpatialStructureTest<QuadTree>::makeStructure() {
+template <> QuadTree SpatialStructure2DTest<QuadTree>::makeStructure() {
     return QuadTree({-400.0F, -400.0F, 800.0F, 800.0F}, {.maxEntries = 4, .maxDepth = 6});
 }
 
-template <> AabbTree2D SpatialStructureTest<AabbTree2D>::makeStructure() {
+template <> AabbTree2D SpatialStructure2DTest<AabbTree2D>::makeStructure() {
     return AabbTree2D(3.0F);
 }
 
 using SpatialStructures = ::testing::Types<HashGrid2D, QuadTree, AabbTree2D>;
 
-TYPED_TEST_SUITE(SpatialStructureTest, SpatialStructures, SpatialStructureTest<HashGrid2D>::Names);
+TYPED_TEST_SUITE(SpatialStructure2DTest, SpatialStructures, SpatialStructure2DTest<HashGrid2D>::Names);
 
-TYPED_TEST(SpatialStructureTest, AnswersLikeTestingEveryEntry) {
+TYPED_TEST(SpatialStructure2DTest, AnswersLikeTestingEveryEntry) {
     TypeParam structure = TestFixture::makeStructure();
     typename TestFixture::Reference reference;
     haylen::math::Random random(42);
@@ -435,7 +435,7 @@ TYPED_TEST(SpatialStructureTest, AnswersLikeTestingEveryEntry) {
     EXPECT_EQ(structure.size(), 0U);
 }
 
-TYPED_TEST(SpatialStructureTest, CountsTouchingBoundsAndRejectsInvalidInput) {
+TYPED_TEST(SpatialStructure2DTest, CountsTouchingBoundsAndRejectsInvalidInput) {
     TypeParam structure = TestFixture::makeStructure();
     structure.set(7, {10.0F, 10.0F, 0.0F, 0.0F});
     structure.set(8, {30.0F, 0.0F, 10.0F, 10.0F});

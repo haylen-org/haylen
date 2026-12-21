@@ -21,7 +21,7 @@
 
 namespace haylen::physics3d {
 
-class BackendRegistryTest : public ::testing::Test {
+class BackendRegistry3DTest : public ::testing::Test {
   protected:
     // What a backend of a plugin saw of the worlds that it simulates.
     struct Record {
@@ -426,7 +426,7 @@ class BackendRegistryTest : public ::testing::Test {
     std::shared_ptr<Record> record = std::make_shared<Record>();
 };
 
-TEST_F(BackendRegistryTest, SelectsTheFirstBackendUntilAnotherIsSelected) {
+TEST_F(BackendRegistry3DTest, SelectsTheFirstBackendUntilAnotherIsSelected) {
     BackendRegistry registry;
     EXPECT_THROW(static_cast<void>(registry.getSelected()), std::logic_error);
 
@@ -441,7 +441,7 @@ TEST_F(BackendRegistryTest, SelectsTheFirstBackendUntilAnotherIsSelected) {
     EXPECT_TRUE(registry.contains("jolt"));
 }
 
-TEST_F(BackendRegistryTest, RefusesASecondBackendOfOneNameAndAnUnknownName) {
+TEST_F(BackendRegistry3DTest, RefusesASecondBackendOfOneNameAndAnUnknownName) {
     BackendRegistry registry;
     registry.add(std::make_unique<jolt::Backend>());
     try {
@@ -462,7 +462,7 @@ TEST_F(BackendRegistryTest, RefusesASecondBackendOfOneNameAndAnUnknownName) {
 }
 
 // The world keeps the same contract with every backend: it checks the values before they reach the backend and reports what the backend found.
-TEST_F(BackendRegistryTest, GivesTheBackendOfAPluginOnlyCheckedValues) {
+TEST_F(BackendRegistry3DTest, GivesTheBackendOfAPluginOnlyCheckedValues) {
     RecordingBackend backend("acme", record);
     World world(WorldSettings{.velocitySteps = 6}, backend);
     EXPECT_EQ(world.getBackendName(), "acme");

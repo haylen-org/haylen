@@ -9,7 +9,7 @@
 
 namespace haylen::lua::localization {
 
-TEST(LocalizationLuaTest, LoadsLanguageFoldersFromThePackage) {
+TEST(LocalizationTest, LoadsLanguageFoldersFromThePackage) {
     // clang-format off
     test::LuaFixture fixture({
         {"content/i18n/en.json", R"({"hud": {"day": "Day {day}", "wood": {"one": "{count} log", "other": "{count} logs"}}})"},
@@ -38,14 +38,14 @@ TEST(LocalizationLuaTest, LoadsLanguageFoldersFromThePackage) {
     EXPECT_NE(fixture.lua("localization.add('de', {menu = {count = 3}})").find("menu.count"), std::string::npos);
 }
 
-TEST(LocalizationLuaTest, RefusesFilesNotNamedAfterALanguage) {
+TEST(LocalizationTest, RefusesFilesNotNamedAfterALanguage) {
     test::LuaFixture fixture({{"content/i18n/english.json", "{}"}});
     fixture.runLua("localization = require('haylen.localization')");
     EXPECT_NE(fixture.lua("localization.loadFolder('i18n')").find("The localization file \"i18n/english.json\" is not named after a language tag."), std::string::npos);
 }
 
 // A folder that downloads, such as the dialogue of an expansion, loads only asynchronously, since a synchronous load never waits for a download.
-TEST(LocalizationLuaTest, LoadsAFolderThatDownloadsOnlyAsynchronously) {
+TEST(LocalizationTest, LoadsAFolderThatDownloadsOnlyAsynchronously) {
     // clang-format off
     test::LuaFixture fixture({
         {"haylen.json", R"({"content": {"delivery": [{"match": "expansion/**", "mode": "onDemand"}]}})"},
@@ -69,7 +69,7 @@ TEST(LocalizationLuaTest, LoadsAFolderThatDownloadsOnlyAsynchronously) {
 }
 
 // A load of a folder that its owner or its cancellation gives up rejects as cancelled, while the languages of the folder still load.
-TEST(LocalizationLuaTest, TheOwnerOrTheCancellationGivesUpTheLoadOfAFolder) {
+TEST(LocalizationTest, TheOwnerOrTheCancellationGivesUpTheLoadOfAFolder) {
     test::LuaFixture fixture({{"content/dialogue/en.json", R"({"quest": "Find the key"})"}});
     // clang-format off
     fixture.runLua(R"(

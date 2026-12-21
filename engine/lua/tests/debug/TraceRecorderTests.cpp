@@ -11,7 +11,7 @@
 
 namespace haylen::lua::debug {
 
-class TraceLuaTest : public ::testing::Test {
+class TraceTest : public ::testing::Test {
   protected:
     // The lane of each span of a written trace by its name, whether the span ended or still ran when the trace was written.
     [[nodiscard]] static std::map<std::string, int> lanesOf(const haylen::core::Json& trace) {
@@ -36,7 +36,7 @@ class TraceLuaTest : public ::testing::Test {
     }
 };
 
-TEST_F(TraceLuaTest, StopsRecordingAfterItsFramesAndWritesTheTraceToAFile) {
+TEST_F(TraceTest, StopsRecordingAfterItsFramesAndWritesTheTraceToAFile) {
     test::LuaFixture fixture;
     fixture.runLua("debugging = require('haylen.debug') debugging.startTrace({frames = 4})");
     EXPECT_EQ(fixture.lua("return tostring(debugging.tracing())"), "true");
@@ -69,7 +69,7 @@ TEST_F(TraceLuaTest, StopsRecordingAfterItsFramesAndWritesTheTraceToAFile) {
 }
 
 // A write of a trace that its owner or its cancellation gives up rejects as cancelled, and its result never reaches the app.
-TEST_F(TraceLuaTest, TheOwnerOrTheCancellationGivesUpTheWriteOfATrace) {
+TEST_F(TraceTest, TheOwnerOrTheCancellationGivesUpTheWriteOfATrace) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -103,7 +103,7 @@ TEST_F(TraceLuaTest, TheOwnerOrTheCancellationGivesUpTheWriteOfATrace) {
 }
 
 // The trace records until the decode handed its value back, so the job ran inside it however late a worker took it.
-TEST_F(TraceLuaTest, TracesTheJobsThatRunOffTheFrameThread) {
+TEST_F(TraceTest, TracesTheJobsThatRunOffTheFrameThread) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -130,7 +130,7 @@ TEST_F(TraceLuaTest, TracesTheJobsThatRunOffTheFrameThread) {
     EXPECT_FALSE(workers.empty());
 }
 
-TEST_F(TraceLuaTest, NamesTheReadDecodeAndCreationOfEachAssetLoad) {
+TEST_F(TraceTest, NamesTheReadDecodeAndCreationOfEachAssetLoad) {
     const std::vector<std::uint8_t> image = test::TestFiles::pngImage(8, 4, 0xFFFFFFFFU);
     test::LuaFixture fixture({{"content/images/hero.png", std::string(image.begin(), image.end())}});
     // clang-format off

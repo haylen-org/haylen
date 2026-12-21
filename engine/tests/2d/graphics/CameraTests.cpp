@@ -20,13 +20,13 @@
 
 namespace haylen::graphics2d {
 
-class CameraTest : public ::testing::Test {
+class Camera2DTest : public ::testing::Test {
   protected:
     static constexpr math::Rect2D kScreen{0.0F, 0.0F, 200.0F, 100.0F};
 };
 
 // A camera hears from the place its view shows, its position plus its offset in the plane of the world, without its shake, with the right of the listener along `+x`.
-TEST_F(CameraTest, GivesTheListenerOfWhatItsViewShows) {
+TEST_F(Camera2DTest, GivesTheListenerOfWhatItsViewShows) {
     Camera camera;
     camera.position = {300.0F, 40.0F};
     camera.offset = {10.0F, 0.0F};
@@ -40,7 +40,7 @@ TEST_F(CameraTest, GivesTheListenerOfWhatItsViewShows) {
 }
 
 // The limits keep the view inside them, and a limit smaller than the view centers the view on it.
-TEST_F(CameraTest, SnapsInsideItsLimits) {
+TEST_F(Camera2DTest, SnapsInsideItsLimits) {
     Camera camera;
     camera.limits = math::Rect2D{0.0F, 0.0F, 1000.0F, 1000.0F};
     camera.snapTo({5.0F, 5.0F}, kScreen);
@@ -55,7 +55,7 @@ TEST_F(CameraTest, SnapsInsideItsLimits) {
 }
 
 // The ray runs in the world from the middle of the view to the point under the screen point, through the viewport and the zoom.
-TEST_F(CameraTest, GivesTheRayFromTheMiddleOfTheViewToAScreenPoint) {
+TEST_F(Camera2DTest, GivesTheRayFromTheMiddleOfTheViewToAScreenPoint) {
     Camera camera;
     camera.position = {1000.0F, 500.0F};
     camera.viewport = math::Rect2D{400.0F, 0.0F, 400.0F, 600.0F};
@@ -70,7 +70,7 @@ TEST_F(CameraTest, GivesTheRayFromTheMiddleOfTheViewToAScreenPoint) {
     EXPECT_NEAR(aim.getEndPoint().x, camera.screenToWorld({700.0F, 300.0F}, screen).x, 1e-3F);
 }
 
-TEST_F(CameraTest, ZoomsWithinLimitsAroundPoints) {
+TEST_F(Camera2DTest, ZoomsWithinLimitsAroundPoints) {
     Camera camera;
     camera.setZoom({2.0F, 30.0F});
     EXPECT_EQ(camera.getZoom(), math::Vec2(2.0F, 20.0F));
@@ -95,7 +95,7 @@ TEST_F(CameraTest, ZoomsWithinLimitsAroundPoints) {
 }
 
 // A zoom that is not a number would spread through every transform of the view, so it is rejected and the zoom stays as it was.
-TEST_F(CameraTest, RejectsAZoomThatIsNotANumber) {
+TEST_F(Camera2DTest, RejectsAZoomThatIsNotANumber) {
     Camera camera;
     camera.setZoom({2.0F, 2.0F});
     EXPECT_THROW(camera.setZoom({std::nanf(""), 1.0F}), std::invalid_argument);
@@ -108,7 +108,7 @@ TEST_F(CameraTest, RejectsAZoomThatIsNotANumber) {
     EXPECT_EQ(camera.getZoom(), math::Vec2(camera.getMaxZoom(), camera.getMinZoom()));
 }
 
-TEST_F(CameraTest, AnchorsRotatesAndConvertsThroughViewports) {
+TEST_F(Camera2DTest, AnchorsRotatesAndConvertsThroughViewports) {
     Camera camera;
     camera.setZoom({2.0F, 2.0F});
     EXPECT_EQ(camera.worldToScreen({10.0F, 0.0F}, kScreen), math::Vec2(120.0F, 50.0F));
@@ -143,7 +143,7 @@ TEST_F(CameraTest, AnchorsRotatesAndConvertsThroughViewports) {
     EXPECT_FLOAT_EQ(smooth.getRenderRotation(), 1.0F);
 }
 
-TEST_F(CameraTest, ShakesWithTraumaFrequencyAndDirection) {
+TEST_F(Camera2DTest, ShakesWithTraumaFrequencyAndDirection) {
     Camera camera;
     camera.addTrauma(0.8F);
     camera.addTrauma(0.8F);
@@ -185,7 +185,7 @@ TEST_F(CameraTest, ShakesWithTraumaFrequencyAndDirection) {
 }
 
 // A snapped view of an odd size keeps the world on whole view pixels, where its exact center would put everything half a pixel off.
-TEST_F(CameraTest, SnapsTheCenterOfAViewOfAnOddSize) {
+TEST_F(Camera2DTest, SnapsTheCenterOfAViewOfAnOddSize) {
     Camera camera;
     camera.position = {10.0F, 20.0F};
     const math::Rect2D odd{0.0F, 0.0F, 321.0F, 181.0F};
@@ -197,7 +197,7 @@ TEST_F(CameraTest, SnapsTheCenterOfAViewOfAnOddSize) {
     EXPECT_EQ(camera.screenToWorld(point, odd), math::Vec2(13.0F, 27.0F));
 }
 
-TEST_F(CameraTest, BlendsBetweenTwoViews) {
+TEST_F(Camera2DTest, BlendsBetweenTwoViews) {
     Camera from;
     from.viewport = math::Rect2D{100.0F, 100.0F, 300.0F, 300.0F};
     Camera to;
@@ -215,7 +215,7 @@ TEST_F(CameraTest, BlendsBetweenTwoViews) {
     EXPECT_EQ(Camera::blend(from, to, 0.25F).viewport, to.viewport);
 }
 
-TEST_F(CameraTest, DrawsItsDebugShapes) {
+TEST_F(Camera2DTest, DrawsItsDebugShapes) {
     test::EngineFixture fixture;
     const math::Rect2D screen = fixture.engine().getService<graphics::Viewport>().getVisibleRect();
     Camera camera;
@@ -236,7 +236,7 @@ TEST_F(CameraTest, DrawsItsDebugShapes) {
     EXPECT_EQ(vertices(), 20U);
 }
 
-TEST(ParallaxTest, ScrollsRepeatsAndStopsOutsideItsLimits) {
+TEST(Parallax2DTest, ScrollsRepeatsAndStopsOutsideItsLimits) {
     test::EngineFixture fixture;
     Parallax layer;
     layer.texture = fixture.engine().getGraphics().createTexture(graphics::Image(100, 50, math::Color::white()));

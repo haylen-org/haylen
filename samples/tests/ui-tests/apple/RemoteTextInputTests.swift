@@ -2,7 +2,7 @@ import XCTest
 
 #if os(tvOS)
 // The search of the menu types through the keyboard of the Apple TV, which the remote opens on the field, and finds the test it names.
-class RemoteTextInputTests: HaylenUITestCase {
+class RemoteTextInputTests: HaylenUiTestCase {
     func testTheKeyboardOfTheSystemTypesIntoTheSearch() throws {
         let remote = XCUIRemote.shared
         waitFor(element(matching: "Search by code or title.*"))

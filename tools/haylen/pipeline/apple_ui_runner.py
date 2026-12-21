@@ -9,9 +9,9 @@ from haylen.toolchains.xcodegen import XcodeGen
 
 
 class AppleUiRunner:
-    """The XCUITest runner of `engine/tests/ui/apple/project.yml`, which XcodeGen generates with the Swift tests of a folder and whose Info.plist names the app it drives, so the runner needs nothing from the command that runs it, as on the iPhones and iPads of AWS Device Farm. The UI tests of apps, the benchmarks of the engine on Device Farm and the checks of the web in Safari of the iOS simulator drive their apps and pages through it."""
+    """The XCUITest runner of `engine/tests/devices/apple/project.yml`, which XcodeGen generates with the Swift tests of a folder and whose Info.plist names the app it drives, so the runner needs nothing from the command that runs it, as on the iPhones and iPads of AWS Device Farm. The UI tests of apps, the benchmarks of the engine on Device Farm and the checks of the web in Safari of the iOS simulator drive their apps and pages through it."""
 
-    PROJECT = Repository.ENGINE / "tests" / "ui" / "apple"
+    PROJECT = Repository.ENGINE / "tests" / "devices" / "apple"
     # The UI tests of an app take its identifier with ".uitests", as Xcode names the UI tests of an app, and Xcode names their runner after them with ".xctrunner", so the runners of two apps never replace each other on a device.
     BUNDLE_SUFFIX = ".uitests"
     RUNNER_SUFFIX = ".xctrunner"

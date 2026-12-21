@@ -6,12 +6,12 @@
 
 namespace haylen::lua::physics3d {
 
-class Articulation3DLuaTest : public ::testing::Test {
+class Articulation3DTest : public ::testing::Test {
   protected:
     test::LuaFixture fixture;
 };
 
-TEST_F(Articulation3DLuaTest, SwingsATreeOfLinksWhoseJointsStayClosed) {
+TEST_F(Articulation3DTest, SwingsATreeOfLinksWhoseJointsStayClosed) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
@@ -42,7 +42,7 @@ TEST_F(Articulation3DLuaTest, SwingsATreeOfLinksWhoseJointsStayClosed) {
     EXPECT_EQ(fixture.lua("arm:setJointPosition(7, 0.25) return string.format('%.2f', arm:jointPosition(7))"), "0.25");
 }
 
-TEST_F(Articulation3DLuaTest, HangsFromABodyFallsAsleepAndPlacesItsFreeRoot) {
+TEST_F(Articulation3DTest, HangsFromABodyFallsAsleepAndPlacesItsFreeRoot) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
@@ -68,7 +68,7 @@ TEST_F(Articulation3DLuaTest, HangsFromABodyFallsAsleepAndPlacesItsFreeRoot) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addArticulation, world, {parent = crate, links = {{joint = 'free', shape = physics3d.newSphere(0.2)}}}) return message:match('The root.*')"), "The root of a 3D articulation that hangs from a \"parent\" needs a joint to it, such as \"fixed\", \"revolute\" or \"spherical\", instead of \"free\".");
 }
 
-TEST_F(Articulation3DLuaTest, SinksTheBoatItRidesAndSwingsOnPlatformsAndWalls) {
+TEST_F(Articulation3DTest, SinksTheBoatItRidesAndSwingsOnPlatformsAndWalls) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
@@ -98,7 +98,7 @@ TEST_F(Articulation3DLuaTest, SinksTheBoatItRidesAndSwingsOnPlatformsAndWalls) {
     EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f', wall.position.x, platform.position.x)"), "-10.00 30.03");
 }
 
-TEST_F(Articulation3DLuaTest, RaisesOnBadOptionsWrongJointsAndOnceItIsGone) {
+TEST_F(Articulation3DTest, RaisesOnBadOptionsWrongJointsAndOnceItIsGone) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')

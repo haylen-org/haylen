@@ -15,7 +15,7 @@
 namespace haylen::lua::graphics2d {
 
 // Builds the fringes of meshes one pixel to the unit.
-class MeshFringeTest : public ::testing::Test {
+class MeshFringe2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static haylen::graphics2d::GpuVertex vertex(float x, float y) {
         return {{x, y}, {0.0F, 0.0F}, 0xFFFFFFFFU};
@@ -25,7 +25,7 @@ class MeshFringeTest : public ::testing::Test {
 };
 
 // The outline of a mesh moves half a pixel in and a fringe fades from it to nothing half a pixel out, while an edge that two triangles share, even through vertices of their own at the same place, keeps no fringe.
-TEST_F(MeshFringeTest, FadesTheOutlineOverOnePixel) {
+TEST_F(MeshFringe2DTest, FadesTheOutlineOverOnePixel) {
     const std::array<haylen::graphics2d::GpuVertex, 4> square{vertex(0.0F, 0.0F), vertex(10.0F, 0.0F), vertex(10.0F, 10.0F), vertex(0.0F, 10.0F)};
     const std::array<std::uint32_t, 6> triangles{0, 1, 2, 0, 2, 3};
     fringe.build(square, triangles, 1.0F);
@@ -48,7 +48,7 @@ TEST_F(MeshFringeTest, FadesTheOutlineOverOnePixel) {
 }
 
 // A mesh drawn by the renderer fades its outline unless the draw keeps its edges hard, and drawing it again allocates nothing.
-TEST_F(MeshFringeTest, DrawsMeshesWithFadedOutlines) {
+TEST_F(MeshFringe2DTest, DrawsMeshesWithFadedOutlines) {
     test::LuaFixture fixture;
     const std::vector<haylen::graphics2d::MeshVertex> quad{{.position = {0.0F, 0.0F}}, {.position = {10.0F, 0.0F}}, {.position = {10.0F, 10.0F}}, {.position = {0.0F, 10.0F}}};
     const std::vector<std::uint32_t> triangles{0, 1, 2, 0, 2, 3};

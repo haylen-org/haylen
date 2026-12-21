@@ -28,7 +28,7 @@
 
 namespace haylen::lua::graphics2d {
 
-class SpriteDataTest : public ::testing::Test {
+class SpriteData2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] haylen::graphics::Texture makeTexture(int size = 8, haylen::graphics::Texture::Options options = {}) {
         return fixture.engine().getGraphics().createTexture(haylen::graphics::Image(size, size, haylen::math::Color::white()), options);
@@ -42,7 +42,7 @@ class SpriteDataTest : public ::testing::Test {
 };
 
 // The record after a sprite of the batch program holds its four numbers and then the index of its texture.
-TEST_F(SpriteDataTest, PacksTheDataIntoTheRecordAfterTheSprite) {
+TEST_F(SpriteData2DTest, PacksTheDataIntoTheRecordAfterTheSprite) {
     const haylen::graphics2d::GpuInstance packed = haylen::graphics2d::GpuInstance::makeData({.texture = 3, .values = {0.25F, -1.0F, 8.0F, 0.5F}});
     std::array<float, 5> read{};
     std::memcpy(read.data(), &packed, sizeof(read));
@@ -55,7 +55,7 @@ TEST_F(SpriteDataTest, PacksTheDataIntoTheRecordAfterTheSprite) {
 }
 
 // Sprites of three textures share one draw call with two records each, sorted by y or not, while data without a material or several textures keeps one record per sprite.
-TEST_F(SpriteDataTest, DrawsTheSpritesOfSeveralTexturesInOneCall) {
+TEST_F(SpriteData2DTest, DrawsTheSpritesOfSeveralTexturesInOneCall) {
     const std::vector<haylen::graphics::Texture> textures{makeTexture(8), makeTexture(16), makeTexture(32)};
     const std::vector<haylen::graphics2d::SpriteInstance> sprites(6, haylen::graphics2d::SpriteInstance{.size = {8.0F, 8.0F}});
     const std::vector<haylen::graphics2d::SpriteData> data{{.texture = 0}, {.texture = 1}, {.texture = 2}, {.texture = 1}, {.texture = 0}, {.texture = 2}};
@@ -99,7 +99,7 @@ TEST_F(SpriteDataTest, DrawsTheSpritesOfSeveralTexturesInOneCall) {
     EXPECT_EQ(labels, std::vector<std::string>{"middle.png"});
 }
 
-TEST_F(SpriteDataTest, RejectsTexturesThatCannotShareABatch) {
+TEST_F(SpriteData2DTest, RejectsTexturesThatCannotShareABatch) {
     const haylen::graphics::Texture nearest = makeTexture();
     const haylen::graphics::Texture linear = makeTexture(8, {.filter = haylen::graphics::Texture::Filter::Linear});
     const std::vector<haylen::graphics2d::SpriteInstance> sprites(2);
@@ -118,7 +118,7 @@ TEST_F(SpriteDataTest, RejectsTexturesThatCannotShareABatch) {
     fixture.frames(1);
 }
 
-TEST_F(SpriteDataTest, KeepsTheDataOfABatchWithItsSprites) {
+TEST_F(SpriteData2DTest, KeepsTheDataOfABatchWithItsSprites) {
     haylen::graphics2d::SpriteBatch batch(std::vector<haylen::graphics::Texture>{makeTexture(), makeTexture()});
     EXPECT_EQ(batch.getTextures().size(), 2U);
     batch.add({});
@@ -151,7 +151,7 @@ TEST_F(SpriteDataTest, KeepsTheDataOfABatchWithItsSprites) {
 }
 
 // A frame that draws what the frame before it drew allocates nothing for a batch of several textures with data.
-TEST_F(SpriteDataTest, DrawsFramesWithoutAllocating) {
+TEST_F(SpriteData2DTest, DrawsFramesWithoutAllocating) {
     haylen::graphics2d::SpriteBatch batch(std::vector<haylen::graphics::Texture>{makeTexture(8), makeTexture(16), makeTexture(32)});
     for (int index = 0; index < 300; ++index) {
         batch.add({.position = {static_cast<float>(index), 0.0F}, .size = {4.0F, 4.0F}});
@@ -170,7 +170,7 @@ TEST_F(SpriteDataTest, DrawsFramesWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
-TEST_F(SpriteDataTest, DrawsBatchesOfSeveralTexturesFromLua) {
+TEST_F(SpriteData2DTest, DrawsBatchesOfSeveralTexturesFromLua) {
     lua("graphics = require('haylen.graphics') graphics2d = require('haylen.graphics2d') small = graphics.newTexture(4, 4) large = graphics.newTexture(16, 16)");
     lua("crowd = graphics2d.newSpriteBatch({small, large}) crowd:add({x = 1}) crowd:add({x = 2, texture = 2, data = {0.5, 1}}) crowd:set(1, {data = {3}})");
     EXPECT_EQ(lua("local first, second = crowd:get(1), crowd:get(2) return first.texture .. ' ' .. first.data[1] .. ' ' .. first.width .. ' ' .. second.texture .. ' ' .. second.data[2] .. ' ' .. second.width"), "1 3.0 4.0 2 1.0 16.0");

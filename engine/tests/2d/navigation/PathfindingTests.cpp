@@ -26,7 +26,7 @@
 namespace haylen::navigation2d {
 
 // Builds random grids and prices paths the way the searches do.
-class PathfindingTest : public ::testing::Test {
+class Pathfinding2DTest : public ::testing::Test {
   protected:
     using Cell = navigation2d::Grid::Cell;
     using Path = std::vector<Cell>;
@@ -56,12 +56,12 @@ class PathfindingTest : public ::testing::Test {
     }
 };
 
-using GridSearchTest = PathfindingTest;
-using DijkstraMapTest = PathfindingTest;
-using FlowFieldTest = PathfindingTest;
-using HierarchicalPathfinderTest = PathfindingTest;
+using GridSearch2DTest = Pathfinding2DTest;
+using DijkstraMap2DTest = Pathfinding2DTest;
+using FlowField2DTest = Pathfinding2DTest;
+using HierarchicalPathfinder2DTest = Pathfinding2DTest;
 
-TEST_F(GridSearchTest, FindsCheapestPathsWithEveryAdmissibleHeuristic) {
+TEST_F(GridSearch2DTest, FindsCheapestPathsWithEveryAdmissibleHeuristic) {
     navigation2d::Grid grid = randomGrid(40, 30, 0.25F, 3);
     grid.setCost({10, 10}, 5.0F);
     navigation2d::DijkstraMap exact;
@@ -93,7 +93,7 @@ TEST_F(GridSearchTest, FindsCheapestPathsWithEveryAdmissibleHeuristic) {
     EXPECT_GT(found, 20);
 }
 
-TEST_F(GridSearchTest, TradesLengthForSpeedWithWeights) {
+TEST_F(GridSearch2DTest, TradesLengthForSpeedWithWeights) {
     const navigation2d::Grid grid = randomGrid(80, 80, 0.2F, 5);
     navigation2d::GridSearch search;
     const std::span<const Cell> exact = search.findPath(grid, {0, 0}, {79, 79});
@@ -112,7 +112,7 @@ TEST_F(GridSearchTest, TradesLengthForSpeedWithWeights) {
     EXPECT_THROW((void)search.findPath(grid, {0, 0}, {1, 1}, {.weight = 0.5F}), std::invalid_argument);
 }
 
-TEST_F(GridSearchTest, JumpPointSearchMatchesAStar) {
+TEST_F(GridSearch2DTest, JumpPointSearchMatchesAStar) {
     navigation2d::GridSearch astar;
     navigation2d::GridSearch jumps;
     std::size_t astarWork = 0;
@@ -152,7 +152,7 @@ TEST_F(GridSearchTest, JumpPointSearchMatchesAStar) {
     EXPECT_TRUE(costly.hasUniformCost());
 }
 
-TEST_F(GridSearchTest, WalksHexagonalGrids) {
+TEST_F(GridSearch2DTest, WalksHexagonalGrids) {
     for (const bool staggerX : {false, true}) {
         for (const bool staggerEven : {false, true}) {
             navigation2d::Grid grid(9, 9, {.topology = navigation2d::Grid::Topology::Hexagonal, .staggerX = staggerX, .staggerEven = staggerEven});
@@ -194,7 +194,7 @@ TEST_F(GridSearchTest, WalksHexagonalGrids) {
     }
 }
 
-TEST_F(GridSearchTest, WalksStaggeredGridsAsTurnedSquares) {
+TEST_F(GridSearch2DTest, WalksStaggeredGridsAsTurnedSquares) {
     for (const bool staggerX : {false, true}) {
         for (const bool staggerEven : {false, true}) {
             const navigation2d::Grid grid(12, 12, {.topology = navigation2d::Grid::Topology::Staggered, .staggerX = staggerX, .staggerEven = staggerEven});
@@ -219,7 +219,7 @@ TEST_F(GridSearchTest, WalksStaggeredGridsAsTurnedSquares) {
     }
 }
 
-TEST_F(DijkstraMapTest, LeadsDownhillToTheClosestSourceAndAwayWhenFleeing) {
+TEST_F(DijkstraMap2DTest, LeadsDownhillToTheClosestSourceAndAwayWhenFleeing) {
     navigation2d::Grid grid(20, 10);
     for (int y = 0; y < 8; ++y) {
         grid.setWalkable({10, y}, false);
@@ -265,7 +265,7 @@ TEST_F(DijkstraMapTest, LeadsDownhillToTheClosestSourceAndAwayWhenFleeing) {
     EXPECT_THROW((void)map.getValue({20, 0}), std::out_of_range);
 }
 
-TEST_F(FlowFieldTest, PointsEveryCellAlongACheapestPathToAGoal) {
+TEST_F(FlowField2DTest, PointsEveryCellAlongACheapestPathToAGoal) {
     const navigation2d::Grid grid = randomGrid(30, 30, 0.25F, 17);
     const std::vector<Cell> goals{{3, 3}, {26, 20}};
     navigation2d::FlowField field;
@@ -316,7 +316,7 @@ TEST_F(FlowFieldTest, PointsEveryCellAlongACheapestPathToAGoal) {
     EXPECT_THROW((void)field.getNext({30, 0}), std::out_of_range);
 }
 
-TEST_F(HierarchicalPathfinderTest, FindsNearOptimalPathsAndFollowsLocalChanges) {
+TEST_F(HierarchicalPathfinder2DTest, FindsNearOptimalPathsAndFollowsLocalChanges) {
     navigation2d::Grid grid = randomGrid(96, 96, 0.22F, 31);
     navigation2d::HierarchicalPathfinder hierarchy(grid, {.clusterSize = 12});
     EXPECT_GT(hierarchy.getNodeCount(), 0U);
@@ -360,7 +360,7 @@ TEST_F(HierarchicalPathfinderTest, FindsNearOptimalPathsAndFollowsLocalChanges) 
     EXPECT_THROW((void)hierarchy.findPath(navigation2d::Grid(8, 8), {0, 0}, {1, 1}), std::invalid_argument);
 }
 
-TEST_F(HierarchicalPathfinderTest, FindsNoPathThroughCellsThatChangedWithoutAnUpdate) {
+TEST_F(HierarchicalPathfinder2DTest, FindsNoPathThroughCellsThatChangedWithoutAnUpdate) {
     // Three clusters in a row, joined by one entrance on each border at row 2.
     navigation2d::Grid grid(12, 4);
     navigation2d::HierarchicalPathfinder hierarchy(grid, {.clusterSize = 4});
@@ -388,7 +388,7 @@ TEST_F(HierarchicalPathfinderTest, FindsNoPathThroughCellsThatChangedWithoutAnUp
     EXPECT_TRUE(std::ranges::all_of(path, [&grid](Cell cell) { return grid.isWalkable(cell); }));
 }
 
-TEST_F(PathfindingTest, SearchesASnapshotOfTheGridInTheBackground) {
+TEST_F(Pathfinding2DTest, SearchesASnapshotOfTheGridInTheBackground) {
     test::EngineFixture fixture;
     navigation2d::Grid grid = randomGrid(48, 48, 0.2F, 11);
     grid.setWalkable({0, 0}, true);
@@ -419,7 +419,7 @@ TEST_F(PathfindingTest, SearchesASnapshotOfTheGridInTheBackground) {
     EXPECT_EQ(*found->value, Path(expected.begin(), expected.end()));
 }
 
-TEST(GraphTest, FindsPathsThroughEnabledWaypoints) {
+TEST(Graph2DTest, FindsPathsThroughEnabledWaypoints) {
     navigation2d::Graph graph;
     graph.addPoint(1, {0.0F, 0.0F});
     graph.addPoint(2, {100.0F, 0.0F});

@@ -22,7 +22,7 @@
 namespace haylen::physics3d::jolt {
 
 // The bodies of these tests come straight from Jolt, since they check the parts of the backend under the bodies of the engine.
-class SimulationTest : public ::testing::Test {
+class Simulation3DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr float kHalfBox = 0.5F;
@@ -65,7 +65,7 @@ class SimulationTest : public ::testing::Test {
     core::JobSystem jobs{[](const std::string& error) { FAIL() << error; }};
 };
 
-TEST_F(SimulationTest, LetsABoxRestStillOnAPlane) {
+TEST_F(Simulation3DTest, LetsABoxRestStillOnAPlane) {
     Simulation simulation({}, nullptr);
     addGround(simulation);
     const JPH::BodyID box = addBox(simulation, JPH::RVec3(0.0F, 2.0F, 0.0F));
@@ -82,7 +82,7 @@ TEST_F(SimulationTest, LetsABoxRestStillOnAPlane) {
     EXPECT_EQ(simulation.getStats().activeBodies, 0);
 }
 
-TEST_F(SimulationTest, StepsAPileOnTheWorkersOfTheEngineTheSameWayEveryRun) {
+TEST_F(Simulation3DTest, StepsAPileOnTheWorkersOfTheEngineTheSameWayEveryRun) {
     if (jobs.getWorkerCount() == 0) {
         GTEST_SKIP() << "This platform runs no worker besides the thread of the frames.";
     }
@@ -110,7 +110,7 @@ TEST_F(SimulationTest, StepsAPileOnTheWorkersOfTheEngineTheSameWayEveryRun) {
     EXPECT_EQ(hashes[0], hashes[1]);
 }
 
-TEST_F(SimulationTest, StepsABoxThatStaysAwakeWithoutAllocating) {
+TEST_F(Simulation3DTest, StepsABoxThatStaysAwakeWithoutAllocating) {
     Simulation simulation(WorldSettings{.sleepEnabled = false}, nullptr);
     addGround(simulation);
     addBox(simulation, JPH::RVec3(0.0F, 1.0F, 0.0F));
@@ -128,7 +128,7 @@ TEST_F(SimulationTest, StepsABoxThatStaysAwakeWithoutAllocating) {
 }
 
 // Boxes that fall, hit the ground and topple leave the bounds of their nodes in the broad phase, which rebuilds its trees in most steps in the buffers it made when the world started.
-TEST_F(SimulationTest, StepsAPileOfMovingBoxesWithoutAllocating) {
+TEST_F(Simulation3DTest, StepsAPileOfMovingBoxesWithoutAllocating) {
     Simulation simulation(WorldSettings{.sleepEnabled = false}, nullptr);
     addGround(simulation);
     for (int index = 0; index < 40; ++index) {
@@ -146,7 +146,7 @@ TEST_F(SimulationTest, StepsAPileOfMovingBoxesWithoutAllocating) {
 }
 
 // A ray down through a box above the ground finds the box with a filter that takes its category, and the ground below it with one that does not.
-TEST_F(SimulationTest, FindsWithAQueryOnlyTheBodiesWhoseCategoryItsMaskTakes) {
+TEST_F(Simulation3DTest, FindsWithAQueryOnlyTheBodiesWhoseCategoryItsMaskTakes) {
     Simulation simulation({}, nullptr);
     addGround(simulation);
     JPH::BoxShapeSettings shape(JPH::Vec3(0.5F, 0.5F, 0.5F));
@@ -165,7 +165,7 @@ TEST_F(SimulationTest, FindsWithAQueryOnlyTheBodiesWhoseCategoryItsMaskTakes) {
 }
 
 // A step that needs more than the block runs on memory it allocates for the rest, and the block then grows to hold all that the step needed.
-TEST_F(SimulationTest, GrowsTheTemporaryMemoryToWhatAStepNeeded) {
+TEST_F(Simulation3DTest, GrowsTheTemporaryMemoryToWhatAStepNeeded) {
     StepAllocator allocator(256);
     void* inside = allocator.Allocate(128);
     void* beyond = allocator.Allocate(1024);
@@ -184,7 +184,7 @@ TEST_F(SimulationTest, GrowsTheTemporaryMemoryToWhatAStepNeeded) {
 }
 
 // The contacts of a step take the size of the largest kind for every contact that the world may solve, so a world with room for many contacts works in a block sized from its limits from its first step on.
-TEST_F(SimulationTest, SizesTheTemporaryMemoryFromTheLimitsOfTheWorld) {
+TEST_F(Simulation3DTest, SizesTheTemporaryMemoryFromTheLimitsOfTheWorld) {
     Simulation simulation(WorldSettings{.sleepEnabled = false, .maxContactConstraints = 65536}, nullptr);
     addGround(simulation);
     for (int index = 0; index < 40; ++index) {

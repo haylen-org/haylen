@@ -14,7 +14,7 @@
 
 namespace haylen::navigation2d {
 
-class GridTest : public ::testing::Test {
+class Grid2DTest : public ::testing::Test {
   protected:
     using Cell = Grid::Cell;
     using Path = std::vector<Cell>;
@@ -45,7 +45,7 @@ class GridTest : public ::testing::Test {
     }
 };
 
-TEST_F(GridTest, FindsShortestPathsWithAndWithoutDiagonals) {
+TEST_F(Grid2DTest, FindsShortestPathsWithAndWithoutDiagonals) {
     Grid grid(6, 6);
     EXPECT_EQ(findPath(grid, {0, 0}, {4, 0}, {.diagonal = false}), (Path{{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 0}}));
     EXPECT_EQ(findPath(grid, {0, 0}, {3, 3}), (Path{{0, 0}, {1, 1}, {2, 2}, {3, 3}}));
@@ -54,7 +54,7 @@ TEST_F(GridTest, FindsShortestPathsWithAndWithoutDiagonals) {
     EXPECT_EQ(findPath(grid, {0, 0}, {9, 0}), Path{});
 }
 
-TEST_F(GridTest, RoutesAroundWallsCostsAndCorners) {
+TEST_F(Grid2DTest, RoutesAroundWallsCostsAndCorners) {
     Grid grid(7, 5);
     for (int y = 0; y < 4; ++y) {
         grid.setWalkable({3, y}, false);
@@ -84,7 +84,7 @@ TEST_F(GridTest, RoutesAroundWallsCostsAndCorners) {
     EXPECT_EQ(swamp.getCost({2, 0}), 1.0F);
 }
 
-TEST_F(GridTest, ReportsMissingPaths) {
+TEST_F(Grid2DTest, ReportsMissingPaths) {
     Grid grid(5, 5);
     for (const Cell wall : {Cell{1, 0}, Cell{1, 1}, Cell{0, 1}}) {
         grid.setWalkable(wall, false);
@@ -99,7 +99,7 @@ TEST_F(GridTest, ReportsMissingPaths) {
     EXPECT_TRUE(grid.contains({4, 4}));
 }
 
-TEST_F(GridTest, TracesLinesAndSmoothsPaths) {
+TEST_F(Grid2DTest, TracesLinesAndSmoothsPaths) {
     Grid grid(8, 8);
     EXPECT_TRUE(grid.hasLineOfSight({0, 0}, {7, 3}));
     EXPECT_TRUE(grid.hasLineOfSight({7, 7}, {0, 0}));
@@ -139,7 +139,7 @@ TEST_F(GridTest, TracesLinesAndSmoothsPaths) {
     EXPECT_EQ(pair, (Path{{1, 1}, {2, 2}}));
 }
 
-TEST_F(GridTest, RejectsInvalidInput) {
+TEST_F(Grid2DTest, RejectsInvalidInput) {
     EXPECT_THROW(Grid(0, 4), std::invalid_argument);
     EXPECT_THROW(Grid(70000, 70000), std::invalid_argument);
 
@@ -150,7 +150,7 @@ TEST_F(GridTest, RejectsInvalidInput) {
     EXPECT_THROW((void)grid.getCost({-1, 0}), std::out_of_range);
 }
 
-TEST(SteeringTest, SeeksFleesArrivesAndSeparates) {
+TEST(Steering2DTest, SeeksFleesArrivesAndSeparates) {
     const SteeringAgent2D agent{.position = {0.0F, 0.0F}, .velocity = {}, .maxSpeed = 100.0F, .maxForce = 50.0F};
     EXPECT_EQ(agent.seek({10.0F, 0.0F}), haylen::math::Vec2(100.0F, 0.0F));
     EXPECT_EQ(agent.flee({10.0F, 0.0F}), haylen::math::Vec2(-100.0F, 0.0F));
@@ -167,7 +167,7 @@ TEST(SteeringTest, SeeksFleesArrivesAndSeparates) {
     EXPECT_EQ(agent.separation({}, 10.0F), haylen::math::Vec2());
 }
 
-TEST(SteeringTest, AppliesLimitedForcesAndReachesTargets) {
+TEST(Steering2DTest, AppliesLimitedForcesAndReachesTargets) {
     SteeringAgent2D agent{.position = {}, .velocity = {}, .maxSpeed = 10.0F, .maxForce = 20.0F};
     agent.apply({100.0F, 0.0F}, 0.5F);
     EXPECT_EQ(agent.velocity, haylen::math::Vec2(10.0F, 0.0F));
@@ -183,7 +183,7 @@ TEST(SteeringTest, AppliesLimitedForcesAndReachesTargets) {
     EXPECT_LT(walker.velocity.getLength(), 1.0F);
 }
 
-TEST(SteeringTest, WandersDeterministicallyPerSeed) {
+TEST(Steering2DTest, WandersDeterministicallyPerSeed) {
     const SteeringAgent2D agent{.position = {}, .velocity = {20.0F, 0.0F}, .maxSpeed = 50.0F, .maxForce = 100.0F};
     Wanderer2D first(7);
     Wanderer2D second(7);
@@ -202,7 +202,7 @@ TEST(SteeringTest, WandersDeterministicallyPerSeed) {
     EXPECT_EQ(other.getSettings().distance, 1.0F);
 }
 
-TEST(SteeringTest, AlignsCoheresAndAvoidsObstacles) {
+TEST(Steering2DTest, AlignsCoheresAndAvoidsObstacles) {
     const navigation2d::SteeringAgent2D agent{.position = {0.0F, 0.0F}, .velocity = {10.0F, 0.0F}, .maxSpeed = 100.0F, .maxForce = 50.0F};
     const std::vector<math::Vec2> headings{{0.0F, 30.0F}, {0.0F, 10.0F}};
     EXPECT_EQ(agent.alignment(headings), math::Vec2(-10.0F, 100.0F));
@@ -224,7 +224,7 @@ TEST(SteeringTest, AlignsCoheresAndAvoidsObstacles) {
 }
 
 // An agent on its target or on its threat has no direction to steer along, so it wants to stop, while a position that is not a number raises the error of the vector.
-TEST(SteeringTest, StopsWhereNoDirectionLeadsAndRefusesPositionsThatAreNotNumbers) {
+TEST(Steering2DTest, StopsWhereNoDirectionLeadsAndRefusesPositionsThatAreNotNumbers) {
     const navigation2d::SteeringAgent2D agent{.position = {10.0F, 20.0F}, .velocity = {3.0F, -4.0F}, .maxSpeed = 100.0F, .maxForce = 50.0F};
     EXPECT_EQ(agent.seek({10.0F, 20.0F}), math::Vec2(-3.0F, 4.0F));
     EXPECT_EQ(agent.flee({10.0F, 20.0F}), math::Vec2(-3.0F, 4.0F));

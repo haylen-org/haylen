@@ -6,7 +6,7 @@
 
 namespace haylen::lua::physics3d {
 
-TEST(PhysicsContact3DLuaTest, CallsTheListenersOfContactsAndHitsAfterTheStep) {
+TEST(PhysicsContact3DTest, CallsTheListenersOfContactsAndHitsAfterTheStep) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -35,7 +35,7 @@ TEST(PhysicsContact3DLuaTest, CallsTheListenersOfContactsAndHitsAfterTheStep) {
     EXPECT_EQ(fixture.lua("return tostring(ball.hitEvents) .. ' ' .. tostring(ball.contactEvents) .. ' ' .. tostring(ball.sleepEvents) .. ' ' .. world.hitThreshold"), "true true false 2.0");
 }
 
-TEST(PhysicsContact3DLuaTest, CallsTheListenersOfSensorsAndOfBodiesThatSleepOrWake) {
+TEST(PhysicsContact3DTest, CallsTheListenersOfSensorsAndOfBodiesThatSleepOrWake) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -65,7 +65,7 @@ TEST(PhysicsContact3DLuaTest, CallsTheListenersOfSensorsAndOfBodiesThatSleepOrWa
 }
 
 // A listener ends with its owner, so the world calls none of the listeners of an owner that ended.
-TEST(PhysicsContact3DLuaTest, CallsNoListenerOfAnOwnerThatEnded) {
+TEST(PhysicsContact3DTest, CallsNoListenerOfAnOwnerThatEnded) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

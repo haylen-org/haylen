@@ -20,7 +20,7 @@
 
 namespace haylen::lua::gltf {
 
-class GltfLuaTest : public ::testing::Test {
+class GltfTest : public ::testing::Test {
   protected:
     [[nodiscard]] static std::map<std::string, std::string> files() {
         return test::GltfFiles::getPackageFiles();
@@ -28,7 +28,7 @@ class GltfLuaTest : public ::testing::Test {
 };
 
 // A document crosses into Lua as one graph of tables, whose references are the tables themselves and whose objects name their place in the file from zero.
-TEST_F(GltfLuaTest, ReadsADocumentAsAGraphOfTables) {
+TEST_F(GltfTest, ReadsADocumentAsAGraphOfTables) {
     test::LuaFixture fixture(files());
     fixture.runLua("gltf = require('haylen.gltf') document = gltf.read('cube.glb')");
     EXPECT_EQ(fixture.lua("return document.file .. ' ' .. document.asset.version .. ' ' .. document.asset.copyright"), "cube.glb 2.0 Made for the tests of Haylen.");
@@ -41,7 +41,7 @@ TEST_F(GltfLuaTest, ReadsADocumentAsAGraphOfTables) {
 }
 
 // The accessors of a document read into float buffers and sequences of integers, and its images decode on the frame thread and on the task pool.
-TEST_F(GltfLuaTest, ReadsAccessorsAndDecodesImages) {
+TEST_F(GltfTest, ReadsAccessorsAndDecodesImages) {
     test::LuaFixture fixture(files());
     fixture.runLua("gltf = require('haylen.gltf') async = require('async') document = gltf.read('cube.glb') primitive = document.meshes[1].primitives[1]");
     EXPECT_EQ(fixture.lua("local positions = document:readAccessor(primitive.attributes.POSITION) return #positions .. ' ' .. positions[1]"), "72 0.5");
@@ -63,7 +63,7 @@ TEST_F(GltfLuaTest, ReadsAccessorsAndDecodesImages) {
 }
 
 // Skins, animations, morph targets and cameras cross with their references, their enums as names and their optional values as nil.
-TEST_F(GltfLuaTest, ReadsSkinsAnimationsMorphsAndCameras) {
+TEST_F(GltfTest, ReadsSkinsAnimationsMorphsAndCameras) {
     test::LuaFixture fixture(files());
     fixture.runLua("gltf = require('haylen.gltf') character = gltf.read('character.glb') morph = gltf.read('morph.glb') cameras = gltf.read('camera-light.gltf')");
     EXPECT_EQ(fixture.lua("local skin = character.skins[1] return #skin.joints .. ' ' .. skin.joints[1].name .. ' ' .. skin.skeleton.name .. ' ' .. skin.inverseBindMatrices.type .. ' ' .. skin.joints[1].parent.name"), "3 Hip Skeleton mat4 Skeleton");
@@ -73,7 +73,7 @@ TEST_F(GltfLuaTest, ReadsSkinsAnimationsMorphsAndCameras) {
 }
 
 // A file that breaks a rule reaches Lua with the sentence that names the file, and a synchronous read never waits for a file that is not on the device.
-TEST_F(GltfLuaTest, RaisesTheSentencesOfTheReader) {
+TEST_F(GltfTest, RaisesTheSentencesOfTheReader) {
     test::LuaFixture fixture(files());
     fixture.runLua("gltf = require('haylen.gltf')");
     EXPECT_NE(fixture.lua("gltf.read('invalid/uri-network.gltf')").find("The glTF file \"invalid/uri-network.gltf\" names the URI \"https://example.com/cube.bin\" of buffer 0, which is an address and not a file of the package."), std::string::npos);
@@ -90,7 +90,7 @@ TEST_F(GltfLuaTest, RaisesTheSentencesOfTheReader) {
 }
 
 // Bytes that the app holds read as a document named by the name the app gives them, within the limits it gives, at once and on the task pool, while a file beside them is refused.
-TEST_F(GltfLuaTest, ReadsBytesInMemoryWithinTheirLimits) {
+TEST_F(GltfTest, ReadsBytesInMemoryWithinTheirLimits) {
     test::LuaFixture fixture(files());
     fixture.runLua("gltf = require('haylen.gltf') async = require('async') bytes = require('haylen.assets').bytes('cube.glb')");
     EXPECT_EQ(fixture.lua("local document = gltf.decode('downloads/cube.glb', bytes) return document.file .. ' ' .. document.scene.nodes[1].name"), "downloads/cube.glb Cube");
@@ -114,7 +114,7 @@ TEST_F(GltfLuaTest, ReadsBytesInMemoryWithinTheirLimits) {
 }
 
 // An asynchronous read brings the file and then the files beside it onto the device before it reads them, and a failure rejects its promise with its sentence.
-TEST_F(GltfLuaTest, ReadsAsynchronouslyAfterTheFilesComeOntoTheDevice) {
+TEST_F(GltfTest, ReadsAsynchronouslyAfterTheFilesComeOntoTheDevice) {
     test::LuaFixture fixture(files());
     haylen::assets::Manager& assets = fixture.engine().getAssets();
     std::vector<std::string> delivered;
@@ -151,7 +151,7 @@ TEST_F(GltfLuaTest, ReadsAsynchronouslyAfterTheFilesComeOntoTheDevice) {
 }
 
 // A file that requires an extension that the app adds reads with that extension as a table, until the owner of the extension ends.
-TEST_F(GltfLuaTest, ReadsFilesThatRequireAnAddedExtension) {
+TEST_F(GltfTest, ReadsFilesThatRequireAnAddedExtension) {
     std::map<std::string, std::string> package = files();
     test::GltfFiles::File file = test::GltfFiles::triangle();
     file.document["extensionsUsed"] = {"VENDOR_thing"};
@@ -183,7 +183,7 @@ TEST_F(GltfLuaTest, ReadsFilesThatRequireAnAddedExtension) {
 }
 
 // The reader of an extension runs after every read for each object that carries the extension, in the order of the document and its lists, and what it returns takes the place of the data.
-TEST_F(GltfLuaTest, ReadsTheDataOfAnExtensionWithItsReader) {
+TEST_F(GltfTest, ReadsTheDataOfAnExtensionWithItsReader) {
     std::map<std::string, std::string> package = files();
     test::GltfFiles::File file = test::GltfFiles::triangle();
     file.document["extensionsUsed"] = {"VENDOR_wind"};
@@ -246,7 +246,7 @@ TEST_F(GltfLuaTest, ReadsTheDataOfAnExtensionWithItsReader) {
 }
 
 // A read and the decode of an image give their call up when the owner ends or the cancellation is cancelled first, so the read brings and opens nothing more, and the app goes on.
-TEST_F(GltfLuaTest, GivesUpReadsAndDecodesWhenTheOwnerOrTheCancellationEndsFirst) {
+TEST_F(GltfTest, GivesUpReadsAndDecodesWhenTheOwnerOrTheCancellationEndsFirst) {
     test::LuaFixture fixture(files());
     fixture.runLua("gltf = require('haylen.gltf') document = gltf.read('cube.glb')");
     test::GiveUpCheck check(fixture);

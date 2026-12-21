@@ -6,7 +6,7 @@
 
 namespace haylen::lua::physics2d {
 
-class CollisionShape2DLuaTest : public ::testing::Test {
+class CollisionShape2DTest : public ::testing::Test {
   protected:
     void SetUp() override {
         fixture.runLua("physics2d = require('haylen.physics2d') m = require('haylen.math') nodesWorld = require('haylen.nodes').newWorld() world = physics2d.world(nodesWorld, {gravity = {0, 0}}) function run(steps) for i = 1, steps do world:step(1 / 60) end end");
@@ -20,7 +20,7 @@ class CollisionShape2DLuaTest : public ::testing::Test {
 };
 
 // Shapes are values that bodies share, and a concave polygon splits itself into the convex parts that collide.
-TEST_F(CollisionShape2DLuaTest, MakesSharedShapesOfEveryKind) {
+TEST_F(CollisionShape2DTest, MakesSharedShapesOfEveryKind) {
     // clang-format off
     fixture.runLua(R"(
         kinds = {
@@ -45,7 +45,7 @@ TEST_F(CollisionShape2DLuaTest, MakesSharedShapesOfEveryKind) {
 }
 
 // A shape hands back the geometry it was made of, which drawing code reads to dress the bodies that share it.
-TEST_F(CollisionShape2DLuaTest, ReadsTheGeometryOfShapes) {
+TEST_F(CollisionShape2DTest, ReadsTheGeometryOfShapes) {
     // clang-format off
     fixture.runLua(R"(
         circle = physics2d.newCircle(10)
@@ -63,7 +63,7 @@ TEST_F(CollisionShape2DLuaTest, ReadsTheGeometryOfShapes) {
 }
 
 // The material, filter, sensor flag and events of a body belong to every part of its shape, and a new shape keeps them.
-TEST_F(CollisionShape2DLuaTest, SetsTheShapeAndTheSettingsOfABody) {
+TEST_F(CollisionShape2DTest, SetsTheShapeAndTheSettingsOfABody) {
     // clang-format off
     fixture.runLua(R"(
         crate = world:addBody({position = {0, 0}, shape = physics2d.newBox({20, 20}), density = 2, friction = 0.1, restitution = 0.5, rollingResistance = 0.2, tangentSpeed = 3, oneWay = {0, -1}, category = 4, mask = 6, group = -2, contactEvents = false, hitEvents = false, sensorEvents = false})
@@ -85,7 +85,7 @@ TEST_F(CollisionShape2DLuaTest, SetsTheShapeAndTheSettingsOfABody) {
 }
 
 // Children of a compound that set their own material, filter or sensor flag keep them, while the others take those of the body.
-TEST_F(CollisionShape2DLuaTest, GivesTheChildrenOfACompoundTheirOwnSettings) {
+TEST_F(CollisionShape2DTest, GivesTheChildrenOfACompoundTheirOwnSettings) {
     // clang-format off
     fixture.runLua(R"(
         plate = physics2d.newBox({20, 20})
@@ -116,7 +116,7 @@ TEST_F(CollisionShape2DLuaTest, GivesTheChildrenOfACompoundTheirOwnSettings) {
 }
 
 // Children added later join the compound of the body, and removing one moves the indices of the children after it down, as rays and contacts report them.
-TEST_F(CollisionShape2DLuaTest, AddsAndRemovesChildrenWhoseIndicesHitsAndContactsReport) {
+TEST_F(CollisionShape2DTest, AddsAndRemovesChildrenWhoseIndicesHitsAndContactsReport) {
     // clang-format off
     fixture.runLua(R"(
         rack = world:addBody({type = 'static', position = {0, 0}})
@@ -143,7 +143,7 @@ TEST_F(CollisionShape2DLuaTest, AddsAndRemovesChildrenWhoseIndicesHitsAndContact
     EXPECT_NE(lua("local box = world:addBody({shape = physics2d.newBox({10, 10})}) return box.childCount").find("Only a body whose shape is a compound, or that has no shape, takes children."), std::string::npos);
 }
 
-TEST_F(CollisionShape2DLuaTest, RefusesShapesThatCannotCollide) {
+TEST_F(CollisionShape2DTest, RefusesShapesThatCannotCollide) {
     EXPECT_NE(lua("physics2d.newCircle(0)").find("A physics circle needs a positive, finite radius."), std::string::npos);
     EXPECT_NE(lua("physics2d.newBox({10, -1})").find("A physics box needs a positive, finite size."), std::string::npos);
     EXPECT_NE(lua("physics2d.newCapsule({0, 0}, {0, 10}, 0)").find("A physics capsule needs a positive, finite radius."), std::string::npos);

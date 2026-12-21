@@ -28,7 +28,7 @@
 namespace haylen::graphics2d {
 
 // Reads the coverage that the triangles of a path give a point, from 0 outside to 255 inside, as the GPU interpolates the alpha of their vertices.
-class PathCoverageTest : public ::testing::Test {
+class PathCoverage2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static float coverage(const PathTessellation::Triangles& triangles, haylen::math::Vec2 point) {
         float found = 0.0F;
@@ -88,7 +88,7 @@ class PathCoverageTest : public ::testing::Test {
 };
 
 // Every line of a curve or an arc stays within the tolerance of it, and the outline ends on the exact end of the command.
-TEST(PathCommandTest, FlattensCurvesAndArcsWithinTheTolerance) {
+TEST(PathCommand2DTest, FlattensCurvesAndArcsWithinTheTolerance) {
     Path path;
     path.arc({0.0F, 0.0F}, 100.0F, 0.0F, haylen::math::Math::kTau);
     path.close();
@@ -149,7 +149,7 @@ TEST(PathCommandTest, FlattensCurvesAndArcsWithinTheTolerance) {
 }
 
 // A line after a close starts a new outline at the start of the one that closed, an arc joins the point before it with a line, an outline without a line drops, and commands without a point to continue from or with values that cannot draw throw.
-TEST(PathCommandTest, StartsOutlinesClosesThemAndRejectsMisuse) {
+TEST(PathCommand2DTest, StartsOutlinesClosesThemAndRejectsMisuse) {
     Path path;
     EXPECT_THROW(path.lineTo({1.0F, 1.0F}), std::logic_error);
     EXPECT_THROW(path.close(), std::logic_error);
@@ -186,7 +186,7 @@ TEST(PathCommandTest, StartsOutlinesClosesThemAndRejectsMisuse) {
 }
 
 // The rule decides what crossings and overlaps fill: a star that crosses itself and two circles wound alike fill their middle by the nonzero rule and leave it empty by the even-odd rule, while a circle wound the other way cuts a hole by both.
-TEST_F(PathCoverageTest, FillsByTheNonZeroAndTheEvenOddRules) {
+TEST_F(PathCoverage2DTest, FillsByTheNonZeroAndTheEvenOddRules) {
     Path path = star();
     PathTessellation& tessellation = path.getTessellation();
     EXPECT_FLOAT_EQ(coverage(tessellation.getFill(path, Path::FillRule::NonZero, 1.0F, polygons), {0.0F, 0.0F}), 255.0F);
@@ -208,7 +208,7 @@ TEST_F(PathCoverageTest, FillsByTheNonZeroAndTheEvenOddRules) {
 }
 
 // The fill stops half a pixel inside every edge and fades to nothing half a pixel outside it, along the outline, the holes and the edges that crossings make, at every scale.
-TEST_F(PathCoverageTest, FadesEveryEdgeOverOnePixel) {
+TEST_F(PathCoverage2DTest, FadesEveryEdgeOverOnePixel) {
     Path square;
     square.moveTo({0.0F, 0.0F});
     square.lineTo({10.0F, 0.0F});
@@ -238,7 +238,7 @@ TEST_F(PathCoverageTest, FadesEveryEdgeOverOnePixel) {
 }
 
 // Every outline strokes on its own, closed where the path closes it, and the stroke builds again only when the commands, the pixel or the look change, so drawing the same path again allocates nothing, also after its commands are given again.
-TEST_F(PathCoverageTest, StrokesEveryOutlineAndKeepsItsTriangles) {
+TEST_F(PathCoverage2DTest, StrokesEveryOutlineAndKeepsItsTriangles) {
     Path path;
     addSquareAndCurve(path);
     const std::array<float, 2> dashes{4.0F, 2.0F};
@@ -281,7 +281,7 @@ TEST_F(PathCoverageTest, StrokesEveryOutlineAndKeepsItsTriangles) {
 }
 
 // A tinted mesh takes the color with the coverage of each vertex as its alpha, lands where the transform places it and keeps the texture coordinates of its vertices, since render targets keep their top row first as textures do.
-TEST(PathDrawTest, TintsAndPlacesTheTrianglesOfAPath) {
+TEST(PathDraw2DTest, TintsAndPlacesTheTrianglesOfAPath) {
     test::EngineFixture fixture;
     RendererState state{fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer()};
     state.pixelRect = {0.0F, 0.0F, 100.0F, 100.0F};
@@ -304,7 +304,7 @@ TEST(PathDrawTest, TintsAndPlacesTheTrianglesOfAPath) {
 }
 
 // A path filled and stroked every frame, also at two scales, by both rules and with two strokes, and one whose commands are given again every frame, draw without allocating once their storage has grown.
-TEST(PathDrawTest, DrawsPathsEveryFrameWithoutAllocating) {
+TEST(PathDraw2DTest, DrawsPathsEveryFrameWithoutAllocating) {
     test::EngineFixture fixture;
     Path kept;
     kept.moveTo({0.0F, 0.0F});
@@ -337,7 +337,7 @@ TEST(PathDrawTest, DrawsPathsEveryFrameWithoutAllocating) {
 }
 
 // A wave and a circle beside it whose shapes change every frame fill and stroke without allocating once a cycle of their shapes has grown every storage, since outlines that neither cross nor touch fill as they are. The cycle of 60 frames repeats the same shapes in each build that the path keeps and in each frame in flight.
-TEST(PathDrawTest, DrawsAPathThatChangesEveryFrameWithoutAllocating) {
+TEST(PathDraw2DTest, DrawsAPathThatChangesEveryFrameWithoutAllocating) {
     test::EngineFixture fixture;
     Path wave;
     int frame = 0;
@@ -372,7 +372,7 @@ TEST(PathDrawTest, DrawsAPathThatChangesEveryFrameWithoutAllocating) {
 }
 
 // A fill whose outlines touch, cross or lie inside each other resolves them by its rule, while outlines apart from each other fill as they are with the same edges.
-TEST_F(PathCoverageTest, FillsSimpleOutlinesAsTheyAreAndResolvesTheOthers) {
+TEST_F(PathCoverage2DTest, FillsSimpleOutlinesAsTheyAreAndResolvesTheOthers) {
     Path apart;
     apart.moveTo({0.0F, 0.0F});
     apart.lineTo({20.0F, 0.0F});

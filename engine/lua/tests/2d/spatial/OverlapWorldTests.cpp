@@ -6,7 +6,7 @@
 
 namespace haylen::lua::spatial2d {
 
-TEST(OverlapWorldLuaTest, PlacesFromBuffersAndWritesContactsIntoThem) {
+TEST(OverlapWorld2DTest, PlacesFromBuffersAndWritesContactsIntoThem) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -38,7 +38,7 @@ TEST(OverlapWorldLuaTest, PlacesFromBuffersAndWritesContactsIntoThem) {
 }
 
 // An entity or a set of a buffer that is no whole number of 32 bits names nothing, so it fails instead of placing whatever its conversion lands on.
-TEST(OverlapWorldLuaTest, RejectsPlacementsWhoseIdsAreNotWholeNumbersOf32Bits) {
+TEST(OverlapWorld2DTest, RejectsPlacementsWhoseIdsAreNotWholeNumbersOf32Bits) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -57,7 +57,7 @@ TEST(OverlapWorldLuaTest, RejectsPlacementsWhoseIdsAreNotWholeNumbersOf32Bits) {
     fixture.runLua("placements:set(1, {entity, 4, 0, 0, 1, set}) world:placeAll(placements)");
 }
 
-TEST(OverlapWorldLuaTest, NamesTheBoxOfASetThatIsNotATable) {
+TEST(OverlapWorld2DTest, NamesTheBoxOfASetThatIsNotATable) {
     test::LuaFixture fixture;
     EXPECT_NE(fixture.lua("require('haylen.spatial2d').newOverlapWorld({kinds = {'body'}}):defineSet({1})").find("The item 1 of \"boxes\" of \"defineSet\" is invalid: table expected, got number."), std::string::npos);
 }

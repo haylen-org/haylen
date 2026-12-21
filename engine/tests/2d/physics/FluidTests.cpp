@@ -14,7 +14,7 @@
 
 namespace haylen::physics2d {
 
-class FluidTest : public ::testing::Test {
+class Fluid2DTest : public ::testing::Test {
   protected:
     void simulate(float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
@@ -58,7 +58,7 @@ class FluidTest : public ::testing::Test {
     World2D world{{}, backend};
 };
 
-TEST_F(FluidTest, SpreadsAndSettlesInsideItsContainer) {
+TEST_F(Fluid2DTest, SpreadsAndSettlesInsideItsContainer) {
     tank(400.0F, 300.0F);
     Fluid2D fluid(world, {.radius = 4.0F, .smoothingRadius = 16.0F, .maxParticles = 300});
     EXPECT_EQ(fluid.fill({-190.0F, -200.0F, 160.0F, 200.0F}), 300U);
@@ -94,7 +94,7 @@ TEST_F(FluidTest, SpreadsAndSettlesInsideItsContainer) {
 }
 
 // A particle that rests right on the center of a round solid has no side to leave by, so the pressure of the fluid moves it instead of the solid, and the step goes on.
-TEST_F(FluidTest, StepsAParticleThatRestsOnTheCenterOfARoundSolid) {
+TEST_F(Fluid2DTest, StepsAParticleThatRestsOnTheCenterOfARoundSolid) {
     World2D still({.gravity = {0.0F, 0.0F}}, backend);
     (void)still.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Circle{20.0F}), .position = {0.0F, -50.0F}});
     Fluid2D fluid(still, {.radius = 4.0F, .smoothingRadius = 16.0F, .maxParticles = 4});
@@ -107,7 +107,7 @@ TEST_F(FluidTest, StepsAParticleThatRestsOnTheCenterOfARoundSolid) {
     EXPECT_TRUE(std::isfinite(fluid.getPositions()[0].x) && std::isfinite(fluid.getPositions()[0].y));
 }
 
-TEST_F(FluidTest, FloatsLightBodiesAndSinksHeavyOnes) {
+TEST_F(Fluid2DTest, FloatsLightBodiesAndSinksHeavyOnes) {
     // Particles push the bodies they hit, so a crate lighter than the liquid floats on it and a denser one goes to the bottom.
     tank(300.0F, 400.0F);
     Fluid2D fluid(world, {.radius = 4.0F, .smoothingRadius = 16.0F, .density = 1.0F, .maxParticles = 2000});
@@ -126,7 +126,7 @@ TEST_F(FluidTest, FloatsLightBodiesAndSinksHeavyOnes) {
     EXPECT_GT(stone.getPosition().y, -60.0F);
 }
 
-TEST_F(FluidTest, RestsWithoutGainingEnergyOrVolume) {
+TEST_F(Fluid2DTest, RestsWithoutGainingEnergyOrVolume) {
     // A deep tank settles and stays still: the bottom holds the weight of the column without squeezing the liquid to half its depth, and no particle is thrown out through the floor.
     tank(300.0F, 400.0F);
     Fluid2D fluid(world, {.radius = 4.0F, .smoothingRadius = 16.0F, .viscosity = 0.25F, .maxParticles = 2000});
@@ -142,7 +142,7 @@ TEST_F(FluidTest, RestsWithoutGainingEnergyOrVolume) {
     EXPECT_LT(getTop(fluid), -depth * 0.85F);
 }
 
-TEST_F(FluidTest, SlowTouchesNeverSplash) {
+TEST_F(Fluid2DTest, SlowTouchesNeverSplash) {
     // A paddle that sinks slowly into still liquid and a floating crate dragged slowly through it only raise the surface by what they displace and the small waves they make, and the liquid calms down once they stop.
     tank(320.0F, 400.0F);
     Fluid2D fluid(world, {.radius = 4.0F, .smoothingRadius = 16.0F, .viscosity = 0.25F, .maxParticles = 2000});
@@ -170,7 +170,7 @@ TEST_F(FluidTest, SlowTouchesNeverSplash) {
     EXPECT_EQ(countOutside(fluid, 320.0F), 0U);
 }
 
-TEST_F(FluidTest, FloatsVeryLightBodiesCalmly) {
+TEST_F(Fluid2DTest, FloatsVeryLightBodiesCalmly) {
     // Many particles push a light body at once, and their pushes together never throw it back faster than they hit it, so crates far lighter than the liquid float still, lighter ones higher.
     tank(420.0F, 400.0F);
     Fluid2D fluid(world, {.radius = 4.0F, .smoothingRadius = 16.0F, .viscosity = 0.25F, .maxParticles = 2500});
@@ -195,7 +195,7 @@ TEST_F(FluidTest, FloatsVeryLightBodiesCalmly) {
     EXPECT_EQ(countOutside(fluid, 420.0F), 0U);
 }
 
-TEST_F(FluidTest, ThinWallsHoldFastParticlesAtEveryStep) {
+TEST_F(Fluid2DTest, ThinWallsHoldFastParticlesAtEveryStep) {
     // Particles at the top speed cross a wall thinner than themselves within one step, and the collision along their path stops them at every step length.
     for (const float stepSeconds : {1.0F / 30.0F, 1.0F / 60.0F, 1.0F / 120.0F}) {
         World2D walled{{}, backend};
@@ -219,7 +219,7 @@ TEST_F(FluidTest, ThinWallsHoldFastParticlesAtEveryStep) {
     }
 }
 
-TEST_F(FluidTest, StaysOutOfOneSidedWallsAndSlopes) {
+TEST_F(Fluid2DTest, StaysOutOfOneSidedWallsAndSlopes) {
     // Chains hold the liquid on their front side, and particles slide down a slope into the basin.
     (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = {{-300.0F, -400.0F}, {-300.0F, 0.0F}, {300.0F, 0.0F}, {300.0F, -400.0F}}})});
     (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{300.0F, 10.0F}}), .position = {-100.0F, -300.0F}, .rotation = 0.4F});

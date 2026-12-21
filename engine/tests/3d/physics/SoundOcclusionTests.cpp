@@ -16,7 +16,7 @@
 namespace haylen::physics3d {
 
 // Voices of a mixer without a device behind the bodies of a world, which the occlusion hears through the rays it casts after every step.
-class SoundOcclusionTest : public ::testing::Test {
+class SoundOcclusion3DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr std::uint32_t kRate = 48000;
@@ -42,7 +42,7 @@ class SoundOcclusionTest : public ::testing::Test {
     audio::Mixer mixer{{.device = false, .sampleRate = kRate}, jobs};
 };
 
-TEST_F(SoundOcclusionTest, MufflesAVoiceThatAWallHidesFromTheListener) {
+TEST_F(SoundOcclusion3DTest, MufflesAVoiceThatAWallHidesFromTheListener) {
     const auto wall = backend.createShape({.geometry = CollisionShape3D::Box{.size = {6.0F, 6.0F, 0.2F}}});
     const Body slab = world.addBody({.type = Body::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
@@ -63,7 +63,7 @@ TEST_F(SoundOcclusionTest, MufflesAVoiceThatAWallHidesFromTheListener) {
     EXPECT_EQ(mixer.getOcclusion(hidden).direct, 0.0F);
 }
 
-TEST_F(SoundOcclusionTest, SmoothsTheChangeOverTime) {
+TEST_F(SoundOcclusion3DTest, SmoothsTheChangeOverTime) {
     const auto wall = backend.createShape({.geometry = CollisionShape3D::Box{.size = {6.0F, 6.0F, 0.2F}}});
     world.addBody({.type = Body::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
@@ -79,7 +79,7 @@ TEST_F(SoundOcclusionTest, SmoothsTheChangeOverTime) {
     EXPECT_GT(occlusion.getBlocked(hidden), 0.95F);
 }
 
-TEST_F(SoundOcclusionTest, LetsAVoiceGoWhenItEndsOrLeaves) {
+TEST_F(SoundOcclusion3DTest, LetsAVoiceGoWhenItEndsOrLeaves) {
     const auto wall = backend.createShape({.geometry = CollisionShape3D::Box{.size = {6.0F, 6.0F, 0.2F}}});
     world.addBody({.type = Body::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
@@ -109,7 +109,7 @@ TEST_F(SoundOcclusionTest, LetsAVoiceGoWhenItEndsOrLeaves) {
     EXPECT_THROW(occlusion.add(hidden), std::logic_error);
 }
 
-TEST_F(SoundOcclusionTest, RefusesVoicesOutsideTheWorldAndOptionsOutOfRange) {
+TEST_F(SoundOcclusion3DTest, RefusesVoicesOutsideTheWorldAndOptionsOutOfRange) {
     SoundOcclusion3D occlusion(world, mixer, {});
     const audio::Mixer::VoiceId flat = mixer.play(audio::Sound::fromSamples(std::vector<float>(kRate, 0.5F), 1, kRate), {.loop = true});
     EXPECT_THROW(occlusion.add(flat), std::invalid_argument);

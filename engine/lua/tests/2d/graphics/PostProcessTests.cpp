@@ -8,7 +8,7 @@
 
 namespace haylen::lua::graphics2d {
 
-class PostProcessTest : public ::testing::Test {
+class PostProcess2DTest : public ::testing::Test {
   protected:
     static std::array<float, 3> apply(const std::array<std::array<float, 3>, 3>& matrix, std::array<float, 3> color) {
         std::array<float, 3> result{};
@@ -20,7 +20,7 @@ class PostProcessTest : public ::testing::Test {
     }
 };
 
-TEST_F(PostProcessTest, SimulatesAndCorrectsDeficienciesOfColorVision) {
+TEST_F(PostProcess2DTest, SimulatesAndCorrectsDeficienciesOfColorVision) {
     haylen::graphics2d::PostProcess post;
     EXPECT_EQ(apply(post.getColorVisionMatrix(), {0.25F, 0.5F, 0.75F}), (std::array<float, 3>{0.25F, 0.5F, 0.75F}));
 
@@ -48,7 +48,7 @@ TEST_F(PostProcessTest, SimulatesAndCorrectsDeficienciesOfColorVision) {
     }
 }
 
-TEST_F(PostProcessTest, ReadsTheColorVisionOptionsFromLua) {
+TEST_F(PostProcess2DTest, ReadsTheColorVisionOptionsFromLua) {
     test::LuaFixture fixture;
     fixture.runLua("graphics2d = require('haylen.graphics2d') camera = graphics2d.newCamera()");
 

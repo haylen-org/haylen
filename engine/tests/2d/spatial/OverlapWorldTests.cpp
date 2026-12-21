@@ -19,7 +19,7 @@
 namespace haylen::spatial2d {
 
 // A fighter with a body box that the hits of the other team reach, and a punch with a hit box that reaches bodies of the first layer.
-class OverlapWorldTest : public ::testing::Test {
+class OverlapWorld2DTest : public ::testing::Test {
   protected:
     static constexpr OverlapWorld::Box kBody{.rect = {-18.0F, -78.0F, 36.0F, 78.0F}, .layers = 1, .depth = 12.0F};
     static constexpr OverlapWorld::Box kHit{.rect = {12.0F, -62.0F, 34.0F, 14.0F}, .kind = 1, .layers = 0, .mask = 1};
@@ -60,7 +60,7 @@ class OverlapWorldTest : public ::testing::Test {
     }
 };
 
-TEST_F(OverlapWorldTest, MirrorsBoxesAndReachesOnlyByMask) {
+TEST_F(OverlapWorld2DTest, MirrorsBoxesAndReachesOnlyByMask) {
     OverlapWorld world({.kinds = {"body", "hit"}});
     const std::uint32_t standing = world.defineSet(std::vector{kBody});
     const std::uint32_t punching = world.defineSet(std::vector{kBody, kHit});
@@ -84,7 +84,7 @@ TEST_F(OverlapWorldTest, MirrorsBoxesAndReachesOnlyByMask) {
 }
 
 // Each placed box draws inside its rectangle, and a box thinner than two lines draws as one line as wide as the box.
-TEST_F(OverlapWorldTest, OutlinesThePlacedBoxesInsideTheirRectangles) {
+TEST_F(OverlapWorld2DTest, OutlinesThePlacedBoxesInsideTheirRectangles) {
     OverlapWorld world({.kinds = {"body", "hit"}});
     const std::uint32_t thin = world.defineSet(std::vector{OverlapWorld::Box{.rect = {0.0F, 0.0F, 40.0F, 3.0F}}});
     const std::uint32_t punching = world.defineSet(std::vector{kBody, kHit});
@@ -100,7 +100,7 @@ TEST_F(OverlapWorldTest, OutlinesThePlacedBoxesInsideTheirRectangles) {
     EXPECT_EQ(recording.lineWidths, std::vector<float>{3.0F});
 }
 
-TEST_F(OverlapWorldTest, MeetsWithinTheSumOfTheDepthReaches) {
+TEST_F(OverlapWorld2DTest, MeetsWithinTheSumOfTheDepthReaches) {
     OverlapWorld world({.kinds = {"body", "hit"}});
     const std::uint32_t standing = world.defineSet(std::vector{kBody});
     const std::uint32_t punching = world.defineSet(std::vector{kBody, kHit});
@@ -113,7 +113,7 @@ TEST_F(OverlapWorldTest, MeetsWithinTheSumOfTheDepthReaches) {
     EXPECT_TRUE(contactsOf(world).empty());
 }
 
-TEST_F(OverlapWorldTest, CountsTouchingEdgesOnlyWhenAsked) {
+TEST_F(OverlapWorld2DTest, CountsTouchingEdgesOnlyWhenAsked) {
     const OverlapWorld::Box left{.rect = {0.0F, 0.0F, 10.0F, 10.0F}, .mask = 1};
     const OverlapWorld::Box right{.rect = {10.0F, 0.0F, 10.0F, 10.0F}};
     for (const bool touching : {true, false}) {
@@ -126,7 +126,7 @@ TEST_F(OverlapWorldTest, CountsTouchingEdgesOnlyWhenAsked) {
     }
 }
 
-TEST_F(OverlapWorldTest, RestsAPairForItsTicksAndKeepsTheOrderOfEntities) {
+TEST_F(OverlapWorld2DTest, RestsAPairForItsTicksAndKeepsTheOrderOfEntities) {
     OverlapWorld world({.kinds = {"body", "hit"}});
     const std::uint32_t punching = world.defineSet(std::vector{kBody, kHit});
     const std::uint32_t first = world.add();
@@ -159,7 +159,7 @@ TEST_F(OverlapWorldTest, RestsAPairForItsTicksAndKeepsTheOrderOfEntities) {
     EXPECT_THROW((void)world.defineSet(std::vector{OverlapWorld::Box{.rect = {0.0F, 0.0F, 4.0F, 4.0F}, .kind = 2}}), std::invalid_argument);
 }
 
-TEST_F(OverlapWorldTest, TheHashGridFindsTheSameContactsAsEveryPair) {
+TEST_F(OverlapWorld2DTest, TheHashGridFindsTheSameContactsAsEveryPair) {
     OverlapWorld everyPair({.kinds = {"body", "hit"}});
     OverlapWorld hashed({.kinds = {"body", "hit"}, .cellSize = 128.0F});
 

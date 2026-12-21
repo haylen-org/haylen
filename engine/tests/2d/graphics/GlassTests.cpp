@@ -23,7 +23,7 @@
 
 namespace haylen::graphics2d {
 
-class GlassTest : public ::testing::Test {
+class Glass2DTest : public ::testing::Test {
   protected:
     // Runs the call and records the message of what it throws, or an empty message when it throws nothing.
     static void record(std::vector<std::string>& errors, const std::function<void()>& call) {
@@ -47,7 +47,7 @@ class GlassTest : public ::testing::Test {
 };
 
 // The screen draws into an image of its own while its canvases hold glass, so the glass reads what every canvas before it drew. A blur of 16 pixels shrinks to half the size and to a quarter, where it blurs across and down, grows back and reaches the image of the glass.
-TEST_F(GlassTest, ReadsTheScreenThroughAnImageOfItsOwn) {
+TEST_F(Glass2DTest, ReadsTheScreenThroughAnImageOfItsOwn) {
     // clang-format off
     const Renderer2D::Stats plain = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
@@ -76,7 +76,7 @@ TEST_F(GlassTest, ReadsTheScreenThroughAnImageOfItsOwn) {
 }
 
 // A render target canvas holds what its glass reads, so the screen keeps drawing into the swapchain. A blur of 8 pixels spans 4 texels at half the size, where it blurs at once.
-TEST_F(GlassTest, ReadsARenderTargetCanvasWhereItDraws) {
+TEST_F(Glass2DTest, ReadsARenderTargetCanvasWhereItDraws) {
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(256, 256);
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
@@ -93,7 +93,7 @@ TEST_F(GlassTest, ReadsARenderTargetCanvasWhereItDraws) {
 }
 
 // Glass draws share one end of the pass of their destination while nothing drawn since then reaches what they read, so a bar at the top and a bar at the bottom end it once with a title between them. A glass over another glass, or after a draw whose reach the renderer cannot tell, ends it again.
-TEST_F(GlassTest, SharesOneEndOfThePassWhileNothingDrawnSinceReachesWhatTheyRead) {
+TEST_F(Glass2DTest, SharesOneEndOfThePassWhileNothingDrawnSinceReachesWhatTheyRead) {
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(512, 512);
     const graphics::Texture white = fixture.engine().getGraphics().getWhiteTexture();
     // clang-format off
@@ -119,7 +119,7 @@ TEST_F(GlassTest, SharesOneEndOfThePassWhileNothingDrawnSinceReachesWhatTheyRead
 }
 
 // A glass that its clip hides reads nothing and keeps the pass of its canvas.
-TEST_F(GlassTest, SkipsAGlassOutsideItsClip) {
+TEST_F(Glass2DTest, SkipsAGlassOutsideItsClip) {
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(256, 256);
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
@@ -134,7 +134,7 @@ TEST_F(GlassTest, SkipsAGlassOutsideItsClip) {
     EXPECT_EQ(stats.passes, 1U);
 }
 
-TEST_F(GlassTest, RejectsWhatAGlassCannotDraw) {
+TEST_F(Glass2DTest, RejectsWhatAGlassCannotDraw) {
     std::vector<std::string> errors;
     const graphics::Texture white = fixture.engine().getGraphics().getWhiteTexture();
     // clang-format off
@@ -157,7 +157,7 @@ TEST_F(GlassTest, RejectsWhatAGlassCannotDraw) {
     EXPECT_EQ(errors[4], "A glass draws in a canvas without ambient light. Draw it in a canvas that begins after the lit one.");
 }
 
-TEST_F(GlassTest, DrawsTheSameGlassEveryFrameWithoutAllocating) {
+TEST_F(Glass2DTest, DrawsTheSameGlassEveryFrameWithoutAllocating) {
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(256, 256);
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {

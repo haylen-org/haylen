@@ -11,7 +11,7 @@
 
 namespace haylen::procedural2d {
 
-TEST(TilingTest, WaveFunctionCollapseFollowsTheRules) {
+TEST(Tiling2DTest, WaveFunctionCollapseFollowsTheRules) {
     // Land (0), coast (1) and sea (2): land never touches sea.
     WaveFunctionCollapse::Rules rules(3);
     for (const auto direction : {WaveFunctionCollapse::Direction::Right, WaveFunctionCollapse::Direction::Down}) {
@@ -53,7 +53,7 @@ TEST(TilingTest, WaveFunctionCollapseFollowsTheRules) {
     EXPECT_THROW(rules.allow(0, 3, WaveFunctionCollapse::Direction::Right), std::out_of_range);
 }
 
-TEST(TilingTest, WaveFunctionCollapseLearnsFromASample) {
+TEST(Tiling2DTest, WaveFunctionCollapseLearnsFromASample) {
     // Stripes of 0 1 2 across, repeating down: 0 only sits left of 1, 1 left of 2, 2 left of 0 in a periodic sample.
     spatial2d::CellGrid sample(6, 4);
     for (int y = 0; y < 4; ++y) {
@@ -83,7 +83,7 @@ TEST(TilingTest, WaveFunctionCollapseLearnsFromASample) {
     EXPECT_THROW((void)WaveFunctionCollapse::Rules::fromSample(negative), std::invalid_argument);
 }
 
-TEST(TilingTest, AutotileMasksFollowTheNeighbors) {
+TEST(Tiling2DTest, AutotileMasksFollowTheNeighbors) {
     // A plus sign of 1 in a field of 0.
     spatial2d::CellGrid terrain(3, 3, 0);
     for (const spatial2d::Cell cell : {spatial2d::Cell{1, 0}, spatial2d::Cell{0, 1}, spatial2d::Cell{1, 1}, spatial2d::Cell{2, 1}, spatial2d::Cell{1, 2}}) {
@@ -117,7 +117,7 @@ TEST(TilingTest, AutotileMasksFollowTheNeighbors) {
     EXPECT_EQ((Autotile::apply8(terrain, 1)[{1, 1}]), Autotile::getBlobIndex(1 | 4 | 16 | 64));
 }
 
-TEST(TilingTest, WangSetsPickTilesByCornersAndEdges) {
+TEST(Tiling2DTest, WangSetsPickTilesByCornersAndEdges) {
     // A corner set with grass (1) and water (2): tile 0 is all grass, tile 1 all water and tile 2 has water in the bottom right corner.
     tiled::WangSet corners{.kind = "corner"};
     corners.tiles = {{0, {0, 1, 0, 1, 0, 1, 0, 1}}, {1, {0, 2, 0, 2, 0, 2, 0, 2}}, {2, {0, 1, 0, 2, 0, 1, 0, 1}}, {7, {0, 1, 0, 2, 0, 1, 0, 1}}};

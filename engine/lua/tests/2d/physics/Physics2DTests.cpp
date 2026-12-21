@@ -10,7 +10,7 @@
 
 namespace haylen::lua::physics2d {
 
-TEST(Physics2DLuaTest, SimulatesWorldsFromLua) {
+TEST(Physics2DTest, SimulatesWorldsFromLua) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -106,7 +106,7 @@ TEST(Physics2DLuaTest, SimulatesWorldsFromLua) {
 
 // The events of a step that one call reads into a list match what the listeners hear, and a read whose events fit the tables that the list kept allocates nothing.
 // A world takes the selected backend or the one that it names, and a name that no backend has is refused with the names there are.
-TEST(Physics2DLuaTest, MakesWorldsWithTheBackendTheyName) {
+TEST(Physics2DTest, MakesWorldsWithTheBackendTheyName) {
     test::LuaFixture fixture;
     fixture.runLua("physics2d = require('haylen.physics2d') nodes = require('haylen.nodes') nodesWorld = nodes.newWorld() namedWorld = nodes.newWorld() world = physics2d.world(nodesWorld) named = physics2d.world(namedWorld, {backend = 'box2d'})");
 
@@ -115,7 +115,7 @@ TEST(Physics2DLuaTest, MakesWorldsWithTheBackendTheyName) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(physics2d.world, nodes.newWorld(), {backend = 1}) return tostring(message:find('string expected, got number', 1, true) ~= nil)"), "true");
 }
 
-TEST(Physics2DLuaTest, StartsWorldsFromTheSectionOfHaylenJson) {
+TEST(Physics2DTest, StartsWorldsFromTheSectionOfHaylenJson) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Layers", "identifier": "com.haylen.app.layers", "physics2d": {"gravity": [0, 500], "categories": ["ground", "player", "ghost"]}})"}});
     // clang-format off
     fixture.runLua(R"(
@@ -135,7 +135,7 @@ TEST(Physics2DLuaTest, StartsWorldsFromTheSectionOfHaylenJson) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() hero.category = 'water' end) return message:match('No 2D.*')"), "No 2D collision category is named \"water\". The categories of \"physics2d.categories\" in \"haylen.json\" are \"ground\", \"player\", \"ghost\".");
 }
 
-TEST(Physics2DLuaTest, ReadsTheEventsOfAStepInOneCall) {
+TEST(Physics2DTest, ReadsTheEventsOfAStepInOneCall) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -182,7 +182,7 @@ TEST(Physics2DLuaTest, ReadsTheEventsOfAStepInOneCall) {
     EXPECT_NE(fixture.lua("world:readHits(5)").find("table expected"), std::string::npos);
 }
 
-TEST(Physics2DLuaTest, PushesASleepingBodyOnlyWhenTheForceOrTorqueWakesIt) {
+TEST(Physics2DTest, PushesASleepingBodyOnlyWhenTheForceOrTorqueWakesIt) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -204,7 +204,7 @@ TEST(Physics2DLuaTest, PushesASleepingBodyOnlyWhenTheForceOrTorqueWakesIt) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(crate.applyTorque, crate, 1, {wake = false, gently = true}) return message:match('Unknown.*')"), "Unknown option \"gently\".");
 }
 
-TEST(Physics2DLuaTest, DeliversEveryEventWhenACallbackStepsTheWorld) {
+TEST(Physics2DTest, DeliversEveryEventWhenACallbackStepsTheWorld) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -231,7 +231,7 @@ TEST(Physics2DLuaTest, DeliversEveryEventWhenACallbackStepsTheWorld) {
 }
 
 // A hook that destroys the world ends the step, so no later hook and no listener runs for the destroyed world.
-TEST(Physics2DLuaTest, RunsStepHooksBeforeAndAfterEachStepUntilRemovedOrTheirOwnerEnds) {
+TEST(Physics2DTest, RunsStepHooksBeforeAndAfterEachStepUntilRemovedOrTheirOwnerEnds) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -263,7 +263,7 @@ TEST(Physics2DLuaTest, RunsStepHooksBeforeAndAfterEachStepUntilRemovedOrTheirOwn
 }
 
 // A world that `destroy` ended lets its listeners and the data of its bodies go, and its world, bodies and joints fail with sentences that name what was destroyed, while a shape that its bodies shared lives on and the world that held it gives a new physics world in its place.
-TEST(Physics2DLuaTest, DestroysWorldsFromLua) {
+TEST(Physics2DTest, DestroysWorldsFromLua) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -292,7 +292,7 @@ TEST(Physics2DLuaTest, DestroysWorldsFromLua) {
 }
 
 // A body gives one occluder of the lights of 2D for each part of its shape, placed where the body stands.
-TEST(Physics2DLuaTest, BuildsTheOccludersOfABody) {
+TEST(Physics2DTest, BuildsTheOccludersOfABody) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -307,7 +307,7 @@ TEST(Physics2DLuaTest, BuildsTheOccludersOfABody) {
     EXPECT_NE(fixture.lua("crate:destroy() crate:occluders()").find("The body was destroyed."), std::string::npos);
 }
 
-TEST(Physics2DLuaTest, FollowsTheCollisionOfATiledMap) {
+TEST(Physics2DTest, FollowsTheCollisionOfATiledMap) {
     test::LuaFixture fixture(test::TiledMaps::packageFiles());
     // clang-format off
     fixture.runLua(R"(
@@ -336,7 +336,7 @@ TEST(Physics2DLuaTest, FollowsTheCollisionOfATiledMap) {
     EXPECT_NE(fixture.lua("world:addTileCollision(map, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
-TEST(Physics2DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsSteps) {
+TEST(Physics2DTest, JoinsTheSnapshotsAsAPartThatRollsBackItsSteps) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -364,7 +364,7 @@ TEST(Physics2DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsSteps) {
 }
 
 // The controls of a vehicle belong to the state of its world, so a rollback takes them back with the bodies.
-TEST(Physics2DLuaTest, RollsTheHelpersOfAWorldBackWithItsBodies) {
+TEST(Physics2DTest, RollsTheHelpersOfAWorldBackWithItsBodies) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

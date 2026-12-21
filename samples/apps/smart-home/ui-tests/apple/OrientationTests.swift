@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // The panel turns with the device and lays its cards out again in landscape and in portrait.
-class OrientationTests: HaylenUITestCase {
+class OrientationTests: HaylenUiTestCase {
     override func tearDownApp() throws {
         XCUIDevice.shared.orientation = .portrait
         try super.tearDownApp()

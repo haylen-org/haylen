@@ -17,7 +17,7 @@
 namespace haylen::lua::graphics2d {
 
 // A shape with holes draws as one mesh from Lua, which takes the outlines of the polygon module or one outline, and a shape drawn every frame allocates nothing once its storage has grown.
-TEST(PolygonDrawTest, DrawsShapesWithHolesFromLuaWithoutAllocating) {
+TEST(PolygonDraw2DTest, DrawsShapesWithHolesFromLuaWithoutAllocating) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

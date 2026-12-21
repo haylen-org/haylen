@@ -8,7 +8,7 @@
 
 namespace haylen::lua::physics3d {
 
-class PhysicsHelperLifetime3DLuaTest : public ::testing::Test {
+class PhysicsHelperLifetime3DTest : public ::testing::Test {
   protected:
     // Every kind of helper, each in a world of its own with what it acts on, kept by the weak table `kept` alone, so the garbage collector takes a helper whose world lets go of it.
     void SetUp() override {
@@ -139,7 +139,7 @@ class PhysicsHelperLifetime3DLuaTest : public ::testing::Test {
     test::LuaFixture fixture{files()};
 };
 
-TEST_F(PhysicsHelperLifetime3DLuaTest, KeepsEveryHelperActingWhileTheAppHoldsNoHandle) {
+TEST_F(PhysicsHelperLifetime3DTest, KeepsEveryHelperActingWhileTheAppHoldsNoHandle) {
     fixture.runLua("steps(180) collectgarbage() collectgarbage()");
 
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
@@ -151,7 +151,7 @@ TEST_F(PhysicsHelperLifetime3DLuaTest, KeepsEveryHelperActingWhileTheAppHoldsNoH
     EXPECT_EQ(fixture.lua("return string.format('%s %s %s', tostring(weight.y > 1), tostring(vase.valid), tostring(worlds.fracture.bodyCount > 2))"), "true false true");
 }
 
-TEST_F(PhysicsHelperLifetime3DLuaTest, EndsEveryHelperWithItsDestroy) {
+TEST_F(PhysicsHelperLifetime3DTest, EndsEveryHelperWithItsDestroy) {
     fixture.runLua("holding = hold() for _, kind in ipairs(kinds) do holding[kind]:destroy() end");
 
     EXPECT_EQ(fixture.lua("return validity()"), kAllEnded);
@@ -159,7 +159,7 @@ TEST_F(PhysicsHelperLifetime3DLuaTest, EndsEveryHelperWithItsDestroy) {
     EXPECT_EQ(fixture.lua("holding = nil collectgarbage() collectgarbage() return tostring(next(kept) == nil)"), "true");
 }
 
-TEST_F(PhysicsHelperLifetime3DLuaTest, EndsEveryHelperWithTheEndOfItsWorld) {
+TEST_F(PhysicsHelperLifetime3DTest, EndsEveryHelperWithTheEndOfItsWorld) {
     fixture.runLua("holding = hold() for _, each in pairs(worlds) do each:destroy() end");
 
     EXPECT_EQ(fixture.lua("return validity()"), kAllEnded);

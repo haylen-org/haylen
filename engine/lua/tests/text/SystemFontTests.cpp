@@ -129,7 +129,7 @@ TEST_F(SystemFontTest, RefusesFacesTheEngineCannotDrawAndReadsThemOnce) {
 }
 
 // Lua loads the face of a collection that the option names.
-TEST(FontCollectionLuaTest, LoadsTheFaceOfACollection) {
+TEST(FontCollectionTest, LoadsTheFaceOfACollection) {
     const std::vector<std::vector<std::uint8_t>> faces{test::FontCollection::read("crimson-text-regular.ttf"), test::FontCollection::read("mplus-1p-regular.ttf")};
     const std::vector<std::uint8_t> collection = test::FontCollection::build(faces);
     test::LuaFixture packaged({{"content/fonts/faces.ttc", std::string(collection.begin(), collection.end())}});

@@ -23,7 +23,7 @@ namespace haylen::spatial2d {
 
 using Cells = std::vector<Cell>;
 
-TEST(GridRayTest, WalksCrossedCellsInOrder) {
+TEST(GridRay2DTest, WalksCrossedCellsInOrder) {
     Cells visited;
     std::vector<haylen::math::Vec2> normals;
     // clang-format off
@@ -58,7 +58,7 @@ TEST(GridRayTest, WalksCrossedCellsInOrder) {
 }
 
 // The distances to the next cell sides add up in double precision, so a ray across more than 2^24 cells, where a float sum stops growing, still walks to its end.
-TEST(GridRayTest, WalksRaysLongerThanAFloatSumCanCount) {
+TEST(GridRay2DTest, WalksRaysLongerThanAFloatSumCanCount) {
     std::int64_t visits = 0;
     Cell last{};
     float lastDistance = 0.0F;
@@ -75,7 +75,7 @@ TEST(GridRayTest, WalksRaysLongerThanAFloatSumCanCount) {
     EXPECT_FLOAT_EQ(lastDistance, 16799999.5F);
 }
 
-TEST(GridRayTest, CastsOverCellGridsFromInsideAndOutside) {
+TEST(GridRay2DTest, CastsOverCellGridsFromInsideAndOutside) {
     CellGrid grid(8, 8);
     grid.set({5, 3}, 1);
     const haylen::math::Vec2 cellSize{16.0F, 16.0F};
@@ -103,7 +103,7 @@ TEST(GridRayTest, CastsOverCellGridsFromInsideAndOutside) {
     EXPECT_THROW((void)GridRay::cast(haylen::math::Ray2D{{8.0F, 56.0F}, {1.0F, 0.0F}}, {-16.0F, 16.0F}, grid), std::invalid_argument);
 }
 
-TEST(BresenhamTest, DrawsLinesAndCircles) {
+TEST(Bresenham2DTest, DrawsLinesAndCircles) {
     Cells cells;
     Bresenham::line({0, 0}, {5, 2}, cells);
     EXPECT_EQ(cells, (Cells{{0, 0}, {1, 0}, {2, 1}, {3, 1}, {4, 2}, {5, 2}}));
@@ -128,7 +128,7 @@ TEST(BresenhamTest, DrawsLinesAndCircles) {
     EXPECT_THROW(Bresenham::circle({0, 0}, -1, cells), std::invalid_argument);
 }
 
-TEST(FieldOfViewTest, SeesOpenRoomsAndHidesCellsBehindWalls) {
+TEST(FieldOfView2DTest, SeesOpenRoomsAndHidesCellsBehindWalls) {
     CellGrid grid(21, 21);
     for (int y = 0; y < 21; ++y) {
         grid.set({14, y}, y == 10 ? 0 : 1);
@@ -151,7 +151,7 @@ TEST(FieldOfViewTest, SeesOpenRoomsAndHidesCellsBehindWalls) {
     EXPECT_THROW(FieldOfView::compute({0, 0}, -1, [](Cell) { return false; }, [](Cell) {}), std::invalid_argument);
 }
 
-TEST(FieldOfViewTest, IsSymmetricBetweenOpenCells) {
+TEST(FieldOfView2DTest, IsSymmetricBetweenOpenCells) {
     constexpr int kSize = 24;
     constexpr int kRadius = 9;
     CellGrid grid(kSize, kSize);
@@ -196,7 +196,7 @@ TEST(FieldOfViewTest, IsSymmetricBetweenOpenCells) {
     EXPECT_GT(pairs, 1000);
 }
 
-TEST(VisibilityPolygonTest, OutlinesWhatAPointSeesAmongWalls) {
+TEST(VisibilityPolygon2DTest, OutlinesWhatAPointSeesAmongWalls) {
     VisibilityPolygon visibility;
     const haylen::math::Rect2D room{0.0F, 0.0F, 100.0F, 100.0F};
     const std::vector<haylen::math::Vec2>& open = visibility.compute({50.0F, 50.0F}, {}, room);
@@ -224,7 +224,7 @@ TEST(VisibilityPolygonTest, OutlinesWhatAPointSeesAmongWalls) {
     EXPECT_THROW((void)visibility.compute({50.0F, 50.0F}, pillar, {0.0F, 0.0F, std::numeric_limits<float>::infinity(), 100.0F}), std::invalid_argument);
 }
 
-TEST(FloodFillTest, FillsConnectedCellsOfTheSameValue) {
+TEST(FloodFill2DTest, FillsConnectedCellsOfTheSameValue) {
     CellGrid grid(5, 5);
     for (int x = 0; x < 5; ++x) {
         grid.set({x, 2}, 1);
@@ -255,7 +255,7 @@ TEST(FloodFillTest, FillsConnectedCellsOfTheSameValue) {
     EXPECT_EQ(cells.size(), 6U);
 }
 
-TEST(ConnectedComponentsTest, NumbersIslandsAndRegions) {
+TEST(ConnectedComponents2DTest, NumbersIslandsAndRegions) {
     CellGrid grid(6, 4);
     for (const Cell land : {Cell{0, 0}, {1, 0}, {1, 1}, {3, 1}, {4, 2}, {5, 3}, {0, 3}}) {
         grid.set(land, 1);
@@ -277,7 +277,7 @@ TEST(ConnectedComponentsTest, NumbersIslandsAndRegions) {
     EXPECT_THROW(ConnectedComponents::label(grid, {}, wrong), std::invalid_argument);
 }
 
-TEST(UnionFindTest, MergesSetsAndTracksTheirSizes) {
+TEST(UnionFind2DTest, MergesSetsAndTracksTheirSizes) {
     UnionFind sets(5);
     EXPECT_EQ(sets.getSetCount(), 5U);
     EXPECT_TRUE(sets.unite(0, 1));

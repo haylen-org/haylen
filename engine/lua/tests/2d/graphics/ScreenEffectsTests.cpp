@@ -20,7 +20,7 @@
 
 namespace haylen::lua::graphics2d {
 
-TEST(ScreenEffectsTest, CameraFlashFadesOverWorldCanvases) {
+TEST(ScreenEffects2DTest, CameraFlashFadesOverWorldCanvases) {
     haylen::graphics2d::Camera camera;
     EXPECT_EQ(camera.getFlash().a, 0.0F);
     camera.flash(haylen::math::Color{1.0F, 1.0F, 1.0F, 0.8F}, 0.5F);
@@ -45,7 +45,7 @@ TEST(ScreenEffectsTest, CameraFlashFadesOverWorldCanvases) {
     EXPECT_EQ(stats.sprites, 3U);
 }
 
-TEST(ScreenEffectsTest, DistortionDrawsGoIntoTheMapOfCompositedCanvases) {
+TEST(ScreenEffects2DTest, DistortionDrawsGoIntoTheMapOfCompositedCanvases) {
     test::LuaFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
     const haylen::graphics2d::DrawOrder bending{.distortion = 0.5F};
@@ -100,7 +100,7 @@ TEST(ScreenEffectsTest, DistortionDrawsGoIntoTheMapOfCompositedCanvases) {
     fixture.frames(1);
 }
 
-TEST(ScreenEffectsTest, BloomAndBlurAddPassesAtHalfTheSize) {
+TEST(ScreenEffects2DTest, BloomAndBlurAddPassesAtHalfTheSize) {
     test::LuaFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
     // clang-format off
@@ -141,7 +141,7 @@ TEST(ScreenEffectsTest, BloomAndBlurAddPassesAtHalfTheSize) {
     EXPECT_THROW(renderer.beginWorld(haylen::graphics2d::Camera{}, {.postProcess = haylen::graphics2d::PostProcess{.grain = 1.5F}}), std::invalid_argument);
 }
 
-TEST(ScreenEffectsTest, SpriteEffectsDrawInOneCallPerTexture) {
+TEST(ScreenEffects2DTest, SpriteEffectsDrawInOneCallPerTexture) {
     test::LuaFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(16, 16, haylen::math::Color::white()));
     // clang-format off
@@ -169,7 +169,7 @@ TEST(ScreenEffectsTest, SpriteEffectsDrawInOneCallPerTexture) {
     fixture.frames(1);
 }
 
-TEST(ScreenEffectsTest, LuaReachesFlashDistortionPostProcessingAndSpriteEffects) {
+TEST(ScreenEffects2DTest, LuaReachesFlashDistortionPostProcessingAndSpriteEffects) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

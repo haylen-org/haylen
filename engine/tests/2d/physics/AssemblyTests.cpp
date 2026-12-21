@@ -16,7 +16,7 @@
 
 namespace haylen::physics2d {
 
-class AssemblyTest : public ::testing::Test {
+class Assembly2DTest : public ::testing::Test {
   protected:
     void simulate(float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
@@ -32,7 +32,7 @@ class AssemblyTest : public ::testing::Test {
     World2D world{{}, backend};
 };
 
-TEST_F(AssemblyTest, RopesChainTheirSegmentsAndHang) {
+TEST_F(Assembly2DTest, RopesChainTheirSegmentsAndHang) {
     Body2D hook = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
     Rope2D rope = Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {200.0F, 0.0F}, .segments = 10, .linearDamping = 1.0F, .startBody = hook});
     EXPECT_EQ(rope.getBodies().size(), 10U);
@@ -63,7 +63,7 @@ TEST_F(AssemblyTest, RopesChainTheirSegmentsAndHang) {
     EXPECT_EQ(world.getBodyCount(), 1U);
 }
 
-TEST_F(AssemblyTest, BridgesHoldLoadsBetweenPinnedEnds) {
+TEST_F(Assembly2DTest, BridgesHoldLoadsBetweenPinnedEnds) {
     Rope2D bridge = Rope2D::createBridge(world, {.start = {0.0F, 100.0F}, .end = {300.0F, 100.0F}, .segments = 12, .thickness = 8.0F});
     // Eleven joints between planks and one at each end, which the world holds, so the bridge needs no length limit.
     EXPECT_EQ(bridge.getJoints().size(), 13U);
@@ -79,7 +79,7 @@ TEST_F(AssemblyTest, BridgesHoldLoadsBetweenPinnedEnds) {
     EXPECT_EQ(world.getBodyCount(), 1U);
 }
 
-TEST_F(AssemblyTest, RagdollsFallAsOneFigure) {
+TEST_F(Assembly2DTest, RagdollsFallAsOneFigure) {
     ground({0.0F, 300.0F}, {1000.0F, 20.0F});
     Ragdoll2D ragdoll = Ragdoll2D::create(world, {.position = {0.0F, 100.0F}, .height = 128.0F, .stiffness = 0.3F});
     EXPECT_EQ(ragdoll.getBodies().size(), Ragdoll2D::kPartCount);
@@ -106,7 +106,7 @@ TEST_F(AssemblyTest, RagdollsFallAsOneFigure) {
     EXPECT_EQ(world.getBodyCount(), 1U);
 }
 
-TEST_F(AssemblyTest, OneWayPlatformsLetBodiesUpFromBelow) {
+TEST_F(Assembly2DTest, OneWayPlatformsLetBodiesUpFromBelow) {
     Body2D platform = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 10.0F}}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {0.0F, 0.0F}});
     EXPECT_EQ(platform.getMaterial().oneWay, math::Vec2(0.0F, -1.0F));
 
@@ -126,7 +126,7 @@ TEST_F(AssemblyTest, OneWayPlatformsLetBodiesUpFromBelow) {
     EXPECT_THROW(platform.setMaterial({.oneWay = math::Vec2{}}), std::invalid_argument);
 }
 
-TEST_F(AssemblyTest, OneWayDirectionsTurnWithTheirBody) {
+TEST_F(Assembly2DTest, OneWayDirectionsTurnWithTheirBody) {
     // Upside down, a platform that points up lets bodies fall through from above and stops them from below.
     (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 10.0F}}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {0.0F, 0.0F}, .rotation = std::numbers::pi_v<float>});
     const std::shared_ptr<const CollisionShape2D> circle = CollisionShape2D::make(CollisionShape2D::Circle{8.0F});
@@ -137,7 +137,7 @@ TEST_F(AssemblyTest, OneWayDirectionsTurnWithTheirBody) {
     EXPECT_GT(thrown.getPosition().y, 5.0F);
 }
 
-TEST_F(AssemblyTest, ConveyorsCarryBodiesAlongTheirSurface) {
+TEST_F(Assembly2DTest, ConveyorsCarryBodiesAlongTheirSurface) {
     Body2D belt = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{2000.0F, 10.0F}}), .material = {.friction = 0.8F, .tangentSpeed = 120.0F}, .position = {0.0F, 0.0F}});
     EXPECT_NEAR(belt.getMaterial().tangentSpeed, 120.0F, 1e-3F);
 
@@ -151,7 +151,7 @@ TEST_F(AssemblyTest, ConveyorsCarryBodiesAlongTheirSurface) {
     EXPECT_LT(crate.getLinearVelocity().x, -100.0F);
 }
 
-TEST_F(AssemblyTest, MaterialsReachBodiesAtRest) {
+TEST_F(Assembly2DTest, MaterialsReachBodiesAtRest) {
     // A crate that rests on a still belt starts moving once the belt runs, and slides down a ramp once the ramp turns to ice, although nothing moved between them.
     const std::shared_ptr<const CollisionShape2D> box = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}});
     Body2D belt = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{2000.0F, 10.0F}}), .material = {.friction = 0.8F}, .position = {0.0F, 0.0F}});
@@ -171,7 +171,7 @@ TEST_F(AssemblyTest, MaterialsReachBodiesAtRest) {
     EXPECT_GT(block.getLinearVelocity().getLength(), 100.0F);
 }
 
-TEST_F(AssemblyTest, RopesWithALengthLimitHoldHeavyLoads) {
+TEST_F(Assembly2DTest, RopesWithALengthLimitHoldHeavyLoads) {
     // A load a hundred times the mass of a segment stretches a plain chain, and the length limit holds it at the length of the rope.
     for (const bool limited : {false, true}) {
         World2D chain{{}, backend};
@@ -191,7 +191,7 @@ TEST_F(AssemblyTest, RopesWithALengthLimitHoldHeavyLoads) {
     }
 }
 
-TEST_F(AssemblyTest, CutRopesFallApart) {
+TEST_F(Assembly2DTest, CutRopesFallApart) {
     // The length limit of a rope goes with the first link that is cut, broken or lost with its segment, so the loose pieces fall instead of hanging in the air at the length of the rope.
     ground({0.0F, 700.0F}, {2000.0F, 40.0F});
     const Body2D lamp = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{20.0F}), .position = {300.0F, 300.0F}});
@@ -216,7 +216,7 @@ TEST_F(AssemblyTest, CutRopesFallApart) {
     EXPECT_LT(loose.getBodies().front().getPosition().y, 160.0F);
 }
 
-TEST_F(AssemblyTest, RagdollsComputeJointStiffnessFromTheirSize) {
+TEST_F(Assembly2DTest, RagdollsComputeJointStiffnessFromTheirSize) {
     // A stiff figure of any size and scale bends its joints with torques that grow with its weight, and a limp one keeps none.
     const Ragdoll2D small = Ragdoll2D::create(world, {.height = 100.0F, .stiffness = 0.5F});
     const Ragdoll2D tall = Ragdoll2D::create(world, {.position = {400.0F, 0.0F}, .height = 200.0F, .stiffness = 0.5F, .filter = {.group = -2}});
@@ -230,7 +230,7 @@ TEST_F(AssemblyTest, RagdollsComputeJointStiffnessFromTheirSize) {
     EXPECT_NEAR(small.getMass() * 4.0F, tall.getMass(), tall.getMass() * 0.01F);
 }
 
-TEST_F(AssemblyTest, GrabbersDragRagdollsOverSteps) {
+TEST_F(Assembly2DTest, GrabbersDragRagdollsOverSteps) {
     // A ragdoll lying in front of a step follows a drag by one hand up onto the step and over it, the regression of figures stuck on stairs.
     ground({0.0F, 300.0F}, {2000.0F, 40.0F});
     ground({300.0F, 220.0F}, {300.0F, 120.0F});
@@ -258,7 +258,7 @@ TEST_F(AssemblyTest, GrabbersDragRagdollsOverSteps) {
     }
 }
 
-TEST_F(AssemblyTest, GrabbersLiftWholeAssemblies) {
+TEST_F(Assembly2DTest, GrabbersLiftWholeAssemblies) {
     // A grabber holding the end of a chain of ten links lifts the whole chain, because it pulls with the weight of everything joined to the link.
     const std::shared_ptr<const CollisionShape2D> link = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 8.0F}});
     Body2D previous = world.addBody({.shape = link, .position = {0.0F, 0.0F}});
@@ -283,7 +283,7 @@ TEST_F(AssemblyTest, GrabbersLiftWholeAssemblies) {
     EXPECT_THROW(Grabber2D(world, {.strength = 0.0F}), std::invalid_argument);
 }
 
-TEST_F(AssemblyTest, OneWayPlatformsDoNotSnapBodiesUpFromInside) {
+TEST_F(Assembly2DTest, OneWayPlatformsDoNotSnapBodiesUpFromInside) {
     // A ball that rises halfway into a platform and stops there falls back under it instead of popping up on top.
     (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 40.0F}}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {0.0F, 0.0F}});
     // From 60 units below the top surface at 20 units, a throw that peaks 10 units inside the platform needs this speed.
@@ -293,7 +293,7 @@ TEST_F(AssemblyTest, OneWayPlatformsDoNotSnapBodiesUpFromInside) {
     EXPECT_GT(ball.getPosition().y, 20.0F);
 }
 
-TEST_F(AssemblyTest, OneWayPlatformsCatchFastFalls) {
+TEST_F(Assembly2DTest, OneWayPlatformsCatchFastFalls) {
     // Bodies falling fast land on a thin static one-way platform and on a moving one, wherever they hit it.
     const std::shared_ptr<const CollisionShape2D> surface = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 8.0F}});
     const Material2D oneWay{.oneWay = math::Vec2{0.0F, -1.0F}};
@@ -314,7 +314,7 @@ TEST_F(AssemblyTest, OneWayPlatformsCatchFastFalls) {
     }
 }
 
-TEST_F(AssemblyTest, OneWayPlatformsHoldWhatLandsDeepInThem) {
+TEST_F(Assembly2DTest, OneWayPlatformsHoldWhatLandsDeepInThem) {
     // A character that falls from the top of a jump onto a platform moves too little per step for continuous collision and lands several units deep, and the platform keeps holding it while the solver pushes it out, from every height.
     World2D steep({.gravity = {0.0F, 2200.0F}}, backend);
     const std::shared_ptr<const CollisionShape2D> platform = CollisionShape2D::make(CollisionShape2D::Box{{160.0F, 16.0F}});
@@ -338,7 +338,7 @@ TEST_F(AssemblyTest, OneWayPlatformsHoldWhatLandsDeepInThem) {
     }
 }
 
-TEST_F(AssemblyTest, DropThroughPassesOnePlatform) {
+TEST_F(Assembly2DTest, DropThroughPassesOnePlatform) {
     // A body that drops through the platform it stands on lands on the next one below.
     const std::shared_ptr<const CollisionShape2D> platform = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 8.0F}});
     for (const float y : {0.0F, 60.0F, 120.0F}) {

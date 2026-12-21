@@ -6,14 +6,14 @@
 
 namespace haylen::lua::math {
 
-TEST(ColorLuaTest, ReadsLuminanceContrastAndTheContrastingColor) {
+TEST(ColorTest, ReadsLuminanceContrastAndTheContrastingColor) {
     test::LuaFixture fixture;
     fixture.runLua("m = require('haylen.math') night = m.color('#FF1E2A44')");
     EXPECT_EQ(fixture.lua("return tostring(night:dark()) .. ' ' .. night:contrastingColor():toHex() .. ' ' .. string.format('%.1f', m.contrast(m.black(), m.white()))"), "true #FFFFFFFF 21.0");
     EXPECT_EQ(fixture.lua("return string.format('%.3f', m.white():luminance())"), "1.000");
 }
 
-TEST(ColorLuaTest, ConvertsToHsvAndBlendsAroundTheHueCircle) {
+TEST(ColorTest, ConvertsToHsvAndBlendsAroundTheHueCircle) {
     test::LuaFixture fixture;
     fixture.runLua("m = require('haylen.math')");
 
@@ -25,7 +25,7 @@ TEST(ColorLuaTest, ConvertsToHsvAndBlendsAroundTheHueCircle) {
     EXPECT_EQ(fixture.lua("return tostring(m.color(1, 0, 0):lerpHsv({1, 1, 1}, 0.5))"), "#FFFF8080");
 }
 
-TEST(Transform2DLuaTest, RaisesAPlainErrorForAnInverseThatDoesNotExist) {
+TEST(Transform2DTest, RaisesAPlainErrorForAnInverseThatDoesNotExist) {
     test::LuaFixture fixture;
     fixture.runLua("m = require('haylen.math')");
     EXPECT_EQ(fixture.lua("return tostring(m.scaling({0, 1}):isInvertible()) .. ' ' .. tostring(m.scaling({2, 2}):isInvertible())"), "false true");

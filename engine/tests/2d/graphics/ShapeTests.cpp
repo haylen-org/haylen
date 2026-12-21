@@ -24,7 +24,7 @@
 namespace haylen::graphics2d {
 
 // Reads the fields of a packed shape at the offsets the vertex layout of the shape program gives them, and opens the canvases that shapes are packed for.
-class ShapeRecordTest : public ::testing::Test {
+class ShapeRecord2DTest : public ::testing::Test {
   protected:
     template <typename T> [[nodiscard]] static T at(const GpuInstance& packed, std::size_t offset) {
         const auto bytes = std::bit_cast<std::array<std::uint8_t, sizeof(GpuInstance)>>(packed);
@@ -53,9 +53,9 @@ class ShapeRecordTest : public ::testing::Test {
     }
 };
 
-using ShapeCanvasTest = ShapeRecordTest;
+using ShapeCanvas2DTest = ShapeRecord2DTest;
 
-TEST_F(ShapeRecordTest, PacksTheFieldsTheShapeProgramReads) {
+TEST_F(ShapeRecord2DTest, PacksTheFieldsTheShapeProgramReads) {
     const Shape shape{
         .bounds = {10.0F, 20.0F, 40.0F, 16.0F},
         .radii = {4.0F, 8.0F, 100.0F, 0.0F},
@@ -101,7 +101,7 @@ TEST_F(ShapeRecordTest, PacksTheFieldsTheShapeProgramReads) {
 }
 
 // The last number of the form tells the shape program to measure an ellipse instead of the rounded rectangle, while the radii of an ellipse go unused.
-TEST_F(ShapeRecordTest, PacksItsKind) {
+TEST_F(ShapeRecord2DTest, PacksItsKind) {
     EXPECT_EQ(at<std::uint16_t>(GpuInstance::makeShape({.kind = Shape::Kind::Ellipse, .bounds = {0.0F, 0.0F, 40.0F, 20.0F}}, 1.0F), 38), 1U);
     EXPECT_EQ(at<std::uint16_t>(GpuInstance::makeShape({.bounds = {0.0F, 0.0F, 40.0F, 20.0F}}, 1.0F), 38), 0U);
     EXPECT_EQ(core::EnumNames<Shape::Kind>::fromName("ellipse"), Shape::Kind::Ellipse);
@@ -110,7 +110,7 @@ TEST_F(ShapeRecordTest, PacksItsKind) {
 }
 
 // The fade of an edge spans one pixel of the destination, so the quad of a shape reaches one pixel past its edge, plus half its softness, whatever the zoom of the canvas and the density of the screen.
-TEST_F(ShapeCanvasTest, ReachesOnePixelPastTheEdgeAtEveryScale) {
+TEST_F(ShapeCanvas2DTest, ReachesOnePixelPastTheEdgeAtEveryScale) {
     test::EngineFixture fixture;
     RendererState state{fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer()};
     state.white = fixture.engine().getGraphics().getWhiteTexture();
@@ -136,7 +136,7 @@ TEST_F(ShapeCanvasTest, ReachesOnePixelPastTheEdgeAtEveryScale) {
 }
 
 // A polygon fills its triangles half a pixel inside its outline and fades out over a fringe that ends half a pixel outside it, so its edge spans one pixel at every scale and in either winding.
-TEST(PolygonMeshTest, FadesTheEdgeOverOnePixelAtEveryScale) {
+TEST(PolygonMesh2DTest, FadesTheEdgeOverOnePixelAtEveryScale) {
     const std::vector<haylen::math::Vec2> square{{0.0F, 0.0F}, {10.0F, 0.0F}, {10.0F, 10.0F}, {0.0F, 10.0F}};
     const std::vector<haylen::math::Vec2> reversed{square.rbegin(), square.rend()};
     const std::uint32_t color = haylen::math::Color::fromHex(0xFF336699U).toRgba8();
@@ -171,7 +171,7 @@ TEST(PolygonMeshTest, FadesTheEdgeOverOnePixelAtEveryScale) {
 }
 
 // A hole fades its edge into the hole, away from the fill, and two pieces that share an edge fill up to it without a fringe, so they join without a seam while their outer edges fade.
-TEST(PolygonMeshTest, FadesHolesAndJoinsPiecesWithoutASeam) {
+TEST(PolygonMesh2DTest, FadesHolesAndJoinsPiecesWithoutASeam) {
     const std::vector<haylen::math::Vec2> holed{{0.0F, 0.0F}, {30.0F, 0.0F}, {30.0F, 30.0F}, {0.0F, 30.0F}, {10.0F, 10.0F}, {10.0F, 20.0F}, {20.0F, 20.0F}, {20.0F, 10.0F}};
     const std::array<std::uint32_t, 2> counts{4, 4};
     const std::uint32_t color = haylen::math::Color::white().toRgba8();
@@ -200,7 +200,7 @@ TEST(PolygonMeshTest, FadesHolesAndJoinsPiecesWithoutASeam) {
 }
 
 // Circles, rings, arcs and shapes draw as one quad each of the shape program, which merge into one call and upload no vertices, while sprites count only the sprites.
-TEST(ShapeDrawTest, DrawsEveryCurveAsOneQuadOfOneCall) {
+TEST(ShapeDraw2DTest, DrawsEveryCurveAsOneQuadOfOneCall) {
     test::EngineFixture fixture;
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [](haylen::core::Engine& engine) {

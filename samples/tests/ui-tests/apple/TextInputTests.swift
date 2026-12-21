@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // The address field of the test "Text fields", which capitalizes nothing and sits right above the keyboard, types through the software keyboard: each key types once, Backspace deletes, the screen holds still while the keyboard shows, the text and the keyboard stay when the device turns, the end of the page scrolls above the keyboard, and the keyboard follows the field that edits.
-class TextInputTests: HaylenUITestCase {
+class TextInputTests: HaylenUiTestCase {
     // The test project is an app of landscape.
     override var startOrientation: UIDeviceOrientation? {
         .landscapeLeft

@@ -6,12 +6,12 @@
 
 namespace haylen::lua::physics3d {
 
-class Chain3DLuaTest : public ::testing::Test {
+class Chain3DTest : public ::testing::Test {
   protected:
     test::LuaFixture fixture;
 };
 
-TEST_F(Chain3DLuaTest, HoldsLightLinksAtTheirLengthUnderAHeavyWeightWithItsTethers) {
+TEST_F(Chain3DTest, HoldsLightLinksAtTheirLengthUnderAHeavyWeightWithItsTethers) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
@@ -38,7 +38,7 @@ TEST_F(Chain3DLuaTest, HoldsLightLinksAtTheirLengthUnderAHeavyWeightWithItsTethe
     EXPECT_EQ(fixture.lua("return string.format('%s %s %.1f', chain:joint(1).type, chain:joint(13).first == chain:link(12), chain:link(1).mass)"), "point true 0.2");
 }
 
-TEST_F(Chain3DLuaTest, RaisesOnBadOptionsAndOnceItIsGone) {
+TEST_F(Chain3DTest, RaisesOnBadOptionsAndOnceItIsGone) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')

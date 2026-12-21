@@ -7,7 +7,7 @@
 namespace haylen::lua::physics3d {
 
 // Runs the `body3d`, `vehicle3d` and `vehicleWheel3d` components of 3D nodes, the `Vehicle3D` handle and the body of a `body3d` component from Lua on the headless engine.
-class VehicleComponentLuaTest : public ::testing::Test {
+class VehicleComponent3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
         // clang-format off
@@ -39,7 +39,7 @@ class VehicleComponentLuaTest : public ::testing::Test {
 };
 
 // A car of nodes builds its chassis and wheels from its children, drives forward, steers its front wheels, turns, and poses the models under its wheels.
-TEST_F(VehicleComponentLuaTest, DrivesAndTurnsACarOfNodes) {
+TEST_F(VehicleComponent3DTest, DrivesAndTurnsACarOfNodes) {
     // clang-format off
     fixture.runLua(R"(
         car = tree:add({name = 'car', position = m.vec3(0, 1, 0)})
@@ -70,7 +70,7 @@ TEST_F(VehicleComponentLuaTest, DrivesAndTurnsACarOfNodes) {
 }
 
 // A handle refuses inputs outside their ranges, names the world it lacks, and stops once its component goes away.
-TEST_F(VehicleComponentLuaTest, RefusesWithSentences) {
+TEST_F(VehicleComponent3DTest, RefusesWithSentences) {
     // clang-format off
     fixture.runLua(R"(
         lonelyPlace = nodes.newWorld()
@@ -92,7 +92,7 @@ TEST_F(VehicleComponentLuaTest, RefusesWithSentences) {
 }
 
 // A crate of nodes falls onto the floor with its node, its body answers through `physics3d.body` once it built, and its sync takes the names of its directions.
-TEST_F(VehicleComponentLuaTest, DropsACrateOfNodes) {
+TEST_F(VehicleComponent3DTest, DropsACrateOfNodes) {
     // clang-format off
     fixture.runLua(R"(
         crate = tree:add({name = 'crate', position = m.vec3(0, 3, 0)})

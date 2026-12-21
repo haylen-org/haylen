@@ -16,7 +16,7 @@
 namespace haylen::lua::tiled {
 
 // Builds the test maps with their tilesets and templates, and the package that holds them.
-TEST(TiledLuaTest, HandsDeeplyNestedGroupsToLua) {
+TEST(TiledTest, HandsDeeplyNestedGroupsToLua) {
     haylen::core::Json document = test::TiledMaps::orthogonalMap();
     haylen::core::Json group = haylen::core::Json::parse(R"({"id": 100, "name": "deepest", "type": "group", "layers": []})");
     for (int level = 1; level <= 60; ++level) {
@@ -31,7 +31,7 @@ TEST(TiledLuaTest, HandsDeeplyNestedGroupsToLua) {
     EXPECT_EQ(fixture.lua("local layers = require('haylen.tiled').newMap(require('haylen.assets').load('maps/island.tmj')):layers() local layer = layers[#layers] for level = 1, 60 do layer = layer.layers[1] end return layer.name"), "deepest");
 }
 
-TEST(TiledLuaTest, UsesMapsFromLua) {
+TEST(TiledTest, UsesMapsFromLua) {
     test::LuaFixture fixture(test::TiledMaps::packageFiles());
     // clang-format off
     fixture.runLua(R"(
@@ -99,7 +99,7 @@ TEST(TiledLuaTest, UsesMapsFromLua) {
     EXPECT_NE(fixture.lua("local layers = map.layers layers(data)").find("haylen.Map2D expected, got haylen.MapAsset2D"), std::string::npos);
 }
 
-TEST(TiledLuaTest, ExposesMapTilesetLayerAndPropertyDetails) {
+TEST(TiledTest, ExposesMapTilesetLayerAndPropertyDetails) {
     test::LuaFixture fixture(test::TiledMaps::packageFiles());
     fixture.runLua("tiled = require('haylen.tiled') assets = require('haylen.assets') map = tiled.newMap(assets.load('maps/island.tmj')) endless = tiled.newMap(assets.load('maps/infinite.tmj'))");
 
@@ -134,7 +134,7 @@ TEST(TiledLuaTest, ExposesMapTilesetLayerAndPropertyDetails) {
     EXPECT_EQ(fixture.lua("return tiled.tileId(5 | tiled.flipHorizontal | tiled.flipDiagonal) .. ' ' .. tiled.tileId(7)"), "5 7");
 }
 
-TEST(TiledLuaTest, BuildsMapsAtRunTime) {
+TEST(TiledTest, BuildsMapsAtRunTime) {
     test::LuaFixture fixture(test::TiledMaps::packageFiles());
     // clang-format off
     fixture.runLua(R"(

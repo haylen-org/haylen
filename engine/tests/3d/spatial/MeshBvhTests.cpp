@@ -18,7 +18,7 @@
 namespace haylen::spatial3d {
 
 // Checks the hierarchy of a mesh against a search through every triangle, on a soup of random triangles and on a grid of shared edges.
-class MeshBvhTest : public ::testing::Test {
+class MeshBvh3DTest : public ::testing::Test {
   protected:
     static constexpr int kGridSide = 24;
 
@@ -66,7 +66,7 @@ class MeshBvhTest : public ::testing::Test {
     }
 };
 
-TEST_F(MeshBvhTest, CastsRaysAndFindsPointsLikeASearchThroughEveryTriangle) {
+TEST_F(MeshBvh3DTest, CastsRaysAndFindsPointsLikeASearchThroughEveryTriangle) {
     math::Random random(61);
     const MeshBvh mesh(randomSoup(random, 1500));
     ASSERT_EQ(mesh.getTriangleCount(), 1500U);
@@ -124,7 +124,7 @@ TEST_F(MeshBvhTest, CastsRaysAndFindsPointsLikeASearchThroughEveryTriangle) {
     }
 }
 
-TEST_F(MeshBvhTest, FindsTheTrianglesInABoxBySeparatingAxes) {
+TEST_F(MeshBvh3DTest, FindsTheTrianglesInABoxBySeparatingAxes) {
     math::Random random(62);
     const MeshBvh mesh(randomSoup(random, 800));
     std::vector<std::uint32_t> found;
@@ -153,7 +153,7 @@ TEST_F(MeshBvhTest, FindsTheTrianglesInABoxBySeparatingAxes) {
     EXPECT_EQ(found, (std::vector<std::uint32_t>{0}));
 }
 
-TEST_F(MeshBvhTest, LetsNoRaySlipThroughTheSharedEdgesOfAGrid) {
+TEST_F(MeshBvh3DTest, LetsNoRaySlipThroughTheSharedEdgesOfAGrid) {
     const MeshBvh mesh = grid();
     ASSERT_EQ(mesh.getTriangleCount(), static_cast<std::size_t>(kGridSide * kGridSide * 2));
     for (int x = 1; x < kGridSide * 4; ++x) {
@@ -174,7 +174,7 @@ TEST_F(MeshBvhTest, LetsNoRaySlipThroughTheSharedEdgesOfAGrid) {
     EXPECT_FALSE(mesh.intersects({{3.3F, 2.0F, -4.4F}, math::Vec3::up()}));
 }
 
-TEST_F(MeshBvhTest, RefusesMeshesThatDoNotMakeWholeTriangles) {
+TEST_F(MeshBvh3DTest, RefusesMeshesThatDoNotMakeWholeTriangles) {
     EXPECT_EQ(errorOf([] { MeshBvh({0.0F, 1.0F}); }), "The positions of a mesh need three numbers for each vertex.");
     EXPECT_EQ(errorOf([] { MeshBvh({0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F}); }), "A mesh without indices needs three vertices for each triangle.");
     EXPECT_EQ(errorOf([] { MeshBvh({0.0F, 0.0F, std::numeric_limits<float>::quiet_NaN()}, {0, 0, 0}); }), "Every position of a mesh must be a finite number.");
@@ -189,7 +189,7 @@ TEST_F(MeshBvhTest, RefusesMeshesThatDoNotMakeWholeTriangles) {
     EXPECT_EQ(errorOf([&empty] { (void)empty.getTriangle(0); }), "The triangle count of the mesh is 0, so it has no triangle 0.");
 }
 
-TEST_F(MeshBvhTest, CastsAndMeasuresWithoutAllocating) {
+TEST_F(MeshBvh3DTest, CastsAndMeasuresWithoutAllocating) {
     const MeshBvh mesh = grid();
     std::vector<std::uint32_t> found;
     found.reserve(mesh.getTriangleCount());

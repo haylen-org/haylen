@@ -10,7 +10,7 @@
 namespace haylen::graphics2d {
 
 // Blends one pixel on the CPU the way a draw does: the shader writes the color of the draw, multiplied by its alpha when the blend mode expects that, and the pipeline blend of the mode mixes it with the target.
-class RendererStateTest : public ::testing::Test {
+class RendererState2DTest : public ::testing::Test {
   protected:
     using Mode = graphics::BlendMode::Type;
     using Factor = gpu::Device::BlendFactor;
@@ -56,7 +56,7 @@ class RendererStateTest : public ::testing::Test {
     }
 };
 
-TEST_F(RendererStateTest, BlendsTheStraightColorsOfDrawsInEveryModeButPremultiplied) {
+TEST_F(RendererState2DTest, BlendsTheStraightColorsOfDrawsInEveryModeButPremultiplied) {
     const math::Color target{0.6F, 0.4F, 0.2F, 1.0F};
     const math::Color color{0.5F, 1.0F, 0.0F, 0.5F};
 
@@ -100,7 +100,7 @@ TEST_F(RendererStateTest, BlendsTheStraightColorsOfDrawsInEveryModeButPremultipl
 }
 
 // A canvas begun before the first frame, when the screen has no size yet, covers no pixels instead of a frame of NaN that would reach the viewport of its pass.
-TEST(CanvasTest, CoversNothingOfADestinationWithoutArea) {
+TEST(Canvas2DTest, CoversNothingOfADestinationWithoutArea) {
     EXPECT_EQ(Canvas::frameOf({10.0F, 20.0F, 30.0F, 40.0F}, {}), math::Rect2D{});
     EXPECT_EQ(Canvas::frameOf({10.0F, 20.0F, 30.0F, 40.0F}, {0.0F, 0.0F, 100.0F, 0.0F}), math::Rect2D{});
     EXPECT_EQ(Canvas::frameOf({10.0F, 20.0F, 30.0F, 40.0F}, {0.0F, 0.0F, 100.0F, 200.0F}), (math::Rect2D{0.1F, 0.1F, 0.3F, 0.2F}));

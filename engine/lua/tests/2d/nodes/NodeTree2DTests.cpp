@@ -5,7 +5,7 @@
 
 namespace haylen::lua::nodes2d {
 
-TEST(Nodes2DLuaTest, BuildsSavesAndDestroysTreesFromLua) {
+TEST(Nodes2DTest, BuildsSavesAndDestroysTreesFromLua) {
     test::LuaFixture fixture({{"content/units/tank.png", test::TestFiles::toText(test::TestFiles::pngImage(32, 32, 0xFFFFFFFFU))}, {"content/units/tank.prefab", R"({"dimension": 2, "name": "tank", "components": {"sprite2d": {"texture": "units/tank.png"}}, "children": [{"name": "turret", "x": 8}]})"}});
     // clang-format off
     fixture.runLua(R"(
@@ -68,7 +68,7 @@ TEST(Nodes2DLuaTest, BuildsSavesAndDestroysTreesFromLua) {
     EXPECT_NE(fixture.lua("local gone = tree:add({}) gone:destroy() tree:newNodeList({gone})").find("The 2D node was destroyed."), std::string::npos);
 }
 
-TEST(Nodes2DLuaTest, DrawsTheComponentsThatCodeChanges) {
+TEST(Nodes2DTest, DrawsTheComponentsThatCodeChanges) {
     test::LuaFixture fixture({{"content/units/tank.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFFFFFFFFU))}});
     // clang-format off
     fixture.runLua(R"(
@@ -112,7 +112,7 @@ TEST(Nodes2DLuaTest, DrawsTheComponentsThatCodeChanges) {
     EXPECT_EQ(fixture.lua("return tostring(particles2d.emitter(sparks:component('particles2d')).count > 0)"), "true");
 }
 
-TEST(Nodes2DLuaTest, TweensNodesNatively) {
+TEST(Nodes2DTest, TweensNodesNatively) {
     test::LuaFixture fixture;
     fixture.runLua("nodes2d = require('haylen.nodes2d') tween = require('haylen.tween') nodesWorld = require('haylen.nodes').newWorld() tree = nodes2d.tree(nodesWorld) node = tree:add({}) tween.to(node, 0.5, {x = 100, color = '#FF000000'})");
     fixture.frames(60);

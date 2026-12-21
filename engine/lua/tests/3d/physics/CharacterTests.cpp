@@ -6,7 +6,7 @@
 
 namespace haylen::lua::physics3d {
 
-TEST(PhysicsCharacter3DLuaTest, WalksStandsAndReportsItsGround) {
+TEST(PhysicsCharacter3DTest, WalksStandsAndReportsItsGround) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -32,7 +32,7 @@ TEST(PhysicsCharacter3DLuaTest, WalksStandsAndReportsItsGround) {
     EXPECT_EQ(fixture.lua("hero:destroy() local ok, message = pcall(function() return hero.position end) return tostring(hero.valid) .. ' ' .. message:match('The 3D.*')"), "false The 3D character was destroyed.");
 }
 
-TEST(PhysicsCharacter3DLuaTest, HasABodyUnlessItsOptionsTurnItOff) {
+TEST(PhysicsCharacter3DTest, HasABodyUnlessItsOptionsTurnItOff) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

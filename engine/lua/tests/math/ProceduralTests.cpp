@@ -6,7 +6,7 @@
 
 namespace haylen::lua::math {
 
-TEST(MathArgumentsLuaTest, HandleNaNAndRejectInvalidRangesAndWeights) {
+TEST(MathArgumentsTest, HandleNaNAndRejectInvalidRangesAndWeights) {
     test::LuaFixture fixture;
     fixture.runLua("m = require('haylen.math')");
 

@@ -6,7 +6,7 @@
 
 namespace haylen::lua::graphics {
 
-TEST(ImageFiltersLuaTest, AppliesEffectsInPlaceAndOnTheTaskPool) {
+TEST(ImageFiltersTest, AppliesEffectsInPlaceAndOnTheTaskPool) {
     test::LuaFixture fixture;
     fixture.runLua("graphics = require('haylen.graphics') async = require('async') image = graphics.newImage(4, 4, '#FF0A141E')");
     EXPECT_EQ(fixture.lua("image:invert() return image:pixel(0, 0):toHex()"), "#FFF5EBE1");

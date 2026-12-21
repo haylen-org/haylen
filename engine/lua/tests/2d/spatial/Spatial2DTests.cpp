@@ -14,7 +14,7 @@ namespace haylen::lua::spatial2d {
 using Ids = std::vector<std::uint64_t>;
 
 // A screen point picks the entries under it once the camera turns it into a world point.
-TEST(Spatial2DLuaTest, PicksTheWorldPointUnderAScreenPoint) {
+TEST(Spatial2DTest, PicksTheWorldPointUnderAScreenPoint) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -35,7 +35,7 @@ TEST(Spatial2DLuaTest, PicksTheWorldPointUnderAScreenPoint) {
     EXPECT_EQ(fixture.lua("local tree = spatial2d.newAabbTree() tree:set(crate, {wx - 5, wy - 5, 10, 10}) return #tree:queryPoint({camera:screenToWorld(cx + 50, cy)})"), "1");
 }
 
-TEST(Spatial2DLuaTest, StoresLuaValuesInEveryStructure) {
+TEST(Spatial2DTest, StoresLuaValuesInEveryStructure) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -115,7 +115,7 @@ TEST(Spatial2DLuaTest, StoresLuaValuesInEveryStructure) {
     EXPECT_NE(fixture.lua("fill(spatial2d.newHashGrid(8)):nearest({0 / 0, 0}, {maxDistance = 10})").find("point must be finite"), std::string::npos);
 }
 
-TEST(Spatial2DLuaTest, NearestNeverOffersValuesThatAcceptRemoved) {
+TEST(Spatial2DTest, NearestNeverOffersValuesThatAcceptRemoved) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

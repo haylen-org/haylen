@@ -12,7 +12,7 @@
 
 namespace haylen::physics2d {
 
-class VehicleTest : public ::testing::Test {
+class Vehicle2DTest : public ::testing::Test {
   protected:
     void simulate(float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
@@ -24,7 +24,7 @@ class VehicleTest : public ::testing::Test {
     World2D world{{}, backend};
 };
 
-TEST_F(VehicleTest, DrivesOnItsMotorsAndBrakes) {
+TEST_F(Vehicle2DTest, DrivesOnItsMotorsAndBrakes) {
     (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{20000.0F, 20.0F}}), .position = {0.0F, 200.0F}});
     Vehicle2D car(world, {.position = {0.0F, 140.0F}, .drive = Vehicle2D::Drive::All});
     EXPECT_TRUE(car.isValid());
@@ -57,7 +57,7 @@ TEST_F(VehicleTest, DrivesOnItsMotorsAndBrakes) {
     EXPECT_EQ(world.getBodyCount(), 1U);
 }
 
-TEST_F(VehicleTest, KeepsItsWheelsDownAndCoasts) {
+TEST_F(Vehicle2DTest, KeepsItsWheelsDownAndCoasts) {
     // Full throttle from rest and its release never stand the car on its wheels, and the released car rolls on.
     (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{40000.0F, 20.0F}}), .position = {0.0F, 200.0F}});
     Vehicle2D car(world, {.position = {0.0F, 140.0F}});
@@ -82,7 +82,7 @@ TEST_F(VehicleTest, KeepsItsWheelsDownAndCoasts) {
     EXPECT_LT(car.getSpeed(), cruising);
 }
 
-TEST_F(VehicleTest, StopsAtTheWallsOfAnOpenRoad) {
+TEST_F(Vehicle2DTest, StopsAtTheWallsOfAnOpenRoad) {
     // The walls at both ends of an open chain collide, so a car at full throttle stays on its road.
     const std::vector<math::Vec2> outline{{-400.0F, -300.0F}, {-400.0F, 200.0F}, {1600.0F, 200.0F}, {1600.0F, -300.0F}};
     (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = outline})});
@@ -96,7 +96,7 @@ TEST_F(VehicleTest, StopsAtTheWallsOfAnOpenRoad) {
     EXPECT_LT(car.getBody().getPosition().y, 200.0F);
 }
 
-TEST_F(VehicleTest, TurnsItsNoseInTheAir) {
+TEST_F(Vehicle2DTest, TurnsItsNoseInTheAir) {
     // Without ground under the wheels the throttle lifts the nose, which turns the chassis counter-clockwise on screen.
     World2D space({.gravity = {}}, backend);
     Vehicle2D car(space, {.position = {0.0F, 0.0F}, .airControl = 6.0F});
@@ -110,7 +110,7 @@ TEST_F(VehicleTest, TurnsItsNoseInTheAir) {
     EXPECT_LT(car.getBody().getAngularVelocity(), -1.0F);
 }
 
-TEST_F(VehicleTest, TopDownCarsSteerGripAndDrift) {
+TEST_F(Vehicle2DTest, TopDownCarsSteerGripAndDrift) {
     World2D flat({.gravity = {}}, backend);
     TopDownVehicle2D car(flat, {.position = {0.0F, 0.0F}});
     car.setForward(1.0F);

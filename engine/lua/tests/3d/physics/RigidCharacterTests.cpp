@@ -6,7 +6,7 @@
 
 namespace haylen::lua::physics3d {
 
-TEST(PhysicsRigidCharacter3DLuaTest, StandsWalksAndReportsItsGroundAndBody) {
+TEST(PhysicsRigidCharacter3DTest, StandsWalksAndReportsItsGroundAndBody) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

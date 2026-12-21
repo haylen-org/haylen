@@ -22,9 +22,9 @@ from haylen.toolchains.gradle import Gradle
 
 
 class AndroidUiTests:
-    """Runs the UI tests of an app on an Android device or emulator, or on the phones of Device Farm: the app builds for the ABI of the device through the build that the pipeline hands the backend, and the runner of `engine/tests/ui/android` builds with the Kotlin tests of the folder `ui-tests/android` of the app into a test APK that instruments itself. Its instrumentation drives the installed app through UI Automator, the dialogs, the notifications, the home screen, the recent apps and the back button of the system included. A test that turns the device asks the run in a status of its report, and the run turns the emulator by its accelerometer through the console of the emulator, which an app that follows the sensor obeys, and gives the accelerometer back its reading after the run. The run fails on a failed test, copies back the screenshots of the tests, uninstalls the app and the runner, and shuts down an emulator that it started."""
+    """Runs the UI tests of an app on an Android device or emulator, or on the phones of Device Farm: the app builds for the ABI of the device through the build that the pipeline hands the backend, and the runner of `engine/tests/devices/android` builds with the Kotlin tests of the folder `ui-tests/android` of the app into a test APK that instruments itself. Its instrumentation drives the installed app through UI Automator, the dialogs, the notifications, the home screen, the recent apps and the back button of the system included. A test that turns the device asks the run in a status of its report, and the run turns the emulator by its accelerometer through the console of the emulator, which an app that follows the sensor obeys, and gives the accelerometer back its reading after the run. The run fails on a failed test, copies back the screenshots of the tests, uninstalls the app and the runner, and shuts down an emulator that it started."""
 
-    PROJECT = Repository.ENGINE / "tests" / "ui" / "android"
+    PROJECT = Repository.ENGINE / "tests" / "devices" / "android"
     # The folder of the tests of the runner inside the folder of the UI tests of an app, with their language and their files.
     RUNNER = "android"
     LANGUAGE = "Kotlin"

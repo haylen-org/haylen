@@ -1,7 +1,7 @@
 import XCTest
 
 #if os(iOS)
-class OrientationTests: HaylenUITestCase {
+class OrientationTests: HaylenUiTestCase {
     override func tearDownApp() throws {
         XCUIDevice.shared.orientation = .portrait
         try super.tearDownApp()
