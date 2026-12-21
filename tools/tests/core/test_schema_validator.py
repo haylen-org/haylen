@@ -20,3 +20,10 @@ class SchemaValidatorTest:
 
         schema = {"type": "object", "properties": {"delivery": {"type": "array", "items": {"type": "object", "required": ["mode"]}}}}
         assert SchemaValidator(schema).problems({"delivery": [{"mode": "required"}, {}]}) == ['Item 2 of "delivery" needs "mode".']
+
+    def test_a_list_of_the_wrong_length_says_how_many_items_it_holds_and_takes(self):
+        schema = {"type": "object", "properties": {"gravity": {"type": "array", "minItems": 3, "maxItems": 3}, "tags": {"type": "array", "minItems": 1}}}
+
+        assert SchemaValidator(schema).problems({"gravity": [0, -9.81]}) == ['The key "gravity" holds 2 items, and it takes at least 3.']
+        assert SchemaValidator(schema).problems({"gravity": [0, 1, 2, 3]}) == ['The key "gravity" holds 4 items, and it takes at most 3.']
+        assert SchemaValidator(schema).problems({"tags": []}) == ['The key "tags" must not be empty.']

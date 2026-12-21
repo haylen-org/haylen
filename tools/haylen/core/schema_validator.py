@@ -14,6 +14,15 @@ class SchemaValidator:
     """Checks a JSON document against a JSON Schema and describes every problem as a sentence that names the key and what it takes, so a manifest fails with all its problems at once."""
 
     RANGE_WORDS: ClassVar[dict[str, str]] = {"minimum": "at least", "exclusiveMinimum": "more than", "maximum": "at most", "exclusiveMaximum": "less than"}
+    # The bound and the unit of each count that a schema limits, such as the items of a list.
+    COUNT_WORDS: ClassVar[dict[str, tuple[str, str]]] = {
+        "minItems": ("at least", "items"),
+        "maxItems": ("at most", "items"),
+        "minProperties": ("at least", "keys"),
+        "maxProperties": ("at most", "keys"),
+        "minLength": ("at least", "characters"),
+        "maxLength": ("at most", "characters"),
+    }
     TYPE_WORDS: ClassVar[dict[str, str]] = {
         "object": "an object",
         "array": "a list",
@@ -106,8 +115,11 @@ class SchemaValidator:
             return f"{subject} has the key {json.dumps(instance)}, which does not have the form of its names."
         if kind in SchemaValidator.RANGE_WORDS:
             return f"{subject} is {json.dumps(instance)}, and it must be {SchemaValidator.RANGE_WORDS[kind]} {error.validator_value}."
-        if kind in {"minItems", "minProperties", "minLength"}:
+        if kind in {"minItems", "minProperties", "minLength"} and error.validator_value == 1:
             return f"{subject} must not be empty."
+        if kind in SchemaValidator.COUNT_WORDS:
+            bound, unit = SchemaValidator.COUNT_WORDS[kind]
+            return f"{subject} holds {len(instance)} {unit}, and it takes {bound} {error.validator_value}."
         if kind == "uniqueItems":
             return f"{subject} names an item more than once."
         if kind == "dependentRequired":
