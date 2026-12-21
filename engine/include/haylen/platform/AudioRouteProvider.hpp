@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `590ae6fadf26e25d0ad24ad456d79fc597c71411781efa833c66657d6b98d000`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `63696e6741fefd2eacfc1d074f0a819ec4606a0ee09eb793c2a7a3241ab19690`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
 
@@ -34,6 +35,7 @@ class AudioRouteProvider {
 
     [[nodiscard]] virtual std::uint32_t getChannels() noexcept = 0;
     virtual void request(std::uint32_t channels) = 0;
+    [[nodiscard]] virtual AudioRouteClient::Headphones getHeadphones() noexcept = 0;
 
   protected:
     AudioRouteProvider() = default;
@@ -47,8 +49,12 @@ class AudioRouteProvider {
         return haylen::core::ContractGuard::run(error, [&] { static_cast<AudioRouteProvider*>(self)->request(channels); });
     }
 
+    static uint32_t getHeadphonesEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, AudioRouteClient::kName, "getHeadphones", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<AudioRouteProvider*>(self)->getHeadphones()); });
+    }
+
     [[nodiscard]] static const HaylenPlatformAudioRouteTable& getTable() noexcept {
-        static constexpr HaylenPlatformAudioRouteTable table{.getChannels = &AudioRouteProvider::getChannelsEntry, .request = &AudioRouteProvider::requestEntry};
+        static constexpr HaylenPlatformAudioRouteTable table{.getChannels = &AudioRouteProvider::getChannelsEntry, .request = &AudioRouteProvider::requestEntry, .getHeadphones = &AudioRouteProvider::getHeadphonesEntry};
         return table;
     }
 };

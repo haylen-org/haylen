@@ -35,6 +35,7 @@
 #include "runtime/sdl/WindowService.hpp"
 #include "runtime/windows/Accessibility.hpp"
 #include "runtime/windows/AccessibilitySettings.hpp"
+#include "runtime/windows/AudioRoute.hpp"
 #include "runtime/windows/Battery.hpp"
 #include "runtime/windows/Desktop.hpp"
 #include "runtime/windows/Fonts.hpp"
@@ -96,6 +97,7 @@ void Services::provide(RuntimePlugin& runtime) {
     // clang-format on
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&Fonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<Links>()));
+    runtime.provide(port::Provision::of(std::make_shared<AudioRoute>()));
 
     const auto messages = std::make_shared<Messages>();
     runtime.addObserver(std::make_unique<Languages>(messages));

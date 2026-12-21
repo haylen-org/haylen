@@ -321,9 +321,13 @@ std::optional<Device::Refusal> Device::initialize(Connection& target, const Mixe
     return std::nullopt;
 }
 
-// An audio session that opens fewer channels than its route has opens the channels of the layout of the mix, or every channel of the route for a mix that follows the output, once the context activated the session.
+// An audio session that opens fewer channels than its route has opens the channels of the layout of the mix, or every channel of the route for a mix that follows the output, once the context activated the session. A route that answers no channels opens every channel of the route by itself.
 void Device::requestRoute(Connection& target, const Mixer::Setup& setup) {
     target.routeChannels = setup.route.getChannels();
+    if (target.routeChannels == 0) {
+        return;
+    }
+
     try {
         setup.route.request(std::min(target.routeChannels, getChannelLimit(setup)));
     } catch (const std::exception& error) {

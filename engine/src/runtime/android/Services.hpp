@@ -26,7 +26,7 @@
 
 namespace haylen::platform::android {
 
-// The services of Android, which reach the activity through JNI: the platform, its displays, the screen of the activity with its insets, orientation, bars, gestures, fold and cutouts, the Android parts of plugins, why it blocked a connection, the accessibility tree, the controllers, the outputs of the app in presentations on other displays, the video decoder of the media codecs and the fonts of the font matcher. The activity fills its display and hands the links that open the app to the activity that runs.
+// The services of Android, which reach the activity through JNI: the platform, its displays, the screen of the activity with its insets, orientation, bars, gestures, fold and cutouts, the Android parts of plugins, why it blocked a connection, the accessibility tree, the controllers, the outputs of the app in presentations on other displays, the video decoder of the media codecs, the fonts of the font matcher and the headphones of the route of the audio output. The activity fills its display and hands the links that open the app to the activity that runs.
 class Services final {
   public:
     // Provides the services, with the pieces of JNI of the Java VM and the instance of each capability, which the calls of the Java side reach through the process.

@@ -2062,26 +2062,45 @@
     {
       "name": "AudioRoute",
       "kind": "singleton",
-      "documentation": "The speakers of the route of the system audio output, on a platform whose audio session opens fewer channels than the route has unless an app asks for them, such as iOS, iPadOS, tvOS and visionOS. The mixer asks for the channels of its layout, or for every channel of the route when its layout follows the output, before it opens the output, and opens the output again when a change of the route leaves it with other speakers.",
+      "documentation": "The route of the system audio output: the speakers it plays, on a platform whose audio session opens fewer channels than the route has unless an app asks for them, such as iOS, iPadOS, tvOS and visionOS, and whether headphones play it, which binaural voices follow. The mixer asks for the channels of its layout, or for every channel of the route when its layout follows the output, before it opens the output, opens the output again when a change of the route leaves it with other speakers, and asks for the headphones when it starts, when the app becomes active and whenever the route changes.",
       "lua": {"module": "haylen.audio"},
-      "absent": "This platform opens the system audio output with every channel of its route, or the audio output of the platform follows the route itself.",
+      "absent": "This platform tells nothing of the route of its output, so the output opens with every channel of its route and the mixer does not know whether headphones play it.",
+      "enums": [
+        {
+          "name": "Headphones",
+          "documentation": "Whether headphones play the output.",
+          "values": [
+            {"name": "unknown", "documentation": "The system does not tell, such as for an output through USB that may be a headset or speakers."},
+            {"name": "connected", "documentation": "Headphones or a headset play the output, through a wire or Bluetooth."},
+            {"name": "disconnected", "documentation": "Speakers play the output, such as those of the device, a television or a car."}
+          ]
+        }
+      ],
       "functions": [
         {
           "name": "getChannels",
-          "documentation": "Returns the most channels that the route of the output plays now.",
+          "documentation": "Returns the most channels that the route of the output plays now, or 0 where the output opens with every channel of its route by itself, so the mixer asks for none.",
           "thread": "any",
           "errors": [],
           "parameters": [],
-          "returns": {"type": "u32", "documentation": "The channels of the route."}
+          "returns": {"type": "u32", "documentation": "The channels of the route, or 0."}
         },
         {
           "name": "request",
-          "documentation": "Asks the system to open the output with the channels, at most those of the route, which the output takes the next time it opens. The mixer asks on the thread that opens the output, once the audio session of the app is active.",
+          "documentation": "Asks the system to open the output with the channels, at most those of the route, which the output takes the next time it opens. The mixer asks on the thread that opens the output, once the audio session of the app is active, and only where `getChannels` answers more than 0.",
           "thread": "any",
           "errors": ["failed", "unsupported"],
           "parameters": [
             {"name": "channels", "type": "u32", "documentation": "The channels that the mixer asks for."}
           ]
+        },
+        {
+          "name": "getHeadphones",
+          "documentation": "Returns whether headphones play the route of the output now, as the system reports the kind of the device that plays it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<Headphones>", "documentation": "Whether headphones play the output."}
         }
       ]
     },

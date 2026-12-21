@@ -30,6 +30,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
+#include "haylen/platform/AudioRouteClient.hpp"
 #include "haylen/platform/Battery.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Fold.hpp"
@@ -338,6 +339,7 @@ class Device : public NativeWindow {
     std::atomic<int> systemFontLookups = 0;
     std::atomic<int> systemFontReads = 0;
     AudioOutputClient audioOutput;
+    AudioRouteClient audioRoute;
     NativeViewsClient nativeViews;
     SystemAnswer clipboardAnswer{.state = SystemAnswer::State::Granted};
     std::string clipboard;

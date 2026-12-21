@@ -74,6 +74,10 @@
     static void setMode(int, boolean);
 }
 
+-keep class dev.haylen.HaylenAudioRoute {
+    static boolean hasHeadphones();
+}
+
 -keep class dev.haylen.HaylenBackgroundAudio {
     static boolean isDeclared();
     static void setEnabled(boolean);

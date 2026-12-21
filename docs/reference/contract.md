@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 115 of the contract.
+The engine follows version 116 of the contract.
 
 ## The context content
 
@@ -3083,16 +3083,27 @@ The output that the mixer asks for.
 
 ### `haylen.platform.AudioRoute`
 
-A singleton service. The speakers of the route of the system audio output, on a platform whose audio session opens fewer channels than the route has unless an app asks for them, such as iOS, iPadOS, tvOS and visionOS. The mixer asks for the channels of its layout, or for every channel of the route when its layout follows the output, before it opens the output, and opens the output again when a change of the route leaves it with other speakers. The C++ layer calls it through `platform::AudioRouteClient` and implements it through `platform::AudioRouteProvider`.
+A singleton service. The route of the system audio output: the speakers it plays, on a platform whose audio session opens fewer channels than the route has unless an app asks for them, such as iOS, iPadOS, tvOS and visionOS, and whether headphones play it, which binaural voices follow. The mixer asks for the channels of its layout, or for every channel of the route when its layout follows the output, before it opens the output, opens the output again when a change of the route leaves it with other speakers, and asks for the headphones when it starts, when the app becomes active and whenever the route changes. The C++ layer calls it through `platform::AudioRouteClient` and implements it through `platform::AudioRouteProvider`.
 
-Without a provider: This platform opens the system audio output with every channel of its route, or the audio output of the platform follows the route itself.
+Without a provider: This platform tells nothing of the route of its output, so the output opens with every channel of its route and the mixer does not know whether headphones play it.
 
 In Lua: the module `haylen.audio` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getChannels()` | `u32` | `any` | None | Returns the most channels that the route of the output plays now. |
-| `request(channels: u32)` | Nothing | `any` | `failed`, `unsupported` | Asks the system to open the output with the channels, at most those of the route, which the output takes the next time it opens. The mixer asks on the thread that opens the output, once the audio session of the app is active. |
+| `getChannels()` | `u32` | `any` | None | Returns the most channels that the route of the output plays now, or 0 where the output opens with every channel of its route by itself, so the mixer asks for none. |
+| `request(channels: u32)` | Nothing | `any` | `failed`, `unsupported` | Asks the system to open the output with the channels, at most those of the route, which the output takes the next time it opens. The mixer asks on the thread that opens the output, once the audio session of the app is active, and only where `getChannels` answers more than 0. |
+| `getHeadphones()` | `enum<Headphones>` | `frame` | None | Returns whether headphones play the route of the output now, as the system reports the kind of the device that plays it. |
+
+#### The enum `AudioRoute.Headphones` of platform
+
+Whether headphones play the output.
+
+| Value | Description |
+| --- | --- |
+| `unknown` | The system does not tell, such as for an output through USB that may be a headset or speakers. |
+| `connected` | Headphones or a headset play the output, through a wire or Bluetooth. |
+| `disconnected` | Speakers play the output, such as those of the device, a television or a car. |
 
 ### `haylen.platform.NativeCalls`
 

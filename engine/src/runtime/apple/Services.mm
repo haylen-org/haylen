@@ -194,7 +194,6 @@ void Services::provide(RuntimePlugin& runtime) {
     const auto backgroundAudio = std::make_shared<BackgroundAudio>();
     runtime.addCapability(backgroundAudio);
     runtime.provide(port::Provision::of(backgroundAudio));
-    runtime.provide(port::Provision::of(std::make_shared<AudioRoute>()));
     runtime.addCapability(std::make_shared<BackgroundTaskFrames>());
     // UIKit suspends an app soon after it goes to the background, so what the app started there, such as the writes of its storage, holds the time that UIKit gives it to finish.
     const auto backgroundTime = std::make_shared<BackgroundTime>();
@@ -206,6 +205,7 @@ void Services::provide(RuntimePlugin& runtime) {
         .post = &Services::postToFrameThread})));
     // clang-format on
 #endif
+    runtime.provide(port::Provision::of(std::make_shared<AudioRoute>()));
 #if TARGET_OS_VISION
     runtime.provide(port::Provision::of(std::make_shared<WindowSize>()));
 #endif

@@ -123,14 +123,10 @@ class Mixer final {
         Hrtf,
     };
 
-    // Whether headphones play the mix, which the platform reports, and `Unknown` where it reports nothing.
-    enum class Headphones : std::uint8_t {
-        Unknown,
-        Connected,
-        Disconnected,
-    };
+    // Whether headphones play the mix, in the words of the route of the platform, which reports it, and `Unknown` where it reports nothing.
+    using Headphones = platform::AudioRouteClient::Headphones;
 
-    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.platform.AudioOutput`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port. The mix plays in the layout, which the output converts to the speakers it has, such as 5.1 mixed down to the two channels of headphones, and without a layout the mix follows the layout that the output reports each time it opens, in stereo until then and for a mixer without a device. Hosts give the device the route of their system output, `haylen.platform.AudioRoute`, where the audio session opens fewer channels than the route has unless the app asks for them, such as on iOS, and the device asks for the channels of the layout, or for every channel of the route without one, and opens again once a change of the route leaves it with other speakers. The most binaural voices bound how many positional voices play through the responses of the ears at once, the loudest first, while the others that ask for them play as a balance of the ears.
+    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.platform.AudioOutput`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port. The mix plays in the layout, which the output converts to the speakers it has, such as 5.1 mixed down to the two channels of headphones, and without a layout the mix follows the layout that the output reports each time it opens, in stereo until then and for a mixer without a device. Hosts give the device the route of their system output, `haylen.platform.AudioRoute`, and where its audio session opens fewer channels than the route has unless the app asks for them, such as on iOS, the device asks for the channels of the layout, or for every channel of the route without one, and opens again once a change of the route leaves it with other speakers. The most binaural voices bound how many positional voices play through the responses of the ears at once, the loudest first, while the others that ask for them play as a balance of the ears.
     struct Setup {
         bool device = true;
         bool keepsTime = false;
@@ -310,7 +306,7 @@ class Mixer final {
     void setBusPanningModel(BusId bus, PanningModel model);
     [[nodiscard]] PanningModel getBusPanningModel(BusId bus) const;
 
-    // Tells the mixer whether headphones play the mix, which the voices of the model `Auto` follow at once. The platform reports it as the route of the output changes.
+    // Tells the mixer whether headphones play the mix, which the voices of the model `Auto` follow at once. The audio plugin tells it what the route of the platform reports when it starts, when the app becomes active and whenever the route changes.
     void setHeadphones(Headphones value);
     [[nodiscard]] Headphones getHeadphones() const noexcept;
 
@@ -417,10 +413,6 @@ template <> struct EnumNames<haylen::audio::Mixer::Limit::Steal> : EnumTable<hay
 
 template <> struct EnumNames<haylen::audio::Mixer::PanningModel> : EnumTable<haylen::audio::Mixer::PanningModel> {
     static constexpr std::array<Entry, 4> kNames{{{"inherit", Value::Inherit}, {"auto", Value::Auto}, {"speakers", Value::Speakers}, {"hrtf", Value::Hrtf}}};
-};
-
-template <> struct EnumNames<haylen::audio::Mixer::Headphones> : EnumTable<haylen::audio::Mixer::Headphones> {
-    static constexpr std::array<Entry, 3> kNames{{{"unknown", Value::Unknown}, {"connected", Value::Connected}, {"disconnected", Value::Disconnected}}};
 };
 
 template <> struct EnumNames<haylen::audio::Mixer::OutputState> : EnumTable<haylen::audio::Mixer::OutputState> {

@@ -90,6 +90,7 @@ void AudioPlugin::start(core::Engine& engine) {
     }
 
     applyMute(engine);
+    followHeadphones();
     deviceConnection = core::ScopedConnection(output.deviceEventReceived.connect([this, &engine](Mixer::DeviceEvent deviceEvent) { handleDeviceEvent(engine, deviceEvent); }));
 
     // The mixer follows the facts of the platform before the listeners of the app hear them, so what they read of the audio is already true. Because iOS does not always report the end of an interruption, the audio comes back whenever the app becomes active again, as Apple recommends, and an output that the system refused tries to open again then. A reset of the audio services of the system, such as the media services of iOS, leaves the device silent, so the output opens again.
@@ -101,6 +102,7 @@ void AudioPlugin::start(core::Engine& engine) {
     listeners.add(events.on<core::Engine::AppActive>([this, &engine](const core::Engine::AppActive&, core::EventBus::Event&) {
         leaveBackground();
         applyMute(engine);
+        followHeadphones();
         endInterruption(engine);
     }, first));
     listeners.add(events.on<core::Engine::AppInactive>([this, &engine](const core::Engine::AppInactive&, core::EventBus::Event&) {
@@ -234,8 +236,16 @@ void AudioPlugin::handleDeviceEvent(core::Engine& engine, Mixer::DeviceEvent dev
 
         break;
     case Mixer::DeviceEvent::RouteChanged:
+        followHeadphones();
         engine.getEvents().emit(Mixer::AudioRouteChanged{});
         break;
+    }
+}
+
+// The route changes while the app is away without a word to an output that stopped, so the headphones are asked again whenever the app comes back.
+void AudioPlugin::followHeadphones() {
+    if (setup.route.isPresent()) {
+        mixer->setHeadphones(setup.route.getHeadphones());
     }
 }
 

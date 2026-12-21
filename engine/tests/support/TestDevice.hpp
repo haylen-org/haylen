@@ -32,6 +32,11 @@ class TestDevice final : public platform::headless::Device {
         audioOutput = value;
     }
 
+    // Provides the route of the audio output of a test, before the process starts, which tells the mixers of the engines whether headphones play.
+    void setAudioRoute(platform::AudioRouteClient value) noexcept {
+        audioRoute = value;
+    }
+
     // Provides the native views of a test, before the process starts, which the `nativeView` nodes of the GUIs show their views through.
     void setNativeViews(platform::NativeViewsClient value) noexcept {
         nativeViews = value;

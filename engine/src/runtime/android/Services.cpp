@@ -37,6 +37,7 @@
 #include "runtime/android/Activity.hpp"
 #include "runtime/android/AssetPackage.hpp"
 #include "runtime/android/AssetReader.hpp"
+#include "runtime/android/AudioRoute.hpp"
 #include "runtime/android/BackgroundAudio.hpp"
 #include "runtime/android/BackgroundTime.hpp"
 #include "runtime/android/Bridge.hpp"
@@ -146,6 +147,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     runtime.provide(port::Provision::of(screens));
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>([fonts](char32_t codePoint) { return fonts->find(codePoint); }, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(accessibility));
+    runtime.provide(port::Provision::of(std::make_shared<AudioRoute>(jni)));
     runtime.provide(port::Provision::of(std::make_shared<BackgroundAudio>(jni)));
     runtime.provide(port::Provision::of(backgroundHolds));
     runtime.provide(port::Provision::of(network));

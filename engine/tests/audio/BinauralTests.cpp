@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -9,7 +10,12 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/audio/HrtfSet.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/platform/AudioRouteProvider.hpp"
+#include "haylen/platform/Event.hpp"
+#include "support/EngineFixture.hpp"
 
 namespace haylen::audio {
 
@@ -20,6 +26,20 @@ class BinauralTest : public MixerFixture {
     struct Ears {
         std::vector<float> left;
         std::vector<float> right;
+    };
+
+    // A route of the platform that opens every channel itself, whose headphones the test plugs and unplugs.
+    class TestRoute final : public platform::AudioRouteProvider {
+      public:
+        [[nodiscard]] std::uint32_t getChannels() noexcept override {
+            return 0;
+        }
+        void request(std::uint32_t) override {}
+        [[nodiscard]] platform::AudioRouteClient::Headphones getHeadphones() noexcept override {
+            return headphones.load();
+        }
+
+        std::atomic<platform::AudioRouteClient::Headphones> headphones = platform::AudioRouteClient::Headphones::Connected;
     };
 
     static constexpr float kSilent = 1.0e-6F;
@@ -176,6 +196,26 @@ TEST_F(BinauralTest, PlaysTheResponsesThatTheAppGivesToTheVoicesThatStartAfterwa
 
     mixer.setHrtfSet(nullptr);
     EXPECT_EQ(mixer.getHrtfSet(), nullptr);
+}
+
+// The audio plugin asks the route of the platform for the headphones when it starts, when the route changes and when the app becomes active, since the route moves without a word while the output of an app in the background stopped.
+TEST_F(BinauralTest, FollowsTheHeadphonesThatTheRouteOfThePlatformReports) {
+    TestRoute route;
+    test::EngineFixture fixture({}, nullptr, {.audioRoute = route.getClient()});
+    core::Engine& engine = fixture.engine();
+    Mixer& audio = engine.getService<Audio>().getMixer();
+    EXPECT_EQ(audio.getHeadphones(), Mixer::Headphones::Connected);
+
+    route.headphones = Mixer::Headphones::Disconnected;
+    audio.reportDeviceEvent(Mixer::DeviceEvent::RouteChanged);
+    fixture.frames(1);
+    EXPECT_EQ(audio.getHeadphones(), Mixer::Headphones::Disconnected);
+
+    route.headphones = Mixer::Headphones::Connected;
+    engine.handleEvent({.type = platform::Event::Type::FocusLost});
+    EXPECT_EQ(audio.getHeadphones(), Mixer::Headphones::Disconnected);
+    engine.handleEvent({.type = platform::Event::Type::FocusGained});
+    EXPECT_EQ(audio.getHeadphones(), Mixer::Headphones::Connected);
 }
 
 } // namespace haylen::audio

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6aecda671bc7628ac40c72da1611334a0c76d809309d6439aac5430142fbad88`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8b29eb204003333f6567274053faf3968f5147b52a19974daa88ac5c39c45abb`.
 #pragma once
 
 #include <array>
@@ -11,16 +11,17 @@
 
 namespace haylen::lua::platform {
 
-// The client of the service `haylen.platform.AudioRoute` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The speakers of the route of the system audio output, on a platform whose audio session opens fewer channels than the route has unless an app asks for them, such as iOS, iPadOS, tvOS and visionOS. The mixer asks for the channels of its layout, or for every channel of the route when its layout follows the output, before it opens the output, and opens the output again when a change of the route leaves it with other speakers.
+// The client of the service `haylen.platform.AudioRoute` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The route of the system audio output: the speakers it plays, on a platform whose audio session opens fewer channels than the route has unless an app asks for them, such as iOS, iPadOS, tvOS and visionOS, and whether headphones play it, which binaural voices follow. The mixer asks for the channels of its layout, or for every channel of the route when its layout follows the output, before it opens the output, opens the output again when a change of the route leaves it with other speakers, and asks for the headphones when it starts, when the app becomes active and whenever the route changes.
 class AudioRouteClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.platform.AudioRoute";
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 3> methods{{
+        static constexpr std::array<luaL_Reg, 4> methods{{
             {"getChannels", &getChannels},
             {"request", &request},
+            {"getHeadphones", &getHeadphones},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -45,6 +46,17 @@ class AudioRouteClientBinding final {
             const auto channels = haylen::lua::Stack::read<std::uint32_t>(L, 2);
             client.request(channels);
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int getHeadphones(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::AudioRouteClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getHeadphones();
+            haylen::lua::Stack::push(L, result);
+            return 1;
         });
         // clang-format on
     }

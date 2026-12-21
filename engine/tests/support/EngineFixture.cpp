@@ -32,6 +32,7 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
 // The process of the fixture plays the app through the player the way the headless runtime does, with the package as the app that the device ships. The plugins of the process start before the first engine, the plugin of the headless runtime first.
 EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::unique_ptr<core::Application> application, Options options, ApplicationMaker maker) : nativeViews(options.nativeViews), headlessDevice(getUserDataDirectory()), firstApplication(std::move(application)), makeApplication(std::move(maker)) {
     headlessDevice.setAudioOutput(options.audioOutput);
+    headlessDevice.setAudioRoute(options.audioRoute);
     if (nativeViews != nullptr) {
         headlessDevice.setNativeViews(nativeViews->getClient());
     }

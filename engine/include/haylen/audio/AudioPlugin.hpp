@@ -55,6 +55,7 @@ class AudioPlugin final : public core::Plugin, public Audio {
     void leaveBackground();
     void followBackground(const core::Engine& engine);
     void applyMute(const core::Engine& engine);
+    void followHeadphones();
 
     Mixer::Setup setup;
     Decoders decoders;

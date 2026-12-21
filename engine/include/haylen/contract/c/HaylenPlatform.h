@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `35a9f2b6ec30e2ab6fefda7a255d4878d97896359b889749d86ee8ceda9380d9`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `774ef2915df5f291b17d2ba7ae13e8cbac02f8851d7e08625004a3f3cefece03`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -641,6 +641,9 @@ typedef struct HaylenPlatformAudioOutputRequest {
 
 // The id of the type of `HaylenPlatformAudioOutputRequest`, the hash of `haylen.platform.AudioOutput.Request`.
 static const uint64_t HAYLEN_PLATFORM_AUDIO_OUTPUT_REQUEST_TYPE = 0x6A7D075913460537ULL;
+
+// Whether headphones play the output.
+enum HaylenPlatformAudioRouteHeadphones { HAYLEN_PLATFORM_AUDIO_ROUTE_HEADPHONES_UNKNOWN = 0, HAYLEN_PLATFORM_AUDIO_ROUTE_HEADPHONES_CONNECTED = 1, HAYLEN_PLATFORM_AUDIO_ROUTE_HEADPHONES_DISCONNECTED = 2 };
 
 // The plugins whose native part the platform loaded.
 typedef struct HaylenPlatformNativeCallsPlugins {
@@ -1401,12 +1404,14 @@ typedef struct HaylenPlatformAudioOutputTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAudioRouteTable`.
 static const char HAYLEN_PLATFORM_AUDIO_ROUTE_SERVICE[] = "haylen.platform.AudioRoute";
 
-// The speakers of the route of the system audio output, on a platform whose audio session opens fewer channels than the route has unless an app asks for them, such as iOS, iPadOS, tvOS and visionOS. The mixer asks for the channels of its layout, or for every channel of the route when its layout follows the output, before it opens the output, and opens the output again when a change of the route leaves it with other speakers.
+// The route of the system audio output: the speakers it plays, on a platform whose audio session opens fewer channels than the route has unless an app asks for them, such as iOS, iPadOS, tvOS and visionOS, and whether headphones play it, which binaural voices follow. The mixer asks for the channels of its layout, or for every channel of the route when its layout follows the output, before it opens the output, opens the output again when a change of the route leaves it with other speakers, and asks for the headphones when it starts, when the app becomes active and whenever the route changes.
 typedef struct HaylenPlatformAudioRouteTable {
-    // Returns the most channels that the route of the output plays now.
+    // Returns the most channels that the route of the output plays now, or 0 where the output opens with every channel of its route by itself, so the mixer asks for none.
     uint32_t (*getChannels)(void* self);
-    // Asks the system to open the output with the channels, at most those of the route, which the output takes the next time it opens. The mixer asks on the thread that opens the output, once the audio session of the app is active.
+    // Asks the system to open the output with the channels, at most those of the route, which the output takes the next time it opens. The mixer asks on the thread that opens the output, once the audio session of the app is active, and only where `getChannels` answers more than 0.
     HaylenResult (*request)(void* self, uint32_t channels, HaylenError* error);
+    // Returns whether headphones play the route of the output now, as the system reports the kind of the device that plays it.
+    uint32_t (*getHeadphones)(void* self);
 } HaylenPlatformAudioRouteTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNativeCallsTable`.
