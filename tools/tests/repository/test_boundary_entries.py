@@ -44,7 +44,7 @@ class BoundaryEntriesTest:
     def test_the_callbacks_of_c_are_found(self):
         sources = {name: text for name, text in EngineSources.read().items() if name.startswith(("engine/src/", "engine/include/"))}
         found = {CallbackEntries.display(callback) for callback in CallbackEntries(sources).c_callbacks()}
-        assert {"Device::onData", "Runtime::onIterate", "Desktop::windowProcedure", "Network::changed", "OneWayFilter::preSolve", *BoundaryEntriesTest.OUTSIDE} <= found
+        assert {"Device::onData", "Runtime::onIterate", "Desktop::windowProcedure", "Network::changed", "ContactFilter::preSolve", *BoundaryEntriesTest.OUTSIDE} <= found
 
     def test_the_callback_scan_finds_what_the_rule_forbids(self):
         header = """
