@@ -18,6 +18,14 @@ MixerState::Voice::~Voice() {
     }
 }
 
+ma_data_source* MixerState::Voice::getSource() const noexcept {
+    if (bufferSource) {
+        return bufferSource->get();
+    }
+
+    return readerSource ? readerSource->get() : streamSource->get();
+}
+
 MixerState::~MixerState() {
     output.stop();
     voices.clear();
@@ -54,17 +62,103 @@ MixerState::Voice* MixerState::findVoice(Mixer::VoiceId id) const noexcept {
     return found == voices.end() ? nullptr : found->get();
 }
 
+void MixerState::startEngine(std::uint32_t sampleRate) {
+    ma_engine_config config = ma_engine_config_init();
+    config.noDevice = MA_TRUE;
+    config.noAutoStart = MA_TRUE;
+    config.channels = layout.getChannels();
+    config.sampleRate = sampleRate;
+    config.monoExpansionMode = ma_mono_expansion_mode_stereo_only;
+    if (ma_engine_init(&config, &engine) != MA_SUCCESS) {
+        throw std::runtime_error("The audio engine could not be started.");
+    }
+
+    engineReady = true;
+    ma_engine_set_volume(&engine, outputMuted ? 0.0F : 1.0F);
+}
+
+// The sources of the voices keep their cursors, so every voice goes on where it was. The graph goes from the voices up to the engine and comes back from the engine down to the voices, with the effects of each voice and bus, while the output reads nothing.
+void MixerState::relayout(const ChannelLayout& value) {
+    output.stop();
+    taps.closeAll();
+    tails.clear();
+    std::erase_if(voices, [](const std::unique_ptr<Voice>& voice) { return voice->stopped; });
+
+    std::vector<std::vector<std::shared_ptr<Effect>>> voiceEffects;
+    std::vector<bool> looping;
+    for (const std::unique_ptr<Voice>& voice : voices) {
+        voiceEffects.push_back(voice->effects ? voice->effects->release() : std::vector<std::shared_ptr<Effect>>{});
+        looping.push_back(ma_sound_is_looping(&voice->handle) == MA_TRUE);
+        voice->effects.reset();
+        voice->highShelf = nullptr;
+        voice->panner = nullptr;
+        ma_sound_uninit(&voice->handle);
+        voice->handleReady = false;
+    }
+
+    std::vector<std::vector<std::shared_ptr<Effect>>> busEffects(buses.size());
+    for (std::size_t index = buses.size(); index > 0; --index) {
+        Bus& bus = *buses[index - 1];
+        busEffects[index - 1] = bus.effects->release();
+        bus.effects.reset();
+        ma_sound_group_uninit(&bus.group);
+    }
+
+    const std::uint32_t sampleRate = ma_engine_get_sample_rate(&engine);
+    ma_engine_uninit(&engine);
+    engineReady = false;
+    layout = value;
+    startEngine(sampleRate);
+
+    for (std::size_t index = 0; index < buses.size(); ++index) {
+        Bus& bus = *buses[index];
+        connect(bus);
+        for (std::shared_ptr<Effect>& effect : busEffects[index]) {
+            bus.effects->add(std::move(effect));
+        }
+    }
+
+    for (std::size_t index = 0; index < voices.size(); ++index) {
+        Voice& voice = *voices[index];
+        connect(voice);
+        ma_sound_set_looping(&voice.handle, looping[index] ? MA_TRUE : MA_FALSE);
+        for (std::shared_ptr<Effect>& effect : voiceEffects[index]) {
+            getEffects(voice).add(std::move(effect));
+        }
+
+        voice.started = false;
+        apply(voice);
+        refresh(voice);
+    }
+
+    output.start(engine, taps);
+}
+
 Mixer::BusId MixerState::addBus(const std::string& name, Bus* parent) {
     auto created = std::make_unique<Bus>();
     created->name = name;
     created->parent = parent;
-    if (ma_sound_group_init(&engine, 0, parent != nullptr ? &parent->group : nullptr, &created->group) != MA_SUCCESS) {
-        throw std::runtime_error("The audio bus \"" + name + "\" could not be created.");
-    }
-
-    created->effects = std::make_unique<EffectChain>(engine, &created->group, parent != nullptr ? &parent->group : ma_engine_get_endpoint(&engine));
+    connect(*created);
     buses.push_back(std::move(created));
     return {static_cast<std::uint32_t>(buses.size() - 1)};
+}
+
+void MixerState::connect(Bus& bus) {
+    if (ma_sound_group_init(&engine, 0, bus.parent != nullptr ? &bus.parent->group : nullptr, &bus.group) != MA_SUCCESS) {
+        throw std::runtime_error("The audio bus \"" + bus.name + "\" could not be created.");
+    }
+
+    bus.effects = std::make_unique<EffectChain>(engine, &bus.group, bus.parent != nullptr ? &bus.parent->group : ma_engine_get_endpoint(&engine));
+    ma_sound_group_set_volume(&bus.group, bus.muted ? 0.0F : 1.0F);
+    ma_sound_group_set_fade_in_milliseconds(&bus.group, bus.volume, bus.volume, 0);
+}
+
+void MixerState::connect(Voice& voice) {
+    if (ma_sound_init_from_data_source(&engine, voice.getSource(), MA_SOUND_FLAG_NO_SPATIALIZATION, &voice.bus->group, &voice.handle) != MA_SUCCESS) {
+        throw std::runtime_error("A voice could not be created.");
+    }
+
+    voice.handleReady = true;
 }
 
 std::unique_ptr<MixerState::Voice> MixerState::createVoice(const Mixer::PlayOptions& options) {
@@ -76,24 +170,20 @@ std::unique_ptr<MixerState::Voice> MixerState::createVoice(const Mixer::PlayOpti
     voice->volume = options.volume;
     voice->priority = options.priority;
     voice->pan = options.pan;
+    voice->lowFrequencySend = options.lowFrequencySend;
     voice->pitch = options.pitchVariation > 0.0F ? random.range(options.pitch - options.pitchVariation, options.pitch + options.pitchVariation) : options.pitch;
     voice->emitter = options.emitter;
     voice->lastPosition = options.emitter ? options.emitter->position : math::Vec3{};
     return voice;
 }
 
-MixerState::Voice* MixerState::start(std::unique_ptr<Voice> voice, ma_data_source* source, const Mixer::PlayOptions& options) {
+MixerState::Voice* MixerState::start(std::unique_ptr<Voice> voice, const Mixer::PlayOptions& options) {
     Limited* limited = voice->sound.isValid() ? findLimit(voice->sound) : nullptr;
     if (limited != nullptr && !admits(*limited)) {
         return nullptr;
     }
 
-    if (ma_sound_init_from_data_source(&engine, source, MA_SOUND_FLAG_NO_SPATIALIZATION, &voice->bus->group, &voice->handle) != MA_SUCCESS) {
-        throw std::runtime_error("A voice could not be created.");
-    }
-
-    voice->handleReady = true;
-
+    connect(*voice);
     ma_sound_set_looping(&voice->handle, options.loop ? MA_TRUE : MA_FALSE);
     if (options.startAt > 0.0F) {
         ma_sound_seek_to_second(&voice->handle, options.startAt);
@@ -172,16 +262,31 @@ void MixerState::refreshAll() {
     }
 }
 
-// A voice that is not positional keeps the spatial mix that changes nothing. A gain of the highs of 0 takes the deepest cut of the shelf.
+// A voice that is not positional keeps the spatial mix that changes nothing. A gain of the highs of 0 takes the deepest cut of the shelf. On a surround layout the pan of a voice turns it from its place toward the front speakers, and the speaker panner places it instead of the balance.
 void MixerState::apply(Voice& voice) {
+    const bool surround = layout.isSurround();
     ma_sound_set_volume(&voice.handle, voice.volume * voice.spatial.gain);
-    ma_sound_set_pan(&voice.handle, std::clamp(voice.pan + voice.spatial.pan, -1.0F, 1.0F));
+    ma_sound_set_pan(&voice.handle, surround ? 0.0F : std::clamp(voice.pan + voice.spatial.pan, -1.0F, 1.0F));
     ma_sound_set_pitch(&voice.handle, voice.pitch * voice.spatial.pitch);
+
+    const bool placed = voice.emitter.has_value() || voice.pan != 0.0F;
+    if (surround && voice.panner == nullptr && (placed || voice.lowFrequencySend > 0.0F)) {
+        ma_uint32 sourceChannels = 0;
+        ma_data_source_get_data_format(voice.getSource(), nullptr, &sourceChannels, nullptr, nullptr, 0);
+        auto panner = std::make_shared<SpeakerPanner>(layout, sourceChannels);
+        voice.panner = panner.get();
+        getEffects(voice).addLeading(std::move(panner));
+    }
+
+    if (voice.panner != nullptr) {
+        const float azimuth = voice.spatial.azimuth + voice.pan * ChannelLayout::kFrontAngle;
+        voice.panner->place(placed ? std::optional<float>(azimuth) : std::nullopt, voice.spatial.spread, voice.lowFrequencySend);
+    }
 
     if (voice.highShelf == nullptr && voice.spatial.highGain < 1.0F) {
         auto shelf = std::make_shared<Filter>(Filter::Kind::HighShelf, Filter::Settings{.cutoff = kHighShelfCutoff});
         voice.highShelf = shelf.get();
-        getEffects(voice).setLeading(std::move(shelf));
+        getEffects(voice).addLeading(std::move(shelf));
     }
 
     if (voice.highShelf != nullptr) {

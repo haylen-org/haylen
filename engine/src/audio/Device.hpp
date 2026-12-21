@@ -13,6 +13,7 @@
 
 #include "audio/HostedOutput.hpp"
 #include "audio/TapSet.hpp"
+#include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Session.hpp"
 
@@ -107,6 +108,14 @@ class Device final {
     // The seconds of the periods of the open device, 0 without one.
     [[nodiscard]] float getLatency() const noexcept;
 
+    // The layout of the open output when the mix follows it, which the device plays once the engine mixes in it, or nothing when the mix has a layout of its own or no output is open.
+    [[nodiscard]] const std::optional<ChannelLayout>& getReportedLayout() const noexcept {
+        return reported;
+    }
+
+    // Opens the output again when the mix follows its layout and the route of the output now has other speakers than it opened with, so the mix takes the new layout once the output answers.
+    void followRoute();
+
     // Queues an event from any thread.
     void report(Mixer::DeviceEvent event);
     [[nodiscard]] std::vector<Mixer::DeviceEvent> takeEvents();
@@ -156,6 +165,7 @@ class Device final {
     std::shared_ptr<Shared> shared = std::make_shared<Shared>();
     std::shared_ptr<Connection> opening;
     std::shared_ptr<Connection> connection;
+    std::optional<ChannelLayout> reported;
     float waited = 0.0F;
     bool warnRefusal = false;
     bool warnedWaiting = false;

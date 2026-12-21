@@ -27,6 +27,9 @@ class TapSet final {
     [[nodiscard]] std::shared_ptr<Tap> open(std::uint32_t sampleRate, std::uint32_t channels, std::size_t capacityFrames);
     void close(Tap& tap);
 
+    // Closes every open tap, while the output mixes nothing.
+    void closeAll();
+
     // Closes the taps that nothing but the set holds and lets go of the closed taps that the mix no longer writes. The mixer calls it once per frame.
     void collect();
 

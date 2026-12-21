@@ -28,7 +28,7 @@ class AudioBinding final {
         friend bool operator==(const Voice&, const Voice&) = default;
     };
 
-    static constexpr std::array<std::string_view, 19> kPlayFields{"bus", "volume", "pitch", "pitchVariation", "pan", "loop", "fadeIn", "startAt", "x", "y", "position", "velocity", "direction", "cone", "processMode", "effects", "priority", "loopStart", "loopEnd"};
+    static constexpr std::array<std::string_view, 20> kPlayFields{"bus", "volume", "pitch", "pitchVariation", "pan", "lowFrequencySend", "loop", "fadeIn", "startAt", "x", "y", "position", "velocity", "direction", "cone", "processMode", "effects", "priority", "loopStart", "loopEnd"};
 
     static void install(lua_State* L);
 
@@ -90,6 +90,7 @@ class AudioBinding final {
     static int distanceGain(lua_State* L);
     static int sampleRate(lua_State* L);
     static int channels(lua_State* L);
+    static int channelLayout(lua_State* L);
     static int hasDevice(lua_State* L);
     static int outputAvailable(lua_State* L);
     static int outputOpening(lua_State* L);
@@ -117,6 +118,8 @@ class AudioBinding final {
     static int setVoicePitch(lua_State* L);
     static int getVoicePan(lua_State* L);
     static int setVoicePan(lua_State* L);
+    static int getVoiceLowFrequencySend(lua_State* L);
+    static int setVoiceLowFrequencySend(lua_State* L);
     static int getVoicePosition(lua_State* L);
     static int setVoicePosition(lua_State* L);
 

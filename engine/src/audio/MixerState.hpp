@@ -16,8 +16,10 @@
 #include "audio/Device.hpp"
 #include "audio/EffectChain.hpp"
 #include "audio/ReaderSource.hpp"
+#include "audio/SpeakerPanner.hpp"
 #include "audio/StreamSource.hpp"
 #include "audio/TapSet.hpp"
+#include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Filter.hpp"
 #include "haylen/audio/Mixer.hpp"
@@ -70,6 +72,7 @@ struct MixerState {
         core::ProcessMode processMode = core::ProcessMode::Inherit;
         float volume = 1.0F;
         float pan = 0.0F;
+        float lowFrequencySend = 0.0F;
         float pitch = 1.0F;
         std::uint8_t priority = Mixer::kDefaultPriority;
         std::optional<Emitter> emitter;
@@ -79,6 +82,9 @@ struct MixerState {
 
         // The high shelf that muffles a positional voice, which the first spatial mix that lowers the highs places at the head of the effects of the voice, which own it.
         Filter* highShelf = nullptr;
+
+        // The speaker panner of a voice on a surround layout, which the effects of the voice own once it is positional, panned or sends to the low-frequency channel.
+        SpeakerPanner* panner = nullptr;
         std::uint8_t holds = 0;
         bool processHeld = false;
         bool started = false;
@@ -91,6 +97,9 @@ struct MixerState {
 
         Voice(const Voice&) = delete;
         Voice& operator=(const Voice&) = delete;
+
+        // The data source that the voice reads, which keeps its cursor while the mix builds its graph again.
+        [[nodiscard]] ma_data_source* getSource() const noexcept;
 
         [[nodiscard]] bool isHeld() const noexcept {
             return holds != 0 || processHeld;
@@ -118,7 +127,7 @@ struct MixerState {
     // The corner of the high shelf of a positional voice, the frequency that the gain of its highs refers to.
     static constexpr float kHighShelfCutoff = 5000.0F;
 
-    MixerState(const Mixer::Setup& setup, core::JobSystem& jobSystem) : output(setup), jobs(jobSystem) {}
+    MixerState(const Mixer::Setup& setup, core::JobSystem& jobSystem) : output(setup), jobs(jobSystem), layout(setup.layout.value_or(ChannelLayout::Kind::Stereo)) {}
     ~MixerState();
 
     MixerState(const MixerState&) = delete;
@@ -127,15 +136,27 @@ struct MixerState {
     [[nodiscard]] static ma_uint64 toMilliseconds(float seconds);
     [[nodiscard]] static std::uint8_t toHold(Mixer::PauseReason reason) noexcept;
 
+    // Starts the miniaudio engine in the layout, whose mono sounds play through the front pair alone.
+    void startEngine(std::uint32_t sampleRate);
+
+    // Builds the engine, the buses and the voices again in another layout while the output waits, keeping the cursors, settings and effects of every voice and bus, and closes the open taps, whose channels the mix no longer has.
+    void relayout(const ChannelLayout& value);
+
     [[nodiscard]] Bus& getBus(Mixer::BusId id) const;
     [[nodiscard]] Voice* findVoice(Mixer::VoiceId id) const noexcept;
     Mixer::BusId addBus(const std::string& name, Bus* parent);
 
+    // Makes the group of the bus under its parent in the engine and chains its effects.
+    void connect(Bus& bus);
+
+    // Makes the sound of the voice in the engine from its source, on its bus.
+    void connect(Voice& voice);
+
     // Creates a voice on the bus of the options with their volume, pan, pitch, emitter and process mode, which `start` gives a source.
     [[nodiscard]] std::unique_ptr<Voice> createVoice(const Mixer::PlayOptions& options);
 
-    // Starts the voice with the source and the rest of the options and returns it, or returns null when the limit of its sound refuses it, which destroys the voice. Everything that can fail runs before the voice limit makes room, so a voice that fails to start never stops another one.
-    Voice* start(std::unique_ptr<Voice> voice, ma_data_source* source, const Mixer::PlayOptions& options);
+    // Starts the voice with its source and the rest of the options and returns it, or returns null when the limit of its sound refuses it, which destroys the voice. Everything that can fail runs before the voice limit makes room, so a voice that fails to start never stops another one.
+    Voice* start(std::unique_ptr<Voice> voice, const Mixer::PlayOptions& options);
 
     // Resolves the process mode of a voice through its bus and the buses above it, where `Inherit` at `master` means `Pausable`.
     [[nodiscard]] core::ProcessMode resolveMode(const Voice& voice) const noexcept;
@@ -145,7 +166,7 @@ struct MixerState {
     void refresh(Voice& voice);
     void refreshAll();
 
-    // Applies the voice volume, pan, pitch and highs with what the spatializer last gave a positional voice.
+    // Applies the voice volume, pan, pitch and highs with what the spatializer last gave a positional voice, and its place among the speakers of a surround layout.
     void apply(Voice& voice);
 
     // Asks the spatializer what the mix applies to a positional voice from its place relative to the listener.
@@ -197,6 +218,7 @@ struct MixerState {
     TapSet taps;
     ma_engine engine{};
     bool engineReady = false;
+    ChannelLayout layout;
     std::size_t maxVoices = 0;
     // The buses by their ids, where every bus comes after its parent.
     std::vector<std::unique_ptr<Bus>> buses;

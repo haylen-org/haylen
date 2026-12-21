@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 107 of the contract.
+The engine follows version 108 of the contract.
 
 ## The context content
 
@@ -3062,7 +3062,7 @@ The output that the mixer asks for.
 | Field | Type | Description |
 | --- | --- | --- |
 | `sampleRate` | `u32` | The samples of each second. |
-| `channels` | `u32` | The channels of each frame. |
+| `channels` | `u32` | The channels of each frame, or 0 for the channels that the output plays itself, which the format of the playback reports. |
 | `latency` | `enum<Latency>` | How the output trades its delay for its power. |
 
 ### `haylen.platform.NativeCalls`

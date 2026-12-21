@@ -182,7 +182,7 @@ class AudioOutputTest : public haylen::audio::MixerFixture {
 };
 
 TEST_F(AudioOutputTest, KeepsTimeWithoutSoundWhileTheSystemRefusesTheOutput) {
-    haylen::audio::Mixer refused({.device = true, .sampleRate = kRate, .channels = 2, .output = testOutput}, jobs);
+    haylen::audio::Mixer refused({.device = true, .sampleRate = kRate, .output = testOutput}, jobs);
     EXPECT_TRUE(refused.hasDevice());
     ASSERT_TRUE(settle(refused));
     EXPECT_FALSE(refused.isOutputAvailable());
@@ -228,7 +228,7 @@ TEST_F(AudioOutputTest, KeepsTimeWithoutSoundWhileTheSystemRefusesTheOutput) {
 
 TEST_F(AudioOutputTest, FallsSilentWhenTheOutputFailsAfterItOpened) {
     accepting = true;
-    haylen::audio::Mixer output({.device = true, .sampleRate = kRate, .channels = 2, .output = testOutput}, jobs);
+    haylen::audio::Mixer output({.device = true, .sampleRate = kRate, .output = testOutput}, jobs);
     ASSERT_TRUE(settle(output));
     output.update(kFrameSeconds);
     EXPECT_EQ(output.getOutputState(), haylen::audio::Mixer::OutputState::Running);
@@ -253,7 +253,7 @@ TEST_F(AudioOutputTest, FallsSilentWhenTheOutputFailsAfterItOpened) {
 TEST_F(AudioOutputTest, ReportsTheStateAndTheLatencyOfTheOutput) {
     accepting = true;
     locked = true;
-    haylen::audio::Mixer output({.device = true, .sampleRate = kRate, .channels = 2, .output = testOutput}, jobs);
+    haylen::audio::Mixer output({.device = true, .sampleRate = kRate, .output = testOutput}, jobs);
     ASSERT_TRUE(settle(output));
     EXPECT_EQ(output.getOutputState(), haylen::audio::Mixer::OutputState::Locked);
     EXPECT_NEAR(output.getOutputLatency(), 512.0F / static_cast<float>(kRate), 1e-6F);
@@ -325,7 +325,7 @@ TEST_F(AudioOutputTest, PublishesTheUnlockOfTheOutput) {
 }
 
 TEST_F(AudioOutputTest, OpensTheOutputOnceTheSystemOffersIt) {
-    haylen::audio::Mixer recovering({.device = true, .sampleRate = kRate, .channels = 2, .output = testOutput}, jobs);
+    haylen::audio::Mixer recovering({.device = true, .sampleRate = kRate, .output = testOutput}, jobs);
     const haylen::audio::Mixer::VoiceId voice = recovering.play(makeTone(toFrames(0.25F)));
     ASSERT_TRUE(settle(recovering));
     play(recovering, 0.1F);
@@ -357,7 +357,7 @@ TEST_F(AudioOutputTest, KeepsPlayingWhileTheOutputDoesNotAnswer) {
     accepting = true;
     hang();
     const auto before = std::chrono::steady_clock::now();
-    haylen::audio::Mixer waiting({.device = true, .sampleRate = kRate, .channels = 2, .output = testOutput}, jobs);
+    haylen::audio::Mixer waiting({.device = true, .sampleRate = kRate, .output = testOutput}, jobs);
     EXPECT_LT(std::chrono::steady_clock::now() - before, std::chrono::seconds(1));
     EXPECT_TRUE(waiting.isOutputOpening());
     EXPECT_FALSE(waiting.isOutputAvailable());
@@ -390,7 +390,7 @@ TEST_F(AudioOutputTest, ClosesAnOpeningThatOutlivesItsMixer) {
     accepting = true;
     hang();
     {
-        haylen::audio::Mixer gone({.device = true, .sampleRate = kRate, .channels = 2, .output = testOutput}, jobs);
+        haylen::audio::Mixer gone({.device = true, .sampleRate = kRate, .output = testOutput}, jobs);
         EXPECT_TRUE(gone.isOutputOpening());
     }
 

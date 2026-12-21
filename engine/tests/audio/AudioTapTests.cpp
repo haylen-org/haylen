@@ -206,7 +206,7 @@ TEST_F(AudioTapTest, ClosesOnRequestAndOnceNothingHoldsIt) {
 TEST_F(AudioTapTest, ClosesWhenTheMixerGoes) {
     std::shared_ptr<Tap> tap;
     {
-        Mixer local({.device = false, .sampleRate = kRate, .channels = 2, .maxVoices = 4}, jobs);
+        Mixer local({.device = false, .sampleRate = kRate, .maxVoices = 4}, jobs);
         tap = local.tapMaster(64);
         std::vector<float> rendered(32 * 2);
         local.render(rendered);
@@ -247,7 +247,7 @@ TEST_F(AudioTapTest, MixesIntoTapsAndReadsThemWithoutAllocating) {
 
 // A mixer that keeps time without a device mixes the time of each update, and the tap hears it.
 TEST_F(AudioTapTest, HearsTheTimeThatAMixerWithoutSoundKeeps) {
-    Mixer timed({.device = false, .keepsTime = true, .sampleRate = kRate, .channels = 2, .maxVoices = 4}, jobs);
+    Mixer timed({.device = false, .keepsTime = true, .sampleRate = kRate, .maxVoices = 4}, jobs);
     const std::shared_ptr<Tap> tap = timed.tapMaster(kRate);
     timed.play(makeTone(toFrames(1.0F)));
     timed.update(0.1F);
@@ -260,7 +260,7 @@ TEST_F(AudioTapTest, HearsTheTimeThatAMixerWithoutSoundKeeps) {
 TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
     std::vector<float> heard;
     {
-        Mixer pulled({.device = true, .sampleRate = kRate, .channels = 2, .output = recording.getClient()}, jobs);
+        Mixer pulled({.device = true, .sampleRate = kRate, .output = recording.getClient()}, jobs);
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
         while (pulled.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
             pulled.update(0.0F);
@@ -305,7 +305,7 @@ TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
 // The audio thread of a platform can ask for a period while the engine stops its output, and the stream fills it with silence instead of leaving what the period held before.
 TEST_F(AudioTapTest, FillsEveryPeriodThatItsOutputAsksForWhileItStops) {
     {
-        Mixer pulled({.device = true, .sampleRate = kRate, .channels = 2, .output = recording.getClient()}, jobs);
+        Mixer pulled({.device = true, .sampleRate = kRate, .output = recording.getClient()}, jobs);
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
         while (pulled.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
             pulled.update(0.0F);

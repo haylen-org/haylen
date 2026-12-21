@@ -70,7 +70,7 @@ class FormattedOutputTest : public MixerFixture {
 };
 
 TEST_F(FormattedOutputTest, PlaysTheMixInTheFormatOfTheOutput) {
-    Mixer formatted({.device = true, .sampleRate = kRate, .channels = 2, .output = output.getClient()}, jobs);
+    Mixer formatted({.device = true, .sampleRate = kRate, .output = output.getClient()}, jobs);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (formatted.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
         formatted.update(0.0F);

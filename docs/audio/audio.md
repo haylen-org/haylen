@@ -416,6 +416,44 @@ events.on('audioUnlocked', function()
 end, {owner = hint})
 ```
 
+## Speakers and channel layouts
+
+The mix plays to a channel layout, the speakers of the output in the order of its channels. The layouts are `'mono'`, `'stereo'`, `'quad'` with a back pair, `'surround51'` with a center, a low-frequency channel and a side pair, and `'surround71'` with a back pair and a side pair. The key `audio.channels` of `haylen.json` picks one, and its default `'auto'` takes the layout that the output reports each time it opens, so a game on a television with 5.1 speakers plays in 5.1 and the same game on a phone plays in stereo.
+
+```json
+{
+    "name": "Space Race",
+    "identifier": "com.haylen.app.race",
+    "audio": {"channels": "auto"}
+}
+```
+
+The output converts the layout of the mix to the speakers it has. A mix in 5.1 on headphones mixes the center into both ears and the surrounds into their sides, so an app that names a layout still plays everywhere. A sound that is not placed plays its own channels on the front pair, a mono sound on both front speakers, and the low-frequency channel plays only what a voice sends to it with `lowFrequencySend`.
+
+A positional voice on a layout of more than two channels plays from the two speakers around its direction, with the same loudness wherever it stands. A voice in the world spreads over every speaker as it comes within the pan distance or rises right above the listener, and a voice on the plane of a 2D scene stays between the front speakers. On stereo a positional voice pans as a balance, as the [positional audio](#positional-audio) section explains. The function [`audio.channelLayout`](../lua-api/audio.md#audiochannellayout) tells the speakers of the mix.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local blast = assets.load('sfx/blast.wav')
+audio.play(blast, {position = {-6, 0, 4}, lowFrequencySend = 0.6})
+print(audio.channelLayout().kind)
+```
+
+Each output reports its layout through the audio library of the engine.
+
+| Output | Layout with `'auto'` |
+| --- | --- |
+| macOS, iOS, iPadOS, tvOS, visionOS and Mac Catalyst | The channels of the Core Audio output. The audio session of iOS, iPadOS and tvOS opens two channels, so those systems play stereo. |
+| Windows | The speaker setup of the output in the sound settings, through WASAPI. |
+| Linux | The channels of the output of PulseAudio, which PipeWire serves too, or of ALSA. |
+| Android | The channels of the AAudio stream, usually two. |
+| Web | Two channels, since the engine reads no arrangement of the speakers of a page beyond stereo. |
+| Ports | The format that the playback of `haylen.platform.AudioOutput` reports for a request of `0` channels. |
+
+The mix takes the layout once the output opens, which happens on a thread of its own. Until then it mixes in stereo, and when the output opens with other speakers, or the route of the output moves to other speakers, the mix builds itself again in the new layout between two frames. Every voice goes on from its place with its effects, fades in progress land on their end, the tails of finished voices end, and the open [taps](../lua-api/audio.md#audiotapmasteroptions) close, since the mix no longer has their channels.
+
 ## Positional audio
 
 A voice becomes positional when `audio.play` receives a place, or when the `position` or the `emitter` of the voice gives it one. The place of a voice, its emitter, lives in one of two spaces. The plane is the plane of a 2D scene, in the units of its world, where `x` and `y` place a voice. The world is the world of a 3D scene, in meters, where `position` places a voice. Each space keeps its own settings, so a 2D scene and a 3D scene that play at once each sound right. The listener is the point in the world that hears. It has a `position`, a `forward` and an `up` that give its right, along which voices pan, and a `velocity` that the Doppler effect reads, and it stays at the origin, facing `-z` with `+y` up, until `audio.setListener(listener)` places it. A 2D world keeps it at `z` 0 with those directions, so its right is `+x`. The engine updates every positional voice once per frame, after the scenes update. So it is enough to place the listener and move the voices in `update`.

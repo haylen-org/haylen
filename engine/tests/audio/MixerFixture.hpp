@@ -174,7 +174,7 @@ class MixerFixture : public ::testing::Test {
 
     std::vector<std::string> jobErrors;
     core::JobSystem jobs{[this](const std::string& message) { jobErrors.push_back(message); }};
-    Mixer mixer{{.device = false, .sampleRate = kRate, .channels = 2, .maxVoices = 8}, jobs};
+    Mixer mixer{{.device = false, .sampleRate = kRate, .maxVoices = 8}, jobs};
 };
 
 } // namespace haylen::audio

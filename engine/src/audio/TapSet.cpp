@@ -51,6 +51,12 @@ void TapSet::close(Tap& tap) {
     taps.erase(found);
 }
 
+void TapSet::closeAll() {
+    while (!taps.empty()) {
+        close(*taps.back());
+    }
+}
+
 void TapSet::collect() {
     const std::uint64_t now = blocks.load(std::memory_order_seq_cst);
     std::erase_if(retired, [now](const Retired& entry) { return entry.blocks != now; });

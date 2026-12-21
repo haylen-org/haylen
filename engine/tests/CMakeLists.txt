@@ -174,6 +174,7 @@ set(HAYLEN_TEST_SOURCES
   audio/PulledOutputTests.cpp
   audio/SoundTests.cpp
   audio/SpatializationTests.cpp
+  audio/SurroundTests.cpp
   audio/StreamedSoundTests.cpp
   content/BinaryTests.cpp
   content/ChunkerTests.cpp

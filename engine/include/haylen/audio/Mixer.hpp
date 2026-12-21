@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Effect.hpp"
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Listener.hpp"
@@ -112,25 +113,26 @@ class Mixer final {
         RouteChanged,
     };
 
-    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.platform.AudioOutput`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port.
+    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.platform.AudioOutput`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port. The mix plays in the layout, which the output converts to the speakers it has, such as 5.1 mixed down to the two channels of headphones, and without a layout the mix follows the layout that the output reports each time it opens, in stereo until then and for a mixer without a device.
     struct Setup {
         bool device = true;
         bool keepsTime = false;
         std::uint32_t sampleRate = 48000;
-        std::uint32_t channels = 2;
+        std::optional<ChannelLayout::Kind> layout = ChannelLayout::Kind::Stereo;
         std::size_t maxVoices = 128;
         Session session{};
         OutputSettings::Latency latency = OutputSettings::Latency::Balanced;
         platform::AudioOutputClient output{};
     };
 
-    // A looping voice repeats the part of its sound between the loop start and the loop end in seconds, the whole sound by default, after it played from its start to the loop end once. An emitter makes the voice positional. A pitch variation picks the pitch of each play at random within pitch plus or minus the variation, so repeated sounds never sound exactly alike. The process mode decides whether the voice plays while the engine is paused, where `Inherit` takes the mode of its bus, and the effects process the voice in order before its bus. When every voice plays, a new one stops the voice of the lowest priority, the quietest among them and then the oldest.
+    // A looping voice repeats the part of its sound between the loop start and the loop end in seconds, the whole sound by default, after it played from its start to the loop end once. An emitter makes the voice positional. A pitch variation picks the pitch of each play at random within pitch plus or minus the variation, so repeated sounds never sound exactly alike. The process mode decides whether the voice plays while the engine is paused, where `Inherit` takes the mode of its bus, and the effects process the voice in order before its bus. When every voice plays, a new one stops the voice of the lowest priority, the quietest among them and then the oldest. The low-frequency send from 0 to 1 plays that share of the voice through the low-frequency channel of a layout that has one.
     struct PlayOptions {
         BusId bus = kSfx;
         float volume = 1.0F;
         float pitch = 1.0F;
         float pitchVariation = 0.0F;
         float pan = 0.0F;
+        float lowFrequencySend = 0.0F;
         bool loop = false;
         float fadeIn = 0.0F;
         float startAt = 0.0F;
@@ -208,6 +210,10 @@ class Mixer final {
     void seedVariation(std::uint64_t seed) noexcept;
     void setPan(VoiceId voice, float pan);
     [[nodiscard]] float getPan(VoiceId voice) const;
+
+    // Sets the share of the voice from 0 to 1 that the low-frequency channel plays. Throws `std::invalid_argument` for a share outside 0 to 1.
+    void setLowFrequencySend(VoiceId voice, float send);
+    [[nodiscard]] float getLowFrequencySend(VoiceId voice) const;
 
     // Moves the emitter of a voice to a place on the plane of a 2D scene or in the world of a 3D scene, keeping its velocity, direction and cone, and makes the voice positional.
     void setPosition(VoiceId voice, math::Vec2 position);
@@ -313,11 +319,14 @@ class Mixer final {
     // Opens the audio device again, such as after the system reset its audio services, which leaves every output it had open silent. The voices go on and play from the first frame after the device opened.
     void restartOutput();
 
-    // Emits the device events that arrived, mixes and discards the seconds since the last update while the output of a mixer with a device is unavailable, releases finished voices, refreshes positional voices, measuring their velocities over those seconds, and posts the fills that the voices of streamed sounds need to the I/O pool. The engine calls it once per frame.
+    // Takes the layout of the output when the mix follows it and the output opened with another one, which builds the mix again in that layout while the output waits: every voice goes on from its cursor with its effects, the fades of voices and buses land on their end, the tails of finished voices end, and the open taps close. Then it emits the device events that arrived, mixes and discards the seconds since the last update while the output of a mixer with a device is unavailable, releases finished voices, refreshes positional voices, measuring their velocities over those seconds, and posts the fills that the voices of streamed sounds need to the I/O pool. The engine calls it once per frame.
     void update(float deltaSeconds);
 
     [[nodiscard]] std::uint32_t getSampleRate() const noexcept;
     [[nodiscard]] std::uint32_t getChannels() const noexcept;
+
+    // The speakers that the mix plays to. A positional voice on a layout of more than two channels plays from the speakers around its direction, and on stereo it pans as a balance.
+    [[nodiscard]] const ChannelLayout& getLayout() const noexcept;
     [[nodiscard]] bool hasDevice() const noexcept;
 
     // Tells whether the mix reaches an audio device. It is `false` for a mixer without a device, while the system opens the device and while it refuses the device, when voices, music and fades go on in real time without sound.
@@ -348,6 +357,7 @@ class Mixer final {
     static const MusicOptions kDefaultMusicOptions;
 
     static void requireFinite(float value, const char* name);
+    static void requireShare(float value, const char* name);
     static void requireFade(float seconds);
     static void requirePitch(float value);
     static void requirePosition(math::Vec3 position);

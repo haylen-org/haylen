@@ -16,8 +16,8 @@ EffectChain::~EffectChain() {
         effect->attached = false;
     }
 
-    if (leading) {
-        ma_node_detach_output_bus(nodeOf(*leading), 0);
+    for (const std::shared_ptr<Effect>& effect : leading) {
+        ma_node_detach_output_bus(nodeOf(*effect), 0);
     }
 }
 
@@ -57,18 +57,33 @@ void EffectChain::remove(const Effect& effect) {
     effects.erase(found);
 }
 
-// The leading effect takes the place of the source for the effects of the chain, which the source now reaches through it.
-void EffectChain::setLeading(std::shared_ptr<Effect> effect) {
+// The last leading effect takes the place of the source for the effects of the chain, which the source now reaches through every leading effect.
+void EffectChain::addLeading(std::shared_ptr<Effect> effect) {
     prepare(*effect);
     ma_node* next = effects.empty() ? destination : nodeOf(*effects.front());
     ma_node_attach_output_bus(nodeOf(*effect), 0, next, 0);
-    ma_node_attach_output_bus(source, 0, nodeOf(*effect), 0);
+    ma_node_attach_output_bus(getHead(), 0, nodeOf(*effect), 0);
     effect->attached = true;
-    leading = std::move(effect);
+    leading.push_back(std::move(effect));
+}
+
+// The nodes go with the graph they joined, so every effect makes its node again in the graph of the next chain it joins.
+std::vector<std::shared_ptr<Effect>> EffectChain::release() {
+    for (const std::shared_ptr<Effect>& effect : leading) {
+        effect->node.reset();
+    }
+
+    for (const std::shared_ptr<Effect>& effect : effects) {
+        effect->node.reset();
+        effect->attached = false;
+    }
+
+    leading.clear();
+    return std::exchange(effects, {});
 }
 
 ma_node* EffectChain::getHead() const noexcept {
-    return leading ? nodeOf(*leading) : source;
+    return leading.empty() ? source : nodeOf(*leading.back());
 }
 
 // A detached effect is out of reach of the audio thread, so every chain it joins prepares it afresh, without the sound it still held from its last bus or voice. It joins the node graph of the first mixer that uses it.

@@ -1,0 +1,168 @@
+#include <gtest/gtest.h>
+
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+#include "audio/MixerFixture.hpp"
+#include "haylen/audio/ChannelLayout.hpp"
+#include "haylen/audio/Filter.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/platform/AudioMixClient.hpp"
+#include "haylen/platform/AudioOutputProvider.hpp"
+#include "haylen/platform/AudioPlaybackProvider.hpp"
+
+namespace haylen::audio {
+
+// Mixes to the speakers of surround layouts, with mixers of a layout of their own and a mixer that follows an output of six channels.
+class SurroundTest : public MixerFixture {
+  protected:
+    // A playback that plays the channels of its output and never reads the mix.
+    class SpeakerPlayback final : public platform::AudioPlaybackProvider {
+      public:
+        explicit SpeakerPlayback(const platform::AudioOutputClient::Request& request) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels == 0 ? kOutputChannels : request.channels, .periodFrames = 256, .periods = 2} {}
+
+        SpeakerPlayback(const SpeakerPlayback&) = delete;
+        SpeakerPlayback& operator=(const SpeakerPlayback&) = delete;
+
+        [[nodiscard]] platform::AudioPlaybackClient::Format getFormat() noexcept override {
+            return format;
+        }
+
+        void start() noexcept override {}
+        void stop() noexcept override {}
+
+        [[nodiscard]] bool isLocked() noexcept override {
+            return false;
+        }
+
+        [[nodiscard]] std::string_view getFailure() noexcept override {
+            return {};
+        }
+
+        void release() noexcept override {
+            delete this;
+        }
+
+      private:
+        platform::AudioPlaybackClient::Format format;
+    };
+
+    class SpeakerOutput final : public platform::AudioOutputProvider {
+      public:
+        [[nodiscard]] platform::AudioPlaybackClient open(const platform::AudioOutputClient::Request& request, platform::AudioMixClient) override {
+            auto* playback = new SpeakerPlayback(request);
+            return playback->getClient();
+        }
+    };
+
+    static constexpr std::uint32_t kOutputChannels = 6;
+    static constexpr float kSilent = 1.0e-4F;
+
+    // Mixes past the first periods and returns the loudest sample of every channel.
+    [[nodiscard]] static std::vector<float> measure(Mixer& target) {
+        const std::size_t channels = target.getChannels();
+        std::vector<float> samples(std::size_t{2048} * channels);
+        target.render(samples);
+        target.render(samples);
+        std::vector<float> loudest(channels, 0.0F);
+        for (std::size_t index = 0; index < samples.size(); ++index) {
+            loudest[index % channels] = std::max(loudest[index % channels], std::abs(samples[index]));
+        }
+
+        return loudest;
+    }
+
+    Mixer surround{{.device = false, .sampleRate = kRate, .layout = ChannelLayout::Kind::Surround51, .maxVoices = 8}, jobs};
+};
+
+TEST_F(SurroundTest, PansBetweenTheTwoSpeakersAroundTheAzimuthWithConstantPower) {
+    const ChannelLayout layout(ChannelLayout::Kind::Surround51);
+    std::array<float, 6> gains{};
+
+    layout.pan(0.0F, 0.0F, gains);
+    EXPECT_FLOAT_EQ(gains[2], 1.0F);
+    EXPECT_FLOAT_EQ(gains[0] + gains[1] + gains[3] + gains[4] + gains[5], 0.0F);
+
+    layout.pan(math::Math::radians(70.0F), 0.0F, gains);
+    EXPECT_NEAR(gains[1], gains[5], 1.0e-5F);
+    EXPECT_NEAR(gains[1] * gains[1] + gains[5] * gains[5], 1.0F, 1.0e-5F);
+    EXPECT_FLOAT_EQ(gains[0] + gains[2] + gains[3] + gains[4], 0.0F);
+
+    layout.pan(math::Math::kPi, 0.0F, gains);
+    EXPECT_NEAR(gains[4], std::sqrt(0.5F), 1.0e-5F);
+    EXPECT_NEAR(gains[5], std::sqrt(0.5F), 1.0e-5F);
+
+    layout.pan(0.0F, 1.0F, gains);
+    for (const unsigned channel : {0U, 1U, 2U, 4U, 5U}) {
+        EXPECT_NEAR(gains[channel], std::sqrt(0.2F), 1.0e-5F) << channel;
+    }
+
+    EXPECT_FLOAT_EQ(gains[3], 0.0F);
+}
+
+TEST_F(SurroundTest, NamesTheLayoutsThatHaveTheirSpeakers) {
+    EXPECT_EQ(ChannelLayout(ChannelLayout::Kind::Surround71).getKind(), ChannelLayout::Kind::Surround71);
+    EXPECT_EQ(ChannelLayout().getKind(), ChannelLayout::Kind::Stereo);
+
+    const ChannelLayout front({ChannelLayout::Speaker::FrontLeft, ChannelLayout::Speaker::FrontRight, ChannelLayout::Speaker::FrontCenter});
+    EXPECT_EQ(front.getKind(), std::nullopt);
+    EXPECT_TRUE(front.isSurround());
+    EXPECT_THROW(ChannelLayout(std::vector<ChannelLayout::Speaker>{}), std::invalid_argument);
+}
+
+TEST_F(SurroundTest, PlacesPositionalVoicesAmongTheSpeakersAndSendsToTheLowFrequencyChannel) {
+    const Emitter right{.space = Emitter::Space::World, .position = {4.0F, 0.0F, 0.0F}};
+    surround.play(makeTone(toFrames(1.0F)), {.lowFrequencySend = 0.5F, .loop = true, .emitter = right});
+
+    const std::vector<float> loudest = measure(surround);
+    EXPECT_GT(loudest[1], kSilent);
+    EXPECT_GT(loudest[5], kSilent);
+    EXPECT_GT(loudest[3], kSilent);
+    EXPECT_LT(loudest[0], kSilent);
+    EXPECT_LT(loudest[2], kSilent);
+    EXPECT_LT(loudest[4], kSilent);
+}
+
+TEST_F(SurroundTest, PlaysVoicesThatAreNotPlacedThroughTheFrontPair) {
+    surround.play(makeTone(toFrames(1.0F)), {.loop = true});
+
+    const std::vector<float> loudest = measure(surround);
+    EXPECT_NEAR(loudest[0], 0.5F, 1.0e-3F);
+    EXPECT_NEAR(loudest[1], 0.5F, 1.0e-3F);
+    for (const unsigned channel : {2U, 3U, 4U, 5U}) {
+        EXPECT_LT(loudest[channel], kSilent) << channel;
+    }
+}
+
+TEST_F(SurroundTest, FollowsTheLayoutThatTheOutputReportsWithTheVoicesItPlays) {
+    SpeakerOutput output;
+    Mixer following({.device = true, .sampleRate = kRate, .layout = std::nullopt, .output = output.getClient()}, jobs);
+    EXPECT_EQ(following.getLayout().getKind(), ChannelLayout::Kind::Stereo);
+
+    const Mixer::VoiceId voice = following.play(makeTone(toFrames(1.0F)), {.loop = true, .effects = {std::make_shared<Filter>(Filter::Kind::Lowpass, Filter::Settings{})}});
+    const std::shared_ptr<Tap> tap = following.tapMaster(64);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (following.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
+        following.update(0.0F);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    following.update(0.0F);
+    EXPECT_EQ(following.getLayout().getKind(), ChannelLayout::Kind::Surround51);
+    EXPECT_EQ(following.getChannels(), kOutputChannels);
+    EXPECT_TRUE(following.isOutputAvailable());
+    EXPECT_TRUE(following.isActive(voice));
+    EXPECT_EQ(following.getEffects(voice).size(), 1U);
+    EXPECT_FALSE(tap->isOpen());
+}
+
+} // namespace haylen::audio

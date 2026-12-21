@@ -488,6 +488,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/assets/Manager.cpp
   src/audio/AudioPlugin.cpp
   src/audio/BufferSource.cpp
+  src/audio/ChannelLayout.cpp
+  src/audio/ChannelMap.cpp
   src/audio/Decoders.cpp
   src/audio/Delay.cpp
   src/audio/Device.cpp
@@ -511,6 +513,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Session.cpp
   src/audio/Sound.cpp
   src/audio/SoundData.cpp
+  src/audio/SpeakerPanner.cpp
   src/audio/Spatialization.cpp
   src/audio/Spatializer.cpp
   src/audio/StreamSource.cpp

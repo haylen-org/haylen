@@ -91,6 +91,7 @@ These options start the values of [`haylen.lifecycle()`](../lua-api/haylen.md#ha
 | `audio.mixWithOthers` | boolean | `false` | Lets the `"playback"` session play along with other apps. The other sessions refuse `true`. |
 | `audio.latency` | string | `"balanced"` | How the output trades latency for power: `"low"`, `"balanced"` or `"powerSaving"`, as [`audio.outputLatency`](../lua-api/audio.md#audiooutputlatency) describes. |
 | `audio.limiter` | boolean | `true` | Puts a [limiter](../lua-api/audio.md#limiter) on the `master` bus, so the mix never clips. |
+| `audio.channels` | string | `"auto"` | The [channel layout](../audio/audio.md#speakers-and-channel-layouts) of the mix: `"mono"`, `"stereo"`, `"quad"`, `"surround51"`, `"surround71"`, or `"auto"` for the layout that the output reports. |
 
 ## Input and UI
 

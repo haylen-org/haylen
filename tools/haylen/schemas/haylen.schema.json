@@ -88,7 +88,8 @@
                 "iosSession": {"enum": ["ambient", "soloAmbient", "playback"]},
                 "mixWithOthers": {"type": "boolean"},
                 "latency": {"enum": ["low", "balanced", "powerSaving"]},
-                "limiter": {"type": "boolean"}
+                "limiter": {"type": "boolean"},
+                "channels": {"enum": ["auto", "mono", "stereo", "quad", "surround51", "surround71"]}
             }
         },
         "input": {

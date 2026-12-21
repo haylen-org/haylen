@@ -10,7 +10,7 @@ namespace haylen::audio {
 
 class TapSet;
 
-// A tap on the master bus of a mixer, which hears each block of the mix as it leaves for the output, at the sample rate and in the channels of the mixer, such as to record the sound of the app or to send it to a plugin. The thread that mixes writes into a lock-free ring that the tap allocates once, and one thread at a time reads it, the frame thread or a thread of a plugin. When the reader falls behind, the frames that do not fit are dropped and counted, so the mix never waits for a tap. The mixer feeds the tap until `close` or until nothing but the mixer holds it, and a closed tap keeps the frames that wait in it.
+// A tap on the master bus of a mixer, which hears each block of the mix as it leaves for the output, at the sample rate and in the channels of the mixer, such as to record the sound of the app or to send it to a plugin. The thread that mixes writes into a lock-free ring that the tap allocates once, and one thread at a time reads it, the frame thread or a thread of a plugin. When the reader falls behind, the frames that do not fit are dropped and counted, so the mix never waits for a tap. The mixer feeds the tap until `close`, until nothing but the mixer holds it or until the mix takes another channel layout, and a closed tap keeps the frames that wait in it.
 class Tap final {
     struct Passkey {
         explicit Passkey() = default;

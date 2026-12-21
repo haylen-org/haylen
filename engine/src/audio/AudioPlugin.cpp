@@ -64,6 +64,7 @@ void AudioPlugin::start(core::Engine& engine) {
     Mixer::Setup appSetup = setup;
     appSetup.session = engine.getConfig().audioSession;
     appSetup.latency = engine.getConfig().audioOutput.latency;
+    appSetup.layout = engine.getConfig().audioOutput.channels;
     mixer = std::make_unique<Mixer>(appSetup, engine.getJobs());
     Mixer& output = *mixer;
     if (engine.getConfig().audioOutput.limiter) {

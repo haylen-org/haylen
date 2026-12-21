@@ -85,7 +85,7 @@ class PulledOutputTest : public MixerFixture {
 };
 
 TEST_F(PulledOutputTest, MovesTheCursorOfStreamedVoicesWhileTheDeviceReadsThem) {
-    Mixer pulled({.device = true, .sampleRate = kRate, .channels = 2, .output = output.getClient()}, jobs);
+    Mixer pulled({.device = true, .sampleRate = kRate, .output = output.getClient()}, jobs);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (pulled.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
         pulled.update(0.0F);

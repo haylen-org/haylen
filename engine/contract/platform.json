@@ -2021,7 +2021,7 @@
           "documentation": "The output that the mixer asks for.",
           "fields": [
             {"name": "sampleRate", "type": "u32", "documentation": "The samples of each second."},
-            {"name": "channels", "type": "u32", "documentation": "The channels of each frame."},
+            {"name": "channels", "type": "u32", "documentation": "The channels of each frame, or 0 for the channels that the output plays itself, which the format of the playback reports."},
             {"name": "latency", "type": "enum<Latency>", "documentation": "How the output trades its delay for its power."}
           ]
         }

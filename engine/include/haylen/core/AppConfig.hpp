@@ -189,6 +189,9 @@ struct AppConfig {
     // The name of an app whose `haylen.json` gives none, an empty one or null, which the tooling gives its projects too.
     static constexpr std::string_view kDefaultName = "Haylen App";
 
+    // The value of `audio.channels` that lets the mix follow the layout of the output.
+    static constexpr std::string_view kAutoChannels = "auto";
+
     std::string name{kDefaultName};
     // The identifier of the app, which `fromPackage` gives every package. A configuration that no package gave, such as the one of the screen of an app that did not load, has none and keeps no files.
     std::string identifier;
@@ -315,6 +318,9 @@ struct AppConfig {
     static void readSplash(const JsonReader& section, AppConfig& config);
     static void readLifecycle(const JsonReader& section, AppConfig& config);
     static void readAudio(const JsonReader& section, AppConfig& config);
+
+    // Reads `audio.channels`, a channel layout or `auto`, which leaves the layout to the output.
+    static void readChannels(const JsonReader& section, AppConfig& config);
     static void readInput(const JsonReader& section, AppConfig& config);
     static void readReturnHold(const JsonReader& section, AppConfig& config);
     static void readChoice(const JsonReader& section, std::string_view key, std::optional<bool>& target);

@@ -21,8 +21,8 @@ const Mixer::PlayOptions Mixer::kDefaultPlayOptions{};
 const Mixer::MusicOptions Mixer::kDefaultMusicOptions{};
 
 Mixer::Mixer(const Setup& setup, core::JobSystem& jobs) {
-    if (setup.sampleRate == 0 || setup.channels == 0 || setup.maxVoices == 0) {
-        throw std::invalid_argument("Audio needs a sample rate, a channel count and room for at least one voice.");
+    if (setup.sampleRate == 0 || setup.maxVoices == 0) {
+        throw std::invalid_argument("Audio needs a sample rate and room for at least one voice.");
     }
 
     if (setup.session.mixWithOthers && setup.session.category != Session::Category::Playback) {
@@ -30,18 +30,8 @@ Mixer::Mixer(const Setup& setup, core::JobSystem& jobs) {
     }
 
     state = std::make_unique<MixerState>(setup, jobs);
-
-    ma_engine_config config = ma_engine_config_init();
-    config.noDevice = MA_TRUE;
-    config.noAutoStart = MA_TRUE;
-    config.channels = setup.channels;
-    config.sampleRate = setup.sampleRate;
-    if (ma_engine_init(&config, &state->engine) != MA_SUCCESS) {
-        throw std::runtime_error("The audio engine could not be started.");
-    }
-
-    state->engineReady = true;
     state->maxVoices = setup.maxVoices;
+    state->startEngine(setup.sampleRate);
 
     // The buses take their ids in the order they are made, which the constants of the mixer name.
     state->addBus("master", nullptr);
@@ -62,6 +52,12 @@ Mixer::~Mixer() = default;
 void Mixer::requireFinite(float value, const char* name) {
     if (!std::isfinite(value)) {
         throw std::invalid_argument(std::string("Audio needs a finite ") + name + ".");
+    }
+}
+
+void Mixer::requireShare(float value, const char* name) {
+    if (!(value >= 0.0F && value <= 1.0F)) {
+        throw std::invalid_argument(std::string("Audio needs a ") + name + " from 0 to 1.");
     }
 }
 
@@ -111,6 +107,7 @@ void Mixer::requirePlayOptions(const PlayOptions& options) {
     }
 
     requireFinite(options.pan, "pan");
+    requireShare(options.lowFrequencySend, "low-frequency send");
     requireFade(options.fadeIn);
     requireFinite(options.startAt, "start time");
 
@@ -163,8 +160,7 @@ Mixer::VoiceId Mixer::play(const Sound& sound, const PlayOptions& options) {
         }
 
         // A voice that the limit of its sound refuses is gone, so only a voice that started gets its first fill.
-        ma_data_source* source = voice->readerSource->get();
-        if (MixerState::Voice* started = state->start(std::move(voice), source, options)) {
+        if (MixerState::Voice* started = state->start(std::move(voice), options)) {
             state->fill(*started);
         }
 
@@ -177,7 +173,7 @@ Mixer::VoiceId Mixer::play(const Sound& sound, const PlayOptions& options) {
         ma_data_source_set_loop_point_in_pcm_frames(source, toFrame(options.loopStart, data.sampleRate), std::min<ma_uint64>(toFrame(options.loopEnd.value_or(sound.getDuration()), data.sampleRate), data.frames));
     }
 
-    state->start(std::move(voice), source, options);
+    state->start(std::move(voice), options);
     return id;
 }
 
@@ -195,10 +191,9 @@ Mixer::VoiceId Mixer::play(const std::shared_ptr<platform::AudioStream>& stream,
     std::unique_ptr<MixerState::Voice> voice = state->createVoice(options);
     voice->stream = stream;
     voice->streamSource = std::make_unique<StreamSource>(*stream);
-    ma_data_source* source = voice->streamSource->get();
 
     // A stream has no sound whose limit could refuse its voice, and the voice claims the stream only once it started, so a play that throws leaves the stream with its voice.
-    MixerState::Voice& started = *state->start(std::move(voice), source, options);
+    MixerState::Voice& started = *state->start(std::move(voice), options);
     started.streamSource->claim();
     return started.id;
 }
@@ -306,6 +301,20 @@ void Mixer::setPan(VoiceId id, float pan) {
 float Mixer::getPan(VoiceId id) const {
     const MixerState::Voice* voice = state->findVoice(id);
     return voice != nullptr ? voice->pan : 0.0F;
+}
+
+void Mixer::setLowFrequencySend(VoiceId id, float send) {
+    requireShare(send, "low-frequency send");
+
+    if (MixerState::Voice* voice = state->findVoice(id)) {
+        voice->lowFrequencySend = send;
+        state->apply(*voice);
+    }
+}
+
+float Mixer::getLowFrequencySend(VoiceId id) const {
+    const MixerState::Voice* voice = state->findVoice(id);
+    return voice != nullptr ? voice->lowFrequencySend : 0.0F;
 }
 
 void Mixer::setPosition(VoiceId id, math::Vec2 position) {
@@ -684,11 +693,19 @@ bool Mixer::isInterrupted() const noexcept {
 }
 
 void Mixer::update(float deltaSeconds) {
-    // A device that opened starts playing, and device events go out first, so the listeners that pause or resume the mixer act before the voices refresh. A listener that fails keeps neither the other events nor the voices from their update, and its failure comes out last.
+    // A device that opened starts playing, once the mix plays in the layout that it reports when the mix follows it, and device events go out first, so the listeners that pause or resume the mixer act before the voices refresh. A listener that fails keeps neither the other events nor the voices from their update, and its failure comes out last.
     state->output.update(deltaSeconds);
+    if (const std::optional<ChannelLayout> reported = state->output.getReportedLayout(); reported && *reported != state->layout) {
+        state->relayout(*reported);
+    }
+
     state->clock += static_cast<double>(std::max(deltaSeconds, 0.0F));
     std::exception_ptr failure;
     for (const DeviceEvent event : state->output.takeEvents()) {
+        if (event == DeviceEvent::RouteChanged) {
+            state->output.followRoute();
+        }
+
         try {
             deviceEventReceived.emit(event);
         } catch (...) {
@@ -715,7 +732,11 @@ std::uint32_t Mixer::getSampleRate() const noexcept {
 }
 
 std::uint32_t Mixer::getChannels() const noexcept {
-    return ma_engine_get_channels(&state->engine);
+    return state->layout.getChannels();
+}
+
+const ChannelLayout& Mixer::getLayout() const noexcept {
+    return state->layout;
 }
 
 bool Mixer::hasDevice() const noexcept {

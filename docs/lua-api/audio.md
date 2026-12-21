@@ -88,7 +88,8 @@ Starts a voice for `sound` and returns its [`Voice`](#voice). The table `options
 | `volume` | number | `1` | The volume of the voice, where `1` is the level of the file. |
 | `pitch` | number | `1` | The speed and pitch, above `0`. The value `2` plays one octave higher and twice as fast. |
 | `pitchVariation` | number | `0` | Picks the pitch of this play at random between `pitch - pitchVariation` and `pitch + pitchVariation`, so a sound that repeats never sounds exactly the same. It is at least `0` and smaller than `pitch`. |
-| `pan` | number | `0` | The stereo position, from `-1` on the left to `1` on the right. |
+| `pan` | number | `0` | The stereo position, from `-1` on the left to `1` on the right. On a [surround layout](#audiochannellayout) the voice turns toward the front speaker of its side, which a pan of `1` reaches. |
+| `lowFrequencySend` | number | `0` | The share of the voice, from `0` to `1`, that the low-frequency channel of a layout with one plays, such as the rumble of an explosion. |
 | `loop` | boolean | `false` | Repeats the sound until the voice stops. |
 | `fadeIn` | number | `0` | Seconds to fade in from silence. |
 | `startAt` | number | `0` | Seconds into the sound where the voice starts. |
@@ -654,12 +655,28 @@ print(audio.sampleRate()) -- 48000
 
 #### audio.channels()
 
-Returns the number of output channels, `2` by default.
+Returns the number of channels of the mix, `2` on a stereo output.
 
 ```lua
 local audio = require('haylen.audio')
 
 print(audio.channels()) -- 2
+```
+
+#### audio.channelLayout()
+
+Returns the speakers that the mix plays to, as a table with two keys. The [audio guide](../audio/audio.md#speakers-and-channel-layouts) explains how the key `audio.channels` of `haylen.json` picks the layout.
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `kind` | string or `nil` | The name of the layout, `'mono'`, `'stereo'`, `'quad'`, `'surround51'` or `'surround71'`, or `nil` for another layout that the output reports. |
+| `speakers` | list | The speaker of each channel in order: `'mono'`, `'frontLeft'`, `'frontRight'`, `'frontCenter'`, `'lowFrequency'`, `'backLeft'`, `'backRight'`, `'backCenter'`, `'sideLeft'`, `'sideRight'` or `'other'` for a speaker without a place around the listener. |
+
+```lua
+local audio = require('haylen.audio')
+
+local layout = audio.channelLayout()
+print(layout.kind, #layout.speakers) -- surround51 6
 ```
 
 #### audio.hasDevice()
@@ -811,7 +828,7 @@ scene.push({
 
 ### Recording the mix
 
-A tap hears the mix of the master bus as the output plays it, at the sample rate and in the channels of the mixer, such as to record the sound of the app together with a capture of its screen or to send it to a plugin. The [audio guide](../audio/audio.md#recording-the-mix) explains how a tap works.
+A tap hears the mix of the master bus as the output plays it, at the sample rate and in the channels of the mixer, such as to record the sound of the app together with a capture of its screen or to send it to a plugin. A mix that takes another [channel layout](../audio/audio.md#speakers-and-channel-layouts) closes its open taps, and `tap.closed` then reads `true`. The [audio guide](../audio/audio.md#recording-the-mix) explains how a tap works.
 
 #### audio.tapMaster(options)
 
@@ -873,6 +890,7 @@ A `Voice`, named `haylen.Voice` in messages, is the handle of one playback that 
 | `volume` | number | read and write | The volume of the voice, where `1` is the level of the file. A volume that is not finite raises `Audio needs a finite volume.`. |
 | `pitch` | number | read and write | The pitch and speed, with the random part that `pitchVariation` picked. It leaves out the Doppler shift of [positional audio](#positional-audio). A pitch that is not a finite number above `0` raises `Audio needs a finite pitch above 0.`. |
 | `pan` | number | read and write | The stereo position, from `-1` on the left to `1` on the right. A positional voice adds the pan of its place to this value. A pan that is not finite raises `Audio needs a finite pan.`. |
+| `lowFrequencySend` | number | read and write | The share of the voice, from `0` to `1`, that the low-frequency channel plays. A share outside `0` to `1` raises `Audio needs a low-frequency send from 0 to 1.`. |
 | `position` | `Vec2` or `Vec3` | read and write | The place of a positional voice, or `nil` for a voice that is not positional. See [`voice.position`](#voiceposition). |
 | `emitter` | table | read and write | The whole emitter of a positional voice, or `nil` for a voice that is not positional. See [`voice.emitter`](#voiceemitter). |
 | `cursor` | number | read and write | The place where the voice plays, in seconds from the start of the sound. See [`voice.cursor`](#voicecursor). |
@@ -1046,6 +1064,8 @@ What the place of a positional voice does to it, as the engine worked it out in 
 | `pan` | number | The pan of its side, from `-1` on the left to `1` on the right. |
 | `pitch` | number | The ratio of the pitch of the Doppler effect. |
 | `highGain` | number | The gain of the highs above 5000 hertz that the cone and the air leave, from `0` to `1`. |
+| `azimuth` | number | The direction of the voice around the listener in radians, `0` ahead and growing to the right, where a surround layout places it. A voice on the plane stands between the front speakers by its pan. |
+| `spread` | number | How evenly a surround layout plays the voice from every speaker, from `0` for a point between two speakers to `1` for every speaker alike, which a voice within the pan distance or right above the listener reaches. |
 | `left`, `right` | number | The gain that each ear hears. The pan lowers only the ear away from its side, so a voice on the right keeps its full gain in the right ear. |
 
 ```lua
@@ -1082,7 +1102,7 @@ An `AudioTap`, named `haylen.AudioTap` in messages, is a tap that [`audio.tapMas
 | `channels` | integer | The channels of the mix. |
 | `available` | integer | The frames that wait for the next read. |
 | `dropped` | integer | The frames that the tap dropped because it held no more room. |
-| `closed` | boolean | `true` once the tap closed, by `close`, its owner or the end of the app. |
+| `closed` | boolean | `true` once the tap closed, by `close`, its owner, the end of the app or a new channel layout of the mix. |
 
 ### tap:read(buffer)
 
@@ -1268,6 +1288,7 @@ end)
 | `Audio needs a finite volume.` | The function `audio.play` or the property `volume` of a voice got a volume that is not finite, such as `0 / 0` or `math.huge`. |
 | `Audio needs a finite pitch above 0.` | The function `audio.play` or the property `pitch` of a voice got a pitch of `0` or less, or one that is not finite. |
 | `Audio needs a finite pan.` | The function `audio.play` or the property `pan` of a voice got a pan that is not finite. |
+| `Audio needs a low-frequency send from 0 to 1.` | The function `audio.play` or the property `lowFrequencySend` of a voice got a share outside `0` to `1`. |
 | `Audio needs a finite start time.` | The function `audio.play` or `audio.playMusic` got a `startAt` that is not finite. |
 | `Audio needs a finite position.` | The function `audio.play` or the property `position` or `emitter` of a voice got a coordinate that is not finite. |
 | `Audio needs a finite velocity.` | The function `audio.play` or the property `emitter` of a voice got a velocity that is not finite. |

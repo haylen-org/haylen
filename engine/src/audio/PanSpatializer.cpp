@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "haylen/audio/ChannelLayout.hpp"
+
 namespace haylen::audio {
 
 Spatializer::Mix PanSpatializer::spatialize(const Listener& listener, const Emitter& emitter, math::Vec3 velocity, const Spatialization& settings) {
@@ -12,7 +14,25 @@ Spatializer::Mix PanSpatializer::spatialize(const Listener& listener, const Emit
     const float angle = getConeAngle(emitter, offset);
     const float gain = settings.getGain(distance) * emitter.cone.getGain(angle);
     const float highGain = settings.getHighGain(distance) * emitter.cone.getHighGain(angle);
-    return {.gain = gain, .pan = getPan(emitter, offset, right, settings), .pitch = settings.getDopplerPitch(offset, listener.velocity, velocity), .highGain = highGain};
+    Mix mix{.gain = gain, .pan = getPan(emitter, offset, right, settings), .pitch = settings.getDopplerPitch(offset, listener.velocity, velocity), .highGain = highGain};
+    place(mix, listener, emitter, offset, right, settings);
+    return mix;
+}
+
+// The spread grows as the emitter comes within the pan distance and as its direction leaves the plane of the speakers, so a voice at the head of the listener or right above it plays from every speaker.
+void PanSpatializer::place(Mix& mix, const Listener& listener, const Emitter& emitter, math::Vec3 offset, math::Vec3 right, const Spatialization& settings) {
+    if (emitter.space == Emitter::Space::Plane) {
+        mix.azimuth = mix.pan * ChannelLayout::kFrontAngle;
+        return;
+    }
+
+    const float distance = offset.getLength();
+    const float side = math::Vec3::dot(offset, right);
+    const float ahead = math::Vec3::dot(offset, listener.forward.getNormalized());
+    const float level = std::hypot(side, ahead);
+    mix.azimuth = level > 0.0F ? std::atan2(side, ahead) : 0.0F;
+    const float focus = distance > 0.0F ? std::min(distance / settings.panDistance, level / distance) : 0.0F;
+    mix.spread = 1.0F - std::clamp(focus, 0.0F, 1.0F);
 }
 
 float PanSpatializer::getPan(const Emitter& emitter, math::Vec3 offset, math::Vec3 right, const Spatialization& settings) noexcept {

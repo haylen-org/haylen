@@ -153,7 +153,10 @@ TEST_F(MixerLuaTest, PlacesVoicesInTheWorldOfA3DScene) {
     // clang-format on
 
     fixture->runLua("voice = audio.play(hit, {loop = true, position = {2, 0, 0}})");
-    EXPECT_EQ(fixture->lua("local mix = voice.spatialMix return string.format('%.2f %.2f %.2f %.2f', mix.gain, mix.pan, mix.left, mix.right)"), "0.50 1.00 0.00 0.50");
+    EXPECT_EQ(fixture->lua("local mix = voice.spatialMix return string.format('%.2f %.2f %.2f %.2f %.2f %.2f', mix.gain, mix.pan, mix.left, mix.right, mix.azimuth, mix.spread)"), "0.50 1.00 0.00 0.50 1.57 0.00");
+    fixture->runLua("voice.lowFrequencySend = 0.5");
+    EXPECT_EQ(fixture->lua("return voice.lowFrequencySend"), "0.5");
+    EXPECT_NE(fixture->lua("voice.lowFrequencySend = 2").find("Audio needs a low-frequency send from 0 to 1."), std::string::npos);
     fixture->runLua("voice.position = m.vec3(-2, 0, 0)");
     EXPECT_EQ(fixture->lua("local mix = voice.spatialMix return string.format('%.2f %.2f %.2f', mix.pan, mix.left, mix.right) .. ' ' .. voice.emitter.space"), "-1.00 0.50 0.00 world");
 
@@ -197,6 +200,15 @@ TEST(MixerOutputLuaTest, GuardsTheMasterBusWithALimiterUnlessHaylenJsonTurnsItOf
     }
     test::LuaFixture plain({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "audio": {"limiter": false, "latency": "low"}})"}});
     EXPECT_EQ(plain.lua("return #require('haylen.audio').busEffects('master')"), "0");
+}
+
+TEST(MixerOutputLuaTest, MixesInTheChannelLayoutThatHaylenJsonNames) {
+    {
+        test::LuaFixture stereo;
+        EXPECT_EQ(stereo.lua("local layout = require('haylen.audio').channelLayout() return layout.kind .. ' ' .. table.concat(layout.speakers, ',')"), "stereo frontLeft,frontRight");
+    }
+    test::LuaFixture surround({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "audio": {"channels": "surround51"}})"}});
+    EXPECT_EQ(surround.lua("local audio = require('haylen.audio') local layout = audio.channelLayout() return audio.channels() .. ' ' .. layout.kind .. ' ' .. table.concat(layout.speakers, ',')"), "6 surround51 frontLeft,frontRight,frontCenter,lowFrequency,sideLeft,sideRight");
 }
 
 } // namespace haylen::lua::audio

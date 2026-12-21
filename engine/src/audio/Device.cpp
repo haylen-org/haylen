@@ -1,8 +1,10 @@
 #include "audio/Device.hpp"
 
+#include <array>
 #include <thread>
 #include <utility>
 
+#include "audio/ChannelMap.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/port/Contract.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -121,6 +123,19 @@ void Device::checkFailure() {
     disconnect();
 }
 
+void Device::followRoute() {
+    if (setup.layout || connection == nullptr) {
+        return;
+    }
+
+    const ma_device& device = connection->device;
+    const ma_uint32 channels = device.playback.internalChannels;
+    const bool same = channels == device.playback.channels && ma_channel_map_is_equal(device.playback.internalChannelMap, device.playback.channelMap, channels) == MA_TRUE;
+    if (!same) {
+        restart();
+    }
+}
+
 void Device::report(Mixer::DeviceEvent event) {
     const std::scoped_lock lock(shared->mutex);
     shared->events.push_back(event);
@@ -211,9 +226,17 @@ std::optional<Device::Refusal> Device::initialize(Connection& target, const Mixe
         return refuse(result);
     }
 
+    // A mix with a layout of its own names its speakers, which the device converts to those of the output, and a mix that follows the output asks for the channels of the output itself.
+    std::array<ma_channel, MA_MAX_CHANNELS> map{};
     ma_device_config config = ma_device_config_init(ma_device_type_playback);
     config.playback.format = ma_format_f32;
-    config.playback.channels = setup.channels;
+    if (setup.layout) {
+        const ChannelLayout layout(*setup.layout);
+        ChannelMap::write(layout, map);
+        config.playback.channels = layout.getChannels();
+        config.playback.pChannelMap = map.data();
+    }
+
     config.sampleRate = setup.sampleRate;
     config.dataCallback = &Device::onData;
     config.notificationCallback = &Device::onNotification;
@@ -345,6 +368,10 @@ void Device::take() {
     }
 
     connection = done;
+    if (!setup.layout) {
+        reported = ChannelMap::read(connection->device.playback.channelMap, connection->device.playback.channels);
+    }
+
     apply();
 }
 
@@ -360,11 +387,15 @@ void Device::disconnect() noexcept {
 
     close(*connection);
     connection.reset();
+    reported.reset();
 }
 
+// A device that plays other channels than the engine mixes waits until the mix takes its layout.
 void Device::apply() {
-    running = shared->engine.load(std::memory_order_acquire) != nullptr && !suspended && !interrupted;
-    if (connection == nullptr || running == started) {
+    ma_engine* engine = shared->engine.load(std::memory_order_acquire);
+    running = engine != nullptr && !suspended && !interrupted;
+    const bool matches = connection != nullptr && engine != nullptr && ma_engine_get_channels(engine) == connection->device.playback.channels;
+    if (connection == nullptr || running == started || (running && !matches)) {
         return;
     }
 

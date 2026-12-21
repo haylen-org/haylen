@@ -42,7 +42,7 @@ platform::AudioPlaybackClient AudioOutput::open(const platform::AudioOutputClien
     }
 
     const std::uint32_t bufferedFrames = request.sampleRate * kBufferedMilliseconds / 1000;
-    const platform::AudioPlaybackClient::Format format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kBlockFrames, .periods = bufferedFrames / kBlockFrames};
+    const platform::AudioPlaybackClient::Format format{.sampleRate = request.sampleRate, .channels = request.channels == 0 ? kOutputChannels : request.channels, .periodFrames = kBlockFrames, .periods = bufferedFrames / kBlockFrames};
     auto* playback = new PagePlayback(mix, format, bufferedFrames);
     return playback->getClient();
 }

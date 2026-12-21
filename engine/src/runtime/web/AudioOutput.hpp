@@ -25,6 +25,9 @@ class AudioOutput final : public platform::AudioOutputProvider {
 
   private:
     static constexpr std::uint32_t kBlockFrames = 256;
+
+    // The channels that the page plays for a mix that follows the output, since the engine knows the arrangement of the speakers of a page only for stereo.
+    static constexpr std::uint32_t kOutputChannels = 2;
     static constexpr std::uint32_t kBufferedMilliseconds = 50;
 
     // One output of the page, which the page knows by its address and keeps the buffered frames ahead of, and which ends once the mixer releases it.
