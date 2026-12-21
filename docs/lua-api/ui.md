@@ -215,6 +215,7 @@ The focus scrolls to the focused control. The command [`scrollTo`](#guicommandid
 | `scrollbar` | boolean | `false` | Shows a [scroll bar](#scroll-bars) while the child is longer than the area. Ask for it only where the position in the content matters, such as a long document or a log. Without it, the child takes the whole area. |
 | `axis` | string | `'vertical'` | The value `'vertical'` or `'horizontal'`. A horizontal scroll lays the child out at its full width and scrolls it sideways, with a sideways trackpad gesture, Shift and the mouse wheel, or a finger. |
 | `snap` | boolean | `false` | Once the player lets go, settles on the start of the item of the child nearest to the scrolled place, such as a card of a row. |
+| `scrollPhysics` | string | theme `scrollPhysics` | How the content flings and what it does past its ends: `'platform'`, `'bounce'`, `'stretch'` or `'clamp'`, as [scroll physics](#scroll-physics) describes. |
 | `fill` | boolean | `false` | Stretches a child shorter than the area to the whole length of the area. So the children of a column inside it that grow share the room, like a page that fills the screen and scrolls once its content is longer. |
 
 Across the other axis, the child stretches over the scroll within its size bounds, so a column with a `maxWidth` keeps that width on a wide screen. A child that sets its `align`, such as `'center'`, sits there instead. Some kinds fill the width they get elsewhere: `list`, `tree`, `table`, `accordion`, `carousel` and `splitter`. Inside a horizontal scroll they take the width of their content, and grids and splitters give each child its own width. An axis other than `'vertical'` or `'horizontal'` raises `The property "axis" of a "scroll" must be "vertical" or "horizontal".`.
@@ -913,6 +914,7 @@ A line longer than the field wraps between its words onto the lines below, so th
 | --- | --- | --- | --- |
 | `rows` | integer from 1 to 200 | `4` | The height in lines of text. |
 | `scrollbar` | boolean | `false` | Shows a [scroll bar](#scroll-bars) while the text is taller than the field, for text whose position matters, such as a log or a long note. |
+| `scrollPhysics` | string | theme `scrollPhysics` | The curve that the lines fling along, as [scroll physics](#scroll-physics) describes. The lines always stop at their ends. |
 
 ```lua
 local ui = require('haylen.ui')
@@ -1489,6 +1491,7 @@ The player scrolls a collection in these ways:
 | `placeholder` | string | none | The type that shows the items of pages that did not load yet. Without it, those items take the theme `listRowHeight` and draw nothing. |
 | `stickToEnd` | boolean | `false` | Lays short content against the end edge. While the view is at the end, it stays at the end as items arrive, as a chat does. |
 | `snap` | string | `'none'` | Once the content rests, `'item'` settles on the start of the nearest item, `'center'` centers the nearest item, and `'page'` settles on whole views. |
+| `scrollPhysics` | string | theme `scrollPhysics` | How the content flings and what it does past its ends, as [scroll physics](#scroll-physics) describes. |
 | `scrollbar` | boolean | `false` | Shows a scroll bar while the content is longer than the view, for a list whose position matters, such as a log or a long table. It fades while the content rests after touch input, and its lane stays. Without it, the cells take the whole width. |
 | `prefetch` | number from 0 to 4 | `0.5` | The views bound ahead in the direction of scrolling, so items show bound when they arrive. |
 | `poolSize` | integer from 0 to 256 | `8` | The detached cells each type keeps for reuse between frames. |
@@ -1559,7 +1562,7 @@ A column with `editable = true` changes in place. A press on the mark of a check
 | `selectionUnit` | string | `'row'` | The value `'row'` selects whole rows, and `'cell'` selects one cell of a row. |
 | `selectedColumn` | string | none | The `key` of the column of the selected cell, in a grid that selects cells. The person changes it afterwards. |
 
-It takes the properties of a collection that choose how it scrolls, selects, takes the focus, refreshes and shows changes: `padding`, `stickToEnd`, `snap`, `scrollbar`, `prefetch`, `poolSize`, `selection`, `selected`, `selectionFollowsFocus`, `focusAlign`, `rememberFocus`, `refreshable`, `refreshing`, `endThreshold`, `animateChanges` and `reorderable`. Its part `header` styles the band of the titles, `cell` the field that edits a cell, and `box` and `mark` the check marks of check columns.
+It takes the properties of a collection that choose how it scrolls, selects, takes the focus, refreshes and shows changes: `padding`, `stickToEnd`, `snap`, `scrollPhysics`, `scrollbar`, `prefetch`, `poolSize`, `selection`, `selected`, `selectionFollowsFocus`, `focusAlign`, `rememberFocus`, `refreshable`, `refreshing`, `endThreshold`, `animateChanges` and `reorderable`. Its part `header` styles the band of the titles, `cell` the field that edits a cell, and `box` and `mark` the check marks of check columns.
 
 In a grid that selects cells, a press selects its cell and `select` reports the `key` of its column as `column` next to `item`. Left and right move the focus along the cells of the focused row in the order the columns show and scroll the column of the focused cell into view, while in a grid of rows they scroll the columns sideways.
 
@@ -2265,6 +2268,30 @@ end
 ui.mount(ui.scroll{height = 400, scrollbar = true, style = {metrics = {scrollbarGap = 12, scrollbarSize = 14, scrollFade = 0}}, ui.column{children = lines}})
 ```
 
+### Scroll physics
+
+The scroll physics of an area decides how its content flings and what it does past its ends. The property `scrollPhysics` of a `scroll`, a `collection` and a `textArea` names it, and the key `scrollPhysics` of a [theme file](#theme-files) names it for every area that names none.
+
+| Value | Meaning |
+| --- | --- |
+| `'platform'` | The feel of the system the app runs on. Apple platforms bounce and Android stretches. On Windows, Linux and the web a finger bounces, and a wheel or a trackpad stops at the ends. It is the default. |
+| `'bounce'` | A fling keeps 0.998 of its speed each millisecond, or 0.99 in an area that snaps, so it slows down gently. A pull past an end moves the content like a rubber band, and the content springs back. |
+| `'stretch'` | A fling follows a curve whose reach and length come from its speed, and it stops in a fixed time. A pull past an end leaves the content at the end and stretches it along the axis, away from the edge it is pulled from. |
+| `'clamp'` | A fling slows down at a steady rate, and the content stops at its ends. |
+
+A gesture keeps the physics it started with until it ends. The `textArea`, a popup and the body of a `dialog` fling along the curve of their physics and always stop at their ends. A `timeline` and the columns of a `gridCollection` stop at their ends where the physics stretches. Any other value raises an error that lists these four.
+
+```lua
+local ui = require('haylen.ui')
+
+local rows = {}
+for index = 1, 80 do
+    rows[index] = ui.label{text = 'Row ' .. index}
+end
+ui.setTheme(ui.addTheme({name = 'calm', scrollPhysics = 'clamp'}))
+ui.mount(ui.scroll{height = 400, scrollPhysics = 'stretch', ui.column{children = rows}})
+```
+
 ### Scale
 
 A GUI lays out in UI units. The scale mode decides how large a UI unit is, and the scale factor multiplies it. The [UI guide](../ui/ui.md#scale-and-screen-density) explains when to use each mode. Sizes, positions, `gui:bounds` and the values of events stay in design coordinates in both modes. Only the room the UI has changes.
@@ -2500,6 +2527,7 @@ A theme file is a JSON object in the package assets. It starts from a base theme
 | `surfaces` | object | [Surfaces](#theme-surfaces) mapped to nine-slice images, or to `null` to go back to flat colors. |
 | `sounds` | object | [Interactions](#theme-sounds) mapped to the sounds they play, or to `null` or `false` to play nothing. |
 | `imageFilter` | string | The texture filter of the pictures components show: `'nearest'`, the default, for pixel art, or `'linear'` for painted art that the screen scales. It covers the pictures of `image`, `icon`, `imageButton`, `avatar`, `circularProgress` and the touch controls. A switch to a theme with another filter loads the pictures again. |
+| `scrollPhysics` | string | The [scroll physics](#scroll-physics) of every area that names none: `'platform'`, the default, `'bounce'`, `'stretch'` or `'clamp'`. |
 | `components` | object | Kinds mapped to their [styles](#styles), each with `variants`, which maps the names of variants to their styles, such as `{"button": {"radius": 999, "variants": {"primary": {"elevation": 1}}}}`. A kind that the UI does not know raises `The theme "<name>" styles the component "<kind>", which the UI does not know.`, and a style raises the errors of [styles](#styles) for the property `components.<kind>` of a `theme`. |
 | `classes` | object | Class names mapped to the [styles](#styles) that the nodes with the class in `class` take, over the component styles of the theme and under their own style. |
 | `palette` | object | Names mapped to colors, or to objects of more names, such as `{"brand": "#FF2F6FDE", "blue": {"500": "#FF2F6FDE"}}`, which the colors of the theme and the colors of styles name as `palette.brand` and `palette.blue.500`. |

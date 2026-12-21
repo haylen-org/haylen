@@ -155,6 +155,26 @@ float Context::getMetric(Theme::Metric role) const noexcept {
     return resolve<float>([role](const Style& style) { return style.findMetric(role); }, [role](const Theme& theme) { return theme.getMetric(role); });
 }
 
+// Apple platforms bounce and Android stretches whatever moves the content, while the wheels and trackpads of the other systems stop at the ends and their touch screens bounce, since a finger expects an edge it can feel.
+ScrollPhysics Context::getScrollPhysics(std::optional<ScrollPhysics> value, bool finger) const noexcept {
+    const ScrollPhysics named = value.value_or(getTheme().getScrollPhysics());
+    if (named != ScrollPhysics::Platform) {
+        return named;
+    }
+
+    using Condition = StyleKey::Condition;
+    const StyleKey conditions = getConditions();
+    if (conditions.has(Condition::Ios) || conditions.has(Condition::Ipados) || conditions.has(Condition::Tvos) || conditions.has(Condition::Macos)) {
+        return ScrollPhysics::Bounce;
+    }
+
+    if (conditions.has(Condition::Android) || conditions.has(Condition::AndroidTv)) {
+        return ScrollPhysics::Stretch;
+    }
+
+    return finger ? ScrollPhysics::Bounce : ScrollPhysics::Clamp;
+}
+
 math::Vec2 Context::getWheelDistance() const noexcept {
     const ScrollArbiter::Wheel& wheel = getBackend().getScrollArbiter().getWheel();
     return wheel.lines * getMetric(Theme::Metric::ScrollLine) + (wheel.points + wheel.momentum) / getBackend().getPointsPerUnit();

@@ -1059,6 +1059,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ScrollArbiter.cpp
   src/ui/ScrollFade.cpp
   src/ui/ScrollFinger.cpp
+  src/ui/ScrollStretch.cpp
   src/ui/Scrollbar.cpp
   src/ui/Scroller.cpp
   src/ui/SoundLibrary.cpp

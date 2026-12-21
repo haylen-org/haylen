@@ -23,6 +23,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/TextCurve.hpp"
+#include "haylen/ui/ScrollPhysics.hpp"
 
 struct ImGuiStyle;
 
@@ -500,7 +501,7 @@ class Theme final {
     [[nodiscard]] static Theme darkHighContrast();
     [[nodiscard]] static Theme lightHighContrast();
 
-    // Reads a theme on top of a base theme. The JSON holds `name`, optional `palette`, `colors`, `metrics`, `fonts`, `fontFiles`, `surfaces`, `sounds`, `tokens`, `components`, `classes`, `forcedColors`, `imageFilter` and `highContrast`, as `tools/haylen/schemas/theme.schema.json` describes: `palette` holds raw colors that colors name as `palette.blue.500`, `tokens` the spacing, radii, elevation, motion, type scale and density, `components` maps a kind to its style with the styles of its variants in `variants`, `classes` maps a class name to its style, `forcedColors` maps color roles to the system colors they take while the system forces its colors, `highContrast` names the theme to use while the system asks for higher contrast, or is `false` to keep this one, and `fontFiles` maps font names to TrueType files the caller registers before drawing.
+    // Reads a theme on top of a base theme. The JSON holds `name`, optional `palette`, `colors`, `metrics`, `fonts`, `fontFiles`, `surfaces`, `sounds`, `tokens`, `components`, `classes`, `forcedColors`, `imageFilter`, `scrollPhysics` and `highContrast`, as `tools/haylen/schemas/theme.schema.json` describes: `palette` holds raw colors that colors name as `palette.blue.500`, `tokens` the spacing, radii, elevation, motion, type scale and density, `components` maps a kind to its style with the styles of its variants in `variants`, `classes` maps a class name to its style, `forcedColors` maps color roles to the system colors they take while the system forces its colors, `highContrast` names the theme to use while the system asks for higher contrast, or is `false` to keep this one, and `fontFiles` maps font names to TrueType files the caller registers before drawing.
     [[nodiscard]] static Theme fromJson(const core::Json& document, const Theme& base, const TextureLoader& loadTexture);
 
     // Read the values of theme files and styles, where the context starts the message of an error, such as `The theme color "accent"`.
@@ -626,6 +627,14 @@ class Theme final {
 
     void setImageFilter(graphics::Texture::Filter value) noexcept {
         imageFilter = value;
+    }
+
+    // The physics that the areas that scroll take unless they name their own with `scrollPhysics`.
+    [[nodiscard]] ScrollPhysics getScrollPhysics() const noexcept {
+        return scrollPhysics;
+    }
+    void setScrollPhysics(ScrollPhysics value) noexcept {
+        scrollPhysics = value;
     }
 
     // The style of a kind, such as `button`, or of one of its variants, such as `primary`, over the defaults of the kind, or null when the theme gives none.
@@ -851,6 +860,7 @@ class Theme final {
     std::map<std::string, KindStyles, std::less<>> componentStyles;
     std::map<std::string, std::shared_ptr<const ComponentStyle>, std::less<>> classes;
     graphics::Texture::Filter imageFilter = graphics::Texture::Filter::Nearest;
+    ScrollPhysics scrollPhysics = ScrollPhysics::Platform;
     std::map<std::string, math::Color, std::less<>> palette;
     std::array<float, kLengthCount> lengths = kLengths;
     std::array<std::optional<Elevation>, kElevationCount> elevations{};

@@ -3,12 +3,21 @@
 #include <cstdint>
 
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/ScrollPhysics.hpp"
 
 namespace haylen::ui {
 
-// The offset of one scrolling axis and the motion a player expects from it: a finger drags the content and stretches it past the ends with a resistance that grows the farther it goes, a release flings it with a speed that decays, content beyond an end springs back, the steps of a wheel glide to their place, fingers on a trackpad drag the content as a finger on the screen does, and a scroll to a place follows its target with a critically damped spring, also while the target moves. Offsets are doubles, so content millions of units long keeps its precision.
+// The offset of one scrolling axis and the motion a player expects from it, in the feel of its physics: a finger drags the content and, unless the physics clamps, pulls it past the ends with a resistance that grows the farther it goes, a release flings it along the curve of its physics, content beyond an end springs back, the steps of a wheel glide to their place, fingers on a trackpad drag the content as a finger on the screen does, and a scroll to a place follows its target with a critically damped spring, also while the target moves. Offsets are doubles, so content millions of units long keeps its precision.
 class Scroller final {
   public:
+    // Takes the physics that the gestures of a finger and those of a wheel or a trackpad start with from now on, which a caller resolves for its platform, so neither is `ScrollPhysics::Platform`. A gesture keeps the physics it started with until it ends, the fast deceleration of `Bounce` suits areas that stop on pages or snap points, and an area whose content never shows past its ends, such as the lines of a text area, flings along the curve of its physics and stops at its ends.
+    void setPhysics(ScrollPhysics finger, ScrollPhysics wheel, bool fastDeceleration, bool pastEnds) noexcept;
+
+    // The physics of the gesture that moves the content now, or of the last one.
+    [[nodiscard]] ScrollPhysics getPhysics() const noexcept {
+        return physics;
+    }
+
     // Sets how far the content scrolls and how long the view is, which bounds how far the content stretches past an end. The offset stays within the new range, at once while nothing moves and through the spring of a motion otherwise.
     void setRange(double maximumValue, double viewLength) noexcept;
 
@@ -82,17 +91,45 @@ class Scroller final {
         Animating,
     };
 
-    // A fling loses this share of its speed per second as the exponent of a decay, and stops below the stop speed.
+    // A fling of `Clamp` loses this share of its speed per second as the exponent of a decay, and every fling stops below the stop speed.
     static constexpr double kFriction = 2.4;
     static constexpr double kMaxSpeed = 12000.0;
     static constexpr double kStopSpeed = 12.0;
 
-    // The angular frequency of the springs that return from past an end and follow a target.
+    // A fling of `Bounce` keeps 0.998 of its speed each millisecond, or 0.99 with the fast deceleration, as the scroll views of Apple platforms do, which these exponents of a decay per second give.
+    static constexpr double kBounceFriction = 2.002002;
+    static constexpr double kFastBounceFriction = 10.050336;
+
+    // A fling of `Stretch` follows the spline of the lists of Android: the friction of a scroll times the deceleration of gravity on a screen of 160 points per inch sets its reach, and the curve of its position over its time turns at the inflexion.
+    static constexpr double kSplineFriction = 0.015 * 9.80665 * 39.37 * 160.0 * 0.84;
+    static constexpr double kSplineDecelerationRate = 2.3582017;
+    static constexpr double kSplineInflexion = 0.35;
+
+    // The angular frequency of the springs that return from past an end and follow a target, and that of the spring with which stretched content relaxes.
     static constexpr double kSpring = 18.0;
+    static constexpr double kStretchSpring = 24.657;
     static constexpr double kSettleDistance = 0.5;
 
-    // Content pulled past an end by a distance stretches by the share of the view this constant gives, which nears the whole view only for a pull far longer than it.
+    // Content pulled past an end by a distance moves by the share of the view this constant gives, which nears the whole view only for a pull far longer than it, and stretched content gives way less.
     static constexpr double kElasticity = 0.55;
+    static constexpr double kStretchElasticity = 0.3;
+
+    // Returns the share of its distance that a fling of `Stretch` covered and the share of its distance per share of its time, at a share of its time from 0 to 1.
+    struct SplinePoint {
+        double position = 0.0;
+        double slope = 0.0;
+    };
+    [[nodiscard]] static SplinePoint getSplinePoint(double time) noexcept;
+
+    // Starts the fling of the speed of the content along the curve of the physics.
+    void fling() noexcept;
+    void advanceFling(float seconds) noexcept;
+    [[nodiscard]] double getSpring() const noexcept;
+
+    // Whether the content stops at its ends instead of moving past them.
+    [[nodiscard]] bool isClamping() const noexcept {
+        return physics == ScrollPhysics::Clamp || !overscrolls;
+    }
 
     [[nodiscard]] double clamp(double value) const noexcept;
 
@@ -112,6 +149,17 @@ class Scroller final {
     double velocity = 0.0;
     double target = 0.0;
     Motion motion = Motion::Resting;
+    ScrollPhysics physics = ScrollPhysics::Clamp;
+    ScrollPhysics fingerPhysics = ScrollPhysics::Clamp;
+    ScrollPhysics wheelPhysics = ScrollPhysics::Clamp;
+    bool fast = false;
+    bool overscrolls = true;
+
+    // A fling of `Stretch` runs from its start over its distance and its time.
+    double flingStart = 0.0;
+    double flingDistance = 0.0;
+    double flingDuration = 0.0;
+    double flingTime = 0.0;
 };
 
 } // namespace haylen::ui

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -17,6 +18,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
+#include "haylen/ui/ScrollPhysics.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
@@ -444,8 +446,11 @@ void Timeline::render(Context& context, const math::Rect& bounds) {
     }
 }
 
-// The lanes move on the pixels of a trackpad and the lines of a wheel along their length, and follow a finger past the slop.
+// The lanes move on the pixels of a trackpad and the lines of a wheel along their length, and follow a finger past the slop, with the physics of the theme. The lanes paint as one picture that cannot stretch, so they stop at their ends where the physics stretches.
 void Timeline::followPan(Context& context, const math::Rect& lanes, const math::Rect& area) {
+    const ScrollPhysics finger = context.getScrollPhysics(std::nullopt, true);
+    pan.setPhysics(finger, context.getScrollPhysics(std::nullopt, false), false, finger != ScrollPhysics::Stretch);
+
     const double content = getContentWidth(lanes);
     pan.setRange(std::max(0.0, content - static_cast<double>(lanes.width)), lanes.width);
     if (zoomScale != 1.0) {

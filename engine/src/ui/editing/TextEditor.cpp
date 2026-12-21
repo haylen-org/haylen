@@ -363,7 +363,7 @@ math::Vec2 TextEditor::scrollText(const Editing& editing, const Options& options
     const float reach = overflow + cover;
     if (editing.multiline) {
         const bool hovered = context.getBackend().isPointerIn(editing.bounds);
-        scroll.y = static_cast<float>(options.scrolling->lines.update(context, id, editing.bounds, reach, geometry.area.height, hovered));
+        scroll.y = static_cast<float>(options.scrolling->lines.update(context, id, editing.bounds, reach, geometry.area.height, hovered, options.scrolling->physics));
     }
 
     const float wheeled = scroll.y;
