@@ -210,8 +210,8 @@ TEST(StorageLuaTest, KeepsBusesWhoseNamesHoldDotsApart) {
     fixture.runLua(R"(
         preferences = require('haylen.preferences')
         audio = require('haylen.audio')
-        audio.createBus('voice')
-        audio.createBus('voice.lines')
+        audio.addBus('voice')
+        audio.addBus('voice.lines')
         audio.setBusVolume('voice', 0.5)
         audio.setBusVolume('voice.lines', 0.25)
         audio.setBusMuted('voice.lines', true)

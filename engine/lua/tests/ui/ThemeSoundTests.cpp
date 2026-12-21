@@ -33,7 +33,7 @@ class ThemeSoundTest : public ::testing::Test, public test::LuaUiFixture {
             ui = require('haylen.ui')
             held = {require('haylen.assets').load('ui/long.wav'), require('haylen.assets').load('ui/short.wav')}
             for _, bus in ipairs({'press', 'focus', 'toggle', 'step', 'typing', 'other'}) do
-                audio.createBus(bus, 'ui')
+                audio.addBus(bus, 'ui')
             end
         )");
         // clang-format on

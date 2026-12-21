@@ -181,7 +181,7 @@ local audio = require('haylen.audio')
 local input = require('haylen.input')
 local preferences = require('haylen.preferences')
 
-audio.createBus('voices')
+audio.addBus('voices')
 input.loadActions('input.json')
 preferences.apply()
 ```

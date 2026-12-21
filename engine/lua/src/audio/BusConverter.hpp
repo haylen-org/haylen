@@ -25,7 +25,7 @@ template <> struct Converter<haylen::audio::Mixer::BusId> {
         const std::string_view name = Converter<std::string_view>::read(L, index);
         const std::optional<haylen::audio::Mixer::BusId> bus = getMixer(L).findBus(name);
         if (!bus) {
-            throw std::invalid_argument(std::format("The audio bus \"{}\" does not exist. Create it with \"audio.createBus\" first.", name));
+            throw std::invalid_argument(std::format("The audio bus \"{}\" does not exist. Add it with \"audio.addBus\" first.", name));
         }
 
         return *bus;

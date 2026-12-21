@@ -207,12 +207,12 @@ master
 └── ui
 ```
 
-The volume of a voice is multiplied by the volume of its bus and of every bus above it. So one call changes a whole group of sounds, which is what a volume slider needs. A bus also has a mute that keeps its volume, a [process mode](#pause-and-process-modes) that its voices inherit, and a chain of [effects](#effects) that processes everything it mixes. Add buses of your own with `audio.createBus(name, parent)`, such as `footsteps` under `sfx` or `voices` under `master`. The [reference](../lua-api/audio.md#buses) lists every bus function.
+The volume of a voice is multiplied by the volume of its bus and of every bus above it. So one call changes a whole group of sounds, which is what a volume slider needs. A bus also has a mute that keeps its volume, a [process mode](#pause-and-process-modes) that its voices inherit, and a chain of [effects](#effects) that processes everything it mixes. Add buses of your own with `audio.addBus(name, parent)`, such as `footsteps` under `sfx` or `voices` under `master`. The [reference](../lua-api/audio.md#buses) lists every bus function.
 
 ```lua
 local audio = require('haylen.audio')
 
-audio.createBus('footsteps', 'sfx')
+audio.addBus('footsteps', 'sfx')
 audio.setBusVolume('music', 0.5)
 audio.setBusMuted('ui', true)
 
@@ -226,7 +226,7 @@ The module [`haylen.preferences`](../lua-api/preferences.md) saves the volume an
 local audio = require('haylen.audio')
 local preferences = require('haylen.preferences')
 
-audio.createBus('voices')
+audio.addBus('voices')
 preferences.apply()
 ```
 

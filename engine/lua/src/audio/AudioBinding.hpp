@@ -81,7 +81,7 @@ class AudioBinding final {
     static int playMusic(lua_State* L);
     static int stopMusic(lua_State* L);
     static int music(lua_State* L);
-    static int createBus(lua_State* L);
+    static int addBus(lua_State* L);
     static int setBusVolume(lua_State* L);
     static int busVolume(lua_State* L);
     static int setBusMuted(lua_State* L);

@@ -12,7 +12,7 @@ local Test = require('harness.test')
 local Buses = haylen.class('Buses', AudioTest)
 
 Buses.code = [[
-audio.createBus('footsteps', 'sfx')
+audio.addBus('footsteps', 'sfx')
 audio.setBusVolume('music', 0.6, 0.1)
 audio.setBusMuted('ambience', true)
 audio.setBusProcessMode('ui', 'always')  -- Plays on while haylen.setPaused(true) holds the game.
@@ -49,7 +49,7 @@ function Buses:enter()
         existing[name] = true
     end
     if not existing.footsteps then
-        audio.createBus('footsteps', 'sfx')
+        audio.addBus('footsteps', 'sfx')
     end
     self.stats = {}
     self:readStats()

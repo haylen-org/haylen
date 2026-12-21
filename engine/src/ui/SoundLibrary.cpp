@@ -38,7 +38,7 @@ void SoundLibrary::play(Theme::Sound role, const Theme::Cue& cue, double now) {
     // A theme names its bus, which the app may create after the theme loads.
     const std::optional<audio::Mixer::BusId> bus = mixer.findBus(cue.bus);
     if (!bus) {
-        throw std::invalid_argument("The UI sound \"" + cue.sound + "\" plays through the audio bus \"" + cue.bus + "\", which does not exist. Create it with \"audio.createBus\" first.");
+        throw std::invalid_argument("The UI sound \"" + cue.sound + "\" plays through the audio bus \"" + cue.bus + "\", which does not exist. Add it with \"audio.addBus\" first.");
     }
 
     mixer.stop(channel.voice, kCutSeconds);
