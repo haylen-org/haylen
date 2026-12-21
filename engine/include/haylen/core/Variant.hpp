@@ -2,10 +2,12 @@
 
 #include <array>
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -102,11 +104,13 @@ class Variant final {
     [[nodiscard]] HaylenVariantList getContractList() const;
     [[nodiscard]] HaylenVariantMap getContractMap() const;
 
-    // Returns the kind that holds values of the C++ type, or nothing for a type that no kind holds. Every arithmetic type is a number or an integer, an enum with names is an integer, a pointer to a class is an object, and an optional value is the kind of its value, which an empty optional reads as null.
+    // Returns the kind that holds values of the C++ type, or nothing for a type that no kind holds. Every arithmetic type is a number or an integer, an enum with names is an integer, a pointer to a class is an object, an optional value is the kind of its value, which an empty optional reads as null, and a `std::vector` of a type that a kind holds is a list, such as the points of a curve in a `std::vector<math::Vec2>`.
     template <typename Value> [[nodiscard]] static constexpr std::optional<Kind> kindOf() noexcept {
         using Plain = std::remove_cvref_t<Value>;
         if constexpr (isOptional<Plain>()) {
             return kindOf<typename Plain::value_type>();
+        } else if constexpr (isVector<Plain>()) {
+            return kindOf<typename Plain::value_type>().has_value() ? std::optional<Kind>(Kind::List) : std::nullopt;
         } else if constexpr (std::is_same_v<Plain, bool>) {
             return Kind::Bool;
         } else if constexpr (std::is_floating_point_v<Plain>) {
@@ -140,6 +144,14 @@ class Variant final {
         static_assert(kindOf<Plain>().has_value(), "No kind of value holds this type.");
         if constexpr (isOptional<Plain>()) {
             return value.has_value() ? of(*value) : Variant();
+        } else if constexpr (isVector<Plain>()) {
+            std::vector<Variant> items;
+            items.reserve(value.size());
+            for (const auto& item : value) {
+                items.push_back(of<typename Plain::value_type>(item));
+            }
+
+            return fromList(std::move(items));
         } else if constexpr (std::is_same_v<Plain, bool>) {
             return fromBool(value);
         } else if constexpr (std::is_floating_point_v<Plain>) {
@@ -165,12 +177,26 @@ class Variant final {
         }
     }
 
-    // Reads the value as a C++ value of a type that `kindOf` knows, where an object reads as a pointer to a constant object and null reads as an empty optional. Throws `std::invalid_argument` for a value of another kind, an integer out of the range of the type and an object of another type.
+    // Reads the value as a C++ value of a type that `kindOf` knows, where an object reads as a pointer to a constant object, null reads as an empty optional and a list reads as a `std::vector` whose items each read as its item type. Throws `std::invalid_argument` for a value of another kind, an integer out of the range of the type, an object of another type and a list with an item that its item type does not take.
     template <typename Value> [[nodiscard]] Value to() const {
         using Plain = std::remove_cvref_t<Value>;
         static_assert(kindOf<Plain>().has_value() && !std::is_same_v<Plain, std::string_view>, "No kind of value holds this type.");
         if constexpr (isOptional<Plain>()) {
             return isNil() ? Plain() : Plain(to<typename Plain::value_type>());
+        } else if constexpr (isVector<Plain>()) {
+            using Item = typename Plain::value_type;
+            const std::span<const Variant> items = getList();
+            Plain result;
+            result.reserve(items.size());
+            for (std::size_t index = 0; index < items.size(); ++index) {
+                try {
+                    result.push_back(items[index].to<Item>());
+                } catch (const std::invalid_argument& failure) {
+                    throwWrongItem(index, *kindOf<Item>(), failure.what());
+                }
+            }
+
+            return result;
         } else if constexpr (std::is_same_v<Plain, bool>) {
             return getBool();
         } else if constexpr (std::is_floating_point_v<Plain>) {
@@ -203,6 +229,15 @@ class Variant final {
     template <typename Value> [[nodiscard]] static constexpr bool isOptional() noexcept {
         if constexpr (requires { typename Value::value_type; }) {
             return std::is_same_v<Value, std::optional<typename Value::value_type>>;
+        } else {
+            return false;
+        }
+    }
+
+    // Whether the C++ type is a `std::vector`, which a variant holds as a list.
+    template <typename Value> [[nodiscard]] static constexpr bool isVector() noexcept {
+        if constexpr (requires { typename Value::value_type; }) {
+            return std::is_same_v<Value, std::vector<typename Value::value_type>>;
         } else {
             return false;
         }
@@ -260,6 +295,7 @@ class Variant final {
     }
 
     [[noreturn]] void throwWrongKind(Kind expected) const;
+    [[noreturn]] static void throwWrongItem(std::size_t index, Kind expected, std::string_view reason);
     [[noreturn]] static void throwOutOfRange(std::int64_t value);
     [[noreturn]] static void throwOutOfRange(std::uint64_t value);
     static void requireObjectType(const Object& object, const std::type_info& expected);

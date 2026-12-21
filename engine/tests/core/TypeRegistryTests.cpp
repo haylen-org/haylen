@@ -103,6 +103,7 @@ class TypeRegistryTest : public ::testing::Test {
         math::Vec2 position{1.0F, 2.0F};
         const Marker* target = nullptr;
         std::optional<float> limit;
+        std::vector<math::Vec2> curve;
         Area area;
 
       private:
@@ -164,6 +165,7 @@ void TypeRegistryTest::Marker::describe(TypeBuilder<Marker>& type) {
         .field<&Marker::count>("count")
         .field<&Marker::target>("target")
     .field<&Marker::limit>("limit")
+    .field<&Marker::curve>("curve")
     .nested<&Marker::area, &Area::width>("width")
         .property<&Marker::getZoom, &Marker::setZoom>("zoom", {.flags = {.animate = true, .inspect = true}, .range = TypeDescriptor::Range{.min = 0.5, .max = 4.0, .step = 0.5}})
         .property<&Marker::getMode, &Marker::setMode>("mode")
@@ -180,7 +182,7 @@ TEST_F(TypeRegistryTest, DescribesFieldsPropertiesAndMethods) {
     EXPECT_TRUE(type.getEventName().empty());
     ASSERT_NE(type.getBase(), nullptr);
     EXPECT_EQ(type.getBase()->getName(), "TestLabel");
-    EXPECT_EQ(type.getProperties().size(), 8U);
+    EXPECT_EQ(type.getProperties().size(), 9U);
     EXPECT_EQ(type.getMethods().size(), 2U);
 
     EXPECT_EQ(property("position").getKind(), Variant::Kind::Vec2);
@@ -192,6 +194,7 @@ TEST_F(TypeRegistryTest, DescribesFieldsPropertiesAndMethods) {
     EXPECT_EQ(property("zoom").getKind(), Variant::Kind::Number);
     EXPECT_EQ(property("limit").getKind(), Variant::Kind::Number);
     EXPECT_TRUE(property("limit").isNullable());
+    EXPECT_EQ(property("curve").getKind(), Variant::Kind::List);
     EXPECT_FALSE(property("zoom").isNullable());
     EXPECT_EQ(property("zoom").getRange(), (TypeDescriptor::Range{.min = 0.5, .max = 4.0, .step = 0.5}));
     EXPECT_TRUE(property("mode").isEnum());
@@ -228,6 +231,10 @@ TEST_F(TypeRegistryTest, ReadsAndWritesThroughTheDescriptor) {
     EXPECT_EQ(object.limit, 5.0F);
     type.write(&object, property("limit"), Variant());
     EXPECT_FALSE(object.limit.has_value());
+
+    type.write(&object, property("curve"), Variant::fromList({Variant::fromVec2({0.0F, 1.0F}), Variant::fromVec2({0.5F, 0.8F})}));
+    EXPECT_EQ(object.curve, (std::vector<math::Vec2>{{0.0F, 1.0F}, {0.5F, 0.8F}}));
+    EXPECT_EQ(type.read(&object, property("curve")).getList()[1], Variant::fromVec2({0.5F, 0.8F}));
 
     type.write(&object, property("width"), Variant::fromNumber(6.0));
     EXPECT_EQ(object.area.width, 6.0F);
