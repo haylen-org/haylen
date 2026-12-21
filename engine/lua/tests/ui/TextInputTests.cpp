@@ -686,6 +686,28 @@ TEST_F(TextInputTest, StartsEditingAFieldWhenAFingerTapsIt) {
     EXPECT_LT(getPublished().selectionStart, 4);
 }
 
+// A text area of many lines starts editing at the line a finger taps, and a later tap on another line moves the caret there while the area keeps the focus and the keyboard.
+TEST_F(TextInputTest, KeepsEditingATextAreaThatAFingerTapsAgain) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textArea", "id": "notes", "value": "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight", "width": 900, "height": 400}]})");
+    const haylen::math::Rect2D area = test::LuaUiFixture::getComponent(*gui, "notes").getBounds();
+    const haylen::math::Vec2 top{area.x + 30.0F, area.y + 20.0F};
+    const haylen::math::Vec2 lower{area.x + 30.0F, area.getBottom() - 40.0F};
+    touch(haylen::platform::Event::Type::TouchBegan, top);
+    fixture.frames(2);
+    touch(haylen::platform::Event::Type::TouchEnded, top);
+    fixture.frames(3);
+    ASSERT_TRUE(getInput().isEditing());
+    EXPECT_LT(getPublished().selectionStart, 4);
+
+    touch(haylen::platform::Event::Type::TouchBegan, lower);
+    fixture.frames(2);
+    touch(haylen::platform::Event::Type::TouchEnded, lower);
+    fixture.frames(3);
+    EXPECT_TRUE(getInput().isEditing());
+    EXPECT_GT(getPublished().selectionStart, 8);
+    EXPECT_EQ(getPublished().selectionStart, getPublished().selectionEnd);
+}
+
 // A field that edits with its text selected draws the same frames as it does unfocused, without allocating.
 TEST_F(TextInputTest, DrawsAFieldWithASelectionWithoutAllocating) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "A long name that a person typed into the field", "width": 900}]})");
