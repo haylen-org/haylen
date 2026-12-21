@@ -403,6 +403,18 @@ void Context::readPixel(std::string_view path, int x, int y, PixelRead done, cor
     sources.pixels(path, x, y, std::move(done), std::move(owner));
 }
 
+const Context::SoundFile& Context::getSoundFile(std::string_view path) const {
+    return sources.soundViews(path);
+}
+
+audio::Mixer::VoiceId Context::playVoice(const audio::Sound& sound, const audio::Mixer::PlayOptions& options, core::Lifetime owner) const {
+    return sources.voices(sound, options, std::move(owner));
+}
+
+audio::Mixer& Context::getMixer() const {
+    return sources.mixer();
+}
+
 std::shared_ptr<text::FontFamily> Context::getFontFamily(Theme::Font role) const {
     return getFontFamily(getFontName(role));
 }

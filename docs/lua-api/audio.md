@@ -988,6 +988,28 @@ local hit = assets.load('sfx/hit.wav')
 print(hit.duration, hit.channels, hit.sampleRate, hit.frameCount, hit.streamed)
 ```
 
+### sound:waveformAsync(columns, options)
+
+Returns a promise of the waveform of the sound, its outline for drawing it, such as in an editor or a player. The time of the sound splits into `columns` equal columns, from 1 to 65536, and each column holds the lowest and the highest sample of every channel in it, from -1 to 1 where the sound does not clip. The promise resolves with a table of two lists, `low` and `high`, with one number for each column. A column that no frame falls in, in a sound shorter than its columns, holds 0. The measure reads the whole sound on worker threads, a streamed sound from its file in ranges, so a long sound never holds a frame. The [`soundView`](ui.md#media) of `haylen.ui` draws this waveform as it plays the sound.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+A count of columns outside 1 to 65536 raises `A waveform takes from 1 to 65536 columns.`, and a streamed file that does not decode rejects the promise with its message.
+
+```lua
+local assets = require('haylen.assets')
+local async = require('async')
+
+local song = assets.load('music/theme.ogg', 'sound', {stream = true})
+async.spawn(function()
+    local waveform = song:waveformAsync(256):await()
+    print(#waveform.low, waveform.low[1], waveform.high[1])
+end)
+```
+
 ## Voice
 
 A `Voice`, named `haylen.Voice` in messages, is the handle of one playback that [`audio.play`](#audioplaysound-options), [`audio.playMusic`](#audioplaymusicsound-options) and the `play` of an [audio stream](bridge.md#audiostream) return. The handle stays valid once the voice ended: its properties then read `0`, `false`, `'inherit'`, `nil` or an empty list, and its setters and methods do nothing, so an app never has to check a voice before it stops it. Two handles of the same voice compare equal with `==`. Reading a member that a voice does not have raises `The type "haylen.Voice" has no member "<name>".`.
@@ -1444,6 +1466,7 @@ end)
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |
 | `Audio data is not a file of a sound format that the engine or a plugin decodes, which are <extensions>.` | The function `audio.newSound` or a `sound` asset got bytes that are not a sound file. |
 | `Audio data contains no samples.` | The function `audio.newSound` got a file or raw samples without a sample. |
+| `A waveform takes from 1 to 65536 columns.` | The method `sound:waveformAsync` got a count of columns outside that range. |
 | `The audio file declares a sample rate above 384000 or more than 254 channels, which a streamed sound cannot play.` | The function `audio.newSound` or an asset with `stream = true` got a file whose header declares such a format. |
 | `The format of raw samples is "float32" or "int16", not "<format>".` | The option `format` of `audio.newSound` names another format. |
 | `Raw audio needs a sample rate and channels.` | The function `audio.newSound` got raw samples without `sampleRate` or `channels`. |

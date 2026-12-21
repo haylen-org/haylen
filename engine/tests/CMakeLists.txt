@@ -183,6 +183,7 @@ set(HAYLEN_TEST_SOURCES
   audio/SpatializationTests.cpp
   audio/SurroundTests.cpp
   audio/StreamedSoundTests.cpp
+  audio/WaveformTests.cpp
   content/BinaryTests.cpp
   content/ChunkerTests.cpp
   content/CompressionTests.cpp

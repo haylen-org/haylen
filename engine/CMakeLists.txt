@@ -546,6 +546,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/TapSet.cpp
   src/audio/VorbisDecoder.cpp
   src/audio/VorbisStream.cpp
+  src/audio/Waveform.cpp
   src/content/Bootstrap.cpp
   src/content/Compatibility.cpp
   src/content/CompositeKeyProvider.cpp
@@ -1141,6 +1142,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/inputs/TextField.cpp
   src/ui/components/inputs/TimePicker.cpp
   src/ui/components/media/ImageView.cpp
+  src/ui/components/media/SoundView.cpp
   src/ui/components/overlays/ContextMenu.cpp
   src/ui/components/overlays/Dialog.cpp
   src/ui/components/overlays/Window.cpp

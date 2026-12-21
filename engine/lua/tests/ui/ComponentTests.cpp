@@ -7,6 +7,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
@@ -29,11 +30,16 @@
 #include "support/AllocationTracker.hpp"
 #include "support/LuaComponentFixture.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/TestFiles.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::lua::ui {
 
-class ComponentTest : public ::testing::Test, public test::LuaComponentFixture {};
+class ComponentTest : public ::testing::Test, public test::LuaComponentFixture {
+  protected:
+    // A sound of a tenth of a second for the views that play one.
+    ComponentTest() : LuaComponentFixture({{"content/audio/tone.wav", test::TestFiles::toText(test::TestFiles::wav(48000, 1, std::vector<float>(4800, 0.25F)))}}) {}
+};
 
 TEST_F(ComponentTest, DrawsEveryKind) {
     // clang-format off
@@ -457,6 +463,22 @@ TEST_F(ComponentTest, TakesTheFitChannelBackgroundAndZoomOfAnImageViewFromLua) {
     EXPECT_NE(getLuaFixture().lua("gui:set('photo', {zoom = 100})").find("\"zoom\""), std::string::npos);
     EXPECT_NE(getLuaFixture().lua("gui:set('photo', {fit = 'stretch'})").find("\"fit\""), std::string::npos);
     EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
+// A sound view takes its sound, bus, loop, position and text from Lua, and a play through a bus that does not exist stops the app with the name of the bus.
+TEST_F(ComponentTest, TakesTheSoundBusAndPositionOfASoundViewFromLua) {
+    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.soundView{id = 'clip', sound = 'audio/tone.wav', bus = 'music', loop = true, position = 0.05, text = 'Clip'}}, {placement = 'screen'})");
+    frames(2);
+    EXPECT_EQ(getLuaFixture().lua("local clip = gui:get('clip') return table.concat({clip.sound, clip.bus, tostring(clip.loop), clip.position, tostring(clip.playing), clip.text}, ' ')"), "audio/tone.wav music true 0.05 false Clip");
+    EXPECT_NE(getLuaFixture().lua("gui:set('clip', {position = -1})").find("\"position\""), std::string::npos);
+
+    getLuaFixture().runLua("gui:set('clip', {bus = 'nowhere', playing = true})");
+    for (int frame = 0; frame < 60 && getEngine().getError() == nullptr; ++frame) {
+        frames(1);
+    }
+
+    ASSERT_NE(getEngine().getError(), nullptr);
+    EXPECT_NE(std::string_view(getEngine().getError()->what()).find("The sound view plays through the audio bus \"nowhere\", which does not exist."), std::string::npos);
 }
 
 // A property editor of a script shows the value of its property in its cell, reads the changes of its cell back, refuses a change with a sentence and leaves when it disconnects.

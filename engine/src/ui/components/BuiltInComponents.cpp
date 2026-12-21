@@ -60,6 +60,7 @@
 #include "ui/components/inputs/TextField.hpp"
 #include "ui/components/inputs/TimePicker.hpp"
 #include "ui/components/media/ImageView.hpp"
+#include "ui/components/media/SoundView.hpp"
 #include "ui/components/overlays/ContextMenu.hpp"
 #include "ui/components/overlays/Dialog.hpp"
 #include "ui/components/overlays/Window.hpp"
@@ -135,6 +136,7 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<Icon>("icon");
     registry.add<Image>("image");
     registry.add<ImageView>("imageView");
+    registry.add<SoundView>("soundView");
     registry.add<NativeView>("nativeView");
     registry.add<Avatar>("avatar");
     registry.add<List>("list");

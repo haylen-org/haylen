@@ -818,6 +818,23 @@ scene.push({
 })
 ```
 
+### The waveform of a whole sound
+
+An analyzer measures what plays now. To draw a whole sound at once, such as the outline of a track in a player or a clip in an editor, [`sound:waveformAsync(columns)`](../lua-api/audio.md#soundwaveformasynccolumns-options) reads the whole sound on worker threads and resolves with the lowest and the highest sample of each of `columns` equal columns of its time. A streamed sound reads its file in ranges, so a song of any length measures in bounded memory. Pick a count of columns near the pixels that the drawing takes, or a few thousand for a drawing that zooms. The [`soundView`](../lua-api/ui.md#media) of the UI draws this waveform with its playhead.
+
+```lua
+local assets = require('haylen.assets')
+local async = require('async')
+
+local song = assets.load('music/theme.ogg', 'sound', {stream = true})
+async.spawn(function()
+    local waveform = song:waveformAsync(512):await()
+    for column = 1, #waveform.low do
+        print(column, waveform.low[column], waveform.high[column])
+    end
+end)
+```
+
 ## Without an audio output
 
 An app never stops because it has no audio output. These cases leave the mixer without one:
@@ -918,6 +935,7 @@ C++ code reaches the same audio through these classes:
 
 - The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which the audio of the app owns and `engine.getService<haylen::audio::Audio>().getMixer()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions` and `Mixer::MusicOptions`. C++ code names a bus by its `Mixer::BusId`, which `Mixer::createBus` returns for a new bus and `Mixer::findBus` returns for a name, and keeps it, while the constants `Mixer::kMaster`, `kMusic`, `kSfx`, `kUi` and `kAmbience` name the buses that every mixer starts with. Names of buses belong to scripts and files, so the Lua API and the settings take names, and `Mixer::getBusName` gives the name of an id. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream.
 - The class `haylen::audio::Sound` of `haylen/audio/Sound.hpp` holds decoded or streamed sound data. The methods `Sound::decode` and `Sound::stream` make it from the `audio::Decoders` of the engine and a `std::shared_ptr<io::PackageReader>` of an encoded file, such as the one `Package::openAssetReader` returns or an `io::MemoryReader` of bytes in memory, and `Sound::fromSamples` makes it from spans of float or 16-bit samples.
+- The class `haylen::audio::Waveform` of `haylen/audio/Waveform.hpp` is the waveform of a whole sound. The method `Waveform::measure` reads a sound into its columns on the thread that calls it, so a task of the task pool runs it, and `Waveform::getColumns` and `Waveform::getRange` read the lowest and the highest sample of a column or of a share of the sound.
 - The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb`, `audio::Limiter` and `audio::Analyzer`, made with `std::make_shared` and their settings structures. The frame thread reads an analyzer with `Analyzer::readFrequencies` and `Analyzer::readWaveform` into spans of floats.
 - The class `audio::Session` is the audio session of `haylen.json`.
 - The structure `haylen::audio::Emitter` of `haylen/audio/Emitter.hpp` is the place of a positional voice, with its `Emitter::Space`, its position, its velocity, its direction and its `Emitter::Cone`, which `PlayOptions::emitter` and `Mixer::setEmitter` take and `Emitter::onPlane` makes for a 2D scene. The structure `haylen::audio::Spatialization` of `haylen/audio/Spatialization.hpp` holds the settings of one space, which `Mixer::setSpatialization` changes and `Spatialization::getDefault` gives.

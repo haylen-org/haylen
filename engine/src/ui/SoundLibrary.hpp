@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <optional>
@@ -10,7 +11,10 @@
 #include "haylen/assets/Handle.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Sound.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/ScopedConnection.hpp"
+#include "haylen/ui/Context.hpp"
 #include "haylen/ui/Theme.hpp"
 
 namespace haylen::assets {
@@ -21,15 +25,23 @@ namespace haylen::audio {
 class SoundData;
 }
 
+namespace haylen::core {
+class JobSystem;
+}
+
 namespace haylen::ui {
 
-// Loads the sounds that themes and styles give the interactions of the UI once, in the background, and plays them through the mixer on the frame thread. Each interaction plays one voice at a time: a play fades out the voice of the last play of its interaction, and a play sooner than the interval of its cue after that last play plays nothing, so a held key that moves the focus fast plays a steady row of ticks that never piles up.
+// Loads the sounds that themes and styles give the interactions of the UI once, in the background, and plays them through the mixer on the frame thread. Each interaction plays one voice at a time: a play fades out the voice of the last play of its interaction, and a play sooner than the interval of its cue after that last play plays nothing, so a held key that moves the focus fast plays a steady row of ticks that never piles up. It also loads the sound files that views play, measures their waveforms on the task pool and plays their voices until the node that plays one ends.
 class SoundLibrary final {
   public:
     // How long the voice of the last play of an interaction fades out when the next play cuts it, so the cut never clicks.
     static constexpr float kCutSeconds = 0.01F;
 
-    SoundLibrary(assets::Manager& assetManager, audio::Mixer& audioMixer);
+    // The columns of the waveform of a sound of a view, enough for a view as wide as a screen.
+    static constexpr std::size_t kWaveformColumns = 4096;
+
+    SoundLibrary(assets::Manager& assetManager, audio::Mixer& audioMixer, core::JobSystem& jobSystem);
+    ~SoundLibrary();
 
     SoundLibrary(const SoundLibrary&) = delete;
     SoundLibrary& operator=(const SoundLibrary&) = delete;
@@ -41,15 +53,25 @@ class SoundLibrary final {
     // Plays the cue of an interaction at the app time `now` in seconds. A sound that is still loading plays nothing. Throws once the sound failed to load, and for a bus that the mixer does not have.
     void play(Theme::Sound role, const Theme::Cue& cue, double now);
 
-    // Loads a sound read from a changed file again, and keeps playing the sound it had until the new one arrives.
+    // Loads a sound read from a changed file again, and keeps playing the sound it had until the new one arrives, which a view measures again.
     void reload(std::string_view path);
 
+    // Returns the sound file of a view with its waveform, which starts measuring once the sound loaded.
+    [[nodiscard]] const Context::SoundFile& findView(std::string_view path);
+
+    // Plays the voice of a view, which stops once its owner ends or the library goes.
+    audio::Mixer::VoiceId playView(const audio::Sound& sound, const audio::Mixer::PlayOptions& options, const core::Lifetime& owner);
+
+    [[nodiscard]] audio::Mixer& getMixer() const noexcept {
+        return mixer;
+    }
+
   private:
-    // The sound of a file, and the load that brings it, which a reload replaces.
+    // The sound of a file with its waveform, the load that brings it, which a reload replaces, and whether its waveform measures.
     struct File {
-        audio::Sound sound;
-        std::string error;
+        Context::SoundFile view;
         std::optional<assets::Handle<std::shared_ptr<audio::SoundData>>> loading;
+        bool measuring = false;
     };
 
     struct Channel {
@@ -60,11 +82,16 @@ class SoundLibrary final {
     // Returns the file of a path, which starts loading when it is new.
     File& find(std::string_view path);
     void request(const std::string& path);
+    void measure(const std::string& path, const audio::Sound& sound);
 
     assets::Manager& assets;
     audio::Mixer& mixer;
+    core::JobSystem& jobs;
     std::map<std::string, File, std::less<>> files;
     std::array<Channel, Theme::kSoundCount> channels{};
+
+    // The voices of views with the actions that stop them when their nodes end.
+    std::map<audio::Mixer::VoiceId, core::ScopedConnection> viewVoices;
 
     // Loads that finish after the library is gone drop their result.
     core::LifetimeSource lifetime;

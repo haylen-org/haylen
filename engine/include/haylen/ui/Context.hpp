@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/Sound.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -45,6 +47,10 @@
 #include "haylen/ui/style/StyleKey.hpp"
 #include "haylen/ui/style/StyleStats.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
+
+namespace haylen::audio {
+class Waveform;
+}
 
 namespace haylen::core {
 class JobSystem;
@@ -177,7 +183,23 @@ class Context final {
     using SoundPlayer = std::function<void(Theme::Sound role, const Theme::Cue& cue)>;
     using SoundLoader = std::function<void(std::string_view path)>;
 
-    // The sources a context reads images, fonts, the providers of languages, themes and the textures of styles from, and the player of the sounds of the UI.
+    // A sound file of the package that a view plays: the sound once it loaded and its waveform once the task pool measured it, or the sentence of a load or a measure that failed.
+    struct SoundFile {
+        audio::Sound sound;
+        std::shared_ptr<const audio::Waveform> waveform;
+        std::string error;
+    };
+
+    // Returns the sound file of a path with its waveform, which start loading and measuring in the background the first time a view asks.
+    using SoundFileSource = std::function<const SoundFile&(std::string_view path)>;
+
+    // Plays a sound through the mixer for a node until the node stops the voice or the owner ends, which stops it.
+    using VoiceSource = std::function<audio::Mixer::VoiceId(const audio::Sound& sound, const audio::Mixer::PlayOptions& options, core::Lifetime owner)>;
+
+    // Returns the mixer of the app, which the voices of the views play through.
+    using MixerSource = std::function<audio::Mixer&()>;
+
+    // The sources a context reads images, fonts, the providers of languages, themes and the textures of styles from, the player of the sounds of the UI, and the sound files and the voices of the views that play them.
     struct Sources {
         ImageSource images;
         ImageSizeSource imageSizes;
@@ -188,6 +210,9 @@ class Context final {
         SoundPlayer sounds;
         SoundLoader soundFiles;
         PixelSource pixels;
+        SoundFileSource soundViews;
+        VoiceSource voices;
+        MixerSource mixer;
     };
 
     Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, const localization::Catalog& textCatalog, const input::Input& devices, core::JobSystem& jobSystem, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
@@ -371,6 +396,13 @@ class Context final {
 
     // Reads the color of a pixel of a picture, from the pixels on the CPU at once while the app keeps the picture loaded as an `image` asset, and otherwise from the GPU as the UI draws its next frame, which hands the color over a frame or more later as delayed. A pixel outside the picture, or of a picture that still loads, has no color.
     void readPixel(std::string_view path, int x, int y, PixelRead done, core::Lifetime owner) const;
+
+    // The sound file of a path of the package `content/` folder with its waveform, which start loading and measuring in the background the first time a view asks, so the sound and the waveform stay empty until they arrive.
+    [[nodiscard]] const SoundFile& getSoundFile(std::string_view path) const;
+
+    // Plays a sound for a node through the mixer, whose voice stops once the owner ends, so a view that goes never leaves its sound playing.
+    audio::Mixer::VoiceId playVoice(const audio::Sound& sound, const audio::Mixer::PlayOptions& options, core::Lifetime owner) const;
+    [[nodiscard]] audio::Mixer& getMixer() const;
 
     // Returns the family of a theme font role, or of a UI font name, which throws for a name the UI does not know.
     [[nodiscard]] std::shared_ptr<text::FontFamily> getFontFamily(Theme::Font role) const;

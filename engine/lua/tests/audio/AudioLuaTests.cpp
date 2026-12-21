@@ -88,6 +88,27 @@ TEST_F(AudioLuaTest, PlaysSoundsFromLua) {
     EXPECT_NE(fixture.lua("return hit.loudness").find("Sound\" has no member \"loudness\""), std::string::npos);
 }
 
+// The waveform of a sound measures on the workers and arrives as the lowest and highest sample of each column.
+TEST_F(AudioLuaTest, MeasuresTheWaveformOfASound) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        audio = require('haylen.audio')
+        async = require('async')
+        sound = audio.newSound(string.pack('<ffff', 0.5, -0.25, -0.75, 0.25), {format = 'float32', sampleRate = 16000, channels = 1})
+        async.spawn(function()
+            local waveform = sound:waveformAsync(2):await()
+            result = table.concat({#waveform.low, waveform.low[1], waveform.high[1], waveform.low[2], waveform.high[2]}, ' ')
+        end)
+    )");
+    // clang-format on
+
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(result ~= nil)") == "true"; }));
+    EXPECT_EQ(fixture.lua("return result"), "2 -0.25 0.5 -0.75 0.25");
+    EXPECT_NE(fixture.lua("sound:waveformAsync(0)").find("A waveform takes from 1 to 65536 columns."), std::string::npos);
+    EXPECT_NE(fixture.lua("sound:waveformAsync(8, {size = 2})").find("Unknown option \"size\""), std::string::npos);
+}
+
 // The bytes of a sound file or of raw samples, such as the audio a plugin returns, become a sound.
 TEST_F(AudioLuaTest, MakesSoundsFromBytes) {
     test::LuaFixture fixture;

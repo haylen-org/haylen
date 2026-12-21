@@ -1,5 +1,7 @@
 #include "ui/SoundLibrary.hpp"
 
+#include <map>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -7,10 +9,19 @@
 
 #include "audio/SoundData.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/audio/Waveform.hpp"
+#include "haylen/core/JobSystem.hpp"
 
 namespace haylen::ui {
 
-SoundLibrary::SoundLibrary(assets::Manager& assetManager, audio::Mixer& audioMixer) : assets(assetManager), mixer(audioMixer) {}
+SoundLibrary::SoundLibrary(assets::Manager& assetManager, audio::Mixer& audioMixer, core::JobSystem& jobSystem) : assets(assetManager), mixer(audioMixer), jobs(jobSystem) {}
+
+// The voices of views go with the UI, since no node of a view that stays can play them any more.
+SoundLibrary::~SoundLibrary() {
+    for (const auto& [voice, ending] : viewVoices) {
+        mixer.stop(voice, kCutSeconds);
+    }
+}
 
 void SoundLibrary::load(std::string_view path) {
     find(path);
@@ -26,12 +37,12 @@ void SoundLibrary::load(const Theme& theme) {
 
 void SoundLibrary::play(Theme::Sound role, const Theme::Cue& cue, double now) {
     const File& file = find(cue.sound);
-    if (!file.error.empty()) {
-        throw std::runtime_error("The UI sound \"" + cue.sound + "\" could not be loaded. " + file.error);
+    if (!file.view.error.empty()) {
+        throw std::runtime_error("The UI sound \"" + cue.sound + "\" could not be loaded. " + file.view.error);
     }
 
     Channel& channel = channels[static_cast<std::size_t>(role)];
-    if (!file.sound.isValid() || (channel.time && now - *channel.time < cue.interval)) {
+    if (!file.view.sound.isValid() || (channel.time && now - *channel.time < cue.interval)) {
         return;
     }
 
@@ -42,7 +53,7 @@ void SoundLibrary::play(Theme::Sound role, const Theme::Cue& cue, double now) {
     }
 
     mixer.stop(channel.voice, kCutSeconds);
-    channel.voice = mixer.play(file.sound, {.bus = *bus, .volume = cue.volume});
+    channel.voice = mixer.play(file.view.sound, {.bus = *bus, .volume = cue.volume});
     channel.time = now;
 }
 
@@ -50,6 +61,23 @@ void SoundLibrary::reload(std::string_view path) {
     if (const auto found = files.find(path); found != files.end()) {
         request(found->first);
     }
+}
+
+const Context::SoundFile& SoundLibrary::findView(std::string_view path) {
+    File& file = find(path);
+    if (file.view.sound.isValid() && !file.view.waveform && !file.measuring && file.view.error.empty()) {
+        measure(std::string(path), file.view.sound);
+    }
+
+    return file.view;
+}
+
+// The voices of views that ended leave the list as a new one joins, so the list holds only the voices that may still play.
+audio::Mixer::VoiceId SoundLibrary::playView(const audio::Sound& sound, const audio::Mixer::PlayOptions& options, const core::Lifetime& owner) {
+    std::erase_if(viewVoices, [this](const auto& entry) { return !mixer.isActive(entry.first); });
+    const audio::Mixer::VoiceId voice = mixer.play(sound, options);
+    viewVoices.emplace(voice, core::ScopedConnection(owner.onEnd([this, voice] { mixer.stop(voice, kCutSeconds); })));
+    return voice;
 }
 
 SoundLibrary::File& SoundLibrary::find(std::string_view path) {
@@ -70,11 +98,34 @@ void SoundLibrary::request(const std::string& path) {
     file.loading->onDone([this, path](const assets::Handle<std::shared_ptr<audio::SoundData>>& loaded) {
         File& done = files.at(path);
         const assets::LoadError* failure = loaded.getError();
-        done.error = failure != nullptr ? failure->what() : std::string();
+        done.view.error = failure != nullptr ? failure->what() : std::string();
         if (failure == nullptr) {
-            done.sound = audio::Sound(loaded.get());
+            done.view.sound = audio::Sound(loaded.get());
+            done.view.waveform.reset();
+            done.measuring = false;
         }
     }, lifetime.getLifetime());
+    // clang-format on
+}
+
+// A waveform that arrives after a reload brought another sound measured the sound before it, so it drops, and the next view that asks measures the new one.
+void SoundLibrary::measure(const std::string& path, const audio::Sound& sound) {
+    files.at(path).measuring = true;
+    // clang-format off
+    jobs.run([sound] { return std::make_shared<const audio::Waveform>(audio::Waveform::measure(sound, kWaveformColumns)); }, [this, path, sound](core::JobSystem::Result<std::shared_ptr<const audio::Waveform>> result) {
+        File& file = files.at(path);
+        if (!(file.view.sound == sound)) {
+            return;
+        }
+
+        file.measuring = false;
+        if (!result.isOk()) {
+            file.view.error = "Its waveform could not be measured. " + result.error;
+            return;
+        }
+
+        file.view.waveform = std::move(*result.value);
+    }, {.owner = lifetime.getLifetime()});
     // clang-format on
 }
 

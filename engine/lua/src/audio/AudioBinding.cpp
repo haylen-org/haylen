@@ -21,11 +21,14 @@
 #include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Decoders.hpp"
 #include "haylen/audio/Spatializer.hpp"
+#include "haylen/audio/Waveform.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -654,6 +657,47 @@ int AudioBinding::soundDuration(lua_State* L) {
     return 1;
 }
 
+// The waveform measures on the task pool, so a long streamed sound never holds a frame.
+int AudioBinding::soundWaveformAsync(lua_State* L) {
+    const haylen::audio::Sound& sound = lua::Userdata::check<haylen::audio::Sound>(L, 1);
+    const lua_Integer columns = luaL_checkinteger(L, 2);
+    if (columns < 1 || static_cast<std::uint64_t>(columns) > haylen::audio::Waveform::kMaxColumns) {
+        return luaL_error(L, "A waveform takes from 1 to %d columns.", static_cast<int>(haylen::audio::Waveform::kMaxColumns));
+    }
+
+    static_cast<void>(lua::Options::find(L, 3, {lua::Promise::kTieOptions}));
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    const auto count = static_cast<std::size_t>(columns);
+
+    // clang-format off
+    engine.getJobs().run([sound, count] { return haylen::audio::Waveform::measure(sound, count); }, [promise](haylen::core::JobSystem::Result<haylen::audio::Waveform> result) {
+        promise.settle(std::move(result), &AudioBinding::pushWaveform);
+    });
+    // clang-format on
+    promise.tie(L, 3, "sound:waveformAsync");
+    promise.push(L);
+    return 1;
+}
+
+void AudioBinding::pushWaveform(lua_State* L, const haylen::audio::Waveform& waveform) {
+    const std::span<const haylen::audio::Waveform::Column> columns = waveform.getColumns();
+    const auto count = static_cast<int>(columns.size());
+    lua_createtable(L, 0, 2);
+    lua_createtable(L, count, 0);
+    lua_createtable(L, count, 0);
+    for (int index = 0; index < count; ++index) {
+        const haylen::audio::Waveform::Column& column = columns[static_cast<std::size_t>(index)];
+        lua_pushnumber(L, column.low);
+        lua_rawseti(L, -3, index + 1);
+        lua_pushnumber(L, column.high);
+        lua_rawseti(L, -2, index + 1);
+    }
+
+    lua_setfield(L, -3, "high");
+    lua_setfield(L, -2, "low");
+}
+
 haylen::audio::Mixer::VoiceId AudioBinding::checkVoice(lua_State* L) {
     return lua::Userdata::check<Voice>(L, 1).id;
 }
@@ -876,7 +920,7 @@ int AudioBinding::open(lua_State* L) {
 }
 
 void AudioBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::audio::Sound>(L).property("duration", &soundDuration).property("channels", &soundChannels).property("sampleRate", &soundSampleRate).property("frameCount", &soundFrameCount).property("streamed", &soundStreamed).meta("__eq", &lua::Userdata::equal<haylen::audio::Sound>).install();
+    lua::ClassBuilder<haylen::audio::Sound>(L).property("duration", &soundDuration).property("channels", &soundChannels).property("sampleRate", &soundSampleRate).property("frameCount", &soundFrameCount).property("streamed", &soundStreamed).function("waveformAsync", &soundWaveformAsync).meta("__eq", &lua::Userdata::equal<haylen::audio::Sound>).install();
     lua::ClassBuilder<Voice>(L).property("id", &lua::Binding::native<&getVoiceId>).property("volume", &lua::Binding::native<&getVoiceVolume>, &lua::Binding::native<&setVoiceVolume>).property("pitch", &lua::Binding::native<&getVoicePitch>, &lua::Binding::native<&setVoicePitch>).property("pan", &lua::Binding::native<&getVoicePan>, &lua::Binding::native<&setVoicePan>).property("lowFrequencySend", &lua::Binding::native<&getVoiceLowFrequencySend>, &lua::Binding::native<&setVoiceLowFrequencySend>).property("panningModel", &lua::Binding::native<&getVoicePanningModel>, &lua::Binding::native<&setVoicePanningModel>).property("position", &lua::Binding::native<&getVoicePosition>, &lua::Binding::native<&setVoicePosition>).property("emitter", &lua::Binding::native<&getVoiceEmitter>, &lua::Binding::native<&setVoiceEmitter>).property("cursor", &lua::Binding::native<&getVoiceCursor>, &lua::Binding::native<&setVoiceCursor>).property("paused", &lua::Binding::native<&isVoicePaused>).property("active", &lua::Binding::native<&isVoiceActive>).property("processMode", &lua::Binding::native<&getVoiceProcessMode>).property("spatialMix", &lua::Binding::native<&getVoiceSpatialMix>).property("effects", &lua::Binding::native<&getVoiceEffects>).function("stop", &lua::Binding::native<&stopVoice>).function("pause", &lua::Binding::native<&pauseVoice>).function("resume", &lua::Binding::native<&resumeVoice>).function("addEffect", &lua::Binding::native<&addVoiceEffect>).function("removeEffect", &lua::Binding::native<&removeVoiceEffect>).meta("__eq", &lua::Userdata::equal<Voice>).install();
     EffectBinding::install(L);
     HrtfSetBinding::install(L);

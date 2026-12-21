@@ -1,19 +1,26 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/TestFiles.hpp"
@@ -23,8 +30,38 @@ namespace haylen::ui {
 
 class MediaViewTest : public ::testing::Test, public test::UiFixture {
   protected:
-    // A picture of 40 by 20 pixels, which fits a view of 200 by 200 units at 5 units for each pixel.
-    MediaViewTest() : UiFixture({{"content/art/wide.png", test::TestFiles::toText(test::TestFiles::pngImage(40, 20, 0xFFFFFFFFU))}}) {}
+    // A picture of 40 by 20 pixels, which fits a view of 200 by 200 units at 5 units for each pixel, and a sound of one second whose first half is loud and whose second half is silent.
+    MediaViewTest() : UiFixture({{"content/art/wide.png", test::TestFiles::toText(test::TestFiles::pngImage(40, 20, 0xFFFFFFFFU))}, {"content/audio/half.wav", test::TestFiles::toText(makeHalfLoud())}}) {}
+
+    static std::vector<std::uint8_t> makeHalfLoud() {
+        std::vector<float> samples(48000, 0.0F);
+        for (std::size_t frame = 0; frame < 24000; ++frame) {
+            samples[frame] = frame % 2 == 0 ? 0.5F : -0.5F;
+        }
+
+        return test::TestFiles::wav(48000, 1, samples);
+    }
+
+    // Mounts a sound view and runs frames until its waveform drew, whose loud bars stand taller than ten units, as the playhead alone does before.
+    std::shared_ptr<Gui> mountSound() {
+        auto gui = mount(R"({"kind": "column", "children": [{"kind": "soundView", "id": "view", "sound": "audio/half.wav", "width": 300}]})");
+        for (int frame = 0; frame < 120 && countTallBars() < 2; ++frame) {
+            frames();
+        }
+
+        return gui;
+    }
+
+    [[nodiscard]] std::size_t countTallBars() {
+        const std::vector<graphics2d::Shape> shapes = inspect(getUi()).shapes;
+        return static_cast<std::size_t>(std::ranges::count_if(shapes, [](const graphics2d::Shape& shape) { return shape.bounds.height > 10.0F && shape.bounds.width < 3.0F; }));
+    }
+
+    [[nodiscard]] static double getPosition(const Gui& gui) {
+        const std::optional<core::Json> properties = gui.getProperties("view");
+        EXPECT_TRUE(properties.has_value());
+        return properties ? properties->at("position").get<double>() : -1.0;
+    }
 
     std::shared_ptr<Gui> mountView(const std::string& properties) {
         auto gui = mount(R"({"kind": "column", "children": [{"kind": "imageView", "id": "view", "image": "art/wide.png", "width": 200, "height": 200)" + properties + "}]}");
@@ -136,6 +173,35 @@ TEST_F(MediaViewTest, CoversTheViewAndShowsTheAlphaOverTheBackground) {
     EXPECT_EQ(black, 1);
     EXPECT_LT(drawn.shapes.size(), 10U);
     EXPECT_TRUE(drawn.filters.empty());
+}
+
+// The waveform draws tall bars where the sound is loud and flat ones where it is silent, the button plays the sound, a press on the waveform moves the playhead there, and the view stops at the start once the sound played to its end.
+TEST_F(MediaViewTest, PlaysASoundAndSeeksAlongItsWaveform) {
+    auto gui = mountSound();
+    const math::Rect2D view = getBounds(*gui, "view");
+    const float side = getMetric(Theme::Metric::ControlHeight);
+    const float spacing = getMetric(Theme::Metric::ItemSpacing);
+    const math::Rect2D wave{view.x + side + spacing, view.y, view.width - side - spacing, view.height};
+    const std::vector<graphics2d::Shape> shapes = inspect(getUi()).shapes;
+    const auto loud = std::ranges::count_if(shapes, [&wave](const graphics2d::Shape& shape) { return shape.bounds.x < wave.getCenter().x && shape.bounds.height > 10.0F; });
+    const auto silent = std::ranges::count_if(shapes, [&wave](const graphics2d::Shape& shape) { return shape.bounds.x > wave.getCenter().x + 2.0F && shape.bounds.height > 2.0F && shape.bounds.width < 3.0F; });
+    EXPECT_GT(loud, 30);
+    EXPECT_EQ(silent, 0);
+
+    click({view.x + side * 0.5F, view.getCenter().y});
+    EXPECT_TRUE(findLastEvent("play").value.at("playing").get<bool>());
+    frames(12);
+    EXPECT_GT(getPosition(*gui), 0.05);
+
+    click({wave.x + wave.width * 0.75F, wave.getCenter().y});
+    EXPECT_NEAR(findLastEvent("seek").value.at("position").get<double>(), 0.75, 0.01);
+    frames(3);
+    EXPECT_GT(getPosition(*gui), 0.75);
+
+    frames(30);
+    EXPECT_FALSE(findLastEvent("play").value.at("playing").get<bool>());
+    EXPECT_EQ(getPosition(*gui), 0.0);
+    EXPECT_EQ(getEngine().getService<audio::Audio>().getMixer().getVoiceCount(), 0U);
 }
 
 } // namespace haylen::ui

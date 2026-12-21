@@ -1,6 +1,6 @@
 # 🧰 Tools
 
-This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, the timeline, which lays clips and keys along tracks of time under a playhead, the chart, which plots series of numbers that the person reads, zooms and pans, the command palette, which finds a command by a few of its letters and runs it from the keyboard, and the inspector, which edits the properties of an object in the editor of each type with undo and redo. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
+This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, the timeline, which lays clips and keys along tracks of time under a playhead, the chart, which plots series of numbers that the person reads, zooms and pans, the command palette, which finds a command by a few of its letters and runs it from the keyboard, the inspector, which edits the properties of an object in the editor of each type with undo and redo, and the media views, which show an image to look at closely or play a sound along its waveform. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
 
 ## Data grids
 
@@ -283,6 +283,18 @@ local ui = require('haylen.ui')
 
 ui.mount(ui.imageView{image = 'art/hero.png', width = 400, height = 400, zoom = 4, channel = 'alpha', onPixel = function(event)
     print('Pixel ' .. event.x .. ', ' .. event.y .. ' is ' .. event.color)
+end})
+```
+
+### Sound views
+
+A [`soundView`](../lua-api/ui.md#uisoundviewproperties) shows a sound file of the package with its waveform and plays it, as a file browser previews a sound or a recorder lets the person check a take. The waveform measures on worker threads once the sound loaded, through [`sound:waveformAsync`](../lua-api/audio.md#soundwaveformasynccolumns-options), so even a long streamed song never holds a frame. The round button plays and pauses, the playhead moves along the bars as the sound plays, and a press or a drag on the bars moves it, which the view reports with the event `seek`. The voice plays through the bus that `bus` names and ends with the view, so a preview that closes never leaves its sound playing.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.soundView{sound = 'audio/rain.ogg', bus = 'ambience', loop = true, onSeek = function(event)
+    print('The playhead moved to ' .. event.position .. ' seconds.')
 end})
 ```
 

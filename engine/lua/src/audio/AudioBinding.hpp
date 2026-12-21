@@ -12,6 +12,7 @@
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Spatialization.hpp"
+#include "haylen/audio/Waveform.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -111,6 +112,9 @@ class AudioBinding final {
     static int soundFrameCount(lua_State* L);
     static int soundStreamed(lua_State* L);
     static int soundDuration(lua_State* L);
+    static int soundWaveformAsync(lua_State* L);
+    // Pushes a waveform as the table of the lists `low` and `high`, one number of each for every column.
+    static void pushWaveform(lua_State* L, const haylen::audio::Waveform& waveform);
     static int open(lua_State* L);
 
     [[nodiscard]] static haylen::audio::Mixer::VoiceId checkVoice(lua_State* L);

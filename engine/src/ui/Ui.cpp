@@ -140,7 +140,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     scaling = engine.getConfig().uiScaling;
     // clang-format off
     images = std::make_unique<ui::ImageLibrary>(engine.getAssets(), engine.getGraphics(), engine.getJobs());
-    sounds = std::make_unique<ui::SoundLibrary>(engine.getAssets(), engine.getService<haylen::audio::Audio>().getMixer());
+    sounds = std::make_unique<ui::SoundLibrary>(engine.getAssets(), engine.getService<haylen::audio::Audio>().getMixer(), engine.getJobs());
     pixelReads = std::make_unique<ui::PixelReads>();
     text::FontLibrary& library = engine.getService<text::FontLibrary>();
     ui::Context::Sources sources{
@@ -153,6 +153,9 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },
         .soundFiles = [this](std::string_view path) { sounds->load(path); },
         .pixels = [this](std::string_view path, int x, int y, ui::Context::PixelRead done, core::Lifetime lifetime) { readPixel(path, x, y, std::move(done), std::move(lifetime)); },
+        .soundViews = [this](std::string_view path) -> const ui::Context::SoundFile& { return sounds->findView(path); },
+        .voices = [this](const haylen::audio::Sound& sound, const haylen::audio::Mixer::PlayOptions& options, core::Lifetime lifetime) { return sounds->playView(sound, options, lifetime); },
+        .mixer = [this]() -> haylen::audio::Mixer& { return sounds->getMixer(); },
     };
     context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), engine.getJobs(), std::move(sources), engine.getService<haylen::text::TextPlugin>().getRegistry());
     // clang-format on

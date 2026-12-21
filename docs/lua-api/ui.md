@@ -93,6 +93,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`settingsRow`](#uisettingsrowproperties) | [Settings](#settings) | A setting with its label on one side and its control on the other. |
 | [`slider`](#uisliderproperties) | [Inputs](#inputs) | A track with a knob that picks a number. |
 | [`slotGrid`](#uislotgridproperties) | [Lists and grids](#lists-and-grids) | Square slots of an inventory, a chest or a hotbar. |
+| [`soundView`](#uisoundviewproperties) | [Media](#media) | A sound file with its waveform, a button that plays and pauses it and a playhead that the person moves. |
 | [`spacer`](#uispacerproperties) | [Containers](#containers) | Empty room that pushes other nodes away. |
 | [`splitter`](#uisplitterproperties) | [Containers](#containers) | Panes with a handle between each two, which collapse to the first pane on a narrow screen. |
 | [`stack`](#uistackproperties) | [Containers](#containers) | Children on top of each other. |
@@ -2313,6 +2314,38 @@ gui = ui.mount(ui.column{
         gui:set('texture', {channel = event.value})
     end},
     ui.label{id = 'where', text = 'Pixel'},
+})
+```
+
+#### ui.soundView(properties)
+
+A sound view shows a sound file of the package with its waveform and plays it, such as a file that a tool previews or a recording that the person checks. A round button at its start plays and pauses the sound, the bars of the waveform after it show how loud each moment is, and the playhead moves along them as the sound plays, with the part that played in the accent color. A press on the waveform moves the playhead under it and follows the pointer while it drags, as the track of a slider does. The sound loads in the background, and its waveform measures on worker threads with [`sound:waveformAsync`](audio.md#soundwaveformasynccolumns-options), so a flat line shows until it arrives. The view is as tall as one and a half controls, and as wide as the room it gets up to 360 units.
+
+The view takes the focus as a whole. Accept plays and pauses it, and left and right move the playhead by a twentieth of the sound. The voice plays through the audio bus that `bus` names until the person pauses it, the sound ends, the view stops drawing or its node goes, so a view that goes never leaves its sound playing. A sound that played to its end leaves the view paused at the start, unless `loop` repeats it. A change of `sound` stops the voice of the sound before it, and the new sound plays from `position` while `playing` stays `true`, while `bus` and `loop` apply from the next play. A file that does not load, and a bus that does not exist when the sound plays, stop the app with a sentence that names them. Screen readers read the view as a slider, with its `text` as the label and the playhead and the length as the value, such as `0:12 / 3:20`.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `sound` | string | `''` | The sound file, a path of the package `content/` folder. |
+| `bus` | string | `'ui'` | The audio bus that the sound plays through, as [`audio.play`](audio.md#audioplaysound-options) names it. |
+| `playing` | boolean | `false` | Whether the sound plays. The person changes it with the button, and the end of the sound sets it to `false`. |
+| `position` | number from 0 | `0` | The playhead in seconds. The view moves it as the sound plays, and the person moves it on the waveform. |
+| `loop` | boolean | `false` | Whether the sound repeats from its start when it ends. |
+| `text` | text | none | What the sound is, which screen readers read. |
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `play` | `playing` | The person pressed the button, the sound played to its end or the view stopped drawing. |
+| `seek` | `position` | The person moved the playhead, in seconds. |
+
+```lua
+local ui = require('haylen.ui')
+
+local gui
+gui = ui.mount(ui.column{
+    ui.soundView{id = 'take', sound = 'audio/take-1.ogg', bus = 'sfx', text = 'Take 1', onPlay = function(event)
+        gui:set('state', {text = event.playing and 'Playing' or 'Paused'})
+    end},
+    ui.label{id = 'state', text = 'Paused'},
 })
 ```
 
@@ -6152,7 +6185,7 @@ Sends the command `name` to the node `id`. The table `arguments` is optional, an
 - The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits, and a `textEditor` through the history of its document.
 - The commands `'selectAll'`, `'addCaretAbove'`, `'addCaretBelow'`, `'goToLine'`, `'markSaved'`, `'findNext'`, `'findPrevious'`, `'selectMatches'`, `'replace'` and `'replaceAll'` edit a `textEditor`, as [its section](#uitexteditorproperties) lists.
 
-These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector` and a `richText` with links. Some of them choose an entry:
+These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector`, `imageView`, `soundView` and a `richText` with links. Some of them choose an entry:
 
 - A radio group, a list, a tree and a slot grid focus their selected entry. They focus their first entry that can be picked when none is selected, or when the selected one cannot take the focus, such as an item of a closed branch.
 - An accordion focuses its first header.
