@@ -83,7 +83,7 @@ smoke:writeTo(puffs, camera.position)
 
 ### emitter:burst(count), emitter:clear() and emitter:restart()
 
-The method `burst` spawns `count` particles at once, as many as `maxParticles` leaves room for, `clear` removes every particle and `restart` removes every particle and starts the cycle again. A count below 0 raises a bad argument error.
+The method `burst` spawns `count` particles at once, as many as `maxParticles` leaves room for, `clear` removes every particle and `restart` removes every particle and starts the cycle again. A count below 0 raises a bad argument error. While [`haylen.snapshots`](snapshots.md) plays steps again after a restore, `burst` spawns nothing, since the burst already showed when the step first ran, as the sounds that start in those steps stay silent.
 
 ```lua
 explosion:burst(200)

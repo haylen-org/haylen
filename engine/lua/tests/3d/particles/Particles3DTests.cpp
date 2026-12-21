@@ -40,6 +40,22 @@ TEST_F(Particles3DTest, EmitsMovesAndDrawsParticlesAsABatch) {
     // clang-format on
 }
 
+// The steps that the snapshots play again hold the bursts of emitters, which showed when the steps first ran.
+TEST_F(Particles3DTest, HoldsBurstsWhileTheSnapshotsPlayStepsAgain) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local snapshots = require('haylen.snapshots')
+        local emitter = particles3d.newEmitter({rate = 0})
+        snapshots.setResimulating(true)
+        emitter:burst(10)
+        local held = emitter.count
+        snapshots.setResimulating(false)
+        emitter:burst(10)
+        return held .. ' ' .. emitter.count
+    )"), "0 10");
+    // clang-format on
+}
+
 TEST_F(Particles3DTest, KeepsTheOptionsThatAChangeLeavesOut) {
     // clang-format off
     EXPECT_EQ(lua(R"(

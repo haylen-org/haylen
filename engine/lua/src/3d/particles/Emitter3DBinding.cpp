@@ -11,6 +11,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Snapshots.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -120,10 +121,16 @@ int Emitter3DBinding::update(lua_State* L) {
     return 0;
 }
 
+// A burst is an effect that a rollback cannot take back, so the steps that the snapshots play again hold it, as the audio holds the sounds that start in them.
 int Emitter3DBinding::burst(lua_State* L) {
     const lua_Integer count = luaL_checkinteger(L, 2);
     luaL_argcheck(L, count >= 0, 2, "a count of 0 or more expected");
-    lua::Userdata::check<Emitter3D>(L, 1).burst(static_cast<std::size_t>(count));
+    Emitter3D& emitter = lua::Userdata::check<Emitter3D>(L, 1);
+    if (lua::Runtime::getEngine(L).getSnapshots().isResimulating()) {
+        return 0;
+    }
+
+    emitter.burst(static_cast<std::size_t>(count));
     return 0;
 }
 
