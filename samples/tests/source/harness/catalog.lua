@@ -13,7 +13,7 @@ catalog.sections = {
     {id = 'gameplay-3d', title = 'Gameplay 3D', folders = {'audio-3d', 'navigation', 'physics-3d'}},
     {id = '2d-and-3d', title = '2D and 3D', folders = {'hybrid'}},
     {id = 'interface', title = 'Interface', folders = {'interface', 'accessibility', 'orientation', 'safe-area'}},
-    {id = 'system', title = 'System', folders = {'delivery', 'development', 'files', 'localization', 'native', 'network', 'platform', 'plugins', 'preferences', 'varn'}},
+    {id = 'system', title = 'System', folders = {'delivery', 'development', 'files', 'localization', 'native', 'network', 'platform', 'plugins', 'preferences', 'standard-modules'}},
     {id = 'stress', title = 'Stress', folders = {'stress'}},
 }
 

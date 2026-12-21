@@ -7,9 +7,9 @@ local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 
 local Test = require('harness.test')
-local VarnTest = require('categories.varn.varn-test')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local Cancellation = haylen.class('Cancellation', VarnTest)
+local Cancellation = haylen.class('Cancellation', ModuleTest)
 
 Cancellation.hint = 'Each bar is the planned work, green when it ends and red where it stopped, and the blue mark is the deadline or the cancel. Run again repeats the lesson.'
 Cancellation.span = 1000

@@ -5,11 +5,11 @@ local haylen = require('haylen')
 local net = require('haylen.net')
 local timer = require('haylen.timer')
 
-local Exchange = require('categories.varn.exchange')
-local localServer = require('categories.varn.local-server')
-local VarnTest = require('categories.varn.varn-test')
+local Exchange = require('categories.standard-modules.exchange')
+local localServer = require('categories.standard-modules.local-server')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local WebSocket = haylen.class('WebSocket', VarnTest)
+local WebSocket = haylen.class('WebSocket', ModuleTest)
 
 WebSocket.stageWidth = 560
 
@@ -56,7 +56,7 @@ function WebSocket:run()
     local url = localServer.start().ws
     local started = datetime.now():millis()
     local socket = net.connectWebSocket(url)
-    local open <close> = VarnTest.closing(socket)
+    local open <close> = ModuleTest.closing(socket)
     self.inbox = {}
     for _, event in ipairs({'open', 'message', 'pong', 'close', 'error'}) do
         socket:on(event, function(...)

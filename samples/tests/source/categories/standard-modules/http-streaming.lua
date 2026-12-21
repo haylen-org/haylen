@@ -6,10 +6,10 @@ local http = require('http')
 local timer = require('haylen.timer')
 
 local Test = require('harness.test')
-local localServer = require('categories.varn.local-server')
-local VarnTest = require('categories.varn.varn-test')
+local localServer = require('categories.standard-modules.local-server')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local HttpStreaming = haylen.class('HttpStreaming', VarnTest)
+local HttpStreaming = haylen.class('HttpStreaming', ModuleTest)
 
 HttpStreaming.hint = 'The dots mark when each event reached the app, on a line of one second with marks 100 ms apart, and the bar fills with the download. Run again streams again.'
 HttpStreaming.span = 1000

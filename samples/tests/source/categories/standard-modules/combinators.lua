@@ -6,9 +6,9 @@ local haylen = require('haylen')
 local timer = require('haylen.timer')
 
 local Test = require('harness.test')
-local VarnTest = require('categories.varn.varn-test')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local Combinators = haylen.class('Combinators', VarnTest)
+local Combinators = haylen.class('Combinators', ModuleTest)
 
 Combinators.hint = 'Each bar is a job from its start to its end, every combinator starts at the left edge, and the blue mark is where the combinator answered. Run again repeats the lesson.'
 Combinators.span = 1000

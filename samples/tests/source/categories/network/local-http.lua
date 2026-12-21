@@ -6,10 +6,10 @@ local http = require('http')
 local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 
-local localServer = require('categories.varn.local-server')
-local VarnTest = require('categories.varn.varn-test')
+local localServer = require('categories.standard-modules.local-server')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local LocalHttp = haylen.class('LocalHttp', VarnTest)
+local LocalHttp = haylen.class('LocalHttp', ModuleTest)
 
 LocalHttp.hint = 'The server runs inside the app on 127.0.0.1, and nothing leaves the device. Run again sends every request again.'
 LocalHttp.uploadSize = 4 * 1024 * 1024

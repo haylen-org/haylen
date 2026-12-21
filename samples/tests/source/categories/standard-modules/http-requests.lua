@@ -3,10 +3,10 @@ local datetime = require('datetime')
 local haylen = require('haylen')
 local http = require('http')
 
-local localServer = require('categories.varn.local-server')
-local VarnTest = require('categories.varn.varn-test')
+local localServer = require('categories.standard-modules.local-server')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local HttpRequests = haylen.class('HttpRequests', VarnTest)
+local HttpRequests = haylen.class('HttpRequests', ModuleTest)
 
 HttpRequests.hint = 'The server runs inside the app on 127.0.0.1, and nothing leaves the device. Run again sends the requests again.'
 

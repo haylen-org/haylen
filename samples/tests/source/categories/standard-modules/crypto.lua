@@ -4,9 +4,9 @@ local haylen = require('haylen')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
-local VarnTest = require('categories.varn.varn-test')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local Crypto = haylen.class('Crypto', VarnTest)
+local Crypto = haylen.class('Crypto', ModuleTest)
 
 Crypto.showcaseWidth = 560
 

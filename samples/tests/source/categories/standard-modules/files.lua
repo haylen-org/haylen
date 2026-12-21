@@ -4,9 +4,9 @@ local fs = require('fs')
 local haylen = require('haylen')
 local storage = require('haylen.storage')
 
-local VarnTest = require('categories.varn.varn-test')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local Files = haylen.class('Files', VarnTest)
+local Files = haylen.class('Files', ModuleTest)
 
 Files.hint = 'Every path starts at "storage.root()", the folder the platform gives the app, and the test removes its folder when it ends. Run again repeats the lesson.'
 

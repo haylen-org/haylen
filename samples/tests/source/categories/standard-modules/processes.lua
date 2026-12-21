@@ -4,9 +4,9 @@ local haylen = require('haylen')
 local process = require('process')
 local system = require('haylen.system')
 
-local VarnTest = require('categories.varn.varn-test')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local Processes = haylen.class('Processes', VarnTest)
+local Processes = haylen.class('Processes', ModuleTest)
 
 Processes.hint = 'Every command runs through the shell of the platform on the I/O pool, so the frame never waits for it. Run again repeats the lesson.'
 -- The shell of the system is "cmd.exe" on Windows, also under the headless player there, and "sh" elsewhere.

@@ -4,9 +4,9 @@ local datetime = require('datetime')
 local haylen = require('haylen')
 local socket = require('socket')
 
-local VarnTest = require('categories.varn.varn-test')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local LocalSockets = haylen.class('LocalSockets', VarnTest)
+local LocalSockets = haylen.class('LocalSockets', ModuleTest)
 
 LocalSockets.host = '127.0.0.1'
 LocalSockets.streamSize = 1024 * 1024
@@ -40,7 +40,7 @@ function LocalSockets:run()
         self:check('stream', 'A large stream', false, 'The listener failed: ' .. tostring(failure))
         return
     end
-    local listening <close> = VarnTest.closing(listener)
+    local listening <close> = ModuleTest.closing(listener)
     self:serve(listener)
     self:stream(listener.port)
     self:silence(listener.port)
@@ -57,7 +57,7 @@ function LocalSockets:serve(listener)
                 return
             end
             self:spawn(function()
-                local open <close> = VarnTest.closing(peer)
+                local open <close> = ModuleTest.closing(peer)
                 while true do
                     local data = peer:receive():await()
                     if not data or data == '' then
@@ -79,7 +79,7 @@ function LocalSockets:stream(port)
         self:check('stream', name, false, 'The connection failed: ' .. tostring(failure))
         return
     end
-    local open <close> = VarnTest.closing(client)
+    local open <close> = ModuleTest.closing(client)
 
     local data = {}
     for index = 1, LocalSockets.streamSize // 256 do
@@ -153,13 +153,13 @@ function LocalSockets:burst()
         self:check('burst', name, false, 'Binding failed: ' .. tostring(failure))
         return
     end
-    local openReceiver <close> = VarnTest.closing(receiver)
+    local openReceiver <close> = ModuleTest.closing(receiver)
     local sender, other = socket.udp.bind(LocalSockets.host, 0):await()
     if not sender then
         self:check('burst', name, false, 'Binding failed: ' .. tostring(other))
         return
     end
-    local openSender <close> = VarnTest.closing(sender)
+    local openSender <close> = ModuleTest.closing(sender)
 
     local numbers = {}
     local done, finish = async.deferred()

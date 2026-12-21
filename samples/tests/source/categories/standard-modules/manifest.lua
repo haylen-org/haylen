@@ -1,8 +1,8 @@
 -- The tests of the category in menu order.
 return {
     prefix = 'VRN',
-    title = 'Varn',
-    description = 'The modules of Varn, the Lua runtime of the engine, each lesson with its code and its live result.',
+    title = 'Standard modules',
+    description = 'The standard modules that every Lua app requires by name, each lesson with its code and its live result.',
     tests = {
         {code = 'VRN-001', dimension = '2d', title = 'Tasks and promises', description = 'Tasks that await promises, waits that never block a frame, rejections, caught failures, long loops that yield and callbacks as promises.', module = 'tasks'},
         {code = 'VRN-002', dimension = '2d', title = 'Combinators', description = 'All, race, any, every outcome and a few at a time, on a timeline of the jobs they wait on.', module = 'combinators'},

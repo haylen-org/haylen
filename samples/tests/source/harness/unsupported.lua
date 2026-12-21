@@ -31,7 +31,7 @@ function Unsupported:enter()
     }
 end
 
--- The code of the class of a test: its `code`, or the excerpts of a Varn test one after the other.
+-- The code of the class of a test: its `code`, or the excerpts of a test of the standard modules one after the other.
 function Unsupported.codeOf(class)
     if class.code or not class.excerpts then
         return class.code

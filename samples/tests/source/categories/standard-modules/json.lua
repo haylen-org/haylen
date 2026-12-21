@@ -3,9 +3,9 @@ local haylen = require('haylen')
 local json = require('json')
 local ui = require('haylen.ui')
 
-local VarnTest = require('categories.varn.varn-test')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local Json = haylen.class('Json', VarnTest)
+local Json = haylen.class('Json', ModuleTest)
 
 Json.showcaseWidth = 440
 

@@ -3,9 +3,9 @@ local datetime = require('datetime')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
-local VarnTest = require('categories.varn.varn-test')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local Dates = haylen.class('Dates', VarnTest)
+local Dates = haylen.class('Dates', ModuleTest)
 
 Dates.hint = 'The clock reads "datetime.now()" every frame, in UTC, since the module knows fixed offsets and no time zones. Run again repeats the lesson.'
 Dates.clockSize = 51

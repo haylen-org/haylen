@@ -5,9 +5,9 @@ local haylen = require('haylen')
 local xml = require('xml')
 
 local Test = require('harness.test')
-local VarnTest = require('categories.varn.varn-test')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local Xml = haylen.class('Xml', VarnTest)
+local Xml = haylen.class('Xml', ModuleTest)
 
 Xml.hint = 'The cove under the checks stands where the attributes of the decoded XML put it. Run again decodes it again.'
 
@@ -22,7 +22,7 @@ Xml.level = [[
 </level>]]
 
 -- The props of the cove, one cell of 256 pixels each in the painted sheet, the size of the level the attributes name places in and the height of the stage it draws on.
-Xml.sheet = 'varn/cove.png'
+Xml.sheet = 'standard-modules/cove.png'
 Xml.cells = {island = 0, crab = 1, shell = 2, boat = 3}
 Xml.world = {1000, 220}
 Xml.stageHeight = 250

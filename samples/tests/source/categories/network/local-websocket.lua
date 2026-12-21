@@ -6,10 +6,10 @@ local net = require('haylen.net')
 local socket = require('socket')
 local timer = require('haylen.timer')
 
-local localServer = require('categories.varn.local-server')
-local VarnTest = require('categories.varn.varn-test')
+local localServer = require('categories.standard-modules.local-server')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local LocalWebSocket = haylen.class('LocalWebSocket', VarnTest)
+local LocalWebSocket = haylen.class('LocalWebSocket', ModuleTest)
 
 LocalWebSocket.hint = 'The server runs inside the app on 127.0.0.1, and nothing leaves the device. Run again opens new connections.'
 LocalWebSocket.wait = 5000
@@ -111,7 +111,7 @@ function LocalWebSocket:large(url)
     local name = 'Large messages'
     self.results:set('large', 'waiting', name, string.format('Sending %d bytes to "%s".', LocalWebSocket.largeSize, url))
     local opened, inbox = self:open(url)
-    local open <close> = VarnTest.closing(opened)
+    local open <close> = ModuleTest.closing(opened)
     if not self:greeted(inbox, 'large', name) then
         return
     end
@@ -130,7 +130,7 @@ function LocalWebSocket:backpressure(url)
     local burst = LocalWebSocket.burst
     self.results:set('buffered', 'waiting', name, string.format('Sending %d messages of %d KiB at once.', burst.count, burst.size // 1024))
     local opened, inbox = self:open(url)
-    local open <close> = VarnTest.closing(opened)
+    local open <close> = ModuleTest.closing(opened)
     if not self:greeted(inbox, 'buffered', name) then
         return
     end
@@ -164,7 +164,7 @@ function LocalWebSocket:dropped(url)
     local name = 'Reconnection'
     self.results:set('reconnect', 'waiting', name, 'Asking the server to end the connection.')
     local opened, inbox = self:open(url, {reconnect = {initialDelay = 0.1, maxDelay = 0.1, maxAttempts = 3}})
-    local open <close> = VarnTest.closing(opened)
+    local open <close> = ModuleTest.closing(opened)
     if not self:greeted(inbox, 'reconnect', name) then
         return
     end
@@ -191,13 +191,13 @@ function LocalWebSocket:timeout()
         self:check('timeout', name, false, 'The silent listener failed: ' .. tostring(failure))
         return
     end
-    local listening <close> = VarnTest.closing(listener)
+    local listening <close> = ModuleTest.closing(listener)
     local url = string.format('ws://%s:%d/silent', listener.host, listener.port)
     self.results:set('timeout', 'waiting', name, string.format('Waiting at most half a second for "%s", which never answers.', url))
 
     local started = datetime.now():millis()
     local opened, inbox = self:open(url, {connectTimeout = 0.5})
-    local open <close> = VarnTest.closing(opened)
+    local open <close> = ModuleTest.closing(opened)
     local _, failed = self:nextEvent(inbox, 'open')
     local closed = self:nextEvent(inbox, 'close')
     local elapsed = datetime.now():millis() - started
@@ -213,7 +213,7 @@ function LocalWebSocket:refused()
     self.results:set('refused', 'waiting', name, string.format('Connecting to "%s".', url))
     local started = datetime.now():millis()
     local opened, inbox = self:open(url)
-    local open <close> = VarnTest.closing(opened)
+    local open <close> = ModuleTest.closing(opened)
     local _, failed = self:nextEvent(inbox, 'open')
     local message = failed and failed.event == 'error' and failed[1]
     self:check('refused', name, message and message:find('refused', 1, true) ~= nil, string.format('After %d ms the socket reported "%s".', datetime.now():millis() - started, tostring(message or LocalWebSocket.describe(failed))))
@@ -225,7 +225,7 @@ function LocalWebSocket:owned(url)
     self.results:set('owner', 'waiting', name, 'Opening a socket that a table owns.')
     self.holder = {}
     local opened, inbox = self:open(url, {owner = self.holder})
-    local open <close> = VarnTest.closing(opened)
+    local open <close> = ModuleTest.closing(opened)
     if not self:greeted(inbox, 'owner', name) then
         return
     end

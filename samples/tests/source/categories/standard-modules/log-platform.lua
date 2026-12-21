@@ -6,9 +6,9 @@ local log = require('log')
 local platform = require('platform')
 local ui = require('haylen.ui')
 
-local VarnTest = require('categories.varn.varn-test')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local LogPlatform = haylen.class('LogPlatform', VarnTest)
+local LogPlatform = haylen.class('LogPlatform', ModuleTest)
 
 LogPlatform.tones = {debug = 'neutral', info = 'information', warning = 'warning', error = 'danger'}
 

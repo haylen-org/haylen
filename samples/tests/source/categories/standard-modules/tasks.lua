@@ -4,9 +4,9 @@ local datetime = require('datetime')
 local haylen = require('haylen')
 local timer = require('haylen.timer')
 
-local VarnTest = require('categories.varn.varn-test')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local Tasks = haylen.class('Tasks', VarnTest)
+local Tasks = haylen.class('Tasks', ModuleTest)
 
 Tasks.excerpts = {
     {'Tasks', [[

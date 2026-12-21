@@ -4,10 +4,10 @@ local datetime = require('datetime')
 local haylen = require('haylen')
 local socket = require('socket')
 
-local Exchange = require('categories.varn.exchange')
-local VarnTest = require('categories.varn.varn-test')
+local Exchange = require('categories.standard-modules.exchange')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local Sockets = haylen.class('Sockets', VarnTest)
+local Sockets = haylen.class('Sockets', ModuleTest)
 
 Sockets.stageWidth = 560
 
@@ -64,7 +64,7 @@ function Sockets:run()
         self:check('listen', 'Listen', false, 'The listener failed: ' .. tostring(failure))
         return
     end
-    local listening <close> = VarnTest.closing(listener)
+    local listening <close> = ModuleTest.closing(listener)
     local port = listener.port
     self:check('listen', 'Listen', port > 0, string.format('A listener asked for port 0 and waits on %s:%d, the free port the system gave it.', listener.host, port))
 
@@ -87,7 +87,7 @@ function Sockets:serve(listener)
                 served.resolveStopped()
                 return
             end
-            local open <close> = VarnTest.closing(peer)
+            local open <close> = ModuleTest.closing(peer)
             while true do
                 local data = peer:receive():await()
                 if not data or data == '' then
@@ -112,7 +112,7 @@ function Sockets:talk(port, served)
         self:check('echo', 'Text', false, 'The connection failed: ' .. tostring(failure))
         return
     end
-    local open <close> = VarnTest.closing(client)
+    local open <close> = ModuleTest.closing(client)
     -- Small messages that wait for an answer leave at once without the delay of Nagle's algorithm.
     client:setNoDelay(true):await()
 
@@ -153,13 +153,13 @@ function Sockets:datagrams()
         self:check('udp', 'Datagrams', false, 'Binding failed: ' .. tostring(failure))
         return
     end
-    local openA <close> = VarnTest.closing(a)
+    local openA <close> = ModuleTest.closing(a)
     local b, other = socket.udp.bind(Sockets.host, 0):await()
     if not b then
         self:check('udp', 'Datagrams', false, 'Binding failed: ' .. tostring(other))
         return
     end
-    local openB <close> = VarnTest.closing(b)
+    local openB <close> = ModuleTest.closing(b)
 
     b:sendTo(a.host, a.port, 'Ping'):await()
     local packet = a:recvFrom():await()

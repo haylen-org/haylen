@@ -4,9 +4,9 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 
 local Test = require('harness.test')
-local VarnTest = require('categories.varn.varn-test')
+local ModuleTest = require('categories.standard-modules.module-test')
 
-local Ffi = haylen.class('Ffi', VarnTest)
+local Ffi = haylen.class('Ffi', ModuleTest)
 
 Ffi.hint = 'The bars show the scores before and after the C function "qsort" ordered them with the Lua comparator. Run again repeats the lesson.'
 Ffi.scores = {50, 10, 40, 20, 30}
