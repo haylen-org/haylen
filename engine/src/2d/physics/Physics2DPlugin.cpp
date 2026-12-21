@@ -1,11 +1,13 @@
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 
@@ -19,7 +21,9 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&Physics2DPlugin::requestFrames>(core::Stages::kPlatform);
 }
 
-void Physics2DPlugin::start(core::Engine&) {
+void Physics2DPlugin::start(core::Engine& engine) {
+    jobs = &engine.getJobs();
+    defaults.threads = std::min(static_cast<int>(jobs->getWorkerCount()), kDefaultThreads);
     drawings = debug::DrawingsClient(drawingsObject);
     if (drawings.isPresent()) {
         drawer = drawings.add(kDrawing, getClient(), 0);
@@ -32,34 +36,46 @@ void Physics2DPlugin::stop(core::Engine&) {
     }
 
     worlds.clear();
+    jobs = nullptr;
 }
 
-Physics2DPlugin::TrackedWorld::TrackedWorld(const std::shared_ptr<World2D>& tracked) : world(tracked) {}
-
-void Physics2DPlugin::TrackedWorld::disconnect() {
-    connected = false;
+std::shared_ptr<World2D> Physics2DPlugin::createWorld(const WorldSettings2D& settings) {
+    pruneWorlds();
+    std::shared_ptr<World2D> world = std::make_shared<World2D>(settings, jobs);
+    worlds.emplace_back(world);
+    return world;
 }
 
-bool Physics2DPlugin::TrackedWorld::isConnected() const noexcept {
-    const std::shared_ptr<World2D> live = world.lock();
-    return connected && live != nullptr && !live->isDestroyed();
+void Physics2DPlugin::pruneWorlds() {
+    // clang-format off
+    std::erase_if(worlds, [](const std::weak_ptr<World2D>& known) {
+        const std::shared_ptr<World2D> world = known.lock();
+        return world == nullptr || world->isDestroyed();
+    });
+    // clang-format on
 }
 
-void Physics2DPlugin::TrackedWorld::setBlocked(bool value) {
+Physics2DPlugin::OwnedWorld::OwnedWorld(const std::shared_ptr<World2D>& owned) : world(owned) {}
+
+void Physics2DPlugin::OwnedWorld::disconnect() {
+    if (const std::shared_ptr<World2D> owned = world.lock()) {
+        owned->destroy();
+    }
+
+    world.reset();
+}
+
+bool Physics2DPlugin::OwnedWorld::isConnected() const noexcept {
+    const std::shared_ptr<World2D> owned = world.lock();
+    return owned != nullptr && !owned->isDestroyed();
+}
+
+void Physics2DPlugin::OwnedWorld::setBlocked(bool value) {
     blocked = value;
 }
 
-bool Physics2DPlugin::TrackedWorld::isBlocked() const noexcept {
+bool Physics2DPlugin::OwnedWorld::isBlocked() const noexcept {
     return blocked;
-}
-
-std::shared_ptr<World2D> Physics2DPlugin::TrackedWorld::lock() const {
-    return isConnected() && !blocked ? world.lock() : nullptr;
-}
-
-std::shared_ptr<Physics2DPlugin::TrackedWorld> Physics2DPlugin::track(const std::shared_ptr<World2D>& world) {
-    std::erase_if(worlds, [](const std::shared_ptr<TrackedWorld>& known) { return !known->isConnected(); });
-    return worlds.emplace_back(std::make_shared<TrackedWorld>(world));
 }
 
 void Physics2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
@@ -69,8 +85,8 @@ void Physics2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::St
 }
 
 bool Physics2DPlugin::isMoving() const {
-    for (const std::shared_ptr<TrackedWorld>& known : worlds) {
-        if (const std::shared_ptr<World2D> world = known->lock(); world && world->getAwakeBodyCount() > 0) {
+    for (const std::weak_ptr<World2D>& known : worlds) {
+        if (const std::shared_ptr<World2D> world = known.lock(); world && !world->isDestroyed() && world->getAwakeBodyCount() > 0) {
             return true;
         }
     }
@@ -83,8 +99,8 @@ void Physics2DPlugin::draw(debug::DebugDrawClient target) {
         return;
     }
 
-    for (const std::shared_ptr<TrackedWorld>& known : worlds) {
-        if (const std::shared_ptr<World2D> world = known->lock()) {
+    for (const std::weak_ptr<World2D>& known : worlds) {
+        if (const std::shared_ptr<World2D> world = known.lock(); world && !world->isDestroyed()) {
             world->debugDraw(target);
         }
     }

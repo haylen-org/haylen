@@ -4,6 +4,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/2d/physics/WorldSettings2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Plugin.hpp"
@@ -12,35 +13,38 @@
 #include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/DrawingsClient.hpp"
 
+namespace haylen::core {
+class JobSystem;
+}
+
 namespace haylen::physics2d {
 class World2D;
 }
 
 namespace haylen::physics2d {
 
-// Keeps the Box2D worlds of the app and draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
+// Makes the Box2D worlds of the app and draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
 class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     static constexpr std::string_view kDrawing = "physics2d";
 
-    // A world that the debug drawing shows until it is destroyed, gone or its link ends, which the owner of the world ends when it ends, so the world of a scene that unloaded or a world that `destroy` ended never draws again, even before the collector frees it. A blocked world skips the drawing.
-    class TrackedWorld final : public core::Connection::Link {
+    // The world of an owner, which ends with its owner, such as the scene that made it, and destroys the world. Blocking it changes nothing, since the app decides when a world steps.
+    class OwnedWorld final : public core::Connection::Link {
       public:
-        explicit TrackedWorld(const std::shared_ptr<World2D>& tracked);
+        explicit OwnedWorld(const std::shared_ptr<World2D>& owned);
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override;
         void setBlocked(bool value) override;
         [[nodiscard]] bool isBlocked() const noexcept override;
 
-        // Returns the world while it lives, is not destroyed and its link holds, or null.
-        [[nodiscard]] std::shared_ptr<World2D> lock() const;
-
       private:
         std::weak_ptr<World2D> world;
-        bool connected = true;
         bool blocked = false;
     };
+
+    // Worlds step on at most this many threads unless their settings ask for more, because the solver gains little from more workers and slow cores hold it back.
+    static constexpr int kDefaultThreads = 4;
 
     static constexpr std::string_view kService = "haylen.physics2d.Physics2D";
 
@@ -51,8 +55,13 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Keeps a world for the debug drawing, and for the frames of an app that redraws on change while its bodies are awake, for as long as it lives and the returned link holds, which the owner of the world ends.
-    [[nodiscard]] std::shared_ptr<TrackedWorld> track(const std::shared_ptr<World2D>& world);
+    // The settings that every world starts from, with as many threads as the workers of the engine, up to `kDefaultThreads`.
+    [[nodiscard]] const WorldSettings2D& getDefaultSettings() const noexcept {
+        return defaults;
+    }
+
+    // Makes a world on the job system of the engine, which the debug drawing shows and whose awake bodies ask for the frames of an app that redraws on change while it lives and is not destroyed. Throws as `World2D` does.
+    [[nodiscard]] std::shared_ptr<World2D> createWorld(const WorldSettings2D& settings);
 
   private:
     // Whether a world that its owner does not hold has awake bodies, which move at its next step.
@@ -61,7 +70,12 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     // Worlds draw in world and render target canvases, whose units are the units of the worlds.
     void draw(debug::DebugDrawClient target) override;
 
-    std::vector<std::shared_ptr<TrackedWorld>> worlds;
+    // Drops the worlds that are gone or destroyed.
+    void pruneWorlds();
+
+    core::JobSystem* jobs = nullptr;
+    WorldSettings2D defaults;
+    std::vector<std::weak_ptr<World2D>> worlds;
     HaylenObject drawingsObject{};
     debug::DrawingsClient drawings;
     HaylenHandle drawer = 0;

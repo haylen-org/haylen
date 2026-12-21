@@ -18,6 +18,7 @@
 #include "haylen/2d/physics/RaycastHit2D.hpp"
 #include "haylen/2d/physics/SensorEvent2D.hpp"
 #include "haylen/2d/physics/Shape.hpp"
+#include "haylen/2d/physics/WorldSettings2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedCount.hpp"
@@ -41,23 +42,6 @@ class World2D final {
   public:
     // The most sub-steps of one step, far more than any simulation needs.
     static constexpr int kMaxSubSteps = 64;
-    // Speeds are in world units per second. Unset speeds keep the values Box2D is tuned for in meters: a speed limit of 400 meters per second, overlaps pushed apart at up to 3 meters per second, and bounces and hit events from 1 meter per second. More than one thread steps the world on the job system the world receives, except on the web, which runs on one thread.
-    struct Settings {
-        math::Vec2 gravity{0.0F, 980.0F};
-        float pixelsPerMeter = 64.0F;
-        int subSteps = 4;
-        int threads = 1;
-        bool continuous = true;
-        bool sleepEnabled = true;
-        bool interpolate = false;
-        float contactHertz = 30.0F;
-        float contactDampingRatio = 10.0F;
-        std::optional<float> contactPushSpeed{};
-        std::optional<float> maxSpeed{};
-        std::optional<float> restitutionThreshold{};
-        std::optional<float> hitThreshold{};
-    };
-
     // A world of more than one thread steps on its threads only while this many bodies are awake, because below it waking the workers costs more than they save.
     static constexpr int kParallelBodies = 1000;
 
@@ -104,7 +88,7 @@ class World2D final {
     using StepHook = std::function<void(float deltaSeconds)>;
 
     // Throws `std::invalid_argument` when the scale is not positive, there is no sub-step or thread, or more than one thread has no job system, and `std::runtime_error` when Box2D holds too many worlds already.
-    explicit World2D(const Settings& settings = kDefaultSettings, core::JobSystem* jobSystem = nullptr);
+    explicit World2D(const WorldSettings2D& settings = kDefaultSettings, core::JobSystem* jobSystem = nullptr);
     ~World2D();
 
     World2D(const World2D&) = delete;
@@ -284,7 +268,7 @@ class World2D final {
         bool sensorsRead = false;
     };
 
-    static const Settings kDefaultSettings;
+    static const WorldSettings2D kDefaultSettings;
     static debug::ObjectCounter& bodyCounter;
     static debug::ObjectCounter& contactCounter;
 

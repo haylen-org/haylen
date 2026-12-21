@@ -171,8 +171,8 @@ TEST_F(DebugDrawingTest, DrawsThePhysicsWorldsOfLuaInWorldCanvases) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// The world of an owner that ended leaves the physics drawing at once, even before the collector frees it, so the world of a scene that unloaded never draws over the scene after it.
-TEST_F(DebugDrawingTest, DrawsOnlyTheWorldsOfLiveOwners) {
+// The world of an owner that ended is destroyed and leaves the physics drawing at once, even before the collector frees it, so the world of a scene that unloaded never steps or draws over the scene after it.
+TEST_F(DebugDrawingTest, EndsTheWorldsOfOwnersThatEnded) {
     // clang-format off
     fixture.runLua(R"(
         physics2d = require('haylen.physics2d') graphics2d = require('haylen.graphics2d') scene = require('haylen.scene')
@@ -194,7 +194,7 @@ TEST_F(DebugDrawingTest, DrawsOnlyTheWorldsOfLiveOwners) {
     fixture.runLua("scene.pop()");
     fixture.frames(2);
     EXPECT_LT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices, drawn);
-    EXPECT_EQ(fixture.lua("return world.bodyCount"), "1");
+    EXPECT_EQ(fixture.lua("return tostring(world.destroyed)"), "true");
     EXPECT_NE(fixture.lua("physics2d.newWorld({owner = 3})").find("An owner must be a table or a userdata, not number."), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }

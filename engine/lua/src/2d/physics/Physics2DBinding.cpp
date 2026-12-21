@@ -1,7 +1,5 @@
 #include "2d/physics/Physics2DBinding.hpp"
 
-#include <algorithm>
-
 #include "2d/physics/AssemblyBinding.hpp"
 #include "2d/physics/BodyBinding.hpp"
 #include "2d/physics/DestructionBinding.hpp"
@@ -18,7 +16,6 @@
 #include "2d/physics/WorldRaycastBinding.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -81,10 +78,10 @@ void Physics2DBinding::setNumber(lua_State* L, const char* name, float value) {
     lua_setfield(L, -2, name);
 }
 
-// Creates a world with `newWorld({gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4, threads, continuous, sleepEnabled, interpolate, owner, ...})`, stepped on the job system of the engine. The debug drawing shows the world until its owner ends.
+// Creates a world with `newWorld({gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4, threads, continuous, sleepEnabled, interpolate, owner, ...})`, stepped on the job system of the engine. Its owner ends it, as `world:destroy()` does.
 int Physics2DBinding::newWorld(lua_State* L) {
-    haylen::core::JobSystem& jobs = lua::Runtime::getEngine(L).getJobs();
-    haylen::physics2d::World2D::Settings settings{.threads = std::min(static_cast<int>(jobs.getWorkerCount()), kDefaultThreads)};
+    haylen::physics2d::Physics2DPlugin& physics = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>();
+    haylen::physics2d::WorldSettings2D settings = physics.getDefaultSettings();
     int owner = 0;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
@@ -114,10 +111,9 @@ int Physics2DBinding::newWorld(lua_State* L) {
         owner = lua::Owners::pushDefault(L);
     }
 
-    const std::shared_ptr<haylen::physics2d::World2D> world = std::make_shared<haylen::physics2d::World2D>(settings, &jobs);
-    const std::shared_ptr<haylen::physics2d::Physics2DPlugin::TrackedWorld> tracked = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().track(world);
+    const std::shared_ptr<haylen::physics2d::World2D> world = physics.createWorld(settings);
     if (owner != 0) {
-        lua::Owners::add(L, owner, tracked);
+        lua::Owners::add(L, owner, std::make_shared<haylen::physics2d::Physics2DPlugin::OwnedWorld>(world));
         lua_remove(L, owner);
     }
 
