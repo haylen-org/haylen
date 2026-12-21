@@ -10,9 +10,6 @@
 
 namespace haylen::platform {
 
-std::shared_ptr<WindowsAccessibilityTree> WindowsAccessibility::tree;
-std::atomic<bool> WindowsAccessibility::asked = false;
-
 std::optional<LRESULT> WindowsAccessibility::answer(HWND window, WPARAM wParam, LPARAM lParam) {
     if (static_cast<long>(lParam) != static_cast<long>(UiaRootObjectId)) {
         return std::nullopt;
@@ -22,7 +19,7 @@ std::optional<LRESULT> WindowsAccessibility::answer(HWND window, WPARAM wParam, 
     return UiaReturnRawElementProvider(window, wParam, lParam, getTree(window).getRoot().Get());
 }
 
-bool WindowsAccessibility::isWanted() noexcept {
+bool WindowsAccessibility::isWanted() const noexcept {
     BOOL screenReader = FALSE;
     SystemParametersInfoW(SPI_GETSCREENREADER, 0, &screenReader, 0);
     return asked || screenReader != FALSE;

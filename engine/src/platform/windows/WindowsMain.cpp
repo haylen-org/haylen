@@ -10,7 +10,6 @@
 #include "platform/BoundaryGuard.hpp"
 #include "platform/Process.hpp"
 #include "platform/sdl/Runtime.hpp"
-#include "platform/windows/WindowsAccessibility.hpp"
 #include "platform/windows/WindowsServices.hpp"
 
 namespace haylen::platform {
@@ -22,7 +21,7 @@ int WindowsMain::run(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    return sdl::Runtime::run(argc, argv, {.prepare = &WindowsMain::prepare, .releaseWindow = &WindowsAccessibility::release});
+    return sdl::Runtime::run(argc, argv, {.prepare = &WindowsMain::prepare});
 }
 
 // SDL makes the process aware of the DPI of each monitor as it starts, while the player reads the monitors before, so the process is aware from the start and the monitors have the coordinates of the window.

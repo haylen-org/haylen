@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -18,6 +19,8 @@
 #include "platform/windows/WindowsAccessibility.hpp"
 
 namespace haylen::platform {
+
+WindowsDesktop::WindowsDesktop(std::shared_ptr<WindowsAccessibility> value) : accessibility(std::move(value)) {}
 
 HWND WindowsDesktop::getWindow() {
     return static_cast<HWND>(NativeWindow::getHandle());
@@ -304,10 +307,16 @@ LRESULT WindowsDesktop::handle(HWND window, UINT message, WPARAM wParam, LPARAM 
 
         break;
     case WM_GETOBJECT:
-        if (const std::optional<LRESULT> answered = WindowsAccessibility::answer(window, wParam, lParam)) {
+        if (const std::optional<LRESULT> answered = accessibility->answer(window, wParam, lParam)) {
             return *answered;
         }
 
+        break;
+    case WM_DESTROY:
+        accessibility->release();
+        break;
+    case WM_NCDESTROY:
+        RemovePropW(window, kProperty);
         break;
     default:
         break;

@@ -8,6 +8,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "content/FolderStoreFiles.hpp"
@@ -58,7 +59,8 @@ void WindowsServices::provide(RuntimePlugin& runtime) {
     const auto userData = std::make_shared<UserDataService>(&WindowsServices::getUserDataDirectory, nullptr, nullptr);
     const auto displays = std::make_shared<SystemDisplaysService>(&WindowsDesktop::getDisplays, &WindowsDesktop::getWindowDisplayId, &WindowsDesktop::getFrame);
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &WindowsDesktop::setStyle});
-    const auto windowsDesktop = std::make_shared<WindowsDesktop>();
+    const auto accessibility = std::make_shared<WindowsAccessibility>();
+    const auto windowsDesktop = std::make_shared<WindowsDesktop>(accessibility);
     // clang-format off
     const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{
         .style = [window](const WindowStyle& value) { window->setStyle(value); },
@@ -84,7 +86,13 @@ void WindowsServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(userData));
     runtime.provide(port::Provision::of(displays));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)));
-    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce, AccessibilityService::LiveRegions::Platform)));
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(
+        [accessibility] { return accessibility->isWanted(); },
+        [accessibility](const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { accessibility->update(elements, changes); },
+        [accessibility](std::string_view text, bool interrupt) { accessibility->announce(text, interrupt); },
+        AccessibilityService::LiveRegions::Platform)));
+    // clang-format on
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<WindowsLinks>()));
 

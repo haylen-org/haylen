@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -16,9 +17,13 @@
 
 namespace haylen::platform {
 
-// The desktop window of Windows, which the desktop service holds for the process. Desktop points are pixels divided by the scale of the primary display, which sizes the window of `haylen.json` too. Only a layered window lets clicks through, so passthrough follows the mouse every frame and makes the window transparent to clicks outside the regions, while the app keeps hearing the mouse move. The window procedure of SDL gets a procedure in front of it that reports moves and display changes, answers the screen readers and starts drags between frames, while the changes of the system reach the observers through `WindowsMessages`.
+class WindowsAccessibility;
+
+// The desktop window of Windows, which the desktop service holds for the process. Desktop points are pixels divided by the scale of the primary display, which sizes the window of `haylen.json` too. Only a layered window lets clicks through, so passthrough follows the mouse every frame and makes the window transparent to clicks outside the regions, while the app keeps hearing the mouse move. The window procedure of SDL gets a procedure in front of it that reports moves and display changes, answers the screen readers through `WindowsAccessibility` and starts drags between frames, while the changes of the system reach the observers through `WindowsMessages`.
 class WindowsDesktop final {
   public:
+    explicit WindowsDesktop(std::shared_ptr<WindowsAccessibility> value);
+
     static void setStyle(const WindowStyle& value);
     [[nodiscard]] static math::Rect getFrame();
     static void setFrame(const math::Rect& value);
@@ -61,6 +66,7 @@ class WindowsDesktop final {
     void followPointer(math::Vec2 pixel, bool inside);
     [[nodiscard]] LRESULT handle(HWND window, UINT message, WPARAM wParam, LPARAM lParam) const;
 
+    std::shared_ptr<WindowsAccessibility> accessibility;
     WNDPROC sdlProcedure = nullptr;
     Window::Passthrough passthrough = Window::Passthrough::Off;
     std::vector<math::Polygon::Outline> regions;
