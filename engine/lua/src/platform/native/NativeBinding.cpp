@@ -1,5 +1,6 @@
 #include "platform/native/NativeBinding.hpp"
 
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -69,15 +70,16 @@ int NativeBinding::findSymbol(lua_State* L) {
 int NativeBinding::callback(lua_State* L) {
     haylen::platform::NativeSignature signature = haylen::platform::NativeSignature::parse(lua::Stack::read<std::string_view>(L, 1));
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    std::string thread = "any";
+    std::string name = "any";
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         const lua::Options fields(L, 3, {kCallbackOptions});
-        fields.read("thread", thread);
+        fields.read("thread", name);
     }
 
-    if (thread != "any" && thread != "frame") {
-        throw std::invalid_argument("The thread of a native callback is \"any\" or \"frame\", not \"" + thread + "\".");
+    const std::optional<haylen::platform::NativeCallback::Thread> thread = haylen::core::EnumNames<haylen::platform::NativeCallback::Thread>::fromName(name);
+    if (!thread) {
+        throw std::invalid_argument("The thread of a native callback is \"any\" or \"frame\", not \"" + name + "\".");
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -85,7 +87,7 @@ int NativeBinding::callback(lua_State* L) {
     const std::uint64_t id = plugin.getCallbacks()->add(lua::Reference(L, 2));
     haylen::platform::NativeCallback::Link link{.owner = plugin.getCallbacks(), .mailbox = engine.getPlatform().getMailbox(), .frameThread = std::this_thread::get_id(), .id = id};
     try {
-        std::shared_ptr<haylen::platform::NativeCallback> made = haylen::platform::NativeCallback::create(std::move(signature), thread == "frame" ? haylen::platform::NativeCallback::Thread::Frame : haylen::platform::NativeCallback::Thread::Any, std::move(link));
+        std::shared_ptr<haylen::platform::NativeCallback> made = haylen::platform::NativeCallback::create(std::move(signature), *thread, std::move(link));
         lua::Userdata::emplace<haylen::platform::NativeCallback>(L, made);
         engine.getService<haylen::platform::PlatformPlugin>().getNativeLibraries().retainCallback(std::move(made));
     } catch (...) {

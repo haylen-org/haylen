@@ -563,8 +563,8 @@ int WindowBinding::setMousePassthrough(lua_State* L) {
     }
 
     luaL_argexpected(L, lua_istable(L, 1), 1, "boolean or table of regions");
-    const std::string_view units = lua_isnoneornil(L, 2) ? "design" : lua::Stack::read<std::string_view>(L, 2);
-    luaL_argcheck(L, units == "design" || units == "pixels", 2, "'design' or 'pixels' expected");
+    const std::optional<Units> units = lua_isnoneornil(L, 2) ? Units::Design : haylen::core::EnumNames<Units>::fromName(lua::Stack::read<std::string_view>(L, 2));
+    luaL_argcheck(L, units.has_value(), 2, "'design' or 'pixels' expected");
 
     std::vector<haylen::math::Polygon2D::Outline> regions;
     const lua_Integer count = static_cast<lua_Integer>(lua_rawlen(L, 1));
@@ -574,7 +574,7 @@ int WindowBinding::setMousePassthrough(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    if (units == "design") {
+    if (*units == Units::Design) {
         const haylen::graphics::Viewport& viewport = engine.getService<haylen::graphics::Viewport>();
         for (haylen::math::Polygon2D::Outline& region : regions) {
             for (haylen::math::Vec2& point : region) {

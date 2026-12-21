@@ -524,8 +524,13 @@ int ImageBinding::outline(lua_State* L) {
 std::function<void(haylen::graphics::Image&)> ImageBinding::readEffect(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
     lua_getfield(L, index, "effect");
-    const std::string effect = luaL_checkstring(L, -1);
+    const std::string name = luaL_checkstring(L, -1);
     lua_pop(L, 1);
+    const std::optional<Effect> effect = haylen::core::EnumNames<Effect>::fromName(name);
+    if (!effect) {
+        luaL_error(L, "The image effect \"%s\" is unknown. It is \"blur\", \"sharpen\", \"adjust\", \"grayscale\", \"invert\", \"tint\", \"pixelate\" or \"outline\".", name.c_str());
+    }
+
     // clang-format off
     const auto number = [](const lua::Options& fields, const char* key, float fallback) {
         float value = fallback;
@@ -539,50 +544,44 @@ std::function<void(haylen::graphics::Image&)> ImageBinding::readEffect(lua_State
         return value;
     };
     // clang-format on
-    if (effect == "blur") {
+    switch (*effect) {
+    case Effect::Blur: {
         const lua::Options fields(L, index, {kBlurEffectFields});
         return [radius = number(fields, "radius", 0.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::blur(image, radius); };
     }
-
-    if (effect == "sharpen") {
+    case Effect::Sharpen: {
         const lua::Options fields(L, index, {kAmountEffectFields});
         return [amount = number(fields, "amount", 1.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::sharpen(image, amount); };
     }
-
-    if (effect == "adjust") {
+    case Effect::Adjust: {
         const lua::Options fields(L, index, {kAdjustEffectFields});
         haylen::graphics::ImageFilters::Adjustment adjustment{.brightness = number(fields, "brightness", 0.0F), .contrast = number(fields, "contrast", 1.0F), .saturation = number(fields, "saturation", 1.0F), .hue = number(fields, "hue", 0.0F)};
         return [adjustment](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::adjust(image, adjustment); };
     }
-
-    if (effect == "grayscale") {
+    case Effect::Grayscale: {
         const lua::Options fields(L, index, {kAmountEffectFields});
         return [amount = number(fields, "amount", 1.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::grayscale(image, amount); };
     }
-
-    if (effect == "invert") {
+    case Effect::Invert: {
         lua::Table::checkFields(L, index, {kInvertEffectFields});
         return [](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::invert(image); };
     }
-
-    if (effect == "tint") {
+    case Effect::Tint: {
         const lua::Options fields(L, index, {kTintEffectFields});
         return [tinted = color("color"), amount = number(fields, "amount", 1.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::tint(image, tinted, amount); };
     }
-
-    if (effect == "pixelate") {
+    case Effect::Pixelate: {
         const lua::Options fields(L, index, {kPixelateEffectFields});
         int size = 1;
         fields.read("size", size);
         return [size](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::pixelate(image, size); };
     }
-
-    if (effect == "outline") {
+    case Effect::Outline: {
         const lua::Options fields(L, index, {kOutlineEffectFields});
         return [outlined = color("color"), thickness = number(fields, "thickness", 1.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::outline(image, outlined, thickness); };
     }
+    }
 
-    luaL_error(L, "The image effect \"%s\" is unknown. It is \"blur\", \"sharpen\", \"adjust\", \"grayscale\", \"invert\", \"tint\", \"pixelate\" or \"outline\".", effect.c_str());
     return {};
 }
 

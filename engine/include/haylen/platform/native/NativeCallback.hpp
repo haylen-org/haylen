@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -7,6 +8,7 @@
 #include <variant>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/native/NativeSignature.hpp"
 
@@ -80,3 +82,11 @@ class NativeCallback final {
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::NativeCallback::Thread> : EnumTable<haylen::platform::NativeCallback::Thread> {
+    static constexpr std::array<Entry, 2> kNames{{{"any", Value::Any}, {"frame", Value::Frame}}};
+};
+
+} // namespace haylen::core

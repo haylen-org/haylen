@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Gradient.hpp"
@@ -32,6 +33,9 @@ namespace haylen::lua::graphics {
 // Installs the `Image` class of `haylen.graphics`, pixels on the CPU. An image that work on the task pool still reads is copied before Lua changes it, so that work never sees a change, and Lua never waits for it.
 class ImageBinding final {
   public:
+    // The effects that `image:applyAsync` applies, each with its options.
+    enum class Effect { Blur, Sharpen, Adjust, Grayscale, Invert, Tint, Pixelate, Outline };
+
     static void install(lua_State* L);
 
     // Creates an image with `graphics.newImage(width, height, fill)`.
@@ -126,3 +130,11 @@ class ImageBinding final {
 };
 
 } // namespace haylen::lua::graphics
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::graphics::ImageBinding::Effect> : EnumTable<haylen::lua::graphics::ImageBinding::Effect> {
+    static constexpr std::array<Entry, 8> kNames{{{"blur", Value::Blur}, {"sharpen", Value::Sharpen}, {"adjust", Value::Adjust}, {"grayscale", Value::Grayscale}, {"invert", Value::Invert}, {"tint", Value::Tint}, {"pixelate", Value::Pixelate}, {"outline", Value::Outline}}};
+};
+
+} // namespace haylen::core

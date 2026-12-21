@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Display.hpp"
@@ -21,6 +22,9 @@ namespace haylen::lua::platform {
 // Installs `haylen.window`, which controls the window or the canvas of the app: its size, fullscreen, title, cursor, on-screen keyboard, orientation, the fold of foldable devices and back button, and on desktops its decorations, level, taskbar presence, focus, frame, dragging and mouse passthrough.
 class WindowBinding final {
   public:
+    // The units of the regions of `window.setMousePassthrough`: the design units of the app or the pixels of the framebuffer.
+    enum class Units { Design, Pixels };
+
     static void install(lua_State* L);
 
   private:
@@ -101,3 +105,11 @@ class WindowBinding final {
 };
 
 } // namespace haylen::lua::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::platform::WindowBinding::Units> : EnumTable<haylen::lua::platform::WindowBinding::Units> {
+    static constexpr std::array<Entry, 2> kNames{{{"design", Value::Design}, {"pixels", Value::Pixels}}};
+};
+
+} // namespace haylen::core

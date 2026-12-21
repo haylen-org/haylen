@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/PropertyTween.hpp"
 #include "haylen/core/Timeline.hpp"
@@ -38,6 +39,9 @@ class ScriptedTrack;
 // Installs `haylen.tween`: tweens of table fields and object properties, ready-made tweens, timelines and staggers, the `Tween` and `Timeline` handles that control them, and the `haylen.TweenScheduler` of a simulation, whose tweens run by the steps that the simulation advances and roll back with its snapshots. Properties of engine objects that their binding records as native tween without running Lua every frame.
 class TweenBinding final {
   public:
+    // The space that the option `colorSpace` of a tween blends colors in.
+    enum class ColorSpace { Rgb, Hsv };
+
     // The handle of a tween of a scheduler, which cancels and pauses it through the connection of the tween.
     struct StepTween {
         haylen::core::Connection connection;
@@ -221,3 +225,11 @@ template <> struct Type<haylen::core::TweenScheduler> {
 };
 
 } // namespace haylen::lua
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::core::TweenBinding::ColorSpace> : EnumTable<haylen::lua::core::TweenBinding::ColorSpace> {
+    static constexpr std::array<Entry, 2> kNames{{{"rgb", Value::Rgb}, {"hsv", Value::Hsv}}};
+};
+
+} // namespace haylen::core

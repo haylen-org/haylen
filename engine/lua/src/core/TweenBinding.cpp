@@ -253,13 +253,14 @@ haylen::core::VariantMath::Interpolation TweenBinding::getInterpolation(lua_Stat
     }
 
     if (kind == haylen::core::Variant::Kind::Color && fields) {
-        std::string space = "rgb";
-        fields->read("colorSpace", space);
-        if (space != "rgb" && space != "hsv") {
+        std::string spaceName = "rgb";
+        fields->read("colorSpace", spaceName);
+        const std::optional<ColorSpace> space = haylen::core::EnumNames<ColorSpace>::fromName(spaceName);
+        if (!space) {
             luaL_error(L, "The tween option \"colorSpace\" must be \"rgb\" or \"hsv\".");
         }
 
-        return space == "hsv" ? haylen::core::VariantMath::Interpolation::Hsv : haylen::core::VariantMath::Interpolation::Linear;
+        return *space == ColorSpace::Hsv ? haylen::core::VariantMath::Interpolation::Hsv : haylen::core::VariantMath::Interpolation::Linear;
     }
 
     return haylen::core::VariantMath::Interpolation::Linear;

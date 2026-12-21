@@ -461,9 +461,9 @@ int InputBinding::gamepadAxis(lua_State* L) {
 }
 
 int InputBinding::gamepadStick(lua_State* L) {
-    const std::string_view side = lua::Stack::read<std::string_view>(L, 1);
-    luaL_argcheck(L, side == "left" || side == "right", 1, "expected left or right");
-    return pushPair(L, getInput(L).getGamepadStick(readGamepadIndex(L, 2), side == "right"));
+    const std::optional<Stick> stick = haylen::core::EnumNames<Stick>::fromName(lua::Stack::read<std::string_view>(L, 1));
+    luaL_argcheck(L, stick.has_value(), 1, "expected left or right");
+    return pushPair(L, getInput(L).getGamepadStick(readGamepadIndex(L, 2), *stick == Stick::Right));
 }
 
 // Returns the lowest index of a gamepad that pressed the button in this frame, or any button when none is named, or nil, which a screen where players join with their own gamepad reads.
