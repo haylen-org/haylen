@@ -775,6 +775,11 @@ These parts of the engine use the pools:
 - The renderer and the particle emitters use `parallelFor` to convert sprites and update particles, and so do physics fluids and ray batches.
 - Physics worlds of the backend `box2d` with more than one thread post the tasks of each Box2D step to the task pool through `box2d::StepTasks2D`. The frame thread runs the chunks that no worker took yet, the way `parallelFor` does.
 - The 3D animation, the 3D nodes and the 3D crowds use `parallelFor`, which also runs inside the tasks of a frame graph.
+- Worlds of 3D physics of the backend `jolt` post the jobs of a parallel step to the task pool through `physics3d::jolt::StepJobs`, the job system of Jolt over `JobSystem`, and the thread that steps the world runs every job that no worker started. The shapes of `Physics3DPlugin::createShapeAsync` build on the task pool, and the rays of `World::raycastBatchAsync` are cast there in parallel.
+- Navigation meshes and volumes of 3D build with Recast on the task pool through `NavMesh3D::buildAsync` and `NavVolume3D::buildAsync`, and `NavVolume3D::findPathAsync` searches there.
+- The 3D graphics plugin reads the index of the shader packages of 3D on the I/O pool, and the queue of preparations of `graphics::Device` decodes and prepares their programs on the task pool.
+
+3D asks nothing else of Varn. Every asynchronous call of 3D in C++ hands its result to a callback on the frame thread, which the Lua layer settles as a `lua::Promise`, and its bulk data travels in the float buffers and data views of the [collections](../lua-api/collections.md).
 
 Lua has a single state, so Lua code never runs on worker threads. Slow engine operations return a Varn promise that a task awaits, and long Lua computations run as `haylen.jobs` coroutines that share a time budget each frame.
 
