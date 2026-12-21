@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 86 of the contract.
+The engine follows version 87 of the contract.
 
 ## The context content
 
@@ -3383,7 +3383,7 @@ An interface. A field of text that a plugin draws itself, such as a field of a l
 | --- | --- | --- | --- | --- |
 | `edit(text: string, selectionStart: i32, selectionEnd: i32)` | Nothing | `frame` | `failed` | Hears the text and the selection of the field after the person typed, composed, pasted or moved the caret. |
 | `submit()` | Nothing | `frame` | `failed` | Hears that the person pressed the return key of a field of one line. |
-| `end()` | Nothing | `frame` | `failed` | Hears that the editing ended without the plugin, such as when the person closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field. |
+| `end()` | Nothing | `frame` | `failed` | Hears that the editing ended without the plugin, such as when the person pressed escape, closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field. |
 
 ### `haylen.ui.Guis`
 
@@ -3468,7 +3468,7 @@ A registry service. The fields of text that plugins draw themselves, which take 
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(field: struct<platform.TextInput.Field>, session: object<TextInputSession>, owner: owner)` | `handle<TextInputSession>` | `frame` | `invalid`, `stale`, `unsupported` | Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. A platform whose text input has no native field, as on the desktops, answers `unsupported`. |
+| `add(field: struct<platform.TextInput.Field>, session: object<TextInputSession>, owner: owner)` | `handle<TextInputSession>` | `frame` | `invalid`, `stale`, `unsupported` | Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. Where the platform has no native field, as on the desktops, the session edits the text from the characters and the keys of the window, with the input methods of the system, as a field of the GUIs does. |
 | `update(session: handle<TextInputSession>, field: struct<platform.TextInput.Field>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Tells the platform what changed of the field of a session, such as its text that the plugin changed itself, with a revision that grew, or its place. |
 | `remove(session: handle<TextInputSession>)` | Nothing | `frame` | `stale` | Ends a session, which closes the text input of the platform while the field of the session still holds it. |
 

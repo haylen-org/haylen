@@ -36,7 +36,7 @@ bool EditableText::handleKey(const KeyEvent& event) {
 
     // The native field types and moves the caret itself, and reports its return key, tab and escape as actions of the platform.
     if (nativeInput) {
-        return isNativeKey(event.key);
+        return TextEditing::isNativeKey(event.key);
     }
 
     if (event.key == input::Key::Escape) {
@@ -90,50 +90,6 @@ bool EditableText::handleAction(const ActionEvent& event) {
     }
 
     return true;
-}
-
-// The keys that edit or leave a text field, with the letters of the shortcuts such as copy, paste and undo.
-bool EditableText::isNativeKey(input::Key key) noexcept {
-    switch (key) {
-    case input::Key::Backspace:
-    case input::Key::Delete:
-    case input::Key::Insert:
-    case input::Key::Enter:
-    case input::Key::KeypadEnter:
-    case input::Key::Tab:
-    case input::Key::Escape:
-    case input::Key::Left:
-    case input::Key::Right:
-    case input::Key::Up:
-    case input::Key::Down:
-    case input::Key::Home:
-    case input::Key::End:
-    case input::Key::PageUp:
-    case input::Key::PageDown:
-        return true;
-    default:
-        return key >= input::Key::A && key <= input::Key::Z;
-    }
-}
-
-// Apple platforms edit with the Command and Option keys, a page with the keys of the system its browser runs on, and the other systems with the Control key.
-TextEditing::Keys EditableText::getKeys(const Context& context) noexcept {
-    switch (context.getBackend().getSystem().getInfo().os) {
-    case platform::SystemInfo::Os::MacOs:
-    case platform::SystemInfo::Os::Ios:
-    case platform::SystemInfo::Os::IpadOs:
-    case platform::SystemInfo::Os::TvOs:
-        return TextEditing::Keys::Apple;
-    case platform::SystemInfo::Os::Web:
-        return TextEditing::Keys::Browser;
-    case platform::SystemInfo::Os::Windows:
-    case platform::SystemInfo::Os::Linux:
-    case platform::SystemInfo::Os::Android:
-    case platform::SystemInfo::Os::Port:
-        return TextEditing::Keys::Standard;
-    }
-
-    return TextEditing::Keys::Standard;
 }
 
 math::Vec2 EditableText::getOrigin(math::Vec2 size, const math::Rect2D& area, math::Vec2 scroll, bool rightToLeft, bool multiline, bool centered) {
@@ -599,7 +555,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     const bool secret = options.input.keyboard == platform::TextInput::Keyboard::Password;
     item = id;
     multiline = options.input.keyboard == platform::TextInput::Keyboard::Multiline;
-    keys = getKeys(context);
+    keys = TextEditing::getKeys(context.getBackend().getSystem().getInfo().os);
     now = context.getTime();
     changedThisFrame = false;
     textChanged = false;

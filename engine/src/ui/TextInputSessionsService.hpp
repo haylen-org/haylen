@@ -11,6 +11,7 @@
 #include "haylen/ui/TextInputSessionClient.hpp"
 #include "haylen/ui/TextInputSessionsProvider.hpp"
 #include "haylen/ui/layers/Layer.hpp"
+#include "ui/editing/TextEditing.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -20,7 +21,7 @@ namespace haylen::ui {
 
 class Ui;
 
-// The provider of `haylen.ui.TextInputSessions`, which edits a field that a plugin draws itself through the native text input of the platform, one session at a time. A session ends once it is removed, its owner ends, the platform ends the editing or another field takes the input.
+// The provider of `haylen.ui.TextInputSessions`, which edits a field that a plugin draws itself through the text input of the platform, one session at a time. A native field of the platform edits the text itself, and elsewhere the session edits it from the characters and the keys of the window, with the conventions of the keys of the system, as a field of the GUIs does. A session ends once it is removed, its owner ends, the platform ends the editing or another field takes the input.
 class TextInputSessionsService final : public TextInputSessionsProvider {
   public:
     explicit TextInputSessionsService(Ui& owner) noexcept : ui(owner) {}
@@ -43,13 +44,16 @@ class TextInputSessionsService final : public TextInputSessionsProvider {
         core::Lifetime owner;
     };
 
-    // Hands the edits and the actions of the native field of the session to it before the GUIs hear them, in the layer stack while a session lasts.
+    // Hands the edits, the characters, the keys and the actions of the field of the session to it before the GUIs hear them, in the layer stack while a session lasts.
     class Listener final : public Layer {
       public:
         explicit Listener(TextInputSessionsService& owner) noexcept : sessions(owner) {}
 
         [[nodiscard]] int getOrder() const noexcept override {
             return kDebugOrder - 1;
+        }
+        bool handleKey(const KeyEvent& event) override {
+            return sessions.hearKey(event);
         }
         bool handleText(const TextEvent& event) override {
             return sessions.hear(event);
@@ -60,7 +64,16 @@ class TextInputSessionsService final : public TextInputSessionsProvider {
     };
 
     [[nodiscard]] bool hear(const TextEvent& event);
+    [[nodiscard]] bool hearKey(const KeyEvent& event);
     [[nodiscard]] platform::TextInput& getInput() const;
+
+    static void checkSelection(const platform::TextInputClient::Field& field);
+
+    // Takes the field that the plugin gave, which the session edits itself where the platform has no native field.
+    void follow(const platform::TextInputClient::Field& field);
+
+    // Hands the plugin the text and the selection of the field once an edit of the session changed them.
+    void report(const TextEditing::Result& result);
 
     // Ends the current session, and tells its plugin when the plugin did not end it itself.
     void leave(bool pluginEnded);
@@ -70,6 +83,7 @@ class TextInputSessionsService final : public TextInputSessionsProvider {
     core::SlotMap<Session> sessions;
     HaylenHandle current = 0;
     platform::TextInput::Field edited;
+    TextEditing editing;
     core::Lifetime pluginLifetime;
     std::shared_ptr<Listener> listener;
 };

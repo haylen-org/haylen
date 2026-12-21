@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/platform/SystemInfo.hpp"
 #include "haylen/text/ChangeSet.hpp"
 #include "haylen/text/Document.hpp"
 #include "haylen/text/History.hpp"
@@ -141,6 +142,12 @@ class TextEditing final {
 
     // The command that a key asks for by the conventions of the keys, or nothing when the key edits nothing, such as a letter, which reaches the field as typed text instead.
     [[nodiscard]] static std::optional<Binding> findBinding(const KeyEvent& event, Keys keys);
+
+    // The conventions of the keys of a system: Apple platforms edit with the Command and Option keys, a page with the keys of the system its browser runs on, and the other systems with the Control key.
+    [[nodiscard]] static Keys getKeys(platform::SystemInfo::Os os) noexcept;
+
+    // Returns whether a native field takes the key, as one that edits or leaves the field or a letter of a shortcut such as copy, paste and undo, so the key never reaches the app while the field edits.
+    [[nodiscard]] static bool isNativeKey(input::Key key) noexcept;
 
     // The word around a position, from the start of its first character to the end of its last, or the empty range at the position between two words.
     [[nodiscard]] static std::pair<std::size_t, std::size_t> findWord(const text::Document& content, std::size_t position);

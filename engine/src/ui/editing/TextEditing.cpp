@@ -247,6 +247,48 @@ std::optional<TextEditing::Binding> TextEditing::findBinding(const KeyEvent& eve
     return keys != Keys::Apple ? matchBinding(event, false, false, getSharedBindings()) : std::nullopt;
 }
 
+TextEditing::Keys TextEditing::getKeys(platform::SystemInfo::Os os) noexcept {
+    switch (os) {
+    case platform::SystemInfo::Os::MacOs:
+    case platform::SystemInfo::Os::Ios:
+    case platform::SystemInfo::Os::IpadOs:
+    case platform::SystemInfo::Os::TvOs:
+        return Keys::Apple;
+    case platform::SystemInfo::Os::Web:
+        return Keys::Browser;
+    case platform::SystemInfo::Os::Windows:
+    case platform::SystemInfo::Os::Linux:
+    case platform::SystemInfo::Os::Android:
+    case platform::SystemInfo::Os::Port:
+        return Keys::Standard;
+    }
+
+    return Keys::Standard;
+}
+
+bool TextEditing::isNativeKey(input::Key key) noexcept {
+    switch (key) {
+    case input::Key::Backspace:
+    case input::Key::Delete:
+    case input::Key::Insert:
+    case input::Key::Enter:
+    case input::Key::KeypadEnter:
+    case input::Key::Tab:
+    case input::Key::Escape:
+    case input::Key::Left:
+    case input::Key::Right:
+    case input::Key::Up:
+    case input::Key::Down:
+    case input::Key::Home:
+    case input::Key::End:
+    case input::Key::PageUp:
+    case input::Key::PageDown:
+        return true;
+    default:
+        return key >= input::Key::A && key <= input::Key::Z;
+    }
+}
+
 // On Apple platforms `primary` is Command and `word` is Option, and elsewhere both are Control. A binding takes exactly its modifiers, besides Shift, which extends the selection of a key that moves the caret.
 std::optional<TextEditing::Binding> TextEditing::matchBinding(const KeyEvent& event, bool apple, bool control, std::span<const KeyBinding> table) {
     const input::KeyModifiers& held = event.modifiers;

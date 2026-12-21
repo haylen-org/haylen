@@ -759,7 +759,7 @@
         },
         {
           "name": "end",
-          "documentation": "Hears that the editing ended without the plugin, such as when the person closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field.",
+          "documentation": "Hears that the editing ended without the plugin, such as when the person pressed escape, closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field.",
           "thread": "frame",
           "errors": [
             "failed"
@@ -1186,7 +1186,7 @@
       "functions": [
         {
           "name": "add",
-          "documentation": "Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. A platform whose text input has no native field, as on the desktops, answers `unsupported`.",
+          "documentation": "Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. Where the platform has no native field, as on the desktops, the session edits the text from the characters and the keys of the window, with the input methods of the system, as a field of the GUIs does.",
           "thread": "frame",
           "errors": [
             "invalid",

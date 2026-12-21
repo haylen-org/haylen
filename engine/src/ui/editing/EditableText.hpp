@@ -186,8 +186,6 @@ class EditableText final {
 
     [[nodiscard]] static Geometry place(Context& context, const math::Rect2D& bounds, Theme::Surface surface, const Options& options, bool multiline, bool barShown);
     [[nodiscard]] static text::Style getTextStyle(Context& context, const Geometry& geometry, bool multiline);
-    [[nodiscard]] static TextEditing::Keys getKeys(const Context& context) noexcept;
-    [[nodiscard]] static bool isNativeKey(input::Key key) noexcept;
     static void paintField(Painter& painter, Context& context, const Look& shown, bool alone);
     static void paintSelection(Painter& painter, Context& context, const Look& shown);
     static void paintCaret(Painter& painter, Context& context, const Look& shown);

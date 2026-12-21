@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d21271975c8c4b5fd5560ac4beee304c2173cef7d4fcc638e9f3f58c2c31a54b`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `fa11e3445f8398d0b0cdab0a2b02bce13aab81192c52e978d9b6b03abc9fe113`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -162,7 +162,7 @@ typedef struct HaylenUiTextInputSessionTable {
     HaylenResult (*edit)(void* self, HaylenString text, int32_t selectionStart, int32_t selectionEnd, HaylenError* error);
     // Hears that the person pressed the return key of a field of one line.
     HaylenResult (*submit)(void* self, HaylenError* error);
-    // Hears that the editing ended without the plugin, such as when the person closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field.
+    // Hears that the editing ended without the plugin, such as when the person pressed escape, closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field.
     HaylenResult (*end)(void* self, HaylenError* error);
 } HaylenUiTextInputSessionTable;
 
@@ -247,7 +247,7 @@ static const char HAYLEN_UI_TEXT_INPUT_SESSIONS_SERVICE[] = "haylen.ui.TextInput
 
 // The fields of text that plugins draw themselves, which take the text input of the platform from the fields of the GUIs while their session lasts, one at a time.
 typedef struct HaylenUiTextInputSessionsTable {
-    // Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. A platform whose text input has no native field, as on the desktops, answers `unsupported`.
+    // Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. Where the platform has no native field, as on the desktops, the session edits the text from the characters and the keys of the window, with the input methods of the system, as a field of the GUIs does.
     HaylenResult (*add)(void* self, const HaylenPlatformTextInputField* field, HaylenObject session, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Tells the platform what changed of the field of a session, such as its text that the plugin changed itself, with a revision that grew, or its place.
     HaylenResult (*update)(void* self, HaylenHandle session, const HaylenPlatformTextInputField* field, HaylenError* error);

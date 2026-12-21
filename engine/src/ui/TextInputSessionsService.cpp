@@ -1,14 +1,22 @@
 #include "ui/TextInputSessionsService.hpp"
 
+#include <algorithm>
+#include <cstdint>
 #include <format>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Utf8.hpp"
+#include "haylen/platform/System.hpp"
 #include "haylen/platform/Window.hpp"
+#include "haylen/text/Document.hpp"
+#include "haylen/text/Selection.hpp"
+#include "haylen/ui/Context.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
 #include "platform/ContractTextInput.hpp"
@@ -53,18 +61,15 @@ HaylenHandle TextInputSessionsService::add(const platform::TextInputClient::Fiel
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The field of a text input session needs an id that is not 0.");
     }
 
-    platform::TextInput& input = getInput();
-    if (!input.isNative()) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The text input of this platform has no native field, so a field that a plugin draws itself edits through the keys and characters of the window instead.");
-    }
+    checkSelection(field);
 
     core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     if (current != 0) {
         leave(false);
     }
 
-    platform::ContractTextInput::read(field, edited);
-    input.edit(edited);
+    editing = {};
+    follow(field);
     ui.addLayer(listener, pluginLifetime);
     current = sessions.add({.field = field.id, .client = session, .owner = std::move(lifetime)});
     return current;
@@ -80,8 +85,8 @@ void TextInputSessionsService::update(HaylenHandle session, const platform::Text
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The text input session {} edits the field {}, so it takes no field of another id.", session, found->field));
     }
 
-    platform::ContractTextInput::read(field, edited);
-    getInput().edit(edited);
+    checkSelection(field);
+    follow(field);
 }
 
 void TextInputSessionsService::remove(HaylenHandle session) {
@@ -114,8 +119,23 @@ void TextInputSessionsService::leave(bool pluginEnded) {
 
 bool TextInputSessionsService::hear(const TextEvent& event) {
     const Session* session = sessions.find(current);
-    const bool character = event.kind == TextEvent::Kind::Character;
-    if (session == nullptr || character || event.edit.field != session->field) {
+    if (session == nullptr) {
+        return false;
+    }
+
+    // Characters below the space and delete are no text, such as the control characters that some systems report next to the keys that type them.
+    if (event.kind == TextEvent::Kind::Character) {
+        if (getInput().isNative() || event.character < U' ' || event.character == U'\x7F') {
+            return false;
+        }
+
+        std::string typed;
+        core::Utf8::append(typed, event.character);
+        report(editing.insert(typed, ui.getContext().getTime()));
+        return true;
+    }
+
+    if (event.edit.field != session->field) {
         return false;
     }
 
@@ -139,6 +159,92 @@ bool TextInputSessionsService::hear(const TextEvent& event) {
     }
 
     return false;
+}
+
+// A key goes up wherever the focus went. A native field types and moves the caret itself and reports its return key, tab and escape as actions, and elsewhere the session edits by the keys, where escape ends the editing and return submits a field of one line.
+bool TextInputSessionsService::hearKey(const KeyEvent& event) {
+    const Session* session = sessions.find(current);
+    if (session == nullptr) {
+        return false;
+    }
+
+    if (!event.down) {
+        return true;
+    }
+
+    if (getInput().isNative()) {
+        return TextEditing::isNativeKey(event.key);
+    }
+
+    if (event.key == input::Key::Escape) {
+        if (!event.repeat) {
+            leave(false);
+        }
+
+        return true;
+    }
+
+    const double time = ui.getContext().getTime();
+    if (event.key == input::Key::Enter || event.key == input::Key::KeypadEnter) {
+        if (editing.getOptions().multiline) {
+            report(editing.insert("\n", time));
+        } else if (!event.repeat) {
+            const TextInputSessionClient client = session->client;
+            client.submit();
+        }
+
+        return true;
+    }
+
+    platform::System& system = engine->getSystem();
+    const std::optional<TextEditing::Binding> binding = TextEditing::findBinding(event, TextEditing::getKeys(system.getInfo().os));
+    if (!binding) {
+        return false;
+    }
+
+    const std::string clipboard = binding->command == TextEditing::Command::Paste ? system.getClipboard() : std::string();
+    const TextEditing::Result result = editing.run(binding->command, binding->extend, {.clipboard = clipboard, .time = time});
+    if (result.copied) {
+        system.setClipboard(*result.copied, {});
+    }
+
+    report(result);
+    return true;
+}
+
+void TextInputSessionsService::checkSelection(const platform::TextInputClient::Field& field) {
+    if (field.selectionStart < 0 || field.selectionEnd < 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The selection of the field of a text input session starts and ends at code points of its text, which are never negative.");
+    }
+}
+
+void TextInputSessionsService::follow(const platform::TextInputClient::Field& field) {
+    platform::ContractTextInput::read(field, edited);
+    platform::TextInput& input = getInput();
+    input.edit(edited);
+    if (input.isNative()) {
+        return;
+    }
+
+    const platform::TextInput::Options& options = edited.options;
+    editing.setOptions({.multiline = options.keyboard == platform::TextInput::Keyboard::Multiline, .secret = options.keyboard == platform::TextInput::Keyboard::Password, .maxLength = static_cast<std::size_t>(std::max(options.maxLength, 0))});
+    editing.take(edited.text, static_cast<std::size_t>(edited.selectionStart), static_cast<std::size_t>(edited.selectionEnd), ui.getContext().getTime());
+}
+
+// The selection reaches the plugin in code points, from its first to the one after its last, whichever way the person extended it.
+void TextInputSessionsService::report(const TextEditing::Result& result) {
+    const Session* session = sessions.find(current);
+    if (session == nullptr || !result.isChanged()) {
+        return;
+    }
+
+    const text::Document& document = editing.getDocument();
+    const text::Selection::Range& range = editing.getSelection().getMain();
+    const std::size_t start = document.convert(std::min(range.anchor, range.head), text::Document::Unit::Byte, text::Document::Unit::CodePoint);
+    const std::size_t end = document.convert(std::max(range.anchor, range.head), text::Document::Unit::Byte, text::Document::Unit::CodePoint);
+    const std::string text = document.getText();
+    const TextInputSessionClient client = session->client;
+    client.edit(text, static_cast<std::int32_t>(start), static_cast<std::int32_t>(end));
 }
 
 platform::TextInput& TextInputSessionsService::getInput() const {

@@ -412,13 +412,36 @@ TEST_F(UiServicesTest, EditsTheFieldOfAPluginThroughTheNativeTextInput) {
     EXPECT_EQ(entry.ends, 1);
 }
 
-TEST_F(UiServicesTest, RefusesATextInputSessionWhereThePlatformHasNoNativeField) {
+// Where the platform has no native field, as on the desktops, a field of a plugin edits from the characters and the keys of the window, as a field of a GUI does.
+TEST_F(UiServicesTest, EditsTheFieldOfAPluginFromTheCharactersAndKeysOfTheWindow) {
     frames(1);
-    Entry entry;
     const auto sessions = getEngine().getClient<TextInputSessionsClient>();
-    EXPECT_EQ(resultOf([&] { (void)sessions.add({.id = 900}, entry.getClient(), 0); }), HAYLEN_RESULT_UNSUPPORTED);
-    getFixture().device().setNativeTextInput(true);
+    Entry entry;
     EXPECT_EQ(resultOf([&] { (void)sessions.add({.id = 0}, entry.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { (void)sessions.add({.id = 900, .selectionStart = -1}, entry.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+
+    const HaylenHandle handle = sessions.add({.id = 900, .revision = 1, .text = "Ada", .selectionStart = 3, .selectionEnd = 3}, entry.getClient(), 0);
+    const platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();
+    EXPECT_TRUE(input.isEditing());
+    type(U" L");
+    EXPECT_EQ(entry.heard, "Ada L");
+    EXPECT_EQ(entry.caret, 5);
+    key(input::Key::Backspace);
+    EXPECT_EQ(entry.heard, "Ada ");
+    EXPECT_EQ(entry.caret, 4);
+
+    // The plugin moves the caret itself, and the keys edit from there.
+    sessions.update(handle, {.id = 900, .revision = 2, .text = "Ada ", .selectionStart = 0, .selectionEnd = 0});
+    key(input::Key::Delete);
+    EXPECT_EQ(entry.heard, "da ");
+    EXPECT_EQ(entry.caret, 0);
+
+    key(input::Key::Enter);
+    EXPECT_EQ(entry.submits, 1);
+    key(input::Key::Escape);
+    EXPECT_EQ(entry.ends, 1);
+    EXPECT_FALSE(input.isEditing());
+    EXPECT_EQ(resultOf([&] { sessions.remove(handle); }), HAYLEN_RESULT_STALE);
 }
 
 } // namespace haylen::ui
