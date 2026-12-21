@@ -185,7 +185,7 @@ local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local crate = world:createBody({x = 0, y = -200})
+local crate = world:addBody({x = 0, y = -200})
 crate:addBox(40, 40)
 local shadows = crate:occluders()
 local camera = graphics2d.newCamera()

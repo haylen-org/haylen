@@ -35,7 +35,7 @@ void Rope2D::build(World2D& world, const Options& options) {
 
     for (int index = 0; index < options.segments; ++index) {
         const math::Vec2 center = options.start + direction * (segmentLength * (static_cast<float>(index) + 0.5F));
-        Body2D body = bodies.emplace_back(world.createBody({.position = center, .rotation = angle, .linearDamping = options.linearDamping, .angularDamping = options.angularDamping}));
+        Body2D body = bodies.emplace_back(world.addBody({.position = center, .rotation = angle, .linearDamping = options.linearDamping, .angularDamping = options.angularDamping}));
 
         // Capsules shorter than their own thickness become circles.
         const float reach = segmentLength * 0.5F - radius;
@@ -48,18 +48,18 @@ void Rope2D::build(World2D& world, const Options& options) {
         }
 
         if (bodies.size() > 1) {
-            joints.push_back(world.createJoint(Joint2D::Type::Revolute, bodies[bodies.size() - 2], body, {.anchorA = center - direction * (segmentLength * 0.5F)}));
+            joints.push_back(world.addJoint(Joint2D::Type::Revolute, bodies[bodies.size() - 2], body, {.anchorA = center - direction * (segmentLength * 0.5F)}));
         }
     }
 
     // clang-format off
     const auto attach = [&](std::optional<Body2D> holder, bool pinned, math::Vec2 point, Body2D segment) {
         if (!holder && pinned) {
-            holder = anchors.emplace_back(world.createBody({.type = Body2D::Type::Static, .position = point}));
+            holder = anchors.emplace_back(world.addBody({.type = Body2D::Type::Static, .position = point}));
         }
 
         if (holder) {
-            joints.push_back(world.createJoint(Joint2D::Type::Revolute, *holder, segment, {.anchorA = point}));
+            joints.push_back(world.addJoint(Joint2D::Type::Revolute, *holder, segment, {.anchorA = point}));
         }
 
         return holder.value_or(segment);
@@ -71,7 +71,7 @@ void Rope2D::build(World2D& world, const Options& options) {
     // A spring without stiffness leaves the joint slack below its length, and the limit stops it at the length of the rope until a link of the rope goes.
     if (options.limitLength && first != last) {
         const float length = span.getLength();
-        const Joint2D limit = world.createJoint(Joint2D::Type::Distance, first, last, {.anchorA = options.start, .anchorB = options.end, .enableLimit = true, .upper = length, .enableSpring = true, .length = length});
+        const Joint2D limit = world.addJoint(Joint2D::Type::Distance, first, last, {.anchorA = options.start, .anchorB = options.end, .enableLimit = true, .upper = length, .enableSpring = true, .length = length});
         world.tieToChain(limit, joints);
         joints.push_back(limit);
     }

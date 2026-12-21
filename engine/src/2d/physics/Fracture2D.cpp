@@ -134,7 +134,7 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
             const math::Vec2 offset = position + math::Geometry2D::centroid(piece.front()).rotated(rotation) - center;
             Body2D::Options placed = settings;
             placed.velocity = velocity + math::Vec2{-spin * offset.y, spin * offset.x};
-            Body2D& fragment = fragments.emplace_back(world.createBody(placed));
+            Body2D& fragment = fragments.emplace_back(world.addBody(placed));
             for (const std::vector<math::Vec2>& part : parts) {
                 fragment.addPolygon(part, material);
             }

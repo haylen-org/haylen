@@ -66,14 +66,14 @@ function Bodies:build()
     self.grab = Grab(self.world)
     self.bodies = {}
 
-    local ground = self.world:createBody({type = 'static', x = 0, y = Bodies.ground + 30})
+    local ground = self.world:addBody({type = 'static', x = 0, y = Bodies.ground + 30})
     ground:addBox(8000, 60)
-    local hills = self.world:createBody({type = 'static'})
+    local hills = self.world:addBody({type = 'static'})
     hills:addChain(Bodies.hills, false)
-    local ramp = self.world:createBody({type = 'static'})
+    local ramp = self.world:addBody({type = 'static'})
     ramp:addSegment(table.unpack(Bodies.ramp))
     Look.dress(ramp, 'wood', {thickness = 14})
-    local post = self.world:createBody({type = 'static', x = Bodies.ramp[1] - 6, y = (Bodies.ramp[2] + Bodies.ground) / 2 + 6})
+    local post = self.world:addBody({type = 'static', x = Bodies.ramp[1] - 6, y = (Bodies.ramp[2] + Bodies.ground) / 2 + 6})
     post:addBox(24, Bodies.ground - Bodies.ramp[2] - 12)
     Look.dress(post, 'darkWood')
     self.statics = {post, ramp}
@@ -84,7 +84,7 @@ function Bodies:build()
 end
 
 function Bodies:drop(kind, x, y)
-    local body = self.world:createBody({x = x or self.random:range(-300, 300), y = y or -260, rotation = self.random:range(0, math.pi)})
+    local body = self.world:addBody({x = x or self.random:range(-300, 300), y = y or -260, rotation = self.random:range(0, math.pi)})
     if kind == 'box' or kind == 'steel' then
         body:addBox(90, 72, {density = 1, friction = 0.5})
     elseif kind == 'circle' or kind == 'ball' then

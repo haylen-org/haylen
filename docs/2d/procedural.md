@@ -188,7 +188,7 @@ for y = 0, cave.height - 1 do
     end
 end
 local world = physics2d.newWorld()
-local rock = world:createBody({type = 'static'})
+local rock = world:addBody({type = 'static'})
 for _, outline in ipairs(m.marchingSquares.traceBitmap(pixels, cave.width, cave.height, {spacing = 16})) do
     rock:addChain(outline, true)
 end

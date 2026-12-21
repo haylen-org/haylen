@@ -523,7 +523,7 @@ class AlgorithmBenchmark final {
         physics2d::World2D world({.gravity = {}});
         math::Random random(15);
         for (int box = 0; box < 2000; ++box) {
-            physics2d::Body2D body = world.createBody({.type = physics2d::Body2D::Type::Static, .position = {random.range(0.0F, 4000.0F), random.range(0.0F, 4000.0F)}});
+            physics2d::Body2D body = world.addBody({.type = physics2d::Body2D::Type::Static, .position = {random.range(0.0F, 4000.0F), random.range(0.0F, 4000.0F)}});
             body.addBox({random.range(10.0F, 60.0F), random.range(10.0F, 60.0F)});
         }
 

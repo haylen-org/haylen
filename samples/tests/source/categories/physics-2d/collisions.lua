@@ -86,13 +86,13 @@ end
 
 -- Returns a static body of the room with the name the status gives it.
 function Collisions:fixture(name)
-    local body = self.world:createBody({type = 'static'})
+    local body = self.world:addBody({type = 'static'})
     body.data = {name = name}
     return body
 end
 
 function Collisions:addCrate(x, y, size)
-    local body = self.world:createBody({x = x, y = y})
+    local body = self.world:addBody({x = x, y = y})
     body:addBox(size, size, {density = 2, friction = 0.6})
     Look.dress(body, 'woodCrate')
     body.data.name = 'a crate'
@@ -111,7 +111,7 @@ function Collisions:throw(kind)
     local x = self.random:range(-500, 600)
     local vx, vy, spin = self.random:range(-300, 300), self.random:range(0, 400), self.random:range(-3, 3)
     if kind == 'ball' then
-        local body = self.world:createBody({x = x, y = -360, vx = vx, vy = vy, angularVelocity = spin})
+        local body = self.world:addBody({x = x, y = -360, vx = vx, vy = vy, angularVelocity = spin})
         body:addCircle(self.random:range(18, 34), {density = 1, restitution = 0.5})
         Look.dress(body, Look.toys[self.random:integer(1, #Look.toys)], {spin = true})
         body.data.name = 'a ball'

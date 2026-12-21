@@ -17,7 +17,7 @@ local hand = physics2d.newGrabber(world, {strength = 8})
 hand:grab(x, y)
 hand:moveTo(x, y)  -- Lifts the limb and everything joined to it.
 local force = 8 * limb.mass * m.standardGravity * world.pixelsPerMeter  -- One limb only.
-local joint = world:createJoint('mouse', anchor, limb, {bx = x, by = y, maxMotorForce = force})
+local joint = world:addJoint('mouse', anchor, limb, {bx = x, by = y, maxMotorForce = force})
 joint.target = {x, y}]]
 
 Dragging.strength = 8
@@ -62,7 +62,7 @@ function Dragging:build()
     for index, grabber in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
         local world = physics2d.newWorld({owner = self})
-        local ground = world:createBody({type = 'static', x = origin, y = Dragging.ground + 30})
+        local ground = world:addBody({type = 'static', x = origin, y = Dragging.ground + 30})
         ground:addBox(800, 60)
         ground:addBox(20, 800, {offsetX = -380, offsetY = -430})
         ground:addBox(20, 800, {offsetX = 380, offsetY = -430})
@@ -72,7 +72,7 @@ function Dragging:build()
             local left = origin + Dragging.stairLeft + (step - 1) * Dragging.stepWidth
             local right = step == Dragging.steps and origin + 370 or left + Dragging.stepWidth
             local top = Dragging.ground - step * Dragging.stepHeight
-            local stair = world:createBody({type = 'static', x = (left + right) / 2, y = (top + Dragging.ground) / 2})
+            local stair = world:addBody({type = 'static', x = (left + right) / 2, y = (top + Dragging.ground) / 2})
             stair:addBox(right - left, Dragging.ground - top, {friction = 0.8})
             steps[step] = {left = left, right = right, top = top}
         end
@@ -80,10 +80,10 @@ function Dragging:build()
         half.doll = physics2d.newRagdoll(world, {x = origin - 250, y = Dragging.ground - Dragging.height * 0.42, height = Dragging.height, stiffness = Dragging.stiffness})
         half.outfit = Figure.dress(half.doll, index)
         local top = steps[Dragging.steps].top
-        half.crate = world:createBody({x = origin + 300, y = top - 30})
+        half.crate = world:addBody({x = origin + 300, y = top - 30})
         half.crate:addBox(56, 56, {density = 2})
         Look.dress(half.crate, 'woodCrate')
-        half.anchor = world:createBody({type = 'static'})
+        half.anchor = world:addBody({type = 'static'})
         if grabber then
             half.hand = physics2d.newGrabber(world, {strength = self.strength})
         end
@@ -107,7 +107,7 @@ function Dragging:take(half, x, y, radius)
         local body = shape.body
         if body.type == 'dynamic' then
             local force = self.strength * body.mass * m.standardGravity * half.world.pixelsPerMeter
-            half.joint = half.world:createJoint('mouse', half.anchor, body, {bx = x, by = y, maxMotorForce = force, hertz = 5, dampingRatio = 0.7})
+            half.joint = half.world:addJoint('mouse', half.anchor, body, {bx = x, by = y, maxMotorForce = force, hertz = 5, dampingRatio = 0.7})
             half.held = body
             return true
         end

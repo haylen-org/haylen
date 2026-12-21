@@ -58,7 +58,7 @@ function JointStability:build()
         case.top = JointStability.top
         case.world = physics2d.newWorld({owner = self, subSteps = case.subSteps})
         case.grab = Grab(case.world)
-        case.anchor = case.world:createBody({type = 'static', x = case.x, y = case.top})
+        case.anchor = case.world:addBody({type = 'static', x = case.x, y = case.top})
         case.anchor:addBox(80, 14)
         if case.kind == 'rope' then
             self:buildRope(case)
@@ -71,7 +71,7 @@ end
 
 function JointStability:buildRope(case)
     local bottom = case.top + JointStability.ropeLength
-    case.load = case.world:createBody({x = case.x, y = bottom + 30})
+    case.load = case.world:addBody({x = case.x, y = bottom + 30})
     case.load:addBox(64, 60, {density = self.density})
     Look.dress(case.load, 'iron')
     case.rope = physics2d.newRope(case.world, {from = {case.x, case.top + 7}, to = {case.x, bottom}, segments = JointStability.ropeSegments, thickness = 6, startBody = case.anchor, endBody = case.load, limitLength = case.limit})
@@ -84,18 +84,18 @@ function JointStability:buildChain(case)
     case.links = {}
     for index = 1, JointStability.links do
         local y = case.top + 7 + (index - 0.5) * length
-        local link = case.world:createBody({x = case.x, y = y})
+        local link = case.world:addBody({x = case.x, y = y})
         link:addBox(10, length, {density = case.linkDensity})
         Look.dress(link, 'steel')
-        self:stiffen(case, case.world:createJoint('revolute', previous, link, {ax = case.x, ay = y - length / 2}))
+        self:stiffen(case, case.world:addJoint('revolute', previous, link, {ax = case.x, ay = y - length / 2}))
         case.links[index] = link
         previous = link
     end
     local bottom = case.top + 7 + JointStability.links * length
-    case.load = case.world:createBody({x = case.x, y = bottom + 40})
+    case.load = case.world:addBody({x = case.x, y = bottom + 40})
     case.load:addCircle(40, {density = self.density})
     Look.dress(case.load, 'iron')
-    self:stiffen(case, case.world:createJoint('revolute', previous, case.load, {ax = case.x, ay = bottom}))
+    self:stiffen(case, case.world:addJoint('revolute', previous, case.load, {ax = case.x, ay = bottom}))
     case.rest = bottom + 40
 end
 

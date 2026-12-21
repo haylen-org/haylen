@@ -58,11 +58,11 @@ function BouncesHits:build()
             options.restitutionThreshold, options.hitThreshold = 4, 8
         end
         local world = physics2d.newWorld(options)
-        local floor = world:createBody({type = 'static', x = origin, y = BouncesHits.ground + 30})
+        local floor = world:addBody({type = 'static', x = origin, y = BouncesHits.ground + 30})
         floor:addBox(800, 60)
         local half = {world = world, origin = origin, balls = {}, hits = 0}
         for slot = 1, #BouncesHits.heights do
-            local ball = world:createBody({x = origin + (slot - 3) * 130})
+            local ball = world:addBody({x = origin + (slot - 3) * 130})
             ball.data = {shape = ball:addCircle(BouncesHits.radius, {restitution = self.restitution}), flash = 0, slot = slot}
             Look.dress(ball, BouncesHits.colors[slot])
             half.balls[slot] = ball

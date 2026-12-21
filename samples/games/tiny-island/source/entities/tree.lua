@@ -25,7 +25,7 @@ function tree.new(world, x, y, variant)
     self.stumpSource = self.atlas:source(spec.stump)
     self.shadow = art.effects()
     self.shadowSource = self.shadow:source('shadow')
-    self.body = world:createBody({type = 'static', x = x, y = y})
+    self.body = world:addBody({type = 'static', x = x, y = y})
     self.body:addCircle(20, {category = config.category.tree, mask = config.category.player | config.category.enemy | config.category.sheep})
     self.health = config.trees.health
     return self

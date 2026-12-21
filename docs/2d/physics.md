@@ -8,9 +8,9 @@ Haylen simulates rigid bodies with Box2D, a physics library, behind its own API.
 
 A world is the space where the simulation runs. Create one with [`physics2d.newWorld`](../lua-api/physics2d.md#physics2dnewworldoptions). A world moves only when the app steps it. It holds three kinds of things:
 
-- **Bodies** are the objects that move. A body has a position, a rotation and a velocity. Create one with [`world:createBody`](../lua-api/physics2d.md#worldcreatebodyoptions).
+- **Bodies** are the objects that move. A body has a position, a rotation and a velocity. Add one with [`world:addBody`](../lua-api/physics2d.md#worldaddbodyoptions).
 - **Shapes** give a body its collision. A body without shapes collides with nothing. Add shapes with [`body:addBox`](../lua-api/physics2d.md#bodyaddboxwidth-height-options) and the other `add` methods.
-- **Joints** connect two bodies of the same world. Create one with [`world:createJoint`](../lua-api/physics2d.md#worldcreatejointtype-a-b-options).
+- **Joints** connect two bodies of the same world. Add one with [`world:addJoint`](../lua-api/physics2d.md#worldaddjointtype-a-b-options).
 
 A body has one of three types:
 
@@ -41,9 +41,9 @@ local scene = require('haylen.scene')
 scene.push({
     enter = function(self)
         self.world = physics2d.newWorld({interpolate = true})
-        local ground = self.world:createBody({type = 'static'})
+        local ground = self.world:addBody({type = 'static'})
         ground:addChain({{-800, 300}, {800, 300}}, false)
-        self.crate = self.world:createBody({x = 0, y = 0})
+        self.crate = self.world:addBody({x = 0, y = 0})
         self.crate:addBox(48, 48, {density = 2, friction = 0.4})
         self.camera = graphics2d.newCamera()
     end,
@@ -89,7 +89,7 @@ local physics2d = require('haylen.physics2d')
 
 local planet = physics2d.newWorld({gravity = {0, 980}})
 local moon = physics2d.newWorld({gravity = {0, 160}})
-local shot = planet:createBody({x = 0, y = 0, vx = 300})
+local shot = planet:addBody({x = 0, y = 0, vx = 300})
 shot:addCircle(6)
 -- The handle of the first world is no longer valid, so keep the one that comes back.
 shot = shot:moveToWorld(moon)
@@ -129,7 +129,7 @@ local physics2d = require('haylen.physics2d')
 
 -- A game of 16-pixel tiles, whose hero of 24 units stands about 0.75 meters tall.
 local world = physics2d.newWorld({pixelsPerMeter = 32})
-local hero = world:createBody({x = 0, y = 0, lockRotation = true})
+local hero = world:addBody({x = 0, y = 0, lockRotation = true})
 hero:addCapsule(0, -6, 0, 6, 6)
 print(world.maxSpeed) -- 12800.0, which is 400 meters per second at this scale.
 ```
@@ -196,11 +196,11 @@ local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld({interpolate = true})
-local ground = world:createBody({type = 'static', x = 960, y = 1060})
+local ground = world:addBody({type = 'static', x = 960, y = 1060})
 ground:addBox(1920, 40)
 local bodies = {}
 for index = 1, 1000 do
-    local crate = world:createBody({x = math.random(100, 1800), y = math.random(-3000, 0)})
+    local crate = world:addBody({x = math.random(100, 1800), y = math.random(-3000, 0)})
     crate:addBox(16, 16)
     bodies[index] = crate
 end
@@ -241,7 +241,7 @@ local function run(threads)
     local world = physics2d.newWorld({threads = threads})
     local bodies = {}
     for index = 1, 50 do
-        bodies[index] = world:createBody({x = index * 3, y = -index * 20})
+        bodies[index] = world:addBody({x = index * 3, y = -index * 20})
         bodies[index]:addBox(10, 10)
     end
     for _ = 1, 120 do
@@ -274,10 +274,10 @@ local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
 -- The player is driven by forces, so it must never fall asleep.
-local player = world:createBody({sleepEnabled = false})
+local player = world:addBody({sleepEnabled = false})
 player:addCapsule(0, -16, 0, 16, 12)
 -- A slow crate falls asleep only below 1 unit per second.
-local crate = world:createBody({x = 100, sleepThreshold = 1})
+local crate = world:addBody({x = 100, sleepThreshold = 1})
 crate:addBox(32, 32)
 world:wakeAll()
 print(crate.awake, world.awakeBodyCount)
@@ -304,7 +304,7 @@ Each shape has switches for its events: `contactEvents`, `hitEvents` and `sensor
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local coin = world:createBody({type = 'static', x = 200, y = 0})
+local coin = world:addBody({type = 'static', x = 200, y = 0})
 coin:addCircle(10, {sensor = true})
 coin.data = {kind = 'coin'}
 
@@ -362,10 +362,10 @@ local physics2d = require('haylen.physics2d')
 
 local kWorld, kPlayer, kShots = 1, 2, 4
 local world = physics2d.newWorld()
-local hero = world:createBody()
+local hero = world:addBody()
 hero:addBox(24, 40, {category = kPlayer, mask = kWorld})
 -- The shots of the player hit the walls but pass through the player.
-local shot = world:createBody({x = 30, vx = 900, bullet = true})
+local shot = world:addBody({x = 30, vx = 900, bullet = true})
 shot:addCircle(3, {category = kShots, mask = kWorld})
 ```
 
@@ -391,7 +391,7 @@ Ray casts take filters with a category, a mask and a group, like shapes, and an 
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:createBody({type = 'static', x = 300, y = 0})
+local wall = world:addBody({type = 'static', x = 300, y = 0})
 wall:addBox(20, 400)
 
 local hit = world:raycast(0, 0, 600, 0)
@@ -408,7 +408,7 @@ local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld({gravity = {0, 0}})
-local guard = world:createBody({type = 'kinematic', x = 100, y = 100})
+local guard = world:addBody({type = 'kinematic', x = 100, y = 100})
 guard:addCircle(12)
 local sight = physics2d.newSight(guard, {angle = math.rad(90), range = 250, mask = 2})
 
@@ -481,7 +481,7 @@ The sweep runs only for a body that moves far enough in one step to risk passing
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local coin = world:createBody({x = 0, y = -400, vy = 3000, continuousThreshold = 0.1})
+local coin = world:addBody({x = 0, y = -400, vy = 3000, continuousThreshold = 0.1})
 coin:addCircle(4)
 ```
 
@@ -491,7 +491,7 @@ Other settings help too. More sub-steps make contacts stiffer, so a fast heavy b
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({gravity = {0, 0}, continuous = true, maxSpeed = 20000})
-local arrow = world:createBody({x = 0, y = 0, vx = 6000, bullet = true})
+local arrow = world:addBody({x = 0, y = 0, vx = 6000, bullet = true})
 arrow:addBox(24, 4)
 ```
 
@@ -507,7 +507,7 @@ Tiled maps get this for free. The collision that [`world:addTileCollision`](tile
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local floor = world:createBody({type = 'static'})
+local floor = world:addBody({type = 'static'})
 -- One chain instead of one box per tile, listed from left to right so bodies stand on top of it.
 floor:addChain({{0, 400}, {320, 400}, {448, 336}, {800, 336}}, false)
 ```
@@ -526,9 +526,9 @@ Box2D recycles a contact between shapes that barely moved against each other sin
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local ledge = world:createBody({type = 'static', x = 0, y = 0})
+local ledge = world:addBody({type = 'static', x = 0, y = 0})
 ledge:addBox(200, 8, {oneWay = {0, -1}})
-local crate = world:createBody({x = -60, y = -40, lockRotation = true})
+local crate = world:addBody({x = -60, y = -40, lockRotation = true})
 crate:addBox(24, 24)
 local hero = physics2d.newMover(world, {x = 60, y = -40})
 -- Called when the player presses down while standing on the ledge.
@@ -570,7 +570,7 @@ local haylen = require('haylen')
 local scene = require('haylen.scene')
 
 local world = physics2d.newWorld()
-local lift = world:createBody({type = 'kinematic', x = 0, y = 300})
+local lift = world:addBody({type = 'kinematic', x = 0, y = 300})
 lift:addBox(160, 16)
 
 scene.push({
@@ -602,7 +602,7 @@ Joints explode when they fight each other or fight the contacts. Two joints that
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({subSteps = 8})
-local anvil = world:createBody({x = 0, y = 400})
+local anvil = world:addBody({x = 0, y = 400})
 anvil:addCircle(24, {density = 40})
 local chain = physics2d.newRope(world, {from = {0, 0}, to = {0, 380}, segments = 20, pinStart = true, endBody = anvil, limitLength = true})
 ```
@@ -638,7 +638,7 @@ Shapes that should stay quiet, such as debris, particles and decorations, turn o
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld({restitutionThreshold = 96, hitThreshold = 300})
-local pebble = world:createBody({x = 0, y = 0})
+local pebble = world:addBody({x = 0, y = 0})
 pebble:addCircle(4, {contactEvents = false, hitEvents = false})
 ```
 
@@ -714,7 +714,7 @@ A body's center of mass is where its shapes put it, usually in its middle. A tal
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local buoy = world:createBody({x = 0, y = 0})
+local buoy = world:addBody({x = 0, y = 0})
 buoy:addBox(30, 120)
 -- Low in the body, 50 units below its middle, so it stands back up.
 buoy.centerOfMass = {0, 50}
@@ -728,9 +728,9 @@ A piston, a sliding door or a bead on a wire moves along one line, and a turnsti
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local elevator = world:createBody({x = 0, y = 0, lockX = true, lockRotation = true})
+local elevator = world:addBody({x = 0, y = 0, lockX = true, lockRotation = true})
 elevator:addBox(120, 16)
-local hero = world:createBody({x = 200, y = 0, lockRotation = true})
+local hero = world:addBody({x = 200, y = 0, lockRotation = true})
 hero:addCapsule(0, -20, 0, 20, 12)
 elevator.lockY = true -- The elevator stops where it is.
 ```
@@ -745,7 +745,7 @@ A contact takes the larger `rollingResistance` of its two shapes. So grass that 
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local lawn = world:createBody({type = 'static', x = 0, y = 300})
+local lawn = world:addBody({type = 'static', x = 0, y = 300})
 lawn:addBox(2000, 40, {rollingResistance = 0.2})
 ```
 
@@ -818,7 +818,7 @@ A fluid costs about as much as the step of a few thousand boxes. A tank of 1800 
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local tank = world:createBody({type = 'static'})
+local tank = world:addBody({type = 'static'})
 tank:addChain({{-300, -400}, {-300, 200}, {300, 200}, {300, -400}}, false)
 local water = physics2d.newFluid(world, {maxParticles = 3000})
 water:fill({-280, -200, 560, 200})

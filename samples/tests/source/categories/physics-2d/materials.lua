@@ -16,7 +16,7 @@ block:addBox(52, 52, {friction = 0.05})  -- Slides down the ramp.
 ball:addCircle(26, {restitution = 0.75})  -- Keeps three quarters of its speed in a bounce.
 iron:addBox(48, 48, {density = 12})  -- Outweighs a large crate of density 0.5.
 shape.friction = slider.value  -- Materials change while the body moves.
-world:createJoint('revolute', pivot, plank, {ax = 560, ay = 228, enableLimit = true, lower = -0.22, upper = 0.22})]]
+world:addJoint('revolute', pivot, plank, {ax = 560, ay = 228, enableLimit = true, lower = -0.22, upper = 0.22})]]
 
 Materials.ground = 330
 Materials.titleY = -330
@@ -53,7 +53,7 @@ function Materials:build()
     self.grab = Grab(self.world)
     self.bodies, self.written = {}, {}
 
-    local ground = self.world:createBody({type = 'static', x = 0, y = Materials.ground + 30})
+    local ground = self.world:addBody({type = 'static', x = 0, y = Materials.ground + 30})
     ground:addBox(8000, 60)
     self.statics = {}
     self:buildFriction()
@@ -64,17 +64,17 @@ end
 
 -- Blocks start on a gentle ramp with the most slippery one lowest: the grippy ones stay, and the slippery ones slide down against the wall.
 function Materials:buildFriction()
-    local ramp = self.world:createBody({type = 'static'})
+    local ramp = self.world:addBody({type = 'static'})
     ramp:addPolygon(Materials.ramp, {friction = 1})
     Look.dress(ramp, 'wood')
     for _, x in ipairs(Materials.posts) do
         local top = -90 + (x + 780) * 175 / 480
-        local post = self.world:createBody({type = 'static', x = x, y = (top + Materials.ground) / 2})
+        local post = self.world:addBody({type = 'static', x = x, y = (top + Materials.ground) / 2})
         post:addBox(22, Materials.ground - top)
         Look.dress(post, 'darkWood')
         self.statics[#self.statics + 1] = post
     end
-    local wall = self.world:createBody({type = 'static', x = -270, y = (5 + Materials.ground) / 2})
+    local wall = self.world:addBody({type = 'static', x = -270, y = (5 + Materials.ground) / 2})
     wall:addBox(30, Materials.ground - 5)
     Look.dress(wall, 'slate')
     self.statics[#self.statics + 1] = ramp
@@ -89,14 +89,14 @@ function Materials:buildFriction()
     end
     for index, spec in ipairs(Materials.frictions) do
         local spot = spots[index]
-        local block = self.world:createBody({x = spot[1], y = spot[2], rotation = angle})
+        local block = self.world:addBody({x = spot[1], y = spot[2], rotation = angle})
         block:addBox(52, 52, {friction = spec[1]})
         Look.dress(block, spec[2])
         self.bodies[#self.bodies + 1] = block
         self.written[#self.written + 1] = {body = block, text = string.format('%.2f', spec[1])}
     end
     local spot = spots[#spots]
-    self.mine = self.world:createBody({x = spot[1], y = spot[2], rotation = angle})
+    self.mine = self.world:addBody({x = spot[1], y = spot[2], rotation = angle})
     self.mineShape = self.mine:addBox(52, 52, {friction = self.values.friction})
     Look.dress(self.mine, 'yellow')
     self.bodies[#self.bodies + 1] = self.mine
@@ -109,14 +109,14 @@ end
 function Materials:buildRestitution()
     for index, spec in ipairs(Materials.restitutions) do
         local x = -190 + index * 74
-        local ball = self.world:createBody({x = x, y = -230})
+        local ball = self.world:addBody({x = x, y = -230})
         ball:addCircle(26, {restitution = spec[1]})
         Look.dress(ball, {fill = spec[2], shade = spec[3], light = spec[4]})
         self.bodies[#self.bodies + 1] = ball
         self.written[#self.written + 1] = {body = ball, text = string.format('%.2f', spec[1]), size = 15}
     end
     local x = -190 + (#Materials.restitutions + 1) * 74
-    self.ball = self.world:createBody({x = x, y = -230})
+    self.ball = self.world:addBody({x = x, y = -230})
     self.ballShape = self.ball:addCircle(26, {restitution = self.values.restitution})
     Look.dress(self.ball, 'yellow', {spin = true})
     self.bodies[#self.bodies + 1] = self.ball
@@ -128,20 +128,20 @@ end
 -- A small dense iron weight outweighs a large light crate on the seesaw.
 function Materials:buildDensity()
     local top = Materials.ground - 70
-    local pivot = self.world:createBody({type = 'static', x = 560, y = top})
+    local pivot = self.world:addBody({type = 'static', x = 560, y = top})
     pivot:addPolygon({{0, -24}, {44, 70}, {-44, 70}})
     Look.dress(pivot, 'stone')
-    local plank = self.world:createBody({x = 560, y = top - 32})
+    local plank = self.world:addBody({x = 560, y = top - 32})
     plank:addBox(460, 18, {friction = 1})
     plank:addBox(12, 30, {offsetX = -224, offsetY = -24})
     plank:addBox(12, 30, {offsetX = 224, offsetY = -24})
     Look.dress(plank, 'wood')
-    self.world:createJoint('revolute', pivot, plank, {ax = 560, ay = top - 32, enableLimit = true, lower = -0.22, upper = 0.22})
+    self.world:addJoint('revolute', pivot, plank, {ax = 560, ay = top - 32, enableLimit = true, lower = -0.22, upper = 0.22})
 
-    self.iron = self.world:createBody({x = 375, y = top - 32 - 9 - 24 - 2})
+    self.iron = self.world:addBody({x = 375, y = top - 32 - 9 - 24 - 2})
     self.ironShape = self.iron:addBox(48, 48, {density = self.values.density, friction = 1})
     Look.dress(self.iron, 'iron')
-    self.crate = self.world:createBody({x = 700, y = top - 32 - 9 - 58 - 2})
+    self.crate = self.world:addBody({x = 700, y = top - 32 - 9 - 58 - 2})
     self.crate:addBox(116, 116, {density = 0.5, friction = 1})
     Look.dress(self.crate, 'woodCrate')
     self.statics[#self.statics + 1] = pivot

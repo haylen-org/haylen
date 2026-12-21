@@ -72,7 +72,7 @@ function TileSeams:build()
         local origin = index == 1 and -400 or 400
         local left, right = origin - TileSeams.tiles * tile / 2, origin + TileSeams.tiles * tile / 2
         local world = physics2d.newWorld({owner = self})
-        local floor = world:createBody({type = 'static'})
+        local floor = world:addBody({type = 'static'})
         for _, top in ipairs(TileSeams.rows) do
             if merged then
                 floor:addChain({{left, top}, {right, top}, {right, top + tile}, {left, top + tile}}, true)
@@ -93,11 +93,11 @@ function TileSeams:launch()
         for kind, top in ipairs(TileSeams.rows) do
             local body
             if kind == 3 then
-                body = half.world:createBody({x = x, y = top - 16, vx = self.speed})
+                body = half.world:addBody({x = x, y = top - 16, vx = self.speed})
                 body:addCircle(16, {friction = 0.2})
                 Look.dress(body, 'yellow', {spin = true})
             else
-                body = half.world:createBody({x = x, y = top - 18, vx = self.speed, lockRotation = kind == 2})
+                body = half.world:addBody({x = x, y = top - 18, vx = self.speed, lockRotation = kind == 2})
                 body:addBox(36, 36, {friction = 0})
                 Look.dress(body, kind == 1 and 'red' or 'teal')
             end

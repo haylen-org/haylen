@@ -27,14 +27,14 @@ class TileLayerCollision2DTest : public ::testing::Test {
     }
 
     World2D world;
-    Body2D floor = world.createBody({.type = Body2D::Type::Static});
+    Body2D floor = world.addBody({.type = Body2D::Type::Static});
     TileLayerCollision2D collision{floor, 1, {}, {kCell, kCell}, {}};
 };
 
 TEST_F(TileLayerCollision2DTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
     // A box sliding over a floor of one box per tile catches on the first joint, and over the merged floor it keeps its speed.
     World2D separate;
-    Body2D tiles = separate.createBody({.type = Body2D::Type::Static});
+    Body2D tiles = separate.addBody({.type = Body2D::Type::Static});
     for (int column = -5; column < 100; ++column) {
         (void)tiles.addBox({kCell, kCell}, {.offset = {static_cast<float>(column) * kCell + kCell * 0.5F, 10.0F * kCell + kCell * 0.5F}});
     }
@@ -43,7 +43,7 @@ TEST_F(TileLayerCollision2DTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
     collision.update();
 
     for (World2D* space : {&separate, &world}) {
-        Body2D box = space->createBody({.position = {0.0F, 10.0F * kCell - 15.0F}, .velocity = {600.0F, 0.0F}, .locks = {.rotation = true}});
+        Body2D box = space->addBody({.position = {0.0F, 10.0F * kCell - 15.0F}, .velocity = {600.0F, 0.0F}, .locks = {.rotation = true}});
         (void)box.addBox({30.0F, 30.0F}, {.friction = 0.0F});
 
         for (int step = 0; step < 120; ++step) {
@@ -77,7 +77,7 @@ TEST_F(TileLayerCollision2DTest, MergesTouchingCellsAndTracesHoles) {
 
     // The loop around the hole holds a ball thrown inside it.
     World2D space({.gravity = {}});
-    Body2D ground = space.createBody({.type = Body2D::Type::Static});
+    Body2D ground = space.addBody({.type = Body2D::Type::Static});
     TileLayerCollision2D ring(ground, 1, {}, {kCell, kCell}, {});
     for (int row = 0; row < 3; ++row) {
         for (int column = 0; column < 3; ++column) {
@@ -86,7 +86,7 @@ TEST_F(TileLayerCollision2DTest, MergesTouchingCellsAndTracesHoles) {
     }
 
     ring.update();
-    Body2D ball = space.createBody({.position = {kCell * 1.5F, kCell * 1.5F}, .velocity = {900.0F, 400.0F}});
+    Body2D ball = space.addBody({.position = {kCell * 1.5F, kCell * 1.5F}, .velocity = {900.0F, 400.0F}});
     (void)ball.addCircle(4.0F, {.restitution = 1.0F});
 
     for (int step = 0; step < 120; ++step) {

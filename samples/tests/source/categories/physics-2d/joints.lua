@@ -13,12 +13,12 @@ local Scenery = require('categories.physics-2d.scenery')
 local Joints = haylen.class('Joints', PhysicsTest)
 
 Joints.code = [[
-world:createJoint('distance', beam, ball, {ax = ax, ay = ay, enableSpring = true, hertz = 1.5})
-world:createJoint('revolute', hub, blades, {ax = x, ay = y, enableMotor = true, motorSpeed = 1.5})  -- Or enableLimit.
-world:createJoint('prismatic', rail, lift, {axisY = 1, enableMotor = true, motorSpeed = -120})
-world:createJoint('weld', wall, plank, {ax = x, ay = y, hertz = 24, dampingRatio = 0.7})
-world:createJoint('wheel', cart, wheel, {axisY = 1, enableSpring = true, hertz = 3})
-world:createJoint('motor', leader, follower, {maxMotorForce = 3000})  -- And 'filter' lets a pair pass.]]
+world:addJoint('distance', beam, ball, {ax = ax, ay = ay, enableSpring = true, hertz = 1.5})
+world:addJoint('revolute', hub, blades, {ax = x, ay = y, enableMotor = true, motorSpeed = 1.5})  -- Or enableLimit.
+world:addJoint('prismatic', rail, lift, {axisY = 1, enableMotor = true, motorSpeed = -120})
+world:addJoint('weld', wall, plank, {ax = x, ay = y, hertz = 24, dampingRatio = 0.7})
+world:addJoint('wheel', cart, wheel, {axisY = 1, enableSpring = true, hertz = 3})
+world:addJoint('motor', leader, follower, {maxMotorForce = 3000})  -- And 'filter' lets a pair pass.]]
 
 Joints.ground = 330
 Joints.beam = -360
@@ -57,7 +57,7 @@ function Joints:build()
     self.direction, self.cartDirection = 1, 1
     self.time = 0
 
-    local ground = self.world:createBody({type = 'static', x = 0, y = Joints.ground + 30})
+    local ground = self.world:addBody({type = 'static', x = 0, y = Joints.ground + 30})
     ground:addBox(8000, 60)
     self.beam = self:static(0, Joints.beam, 1640, 24, 'darkWood')
     self:static(0, Joints.shelf, 1640, 24, 'darkWood')
@@ -78,7 +78,7 @@ function Joints:build()
 end
 
 function Joints:static(x, y, width, height, material)
-    local body = self.world:createBody({type = 'static', x = x, y = y})
+    local body = self.world:addBody({type = 'static', x = x, y = y})
     body:addBox(width, height)
     Look.dress(body, material)
     self.statics[#self.statics + 1] = body
@@ -88,7 +88,7 @@ end
 function Joints:dynamic(x, y, options)
     options = options or {}
     options.x, options.y = x, y
-    local body = self.world:createBody(options)
+    local body = self.world:addBody(options)
     self.bodies[#self.bodies + 1] = body
     return body
 end
@@ -102,24 +102,24 @@ function Joints:distance(x, y)
     local ball = self:dynamic(x - 120, y + 30)
     ball:addCircle(26)
     Look.dress(ball, 'red')
-    self.world:createJoint('distance', self.beam, ball, {ax = x - 120, ay = Joints.beam + 12, bx = x - 120, by = y + 30, enableSpring = true, hertz = 1.5, dampingRatio = 0.1})
+    self.world:addJoint('distance', self.beam, ball, {ax = x - 120, ay = Joints.beam + 12, bx = x - 120, by = y + 30, enableSpring = true, hertz = 1.5, dampingRatio = 0.1})
     ball:applyImpulse(0, ball.mass * 320)
     self.springs[#self.springs + 1] = {x = x - 120, y = Joints.beam + 12, body = ball, kind = 'spring'}
     local crate = self:dynamic(x + 120, y - 10)
     crate:addBox(50, 50)
     Look.dress(crate, 'woodCrate')
-    self.world:createJoint('distance', self.beam, crate, {ax = x + 100, ay = Joints.beam + 12, bx = x + 120, by = y - 35, enableLimit = true, lower = 40, upper = 170, enableSpring = true})
+    self.world:addJoint('distance', self.beam, crate, {ax = x + 100, ay = Joints.beam + 12, bx = x + 120, by = y - 35, enableLimit = true, lower = 40, upper = 170, enableSpring = true})
     self.springs[#self.springs + 1] = {x = x + 100, y = Joints.beam + 12, body = crate, offset = {0, -25}, kind = 'rope'}
 end
 
 function Joints:revoluteMotor(x, y)
     self:title('Revolute with a motor', x, Joints.beam + 34)
-    local hub = self.world:createBody({type = 'static', x = x, y = y + 20})
+    local hub = self.world:addBody({type = 'static', x = x, y = y + 20})
     local blades = self:dynamic(x, y + 20)
     blades:addBox(250, 22)
     blades:addBox(22, 250)
     Look.dress(blades, 'wood')
-    self.windmill = self.world:createJoint('revolute', hub, blades, {ax = x, ay = y + 20, enableMotor = true, motorSpeed = 1.5, maxMotorTorque = 1e8})
+    self.windmill = self.world:addJoint('revolute', hub, blades, {ax = x, ay = y + 20, enableMotor = true, motorSpeed = 1.5, maxMotorTorque = 1e8})
     self.hub = {x = x, y = y + 20}
 end
 
@@ -129,7 +129,7 @@ function Joints:revoluteLimits(x, y)
     local door = self:dynamic(x, y, {angularVelocity = 3})
     door:addBox(220, 24)
     Look.dress(door, 'wood')
-    self.world:createJoint('revolute', hinge, door, {ax = x - 110, ay = y, enableLimit = true, lower = -0.6, upper = 1.2})
+    self.world:addJoint('revolute', hinge, door, {ax = x - 110, ay = y, enableLimit = true, lower = -0.6, upper = 1.2})
     self.hinge = {x = x - 110, y = y, lower = -0.6, upper = 1.2}
 end
 
@@ -140,7 +140,7 @@ function Joints:prismatic(x, y)
     lift:addBox(140, 18)
     Look.dress(lift, 'steel')
     self.lift = lift
-    self.piston = self.world:createJoint('prismatic', rail, lift, {ax = x - 10, ay = Joints.liftBottom, axisX = 0, axisY = 1, enableLimit = true, lower = Joints.liftTop - Joints.liftBottom - 10, upper = 10, enableMotor = true, motorSpeed = -120, maxMotorForce = 1e6})
+    self.piston = self.world:addJoint('prismatic', rail, lift, {ax = x - 10, ay = Joints.liftBottom, axisX = 0, axisY = 1, enableLimit = true, lower = Joints.liftTop - Joints.liftBottom - 10, upper = 10, enableMotor = true, motorSpeed = -120, maxMotorForce = 1e6})
     local crate = self:dynamic(x + 10, Joints.liftBottom - 40)
     crate:addBox(46, 46)
     Look.dress(crate, 'woodCrate')
@@ -157,7 +157,7 @@ function Joints:weld(x, y)
         local link = self:dynamic(face + (index - 0.5) * 56, y)
         link:addBox(56, 24)
         Look.dress(link, 'wood')
-        self.world:createJoint('weld', previous, link, {ax = face + (index - 1) * 56, ay = y, hertz = Joints.weldHertz[index], dampingRatio = 0.7})
+        self.world:addJoint('weld', previous, link, {ax = face + (index - 1) * 56, ay = y, hertz = Joints.weldHertz[index], dampingRatio = 0.7})
         self.welds[index] = {a = previous, b = link}
         previous = link
     end
@@ -173,10 +173,10 @@ function Joints:wheel(x, y)
         local wheel = self:dynamic(x + side, Joints.ground - 27)
         wheel:addCircle(26, {friction = 0.9})
         Look.dress(wheel, 'wheel')
-        local joint = self.world:createJoint('wheel', cart, wheel, {ax = x + side, ay = Joints.ground - 27, axisX = 0, axisY = 1, enableSpring = true, hertz = 3, dampingRatio = 0.4, enableLimit = true, lower = -30, upper = 30, enableMotor = true, motorSpeed = 3, maxMotorTorque = 2e6})
+        local joint = self.world:addJoint('wheel', cart, wheel, {ax = x + side, ay = Joints.ground - 27, axisX = 0, axisY = 1, enableSpring = true, hertz = 3, dampingRatio = 0.4, enableLimit = true, lower = -30, upper = 30, enableMotor = true, motorSpeed = 3, maxMotorTorque = 2e6})
         self.wheels[#self.wheels + 1] = {joint = joint, body = wheel, side = side}
     end
-    local bump = self.world:createBody({type = 'static', x = x, y = Joints.ground})
+    local bump = self.world:addBody({type = 'static', x = x, y = Joints.ground})
     bump:addPolygon({{-46, 0}, {0, -16}, {46, 0}})
     Look.dress(bump, 'stone')
     self.statics[#self.statics + 1] = bump
@@ -185,7 +185,7 @@ end
 -- A kinematic body circles around, and the motor joint pulls the block toward the offset it had, lagging behind with a limited force.
 function Joints:motor(x, y)
     self:title('Motor', x, Joints.shelf + 46)
-    self.leader = self.world:createBody({type = 'kinematic', x = x + 80, y = y + 20})
+    self.leader = self.world:addBody({type = 'kinematic', x = x + 80, y = y + 20})
     self.leader:addCircle(20)
     Look.dress(self.leader, 'gold')
     self.statics[#self.statics + 1] = self.leader
@@ -199,7 +199,7 @@ function Joints:motor(x, y)
     self.follower = self:dynamic(x + 150, y + 20, {gravityScale = 0})
     self.follower:addBox(54, 54)
     Look.dress(self.follower, 'purple')
-    self.world:createJoint('motor', self.leader, self.follower, {maxMotorForce = 3000, maxMotorTorque = 30000})
+    self.world:addJoint('motor', self.leader, self.follower, {maxMotorForce = 3000, maxMotorTorque = 30000})
 end
 
 -- The filtered pair falls through each other, while the plain pair stacks.
@@ -211,7 +211,7 @@ function Joints:filter(x, y)
     self.ghost = self:dynamic(x - 55, Joints.ground - 190)
     self.ghost:addBox(60, 60)
     Look.dress(self.ghost, Look.tint('teal', '#882FB3C4', '#881E8494', '#AA9BE9F2'))
-    self.world:createJoint('filter', lower, self.ghost)
+    self.world:addJoint('filter', lower, self.ghost)
     local plainLower = self:dynamic(x + 85, Joints.ground - 30)
     plainLower:addBox(60, 60)
     Look.dress(plainLower, 'orange')

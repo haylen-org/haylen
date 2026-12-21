@@ -32,12 +32,12 @@ class RaycasterTest : public ::testing::Test {
 
         Range() {
             for (int index = 0; index < 3; ++index) {
-                Body2D post = world.createBody({.type = Body2D::Type::Static, .position = {100.0F * static_cast<float>(index + 1), 0.0F}});
+                Body2D post = world.addBody({.type = Body2D::Type::Static, .position = {100.0F * static_cast<float>(index + 1), 0.0F}});
                 posts.push_back(post.addBox({10.0F, 100.0F}, {.filter = {.category = index == 1 ? 2U : 1U, .group = index == 2 ? -3 : 0}}));
             }
 
-            leftMirror = world.createBody({.type = Body2D::Type::Static, .position = {-400.0F, 0.0F}}).addBox({10.0F, 1000.0F}, {.filter = {.category = 4}});
-            rightMirror = world.createBody({.type = Body2D::Type::Static, .position = {400.0F, 0.0F}}).addBox({10.0F, 1000.0F}, {.filter = {.category = 4}});
+            leftMirror = world.addBody({.type = Body2D::Type::Static, .position = {-400.0F, 0.0F}}).addBox({10.0F, 1000.0F}, {.filter = {.category = 4}});
+            rightMirror = world.addBody({.type = Body2D::Type::Static, .position = {400.0F, 0.0F}}).addBox({10.0F, 1000.0F}, {.filter = {.category = 4}});
         }
     };
 };

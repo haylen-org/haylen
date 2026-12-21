@@ -28,19 +28,19 @@ class Senses2DTest : public ::testing::Test {
 
     // A guard of 20 units, which looks along positive x by default.
     [[nodiscard]] static Body2D addGuard(World2D& world, math::Vec2 position = {}) {
-        Body2D guard = world.createBody({.type = Body2D::Type::Kinematic, .position = position});
+        Body2D guard = world.addBody({.type = Body2D::Type::Kinematic, .position = position});
         static_cast<void>(guard.addBox({20.0F, 20.0F}));
         return guard;
     }
 
     [[nodiscard]] static Body2D addPlayer(World2D& world, math::Vec2 position) {
-        Body2D player = world.createBody({.type = Body2D::Type::Kinematic, .position = position});
+        Body2D player = world.addBody({.type = Body2D::Type::Kinematic, .position = position});
         static_cast<void>(player.addBox({20.0F, 40.0F}, {.filter = {.category = kPlayers}}));
         return player;
     }
 
     [[nodiscard]] static Body2D addWall(World2D& world, math::Vec2 position) {
-        Body2D wall = world.createBody({.type = Body2D::Type::Static, .position = position});
+        Body2D wall = world.addBody({.type = Body2D::Type::Static, .position = position});
         static_cast<void>(wall.addBox({10.0F, 200.0F}));
         return wall;
     }

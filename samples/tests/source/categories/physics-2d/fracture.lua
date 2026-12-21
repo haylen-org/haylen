@@ -64,7 +64,7 @@ function Fracture:build()
     end
     self.world = physics2d.newWorld({owner = self})
     self.whole, self.fragments = {}, 0
-    local ground = self.world:createBody({type = 'static', x = 0, y = Fracture.ground + 30})
+    local ground = self.world:addBody({type = 'static', x = 0, y = Fracture.ground + 30})
     ground:addBox(8000, 60)
 
     local bottom = Fracture.ground
@@ -77,11 +77,11 @@ function Fracture:build()
     end
     self:object(-475, bottom - 121, function(body) body:addBox(80, 80) end, 'woodCrate')
 
-    local pivot = self.world:createBody({type = 'static', x = Fracture.pivot[1], y = Fracture.pivot[2]})
-    self.ball = self.world:createBody({x = Fracture.pivot[1], y = bottom - 90, bullet = true})
+    local pivot = self.world:addBody({type = 'static', x = Fracture.pivot[1], y = Fracture.pivot[2]})
+    self.ball = self.world:addBody({x = Fracture.pivot[1], y = bottom - 90, bullet = true})
     self.ball:addCircle(50, {density = 20})
     Look.dress(self.ball, 'iron')
-    self.world:createJoint('distance', pivot, self.ball, {ax = Fracture.pivot[1], ay = Fracture.pivot[2], bx = Fracture.pivot[1], by = bottom - 90})
+    self.world:addJoint('distance', pivot, self.ball, {ax = Fracture.pivot[1], ay = Fracture.pivot[2], bx = Fracture.pivot[1], by = bottom - 90})
 
     self.world:on('hit', function(a, b, contact)
         if contact.speed > Fracture.breakSpeed then
@@ -95,7 +95,7 @@ function Fracture:build()
 end
 
 function Fracture:object(x, y, build, material)
-    local body = self.world:createBody({x = x, y = y})
+    local body = self.world:addBody({x = x, y = y})
     build(body)
     Look.dress(body, material)
     body.data.material = material

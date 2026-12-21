@@ -14,7 +14,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local Slingshot = haylen.class('Slingshot', PhysicsTest)
 
 Slingshot.code = [[
-local shot = world:createBody({type = 'kinematic', x = pouchX + pullX, y = pouchY + pullY})
+local shot = world:addBody({type = 'kinematic', x = pouchX + pullX, y = pouchY + pullY})
 local vx, vy = -pullX * 7.5, -pullY * 7.5
 local points, hit = world:predictPath(shot.x, shot.y, vx, vy, {steps = 150, radius = 22})
 shot.type = 'dynamic'
@@ -78,18 +78,18 @@ function Slingshot:build()
         self.world:destroy()
     end
     self.world = physics2d.newWorld({owner = self})
-    local ground = self.world:createBody({type = 'static', x = 0, y = Slingshot.ground + 30})
+    local ground = self.world:addBody({type = 'static', x = 0, y = Slingshot.ground + 30})
     ground:addBox(8000, 60, {category = Slingshot.worldCategory})
 
     self.blocks, self.critters, self.shots = {}, {}, {}
     for _, spec in ipairs(Slingshot.blocks) do
-        local block = self.world:createBody({x = spec[1], y = spec[2]})
+        local block = self.world:addBody({x = spec[1], y = spec[2]})
         block:addBox(spec[3], spec[4], {category = Slingshot.worldCategory, density = 0.8})
         Look.dress(block, spec[5])
         self.blocks[#self.blocks + 1] = block
     end
     for _, spot in ipairs(Slingshot.targets) do
-        local critter = self.world:createBody({x = spot[1], y = spot[2]})
+        local critter = self.world:addBody({x = spot[1], y = spot[2]})
         critter:addCircle(26, {category = Slingshot.targetCategory, density = 0.5})
         critter.data = {target = true}
         self.critters[#self.critters + 1] = critter
@@ -113,7 +113,7 @@ function Slingshot:build()
 end
 
 function Slingshot:loadShot()
-    self.shot = self.world:createBody({type = 'kinematic', x = Slingshot.pouch[1] + self.pull.x, y = Slingshot.pouch[2] + self.pull.y})
+    self.shot = self.world:addBody({type = 'kinematic', x = Slingshot.pouch[1] + self.pull.x, y = Slingshot.pouch[2] + self.pull.y})
     self.shot:addCircle(Slingshot.shotRadius, {category = Slingshot.shotCategory, density = 4, restitution = 0.2})
     Look.dress(self.shot, 'slate', {spin = true})
     self.reload = nil

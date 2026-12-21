@@ -22,7 +22,7 @@ class AssemblyTest : public ::testing::Test {
     }
 
     Body2D ground(math::Vec2 center, math::Vec2 size) {
-        Body2D body = world.createBody({.type = Body2D::Type::Static, .position = center});
+        Body2D body = world.addBody({.type = Body2D::Type::Static, .position = center});
         body.addBox(size);
         return body;
     }
@@ -31,7 +31,7 @@ class AssemblyTest : public ::testing::Test {
 };
 
 TEST_F(AssemblyTest, RopesChainTheirSegmentsAndHang) {
-    Body2D hook = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
+    Body2D hook = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
     Rope2D rope = Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {200.0F, 0.0F}, .segments = 10, .linearDamping = 1.0F, .startBody = hook});
     EXPECT_EQ(rope.getBodies().size(), 10U);
     // Nine joints between segments, one to the hook and the slack joint that limits the length.
@@ -55,7 +55,7 @@ TEST_F(AssemblyTest, RopesChainTheirSegmentsAndHang) {
 
     // A rope that fails halfway leaves no bodies behind.
     World2D other;
-    const Body2D stranger = other.createBody();
+    const Body2D stranger = other.addBody();
     EXPECT_THROW((void)Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {100.0F, 0.0F}, .segments = 4, .endBody = stranger}), std::invalid_argument);
     EXPECT_THROW((void)Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {100.0F, 0.0F}, .density = -1.0F, .pinStart = true}), std::invalid_argument);
     EXPECT_EQ(world.getBodyCount(), 1U);
@@ -67,7 +67,7 @@ TEST_F(AssemblyTest, BridgesHoldLoadsBetweenPinnedEnds) {
     EXPECT_EQ(bridge.getJoints().size(), 14U);
     EXPECT_EQ(world.getBodyCount(), 14U);
 
-    Body2D crate = world.createBody({.position = {150.0F, 60.0F}});
+    Body2D crate = world.addBody({.position = {150.0F, 60.0F}});
     crate.addBox({30.0F, 30.0F});
     simulate(3.0F);
     // The bridge sags under the crate without letting it fall through.
@@ -106,12 +106,12 @@ TEST_F(AssemblyTest, RagdollsFallAsOneFigure) {
 }
 
 TEST_F(AssemblyTest, OneWayPlatformsLetBodiesUpFromBelow) {
-    Body2D platform = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
+    Body2D platform = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
     Shape surface = platform.addBox({200.0F, 10.0F}, {.oneWay = math::Vec2{0.0F, -1.0F}});
     EXPECT_EQ(surface.getOneWay(), math::Vec2(0.0F, -1.0F));
 
     // A ball thrown up from below passes through, then lands on top.
-    Body2D ball = world.createBody({.position = {0.0F, 60.0F}, .velocity = {0.0F, -700.0F}});
+    Body2D ball = world.addBody({.position = {0.0F, 60.0F}, .velocity = {0.0F, -700.0F}});
     ball.addCircle(8.0F);
     simulate(2.5F);
     EXPECT_LT(ball.getPosition().y, -5.0F);
@@ -120,7 +120,7 @@ TEST_F(AssemblyTest, OneWayPlatformsLetBodiesUpFromBelow) {
     // A solid platform stops the same throw from below.
     surface.setOneWay(std::nullopt);
     EXPECT_FALSE(surface.getOneWay().has_value());
-    Body2D blocked = world.createBody({.position = {60.0F, 60.0F}, .velocity = {0.0F, -700.0F}});
+    Body2D blocked = world.addBody({.position = {60.0F, 60.0F}, .velocity = {0.0F, -700.0F}});
     blocked.addCircle(8.0F);
     simulate(2.0F);
     EXPECT_GT(blocked.getPosition().y, 5.0F);
@@ -129,11 +129,11 @@ TEST_F(AssemblyTest, OneWayPlatformsLetBodiesUpFromBelow) {
 
 TEST_F(AssemblyTest, OneWayDirectionsTurnWithTheirBody) {
     // Upside down, a platform that points up lets bodies fall through from above and stops them from below.
-    Body2D platform = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}, .rotation = std::numbers::pi_v<float>});
+    Body2D platform = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}, .rotation = std::numbers::pi_v<float>});
     platform.addBox({200.0F, 10.0F}, {.oneWay = math::Vec2{0.0F, -1.0F}});
-    Body2D falling = world.createBody({.position = {-50.0F, -60.0F}});
+    Body2D falling = world.addBody({.position = {-50.0F, -60.0F}});
     falling.addCircle(8.0F);
-    Body2D thrown = world.createBody({.position = {50.0F, 60.0F}, .velocity = {0.0F, -700.0F}});
+    Body2D thrown = world.addBody({.position = {50.0F, 60.0F}, .velocity = {0.0F, -700.0F}});
     thrown.addCircle(8.0F);
     simulate(1.0F);
     EXPECT_GT(falling.getPosition().y, 20.0F);
@@ -141,11 +141,11 @@ TEST_F(AssemblyTest, OneWayDirectionsTurnWithTheirBody) {
 }
 
 TEST_F(AssemblyTest, ConveyorsCarryBodiesAlongTheirSurface) {
-    Body2D belt = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
+    Body2D belt = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
     Shape surface = belt.addBox({2000.0F, 10.0F}, {.friction = 0.8F, .tangentSpeed = 120.0F});
     EXPECT_NEAR(surface.getTangentSpeed(), 120.0F, 1e-3F);
 
-    Body2D crate = world.createBody({.position = {0.0F, -20.0F}});
+    Body2D crate = world.addBody({.position = {0.0F, -20.0F}});
     crate.addBox({20.0F, 20.0F});
     simulate(2.0F);
     EXPECT_GT(crate.getPosition().x, 100.0F);
@@ -158,14 +158,14 @@ TEST_F(AssemblyTest, ConveyorsCarryBodiesAlongTheirSurface) {
 
 TEST_F(AssemblyTest, MaterialsReachBodiesAtRest) {
     // A crate that rests on a still belt starts moving once the belt runs, and slides down a ramp once the ramp turns to ice, although nothing moved between them.
-    Body2D belt = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
+    Body2D belt = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
     Shape surface = belt.addBox({2000.0F, 10.0F}, {.friction = 0.8F});
-    Body2D crate = world.createBody({.position = {0.0F, -20.0F}, .sleepEnabled = false});
+    Body2D crate = world.addBody({.position = {0.0F, -20.0F}, .sleepEnabled = false});
     crate.addBox({20.0F, 20.0F});
 
-    Body2D ramp = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 400.0F}, .rotation = 0.3F});
+    Body2D ramp = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 400.0F}, .rotation = 0.3F});
     Shape slope = ramp.addBox({400.0F, 10.0F}, {.friction = 1.0F});
-    Body2D block = world.createBody({.position = {6.0F, 380.0F}, .rotation = 0.3F, .sleepEnabled = false});
+    Body2D block = world.addBody({.position = {6.0F, 380.0F}, .rotation = 0.3F, .sleepEnabled = false});
     block.addBox({20.0F, 20.0F}, {.friction = 1.0F});
     simulate(1.0F);
     EXPECT_NEAR(crate.getVelocity().x, 0.0F, 1.0F);
@@ -183,7 +183,7 @@ TEST_F(AssemblyTest, RopesWithALengthLimitHoldHeavyLoads) {
     // A load a hundred times the mass of a segment stretches a plain chain, and the length limit holds it at the length of the rope.
     for (const bool limited : {false, true}) {
         World2D chain;
-        Body2D load = chain.createBody({.position = {0.0F, 400.0F}});
+        Body2D load = chain.addBody({.position = {0.0F, 400.0F}});
         load.addCircle(20.0F, {.density = 40.0F});
         const Rope2D rope = Rope2D::create(chain, {.start = {0.0F, 0.0F}, .end = {0.0F, 380.0F}, .segments = 20, .pinStart = true, .limitLength = limited, .endBody = load});
 
@@ -203,7 +203,7 @@ TEST_F(AssemblyTest, RopesWithALengthLimitHoldHeavyLoads) {
 TEST_F(AssemblyTest, CutRopesFallApart) {
     // The length limit of a rope goes with the first link that is cut, broken or lost with its segment, so the loose pieces fall instead of hanging in the air at the length of the rope.
     ground({0.0F, 700.0F}, {2000.0F, 40.0F});
-    Body2D lamp = world.createBody({.position = {300.0F, 300.0F}});
+    Body2D lamp = world.addBody({.position = {300.0F, 300.0F}});
     lamp.addCircle(20.0F);
     const Rope2D loose = Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {0.0F, 300.0F}, .segments = 16, .pinStart = true});
     const Rope2D hanging = Rope2D::create(world, {.start = {300.0F, 0.0F}, .end = {300.0F, 300.0F}, .segments = 16, .pinStart = true, .endBody = lamp});
@@ -270,13 +270,13 @@ TEST_F(AssemblyTest, GrabbersDragRagdollsOverSteps) {
 
 TEST_F(AssemblyTest, GrabbersLiftWholeAssemblies) {
     // A grabber holding the end of a chain of ten links lifts the whole chain, because it pulls with the weight of everything joined to the link.
-    Body2D previous = world.createBody({.position = {0.0F, 0.0F}});
+    Body2D previous = world.addBody({.position = {0.0F, 0.0F}});
     previous.addBox({20.0F, 8.0F});
 
     for (int link = 1; link < 10; ++link) {
-        Body2D body = world.createBody({.position = {static_cast<float>(link) * 20.0F, 0.0F}});
+        Body2D body = world.addBody({.position = {static_cast<float>(link) * 20.0F, 0.0F}});
         body.addBox({20.0F, 8.0F});
-        (void)world.createJoint(Joint2D::Type::Revolute, previous, body, {.anchorA = {static_cast<float>(link) * 20.0F - 10.0F, 0.0F}});
+        (void)world.addJoint(Joint2D::Type::Revolute, previous, body, {.anchorA = {static_cast<float>(link) * 20.0F - 10.0F, 0.0F}});
         previous = body;
     }
 
@@ -296,11 +296,11 @@ TEST_F(AssemblyTest, GrabbersLiftWholeAssemblies) {
 
 TEST_F(AssemblyTest, OneWayPlatformsDoNotSnapBodiesUpFromInside) {
     // A ball that rises halfway into a platform and stops there falls back under it instead of popping up on top.
-    Body2D platform = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
+    Body2D platform = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
     platform.addBox({200.0F, 40.0F}, {.oneWay = math::Vec2{0.0F, -1.0F}});
     // From 60 units below the top surface at 20 units, a throw that peaks 10 units inside the platform needs this speed.
     const float speed = std::sqrt(2.0F * 980.0F * 50.0F);
-    Body2D ball = world.createBody({.position = {0.0F, 80.0F}, .velocity = {0.0F, -speed}});
+    Body2D ball = world.addBody({.position = {0.0F, 80.0F}, .velocity = {0.0F, -speed}});
     ball.addCircle(8.0F);
     simulate(2.0F);
     EXPECT_GT(ball.getPosition().y, 20.0F);
@@ -308,14 +308,14 @@ TEST_F(AssemblyTest, OneWayPlatformsDoNotSnapBodiesUpFromInside) {
 
 TEST_F(AssemblyTest, OneWayPlatformsCatchFastFalls) {
     // Bodies falling fast land on a thin static one-way platform and on a moving one, wherever they hit it.
-    Body2D platform = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
+    Body2D platform = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
     platform.addBox({400.0F, 8.0F}, {.oneWay = math::Vec2{0.0F, -1.0F}});
-    Body2D lift = world.createBody({.type = Body2D::Type::Kinematic, .position = {1000.0F, 0.0F}, .velocity = {0.0F, -40.0F}});
+    Body2D lift = world.addBody({.type = Body2D::Type::Kinematic, .position = {1000.0F, 0.0F}, .velocity = {0.0F, -40.0F}});
     lift.addBox({400.0F, 8.0F}, {.oneWay = math::Vec2{0.0F, -1.0F}});
     std::vector<Body2D> fallers;
     for (int index = 0; index < 10; ++index) {
         for (const float x : {-180.0F + static_cast<float>(index) * 40.0F, 820.0F + static_cast<float>(index) * 40.0F}) {
-            Body2D body = world.createBody({.position = {x, -300.0F}, .velocity = {0.0F, 1500.0F}, .bullet = x > 500.0F});
+            Body2D body = world.addBody({.position = {x, -300.0F}, .velocity = {0.0F, 1500.0F}, .bullet = x > 500.0F});
             body.addCapsule({0.0F, -10.0F}, {0.0F, 10.0F}, 8.0F);
             fallers.push_back(body);
         }
@@ -333,13 +333,13 @@ TEST_F(AssemblyTest, OneWayPlatformsHoldWhatLandsDeepInThem) {
     World2D steep({.gravity = {0.0F, 2200.0F}});
     for (int drop = 0; drop < 12; ++drop) {
         const float x = static_cast<float>(drop) * 200.0F;
-        Body2D platform = steep.createBody({.type = Body2D::Type::Static, .position = {x, 8.0F}});
+        Body2D platform = steep.addBody({.type = Body2D::Type::Static, .position = {x, 8.0F}});
         platform.addBox({160.0F, 16.0F}, {.oneWay = math::Vec2{0.0F, -1.0F}});
     }
 
     std::vector<Body2D> heroes;
     for (int drop = 0; drop < 12; ++drop) {
-        Body2D hero = steep.createBody({.position = {static_cast<float>(drop) * 200.0F, -42.0F - 20.0F - static_cast<float>(drop) * 7.0F}, .locks = {.rotation = true}});
+        Body2D hero = steep.addBody({.position = {static_cast<float>(drop) * 200.0F, -42.0F - 20.0F - static_cast<float>(drop) * 7.0F}, .locks = {.rotation = true}});
         hero.addCapsule({0.0F, -22.0F}, {0.0F, 22.0F}, 20.0F, {.friction = 0.0F});
         heroes.push_back(hero);
     }
@@ -356,11 +356,11 @@ TEST_F(AssemblyTest, OneWayPlatformsHoldWhatLandsDeepInThem) {
 TEST_F(AssemblyTest, DropThroughPassesOnePlatform) {
     // A body that drops through the platform it stands on lands on the next one below.
     for (const float y : {0.0F, 60.0F, 120.0F}) {
-        Body2D platform = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, y}});
+        Body2D platform = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, y}});
         platform.addBox({200.0F, 8.0F}, {.oneWay = math::Vec2{0.0F, -1.0F}});
     }
 
-    Body2D hero = world.createBody({.position = {0.0F, -30.0F}, .locks = {.rotation = true}});
+    Body2D hero = world.addBody({.position = {0.0F, -30.0F}, .locks = {.rotation = true}});
     hero.addCapsule({0.0F, -10.0F}, {0.0F, 10.0F}, 8.0F);
     simulate(1.0F);
     EXPECT_NEAR(hero.getPosition().y, -22.0F, 2.0F);

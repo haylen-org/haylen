@@ -81,19 +81,19 @@ function Interpolation:build()
     end
     self.world = physics2d.newWorld({owner = self, interpolate = true})
     local pivot, hub = Interpolation.pivot, Interpolation.hub
-    local anchor = self.world:createBody({type = 'static', x = pivot[1], y = pivot[2]})
-    self.pendulum = self.world:createBody({x = pivot[1] + Interpolation.length, y = pivot[2]})
+    local anchor = self.world:addBody({type = 'static', x = pivot[1], y = pivot[2]})
+    self.pendulum = self.world:addBody({x = pivot[1] + Interpolation.length, y = pivot[2]})
     self.pendulum:addCircle(Interpolation.radius, {density = 2})
-    self.world:createJoint('distance', anchor, self.pendulum, {ax = pivot[1], ay = pivot[2], bx = pivot[1] + Interpolation.length, by = pivot[2]})
+    self.world:addJoint('distance', anchor, self.pendulum, {ax = pivot[1], ay = pivot[2], bx = pivot[1] + Interpolation.length, by = pivot[2]})
 
-    local axle = self.world:createBody({type = 'static', x = hub[1], y = hub[2]})
-    self.bar = self.world:createBody({x = hub[1], y = hub[2], gravityScale = 0})
+    local axle = self.world:addBody({type = 'static', x = hub[1], y = hub[2]})
+    self.bar = self.world:addBody({x = hub[1], y = hub[2], gravityScale = 0})
     self.bar:addBox(Interpolation.bar.width, Interpolation.bar.height)
-    self.world:createJoint('revolute', axle, self.bar, {ax = hub[1], ay = hub[2], enableMotor = true, motorSpeed = 3, maxMotorTorque = 1e9})
+    self.world:addJoint('revolute', axle, self.bar, {ax = hub[1], ay = hub[2], enableMotor = true, motorSpeed = 3, maxMotorTorque = 1e9})
 
-    local floor = self.world:createBody({type = 'static', x = 0, y = Interpolation.ground + 30})
+    local floor = self.world:addBody({type = 'static', x = 0, y = Interpolation.ground + 30})
     floor:addBox(8000, 60)
-    self.ball = self.world:createBody({x = 270, y = 60})
+    self.ball = self.world:addBody({x = 270, y = 60})
     self.ball:addCircle(Interpolation.radius, {restitution = 0.9})
     self.stepCount = 0
     self.stepRing.next, self.stepRing.count = 1, 0

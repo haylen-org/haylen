@@ -92,7 +92,7 @@ end
 function TwoWorlds:makePlanet(spec)
     local planet = {spec = spec, pull = spec.pull}
     planet.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
-    planet.body = planet.world:createBody({type = 'static', x = spec.x, y = spec.y})
+    planet.body = planet.world:addBody({type = 'static', x = spec.x, y = spec.y})
     planet.body:addCircle(spec.radius, {friction = spec.friction})
     planet.field = physics2d.newForceField(planet.world, {kind = 'radial', x = spec.x, y = spec.y, radius = spec.reach, strength = spec.pull, linearDrag = spec.drag})
     return planet
@@ -115,13 +115,13 @@ function TwoWorlds:build()
         local height = moon.radius
         for _, block in ipairs(tower.blocks) do
             height = height + block[2] / 2
-            local body = self.moon.world:createBody({x = moon.x + cos * height, y = moon.y + sin * height, rotation = tower.angle + math.pi / 2})
+            local body = self.moon.world:addBody({x = moon.x + cos * height, y = moon.y + sin * height, rotation = tower.angle + math.pi / 2})
             body:addBox(block[1], block[2], {friction = moon.friction, density = 0.6})
             Look.dress(body, 'ice')
             self.bodies[#self.bodies + 1] = body
             height = height + block[2] / 2
         end
-        local critter = self.moon.world:createBody({x = moon.x + cos * (height + 18), y = moon.y + sin * (height + 18)})
+        local critter = self.moon.world:addBody({x = moon.x + cos * (height + 18), y = moon.y + sin * (height + 18)})
         critter:addCircle(18, {friction = moon.friction, density = 0.4})
         critter.data = {critter = true}
         self.bodies[#self.bodies + 1] = critter
@@ -149,7 +149,7 @@ end
 
 function TwoWorlds:loadShot()
     local x, y = self:pouch()
-    self.shot = self.home.world:createBody({type = 'kinematic', x = x + self.pull.x, y = y + self.pull.y})
+    self.shot = self.home.world:addBody({type = 'kinematic', x = x + self.pull.x, y = y + self.pull.y})
     self.shot:addCircle(TwoWorlds.shotRadius, {density = 3, restitution = 0.2, friction = 0.6})
     Look.dress(self.shot, 'red', {spin = true})
     self.shot.data.shot = true

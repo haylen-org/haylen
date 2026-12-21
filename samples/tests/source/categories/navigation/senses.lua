@@ -32,15 +32,15 @@ function Senses:enter()
     }
     self.world = physics2d.newWorld({gravity = {0, 0}})
     for _, box in ipairs(kWallBoxes) do
-        local wall = self.world:createBody({type = 'static', x = box[1] + box[3] / 2, y = box[2] + box[4] / 2})
+        local wall = self.world:addBody({type = 'static', x = box[1] + box[3] / 2, y = box[2] + box[4] / 2})
         wall:addBox(box[3], box[4], {category = kWalls})
     end
-    self.thief = self.world:createBody({type = 'kinematic', x = 0, y = 0})
+    self.thief = self.world:addBody({type = 'kinematic', x = 0, y = 0})
     self.thief:addCircle(16, {category = kThief})
     self.time = 0
     self.guards = {}
     for index, place in ipairs(kGuards) do
-        local body = self.world:createBody({type = 'kinematic', x = place[1], y = place[2], rotation = place[3]})
+        local body = self.world:addBody({type = 'kinematic', x = place[1], y = place[2], rotation = place[3]})
         body:addCircle(20, {category = kWalls})
         local guard = {body = body, watch = place[3], state = 'watch', phase = index}
         guard.memory = ai.newPerception({forgetAfter = 4})

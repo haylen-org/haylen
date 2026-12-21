@@ -36,14 +36,14 @@ Vehicle2D::~Vehicle2D() {
 }
 
 void Vehicle2D::build() {
-    chassis = world.createBody({.position = options.position, .bullet = options.bullet});
+    chassis = world.addBody({.position = options.position, .bullet = options.bullet});
     chassis.addBox(options.chassisSize, {.density = options.density, .filter = options.filter});
 
     axles = {options.rearWheel, options.frontWheel};
     for (std::size_t index = 0; index < axles.size(); ++index) {
         const math::Vec2 center = options.position + axles[index];
         Body2D& wheel = wheels[index];
-        wheel = world.createBody({.position = center, .bullet = options.bullet, .fastRotation = true});
+        wheel = world.addBody({.position = center, .bullet = options.bullet, .fastRotation = true});
         wheel.addCircle(options.wheelRadius, {.density = options.wheelDensity, .friction = options.wheelFriction, .filter = options.filter});
         const Joint2D::Options joint{
             .anchorA = center,
@@ -56,7 +56,7 @@ void Vehicle2D::build() {
             .dampingRatio = options.suspensionDamping,
             .axis = {0.0F, 1.0F},
         };
-        suspension[index] = world.createJoint(Joint2D::Type::Wheel, chassis, wheel, joint);
+        suspension[index] = world.addJoint(Joint2D::Type::Wheel, chassis, wheel, joint);
     }
 
     // A low center of mass keeps the car on its wheels, so it sits at the height of the axles unless the options place it.

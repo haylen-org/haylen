@@ -130,7 +130,7 @@ function TopDownCar:build()
     self.outerEdge = TopDownCar.flatten(self.outer)
     self.innerEdge = TopDownCar.flatten(self.inner)
     self.middle = TopDownCar.flatten(TopDownCar.ellipse({x = (outer.x + inner.x) / 2, y = (outer.y + inner.y) / 2}, 64, false))
-    local walls = self.world:createBody({type = 'static'})
+    local walls = self.world:addBody({type = 'static'})
     walls:addChain(self.outer, true, {restitution = 0.3})
     walls:addChain(self.inner, true, {restitution = 0.3})
 
@@ -139,7 +139,7 @@ function TopDownCar:build()
         local angle = index / 12 * math.pi * 2 + 0.3
         local radius = {x = (outer.x + inner.x) / 2, y = (outer.y + inner.y) / 2}
         local cone = index % 3 == 0
-        local prop = self.world:createBody({x = math.cos(angle) * radius.x, y = math.sin(angle) * radius.y, linearDamping = cone and 3 or 1.5, angularDamping = 3})
+        local prop = self.world:addBody({x = math.cos(angle) * radius.x, y = math.sin(angle) * radius.y, linearDamping = cone and 3 or 1.5, angularDamping = 3})
         if cone then
             prop:addCircle(TopDownCar.coneRadius, {density = 0.5})
         else

@@ -62,10 +62,10 @@ end
 
 function Filtering:build()
     self.statics = {}
-    local ground = self.world:createBody({type = 'static', x = 0, y = Filtering.ground + 30})
+    local ground = self.world:addBody({type = 'static', x = 0, y = Filtering.ground + 30})
     ground:addBox(8000, 60, {category = Filtering.groundCategory})
     for index, color in ipairs(Filtering.colors) do
-        local floor = self.world:createBody({type = 'static', x = -200 + index * 30, y = color.floor, rotation = index % 2 == 0 and -0.12 or 0.12})
+        local floor = self.world:addBody({type = 'static', x = -200 + index * 30, y = color.floor, rotation = index % 2 == 0 and -0.12 or 0.12})
         floor:addBox(Filtering.floorLength, Filtering.floorHeight, {category = color.category, mask = color.category})
         self.statics[#self.statics + 1] = {body = floor, material = Look.material(color.name)}
     end
@@ -75,7 +75,7 @@ function Filtering:build()
     for _, pair in ipairs(Filtering.pairs) do
         local mask = pair.group < 0 and Filtering.groundCategory | 16 or Filtering.groundCategory
         for level = 0, 1 do
-            local box = self.world:createBody({x = pair.x + level * (pair.group < 0 and 34 or 0), y = Filtering.ground - 36 - level * 140})
+            local box = self.world:addBody({x = pair.x + level * (pair.group < 0 and 34 or 0), y = Filtering.ground - 36 - level * 140})
             box:addBox(70, 70, {category = 16, mask = mask, group = pair.group})
             Look.dress(box, pair.group < 0 and (level == 1 and Filtering.ghost or 'purple') or 'yellow')
             self.groups[#self.groups + 1] = box
@@ -85,7 +85,7 @@ end
 
 function Filtering:dropBall(index)
     local color = Filtering.colors[index]
-    local ball = self.world:createBody({x = self.random:range(-420, 300), y = -440})
+    local ball = self.world:addBody({x = self.random:range(-420, 300), y = -440})
     ball:addCircle(self.random:range(16, 22), {category = color.category, mask = self:mask(index), restitution = 0.2})
     Look.dress(ball, color.name)
     ball.data.team = index

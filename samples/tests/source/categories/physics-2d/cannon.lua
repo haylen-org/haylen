@@ -16,12 +16,12 @@ local Scenery = require('categories.physics-2d.scenery')
 local Cannon = haylen.class('Cannon', PhysicsTest)
 
 Cannon.code = [[
-local shot = world:createBody({x = muzzleX, y = muzzleY, bullet = true})
+local shot = world:addBody({x = muzzleX, y = muzzleY, bullet = true})
 shot:addCircle(14, {density = 10, restitution = 0.1})
 shot.velocity = {dx * power, dy * power}
 carriage:applyImpulse(-dx * shot.mass * power, -dy * shot.mass * power, x, y)
 local spring = {ax = -760, ay = 340, bx = -650, by = 326, enableSpring = true, hertz = 1.2}
-world:createJoint('distance', stake, carriage, spring)]]
+world:addJoint('distance', stake, carriage, spring)]]
 
 Cannon.actions = {
     {name = 'adjust', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left', 'virtualStick:adjust'}},
@@ -76,30 +76,30 @@ function Cannon:build()
         self.world:destroy()
     end
     self.world = physics2d.newWorld({owner = self})
-    local ground = self.world:createBody({type = 'static', x = 0, y = Cannon.ground + 30})
+    local ground = self.world:addBody({type = 'static', x = 0, y = Cannon.ground + 30})
     ground:addBox(8000, 60)
-    local stake = self.world:createBody({type = 'static', x = -760, y = Cannon.ground - 30})
+    local stake = self.world:addBody({type = 'static', x = -760, y = Cannon.ground - 30})
     stake:addBox(18, 60)
     Look.dress(stake, 'darkWood')
     self.statics = {stake}
 
-    self.carriage = self.world:createBody({x = -560, y = Cannon.ground - 64})
+    self.carriage = self.world:addBody({x = -560, y = Cannon.ground - 64})
     self.carriage:addBox(170, 40, {density = 6})
     Look.dress(self.carriage, 'darkWood')
     self.wheels = {}
     for _, x in ipairs({-616, -504}) do
-        local wheel = self.world:createBody({x = x, y = Cannon.ground - 34})
+        local wheel = self.world:addBody({x = x, y = Cannon.ground - 34})
         wheel:addCircle(34, {density = 2, friction = 0.9, rollingResistance = 0.05})
         Look.dress(wheel, Cannon.wheel)
-        self.world:createJoint('revolute', self.carriage, wheel, {ax = x, ay = Cannon.ground - 34})
+        self.world:addJoint('revolute', self.carriage, wheel, {ax = x, ay = Cannon.ground - 34})
         self.wheels[#self.wheels + 1] = wheel
     end
-    self.world:createJoint('distance', stake, self.carriage, {ax = -760, ay = Cannon.ground - 50, bx = -645, by = Cannon.ground - 64, enableSpring = true, hertz = 1.2, dampingRatio = 0.5})
+    self.world:addJoint('distance', stake, self.carriage, {ax = -760, ay = Cannon.ground - 50, bx = -645, by = Cannon.ground - 64, enableSpring = true, hertz = 1.2, dampingRatio = 0.5})
 
     self.blocks, self.bullets = {}, {}
     for row = 0, 6 do
         for column = 0, 2 do
-            local block = self.world:createBody({x = 420 + column * 52, y = Cannon.ground - 25 - row * 50})
+            local block = self.world:addBody({x = 420 + column * 52, y = Cannon.ground - 25 - row * 50})
             block:addBox(50, 50, {density = 0.6})
             Look.dress(block, row < 3 and 'steelCrate' or 'woodCrate')
             block.data.block = true
@@ -137,7 +137,7 @@ function Cannon:fire()
     end
     local x, y, dx, dy = self:barrel()
     local length = Cannon.barrelLength
-    local bullet = self.world:createBody({x = x + dx * length, y = y + dy * length, bullet = true})
+    local bullet = self.world:addBody({x = x + dx * length, y = y + dy * length, bullet = true})
     bullet:addCircle(Cannon.bulletRadius, {density = 10, restitution = 0.1})
     Look.dress(bullet, 'iron')
     bullet.data.bullet = true

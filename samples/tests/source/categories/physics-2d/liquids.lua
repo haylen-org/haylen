@@ -55,15 +55,15 @@ function Liquids:build()
     self.crates = {}
 
     -- Thick walls push back the particles that the fluid pressure squeezes into them.
-    local tank = self.world:createBody({type = 'static'})
+    local tank = self.world:addBody({type = 'static'})
     tank:addBox(40, 700, {offsetX = -660, offsetY = -10})
     tank:addBox(1360, 40, {offsetY = 320})
     tank:addBox(40, 700, {offsetX = 660, offsetY = -10})
     Look.dress(tank, 'stone')
-    local shelf = self.world:createBody({type = 'static', x = 180, y = 60, rotation = -0.35})
+    local shelf = self.world:addBody({type = 'static', x = 180, y = 60, rotation = -0.35})
     shelf:addBox(360, 20)
     Look.dress(shelf, 'wood')
-    local post = self.world:createBody({type = 'static', x = -200, y = 230})
+    local post = self.world:addBody({type = 'static', x = -200, y = 230})
     post:addBox(40, 140)
     Look.dress(post, 'stone')
     self.statics = {tank, shelf, post}
@@ -73,7 +73,7 @@ function Liquids:build()
     self.water:fill({-160, 140, 790, 160})
     for index = 0, 3 do
         local heavy = index == 3
-        local crate = self.world:createBody({x = -300 + index * 200, y = heavy and 80 or -290})
+        local crate = self.world:addBody({x = -300 + index * 200, y = heavy and 80 or -290})
         crate:addBox(56, 56, {density = heavy and 4 or 0.4})
         Look.dress(crate, heavy and 'steelCrate' or 'woodCrate')
         self.crates[#self.crates + 1] = crate

@@ -73,7 +73,7 @@ function Bridge:build()
     self.loads = {}
 
     for _, outline in ipairs({Bridge.left, Bridge.right}) do
-        self.world:createBody({type = 'static'}):addPolygon(outline)
+        self.world:addBody({type = 'static'}):addPolygon(outline)
     end
     self.bridge = physics2d.newBridge(self.world, {from = {-560, Bridge.deck}, to = {560, Bridge.deck}, segments = 22, thickness = Bridge.thickness, density = 2, friction = 0.8})
 
@@ -83,7 +83,7 @@ function Bridge:build()
 end
 
 function Bridge:drop(kind, x, y)
-    local body = self.world:createBody({x = x or self.random:range(-400, 400), y = y or -340, rotation = self.random:range(-0.3, 0.3)})
+    local body = self.world:addBody({x = x or self.random:range(-400, 400), y = y or -340, rotation = self.random:range(-0.3, 0.3)})
     if kind == 'crate' then
         body:addBox(70, 70)
         Look.dress(body, 'woodCrate')

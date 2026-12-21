@@ -16,9 +16,9 @@ local SoftBodies = haylen.class('SoftBodies', PhysicsTest)
 
 SoftBodies.code = [[
 node:addCircle(9, {group = -1, friction = 0.8})  -- The parts of one blob never collide.
-world:createJoint('distance', center, node, {ax = center.x, ay = center.y, bx = node.x, by = node.y,
+world:addJoint('distance', center, node, {ax = center.x, ay = center.y, bx = node.x, by = node.y,
     enableSpring = true, hertz = 5, dampingRatio = 0.4, enableLimit = true, lower = 28, upper = 87.5})
-world:createJoint('distance', node, neighbor, {ax = node.x, ay = node.y, bx = neighbor.x, by = neighbor.y,
+world:addJoint('distance', node, neighbor, {ax = node.x, ay = node.y, bx = neighbor.x, by = neighbor.y,
     enableSpring = true, hertz = 10, dampingRatio = 0.4})
 joint.hertz = 8  -- Stiffens the spring while it runs.]]
 
@@ -67,14 +67,14 @@ function SoftBodies:build()
     self.grab = Grab(self.world)
     self.blobs, self.groups = {}, 0
 
-    local ground = self.world:createBody({type = 'static'})
+    local ground = self.world:addBody({type = 'static'})
     ground:addChain(SoftBodies.slope, false, {friction = 0.8})
     local block = SoftBodies.block
     ground:addBox(block[3], block[3], {offsetX = block[1], offsetY = block[2]})
     self.posts = {}
     for _, post in ipairs(SoftBodies.posts) do
         local radius, half = SoftBodies.postRadius, (SoftBodies.ground - post[2]) / 2
-        local bollard = self.world:createBody({type = 'static', x = post[1], y = post[2] + half})
+        local bollard = self.world:addBody({type = 'static', x = post[1], y = post[2] + half})
         bollard:addCapsule(0, radius - half, 0, half - radius, radius)
         Look.dress(bollard, 'darkWood')
         self.posts[#self.posts + 1] = bollard
@@ -90,12 +90,12 @@ function SoftBodies:blob(x, y)
     local count, radius = SoftBodies.nodes, SoftBodies.radius
     self.groups = self.groups + 1
     local group = -self.groups
-    local center = self.world:createBody({x = x, y = y})
+    local center = self.world:addBody({x = x, y = y})
     center:addCircle(22, {group = group})
     local nodes = {}
     for index = 1, count do
         local angle = (index - 1) / count * math.pi * 2
-        local node = self.world:createBody({x = x + math.cos(angle) * radius, y = y + math.sin(angle) * radius})
+        local node = self.world:addBody({x = x + math.cos(angle) * radius, y = y + math.sin(angle) * radius})
         node:addCircle(SoftBodies.nodeRadius, {group = group, friction = 0.8})
         nodes[index] = node
     end
@@ -103,8 +103,8 @@ function SoftBodies:blob(x, y)
     local chord = 2 * radius * math.sin(math.pi / count)
     for index, node in ipairs(nodes) do
         local neighbor = nodes[index % count + 1]
-        joints[#joints + 1] = self.world:createJoint('distance', center, node, {ax = center.x, ay = center.y, bx = node.x, by = node.y, enableSpring = true, hertz = self.hertz, dampingRatio = 0.4, enableLimit = true, lower = radius * 0.4, upper = radius * 1.25})
-        joints[#joints + 1] = self.world:createJoint('distance', node, neighbor, {ax = node.x, ay = node.y, bx = neighbor.x, by = neighbor.y, enableSpring = true, hertz = self.hertz * 2, dampingRatio = 0.4, enableLimit = true, lower = chord * 0.5, upper = chord * 1.3})
+        joints[#joints + 1] = self.world:addJoint('distance', center, node, {ax = center.x, ay = center.y, bx = node.x, by = node.y, enableSpring = true, hertz = self.hertz, dampingRatio = 0.4, enableLimit = true, lower = radius * 0.4, upper = radius * 1.25})
+        joints[#joints + 1] = self.world:addJoint('distance', node, neighbor, {ax = node.x, ay = node.y, bx = neighbor.x, by = neighbor.y, enableSpring = true, hertz = self.hertz * 2, dampingRatio = 0.4, enableLimit = true, lower = chord * 0.5, upper = chord * 1.3})
     end
     nodes[count + 1] = center
 

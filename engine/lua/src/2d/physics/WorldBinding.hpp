@@ -82,8 +82,8 @@ class WorldBinding final {
     static int readHits(lua_State* L);
     static int readSensorBegins(lua_State* L);
     static int readSensorEnds(lua_State* L);
-    static int createBody(lua_State* L);
-    static int createJoint(lua_State* L);
+    static int addBody(lua_State* L);
+    static int addJoint(lua_State* L);
     static int readTransforms(lua_State* L);
     static int writeTransforms(lua_State* L);
     static int step(lua_State* L);

@@ -113,7 +113,7 @@ end
 
 function Terrain:dropCrates()
     for index = 1, 6 do
-        local crate = self.world:createBody({x = -600 + index * 170, y = -360})
+        local crate = self.world:addBody({x = -600 + index * 170, y = -360})
         crate:addBox(48, 48)
         Look.dress(crate, 'woodCrate')
         self.crates[#self.crates + 1] = crate

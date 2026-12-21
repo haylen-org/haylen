@@ -57,23 +57,23 @@ function Explosions:build()
     end
     self.world = physics2d.newWorld({owner = self})
     self.bodies = {}
-    local ground = self.world:createBody({type = 'static', x = 0, y = Explosions.ground + 30})
+    local ground = self.world:addBody({type = 'static', x = 0, y = Explosions.ground + 30})
     ground:addBox(8000, 60)
-    local wall = self.world:createBody({type = 'static', x = 380, y = Explosions.ground - 130})
+    local wall = self.world:addBody({type = 'static', x = 380, y = Explosions.ground - 130})
     wall:addBox(64, 260)
     Look.dress(wall, 'stone')
     self.statics = {wall}
 
     for row = 0, 6 do
         for column = 0, 6 - row do
-            local crate = self.world:createBody({x = -300 + column * 64 + row * 32, y = Explosions.ground - 31 - row * 62})
+            local crate = self.world:addBody({x = -300 + column * 64 + row * 32, y = Explosions.ground - 31 - row * 62})
             crate:addBox(60, 60)
             Look.dress(crate, 'woodCrate')
             self.bodies[#self.bodies + 1] = crate
         end
     end
     for index = 0, 3 do
-        local barrel = self.world:createBody({x = 480 + index * 72, y = Explosions.ground - 34})
+        local barrel = self.world:addBody({x = 480 + index * 72, y = Explosions.ground - 34})
         barrel:addBox(56, 66)
         Look.dress(barrel, 'barrel')
         self.bodies[#self.bodies + 1] = barrel

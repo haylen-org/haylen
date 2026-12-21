@@ -23,11 +23,11 @@ class PhysicsFeaturesLuaTest : public ::testing::Test {
 TEST_F(PhysicsFeaturesLuaTest, BuildsRopesBridgesRagdollsAndVehicles) {
     // clang-format off
     fixture.runLua(R"(
-        hook = world:createBody({type = 'static', x = 0, y = 0})
+        hook = world:addBody({type = 'static', x = 0, y = 0})
         rope = physics2d.newRope(world, {from = {0, 0}, to = {100, 0}, segments = 5, startBody = hook, linearDamping = 1})
         bridge = physics2d.newBridge(world, {from = {200, 100}, to = {400, 100}, segments = 8, thickness = 6})
         doll = physics2d.newRagdoll(world, {x = 600, y = 0, height = 100, stiffness = 0.3, category = 2, mask = 1})
-        ground = world:createBody({type = 'static', x = 1000, y = 300})
+        ground = world:addBody({type = 'static', x = 1000, y = 300})
         ground:addBox(2000, 20)
         car = physics2d.newVehicle(world, {x = 900, y = 250, chassisWidth = 100, chassisHeight = 20, rearWheel = {-35, 15}, frontWheel = {35, 15}, drive = 'all'})
     )");
@@ -61,7 +61,7 @@ TEST_F(PhysicsFeaturesLuaTest, ReadsAndWritesTheTransformsOfBodiesInFramesThatAl
     fixture.runLua(R"(
         bodies = {}
         for index = 1, 100 do
-            bodies[index] = world:createBody({x = index * 10, y = 0})
+            bodies[index] = world:addBody({x = index * 10, y = 0})
             bodies[index]:addBox(8, 8)
         end
         places = require('haylen.collections').newFloatBuffer(3 * 100)
@@ -83,11 +83,11 @@ TEST_F(PhysicsFeaturesLuaTest, MovesABodyToAnotherWorldWithItsData) {
     // clang-format off
     fixture.runLua(R"(
         space = physics2d.newWorld({gravity = {0, 0}})
-        floor = space:createBody({type = 'static', x = 0, y = 200})
+        floor = space:addBody({type = 'static', x = 0, y = 200})
         floor:addBox(400, 20)
         touched = 0
         space:on('contactBegin', function() touched = touched + 1 end)
-        ball = world:createBody({x = 0, y = 0, vy = 300})
+        ball = world:addBody({x = 0, y = 0, vy = 300})
         ball:addCircle(10, {restitution = 0.5})
         ball.data = {name = 'ball'}
         moved = ball:moveToWorld(space)
@@ -102,13 +102,13 @@ TEST_F(PhysicsFeaturesLuaTest, MovesABodyToAnotherWorldWithItsData) {
 TEST_F(PhysicsFeaturesLuaTest, OneWayPlatformsAndConveyors) {
     // clang-format off
     fixture.runLua(R"(
-        platform = world:createBody({type = 'static', x = 0, y = 0})
+        platform = world:addBody({type = 'static', x = 0, y = 0})
         surface = platform:addBox(200, 10, {oneWay = {0, -1}})
-        ball = world:createBody({x = 0, y = 60, vy = -700})
+        ball = world:addBody({x = 0, y = 60, vy = -700})
         ball:addCircle(8)
-        belt = world:createBody({type = 'static', x = 5000, y = 0})
+        belt = world:addBody({type = 'static', x = 5000, y = 0})
         conveyor = belt:addBox(2000, 10, {friction = 0.8, tangentSpeed = 100})
-        crate = world:createBody({x = 5000, y = -20})
+        crate = world:addBody({x = 5000, y = -20})
         crate:addBox(20, 20)
         run(2.5)
     )");
@@ -124,7 +124,7 @@ TEST_F(PhysicsFeaturesLuaTest, CarvesTerrainAndBreaksBodies) {
         terrain = physics2d.newTerrain(world, {columns = 65, rows = 33, cellSize = 8, chunkSize = 16})
         terrain.samples = function(column, row) return row >= 16 and 1 or 0 end
         built = terrain:update()
-        crate = world:createBody({x = 200, y = 100})
+        crate = world:addBody({x = 200, y = 100})
         crate:addBox(20, 20)
         run(1)
     )");
@@ -152,7 +152,7 @@ TEST_F(PhysicsFeaturesLuaTest, CarvesTerrainAndBreaksBodies) {
 
     // clang-format off
     fixture.runLua(R"(
-        glass = world:createBody({x = 300, y = -200})
+        glass = world:addBody({x = 300, y = -200})
         glass:addBox(60, 40)
         pieces = physics2d.fracture(glass, {pieces = 6, impact = {310, -200}, seed = 3})
         parts = physics2d.splitPolygon({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {pieces = 5, seed = 2, minimumArea = 0})
@@ -170,14 +170,14 @@ TEST_F(PhysicsFeaturesLuaTest, CarvesTerrainAndBreaksBodies) {
 TEST_F(PhysicsFeaturesLuaTest, ReadsTheGeometryOfShapesForDrawing) {
     // clang-format off
     fixture.runLua(R"(
-        body = world:createBody({type = 'static', x = 100, y = 50})
+        body = world:addBody({type = 'static', x = 100, y = 50})
         box = body:addBox(40, 20)
         ball = body:addCircle(12, {offsetY = 30})
         pill = body:addCapsule(0, -10, 0, 10, 6)
         line = body:addSegment(-50, 0, 50, 0)
-        ground = world:createBody({type = 'static'})
+        ground = world:addBody({type = 'static'})
         ground:addChain({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, true)
-        glass = world:createBody({x = 300, y = -200})
+        glass = world:addBody({x = 300, y = -200})
         glass:addBox(64, 64)
         pieces = physics2d.fracture(glass)
     )");
@@ -196,7 +196,7 @@ TEST_F(PhysicsFeaturesLuaTest, ReadsTheGeometryOfShapesForDrawing) {
 TEST_F(PhysicsFeaturesLuaTest, FluidsExposePositionsInBulk) {
     // clang-format off
     fixture.runLua(R"(
-        floor = world:createBody({type = 'static', x = 0, y = 200})
+        floor = world:addBody({type = 'static', x = 0, y = 200})
         floor:addBox(400, 20)
         water = physics2d.newFluid(world, {radius = 4, smoothingRadius = 16, maxParticles = 100, viscosity = 0.2, iterations = 2, gravityScale = 1})
         added = water:fill({-40, 0, 80, 40})
@@ -231,7 +231,7 @@ TEST_F(PhysicsFeaturesLuaTest, ReleasesTheDataOfBodiesHoweverTheyAreDestroyed) {
     // clang-format off
     fixture.runLua(R"(
         released = setmetatable({}, {__mode = 'v'})
-        local glass = world:createBody({x = 0, y = -500})
+        local glass = world:addBody({x = 0, y = -500})
         glass:addBox(40, 40)
         glass.data = {}
         released.glass = glass.data
@@ -241,7 +241,7 @@ TEST_F(PhysicsFeaturesLuaTest, ReleasesTheDataOfBodiesHoweverTheyAreDestroyed) {
         local doll = physics2d.newRagdoll(world, {x = 0, y = -1200})
         doll:body('head').data = {}
         released.doll = doll:body('head').data
-        kept = world:createBody({x = 300, y = -500})
+        kept = world:addBody({x = 300, y = -500})
         kept.data = {}
         released.kept = kept.data
         physics2d.fracture(glass)
@@ -258,9 +258,9 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
     // clang-format off
     fixture.runLua(R"(
         tuned = physics2d.newWorld({gravity = {0, 980}, subSteps = 6, threads = 2, continuous = false, sleepEnabled = false, interpolate = true, contactHertz = 40, contactDampingRatio = 5, contactPushSpeed = 300, maxSpeed = 50000, restitutionThreshold = 10, hitThreshold = 20})
-        floor = tuned:createBody({type = 'static', x = 0, y = 100})
+        floor = tuned:addBody({type = 'static', x = 0, y = 100})
         floor:addBox(1000, 20)
-        crate = tuned:createBody({x = 0, y = 0, fastRotation = true, sleepThreshold = 4})
+        crate = tuned:addBody({x = 0, y = 0, fastRotation = true, sleepThreshold = 4})
         crate:addBox(20, 20)
         for i = 1, 30 do tuned:step(1 / 60) end
     )");
@@ -282,14 +282,14 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
     // clang-format off
     fixture.runLua(R"(
         broken = nil
-        holder = tuned:createBody({type = 'static', x = 400, y = -100})
-        shelf = tuned:createBody({x = 400, y = -60})
+        holder = tuned:addBody({type = 'static', x = 400, y = -100})
+        shelf = tuned:addBody({x = 400, y = -60})
         shelf:addBox(40, 10)
-        weld = tuned:createJoint('weld', holder, shelf, {ax = 400, ay = -100, breakForce = shelf.mass * 980 * 5})
+        weld = tuned:addJoint('weld', holder, shelf, {ax = 400, ay = -100, breakForce = shelf.mass * 980 * 5})
         tuned:on('jointBreak', function(joint, info) broken = {valid = joint.valid, a = info.first, force = math.abs(info.force.y)} end)
         for i = 1, 10 do tuned:step(1 / 60) end
         intact = weld.valid
-        anvil = tuned:createBody({x = 400, y = -150})
+        anvil = tuned:addBody({x = 400, y = -150})
         anvil:addBox(40, 40, {density = 20})
         for i = 1, 60 do tuned:step(1 / 60) end
     )");
@@ -305,13 +305,13 @@ TEST_F(PhysicsFeaturesLuaTest, TunesWorldsAndReadsTheirState) {
 TEST_F(PhysicsFeaturesLuaTest, ChangesBodiesShapesAndJointsWhileRunning) {
     // clang-format off
     fixture.runLua(R"(
-        ground = world:createBody({type = 'static', x = 0, y = 100})
+        ground = world:addBody({type = 'static', x = 0, y = 100})
         surface = ground:addBox(2000, 20, {rollingResistance = 0.1, contactEvents = false, hitEvents = false, sensorEvents = true})
-        box = world:createBody({x = 0, y = 70})
+        box = world:addBody({x = 0, y = 70})
         skin = box:addBox(40, 40)
-        zone = world:createBody({type = 'static', x = 0, y = 50})
+        zone = world:addBody({type = 'static', x = 0, y = 50})
         trigger = zone:addBox(200, 40, {sensor = true})
-        platform = world:createBody({type = 'kinematic', x = 500, y = 0})
+        platform = world:addBody({type = 'kinematic', x = 500, y = 0})
         platform:addBox(100, 10, {oneWay = {0, -1}})
         run(1)
     )");
@@ -334,10 +334,10 @@ TEST_F(PhysicsFeaturesLuaTest, ChangesBodiesShapesAndJointsWhileRunning) {
     // Joints read and change every setting they have, and the members of other joint types raise errors that name the types.
     // clang-format off
     fixture.runLua(R"(
-        hinge = world:createJoint('revolute', ground, box, {ax = 0, ay = 70, enableSpring = true, hertz = 3, targetAngle = 0.2})
-        rope = world:createJoint('distance', ground, box, {ax = 0, ay = 0, bx = 0, by = 70, enableSpring = true, enableLimit = true, lower = 10, upper = 100})
-        slider = world:createJoint('prismatic', ground, box, {ax = 0, ay = 70, axisX = 0, axisY = 1, targetTranslation = 5, breakForce = 1000000})
-        puppet = world:createJoint('motor', ground, box, {maxMotorForce = 100, maxMotorTorque = 100})
+        hinge = world:addJoint('revolute', ground, box, {ax = 0, ay = 70, enableSpring = true, hertz = 3, targetAngle = 0.2})
+        rope = world:addJoint('distance', ground, box, {ax = 0, ay = 0, bx = 0, by = 70, enableSpring = true, enableLimit = true, lower = 10, upper = 100})
+        slider = world:addJoint('prismatic', ground, box, {ax = 0, ay = 70, axisX = 0, axisY = 1, targetTranslation = 5, breakForce = 1000000})
+        puppet = world:addJoint('motor', ground, box, {maxMotorForce = 100, maxMotorTorque = 100})
     )");
     // clang-format on
     EXPECT_EQ(lua("return hinge.type .. ' ' .. tostring(hinge.bodyA == ground) .. ' ' .. tostring(hinge.bodyB == box) .. ' ' .. hinge.hertz .. ' ' .. tostring(math.abs(hinge.targetAngle - 0.2) < 1e-6) .. ' ' .. tostring(hinge.enableSpring)"), "revolute true true 3.0 true true");
@@ -358,15 +358,15 @@ TEST_F(PhysicsFeaturesLuaTest, ChangesBodiesShapesAndJointsWhileRunning) {
     EXPECT_NE(lua("box:moveTo(0, 0, 0, 0)").find("A physics body moves to a target over a positive time."), std::string::npos);
     EXPECT_NE(lua("return skin:overlaps()").find("Only sensor shapes have overlaps."), std::string::npos);
     EXPECT_NE(lua("skin.friction = -1").find("A physics shape needs a finite density"), std::string::npos);
-    EXPECT_NE(lua("world:createBody({spin = 1})").find("Unknown option \"spin\""), std::string::npos);
+    EXPECT_NE(lua("world:addBody({spin = 1})").find("Unknown option \"spin\""), std::string::npos);
 }
 
 TEST_F(PhysicsFeaturesLuaTest, MovesCharactersAndDragsBodies) {
     // clang-format off
     fixture.runLua(R"(
-        ground = world:createBody({type = 'static', x = 0, y = 100})
+        ground = world:addBody({type = 'static', x = 0, y = 100})
         ground:addBox(2000, 20)
-        step = world:createBody({type = 'static', x = 300, y = 82})
+        step = world:addBody({type = 'static', x = 300, y = 82})
         step:addBox(200, 16)
         hero = physics2d.newMover(world, {x = 0, y = 60, radius = 12, height = 48, stepHeight = 20, snapDistance = 8, maxSlope = 0.8, pushForce = 1000})
         velocity = {x = 0, y = 0}
@@ -390,7 +390,7 @@ TEST_F(PhysicsFeaturesLuaTest, MovesCharactersAndDragsBodies) {
 
     // clang-format off
     fixture.runLua(R"(
-        crate = world:createBody({x = -300, y = 70})
+        crate = world:addBody({x = -300, y = 70})
         crate:addBox(40, 40)
         hand = physics2d.newGrabber(world, {pickRadius = 30, strength = 40, hertz = 6, dampingRatio = 0.8})
         taken = hand:grab(-300, 20)
@@ -406,7 +406,7 @@ TEST_F(PhysicsFeaturesLuaTest, MovesCharactersAndDragsBodies) {
     // A pick with a radius finds a thin rod near the point, nearest first.
     // clang-format off
     fixture.runLua(R"(
-        rod = world:createBody({type = 'static', x = 1000, y = 0})
+        rod = world:addBody({type = 'static', x = 1000, y = 0})
         rod:addBox(4, 200)
     )");
     // clang-format on
@@ -417,7 +417,7 @@ TEST_F(PhysicsFeaturesLuaTest, PushesBodiesWithFieldsAndDrivesTopDownCars) {
     // clang-format off
     fixture.runLua(R"(
         space = physics2d.newWorld({gravity = {0, 0}})
-        ball = space:createBody({x = 200, y = 0})
+        ball = space:addBody({x = 200, y = 0})
         ball:addCircle(10)
         magnet = physics2d.newForceField(space, {kind = 'radial', x = 0, y = 0, radius = 400, strength = 1000, falloff = 'linear', linearDrag = 1, mask = 1})
         wind = physics2d.newForceField(space, {kind = 'directional', x = 0, y = 2000, width = 400, height = 400, strength = 500, direction = {0, -1}, acceleration = false, enabled = false})

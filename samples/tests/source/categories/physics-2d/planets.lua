@@ -20,7 +20,7 @@ local world = physics2d.newWorld({gravity = {0, 0}})
 physics2d.newForceField(world, {kind = 'radial', x = -330, y = 40, radius = 560, strength = 1400,
     falloff = 'inverseSquare', minDistance = 120})
 local speed = math.sqrt(1400 * 120 ^ 2 / distance)  -- The speed of a circular orbit.
-local moon = world:createBody({x = -330, y = 40 - distance, vx = speed})]]
+local moon = world:addBody({x = -330, y = 40 - distance, vx = speed})]]
 
 -- The gravity of each planet is the acceleration at its surface, and its moons are listed by orbit radius and size.
 Planets.worlds = {
@@ -77,7 +77,7 @@ function Planets:build()
     self.crashed, self.lost, self.steps = 0, 0, 0
 
     for index, spec in ipairs(Planets.worlds) do
-        local body = self.world:createBody({type = 'static', x = spec.x, y = spec.y})
+        local body = self.world:addBody({type = 'static', x = spec.x, y = spec.y})
         body:addCircle(spec.radius)
         body.data = {planet = true}
         local field = physics2d.newForceField(self.world, {kind = 'radial', x = spec.x, y = spec.y, radius = spec.reach, strength = spec.gravity, falloff = 'inverseSquare', minDistance = spec.radius})
@@ -106,7 +106,7 @@ function Planets:crash(body, other)
 end
 
 function Planets:body(x, y, vx, vy, radius)
-    local body = self.world:createBody({x = x, y = y, vx = vx, vy = vy})
+    local body = self.world:addBody({x = x, y = y, vx = vx, vy = vy})
     body:addCircle(radius)
     body.data = {trail = {}, radius = radius}
     self.orbiters[#self.orbiters + 1] = body

@@ -15,7 +15,7 @@ local Playground = haylen.class('Playground', PhysicsTest)
 
 Playground.code = [[
 world.gravity = {0, 980}  -- Writing it wakes every body.
-local body = world:createBody({x = x, y = y, linearDamping = 0.2, angularDamping = 0.5, gravityScale = 1})
+local body = world:addBody({x = x, y = y, linearDamping = 0.2, angularDamping = 0.5, gravityScale = 1})
 body:addBox(60, 60, {density = 1, friction = 0.6, restitution = 0.3})
 body:shapes()[1].restitution = 0.9  -- The material changes while it moves.
 body:applyImpulse(dragX * strength, dragY * strength)
@@ -82,7 +82,7 @@ function Playground:build()
     self.world = physics2d.newWorld({owner = self, gravity = {self.values.gravityX, self.values.gravityY}})
     self.grab = Grab(self.world)
     self.bodies, self.shots = {}, {}
-    local room = self.world:createBody({type = 'static'})
+    local room = self.world:addBody({type = 'static'})
     for _, wall in ipairs({{0, Playground.ground + 20, 1600, 40}, {0, -440, 1600, 40}, {-800, 0, 40, 900}, {800, 0, 40, 900}}) do
         room:addBox(wall[3], wall[4], {offsetX = wall[1], offsetY = wall[2]})
     end
@@ -107,7 +107,7 @@ end
 -- Drops a body of the chosen kind with the values of the panel, and chooses it.
 function Playground:drop(x, y)
     local values = self.values
-    local body = self.world:createBody({x = x, y = y, linearDamping = values.linearDamping, angularDamping = values.angularDamping, gravityScale = values.gravityScale})
+    local body = self.world:addBody({x = x, y = y, linearDamping = values.linearDamping, angularDamping = values.angularDamping, gravityScale = values.gravityScale})
     local material = {density = values.density, friction = values.friction, restitution = values.restitution}
     if self.kind == 'ball' then
         body:addCircle(32, material)
@@ -162,7 +162,7 @@ function Playground:shoot()
     local x, y, dx, dy = self:muzzle()
     local speed = self.values.shot
     local length = Playground.barrelLength
-    local ball = self.world:createBody({x = x + dx * length, y = y + dy * length, bullet = true, vx = dx * speed, vy = dy * speed})
+    local ball = self.world:addBody({x = x + dx * length, y = y + dy * length, bullet = true, vx = dx * speed, vy = dy * speed})
     ball:addCircle(12, {density = 4, restitution = 0.2})
     Look.dress(ball, 'iron')
     self.shots[#self.shots + 1] = ball

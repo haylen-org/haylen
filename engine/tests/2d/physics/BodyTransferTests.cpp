@@ -20,7 +20,7 @@ class BodyTransferTest : public ::testing::Test {
 };
 
 TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
-    Body2D ball = ground.createBody({.position = {100.0F, -50.0F}, .rotation = 0.5F, .velocity = {300.0F, -120.0F}, .angularVelocity = 2.0F, .linearDamping = 0.25F, .angularDamping = 0.5F, .gravityScale = 1.5F, .bullet = true, .sleepThreshold = 3.0F});
+    Body2D ball = ground.addBody({.position = {100.0F, -50.0F}, .rotation = 0.5F, .velocity = {300.0F, -120.0F}, .angularVelocity = 2.0F, .linearDamping = 0.25F, .angularDamping = 0.5F, .gravityScale = 1.5F, .bullet = true, .sleepThreshold = 3.0F});
     ball.addCircle(20.0F, {.density = 2.0F, .friction = 0.3F, .restitution = 0.8F});
     const float mass = ball.getMass();
     // Box2D holds a rotation as an approximate cosine and sine, so the moved body matches the rotation the body had, not the angle it was made with.
@@ -58,7 +58,7 @@ TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
 }
 
 TEST_F(BodyTransferTest, EveryKindOfShapeGoesAcrossWithItsMaterialFilterAndBehavior) {
-    Body2D crate = ground.createBody({.type = Body2D::Type::Kinematic, .position = {0.0F, 0.0F}});
+    Body2D crate = ground.addBody({.type = Body2D::Type::Kinematic, .position = {0.0F, 0.0F}});
     crate.addBox({80.0F, 40.0F}, {.filter = {.category = 4, .mask = 6, .group = -2}, .rotation = 0.3F, .tangentSpeed = 50.0F});
     crate.addCapsule({-30.0F, 30.0F}, {30.0F, 30.0F}, 10.0F, {.sensor = true, .sensorEvents = true});
     crate.addSegment({-40.0F, -40.0F}, {40.0F, -40.0F}, {.oneWay = math::Vec2{0.0F, -1.0F}});
@@ -110,7 +110,7 @@ TEST_F(BodyTransferTest, EveryKindOfShapeGoesAcrossWithItsMaterialFilterAndBehav
 
 TEST_F(BodyTransferTest, KeepsSizeSpeedAndHandSetMassInAWorldOfAnotherScale) {
     World2D fine({.gravity = {}, .pixelsPerMeter = 16.0F});
-    Body2D block = ground.createBody({.velocity = {200.0F, 0.0F}});
+    Body2D block = ground.addBody({.velocity = {200.0F, 0.0F}});
     block.addBox({64.0F, 32.0F});
     block.setMassData({.mass = 5.0F, .center = {10.0F, 0.0F}, .inertia = 9000.0F});
 
@@ -128,11 +128,11 @@ TEST_F(BodyTransferTest, KeepsSizeSpeedAndHandSetMassInAWorldOfAnotherScale) {
 }
 
 TEST_F(BodyTransferTest, JointsEndAndTheSameWorldIsRefused) {
-    Body2D anchor = ground.createBody({.type = Body2D::Type::Static});
+    Body2D anchor = ground.addBody({.type = Body2D::Type::Static});
     anchor.addBox({10.0F, 10.0F});
-    Body2D swing = ground.createBody({.position = {50.0F, 0.0F}});
+    Body2D swing = ground.addBody({.position = {50.0F, 0.0F}});
     swing.addCircle(10.0F);
-    const Joint2D joint = ground.createJoint(Joint2D::Type::Revolute, anchor, swing, {.anchorA = {0.0F, 0.0F}});
+    const Joint2D joint = ground.addJoint(Joint2D::Type::Revolute, anchor, swing, {.anchorA = {0.0F, 0.0F}});
 
     EXPECT_THROW((void)swing.moveToWorld(ground), std::invalid_argument);
     EXPECT_TRUE(swing.isValid());

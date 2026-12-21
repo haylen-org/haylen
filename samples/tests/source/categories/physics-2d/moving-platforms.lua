@@ -14,7 +14,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local MovingPlatforms = haylen.class('MovingPlatforms', PhysicsTest)
 
 MovingPlatforms.code = [[
-local platform = world:createBody({type = 'kinematic'})
+local platform = world:addBody({type = 'kinematic'})
 platform:addBox(200, 18, {friction = 0.9})
 platform:moveTo(x, y, rotation)  -- Each fixed step, so friction carries its loads.
 platform:setTransform(x, y, rotation)  -- A teleport slides out from under them.
@@ -57,7 +57,7 @@ function MovingPlatforms:build()
     for index = 1, 2 do
         local origin = index == 1 and -400 or 400
         local world = physics2d.newWorld({owner = self, gravity = {0, MovingPlatforms.gravity}})
-        local ground = world:createBody({type = 'static', x = origin, y = MovingPlatforms.ground + 30})
+        local ground = world:addBody({type = 'static', x = origin, y = MovingPlatforms.ground + 30})
         ground:addBox(800, 60)
         ground:addBox(20, 140, {offsetX = -390, offsetY = -100})
         ground:addBox(20, 140, {offsetX = 390, offsetY = -100})
@@ -75,7 +75,7 @@ function MovingPlatforms:build()
 end
 
 function MovingPlatforms:platform(half, kind, width, height)
-    local body = half.world:createBody({type = 'kinematic'})
+    local body = half.world:addBody({type = 'kinematic'})
     body:addBox(width, height, {friction = 0.9})
     Look.dress(body, 'steel')
     local platform = {body = body, kind = kind}
@@ -106,10 +106,10 @@ function MovingPlatforms:drop()
     for _, half in ipairs(self.halves) do
         for _, platform in ipairs(half.platforms) do
             local x, y = self:pathOf(half, platform.kind, self.time or 0)
-            local crate = half.world:createBody({x = x - 50, y = y - 40})
+            local crate = half.world:addBody({x = x - 50, y = y - 40})
             crate:addBox(44, 44, {friction = 0.8})
             Look.dress(crate, 'woodCrate')
-            local ball = half.world:createBody({x = x + 50, y = y - 40})
+            local ball = half.world:addBody({x = x + 50, y = y - 40})
             ball:addCircle(18, {friction = 0.8})
             Look.dress(ball, 'yellow', {spin = true})
             half.loads[#half.loads + 1] = {body = crate}

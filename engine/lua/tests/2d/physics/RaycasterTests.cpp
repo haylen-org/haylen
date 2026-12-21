@@ -16,14 +16,14 @@ TEST(WorldRaycastLuaTest, CastsRaysAndShapesFromLua) {
         world = physics2d.newWorld({gravity = {0, 0}})
         posts = {}
         for index = 1, 3 do
-            posts[index] = world:createBody({type = 'static', x = index * 100, y = 0})
+            posts[index] = world:addBody({type = 'static', x = index * 100, y = 0})
             posts[index]:addBox(10, 100, {category = index == 2 and 2 or 1, group = index == 3 and -3 or 0})
             posts[index].data = {name = 'post' .. index}
         end
-        mirror = world:createBody({type = 'static', x = 400, y = 0})
+        mirror = world:addBody({type = 'static', x = 400, y = 0})
         mirror:addBox(10, 1000, {category = 4})
         mirror.data = {name = 'right'}
-        leftMirror = world:createBody({type = 'static', x = -400, y = 0})
+        leftMirror = world:addBody({type = 'static', x = -400, y = 0})
         leftMirror:addBox(10, 1000, {category = 4})
         leftMirror.data = {name = 'left'}
         function names(hits)

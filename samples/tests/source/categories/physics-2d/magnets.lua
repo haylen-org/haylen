@@ -60,13 +60,13 @@ function Magnets:build()
     self.world = physics2d.newWorld({owner = self})
     self.crates, self.held = {}, nil
 
-    local ground = self.world:createBody({type = 'static', x = 0, y = Magnets.ground + 20})
+    local ground = self.world:addBody({type = 'static', x = 0, y = Magnets.ground + 20})
     ground:addBox(4000, 40)
     local random = m.random(48)
     for pile = 0, 4 do
         for row = 0, 2 do
             local steel = random:chance(0.5)
-            local crate = self.world:createBody({x = -560 + pile * 280 + random:range(-8, 8), y = Magnets.ground - Magnets.crate / 2 - row * (Magnets.crate + 2)})
+            local crate = self.world:addBody({x = -560 + pile * 280 + random:range(-8, 8), y = Magnets.ground - Magnets.crate / 2 - row * (Magnets.crate + 2)})
             crate:addBox(Magnets.crate, Magnets.crate, {category = steel and Magnets.steelCategory or Magnets.woodCategory, density = steel and 2 or 0.6})
             Look.dress(crate, steel and 'steelCrate' or 'woodCrate')
             self.crates[#self.crates + 1] = crate
@@ -78,7 +78,7 @@ end
 
 -- A kinematic body as large as the horseshoe holds it, so the crates the field pulls cling to the ends of its poles, and the field sits just above them. The first magnet pulls and the second one pushes.
 function Magnets:magnet(index, x, y, material)
-    local body = self.world:createBody({type = 'kinematic', x = x, y = y})
+    local body = self.world:addBody({type = 'kinematic', x = x, y = y})
     body:addBox(100, 30 + Magnets.poleEnd, {offsetY = (Magnets.poleEnd - 30) / 2, category = Magnets.magnetCategory})
     local sign = index == 1 and 1 or -1
     local field = physics2d.newForceField(self.world, {kind = 'radial', x = x, y = y + Magnets.poleOffset, radius = Magnets.radius, strength = sign * self.strength, falloff = 'linear', linearDrag = 1.5, mask = Magnets.steelCategory, enabled = self.enabled[index]})

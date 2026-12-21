@@ -231,7 +231,7 @@ void Terrain2D::rebuild(std::size_t index) {
     chunk.body.destroy();
     chunk.body = {};
     if (!chunk.outlines.empty()) {
-        chunk.body = world.createBody({.type = Body2D::Type::Static});
+        chunk.body = world.addBody({.type = Body2D::Type::Static});
         for (const std::vector<math::Vec2>& outline : chunk.outlines) {
             chunk.body.addChain(outline, true, options.shape);
         }

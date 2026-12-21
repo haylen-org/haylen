@@ -16,21 +16,21 @@ class JointRuntimeTest : public ::testing::Test {
     }
 
     Body2D box(math::Vec2 position, float density = 1.0F) {
-        Body2D body = world.createBody({.position = position});
+        Body2D body = world.addBody({.position = position});
         body.addBox({20.0F, 20.0F}, {.density = density});
         return body;
     }
 
     World2D world;
-    Body2D anchor = world.createBody({.type = Body2D::Type::Static});
+    Body2D anchor = world.addBody({.type = Body2D::Type::Static});
 };
 
 TEST_F(JointRuntimeTest, RevoluteJointsReportTheirAngleAndChangeWhileRunning) {
     World2D space({.gravity = {}});
-    const Body2D pin = space.createBody({.type = Body2D::Type::Static});
-    Body2D lever = space.createBody({.position = {50.0F, 0.0F}});
+    const Body2D pin = space.addBody({.type = Body2D::Type::Static});
+    Body2D lever = space.addBody({.position = {50.0F, 0.0F}});
     lever.addBox({100.0F, 10.0F});
-    Joint2D hinge = space.createJoint(Joint2D::Type::Revolute, pin, lever, {.enableSpring = true, .hertz = 4.0F, .dampingRatio = 0.7F});
+    Joint2D hinge = space.addJoint(Joint2D::Type::Revolute, pin, lever, {.enableSpring = true, .hertz = 4.0F, .dampingRatio = 0.7F});
     EXPECT_EQ(hinge.getType(), Joint2D::Type::Revolute);
     EXPECT_EQ(hinge.getBodyA(), pin);
     EXPECT_EQ(hinge.getBodyB(), lever);
@@ -74,7 +74,7 @@ TEST_F(JointRuntimeTest, RevoluteJointsReportTheirAngleAndChangeWhileRunning) {
 TEST_F(JointRuntimeTest, RopeJointsSlackAndLimitTheirLength) {
     // A distance joint with a spring of no stiffness is slack below its maximum, which reeling in shortens.
     Body2D hero = box({0.0F, 100.0F});
-    Joint2D rope = world.createJoint(Joint2D::Type::Distance, anchor, hero, {.anchorB = {0.0F, 100.0F}, .enableLimit = true, .lower = 0.0F, .upper = 200.0F, .enableSpring = true});
+    Joint2D rope = world.addJoint(Joint2D::Type::Distance, anchor, hero, {.anchorB = {0.0F, 100.0F}, .enableLimit = true, .lower = 0.0F, .upper = 200.0F, .enableSpring = true});
     float farthest = 0.0F;
     for (int step = 0; step < 300; ++step) {
         world.step(1.0F / 60.0F);
@@ -97,7 +97,7 @@ TEST_F(JointRuntimeTest, RopeJointsSlackAndLimitTheirLength) {
 TEST_F(JointRuntimeTest, PrismaticLiftsCarryLoadsToTheirLimit) {
     // A lift whose motor force is twice the weight of itself and its load raises the load to the upper limit.
     Body2D lift = box({0.0F, 0.0F});
-    Joint2D piston = world.createJoint(Joint2D::Type::Prismatic, anchor, lift, {.enableLimit = true, .lower = -300.0F, .upper = 0.0F, .enableMotor = true, .motorSpeed = -200.0F, .axis = {0.0F, 1.0F}});
+    Joint2D piston = world.addJoint(Joint2D::Type::Prismatic, anchor, lift, {.enableLimit = true, .lower = -300.0F, .upper = 0.0F, .enableMotor = true, .motorSpeed = -200.0F, .axis = {0.0F, 1.0F}});
     Body2D crate = box({0.0F, -21.0F});
     const float weight = (lift.getMass() + crate.getMass()) * 980.0F;
     piston.setMaxMotorForce(weight * 2.0F);
@@ -113,7 +113,7 @@ TEST_F(JointRuntimeTest, JointsBreakAboveTheirBreakForce) {
     // A weld holds a box under a break force of five times its weight, and lets go once the load passes it.
     Body2D shelf = box({0.0F, 0.0F});
     const float weight = shelf.getMass() * 980.0F;
-    Joint2D weld = world.createJoint(Joint2D::Type::Weld, anchor, shelf, {.breakForce = weight * 5.0F});
+    Joint2D weld = world.addJoint(Joint2D::Type::Weld, anchor, shelf, {.breakForce = weight * 5.0F});
     EXPECT_NEAR(weld.getBreakForce().value_or(0.0F), weight * 5.0F, weight * 0.01F);
     simulate(2.0F);
     EXPECT_TRUE(weld.isValid());
@@ -129,12 +129,12 @@ TEST_F(JointRuntimeTest, JointsBreakAboveTheirBreakForce) {
     EXPECT_EQ(breaks, 1U);
     EXPECT_FALSE(weld.isValid());
     EXPECT_GT(anvil.getMass(), 0.0F);
-    EXPECT_THROW((void)world.createJoint(Joint2D::Type::Weld, anchor, anvil, {.breakTorque = -1.0F}), std::invalid_argument);
+    EXPECT_THROW((void)world.addJoint(Joint2D::Type::Weld, anchor, anvil, {.breakTorque = -1.0F}), std::invalid_argument);
 }
 
 TEST_F(JointRuntimeTest, MotorAndMouseJointsChangeWhileRunning) {
     Body2D puppet = box({100.0F, 0.0F});
-    Joint2D motor = world.createJoint(Joint2D::Type::Motor, anchor, puppet, {.maxMotorForce = 100000.0F, .maxMotorTorque = 100000.0F});
+    Joint2D motor = world.addJoint(Joint2D::Type::Motor, anchor, puppet, {.maxMotorForce = 100000.0F, .maxMotorTorque = 100000.0F});
     EXPECT_NEAR(motor.getLinearOffset().x, 100.0F, 1e-3F);
     motor.setLinearOffset({0.0F, -100.0F});
     motor.setAngularOffset(0.5F);
@@ -148,7 +148,7 @@ TEST_F(JointRuntimeTest, MotorAndMouseJointsChangeWhileRunning) {
     EXPECT_FLOAT_EQ(motor.getDampingRatio(), 0.5F);
 
     Body2D crate = box({400.0F, 0.0F});
-    Joint2D drag = world.createJoint(Joint2D::Type::Mouse, anchor, crate, {.anchorB = {400.0F, 0.0F}});
+    Joint2D drag = world.addJoint(Joint2D::Type::Mouse, anchor, crate, {.anchorB = {400.0F, 0.0F}});
     drag.setMaxMotorForce(crate.getMass() * 40000.0F);
     drag.setHertz(6.0F);
     drag.setTarget({400.0F, -200.0F});

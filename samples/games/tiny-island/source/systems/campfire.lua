@@ -45,7 +45,7 @@ function campfire:buildBarrier()
         local angle = index / segments * math.pi * 2
         points[#points + 1] = {math.cos(angle) * self.radius, math.sin(angle) * self.radius}
     end
-    self.barrier = self.world:createBody({type = 'static', x = self.x, y = self.y})
+    self.barrier = self.world:addBody({type = 'static', x = self.x, y = self.y})
     self.barrier:addChain(points, true, {category = config.category.barrier, mask = config.category.enemy})
 end
 

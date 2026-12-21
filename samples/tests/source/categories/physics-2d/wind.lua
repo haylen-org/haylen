@@ -84,7 +84,7 @@ function Wind:build()
     self.grab = Grab(self.world)
     self.bodies, self.leaves, self.balloons = {}, {}, {}
 
-    local yard = self.world:createBody({type = 'static'})
+    local yard = self.world:addBody({type = 'static'})
     yard:addBox(4000, 40, {offsetY = Wind.ground + 20})
     yard:addBox(1600, 20, {offsetY = -430})
     yard:addBox(40, 900, {offsetX = -Wind.wall - 20, offsetY = 0})
@@ -98,19 +98,19 @@ function Wind:build()
     local spot = Wind.vortexSpot
     self.vortex = physics2d.newForceField(self.world, {kind = 'vortex', x = spot[1], y = spot[2], radius = spot[3], strength = self.force / 2, acceleration = false, enabled = self.enabled.vortex})
 
-    local crate = self.world:createBody({x = -560, y = Wind.ground - 32})
+    local crate = self.world:addBody({x = -560, y = Wind.ground - 32})
     crate:addBox(64, 64)
     Look.dress(crate, 'woodCrate')
-    local box = self.world:createBody({x = -400, y = Wind.ground - 30})
+    local box = self.world:addBody({x = -400, y = Wind.ground - 30})
     box:addBox(60, 60, {density = 0.05})
     Look.dress(box, Wind.cardboard)
     box.data.cardboard = true
-    local ball = self.world:createBody({x = -250, y = Wind.ground - 30})
+    local ball = self.world:addBody({x = -250, y = Wind.ground - 30})
     ball:addCircle(30, {density = 0.08, restitution = 0.4})
     Look.dress(ball, 'teal', {spin = true})
     self.bodies = {crate, box, ball}
     for index = 1, 4 do
-        local balloon = self.world:createBody({x = -500 + index * 150, y = -200, gravityScale = 0.1, linearDamping = 0.8})
+        local balloon = self.world:addBody({x = -500 + index * 150, y = -200, gravityScale = 0.1, linearDamping = 0.8})
         balloon:addCircle(26, {density = 0.05})
         balloon.data = {balloon = Look.toys[index + 1]}
         self.balloons[#self.balloons + 1] = balloon
@@ -143,7 +143,7 @@ end
 
 function Wind:dropLeaves(count)
     for _ = 1, count do
-        local leaf = self.world:createBody({x = self.random:range(-700, 300), y = self.random:range(-350, 100), rotation = self.random:range(0, math.pi), linearDamping = 3, angularDamping = 1.5})
+        local leaf = self.world:addBody({x = self.random:range(-700, 300), y = self.random:range(-350, 100), rotation = self.random:range(0, math.pi), linearDamping = 3, angularDamping = 1.5})
         leaf:addBox(34, 10, {density = 0.1})
         leaf.data = {colors = Wind.leafColors[self.random:integer(1, #Wind.leafColors)]}
         self.leaves[#self.leaves + 1] = leaf

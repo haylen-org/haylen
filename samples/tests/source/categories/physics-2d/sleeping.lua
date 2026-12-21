@@ -15,7 +15,7 @@ local Sleeping = haylen.class('Sleeping', PhysicsTest)
 
 Sleeping.code = [[
 local world = physics2d.newWorld({sleepEnabled = true})
-local block = world:createBody({x = 0, y = 345, sleepThreshold = 3.2})
+local block = world:addBody({x = 0, y = 345, sleepThreshold = 3.2})
 local asleep = not block.awake
 world:wakeAll()
 local stats = world:stats()
@@ -59,13 +59,13 @@ function Sleeping:build()
     for index, sleeping in ipairs({false, true}) do
         local origin = index == 1 and -400 or 400
         local world = physics2d.newWorld({owner = self, sleepEnabled = sleeping})
-        local ground = world:createBody({type = 'static', x = origin, y = Sleeping.ground + 30})
+        local ground = world:addBody({type = 'static', x = origin, y = Sleeping.ground + 30})
         ground:addBox(780, 60)
         local blocks = {}
         for row = 0, Sleeping.rows - 1 do
             for column = 0, Sleeping.rows - row - 1 do
                 local x = origin + (column - (Sleeping.rows - row) / 2 + 0.5) * (size + 1)
-                local block = world:createBody({x = x, y = Sleeping.ground - size / 2 - row * size, sleepThreshold = self.threshold})
+                local block = world:addBody({x = x, y = Sleeping.ground - size / 2 - row * size, sleepThreshold = self.threshold})
                 block:addBox(size, size)
                 Look.dress(block, Sleeping.awake)
                 blocks[#blocks + 1] = {body = block, look = block.data.look}
@@ -87,7 +87,7 @@ end
 function Sleeping:dropBall()
     local offset = self.random:range(-200, 200)
     for _, half in ipairs(self.halves) do
-        local ball = half.world:createBody({x = half.origin + offset, y = -400})
+        local ball = half.world:addBody({x = half.origin + offset, y = -400})
         ball:addCircle(26, {density = 4})
         Look.dress(ball, 'red', {spin = true})
         half.balls[#half.balls + 1] = ball

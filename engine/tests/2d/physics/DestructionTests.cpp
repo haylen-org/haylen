@@ -24,7 +24,7 @@ class DestructionTest : public ::testing::Test {
     }
 
     Body2D crate(math::Vec2 position, float size = 20.0F) {
-        Body2D body = world.createBody({.position = position});
+        Body2D body = world.addBody({.position = position});
         body.addBox({size, size});
         return body;
     }
@@ -65,7 +65,7 @@ TEST_F(DestructionTest, TerrainBuildsChainsFromFilledShapes) {
     EXPECT_NEAR(area, 512.0F * 154.0F, 96.0F);
 
     // A ball dropped onto the ground comes to rest on its surface.
-    Body2D ball = world.createBody({.position = {100.0F, 50.0F}});
+    Body2D ball = world.addBody({.position = {100.0F, 50.0F}});
     ball.addCircle(8.0F);
     simulate(2.0F);
     EXPECT_NEAR(ball.getPosition().y, 94.0F, 1.5F);
@@ -99,7 +99,7 @@ TEST_F(DestructionTest, CarvingRebuildsOnlyTheChunksItTouches) {
     EXPECT_NEAR(area, 512.0F * (256.0F - 78.0F) - craters, craters * 0.1F);
 
     // A ball dropped into the crater falls below the untouched ground level.
-    Body2D ball = world.createBody({.position = {128.0F, 20.0F}});
+    Body2D ball = world.addBody({.position = {128.0F, 20.0F}});
     ball.addCircle(6.0F);
     simulate(2.0F);
     EXPECT_GT(ball.getPosition().y, 85.0F);
@@ -166,7 +166,7 @@ TEST_F(DestructionTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
     Body2D close = crate({40.0F, 0.0F});
     Body2D far = crate({100.0F, -60.0F});
     Body2D behind = crate({0.0F, 80.0F});
-    Body2D wall = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 40.0F}});
+    Body2D wall = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 40.0F}});
     wall.addBox({100.0F, 10.0F});
 
     const std::vector<Explosion2D::Hit> hits = Explosion2D::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .occlusion = true});
@@ -198,9 +198,9 @@ TEST_F(DestructionTest, ExplosionsSeeThroughSensorsAndShapesTheirFilterSkips) {
     world.setGravity({});
     Body2D belowSensor = crate({0.0F, 80.0F});
     Body2D aboveGlass = crate({0.0F, -80.0F});
-    Body2D zone = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 40.0F}});
+    Body2D zone = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 40.0F}});
     zone.addBox({100.0F, 10.0F}, {.sensor = true});
-    Body2D glass = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, -40.0F}});
+    Body2D glass = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, -40.0F}});
     glass.addBox({100.0F, 10.0F}, {.filter = {.category = 2}});
 
     const std::vector<Explosion2D::Hit> hits = Explosion2D::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .occlusion = true, .filter = {.mask = 1}});
@@ -224,7 +224,7 @@ TEST_F(DestructionTest, FracturesSplitShapesIntoCoveringPieces) {
 
 TEST_F(DestructionTest, ShatteringReplacesABodyWithMovingPieces) {
     world.setGravity({});
-    Body2D box = world.createBody({.position = {50.0F, 50.0F}, .rotation = 0.3F, .velocity = {30.0F, 0.0F}});
+    Body2D box = world.addBody({.position = {50.0F, 50.0F}, .rotation = 0.3F, .velocity = {30.0F, 0.0F}});
     box.addBox({60.0F, 40.0F}, {.density = 2.0F, .friction = 0.2F});
     const float mass = box.getMass();
     const float rotation = box.getRotation();
@@ -241,14 +241,14 @@ TEST_F(DestructionTest, ShatteringReplacesABodyWithMovingPieces) {
 
     EXPECT_NEAR(total, mass, mass * 0.01F);
 
-    Body2D round = world.createBody({});
+    Body2D round = world.addBody({});
     round.addCircle(10.0F);
     EXPECT_TRUE(Fracture2D::shatter(round, {}).empty());
     EXPECT_TRUE(round.isValid());
     EXPECT_THROW((void)Fracture2D::shatter(box, {}), std::logic_error);
 
     // Pieces of a sliver are thinner than the tolerance of Box2D, so the fracture gives none and leaves the sliver whole.
-    Body2D sliver = world.createBody({.position = {0.0F, 300.0F}});
+    Body2D sliver = world.addBody({.position = {0.0F, 300.0F}});
     sliver.addBox({100.0F, 0.5F});
     const std::size_t bodies = world.getBodyCount();
     EXPECT_TRUE(Fracture2D::shatter(sliver, {.pieces = 4}).empty());
@@ -259,7 +259,7 @@ TEST_F(DestructionTest, ShatteringReplacesABodyWithMovingPieces) {
 TEST_F(DestructionTest, ShatteringIntoManyPiecesLeavesOutOnlySlivers) {
     // Thirty cells gathered around the impact meet in slivers thinner than the tolerance of Box2D, which the fracture leaves out instead of failing, and the pieces keep nearly all the mass, short of slivers and of dust below the minimum area.
     for (std::uint64_t seed = 1; seed <= 40; ++seed) {
-        Body2D crate = world.createBody({.position = {0.0F, 0.0F}});
+        Body2D crate = world.addBody({.position = {0.0F, 0.0F}});
         crate.addBox({80.0F, 80.0F});
         const float mass = crate.getMass();
         const math::Vec2 impact{static_cast<float>(seed % 7) * 3.0F - 9.0F, static_cast<float>(seed % 5) * 4.0F - 8.0F};

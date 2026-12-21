@@ -19,7 +19,7 @@ Grabber2D::Grabber2D(World2D& owner, const Options& settings) : world(owner) {
     setHertz(settings.hertz);
     setDampingRatio(settings.dampingRatio);
     options.filter = settings.filter;
-    anchor = world.createBody({.type = Body2D::Type::Static});
+    anchor = world.addBody({.type = Body2D::Type::Static});
 }
 
 Grabber2D::~Grabber2D() {
@@ -97,7 +97,7 @@ std::optional<Body2D> Grabber2D::grab(math::Vec2 point) {
         const b2Vec2 location = Box2DConverter::toMeters(point, scale);
         const math::Vec2 grip = b2Shape_TestPoint(id, location) ? point : Box2DConverter::toPixels(b2Shape_GetClosestPoint(id, location), scale);
         const float force = options.strength * getConnectedMass(body) * math::Math::kStandardGravity * scale;
-        joint = world.createJoint(Joint2D::Type::Mouse, anchor, body, {.anchorB = grip, .maxMotorForce = force, .hertz = options.hertz, .dampingRatio = options.dampingRatio});
+        joint = world.addJoint(Joint2D::Type::Mouse, anchor, body, {.anchorB = grip, .maxMotorForce = force, .hertz = options.hertz, .dampingRatio = options.dampingRatio});
         held = body;
         target = grip;
         const b2Vec2 local = b2Body_GetLocalPoint(b2LoadBodyId(body.getId()), Box2DConverter::toMeters(grip, scale));

@@ -16,7 +16,7 @@ class ContactTest : public ::testing::Test {
     static constexpr float kSpeed = 640.0F;
 
     ContactTest() {
-        Body2D floor = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 200.0F}});
+        Body2D floor = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 200.0F}});
         floor.addBox({400.0F, 20.0F});
         crate.addBox({32.0F, 32.0F});
     }
@@ -35,7 +35,7 @@ class ContactTest : public ::testing::Test {
     }
 
     World2D world{{.gravity = {}, .pixelsPerMeter = 64.0F}};
-    Body2D crate = world.createBody({.position = {0.0F, 0.0F}, .velocity = {0.0F, kSpeed}});
+    Body2D crate = world.addBody({.position = {0.0F, 0.0F}, .velocity = {0.0F, kSpeed}});
 };
 
 // A contact that begins reports the impact the step solved: how fast its points closed in before the solve, the normal, the impulse of each point that stopped the crate and where the points are.
@@ -68,9 +68,9 @@ TEST_F(ContactTest, ReportsTheContactOfAHit) {
 // A crate at rest on the floor pushes it with its weight, so the impulses of its contact over a sub-step stand for its mass times the gravity, and it closes in on nothing.
 TEST(ContactRestTest, ReportsTheWeightOfABodyAtRest) {
     World2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F});
-    Body2D floor = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 100.0F}});
+    Body2D floor = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 100.0F}});
     floor.addBox({400.0F, 20.0F});
-    Body2D crate = world.createBody({.position = {0.0F, 70.0F}});
+    Body2D crate = world.addBody({.position = {0.0F, 70.0F}});
     crate.addBox({40.0F, 40.0F});
 
     constexpr float kStep = 1.0F / 60.0F;

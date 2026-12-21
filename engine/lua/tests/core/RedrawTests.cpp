@@ -204,7 +204,7 @@ TEST_F(RedrawTest, ParticlesThatLiveKeepDrawing) {
 
 TEST_F(RedrawTest, AwakeBodiesKeepDrawing) {
     const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
-    fixture->runLua("world = require('haylen.physics2d').newWorld({gravity = {0, 0}}) body = world:createBody({type = 'dynamic', x = 0, y = 0})");
+    fixture->runLua("world = require('haylen.physics2d').newWorld({gravity = {0, 0}}) body = world:addBody({type = 'dynamic', x = 0, y = 0})");
     EXPECT_EQ(drawn(*fixture, 5), 5U);
 
     fixture->runLua("world:destroy()");

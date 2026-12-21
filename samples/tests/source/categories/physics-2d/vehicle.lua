@@ -78,7 +78,7 @@ function Vehicle:build()
     for index = 2, #road - 1 do
         self.surface[#self.surface + 1] = road[index]
     end
-    self.ground = self.world:createBody({type = 'static'})
+    self.ground = self.world:addBody({type = 'static'})
     self.ground:addChain(road, false, {friction = 0.9})
     self.terrain = Scenery.newTerrain(self.surface, 2000)
     self.signs = {}

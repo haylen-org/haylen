@@ -112,7 +112,7 @@ void TileCollision2D::build(const tiled::Layer& layer, math::Vec2 origin) {
         const CollisionFilter2D filter = layerFilter(layer);
         const tiled::MapQuery query(*map);
         const bool wholeLayer = layer.type == "collision";
-        Body2D body = world.createBody({.type = Body2D::Type::Static});
+        Body2D body = world.addBody({.type = Body2D::Type::Static});
         std::vector<math::Vec2> points;
         std::vector<Shape> shapes;
         for (const tiled::Object& object : layer.objects) {
@@ -136,7 +136,7 @@ void TileCollision2D::build(const tiled::Layer& layer, math::Vec2 origin) {
     }
 
     const CollisionFilter2D filter = layerFilter(layer);
-    auto tiles = std::make_unique<TileLayerCollision2D>(world.createBody({.type = Body2D::Type::Static}), layer.id, origin, map->tileSize, filter);
+    auto tiles = std::make_unique<TileLayerCollision2D>(world.addBody({.type = Body2D::Type::Static}), layer.id, origin, map->tileSize, filter);
     map->forEachCell(layer, [&](int column, int row, std::uint32_t gid) { fillCell(*tiles, column, row, gid); });
     tiles->update();
     const Body2D body = tiles->getBody();

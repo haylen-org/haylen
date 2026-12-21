@@ -99,7 +99,7 @@ Character2D::Character2D(World2D& owner, const Options& settings) : world(owner)
     setMaxSlope(options.maxSlope);
     setSnapDistance(options.snapDistance);
 
-    body = world.createBody({.type = Body2D::Type::Kinematic, .position = position, .locks = {.rotation = true}});
+    body = world.addBody({.type = Body2D::Type::Kinematic, .position = position, .locks = {.rotation = true}});
     const float top = -options.height * 0.5F + options.radius;
     const float bottom = options.height * 0.5F - options.stepHeight - options.radius;
     body.addCapsule({0.0F, top}, {0.0F, bottom}, options.radius, {.filter = options.filter, .contactEvents = false, .hitEvents = false});

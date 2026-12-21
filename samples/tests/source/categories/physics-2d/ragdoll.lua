@@ -57,10 +57,10 @@ function Ragdoll:build()
     self.grab = Grab(self.world)
     self.dolls, self.groups = {}, 0
 
-    local ground = self.world:createBody({type = 'static', x = 0, y = Ragdoll.ground + 30})
+    local ground = self.world:addBody({type = 'static', x = 0, y = Ragdoll.ground + 30})
     ground:addBox(8000, 60)
     -- Solid steps reach down to the ground, so no limb wedges under a step above it.
-    local stairs = self.world:createBody({type = 'static'})
+    local stairs = self.world:addBody({type = 'static'})
     for step = 0, Ragdoll.steps - 1 do
         local top = Ragdoll.ground - (Ragdoll.steps - step) * Ragdoll.stepHeight
         local left = step == 0 and Ragdoll.stairLeft - 900 or Ragdoll.stairLeft + step * Ragdoll.stepWidth
@@ -69,7 +69,7 @@ function Ragdoll:build()
     end
 
     local wallHeight = Ragdoll.wallRows * Ragdoll.stepHeight
-    local wall = self.world:createBody({type = 'static', x = Ragdoll.wall + 450, y = Ragdoll.ground - wallHeight / 2})
+    local wall = self.world:addBody({type = 'static', x = Ragdoll.wall + 450, y = Ragdoll.ground - wallHeight / 2})
     wall:addBox(900, wallHeight)
 
     self:drop(Ragdoll.stairLeft + 60, Ragdoll.ground - Ragdoll.steps * Ragdoll.stepHeight - 180)

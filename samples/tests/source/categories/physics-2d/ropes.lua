@@ -51,7 +51,7 @@ function Ropes:build()
     self.grab = Grab(self.world)
     self.bodies = {}
 
-    local ground = self.world:createBody({type = 'static', x = 0, y = Ropes.ground + 30})
+    local ground = self.world:addBody({type = 'static', x = 0, y = Ropes.ground + 30})
     ground:addBox(8000, 60)
     self.statics = {}
     self:static(0, Ropes.beam, 1520, 26)
@@ -84,14 +84,14 @@ function Ropes:build()
 end
 
 function Ropes:static(x, y, width, height)
-    local body = self.world:createBody({type = 'static', x = x, y = y})
+    local body = self.world:addBody({type = 'static', x = x, y = y})
     body:addBox(width, height)
     Look.dress(body, 'darkWood')
     self.statics[#self.statics + 1] = body
 end
 
 function Ropes:body(x, y, build, material)
-    local body = self.world:createBody({x = x, y = y})
+    local body = self.world:addBody({x = x, y = y})
     build(body)
     if material then
         Look.dress(body, material)

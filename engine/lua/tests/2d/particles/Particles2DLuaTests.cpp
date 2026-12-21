@@ -129,7 +129,7 @@ TEST(Particles2DLuaTest, ReadsParticlesAndSteersEmitters) {
         bolt:setShapePoints({{0, 50}, {0, 100}})
         bolt:burst(5)
         world = physics2d.newWorld({gravity = {0, 0}})
-        wall = world:createBody({type = 'static', x = 60})
+        wall = world:addBody({type = 'static', x = 60})
         wall:addBox(10, 200)
         rain = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, lifetime = 5, speed = 300, direction = 0, spread = 0, collision = {type = 'world', result = 'die'}})
         rain:setCollisionWorld(world, {category = 1, mask = 1})
@@ -186,7 +186,7 @@ TEST(Particles2DLuaTest, CreatesSystemsTrailsAndImageShapes) {
     // clang-format off
     fixture.runLua(R"(
         local world = require('haylen.physics2d').newWorld({gravity = {0, 0}})
-        world:createBody({type = 'static', x = 200}):addBox(10, 400)
+        world:addBody({type = 'static', x = 200}):addBox(10, 400)
         local ring = system:emitter('ring')
         ring:configure({bursts = {}, speed = 300, direction = 0, spread = 0, lifetime = 5, collision = {type = 'world', result = 'die'}})
         ring:setCollisionWorld(world)

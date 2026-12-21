@@ -87,25 +87,25 @@ function DebugDrawings:build()
     local random = m.random(5)
 
     local pivot = DebugDrawings.pivot
-    local ground = self.world:createBody({type = 'static', x = 0, y = DebugDrawings.ground + 30})
+    local ground = self.world:addBody({type = 'static', x = 0, y = DebugDrawings.ground + 30})
     ground:addBox(8000, 60)
     ground:addBox(24, DebugDrawings.ground - pivot[2] + 30, {offsetX = DebugDrawings.post, offsetY = (pivot[2] - 30 - DebugDrawings.ground) / 2 - 30})
     for _ = 1, DebugDrawings.crates do
-        local body = self.world:createBody({x = random:range(-560, 260), y = random:range(-380, 100), rotation = random:range(0, math.pi)})
+        local body = self.world:addBody({x = random:range(-560, 260), y = random:range(-380, 100), rotation = random:range(0, math.pi)})
         body:addBox(DebugDrawings.crate, DebugDrawings.crate, {density = 1, friction = 0.6})
         self.bodies[#self.bodies + 1] = body
     end
 
-    local anchor = self.world:createBody({type = 'static', x = pivot[1], y = pivot[2]})
-    self.bob = self.world:createBody({x = pivot[1] + 180, y = pivot[2] + 120})
+    local anchor = self.world:addBody({type = 'static', x = pivot[1], y = pivot[2]})
+    self.bob = self.world:addBody({x = pivot[1] + 180, y = pivot[2] + 120})
     self.bob:addBox(52, 62, {density = 2})
-    self.world:createJoint('revolute', anchor, self.bob, {ax = pivot[1], ay = pivot[2]})
+    self.world:addJoint('revolute', anchor, self.bob, {ax = pivot[1], ay = pivot[2]})
 
-    local left = self.world:createBody({x = 460, y = 120})
+    local left = self.world:addBody({x = 460, y = 120})
     left:addCircle(30)
-    local right = self.world:createBody({x = 640, y = 120})
+    local right = self.world:addBody({x = 640, y = 120})
     right:addCircle(30)
-    self.world:createJoint('distance', left, right, {ax = 460, ay = 120, bx = 640, by = 120, enableSpring = true, hertz = 2, dampingRatio = 0.2})
+    self.world:addJoint('distance', left, right, {ax = 460, ay = 120, bx = 640, by = 120, enableSpring = true, hertz = 2, dampingRatio = 0.2})
     self.coins = {left, right}
     self.bodies[#self.bodies + 1] = self.bob
     self.bodies[#self.bodies + 1] = left

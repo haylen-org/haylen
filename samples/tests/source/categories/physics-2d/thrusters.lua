@@ -92,15 +92,15 @@ function Thrusters:build()
     self.throttles = {0, 0}
     self.autopilot = true
 
-    local ground = self.world:createBody({type = 'static'})
+    local ground = self.world:addBody({type = 'static'})
     ground:addChain(Thrusters.terrain, false, {friction = 0.8})
     local pad = Thrusters.pad
-    self.padBody = self.world:createBody({type = 'static', x = pad[1], y = pad[2]})
+    self.padBody = self.world:addBody({type = 'static', x = pad[1], y = pad[2]})
     self.padBody:addBox(pad[3], 16, {friction = 0.9})
     self.padSensor = self.padBody:addBox(pad[3], 60, {offsetY = -38, sensor = true})
 
     local start = Thrusters.start
-    self.lander = self.world:createBody({x = start[1], y = start[2], angularDamping = 4})
+    self.lander = self.world:addBody({x = start[1], y = start[2], angularDamping = 4})
     self.lander:addPolygon(Thrusters.hull)
     self.lander:addCapsule(-30, 10, -50, 40, 5)
     self.lander:addCapsule(30, 10, 50, 40, 5)

@@ -254,7 +254,7 @@ void World2D::checkLive() const {
     }
 }
 
-Body2D World2D::createBody(const Body2D::Options& options) {
+Body2D World2D::addBody(const Body2D::Options& options) {
     b2BodyDef def = b2DefaultBodyDef();
     def.type = Box2DConverter::toBodyType(options.type);
     def.position = Box2DConverter::toMeters(options.position, pixelsPerMeter);
@@ -288,7 +288,7 @@ void World2D::countObjects() {
     liveContacts.set(static_cast<std::size_t>(counters.contactCount));
 }
 
-Joint2D World2D::createJoint(Joint2D::Type type, Body2D first, Body2D second, const Joint2D::Options& options) {
+Joint2D World2D::addJoint(Joint2D::Type type, Body2D first, Body2D second, const Joint2D::Options& options) {
     if (!first.isValid() || !second.isValid() || first.getWorld() != this || second.getWorld() != this) {
         throw std::invalid_argument("A joint needs two bodies of this world.");
     }

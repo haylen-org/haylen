@@ -14,10 +14,10 @@ local Scenery = require('categories.physics-2d.scenery')
 local LocksAndAir = haylen.class('LocksAndAir', PhysicsTest)
 
 LocksAndAir.code = [[
-local sledge = world:createBody({x = -520, y = 40, lockY = true, lockRotation = true})
-local turnstile = world:createBody({x = -390, y = 220, lockX = true, lockY = true})
+local sledge = world:addBody({x = -520, y = 40, lockY = true, lockRotation = true})
+local turnstile = world:addBody({x = -390, y = 220, lockX = true, lockY = true})
 gate:addBox(6, 320, {sensor = true})  -- Shots that cross it within one step still count.
-local shot = world:createBody({x = -170, y = 110, vx = 4800, continuousThreshold = 0.1})
+local shot = world:addBody({x = -170, y = 110, vx = 4800, continuousThreshold = 0.1})
 physics2d.newForceField(world, {kind = 'wind', x = 520, y = 60, width = 480, height = 560,
     direction = {1, 0}, strength = 400, lift = 0.6})  -- Air that sails tilted plates.]]
 
@@ -73,7 +73,7 @@ function LocksAndAir:build()
     self.balls, self.shots, self.plates = {}, {}, {}
     self.fired, self.counted = 0, 0
 
-    local yard = self.world:createBody({type = 'static'})
+    local yard = self.world:addBody({type = 'static'})
     yard:addBox(4000, 40, {offsetY = LocksAndAir.ground + 20})
     yard:addBox(40, 900, {offsetX = -LocksAndAir.wall - 20})
     yard:addBox(40, 900, {offsetX = LocksAndAir.wall + 20})
@@ -81,13 +81,13 @@ function LocksAndAir:build()
     yard:addBox(40, 900, {offsetX = 260})
 
     -- The left stage: a lift that only rises and falls, a sledge that only slides at its height and a turnstile that only turns.
-    self.liftBody = self.world:createBody({x = LocksAndAir.liftX, y = 120})
+    self.liftBody = self.world:addBody({x = LocksAndAir.liftX, y = 120})
     self.liftBody:addBox(110, 18)
     Look.dress(self.liftBody, 'steel')
-    self.sledge = self.world:createBody({x = -520, y = LocksAndAir.sledgeY})
+    self.sledge = self.world:addBody({x = -520, y = LocksAndAir.sledgeY})
     self.sledge:addBox(120, 22, {friction = 0.1})
     Look.dress(self.sledge, 'woodCrate')
-    self.turnstile = self.world:createBody({x = -390, y = 220})
+    self.turnstile = self.world:addBody({x = -390, y = 220})
     self.turnstile:addBox(180, 16)
     self.turnstile:addBox(16, 180)
     Look.dress(self.turnstile, 'gold')
@@ -95,9 +95,9 @@ function LocksAndAir:build()
     self:dropBalls()
 
     -- The middle stage: a gate of a thin sensor between the cannon and its target.
-    self.gate = self.world:createBody({type = 'static', x = LocksAndAir.gateX, y = LocksAndAir.cannon[2]})
+    self.gate = self.world:addBody({type = 'static', x = LocksAndAir.gateX, y = LocksAndAir.cannon[2]})
     self.gate:addBox(6, 320, {sensor = true})
-    local target = self.world:createBody({type = 'static', x = LocksAndAir.target, y = LocksAndAir.cannon[2]})
+    local target = self.world:addBody({type = 'static', x = LocksAndAir.target, y = LocksAndAir.cannon[2]})
     target:addBox(30, 240)
     Look.dress(target, 'iron')
     self.target = target
@@ -115,7 +115,7 @@ function LocksAndAir:build()
     self.field = physics2d.newForceField(self.world, {kind = 'wind', x = wind.x, y = wind.y, width = wind.width, height = wind.height, direction = {1, 0}, strength = self.speed, lift = self.lift})
     self:dropPlates(8)
     for index = 1, 2 do
-        local ball = self.world:createBody({x = 340 + index * 90, y = LocksAndAir.ground - 40})
+        local ball = self.world:addBody({x = 340 + index * 90, y = LocksAndAir.ground - 40})
         ball:addCircle(26, {density = 4, restitution = 0.2})
         Look.dress(ball, 'iron', {spin = true})
         self.plates[#self.plates + 1] = ball
@@ -135,7 +135,7 @@ end
 
 function LocksAndAir:dropBalls()
     for _ = 1, 5 do
-        local ball = self.world:createBody({x = self.random:range(-740, -300), y = self.random:range(-360, -200)})
+        local ball = self.world:addBody({x = self.random:range(-740, -300), y = self.random:range(-360, -200)})
         ball:addCircle(self.random:range(14, 22), {restitution = 0.3})
         Look.dress(ball, 'blue')
         self.balls[#self.balls + 1] = ball
@@ -147,7 +147,7 @@ end
 
 function LocksAndAir:fire()
     local cannon = LocksAndAir.cannon
-    local shot = self.world:createBody({x = cannon[1] + 30, y = cannon[2], vx = 4800, gravityScale = 0, continuousThreshold = 0.1})
+    local shot = self.world:addBody({x = cannon[1] + 30, y = cannon[2], vx = 4800, gravityScale = 0, continuousThreshold = 0.1})
     shot:addCircle(6, {density = 4})
     Look.dress(shot, 'yellow')
     shot.data.shot = true
@@ -161,7 +161,7 @@ end
 function LocksAndAir:dropPlates(count)
     local wind = LocksAndAir.wind
     for _ = 1, count do
-        local plate = self.world:createBody({x = self.random:range(wind.x - wind.width / 2 + 30, wind.x), y = self.random:range(-300, 0), rotation = self.random:range(-0.6, 0.6)})
+        local plate = self.world:addBody({x = self.random:range(wind.x - wind.width / 2 + 30, wind.x), y = self.random:range(-300, 0), rotation = self.random:range(-0.6, 0.6)})
         plate:addBox(54, 6, {density = 2.5})
         Look.dress(plate, LocksAndAir.plateColors[self.random:integer(1, #LocksAndAir.plateColors)])
         self.plates[#self.plates + 1] = plate

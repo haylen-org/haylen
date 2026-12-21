@@ -69,7 +69,7 @@ function OneWay:build()
     self.time = 0
 
     -- The walls reach far above the stage, so the hero never jumps over them, while only their pillars up to the caps show.
-    local ground = self.world:createBody({type = 'static', x = 0, y = OneWay.groundY + 30})
+    local ground = self.world:addBody({type = 'static', x = 0, y = OneWay.groundY + 30})
     ground:addBox(8000, 60, {category = OneWay.solidCategory})
     for _, side in ipairs({-1, 1}) do
         ground:addBox(40, 2000, {offsetX = side * OneWay.wallX, offsetY = -1030, category = OneWay.solidCategory})
@@ -83,12 +83,12 @@ function OneWay:build()
     self.lift = self:platform('kinematic', OneWay.lift[1], OneWay.lift[2], OneWay.lift[3])
 
     local reach = OneWay.height / 2 - OneWay.radius
-    self.hero = self.world:createBody({x = -660, y = OneWay.groundY - OneWay.height / 2 - 4, lockRotation = true, sleepEnabled = false})
+    self.hero = self.world:addBody({x = -660, y = OneWay.groundY - OneWay.height / 2 - 4, lockRotation = true, sleepEnabled = false})
     self.hero:addCapsule(0, -reach, 0, reach, OneWay.radius, {friction = 0, category = OneWay.heroCategory})
 end
 
 function OneWay:platform(kind, x, y, width)
-    local body = self.world:createBody({type = kind, x = x, y = y})
+    local body = self.world:addBody({type = kind, x = x, y = y})
     local shape = body:addBox(width, OneWay.thickness, {category = OneWay.oneWayCategory, oneWay = {0, -1}, friction = 0.8})
     Look.dress(body, kind == 'static' and 'wood' or 'steel')
     self.platforms[#self.platforms + 1] = {body = body, shape = shape, width = width}

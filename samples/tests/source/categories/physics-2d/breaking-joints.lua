@@ -18,9 +18,9 @@ local BreakingJoints = haylen.class('BreakingJoints', PhysicsTest)
 
 BreakingJoints.code = [[
 local weight = crate.mass * 980  -- The weight of one crate.
-local shelf = world:createJoint('weld', wall, board, {ax = -740, ay = -170})
+local shelf = world:addJoint('weld', wall, board, {ax = -740, ay = -170})
 shelf.breakForce, shelf.breakTorque = weight * 12, weight * 480
-local hinge = world:createJoint('revolute', plank, nextPlank, {ax = x, ay = 110})
+local hinge = world:addJoint('revolute', plank, nextPlank, {ax = x, ay = 110})
 hinge.breakForce = weight * 12
 world:on('jointBreak', function(joint, info) spark(info.second, info.force) end)]]
 
@@ -77,7 +77,7 @@ function BreakingJoints:build()
     self.grab = Grab(self.world)
     self.bodies, self.labels, self.lamps, self.breaks = {}, {}, {}, 0
     local ground = BreakingJoints.ground
-    local wall = self.world:createBody({type = 'static'})
+    local wall = self.world:addBody({type = 'static'})
     wall:addBox(40, 560, {offsetX = -760, offsetY = ground - 280})
     wall:addBox(8000, 60, {offsetY = ground + 30})
     wall:addBox(120, ground - BreakingJoints.deck, {offsetX = -60, offsetY = (ground + BreakingJoints.deck) / 2})
@@ -95,7 +95,7 @@ function BreakingJoints:build()
     for row = 0, 2 do
         local y = -170 + row * 140
         local shelf = self:add(-640, y, function(body) body:addBox(200, 18) end, 'wood')
-        self.world:createJoint('weld', wall, shelf, {ax = -740, ay = y, breakForce = weight * self.strength, breakTorque = weight * self.strength * 40})
+        self.world:addJoint('weld', wall, shelf, {ax = -740, ay = y, breakForce = weight * self.strength, breakTorque = weight * self.strength * 40})
         self.shelves[#self.shelves + 1] = shelf
     end
 
@@ -106,10 +106,10 @@ function BreakingJoints:build()
         local a, b = joints[plank], joints[plank + 1]
         local body = self:add((a[1] + b[1]) / 2, deck + (a[2] + b[2]) / 2, function(body) body:addBox(pitch - 2, 16) end, 'wood')
         body.rotation = math.atan(b[2] - a[2], b[1] - a[1])
-        self.world:createJoint('revolute', previous, body, {ax = a[1], ay = deck + a[2], breakForce = weight * self.strength})
+        self.world:addJoint('revolute', previous, body, {ax = a[1], ay = deck + a[2], breakForce = weight * self.strength})
         previous = body
     end
-    self.world:createJoint('revolute', previous, wall, {ax = 640, ay = deck, breakForce = weight * self.strength})
+    self.world:addJoint('revolute', previous, wall, {ax = 640, ay = deck, breakForce = weight * self.strength})
 
     for _, x in ipairs(BreakingJoints.lamps) do
         local hook, link = wall, nil
@@ -117,13 +117,13 @@ function BreakingJoints:build()
         local top, length = BreakingJoints.gantry.y + 10, BreakingJoints.link
         for index = 1, BreakingJoints.links do
             link = self:add(x, top + (index - 0.5) * length, function(body) body:addBox(6, length) end)
-            self.world:createJoint('revolute', hook, link, {ax = x, ay = top + (index - 1) * length, breakForce = weight * self.strength * 0.5})
+            self.world:addJoint('revolute', hook, link, {ax = x, ay = top + (index - 1) * length, breakForce = weight * self.strength * 0.5})
             links[index] = link
             hook = link
         end
         local bottom = top + BreakingJoints.links * length
         local shade = self:add(x, bottom + 20, function(body) body:addPolygon({{-40, 20}, {-16, -20}, {16, -20}, {40, 20}}) end, 'gold')
-        self.world:createJoint('revolute', hook, shade, {ax = x, ay = bottom, breakForce = weight * self.strength * 0.5})
+        self.world:addJoint('revolute', hook, shade, {ax = x, ay = bottom, breakForce = weight * self.strength * 0.5})
         self.lamps[#self.lamps + 1] = {links = links, shade = shade}
     end
 
@@ -173,7 +173,7 @@ function BreakingJoints:sag(span, count, pitch)
 end
 
 function BreakingJoints:add(x, y, shape, material)
-    local body = self.world:createBody({x = x, y = y})
+    local body = self.world:addBody({x = x, y = y})
     shape(body)
     if material then
         Look.dress(body, material)

@@ -158,8 +158,8 @@ TEST_F(ObjectCounterTest, CountsEngineResources) {
     const std::uint64_t bodies = counted("PhysicsBody2D").alive;
     {
         haylen::physics2d::World2D world;
-        haylen::physics2d::Body2D body = world.createBody();
-        world.createBody();
+        haylen::physics2d::Body2D body = world.addBody();
+        world.addBody();
         EXPECT_EQ(counted("PhysicsBody2D").alive, bodies + 2);
         body.destroy();
         EXPECT_EQ(counted("PhysicsBody2D").alive, bodies + 1);
@@ -223,7 +223,7 @@ TEST(StatsTest, CountsTheBodiesOfEachDimensionApart) {
         local physics3d = require('haylen.physics3d')
         local before = debugging.stats().counts
         world2d = physics2d.newWorld({gravity = {0, 0}})
-        world2d:createBody({x = 0, y = 0}):addBox(10, 10)
+        world2d:addBody({x = 0, y = 0}):addBox(10, 10)
         world3d = physics3d.newWorld()
         world3d:addBody({shape = physics3d.newSphere(0.5)})
         world3d:addBody({type = 'static', shape = physics3d.newBox({10, 1, 10})})

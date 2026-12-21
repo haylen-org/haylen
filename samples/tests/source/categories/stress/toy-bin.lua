@@ -58,7 +58,7 @@ end
 -- The bin is one kinematic body of planks, so the shake moves it as a whole and it carries every toy it holds. The lid leaves a gap under every chute.
 function ToyBin:buildBin()
     local width, height, plank = ToyBin.width, ToyBin.height, ToyBin.plank
-    local bin = self.world:createBody({type = 'kinematic'})
+    local bin = self.world:addBody({type = 'kinematic'})
     self.planks = {
         {x = -width / 2 - plank, y = 0, width = width + plank * 2, height = plank},
         {x = -width / 2 - plank, y = -height - plank, width = plank, height = height + plank},
@@ -101,7 +101,7 @@ end
 function ToyBin:spawn(kindIndex, x, y)
     local random = self.random
     local kind = ToyBin.kinds[kindIndex]
-    local body = self.world:createBody({x = x, y = y, rotation = random:range(0, math.pi * 2), vx = random:range(-60, 60), vy = ToyBin.dropSpeed + random:range(-80, 80), angularVelocity = random:range(-4, 4), angularDamping = ToyBin.angularDamping, sleepThreshold = ToyBin.sleepThreshold})
+    local body = self.world:addBody({x = x, y = y, rotation = random:range(0, math.pi * 2), vx = random:range(-60, 60), vy = ToyBin.dropSpeed + random:range(-80, 80), angularVelocity = random:range(-4, 4), angularDamping = ToyBin.angularDamping, sleepThreshold = ToyBin.sleepThreshold})
     if kind.name == 'block' then
         body:addBox(kind.width, kind.height, ToyBin.material)
     elseif kind.name == 'ball' then

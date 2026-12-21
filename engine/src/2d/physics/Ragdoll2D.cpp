@@ -63,7 +63,7 @@ void Ragdoll2D::build(World2D& world, const Options& options) {
         const float middle = (bone.top + bone.bottom) * 0.5F;
         const float reach = (bone.bottom - bone.top) * 0.5F * scale;
         Body2D& body = bodies[part];
-        body = world.createBody({.position = options.position + math::Vec2{0.0F, middle * scale}, .velocity = options.velocity});
+        body = world.addBody({.position = options.position + math::Vec2{0.0F, middle * scale}, .velocity = options.velocity});
         if (reach > 0.0F) {
             body.addCapsule({0.0F, -reach}, {0.0F, reach}, bone.radius * scale, shape);
         } else {
@@ -77,7 +77,7 @@ void Ragdoll2D::build(World2D& world, const Options& options) {
         const float reach = measureLimb(link.child, link.at, mass) * scale;
         const float torque = options.stiffness * mass * math::Math::kStandardGravity * world.getPixelsPerMeter() * reach;
         const Joint2D::Options joint{.anchorA = options.position + math::Vec2{0.0F, link.at * scale}, .enableLimit = true, .lower = link.lower, .upper = link.upper, .enableMotor = torque > 0.0F, .maxMotorTorque = torque};
-        joints.push_back(world.createJoint(Joint2D::Type::Revolute, getBody(link.parent), getBody(link.child), joint));
+        joints.push_back(world.addJoint(Joint2D::Type::Revolute, getBody(link.parent), getBody(link.child), joint));
     }
 }
 

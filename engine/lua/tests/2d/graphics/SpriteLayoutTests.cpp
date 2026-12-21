@@ -121,7 +121,7 @@ TEST(SpriteLayoutTest, CopiesBodyTransformsAndParticlePositionsInBulk) {
         physics2d = require('haylen.physics2d')
         buffer = require('haylen.collections').newFloatBuffer(7)
         world = physics2d.newWorld()
-        bodies = {world:createBody({x = 10, y = 20, rotation = 0.5}), world:createBody({x = -4, y = 8})}
+        bodies = {world:addBody({x = 10, y = 20, rotation = 0.5}), world:addBody({x = -4, y = 8})}
         world:readTransforms(bodies, buffer, 2)
         read = string.format('%g %g %.2f %g %g', buffer[2], buffer[3], buffer[4], buffer[5], buffer[6])
         buffer:set(1, {100, 200, 0, 300, 400, 1})
@@ -132,7 +132,7 @@ TEST(SpriteLayoutTest, CopiesBodyTransformsAndParticlePositionsInBulk) {
     EXPECT_EQ(fixture.lua("return read"), "10 20 0.50 -4 8");
     EXPECT_EQ(fixture.lua("return moved"), "100 200 300 1.00");
     EXPECT_NE(fixture.lua("world:readTransforms(bodies, buffer, 3)").find("three floats for each body"), std::string::npos);
-    EXPECT_NE(fixture.lua("world:readTransforms({bodies[1], physics2d.newWorld():createBody()}, buffer)").find("live bodies of this world"), std::string::npos);
+    EXPECT_NE(fixture.lua("world:readTransforms({bodies[1], physics2d.newWorld():addBody()}, buffer)").find("live bodies of this world"), std::string::npos);
     EXPECT_NE(fixture.lua("world:readTransforms(bodies, buffer, 9)").find("outside the buffer"), std::string::npos);
 
     // clang-format off

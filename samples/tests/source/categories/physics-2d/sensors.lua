@@ -64,12 +64,12 @@ function Sensors:build()
     self.grab = Grab(self.world)
     self.balls = {}
 
-    self.ground = self.world:createBody({type = 'static', x = 0, y = Sensors.ground + 30})
+    self.ground = self.world:addBody({type = 'static', x = 0, y = Sensors.ground + 30})
     self.ground:addBox(8000, 60)
     self.statics = {}
     for row = 0, 3 do
         for column = 0, 6 - row % 2 do
-            local peg = self.world:createBody({type = 'static', x = -420 + column * 140 + (row % 2) * 70, y = -250 + row * 80})
+            local peg = self.world:addBody({type = 'static', x = -420 + column * 140 + (row % 2) * 70, y = -250 + row * 80})
             peg:addCircle(13, {restitution = 0.2})
             Look.dress(peg, 'steel')
             self.statics[#self.statics + 1] = peg
@@ -77,7 +77,7 @@ function Sensors:build()
     end
 
     local zone = Sensors.zone
-    self.zone = self.world:createBody({type = 'static', x = zone[1], y = zone[2]})
+    self.zone = self.world:addBody({type = 'static', x = zone[1], y = zone[2]})
     self.zone:addBox(zone[3], zone[4], {sensor = true})
 
     self.world:on('contactBegin', function(a, b, contact)
@@ -116,7 +116,7 @@ function Sensors:struck(a, b)
 end
 
 function Sensors:dropBall(x, y)
-    local ball = self.world:createBody({x = x or self.random:range(-460, 460), y = y or -420})
+    local ball = self.world:addBody({x = x or self.random:range(-460, 460), y = y or -420})
     ball:addCircle(self.random:range(16, 26), {restitution = 0.4, density = 1})
     Look.dress(ball, Sensors.colors[self.random:integer(1, #Sensors.colors)])
     self.balls[#self.balls + 1] = ball
