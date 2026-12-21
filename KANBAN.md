@@ -14573,7 +14573,7 @@ A parte Lua de um plugin é `source/plugin.lua`, que devolve a definição com `
 - **Complexity:** 9
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-376](#kb-376), [KB-675](#kb-675), [KB-394](#kb-394), [KB-399](#kb-399)
-- **Progress:** No `main`: o gancho das partes de engine com a lista gerada e `--plugins`, a CI que roda o PLG-030, o `haylen plugin package` com a checagem dos símbolos globais no prebuild da web e a recusa, na preparação, de binários de outra versão do contrato. Faltam a parte de engine pronta do plugin de demonstração num teste em cada plataforma, a recusa de um `plugin.json` de outra versão do contrato com as duas versões na frase, o teste dos símbolos globais nas outras plataformas, as faces nativas com as mesmas palavras, o plugin local `app` no lugar do `HaylenNative.h` e os plugins do repositório irmão.
+- **Progress:** No `main`: o gancho das partes de engine com a lista gerada e `--plugins`, a CI que roda o PLG-030, o `haylen plugin package` com a checagem dos símbolos globais no prebuild da web e a recusa, na preparação, de binários de outra versão do contrato. As faces da Apple falam o vocabulário do contrato (e9f06c195): `start(with:)` e `stop`, `addHandler` e `addScreen` que devolvem `HaylenConnection`, `emit` e `HaylenEngineHold.release()`, com os samples, o template e o repositório irmão de plugins no mesmo vocabulário. Faltam as faces do Android, da web e do C++, a parte de engine pronta do plugin de demonstração num teste em cada plataforma, a recusa de um `plugin.json` de outra versão do contrato com as duas versões na frase, o teste dos símbolos globais nas outras plataformas, o plugin local `app` no lugar do `HaylenNative.h` e os plugins do repositório irmão.
 
 #### Description
 
