@@ -1,6 +1,6 @@
 # 🗿 Models
 
-This guide explains models, the glTF files that Haylen turns into meshes, materials and nodes that draw. It covers how a model loads, what it holds, how it places itself in a tree of 3D nodes with its skeleton and animations, how the materials of glTF become materials of Haylen and what a model leaves out. The [glTF guide](gltf.md) explains the reader underneath, and the [`haylen.graphics3d` reference](../lua-api/graphics3d.md#model3d) lists every property and function.
+This guide explains models, the glTF files that Haylen turns into meshes, materials and nodes that draw. It covers how a model loads, what it holds, how it places itself in a tree of 3D nodes with its skeleton and animations, how the materials of glTF become materials of Haylen and what a model draws. The [glTF guide](gltf.md) explains the reader underneath, and the [`haylen.graphics3d` reference](../lua-api/graphics3d.md#model3d) lists every property and function.
 
 ## What a model is
 
@@ -72,17 +72,9 @@ The extensions of materials become the options of the same names: the layers of 
 
 A primitive without a material draws with the default material of glTF, white, fully metallic and fully rough. The variants of the shaders that a model draws with follow the materials and meshes of the file, so an app whose `graphics3d.features` of `haylen.json` lists its features keeps `skinning` for skinned meshes, `morphTargets` for morph targets, `materialTextures` and `materialExtensions` for textures and layers of materials and `transmission` for materials that let light through, as the [features of 3D](rendering.md#features-of-3d) say.
 
-## What a model leaves out
+## What a model draws
 
-A model draws the triangles of a file, and leaves out what it does not draw yet:
-
-- Primitives of points and lines draw nothing, and the property `skippedPrimitives` counts them, which the log also reports once when the model is made.
-- The lights and cameras of the file stay in the document of [`haylen.gltf`](../lua-api/gltf.md), where an app reads them and adds its own lights and cameras.
-- The transmission and thickness textures of a material are not read, and the factors alone make its transmission and volume.
-- The clips of a model move the places, turns and scales of the bones and nodes, and the morph weights of an animation do not play through the animator.
-- The children of a skinned mesh in the file stay under its node with their own transforms.
-- A model reads only the extensions that Haylen knows. An extension that an app adds with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options) is for the documents of `haylen.gltf`, so a file that requires it fails as a model.
-- Geometry compressed by `KHR_draco_mesh_compression` or `EXT_meshopt_compression` and textures of `KHR_texture_basisu` do not read, so a file that requires them fails with a sentence that names the extension.
+A model draws the triangles of a file, with their strips and fans, and the property `skippedPrimitives` counts the primitives of points and lines, which the log also reports once when the model is made. The clips of a model move the places, turns and scales of its bones and nodes, and the materials take their transmission and volume from their factors. The lights and cameras of a file live in the document of [`haylen.gltf`](../lua-api/gltf.md), where an app reads them with every other object of the file. A model reads the extensions that Haylen knows, while an extension that an app adds with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options) belongs to the documents of `haylen.gltf` that the app reads itself.
 
 ## From C++
 
