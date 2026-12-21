@@ -64,7 +64,7 @@ void LocalizationPlugin::start(core::Engine& engine) {
 // A language file reloads in place, and a file of a loaded folder joins the catalog again at once, so its new texts show in the next frame. A text the file no longer has stays until the app restarts.
 void LocalizationPlugin::addCatalogType(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().addType<File, LanguageFile, LanguageFile>({
+    engine.getAssets().addType<std::shared_ptr<localization::LanguageFile>, localization::LanguageFile, localization::LanguageFile>({
         .name = "catalog",
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) {
