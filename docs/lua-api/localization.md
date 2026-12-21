@@ -461,7 +461,7 @@ print(localization.formatList({'red', 'blue'}, {type = 'or', language = 'es'})) 
 
 ## Calendars
 
-The calendar of a language lays out date and time pickers. The Gregorian calendar is the one calendar the engine supports, and each language brings the day that starts its weeks, the names of its days and months and its clock. A language that the tables lack takes the calendar of its base language, or of English.
+The calendar of a language lays out date and time pickers, such as the [`datePicker` and `timePicker`](ui.md#uidatepickerproperties) of `haylen.ui`. The Gregorian calendar is the one calendar the engine supports, and each language brings the day that starts its weeks, the names of its days and months and its clock. A language that the tables lack takes the calendar of its base language, or of English.
 
 ### localization.firstDay(options)
 

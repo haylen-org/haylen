@@ -386,6 +386,18 @@ TEST_F(ComponentTest, TakesTheSeriesOfAChartFromLua) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+TEST_F(ComponentTest, TakesTheDatesAndTimesOfPickersFromLua) {
+    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.datePicker{id = 'day', value = '2026-12-21', minimum = '2026-01-01', dateStyle = 'long'}, ui.timePicker{id = 'alarm', value = '07:15', minuteStep = 15}}, {placement = 'screen'})");
+    frames(2);
+    EXPECT_EQ(getLuaFixture().lua("local day = gui:get('day') local alarm = gui:get('alarm') return day.value .. ' ' .. day.minimum .. ' ' .. day.dateStyle .. ' ' .. alarm.value .. ' ' .. alarm.minuteStep"), "2026-12-21 2026-01-01 long 07:15 15");
+    getLuaFixture().runLua("gui:set('day', {value = '2026-03-02'}) gui:set('alarm', {value = ''})");
+    frames(2);
+    EXPECT_EQ(getLuaFixture().lua("return gui:get('day').value .. ' [' .. gui:get('alarm').value .. ']'"), "2026-03-02 []");
+    EXPECT_NE(getLuaFixture().lua("gui:set('day', {value = '2026-13-01'})").find("The property \"value\" of a \"datePicker\""), std::string::npos);
+    EXPECT_NE(getLuaFixture().lua("gui:set('alarm', {minuteStep = 25})").find("The property \"minuteStep\" of a \"timePicker\" must divide 60, such as 5, 10 or 15."), std::string::npos);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 TEST_F(ComponentTest, TakesTheTracksOfATimelineFromLuaAndReportsItsMoves) {
     // clang-format off
     getLuaFixture().runLua(R"(

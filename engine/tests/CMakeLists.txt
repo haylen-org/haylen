@@ -395,6 +395,7 @@ set(HAYLEN_TEST_SOURCES
   ui/ComponentAssetTests.cpp
   ui/ConstraintsTests.cpp
   ui/DataGridTests.cpp
+  ui/DatePickerTests.cpp
   ui/DirectionalInsetsTests.cpp
   ui/DisplayListTests.cpp
   ui/editing/TextEditingTests.cpp
@@ -440,6 +441,7 @@ set(HAYLEN_TEST_SOURCES
   ui/style/StyleKeyTests.cpp
   ui/style/ThemeTokenTests.cpp
   ui/ThemeTests.cpp
+  ui/TimePickerTests.cpp
   ui/TimelineTests.cpp
   ui/TreeTableTests.cpp
   ui/tools/FuzzyMatchTests.cpp

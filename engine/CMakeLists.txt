@@ -966,6 +966,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/indicators/Progress.cpp
   src/ui/components/indicators/StatusIndicator.cpp
   src/ui/components/inputs/ColorField.cpp
+  src/ui/components/inputs/DatePicker.cpp
   src/ui/components/inputs/FilterField.cpp
   src/ui/components/inputs/Form.cpp
   src/ui/components/inputs/KeyCapture.cpp
@@ -978,9 +979,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/inputs/TextArea.cpp
   src/ui/components/inputs/TextEntry.cpp
   src/ui/components/inputs/TextField.cpp
+  src/ui/components/inputs/TimePicker.cpp
   src/ui/components/overlays/ContextMenu.cpp
   src/ui/components/overlays/Dialog.cpp
   src/ui/components/overlays/Window.cpp
+  src/ui/components/PopupField.cpp
   src/ui/components/PopupList.cpp
   src/ui/components/settings/SettingsActions.cpp
   src/ui/components/settings/SettingsForm.cpp
