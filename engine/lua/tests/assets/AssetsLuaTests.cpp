@@ -70,7 +70,7 @@ TEST_F(AssetsLuaTest, BringsAssetsThroughASourceOfLua) {
         }, {owner = owner})
     )");
     // clang-format on
-    EXPECT_NE(lua("assets.load('images/tree.png')").find("The asset " images / tree.png " is not on the device yet"), std::string::npos);
+    EXPECT_NE(lua("assets.load('images/tree.png')").find("The asset \"images/tree.png\" is not on the device yet"), std::string::npos);
 
     lua("async.spawn(function() local tree = assets.loadAsync('images/tree.png'):await() width = tree.width end)");
     ASSERT_TRUE(waitFor("#requests == 1"));
