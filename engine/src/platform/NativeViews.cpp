@@ -6,6 +6,8 @@
 
 namespace haylen::platform {
 
+NativeViews::NativeViews(Scale value) noexcept : scale(value) {}
+
 void NativeViews::reserveInsets(std::string_view key, const math::Insets& insets) {
     const math::Insets reserved{.left = std::max(0.0F, insets.left), .top = std::max(0.0F, insets.top), .right = std::max(0.0F, insets.right), .bottom = std::max(0.0F, insets.bottom)};
     const std::scoped_lock lock(mutex);
@@ -20,13 +22,20 @@ void NativeViews::releaseInsets(std::string_view key) {
 }
 
 math::Insets NativeViews::getReservedInsets() const {
-    const std::scoped_lock lock(mutex);
     math::Insets largest;
-    for (const auto& [key, insets] : reservations) {
-        largest = {.left = std::max(largest.left, insets.left), .top = std::max(largest.top, insets.top), .right = std::max(largest.right, insets.right), .bottom = std::max(largest.bottom, insets.bottom)};
+    {
+        const std::scoped_lock lock(mutex);
+        for (const auto& [key, insets] : reservations) {
+            largest = {.left = std::max(largest.left, insets.left), .top = std::max(largest.top, insets.top), .right = std::max(largest.right, insets.right), .bottom = std::max(largest.bottom, insets.bottom)};
+        }
     }
 
-    return largest;
+    if (largest == math::Insets{}) {
+        return largest;
+    }
+
+    const float pixels = scale();
+    return {.left = largest.left * pixels, .top = largest.top * pixels, .right = largest.right * pixels, .bottom = largest.bottom * pixels};
 }
 
 void NativeViews::coverApp() {

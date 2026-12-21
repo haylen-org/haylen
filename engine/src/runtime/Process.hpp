@@ -223,7 +223,7 @@ class Process final {
     NativeLibraries nativeLibraries;
     PluginStreams pluginStreams;
     ProvidedDisplays providedDisplays;
-    NativeViews nativeViews;
+    NativeViews nativeViews{&NativeWindow::getScale};
     core::Kernel kernel;
     std::unique_ptr<core::Plugin> runtimePlugin;
     std::function<std::shared_ptr<io::Package>()> bundledPackage;

@@ -144,7 +144,6 @@ class EnginePlatform final {
 
   private:
     static void reportWindowLimits(const core::AppConfig::Window& window, const DesktopClient::Limits& limits);
-    [[nodiscard]] static math::Insets readReservedInsets(const NativeViews& views);
     [[nodiscard]] static std::string joinWords(std::span<const std::string> words);
     void applyCover();
     void publishKeyboard(const math::Rect2D& value);

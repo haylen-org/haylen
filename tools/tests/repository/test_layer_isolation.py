@@ -1,14 +1,18 @@
 import re
 
+from haylen.core.repository import Repository
 from tests.support.engine_sources import EngineSources
 
 
 class LayerIsolationTest:
-    """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, so each dimension builds on the GPU layers alone and never on the other, while the folders without a dimension reach none but through the plugins and Lua modules that wire a dimension in and the UI that draws through 2D graphics, and the storage includes no other subsystem, whose settings reach it as sections of the settings store."""
+    """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, so each dimension builds on the GPU layers alone and never on the other, while the folders without a dimension reach none but through the plugins and Lua modules that wire a dimension in and the UI that draws through 2D graphics, and the storage includes no other subsystem, whose settings reach it as sections of the settings store, while the library of the engine includes no header of the runtime of the platforms, which reaches the engine only through the setup of each engine and the services of the contract."""
 
     BACKEND = re.compile(r"engine/(src|tests)/3d/physics/jolt/")
     JOLT = re.compile(r"#\s*include\s*<Jolt/")
     BACKEND_HEADER = re.compile(r'#\s*include\s*"(3d/physics/jolt/\w+\.hpp)"')
+    ENGINE_SOURCES = re.compile(r"set\(HAYLEN_ENGINE_SOURCES\n(.*?)\n\)|list\(APPEND HAYLEN_ENGINE_SOURCES ([^)]*)\)", re.DOTALL)
+    SYSTEM_APIS = ("posix", "windows", "web")
+    QUOTED_INCLUDE = re.compile(r'^\s*#\s*(?:include|import)\s*"([^"]+)"', re.MULTILINE)
 
     def test_only_the_platform_layer_of_sdl_reaches_sdl(self):
         library = re.compile(r'#\s*(include|import)\s*[<"]SDL3/|\bSDL_\w+\s*\(')
@@ -152,3 +156,56 @@ class LayerIsolationTest:
         assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/UserStorage.cpp", '#include "content/StoreFile.hpp"\n#include "haylen/core/Json.hpp"') == []
         assert LayerIsolationTest.reaches_another_subsystem("engine/src/ui/Ui.cpp", '#include "haylen/audio/Mixer.hpp"') == []
         assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/StoragePlugin.cpp", '#include "haylen/platform/BackgroundHoldsClient.hpp"') == []
+
+    @staticmethod
+    def engine_sources(build: str) -> list[str]:
+        """The sources of the target `haylen-engine` in `engine/src` that the CMake file of the engine lists, for every system interface that a build picks."""
+        names = set()
+        for block in LayerIsolationTest.ENGINE_SOURCES.finditer(build):
+            for word in (block.group(1) or block.group(2)).split():
+                for system in LayerIsolationTest.SYSTEM_APIS:
+                    names.add("engine/" + word.strip('"').replace("${HAYLEN_SYSTEM_API}", system))
+        return sorted(name for name in names if name.startswith("engine/src/"))
+
+    @staticmethod
+    def reaches_the_runtime(sources: dict[str, str], roots: list[str]) -> list[str]:
+        """The headers of the runtime of the platforms in `engine/src/runtime/` that the roots include, directly or through the private headers they include."""
+        found = set()
+        seen = set()
+        pending = [root for root in roots if root in sources]
+        while pending:
+            name = pending.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            for include in LayerIsolationTest.QUOTED_INCLUDE.findall(sources[name]):
+                if include.startswith("runtime/"):
+                    found.add(f"{name} includes {include}")
+                header = f"engine/src/{include}"
+                if header in sources:
+                    pending.append(header)
+        return sorted(found)
+
+    def test_the_engine_library_includes_no_header_of_the_runtime(self):
+        roots = LayerIsolationTest.engine_sources((Repository.ENGINE / "CMakeLists.txt").read_text(encoding="utf-8"))
+        assert len(roots) > 1000
+        reaching = LayerIsolationTest.reaches_the_runtime(EngineSources.read(), roots)
+        assert reaching == [], (
+            f"These sources of the library of the engine reach the runtime of the platforms, which should hand the engine what it needs through the setup of the engine or a service instead: {reaching}."
+        )
+
+    def test_the_scan_finds_a_source_of_the_engine_that_reaches_the_runtime(self):
+        build = "set(HAYLEN_ENGINE_SOURCES\n  src/platform/EnginePlatform.cpp\n)\nlist(APPEND HAYLEN_ENGINE_SOURCES src/platform/${HAYLEN_SYSTEM_API}/ExecutableFolder.cpp)\nadd_library(haylen-runtime STATIC src/runtime/Player.cpp)\n"
+        assert LayerIsolationTest.engine_sources(build) == [
+            "engine/src/platform/EnginePlatform.cpp",
+            "engine/src/platform/posix/ExecutableFolder.cpp",
+            "engine/src/platform/web/ExecutableFolder.cpp",
+            "engine/src/platform/windows/ExecutableFolder.cpp",
+        ]
+        sources = {
+            "engine/src/platform/EnginePlatform.cpp": '#include "platform/EnginePlatform.hpp"\n',
+            "engine/src/platform/EnginePlatform.hpp": '#include "platform/NativeViews.hpp"\n#include "runtime/NativeWindow.hpp"\n',
+            "engine/src/platform/NativeViews.hpp": "",
+            "engine/src/runtime/Player.cpp": '#include "runtime/Process.hpp"\n',
+        }
+        assert LayerIsolationTest.reaches_the_runtime(sources, ["engine/src/platform/EnginePlatform.cpp"]) == ["engine/src/platform/EnginePlatform.hpp includes runtime/NativeWindow.hpp"]

@@ -11,24 +11,25 @@
 
 namespace haylen::platform {
 
+// The views reserve edges in the units of the window, which the engine reads in framebuffer pixels at the scale of the window.
 TEST(NativeViewsTest, KeepsTheLargestReservationOfEveryEdge) {
-    NativeViews views;
+    NativeViews views{[]() noexcept { return 2.0F; }};
     EXPECT_EQ(views.getReservedInsets(), haylen::math::Insets{});
     views.reserveInsets("banner", {.bottom = 100.0F});
     views.reserveInsets("toolbar", {.left = 30.0F, .top = 20.0F, .bottom = 60.0F});
     views.reserveInsets("rail", {.right = -40.0F});
-    EXPECT_EQ(views.getReservedInsets(), (haylen::math::Insets{.left = 30.0F, .top = 20.0F, .bottom = 100.0F}));
+    EXPECT_EQ(views.getReservedInsets(), (haylen::math::Insets{.left = 60.0F, .top = 40.0F, .bottom = 200.0F}));
 
     // A view reserves again under its key, and releasing it frees its edges.
     views.reserveInsets("banner", {.bottom = 50.0F});
-    EXPECT_EQ(views.getReservedInsets().bottom, 60.0F);
+    EXPECT_EQ(views.getReservedInsets().bottom, 120.0F);
     views.releaseInsets("toolbar");
     views.releaseInsets("missing");
-    EXPECT_EQ(views.getReservedInsets(), (haylen::math::Insets{.bottom = 50.0F}));
+    EXPECT_EQ(views.getReservedInsets(), (haylen::math::Insets{.bottom = 100.0F}));
 }
 
 TEST(NativeViewsTest, CountsNestedCovers) {
-    NativeViews views;
+    NativeViews views{[]() noexcept { return 1.0F; }};
     EXPECT_FALSE(views.isAppCovered());
     views.coverApp();
     views.coverApp();
