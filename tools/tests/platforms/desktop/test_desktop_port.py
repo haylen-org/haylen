@@ -127,6 +127,7 @@ class DesktopPortTest:
             frozenset(),
             MappingProxyType({SdkSlice.ENGINE: "lib/libhaylen.a", SdkSlice.LUA: "lib/libhaylen-lua.a"}),
             MappingProxyType({}),
+            SdkSlice.Linkage.STATIC,
         )
 
     def test_a_folder_keeps_the_slices_of_the_same_sources_and_configuration(self, tmp_path: Path):

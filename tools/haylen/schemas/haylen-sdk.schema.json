@@ -18,7 +18,7 @@
             "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["system", "environment", "architectures", "abi", "toolchain", "runtime", "minimumSystemVersion", "graphicsApis", "capabilities", "libraries"],
+                "required": ["system", "environment", "architectures", "abi", "toolchain", "runtime", "minimumSystemVersion", "graphicsApis", "capabilities", "libraries", "linkage"],
                 "properties": {
                     "system": {"type": "string", "minLength": 1},
                     "environment": {"enum": ["device", "simulator", "host"]},
@@ -37,7 +37,7 @@
                         "additionalProperties": {"type": "string", "minLength": 1}
                     },
                     "files": {"type": "object", "additionalProperties": {"type": "string"}},
-                    "linkage": {"enum": ["static", "dynamic"], "description": "How the engine of the slice runs: \"static\", linked into the apps that build against it, which a slice without the key is, or \"dynamic\", the dynamic runtime of a web editor, which loads the engine parts of plugins as side modules and which no app build takes."}
+                    "linkage": {"enum": ["static", "dynamic"], "description": "How the engine of the slice runs: \"static\", linked into the apps that build against it, or \"dynamic\", the dynamic runtime of a web editor, which loads the engine parts of plugins as side modules and which no app build takes."}
                 }
             }
         },

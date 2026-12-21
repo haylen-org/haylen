@@ -99,7 +99,7 @@ class AndroidPort(EnginePort):
             SdkSlice.SHADERS: f"{AndroidPort.ABIS_FOLDER}/{abi}/{SdkSlice.SHADERS_FOLDER.as_posix()}",
         }
         libraries = {name: f"{AndroidPort.ABIS_FOLDER}/{abi}/lib/{file}" for name, file in AndroidPort.SDK_LIBRARIES.items()}
-        return SdkSlice.of(AndroidPlatform.ENGINE, (abi,), libraries, files)
+        return SdkSlice.of(AndroidPlatform.ENGINE, (abi,), libraries, files, SdkSlice.Linkage.STATIC)
 
     def build_abi(self, request: SdkRequest, abi: str) -> CMakeTree:
         """Builds the SDK of one ABI in its tree under `build/engine` and installs it into the SDK folder with the list of the system libraries that the engine links."""

@@ -58,6 +58,7 @@ class DesktopFixture:
                         "minimumSystemVersion": "1.0",
                         "graphicsApis": list(system.graphics_apis),
                         "capabilities": sorted(DesktopSystem.CAPABILITIES),
+                        "linkage": "static",
                         "libraries": {
                             "haylen": f"{name}/lib/libhaylen.a",
                             "haylen-runtime": f"{name}/lib/libhaylen-runtime.a",
@@ -90,6 +91,7 @@ class DesktopFixture:
                 "minimumSystemVersion": WebPlatform.MINIMUM,
                 "graphicsApis": list(WebPlatform.GRAPHICS_APIS),
                 "capabilities": [],
+                "linkage": "static",
                 "libraries": {"haylen": "lib/libhaylen.a", "haylen-runtime": "lib/libhaylen-runtime.a", "haylen-lua": "lib/libhaylen-lua.a", "haylen-player": "lib/haylen-player.o"},
                 "files": {
                     "cmake": f"{WebPort.SLICE}/lib/cmake/haylen",

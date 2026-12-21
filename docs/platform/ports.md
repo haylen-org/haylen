@@ -126,7 +126,7 @@ A port with `SDK ON` installs the SDK of its platform like any other platform, w
 }
 ```
 
-The engine port of the console reads that file into `haylen-sdk.json`, the manifest that every SDK of Haylen holds and that the tooling selects SDKs by: the port, its version, the engine version, the revision of the engine sources, the configuration, and one slice for each system and environment with its architectures, binary interface, toolchain, C++ runtime, oldest system version, graphics APIs, capabilities and files, such as `shaders`, the folder of the full shader packages of 3D that every app build strips, besides the host tools with the system and architecture they run on. An app build never compiles the engine, so a missing slice, a slice of other engine sources or another configuration stops it with the `haylen sdk build` command to run.
+The engine port of the console reads that file into `haylen-sdk.json`, the manifest that every SDK of Haylen holds and that the tooling selects SDKs by: the port, its version, the engine version, the revision of the engine sources, the configuration, and one slice for each system and environment with its architectures, binary interface, toolchain, C++ runtime, oldest system version, graphics APIs, capabilities, linkage, `static` for every slice that apps link, and files, such as `shaders`, the folder of the full shader packages of 3D that every app build strips, besides the host tools with the system and architecture they run on. An app build never compiles the engine, so a missing slice, a slice of other engine sources or another configuration stops it with the `haylen sdk build` command to run.
 
 ## The tooling of a port
 

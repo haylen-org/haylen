@@ -55,6 +55,7 @@ class AndroidFixture:
                 "minimumSystemVersion": "27",
                 "graphicsApis": ["vulkan", "openGlEs"],
                 "capabilities": ["dynamicLibraries", "executableMemory", "processes"],
+                "linkage": "static",
                 "libraries": {name: f"abis/{abi}/lib/{file}" for name, file in AndroidPort.SDK_LIBRARIES.items()},
                 "files": {"cmake": f"abis/{abi}/lib/cmake/haylen", "libraries": f"abis/{abi}/haylen-android.json"},
             }

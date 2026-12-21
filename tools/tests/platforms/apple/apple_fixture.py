@@ -80,7 +80,7 @@ class AppleFixture:
                 SdkSlice.ENGINE: f"{AppleSdkFiles.FRAMEWORK_NAME}/{target.slice}/{AppleSdkFiles.LIBRARY_NAME}",
                 SdkSlice.LUA: f"{AppleSdkFiles.LUA_NAME}/{target.slice}/{AppleSdkFiles.LUA_LIBRARY_NAME}",
             }
-            slices.append(SdkSlice.of(target.engine_target(), tuple(target.target.architectures), libraries, {}).describe())
+            slices.append(SdkSlice.of(target.engine_target(), tuple(target.target.architectures), libraries, {}, SdkSlice.Linkage.STATIC).describe())
         files = {
             AppleSdkFiles.FRAMEWORK: AppleSdkFiles.FRAMEWORK_NAME,
             AppleSdkFiles.LUA: AppleSdkFiles.LUA_NAME,

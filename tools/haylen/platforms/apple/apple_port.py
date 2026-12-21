@@ -157,7 +157,7 @@ class ApplePort(EnginePort):
                 SdkSlice.LUA: f"{AppleSdkFiles.LUA_NAME}/{lua_identifiers[key]}/{AppleSdkFiles.LUA_LIBRARY_NAME}",
             }
             files = {SdkSlice.SHADERS: f"{SdkSlice.SHADERS}/{target.slice}"}
-            entries.append(SdkSlice.of(target.engine_target(), architectures, libraries, files))
+            entries.append(SdkSlice.of(target.engine_target(), architectures, libraries, files, SdkSlice.Linkage.STATIC))
         manifest = SdkManifest(
             folder=folder.resolve(),
             port=ApplePort.NAME,

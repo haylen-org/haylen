@@ -103,7 +103,7 @@ class PortEngine(EnginePort):
         # The slice holds the graphics APIs that the engine tree built and the capabilities that the CMake port declares.
         built = dataclasses.replace(PortEngine.engine_target(), graphics_apis=tree.graphics_apis(), capabilities=record.capabilities)
         files = {"cmake": package.relative_to(request.folder).as_posix(), SdkSlice.SHADERS: (installed / SdkSlice.SHADERS_FOLDER).relative_to(request.folder).as_posix()}
-        added = SdkSlice.of(built, (architecture,), EngineSdkTree.libraries(installed, request.folder), files)
+        added = SdkSlice.of(built, (architecture,), EngineSdkTree.libraries(installed, request.folder), files, SdkSlice.Linkage.STATIC)
         return folder.save(added, tuple(tools))
 
     def configure(self, tree: EngineSdkTree, configuration: str) -> None:

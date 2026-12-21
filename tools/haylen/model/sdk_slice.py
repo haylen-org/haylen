@@ -39,10 +39,10 @@ class SdkSlice:
     capabilities: frozenset[Capability]
     libraries: Mapping[str, str]
     files: Mapping[str, str]
-    linkage: SdkSlice.Linkage = Linkage.STATIC
+    linkage: SdkSlice.Linkage
 
     @staticmethod
-    def of(engine: EngineTarget, architectures: tuple[str, ...], libraries: Mapping[str, str], files: Mapping[str, str], linkage: SdkSlice.Linkage = Linkage.STATIC) -> SdkSlice:
+    def of(engine: EngineTarget, architectures: tuple[str, ...], libraries: Mapping[str, str], files: Mapping[str, str], linkage: SdkSlice.Linkage) -> SdkSlice:
         """The slice that an engine port builds for some architectures of one of its targets, which share one binary interface."""
         target = engine.target
         (abi,) = {target.architectures[architecture] for architecture in architectures}
@@ -75,7 +75,7 @@ class SdkSlice:
             capabilities=frozenset(Capability(capability) for capability in entry["capabilities"]),
             libraries=Frozen.freeze(dict(entry["libraries"])),
             files=Frozen.freeze(dict(entry.get("files", {}))),
-            linkage=SdkSlice.Linkage(entry.get("linkage", SdkSlice.Linkage.STATIC.value)),
+            linkage=SdkSlice.Linkage(entry["linkage"]),
         )
 
     def describe(self) -> dict[str, object]:

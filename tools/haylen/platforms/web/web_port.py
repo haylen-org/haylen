@@ -69,7 +69,7 @@ class WebPort(EnginePort):
         files = {**WebPort.slice_files(request, installed), "player": player.relative_to(request.folder).as_posix()}
         # The slice holds the graphics APIs that the engine tree built.
         built = dataclasses.replace(WebPlatform.ENGINE, graphics_apis=tree.graphics_apis())
-        added = SdkSlice.of(built, (WebPlatform.ARCHITECTURE,), EngineSdkTree.libraries(installed, request.folder), files)
+        added = SdkSlice.of(built, (WebPlatform.ARCHITECTURE,), EngineSdkTree.libraries(installed, request.folder), files, SdkSlice.Linkage.STATIC)
         return folder.save(added, ())
 
     def build_dynamic_runtime(self, request: SdkRequest, folder: SdkFolder, configuration: str) -> SdkManifest:
