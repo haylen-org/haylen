@@ -105,6 +105,7 @@ if(HAYLEN_PLATFORM MATCHES "^(ios|tvos)$" AND NOT HAYLEN_CATALYST AND NOT CMAKE_
     "${haylen_tests_dir}/gpu/apple/GpuTestMain.cpp"
     "${haylen_tests_dir}/gpu/apple/HaylenGpuTestSceneDelegate.mm"
     "${haylen_tests_dir}/gpu/apple/TestShaders.mm"
+    "${haylen_tests_dir}/gpu/support/GpuTestProgram.cpp"
     ${haylen_gpu_reference_files}
   )
   foreach(haylen_gpu_reference IN LISTS haylen_gpu_references)
@@ -135,6 +136,7 @@ elseif(ANDROID)
     "${haylen_tests_dir}/gpu/android/GpuTestFiles.cpp"
     "${haylen_tests_dir}/gpu/android/GpuTestMain.cpp"
     "${haylen_tests_dir}/gpu/android/TestShaders.cpp"
+    "${haylen_tests_dir}/gpu/support/GpuTestProgram.cpp"
   )
   target_link_libraries(haylen-gpu-tests PRIVATE GTest::gtest android log)
   # The APK carries the library without its debug information, which would not fit the storage of small devices and emulators, while the tree keeps the whole library for the symbols of crashes.

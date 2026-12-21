@@ -4,7 +4,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// The delegate of the scene of the GPU test app, which shows an empty window and starts the tests once the scene is active.
+// The delegate of the scene of the GPU test app, which shows an empty window and starts its program once the scene is active.
 @interface HaylenGpuTestSceneDelegate : UIResponder <UIWindowSceneDelegate>
 
 @property(nonatomic, strong, nullable) UIWindow* window;
