@@ -978,6 +978,22 @@ An Apple TV and an Android TV have no pointer, so the focus ring shows from the 
 
 On the root screen of an app, Menu and Back leave the app, as Apple and Google ask. On other screens, set [`window.setBackLeavesApp`](../lua-api/window.md#windowsetbackleavesappenabled) to `false` to keep them in the app. An open popup or dialog always keeps them.
 
+### Drag and drop
+
+Drag and drop moves a payload from the node it left to a node that takes it. A payload has a type, such as `'card'`, the id of its node and the entry of that node, such as a row of a list or the node itself. A node with an id drags with `draggable = true` and gives payloads of its `dragType`, and a node takes the payloads whose type its `accepts` names. One drag and drop serves every GUI, so a card moves from a GUI of the HUD to a GUI of a shop.
+
+Every device moves a payload. The mouse and a pen drag it past the slop of the gesture arena, a finger after a long press, and the node follows the pointer above every GUI until it lets go. The keyboard, gamepads, remotes and screen readers carry it through the focus: accept picks it up, the focus moves to a target, and accept drops it there, while `uiCancel` puts it back. A dragged payload near an end of a scroll area scrolls it. The target hears `dragEnter`, `dragOver`, `dragLeave` and `drop`, and the states `dragging` and `dropTarget` style the source and the target. A list and a slot grid drag and take their rows and slots instead of the node, with payloads of the type `'item'`. The [reference](../lua-api/ui.md#drag-and-drop) gives every property and event.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.row{
+    ui.card{id = 'letter', width = 96, height = 64, draggable = true, dragType = 'mail', ui.label{text = 'Letter'}},
+    ui.card{id = 'mailbox', width = 160, height = 120, accepts = {'mail'}, style = {dropTarget = {background = '#FF2E7D5B'}},
+        onDrop = function(event) print(event.source .. ' went into the mailbox.') end},
+})
+```
+
 ## Share the screen with the game
 
 Many screens show the game next to their controls, such as a level with a side panel. A [play area](../lua-api/ui.md#uiplayareaproperties) marks the part of a GUI where the game shows, so the focus can go to the game too:
@@ -1086,7 +1102,7 @@ Each gesture moves one area:
 
 A touch screen tells taps from gestures. A finger that travels past that small distance, that shares the screen with another finger or that caught gliding content is a swipe, a drag or a pinch. So the button, row, chip or other control it pressed lets it go and never clicks, even when the finger lifts over it. Some controls follow the finger and keep it however far it travels. They are a `slider`, a `rangeSlider`, the handle of a `splitter`, the title bar of a `window`, a `carousel`, the picker of a `colorField`, a scroll bar, a notice swiped away and a text field being edited. A finger that the system cancels never clicks either. The windows and popups of `haylen.imgui` keep every finger.
 
-An item that the player drags scrolls the area around it. That covers a row of a draggable `list`, a slot of a `slotGrid` and the lifted item of a reorderable `collection`. Once the item nears an end that the innermost area under it can still move toward, the area scrolls, faster the closer the item gets. A finger picks such an item up only after a long press, so a finger that moves at once scrolls the area instead.
+An item that the player drags scrolls the area around it. That covers a node of [drag and drop](#drag-and-drop), a row of a draggable `list`, a slot of a `slotGrid` and the lifted item of a reorderable `collection`. Once the item nears an end that the innermost area under it can still move toward, the area scrolls, faster the closer the item gets. A finger picks such an item up only after a long press, so a finger that moves at once scrolls the area instead.
 
 The `scroll` event of a node reports the same distances in UI units. The windows of [`haylen.imgui`](../lua-api/imgui.md) scroll by the same steps and points, in their own units.
 

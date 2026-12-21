@@ -25,6 +25,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/EventQueue.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -125,6 +126,11 @@ class UiPlugin final : public core::Plugin {
     [[nodiscard]] ui::ImageLibrary& getImages();
     [[nodiscard]] ui::FocusNavigator& getFocus() noexcept {
         return focus;
+    }
+
+    // The drag and drop that every GUI shares, which the pointer drags and the focus carries.
+    [[nodiscard]] ui::DragSession& getDrag() noexcept {
+        return drag;
     }
     [[nodiscard]] const ui::NavigationInput& getNavigationInput() const noexcept {
         return navigationInput;
@@ -370,7 +376,8 @@ class UiPlugin final : public core::Plugin {
     void noticeLayoutSources();
 
     std::unique_ptr<ui::ComponentRegistry> components;
-    ui::FocusNavigator focus;
+    ui::DragSession drag;
+    ui::FocusNavigator focus{drag};
     ui::NavigationInput navigationInput;
     std::unique_ptr<ui::Navigation> navigation;
 

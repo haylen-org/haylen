@@ -69,6 +69,7 @@ class CollectionCell;
 class Component;
 class ComponentRegistry;
 class DisplayList;
+class DragSession;
 class FocusNavigator;
 class NodeTable;
 
@@ -173,7 +174,7 @@ class Context final {
         SoundLoader soundFiles;
     };
 
-    Context(Backend& uiBackend, FocusNavigator& focusNavigator, const localization::Catalog& textCatalog, const input::Input& devices, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
+    Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, const localization::Catalog& textCatalog, const input::Input& devices, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
 
     // The active theme, which every node reads from unless a node around it gives a theme or a style of its own.
     void setTheme(const Theme& value) noexcept {
@@ -379,6 +380,11 @@ class Context final {
     [[nodiscard]] FocusNavigator& getFocus() const noexcept {
         return focus;
     }
+
+    // The drag and drop that every GUI shares.
+    [[nodiscard]] DragSession& getDrag() const noexcept {
+        return drag;
+    }
     [[nodiscard]] const input::Input& getInput() const noexcept {
         return input;
     }
@@ -388,27 +394,6 @@ class Context final {
     void setStick(std::string_view name, math::Vec2 value);
     void applyControls(input::VirtualInput& controls);
     void releaseControls(input::VirtualInput& controls);
-
-    // An entry that the pointer drags between nodes, in one GUI or between GUIs: the node and the entry it left, where the pointer is, and whether the pointer let go of it in the last frame, which drops it on the target under it in this frame.
-    struct PointerDrag {
-        std::string source;
-        std::string item;
-        math::Vec2 position;
-        bool released = false;
-        bool delivered = false;
-    };
-
-    // Keeps the drag of an entry while the press of its source holds it, and lets go of it where the press ended, which the targets hear in the frame the pointer lifted before. A drag whose source stops holding it without letting go, such as when a second finger cancels the press, ends at the next frame.
-    void holdDrag(std::string_view source, std::string_view item, math::Vec2 position);
-    void releaseDrag(math::Vec2 position) noexcept;
-
-    // The drag of the pointer, or nothing, and the drop of a released drag, which the first target under it takes.
-    [[nodiscard]] const PointerDrag* getPointerDrag() const noexcept {
-        return dragActive ? &drag : nullptr;
-    }
-    void takeDrop() noexcept {
-        drag.delivered = true;
-    }
 
     // The stacks the messages of the navigation share, so messages shown together never cover each other.
     [[nodiscard]] MessageStack& getMessages() noexcept {
@@ -601,6 +586,10 @@ class Context final {
     // Draws what follows until `endFlight` in the flight window of the window being drawn, above the windows of every GUI, cut to the area and without the transforms of the nodes around it, as a shared element that flies between two screens. The items keep their ids, and the window takes no input.
     void beginFlight(const math::Rect& area);
     void endFlight();
+
+    // Draws what follows until `endDragLayer` in the drag layer, a window above the windows of every GUI that takes no input, without the transforms of the nodes around it, such as what the pointer drags. The items keep their ids.
+    void beginDragLayer();
+    void endDragLayer();
     [[nodiscard]] Reshape getReshape() const noexcept;
 
     // Returns the transforms of the nodes that began drawing in the current window. The clip rectangles of the window lie where they apply, since the nodes around the window move its whole draw list onto the screen once they drew it, while the vertices of the node itself move only with the node.
@@ -675,7 +664,8 @@ class Context final {
 
     [[nodiscard]] static Reshape compose(const Reshape& outer, const Transform& shape, math::Vec2 center, math::Vec2 shift) noexcept;
     [[nodiscard]] static ImGuiID getCurrentWindowId() noexcept;
-    void advanceDrag() noexcept;
+
+    static constexpr const char* kDragLayerName = "##haylen-drag";
 
     struct Enclosure {
         math::Rect bounds;
@@ -685,6 +675,7 @@ class Context final {
 
     Backend& backend;
     FocusNavigator& focus;
+    DragSession& drag;
     const localization::Catalog& catalog;
     const input::Input& input;
     Sources sources;
@@ -707,10 +698,6 @@ class Context final {
     std::vector<ReshapeLevel> reshapes;
     std::vector<Enclosure> enclosures;
     MessageStack messages;
-    PointerDrag drag;
-    bool dragActive = false;
-    bool dragHeld = false;
-    bool dragReleasing = false;
 
     // The texts the frame keeps, in slots that frames reuse and that never move while the frame draws.
     std::deque<std::string> frameTexts;

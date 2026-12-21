@@ -12,6 +12,7 @@
 
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -35,7 +36,6 @@ void SlotGrid::describe(KindBuilder<SlotGrid>& builder) {
     builder.property<&SlotGrid::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 1024.0, .flags = {.inspect = true}});
     builder.custom<&SlotGrid::readSlots, &SlotGrid::writeSlots>("slots", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
     builder.property<&SlotGrid::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = inspected, .player = true});
-    builder.property<&SlotGrid::draggable>("draggable", {.flags = inspected});
 }
 
 void SlotGrid::readSlots(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -115,11 +115,11 @@ math::Vec2 SlotGrid::measureContent(LayoutContext& layout, const Constraints&) {
 }
 
 GestureInterest SlotGrid::getGestureInterest(const PointerEvent&) const {
-    return {.tap = true, .dragSource = draggable};
+    return {.tap = true, .dragSource = getCommon().draggable};
 }
 
 void SlotGrid::render(Context& context, const math::Rect& bounds) {
-    if (context.getPointerDrag() == nullptr) {
+    if (!context.getDrag().isDragged()) {
         dragging.clear();
     }
 
@@ -137,9 +137,9 @@ void SlotGrid::render(Context& context, const math::Rect& bounds) {
 
     // The picture of a slot whose item is on its way to another place fades, which changes the paint once a drag or a carry starts or ends.
     std::string_view leavingItem = dragging;
-    const std::optional<FocusNavigator::Carry>& carried = context.getFocus().getCarried();
-    if (carried && carried->source == getId()) {
-        leavingItem = carried->item;
+    const DragSession& drag = context.getDrag();
+    if (drag.isCarried() && drag.isFrom(getId())) {
+        leavingItem = drag.getPayload().item;
     }
 
     if (leavingItem != leavingSlot) {
@@ -218,7 +218,9 @@ void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect& a
         Widgets::focusItem(context, state.id, state.bounds);
     }
 
-    const DragAndDrop::Result moved = draggable ? DragAndDrop::handle(context, *this, slot.id, slot.image, state.id, area) : DragAndDrop::Result{};
+    const bool draggable = getCommon().draggable;
+    const bool moves = draggable || !getCommon().accepts.empty();
+    const DragAndDrop::Result moved = moves ? DragAndDrop::handle(context, *this, slot.id, slot.image, state.id, area) : DragAndDrop::Result{};
     if (moved.hovering) {
         DrawList& list = context.getFrameDrawList();
         Painter painter(list);
@@ -257,10 +259,6 @@ void SlotGrid::paintCount(Painter& painter, Context& context, std::string_view c
     const math::Rect pill = context.mirror({area.getRight() - inset - width, area.getBottom() - inset - height, width, height}, area);
     Surfaces::fill(painter, pill, context.getColor(Theme::Color::Tooltip), height * 0.5F);
     Typography::drawAligned(painter, context, Theme::Font::Caption, pill, context.getColor(Theme::Color::OnTooltip), count, Alignment::Center);
-}
-
-void SlotGrid::drawingStopped(Context& context) {
-    DragAndDrop::dropCarriedFrom(context, *this);
 }
 
 bool SlotGrid::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

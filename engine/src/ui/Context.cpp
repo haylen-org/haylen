@@ -24,6 +24,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/DisplayList.hpp"
+#include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
 #include "ui/ScrollArbiter.hpp"
@@ -48,7 +49,7 @@ Context::EventRedirect::~EventRedirect() {
     context.redirectCell = previousCell;
 }
 
-Context::Context(Backend& uiBackend, FocusNavigator& focusNavigator, const localization::Catalog& textCatalog, const input::Input& devices, Sources contextSources, std::shared_ptr<text::RichTextRegistry> registry) : backend(uiBackend), focus(focusNavigator), catalog(textCatalog), input(devices), sources(std::move(contextSources)), textRegistry(std::move(registry)) {}
+Context::Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, const localization::Catalog& textCatalog, const input::Input& devices, Sources contextSources, std::shared_ptr<text::RichTextRegistry> registry) : backend(uiBackend), focus(focusNavigator), drag(dragSession), catalog(textCatalog), input(devices), sources(std::move(contextSources)), textRegistry(std::move(registry)) {}
 
 template <typename Value, typename FromStyle, typename FromTheme> Value Context::resolve(const FromStyle& fromStyle, const FromTheme& fromTheme) const {
     for (auto layer = layers.rbegin(); layer != layers.rend(); ++layer) {
@@ -501,7 +502,8 @@ void Context::releaseControls(input::VirtualInput& controls) {
 
 void Context::beginFrame(double now, float delta) noexcept {
     ++frame;
-    advanceDrag();
+    const PointerFrame& pointer = backend.getPointer();
+    drag.advance(pointer.isDown(), pointer.getLastPosition());
     ignoringPointer = 0;
     frameTextCount = 0;
     frameCodePointCount = 0;
@@ -560,44 +562,6 @@ const std::string& Context::getRedirectId() const {
 
 const NodeEvent::Cell& Context::describeCell(const Component& component, bool notice) const {
     return redirectCollection->describeCell(*redirectCell, component, notice);
-}
-
-void Context::holdDrag(std::string_view source, std::string_view item, math::Vec2 position) {
-    drag.source.assign(source);
-    drag.item.assign(item);
-    drag.position = position;
-    drag.released = false;
-    drag.delivered = false;
-    dragActive = true;
-    dragHeld = true;
-    dragReleasing = false;
-}
-
-void Context::releaseDrag(math::Vec2 position) noexcept {
-    if (!dragActive || drag.released) {
-        return;
-    }
-
-    drag.position = position;
-    dragReleasing = true;
-}
-
-// A drag lives while its source holds it in every frame. A drag whose pointer lifted before the frame lets go where it lifted, so every target takes it in this frame whether it draws before or after the source, and a drag that its source let go of later is dropped through the next frame. Either way it ends after that.
-void Context::advanceDrag() noexcept {
-    const PointerFrame& pointer = backend.getPointer();
-    const bool lifted = dragActive && !drag.released && !pointer.isDown();
-    if (lifted && !dragReleasing) {
-        drag.position = pointer.getLastPosition();
-    }
-
-    if (dragReleasing || lifted) {
-        drag.released = true;
-    } else if (!dragHeld) {
-        dragActive = false;
-    }
-
-    dragHeld = false;
-    dragReleasing = false;
 }
 
 void Context::blockPointer(const math::Rect& area) {
@@ -717,6 +681,28 @@ void Context::beginFlight(const math::Rect& area) {
 void Context::endFlight() {
     popReshape();
     ImGui::PopClipRect();
+    ImGui::PopID();
+    ImGui::End();
+}
+
+// The drag layer covers the display above every window of the GUIs, and what draws in it keeps the ids of the window being drawn.
+void Context::beginDragLayer() {
+    const ImGuiID seed = ImGui::GetCurrentWindow()->IDStack.back();
+    const math::Rect display = backend.getDisplayRect();
+    ImGui::SetNextWindowPos(ImGuiConverter::toImVec2(display.getMin()));
+    ImGui::SetNextWindowSize(ImGuiConverter::toImVec2(display.getSize()));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
+    ImGui::Begin(kDragLayerName, nullptr, flags);
+    ImGui::PopStyleVar(2);
+    ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+    ImGui::PushOverrideID(seed);
+    pushPlainReshape();
+}
+
+void Context::endDragLayer() {
+    popReshape();
     ImGui::PopID();
     ImGui::End();
 }

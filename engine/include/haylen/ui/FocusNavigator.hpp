@@ -28,6 +28,7 @@ struct ImGuiWindow;
 namespace haylen::ui {
 
 class Component;
+class DragSession;
 class Gui;
 class NavigationInput;
 class PointerFrame;
@@ -63,14 +64,9 @@ class FocusNavigator final {
         FocusDirection direction = FocusDirection::Down;
     };
 
-    // An item a player carries with the keyboard or a gamepad to drop on another item, the way the pointer drags it.
-    struct Carry {
-        std::string source;
-        std::string item;
-        std::string image;
-    };
-
     static constexpr std::size_t kHistoryLimit = 32;
+
+    explicit FocusNavigator(DragSession& dragSession) : drag(dragSession) {}
 
     // Reads the navigation actions, which the backend hands ImGui as gamepad keys, and moves, presses or cancels among the targets of the last frame, leaving alone the actions that `withheld` marks, which a node or a layer above took. It runs after ImGui starts the frame and before GUIs draw.
     void update(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer);
@@ -210,15 +206,6 @@ class FocusNavigator final {
     // Whether the player pressed `uiMenu` this frame, which opens the context menu around the focus.
     [[nodiscard]] bool isMenuPressed() const noexcept {
         return menuPressed;
-    }
-
-    // Cancel drops a carried item instead of reaching a GUI.
-    void carry(Carry value);
-    void dropCarried() noexcept {
-        carried.reset();
-    }
-    [[nodiscard]] const std::optional<Carry>& getCarried() const noexcept {
-        return carried;
     }
 
     // Takes the direction the focused component uses itself this frame, such as left and right on a slider.
@@ -412,7 +399,9 @@ class FocusNavigator final {
     // The collection and the item of the cell being drawn, whose targets take their names.
     const Component* cellOwner = nullptr;
     std::string_view cellItem;
-    std::optional<Carry> carried;
+
+    // The drag and drop of the UI, whose carried payload cancel puts back instead of reaching a GUI.
+    DragSession& drag;
     std::vector<const ImGuiWindow*> cancelWindows;
     OverlayCollector overlays;
     std::vector<TargetId> drawingOverlays;

@@ -56,6 +56,8 @@ class SlotGrid final : public Component {
         }
     };
 
+    SlotGrid() : Component(makeEntryDefaults(true)) {}
+
     static void describe(KindBuilder<SlotGrid>& builder);
 
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
@@ -67,12 +69,14 @@ class SlotGrid final : public Component {
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
     }
+    [[nodiscard]] bool hasDragEntries() const noexcept override {
+        return true;
+    }
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
-    void drawingStopped(Context& context) override;
 
   private:
     struct Slot {
@@ -95,7 +99,6 @@ class SlotGrid final : public Component {
     int columns = 4;
     float slotSize = 0.0F;
     std::optional<float> gap;
-    bool draggable = true;
     std::string dragging;
 
     // The slot whose item a drag or a carry takes away, whose picture fades.

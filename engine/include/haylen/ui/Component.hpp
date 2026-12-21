@@ -144,6 +144,11 @@ class Component {
         std::vector<input::Key> keys;
         std::vector<NavigationInput::Action> actions;
 
+        // Whether the pointer drags the node and the focus carries it, the type of the payload it gives, and the types of the payloads that drop on it, for a node with an id. A kind that moves entries of its own, such as a list or a slot grid, drags and takes its entries instead of the node.
+        bool draggable = false;
+        std::string dragType = "item";
+        std::vector<std::string> accepts;
+
         // The direction and language of the node and its children, which inherit those of the node around them when unset.
         Direction direction = Direction::Inherit;
         std::string language;
@@ -187,6 +192,10 @@ class Component {
         Scroll,
         Key,
         Action,
+        DragEnter,
+        DragOver,
+        DragLeave,
+        Drop,
     };
 
     // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
@@ -323,6 +332,49 @@ class Component {
         }
     };
 
+    // A payload of drag and drop whose type the node accepts comes over it, moves over it, leaves it or drops on it: its type, the node it left and the entry of that node, and where the pointer holds it in design units, which a payload that the focus carries leaves at 0.
+    struct DragEntered {
+        static constexpr std::string_view kName = "dragEnter";
+
+        std::string type;
+        std::string source;
+        std::string sourceItem;
+
+        static void describe(core::TypeBuilder<DragEntered>& builder) {
+            builder.name("ComponentDragEntered").category(core::TypeDescriptor::Category::Event).field<&DragEntered::type>("type").field<&DragEntered::source>("source").field<&DragEntered::sourceItem>("sourceItem");
+        }
+    };
+    struct DraggedOver {
+        static constexpr std::string_view kName = "dragOver";
+
+        float x = 0.0F;
+        float y = 0.0F;
+
+        static void describe(core::TypeBuilder<DraggedOver>& type) {
+            type.name("ComponentDraggedOver").category(core::TypeDescriptor::Category::Event).field<&DraggedOver::x>("x").field<&DraggedOver::y>("y");
+        }
+    };
+    struct DragLeft {
+        static constexpr std::string_view kName = "dragLeave";
+
+        static void describe(core::TypeBuilder<DragLeft>& type) {
+            type.name("ComponentDragLeft").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct Dropped {
+        static constexpr std::string_view kName = "drop";
+
+        std::string type;
+        std::string source;
+        std::string sourceItem;
+        float x = 0.0F;
+        float y = 0.0F;
+
+        static void describe(core::TypeBuilder<Dropped>& builder) {
+            builder.name("ComponentDropped").category(core::TypeDescriptor::Category::Event).field<&Dropped::type>("type").field<&Dropped::source>("source").field<&Dropped::sourceItem>("sourceItem").field<&Dropped::x>("x").field<&Dropped::y>("y");
+        }
+    };
+
     // The cancel of the player, such as Escape or the east button of a gamepad, inside the focus scope or the GUI whose root the node is.
     struct Cancelled {
         static constexpr std::string_view kName = "cancel";
@@ -370,9 +422,9 @@ class Component {
         return common;
     }
 
-    // How the node takes a pointer that lands on it, which the hit tests of its GUI read: a control takes it by default, and so does a node that answers a pointer over it with a tooltip, a cursor or a handler of pointer events, while every other node lets it through.
+    // How the node takes a pointer that lands on it, which the hit tests of its GUI read: a control takes it by default, and so does a node that answers a pointer over it with a tooltip, a cursor, a handler of pointer events or drag and drop, while every other node lets it through.
     [[nodiscard]] virtual PointerCoverage getPointerCoverage() const noexcept {
-        const bool answers = !common.tooltip.isEmpty() || common.cursor.has_value() || isListeningToPointer();
+        const bool answers = !common.tooltip.isEmpty() || common.cursor.has_value() || isListeningToPointer() || isDragNode();
         return isFocusable() || answers ? PointerCoverage::Take : PointerCoverage::Pass;
     }
 
@@ -589,8 +641,24 @@ class Component {
     }
     void setListening(Notice notice, bool value) noexcept;
 
+    // Whether drag and drop moves the node itself, which the pointer drags or on which payloads drop, unlike a kind that moves entries of its own.
+    [[nodiscard]] bool isDragNode() const noexcept {
+        return !hasDragEntries() && (common.draggable || !common.accepts.empty());
+    }
+
   protected:
     Component() = default;
+
+    // A kind whose common properties start from other values, such as a slot grid that drags its entries unless the app says otherwise.
+    explicit Component(CommonProperties defaults) : common(std::move(defaults)) {}
+
+    // The common properties of a kind that moves entries of its own, which take the entries of the default type, so entries move between every such kind unless the app names other types.
+    [[nodiscard]] static CommonProperties makeEntryDefaults(bool draggable);
+
+    // Whether the kind drags and takes entries of its own through `draggable` and `accepts`, such as the rows of a list, instead of the node.
+    [[nodiscard]] virtual bool hasDragEntries() const noexcept {
+        return false;
+    }
 
     [[nodiscard]] virtual Alignment getDefaultAlignment() const noexcept {
         return Alignment::Stretch;
@@ -786,6 +854,10 @@ class Component {
     [[nodiscard]] bool isListeningToPointer() const noexcept {
         return (listening & (toBit(Notice::Hover) | toBit(Notice::Press) | toBit(Notice::Release) | toBit(Notice::Drag) | toBit(Notice::Scroll))) != 0U;
     }
+    void readAccepts(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeAccepts(std::string_view name) const;
+    [[nodiscard]] std::optional<math::Vec2> followDrag(Context& context);
+    void followDrop(Context& context, const math::Rect& bounds);
     void reportPointer(Context& context);
     void reportPress(Context& context, bool over);
     [[nodiscard]] static std::string_view getButtonName(int button);
@@ -907,6 +979,9 @@ class Component {
     double hoverStarted = -1.0;
     std::uint16_t listening = 0;
 
+    // Whether a payload that the node accepts lay over it in the last frame.
+    bool dragOver = false;
+
     // The mouse button that pressed the node while the node listens to presses, until it lets go.
     std::optional<int> pressedButton;
     bool hovered = false;
@@ -963,7 +1038,7 @@ template <> struct EnumNames<ui::Component::Direction> : EnumTable<ui::Component
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 11> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"press", Value::Press}, {"release", Value::Release}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}}};
+    static constexpr std::array<Entry, 15> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"press", Value::Press}, {"release", Value::Release}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}}};
 };
 
 } // namespace haylen::core

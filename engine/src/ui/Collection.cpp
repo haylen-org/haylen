@@ -17,6 +17,7 @@
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionDiff.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Scrollbar.hpp"
@@ -1477,26 +1478,26 @@ std::optional<std::size_t> Collection::findItemAt(math::Vec2 point) const {
     return last;
 }
 
-// Accept picks the item pressed last up, and accept on another item drops the carried item there, or on the carried item puts it back.
+// Accept picks the item pressed last up, and accept on another item drops the carried item there, or on the carried item puts it back. The carried item has no type, so it never drops outside the collection.
 bool Collection::takeCarry(Context& context, const CollectionCell& cell) {
-    FocusNavigator& focus = context.getFocus();
-    const std::optional<FocusNavigator::Carry>& carried = focus.getCarried();
-    if (carried && carried->source == getId()) {
-        if (carried->item != cell.item) {
-            if (const std::optional<std::size_t> from = findItem(carried->item)) {
-                context.emit(*this, Reordered{.item = carried->item, .from = *from + 1, .to = cell.index + 1});
+    DragSession& drag = context.getDrag();
+    if (drag.isCarried() && drag.isFrom(getId())) {
+        const std::string& carried = drag.getPayload().item;
+        if (carried != cell.item) {
+            if (const std::optional<std::size_t> from = findItem(carried)) {
+                context.emit(*this, Reordered{.item = carried, .from = *from + 1, .to = cell.index + 1});
             }
         }
 
-        focus.dropCarried();
+        drag.takeDrop();
         return true;
     }
 
-    if (carried || lastPressed != cell.item) {
+    if (drag.isActive() || lastPressed != cell.item) {
         return false;
     }
 
-    focus.carry({.source = getId(), .item = cell.item, .image = {}});
+    drag.carry({.source = getId(), .item = cell.item});
     context.emit(*this, DragStarted{.item = cell.item, .index = cell.index + 1});
     return true;
 }
@@ -1560,7 +1561,7 @@ void Collection::paintDropMark(Painter& painter, Context& context, const math::R
 
 // The carried item shows an outline, and the focused item a mark on the side the carried item would land on.
 void Collection::paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect& rect, ImGuiID item) const {
-    const std::string& carried = context.getFocus().getCarried()->item;
+    const std::string& carried = context.getDrag().getPayload().item;
     if (carried == cell.item) {
         Surfaces::outline(painter, rect, context.getColor(Theme::Color::Accent), context.getMetric(Theme::Metric::CellRadius), context.getMetric(Theme::Metric::FocusWidth));
         return;
@@ -1877,8 +1878,8 @@ bool Collection::drawInteractive(Context& context, CollectionCell& cell, const m
     const bool carried = state.clicked && reorderable && activated && takeCarry(context, cell);
     const std::optional<math::Vec2> point = activated ? std::nullopt : context.getBackend().getPointer().getPosition();
     const bool clicked = state.clicked && !carried && !takePress(context, cell.index, rect, point);
-    const FocusNavigator& focus = context.getFocus();
-    if (reorderable && focus.getCarried() && focus.getCarried()->source == getId()) {
+    const DragSession& drag = context.getDrag();
+    if (reorderable && drag.isCarried() && drag.isFrom(getId())) {
         paintCarryMarks(painter, context, cell, rect, item);
     }
 
@@ -2052,10 +2053,6 @@ void Collection::noticeHiddenCells(Context& context) {
 // Changes that arrive while the collection does not draw apply at once once it shows again, so no item fades in for them.
 void Collection::drawingStopped(Context& context) {
     lift.reset();
-    FocusNavigator& focus = context.getFocus();
-    if (focus.getCarried() && focus.getCarried()->source == getId()) {
-        focus.dropCarried();
-    }
 
     for (const std::shared_ptr<CollectionCell>& cell : leaving) {
         recycle(cell);

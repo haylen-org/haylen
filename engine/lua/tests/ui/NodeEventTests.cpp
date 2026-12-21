@@ -378,6 +378,32 @@ TEST_F(NodeEventTest, HandsTheKeysAndActionsOfANodeToLua) {
     EXPECT_EQ(getFixture().lua("return table.concat(page:get('panel').keys, ' ')"), "f2");
 }
 
+// The keyboard carries a node onto a node that accepts its type, and Lua hears the payload come over the target and drop on it.
+TEST_F(NodeEventTest, HandsTheDropsOfANodeToLua) {
+    // clang-format off
+    getFixture().lua(R"(
+        local ui = require('haylen.ui')
+        heard = {}
+        page = ui.mount(ui.column{padding = 20, gap = 20,
+            ui.card{id = 'letter', width = 120, height = 80, draggable = true, dragType = 'mail'},
+            ui.card{id = 'mailbox', width = 200, height = 120, accepts = {'mail'},
+                onDragEnter = function(event) heard[#heard + 1] = 'enter:' .. event.type end,
+                onDrop = function(event) heard[#heard + 1] = 'drop:' .. event.source .. ':' .. event.sourceItem end},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    frames(2);
+    getFixture().lua("page:command('letter', 'focus')");
+    frames(2);
+    key(haylen::input::Key::Enter);
+    EXPECT_TRUE(getUi().getDrag().isCarried());
+    getFixture().lua("page:command('mailbox', 'focus')");
+    frames(2);
+    key(haylen::input::Key::Enter);
+    EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "enter:mail drop:letter:letter");
+    EXPECT_EQ(getFixture().lua("return table.concat(page:get('mailbox').accepts, ' ')"), "mail");
+}
+
 TEST_F(NodeEventTest, DeliversAClickWithoutAllocating) {
     // clang-format off
     getFixture().lua(R"(

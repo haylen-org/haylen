@@ -9,6 +9,7 @@
 #include <imgui_internal.h>
 
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -29,7 +30,6 @@ void List::describe(KindBuilder<List>& builder) {
     builder.event<Selected>().event<DragStarted>().event<Dropped>();
     builder.custom<&List::readItems, &List::writeItems>("items", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
     builder.property<&List::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
-    builder.property<&List::draggable>("draggable", {.flags = {.inspect = true}});
 }
 
 void List::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -59,11 +59,11 @@ math::Vec2 List::measureContent(LayoutContext& layout, const Constraints& constr
 
 // Only the rows in view, one row on each side of them and the focused row draw and register, so a long list costs what its view shows.
 GestureInterest List::getGestureInterest(const PointerEvent&) const {
-    return {.tap = true, .dragSource = draggable};
+    return {.tap = true, .dragSource = getCommon().draggable};
 }
 
 void List::render(Context& context, const math::Rect& bounds) {
-    if (context.getPointerDrag() == nullptr) {
+    if (!context.getDrag().isDragged()) {
         dragging.clear();
     }
 
@@ -148,7 +148,8 @@ void List::drawRow(Context& context, const math::Rect& bounds, float height, std
     const ImGuiID row = state.id;
     context.getAccessibility().addPart(context, row, area, platform::AccessibilityElement::Role::Button, context.getText(item.text), (item.id == selected ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
     const bool activated = context.getFocus().isActivated(row);
-    const bool choosing = draggable && activated && item.id != selected && !context.getFocus().getCarried();
+    const bool draggable = getCommon().draggable;
+    const bool choosing = draggable && activated && item.id != selected && !context.getDrag().isCarried();
 
     if (item.id == focused) {
         Widgets::focusItem(context, state.id, state.bounds);
@@ -158,7 +159,8 @@ void List::drawRow(Context& context, const math::Rect& bounds, float height, std
         remembered = index;
     }
 
-    const DragAndDrop::Result moved = draggable ? DragAndDrop::handle(context, *this, item.id, item.image, state.id, area, !choosing) : DragAndDrop::Result{};
+    const bool moves = draggable || !getCommon().accepts.empty();
+    const DragAndDrop::Result moved = moves ? DragAndDrop::handle(context, *this, item.id, item.image, state.id, area, !choosing) : DragAndDrop::Result{};
     if (moved.hovering) {
         DrawList& list = context.getFrameDrawList();
         Painter painter(list);
@@ -185,10 +187,6 @@ void List::drawRow(Context& context, const math::Rect& bounds, float height, std
         context.playSound(Theme::Sound::Press);
         context.emit(*this, Selected{.item = item.id});
     }
-}
-
-void List::drawingStopped(Context& context) {
-    DragAndDrop::dropCarriedFrom(context, *this);
 }
 
 bool List::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

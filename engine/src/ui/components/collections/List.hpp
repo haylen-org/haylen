@@ -57,6 +57,8 @@ class List final : public Component {
         }
     };
 
+    List() : Component(makeEntryDefaults(false)) {}
+
     static void describe(KindBuilder<List>& builder);
 
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
@@ -68,12 +70,14 @@ class List final : public Component {
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
     }
+    [[nodiscard]] bool hasDragEntries() const noexcept override {
+        return true;
+    }
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
-    void drawingStopped(Context& context) override;
 
   private:
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
@@ -83,7 +87,6 @@ class List final : public Component {
 
     std::vector<ChoiceItem> items;
     std::string selected;
-    bool draggable = false;
     std::string dragging;
 
     // The row that had the focus in the last frame, which draws even outside the view so the focus stays on it.

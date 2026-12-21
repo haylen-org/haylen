@@ -149,9 +149,6 @@ class Backend final {
     // Returns the frame of a tooltip of a size by the pointer of the UI inside the popup area: above a finger, and below and after a mouse or a pen, or on the other side where the room is short, keeping the side of the frame before. Without a pointer there is no frame.
     [[nodiscard]] std::optional<math::Rect> placeTooltip(math::Vec2 size);
 
-    // Places the next tooltip of a drag by the pointer of the UI, after a mouse or a pen and above a finger, where Dear ImGui places the tooltips of its drags, even past the edge of the display.
-    void placeDragTooltip() const;
-
     // The gestures of the wheels, the trackpads and the fingers that scroll the areas of the UI.
     [[nodiscard]] ScrollArbiter& getScrollArbiter() noexcept {
         return *scrollArbiter;

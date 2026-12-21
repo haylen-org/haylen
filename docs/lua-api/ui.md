@@ -1431,7 +1431,7 @@ A draggable list moves its rows the way a [slot grid](#uislotgridproperties) mov
 | --- | --- | --- | --- |
 | `items` | items | empty | The rows. Items use `id`, `text`, `caption`, `image`, `iconColor` and `enabled`. |
 | `selected` | string | none | The id of the highlighted row. |
-| `draggable` | boolean | `false` | Lets the player drag and carry rows, and drop items on them. |
+| `draggable` | boolean | `false` | Lets the player drag and carry rows. Rows take the drops of payloads whose type `accepts` names, `'item'` by default. |
 
 | Event | Values | When |
 | --- | --- | --- |
@@ -1539,7 +1539,7 @@ The grid only reports moves, so the app moves its items and sets the new slots. 
 | `slotSize` | number from 0 to 1024 | `0` | The width and height of each slot. The value `0` uses the theme `slotSize` metric. |
 | `gap` | number from 0 to 1024 | half the theme `itemSpacing` | The space between slots. |
 | `selected` | string | none | The id of the highlighted slot. |
-| `draggable` | boolean | `true` | Lets the player drag and carry items. Without it, accept selects a slot. |
+| `draggable` | boolean | `true` | Lets the player drag and carry items. Without it, accept selects a slot. Slots take the drops of payloads whose type `accepts` names, `'item'` by default. |
 
 A slot is a table with a unique `id` string and these optional keys: `image`, `count` and `enabled`. The `count` is text drawn on a dark pill in the bottom corner on the end side, in the theme colors `tooltip` and `onTooltip`, so it reads over any picture. Slots without an id raise `The property "slots" of a "slotGrid" must hold objects with an id.`. A repeated id raises `The property "slots" of a "slotGrid" uses the slot id "<id>" more than once.`. An unknown key raises `Unknown key "<key>" in "slotGrid.slots".`.
 
@@ -2277,6 +2277,9 @@ Every kind takes these properties. A hidden node takes no room.
 | `focusWrap` | string | `'none'` | The value `'horizontal'`, `'vertical'` or `'both'` wraps a move that would leave the node around to its other side. |
 | `keys` | list of strings | `{}` | The [keys](input.md#key-names) that the node takes while the focus is on it or on a node inside it, such as `{'enter', 'f2'}`, which it reports with its `key` event, as [keys of a node](#keys-of-a-node) describes. |
 | `actions` | list of strings | `{}` | The navigation actions that the node takes the same way, such as `{'uiAccept'}`, which it reports with its `action` event. |
+| `draggable` | boolean | `false` | Lets the pointer drag the node and the keyboard, gamepads, remotes and screen readers carry it onto a node that accepts its `dragType`, as [drag and drop](#drag-and-drop) describes. The node needs an `id`. A `list` and a `slotGrid` drag their rows and slots instead of the node, and a `slotGrid` is draggable by default. |
+| `dragType` | string | `'item'` | The type of what the node gives when it is dragged, such as `'card'`, which targets accept by name. |
+| `accepts` | list of strings | `{}` | The types of the payloads that drop on the node, such as `{'card'}`. A `list` and a `slotGrid` take payloads of the type `'item'` by default, so their rows and slots move between them. |
 | `focusRing` | boolean | `true` | Shows the focus ring around the node and its children while they have the focus. A node that draws the focus its own way turns it off and reacts to its `focus` and `blur` events, such as a card that grows and glows. The focus still moves to it. |
 | `focusLeft`, `focusRight`, `focusUp`, `focusDown` | string | none | The id of the node the focus moves to in that direction, instead of the nearest one. A node that names itself keeps the focus in that direction. |
 | `maxTextScale` | number from 1 | unbounded | The largest factor that the text of the node and of the nodes inside it grows by with the text size of the system or `ui.setTextScale`, such as `1.5` for a title that would no longer fit at the largest sizes. |
@@ -2305,6 +2308,30 @@ ui.mount(ui.row{
     ui.spacer{grow = 1},
     ui.image{image = 'ui/preview.png', aspectRatio = 16 / 9, width = 320, margin = {0, 16}},
     ui.button{text = 'Buy', enabled = false, minWidth = 200},
+})
+```
+
+### Drag and drop
+
+Every node with an `id` can be dragged with `draggable = true` and can take what drops on it with `accepts`. What moves is a payload: its `dragType`, the node it left and the entry of that node. One drag and drop serves every GUI, so a payload moves between GUIs too.
+
+- The mouse and a pen drag a node once they move past the slop of the [gesture arena](../ui/pointer.md#the-gesture-arena), and a finger once it held the node for the theme `longPressDuration`, since a finger that moves at once scrolls. The node follows the pointer above every GUI and drops where the pointer lets go.
+- A dragged node near an end of a `scroll` or a `collection` scrolls that area, faster the closer it gets.
+- The keyboard, gamepads, remotes and screen readers carry a node. Accept, or the activate action of a screen reader, picks the focused node up, the focus moves, and accept drops it on a node that accepts its type. Accept on the carried node, or `uiCancel`, puts it back, and a node whose `accepts` does not name its type keeps it carried.
+- A node that drags or takes payloads takes the focus itself, and the [states](#styles) `dragging` and `dropTarget` style the node that is dragged and the node that a payload it accepts lies over.
+
+The nodes only report the move with `dragEnter`, `dragOver`, `dragLeave` and `drop`, so the app moves its own data. A payload of a type that no node under it accepts drops nowhere.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.row{
+    gap = 24,
+    ui.card{id = 'apple', width = 96, height = 96, draggable = true, dragType = 'fruit', ui.label{text = 'Apple'}},
+    ui.card{id = 'stone', width = 96, height = 96, draggable = true, dragType = 'rock', ui.label{text = 'Stone'}},
+    ui.card{id = 'basket', width = 200, height = 140, accepts = {'fruit'}, ui.label{text = 'Basket'},
+        onDragEnter = function(event) print('A ' .. event.type .. ' came over the basket.') end,
+        onDrop = function(event) print('The basket took ' .. event.sourceItem .. '.') end},
 })
 ```
 
@@ -4678,6 +4705,10 @@ Every node reports these events. The events `focus` and `blur` always report, an
 | `scroll` | `deltaX`, `deltaY` (numbers) | The mouse wheel or a trackpad scrolled over the node, in UI units: the theme `scrollLine` for each step of a wheel, and the points a trackpad moved. A positive `deltaY` scrolls up. |
 | `key` | `key` (string), `down`, `repeat`, `shift`, `control`, `alt`, `super` (booleans) | A key that the node names in its `keys` went down, repeated or went up. |
 | `action` | `action` (string), `down` (boolean) | A navigation action that the node names in its `actions` went down or up. |
+| `dragEnter` | `type`, `source`, `sourceItem` (strings) | A payload of a type that the node `accepts` came over it, under the pointer or under the focus that carries it. |
+| `dragOver` | `x`, `y` (numbers) | The pointer moved a payload that the node accepts over it. |
+| `dragLeave` | none | The payload left the node without dropping on it. |
+| `drop` | `type`, `source`, `sourceItem` (strings), `x`, `y` (numbers) | A payload that the node accepts dropped on it. The value `source` is the id of the node it left and `sourceItem` the entry there, which is the id of that node for a node that drags itself. A payload that the focus carries drops at `x` and `y` of `0`. |
 
 Positions are in the design coordinates of screen canvases, like `gui:bounds`. Every node under the pointer that listens reports the pointer events. So a press on a button inside a card reaches both when both listen. A disabled node reports none of them. The pointer events follow the visible part of the node, and stop while a window, a dialog or a popup above it takes the pointer.
 

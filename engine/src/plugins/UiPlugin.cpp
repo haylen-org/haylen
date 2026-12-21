@@ -178,7 +178,7 @@ void UiPlugin::start(core::Engine& engine) {
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },
         .soundFiles = [this](std::string_view path) { sounds->load(path); },
     };
-    context = std::make_unique<ui::Context>(*backend, focus, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), std::move(sources), engine.getService<TextPlugin>().getRegistry());
+    context = std::make_unique<ui::Context>(*backend, focus, drag, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), std::move(sources), engine.getService<TextPlugin>().getRegistry());
     // clang-format on
 
     for (const auto& [name, theme] : themes) {

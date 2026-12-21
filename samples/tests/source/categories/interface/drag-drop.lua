@@ -1,0 +1,126 @@
+-- Drag and drop: a market stall and a basket whose rows trade fruit, a crate whose slots take them too, a bin that takes every item and a stone that only the quarry accepts, moved with the mouse, a finger, the keyboard, a gamepad, a remote or a screen reader.
+local haylen = require('haylen')
+local ui = require('haylen.ui')
+
+local Test = require('harness.test')
+local layout = require('categories.interface.layout')
+
+local DragDrop = haylen.class('DragDrop', Test)
+
+DragDrop.code = [[
+ui.list{id = 'stall', draggable = true, items = fruit, onDrop = move}  -- Rows give and take payloads of the type 'item'.
+ui.slotGrid{id = 'crate', columns = 3, slots = slots, onDrop = move}
+ui.card{id = 'bin', accepts = {'item'}, style = {dropTarget = {background = 'dangerBackground'}},
+    onDrop = function(event) remove(event.source, event.sourceItem) end}
+ui.card{id = 'stone', draggable = true, dragType = 'rock'}  -- Only the quarry accepts a rock.
+ui.card{id = 'quarry', accepts = {'rock'}, onDragEnter = glow, onDragLeave = dim, onDrop = land}]]
+
+DragDrop.names = {apple = 'Apple', fish = 'Fish', gem = 'Gem', star = 'Star', coin = 'Coin', key = 'Key'}
+DragDrop.crateSize = 6
+
+function DragDrop:init(entry)
+    DragDrop.super.init(self, entry)
+    self.lists = {stall = {'apple', 'fish', 'gem'}, basket = {'star'}}
+    self.crate = {['crate-1'] = 'coin', ['crate-2'] = 'key'}
+    self.stoneInQuarry = false
+end
+
+function DragDrop:items(name)
+    local items = {}
+    for index, icon in ipairs(self.lists[name]) do
+        items[index] = {id = name .. '-' .. index, text = DragDrop.names[icon], image = layout.icon(icon), iconColor = false}
+    end
+    return items
+end
+
+function DragDrop:slots()
+    local slots = {}
+    for index = 1, DragDrop.crateSize do
+        local id = 'crate-' .. index
+        local icon = self.crate[id]
+        slots[index] = {id = id, image = icon and layout.icon(icon) or nil}
+    end
+    return slots
+end
+
+-- Takes the item out of the row or the slot it left and returns it.
+function DragDrop:take(source, entry)
+    if source == 'crate' then
+        local icon = self.crate[entry]
+        self.crate[entry] = nil
+        return icon
+    end
+    local index = tonumber(entry:match('%d+'))
+    return table.remove(self.lists[source], index)
+end
+
+function DragDrop:move(event)
+    if event.source == event.id and event.sourceItem == event.item then
+        return
+    end
+    local icon = self:take(event.source, event.sourceItem)
+    if icon == nil then
+        return
+    end
+    if event.id == 'crate' then
+        local displaced = self.crate[event.item]
+        self.crate[event.item] = icon
+        if displaced then
+            table.insert(self.lists.stall, displaced)
+        end
+    else
+        local index = tonumber(event.item:match('%d+'))
+        table.insert(self.lists[event.id], math.min(index, #self.lists[event.id] + 1), icon)
+    end
+    self:refresh()
+    self:status('Moved the ' .. DragDrop.names[icon]:lower() .. ' to the ' .. event.id .. '.')
+end
+
+function DragDrop:remove(event)
+    local icon = self:take(event.source, event.sourceItem)
+    if icon then
+        self:refresh()
+        self:status('Threw the ' .. DragDrop.names[icon]:lower() .. ' into the bin.')
+    end
+end
+
+function DragDrop:refresh()
+    self:set('stall', {items = self:items('stall')})
+    self:set('basket', {items = self:items('basket')})
+    self:set('crate', {slots = self:slots()})
+end
+
+function DragDrop:enter()
+    local function move(event)
+        self:move(event)
+    end
+    self:frame{
+        hint = 'Drag fruit between the stall, the basket and the crate, or into the bin. The stone only drops in the quarry. With keys, a gamepad or a remote, Enter or the south button picks up and drops, and Escape puts back.',
+        code = DragDrop.code,
+        focus = 'stall',
+        content = {layout.columns{
+            justify = 'center',
+            layout.section('Stall', {width = 280, ui.list{id = 'stall', draggable = true, items = self:items('stall'), onDrop = move}}),
+            layout.section('Basket', {width = 280, ui.list{id = 'basket', draggable = true, items = self:items('basket'), onDrop = move}}),
+            layout.section('Crate', {ui.slotGrid{id = 'crate', columns = 3, slots = self:slots(), onDrop = move}}),
+            layout.section('Yard', {ui.column{gap = 16,
+                ui.card{id = 'bin', width = 200, height = 96, accepts = {'item'}, accessibilityLabel = 'Bin', style = {dropTarget = {background = 'dangerBackground'}}, onDrop = function(event)
+                    self:remove(event)
+                end, ui.label{text = 'Bin', font = 'button'}, ui.label{text = 'Takes every item.', color = 'textMuted'}},
+                ui.card{id = 'stone', width = 120, height = 72, draggable = true, dragType = 'rock', accessibilityLabel = 'Stone', ui.label{text = 'Stone', font = 'button'}},
+                ui.card{id = 'quarry', width = 200, height = 96, accepts = {'rock'}, accessibilityLabel = 'Quarry', style = {dropTarget = {background = 'successBackground'}},
+                    onDragEnter = function() self:status('The quarry is ready for the stone.') end,
+                    onDragLeave = function() self:status('The stone left the quarry.') end,
+                    onDrop = function()
+                        self.stoneInQuarry = not self.stoneInQuarry
+                        self:set('quarry-state', {text = self.stoneInQuarry and 'Holds the stone.' or 'Empty.'})
+                        self:status('The stone landed in the quarry.')
+                    end,
+                    ui.label{text = 'Quarry', font = 'button'}, ui.label{id = 'quarry-state', text = 'Empty.', color = 'textMuted'}},
+            }}),
+        }},
+    }
+    self:status('Drag an item or the stone, or carry it with Enter.')
+end
+
+return DragDrop

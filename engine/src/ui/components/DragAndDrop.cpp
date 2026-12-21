@@ -3,11 +3,9 @@
 #include <algorithm>
 #include <optional>
 
-#include <imgui_internal.h>
-
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
@@ -17,109 +15,101 @@ namespace haylen::ui {
 DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& component, std::string_view entry, std::string_view image, ImGuiID part, const math::Rect& bounds, bool carries) {
     Result result;
     const ImGuiID item = part;
+    const Component::CommonProperties& common = component.getCommon();
+    DragSession& drag = context.getDrag();
+    const DragSession::PayloadView payload{.type = common.dragType, .source = component.getId(), .item = entry, .image = image};
 
-    // A drag carries the node and the entry it left while the press of the entry holds it, and shows its picture by the pointer. A finger picks the entry up only after it held it for a long press, since a finger that moves at once scrolls the area around it.
+    // A drag carries the node and the entry it left while the press of the entry holds it, and shows its picture where the pointer takes it. A finger picks the entry up only after it held it for a long press, since a finger that moves at once scrolls the area around it.
     const std::optional<PointerState::Press>& press = component.getPointerState().getPress();
-    const bool dragging = press && press->part == part && press->won == GestureArena::Gesture::DragSource && !press->cancelled;
+    const bool dragging = common.draggable && press && press->part == part && press->won == GestureArena::Gesture::DragSource && !press->cancelled;
     if (dragging && press->down) {
-        context.holdDrag(component.getId(), entry, press->position);
+        drag.hold(payload, press->start, press->position);
         context.carryItem();
-        drawPicture(context, image, bounds);
+        drawPicture(context, image, bounds, press->start, press->position);
         result.dragged = true;
     } else if (dragging) {
-        context.releaseDrag(press->position);
+        drag.release(press->position);
     }
 
-    // A target under the pointer takes the drag that the pointer let go of over it.
-    const Context::PointerDrag* drag = context.getPointerDrag();
-    if (drag != nullptr && component.getPointerState().isOver() && bounds.contains(drag->position)) {
+    // A target under the pointer that accepts the type of the drag takes it once the pointer let go of it over it.
+    const bool accepted = drag.isAcceptedBy(common.accepts);
+    if (accepted && drag.isDragged() && component.getPointerState().isOver() && bounds.contains(drag.getPosition())) {
         result.hovering = true;
-        if (drag->released && !drag->delivered) {
-            result.dropped = std::pair{drag->source, drag->item};
-            context.takeDrop();
+        if (drag.isDropping()) {
+            result.dropped = std::pair{drag.getPayload().source, drag.getPayload().item};
+            drag.takeDrop();
         }
     }
 
-    // Accept picks the focused entry up, and accept on another entry drops it there. Accept on the carried entry puts it back.
+    // Accept picks the focused entry up, and accept on another entry that accepts its type drops it there. Accept on the carried entry puts it back, and a target that does not accept the type keeps it carried.
     FocusNavigator& focus = context.getFocus();
-    const std::optional<FocusNavigator::Carry>& carried = focus.getCarried();
-    result.hovering = result.hovering || (carried && focus.getFocusedTarget() == item);
-    if (item == 0 || !focus.isActivated(item) || !carries) {
+    result.hovering = result.hovering || (accepted && drag.isCarried() && focus.getFocusedTarget() == item);
+    if (item == 0 || !focus.isActivated(item) || !carries || drag.isDragged()) {
         return result;
     }
 
-    if (!carried) {
-        focus.carry({.source = component.getId(), .item = std::string(entry), .image = std::string(image)});
-        result.picked = true;
+    if (!drag.isCarried()) {
+        if (common.draggable) {
+            drag.carry(payload);
+            result.picked = true;
+        }
+
         return result;
     }
 
-    if (carried->source != component.getId() || carried->item != entry) {
-        result.dropped = std::pair{carried->source, carried->item};
+    if (drag.isFrom(component.getId(), entry)) {
+        drag.cancel();
+        return result;
     }
 
-    focus.dropCarried();
+    if (accepted) {
+        result.dropped = std::pair{drag.getPayload().source, drag.getPayload().item};
+        drag.takeDrop();
+    }
+
     return result;
 }
 
-// The picture draws in a tooltip window by the pointer, on a panel that lets what lies under it show through, which keeps its look whatever the transforms of the nodes around the entry.
-void DragAndDrop::drawPicture(Context& context, std::string_view image, const math::Rect& bounds) {
-    context.getBackend().placeDragTooltip();
-    const ImGuiStyle& style = ImGui::GetStyle();
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.0F, 0.0F, 0.0F, 0.0F));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0F);
-    const bool shown = ImGui::BeginTooltipEx(ImGuiTooltipFlags_OverridePrevious, ImGuiWindowFlags_None);
-    ImGui::PopStyleVar();
-    ImGui::PopStyleColor();
-    if (!shown) {
-        return;
-    }
-
+// The picture draws in the drag layer above every GUI, centered where the entry would be if it followed the pointer from where the press took it, but never so far that the pointer leaves it, on a panel that lets what lies under it show through.
+void DragAndDrop::drawPicture(Context& context, std::string_view image, const math::Rect& bounds, math::Vec2 start, math::Vec2 position) {
     const float side = std::min(bounds.width, bounds.height);
-    const ImVec2 position = ImGui::GetWindowPos();
-    const ImVec2 size = ImGui::GetWindowSize();
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float half = side * 0.5F;
+    const math::Vec2 grab = bounds.getCenter() - start;
+    const math::Vec2 center = position + math::Vec2{std::clamp(grab.x, -half, half), std::clamp(grab.y, -half, half)};
+    const math::Rect picture{center.x - half, center.y - half, side, side};
     const math::Color panel = context.getColor(Theme::Color::Raised);
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
+
+    context.beginDragLayer();
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
     painter.drawShape({
-        .bounds = {position.x, position.y, size.x, size.y},
+        .bounds = picture,
         .radii = {radius, radius, radius, radius},
         .color = panel.withAlpha(panel.a * kPictureBackgroundAlpha),
-        .borderWidth = style.PopupBorderSize,
+        .borderWidth = context.getMetric(Theme::Metric::BorderWidth),
         .borderColor = context.getColor(Theme::Color::Border),
     });
 
     if (!image.empty()) {
-        painter.drawImage(context.getImage(image, {side, side}), {origin.x, origin.y, side, side});
+        painter.drawImage(context.getImage(image, {side, side}), picture);
     }
 
-    context.pushPlainReshape();
     context.play(list);
-    context.popReshape();
-    ImGui::Dummy({side, side});
-    ImGui::EndTooltip();
+    context.endDragLayer();
 }
 
 void DragAndDrop::drawCarried(Context& context, ImGuiID item, const math::Rect& bounds) {
-    const std::optional<FocusNavigator::Carry>& carried = context.getFocus().getCarried();
-    if (!carried || carried->image.empty() || context.getFocus().getFocusedTarget() != item) {
+    const DragSession& drag = context.getDrag();
+    if (!drag.isCarried() || drag.getPayload().image.empty() || context.getFocus().getFocusedTarget() != item) {
         return;
     }
 
     const float side = std::min(bounds.width, bounds.height) * 0.6F;
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
-    painter.drawImage(context.getImage(carried->image, {side, side}), {bounds.getRight() - side * 0.75F, bounds.y - side * 0.25F, side, side}, math::Color::white().withAlpha(0.85F));
+    painter.drawImage(context.getImage(drag.getPayload().image, {side, side}), {bounds.getRight() - side * 0.75F, bounds.y - side * 0.25F, side, side}, math::Color::white().withAlpha(0.85F));
     context.play(list);
-}
-
-void DragAndDrop::dropCarriedFrom(Context& context, const Component& component) {
-    FocusNavigator& focus = context.getFocus();
-    if (focus.getCarried() && focus.getCarried()->source == component.getId()) {
-        focus.dropCarried();
-    }
 }
 
 } // namespace haylen::ui

@@ -6,6 +6,7 @@
 #include <imgui_internal.h>
 
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
@@ -99,8 +100,8 @@ void FocusNavigator::update(const NavigationInput& navigation, const std::bitset
         return;
     }
 
-    if (cancelPressed && carried) {
-        carried.reset();
+    if (cancelPressed && drag.isCarried()) {
+        drag.cancel();
         cancelPressed = false;
     }
 
@@ -443,7 +444,7 @@ void FocusNavigator::endDraw() {
     focusedBounds = focused != nullptr ? focused->bounds : math::Rect{};
 
     editing = heldId != 0 || (g.ActiveId != 0 && (g.ActiveIdWindow == nullptr || g.ActiveId != g.ActiveIdWindow->MoveId));
-    cancelAnswered = editing || focusedItem != 0 || !overlays.isEmpty() || carried.has_value() || std::ranges::find(cancelWindows, focusedRoot) != cancelWindows.end();
+    cancelAnswered = editing || focusedItem != 0 || !overlays.isEmpty() || drag.isCarried() || std::ranges::find(cancelWindows, focusedRoot) != cancelWindows.end();
     acceptAnswered = editing || (focusedItem != 0 && !focusedPlay);
     focusAnswered = focusedItem != 0 || std::ranges::any_of(drawn.targets, &Target::play);
 }
@@ -520,10 +521,6 @@ void FocusNavigator::parkFocus() {
 void FocusNavigator::clear() {
     focusId = 0;
     history.clear();
-}
-
-void FocusNavigator::carry(Carry value) {
-    carried = std::move(value);
 }
 
 bool FocusNavigator::isFocusable() const noexcept {

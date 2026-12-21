@@ -950,21 +950,6 @@ std::optional<math::Rect> Backend::placeTooltip(math::Vec2 size) {
     return placement.frame;
 }
 
-void Backend::placeDragTooltip() const {
-    const std::optional<ImVec2> reference = getTooltipReference();
-    if (!reference) {
-        return;
-    }
-
-    const float cursorScale = imguiContext->Style.MouseCursorScale;
-    if (pointer.isTouch()) {
-        ImGui::SetNextWindowPos({reference->x, reference->y - kTooltipFingerGap * cursorScale}, ImGuiCond_Always, {0.5F, 1.0F});
-        return;
-    }
-
-    ImGui::SetNextWindowPos({reference->x + kTooltipMouseGapX * cursorScale, reference->y + kTooltipMouseGapY * cursorScale});
-}
-
 // A tooltip measures from the pointer rounded down to a whole point, as Dear ImGui rounds the mouse, so its text stays on whole points.
 std::optional<ImVec2> Backend::getTooltipReference() const {
     const std::optional<math::Vec2> place = pointer.getPosition();

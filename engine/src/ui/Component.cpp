@@ -18,6 +18,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DisplayList.hpp"
+#include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
@@ -139,12 +140,16 @@ void Component::describe(KindBuilder<Component>& builder) {
 
     builder.custom<&Component::readKeys, &Component::writeKeys>("keys");
     builder.custom<&Component::readActions, &Component::writeActions>("actions");
+    builder.property<&Component::common, &Common::draggable>("draggable", {.flags = inspected});
+    builder.property<&Component::common, &Common::dragType>("dragType", {.flags = inspected});
+    builder.custom<&Component::readAccepts, &Component::writeAccepts>("accepts");
     builder.property<&Component::common, &Common::accessibilityLabel>("accessibilityLabel", {.invalidation = Invalidation::kAccessibility});
     builder.property<&Component::common, &Common::accessibilityHint>("accessibilityHint", {.invalidation = Invalidation::kAccessibility});
     builder.property<&Component::common, &Common::accessibilityHidden>("accessibilityHidden", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityLive>("accessibilityLive", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Pressed>().event<Released>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>();
+    builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>();
 }
 
 void Component::readAnchor(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -255,6 +260,40 @@ core::Json Component::writeActions(std::string_view) const {
     }
 
     return list;
+}
+
+Component::CommonProperties Component::makeEntryDefaults(bool draggable) {
+    CommonProperties defaults;
+    defaults.draggable = draggable;
+    defaults.accepts.push_back(defaults.dragType);
+    return defaults;
+}
+
+// The types that a target accepts are a list of names, such as `{"card"}`.
+void Component::readAccepts(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    if (!PropertyReader::isList(*value)) {
+        reader.fail(name, "must be a list of the types of drag and drop that the node takes, such as \"card\"");
+    }
+
+    std::vector<std::string> found;
+    for (const core::Json& entry : *value) {
+        if (!entry.is_string() || entry.get_ref<const std::string&>().empty()) {
+            reader.fail(name, "must be a list of the types of drag and drop that the node takes, such as \"card\"");
+        }
+
+        found.push_back(entry.get<std::string>());
+    }
+
+    common.accepts = std::move(found);
+}
+
+core::Json Component::writeAccepts(std::string_view) const {
+    return core::Json(common.accepts);
 }
 
 void Component::readClasses(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -503,7 +542,8 @@ void Component::commitInteraction(Context& context, std::size_t firstTarget) {
     using State = InteractionState::State;
     FocusNavigator& focus = context.getFocus();
     const bool focusWithin = focus.findFocusedSince(firstTarget).has_value();
-    const bool focused = focusWithin && isFocusable() && children.empty();
+    const bool ownFocus = isDragNode() && !isFocusable() && focus.getFocusedTarget() == drawId;
+    const bool focused = (focusWithin && isFocusable() && children.empty()) || ownFocus;
     pendingInteraction.set(State::Disabled, !common.enabled);
     pendingInteraction.set(State::FocusWithin, focusWithin);
     pendingInteraction.set(State::Focused, focused);
@@ -838,12 +878,18 @@ math::Rect Component::getAbsoluteBounds(LayoutContext& layout, const math::Rect&
 }
 
 GestureInterest Component::getGestureInterest(const PointerEvent&) const {
-    return {.tap = isFocusable()};
+    return {.tap = isFocusable(), .dragSource = common.draggable && !id.empty() && isDragNode()};
 }
 
 void Component::draw(Context& context) {
     if (!common.visible) {
         return;
+    }
+
+    // A node that the pointer drags draws where the pointer takes it, in the drag layer above every GUI.
+    const std::optional<math::Vec2> lifted = followDrag(context);
+    if (lifted) {
+        context.pushTranslation(*lifted);
     }
 
     const math::Rect bounds = layoutBounds.translated(context.getTranslation() + transform->offset);
@@ -902,9 +948,9 @@ void Component::draw(Context& context) {
         }
     }
 
-    // The node enters the display list of its GUI before what it draws, so the nodes inside it lie in it and over it.
+    // The node enters the display list of its GUI before what it draws, so the nodes inside it lie in it and over it. A node that the pointer drags leaves the pointer to the targets under it.
     DisplayList* displayList = context.getDisplayList();
-    const bool ignoresPointer = common.pointer == Pointer::None;
+    const bool ignoresPointer = common.pointer == Pointer::None || lifted.has_value();
     if (displayList != nullptr) {
         displayList->enter({.handle = handle, .rect = bounds, .window = context.getPointerWindow(), .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = common.enabled});
     }
@@ -923,13 +969,25 @@ void Component::draw(Context& context) {
         context.beginFlight(*flight);
     }
 
+    if (lifted) {
+        context.beginDragLayer();
+    }
+
     const bool clips = common.overflow == Overflow::Clip;
     if (clips) {
         context.pushClip(bounds);
     }
 
+    // A node of drag and drop that is no control of its own takes the focus, so the keyboard, gamepads, remotes and screen readers carry it and drop on it.
     Component* outer = context.getDrawingNode();
     const std::size_t firstTarget = focus.getTargetCount();
+    if (isDragNode() && !isFocusable()) {
+        focus.addTarget(drawId, bounds);
+        if (takeFocusRequest()) {
+            Widgets::focusItem(context, drawId, bounds);
+        }
+    }
+
     context.setDrawingNode(this);
     context.pushTranslation(transform->offset);
     renderPainted(context, bounds);
@@ -939,6 +997,10 @@ void Component::draw(Context& context) {
 
     if (clips) {
         context.popClip();
+    }
+
+    if (lifted) {
+        context.endDragLayer();
     }
 
     if (flight) {
@@ -951,6 +1013,11 @@ void Component::draw(Context& context) {
 
     if (displayList != nullptr) {
         displayList->leave();
+    }
+
+    // The nodes inside a target draw first, so the innermost target under the pointer takes the drop.
+    if (isDragNode()) {
+        followDrop(context, bounds);
     }
 
     // The states the node gathered while it drew pick its style, which it records its paint with, over the roles of the text of the style it drew its children with.
@@ -984,6 +1051,10 @@ void Component::draw(Context& context) {
     focus.leave();
     pointerState.settle();
     ImGui::PopID();
+
+    if (lifted) {
+        context.popTranslation();
+    }
 }
 
 // The paint of the node replays around its items and its children, with the transform of the node, which the nodes inside it, the content of its scroll areas included, take too, while popups, tooltips and the other windows of their own keep their look.
@@ -1209,6 +1280,92 @@ void Component::drawInOrder(Context& context, bool detached) {
     }
 }
 
+// The press of a draggable node with an id that won the drag of its arena holds the drag of the node itself, which follows the pointer from where the press took it until the press ends. A press that the person cancels, such as with a second finger, ends the drag without a drop.
+std::optional<math::Vec2> Component::followDrag(Context& context) {
+    if (!common.draggable || id.empty() || !isDragNode()) {
+        return std::nullopt;
+    }
+
+    const std::optional<PointerState::Press>& press = pointerState.getPress();
+    if (!press || press->won != GestureArena::Gesture::DragSource || press->cancelled) {
+        return std::nullopt;
+    }
+
+    DragSession& drag = context.getDrag();
+    if (!press->down) {
+        drag.release(press->position);
+        return std::nullopt;
+    }
+
+    drag.hold({.type = common.dragType, .source = id, .item = id}, press->start, press->position);
+    context.carryItem();
+    addInteraction(InteractionState::State::Dragging);
+    return press->position - press->start;
+}
+
+// A node of drag and drop needs an id, which names it as the source and the entry of what it gives. A target hears a payload of a type it accepts come over it, move over it and leave it, through the pointer over its bounds or the focus on the node, and takes its drop: the pointer that lets go over it or accept while the focus carries it there. Accept on a draggable node while nothing is carried picks the node up, and accept on the node that a payload came from puts it back. A payload of a type the node does not accept never drops on it.
+void Component::followDrop(Context& context, const math::Rect& bounds) {
+    DragSession& drag = context.getDrag();
+    FocusNavigator& focus = context.getFocus();
+    const bool owned = !isFocusable();
+    const bool activated = owned && focus.isActivated(drawId);
+    if (id.empty()) {
+        return;
+    }
+
+    if (drag.isFrom(id, id)) {
+        addInteraction(InteractionState::State::Dragging);
+        if (activated && drag.isCarried()) {
+            drag.cancel();
+        }
+
+        return;
+    }
+
+    if (activated && common.draggable && !drag.isActive()) {
+        drag.carry({.type = common.dragType, .source = id, .item = id});
+        addInteraction(InteractionState::State::Dragging);
+        return;
+    }
+
+    const bool accepted = drag.isAcceptedBy(common.accepts);
+    const bool pointed = accepted && drag.isDragged() && isPointerOver() && bounds.contains(drag.getPosition());
+    const bool focused = accepted && drag.isCarried() && owned && focus.getFocusedTarget() == drawId;
+    const bool over = pointed || focused;
+    if (over != dragOver) {
+        dragOver = over;
+        const DragSession::Payload& payload = drag.getPayload();
+        if (over && isListening(Notice::DragEnter)) {
+            context.emit(*this, DragEntered{.type = payload.type, .source = payload.source, .sourceItem = payload.item});
+        } else if (!over && isListening(Notice::DragLeave)) {
+            context.emit(*this, DragLeft{});
+        }
+    }
+
+    if (!over) {
+        return;
+    }
+
+    addInteraction(InteractionState::State::DropTarget);
+    const math::Vec2 point = pointed ? context.toDesign(drag.getPosition()) : math::Vec2{};
+    if (pointed && isListening(Notice::DragOver) && !context.getBackend().getPointer().getMotion().isZero()) {
+        context.emit(*this, DraggedOver{.x = point.x, .y = point.y});
+    }
+
+    const bool dropping = (pointed && drag.isDropping()) || (focused && activated);
+    if (!dropping) {
+        return;
+    }
+
+    const DragSession::Payload& payload = drag.getPayload();
+    if (isListening(Notice::Drop)) {
+        context.emit(*this, Dropped{.type = payload.type, .source = payload.source, .sourceItem = payload.item, .x = point.x, .y = point.y});
+    }
+
+    dragOver = false;
+    drag.takeDrop();
+}
+
 std::optional<FocusDirection> Component::takeFocusDirection(Context& context) const {
     return context.getFocus().takeDirection(drawId);
 }
@@ -1330,7 +1487,7 @@ void Component::drawTooltip(Context& context) {
 }
 
 void Component::command(Context& context, std::string_view name, const core::Json& arguments) {
-    if (name != "focus" || !isFocusable()) {
+    if (name != "focus" || !(isFocusable() || isDragNode())) {
         throw std::invalid_argument("The component kind \"" + std::string(getKind()) + "\" does not answer the command \"" + std::string(name) + "\".");
     }
 
@@ -1346,10 +1503,17 @@ void Component::requestFocus(Context& context) {
     focusRequestPresses = context.getBackend().getPressCount();
 }
 
-// A node that stops drawing lets go of the pointer, so a hover or a press never stays on while it is hidden.
+// A node that stops drawing lets go of the pointer, so a hover or a press never stays on while it is hidden, and puts back what the focus carries from it, so nothing drops a payload whose source is gone.
 void Component::noticeStoppedDrawing(Context& context) {
     if (drawnFrame != 0 && drawnFrame + 1 == context.getFrame()) {
         drawingStopped(context);
+
+        DragSession& drag = context.getDrag();
+        if (!id.empty() && drag.isCarried() && drag.isFrom(id)) {
+            drag.cancel();
+        }
+
+        dragOver = false;
 
         // A node that no longer draws is neither under the pointer, pressed nor focused.
         pointerState.clear();

@@ -1018,6 +1018,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/CollectionSource.cpp
   src/ui/Context.cpp
   src/ui/DisplayList.cpp
+  src/ui/DragSession.cpp
   src/ui/editing/EditableText.cpp
   src/ui/editing/TextEditMenuView.cpp
   src/ui/editing/TextEditing.cpp

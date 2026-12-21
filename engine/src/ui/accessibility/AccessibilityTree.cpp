@@ -35,7 +35,8 @@ void AccessibilityTree::enter(Context& context, const Component& component, ImGu
     const std::size_t index = count;
     Element& element = add(context, node, bounds);
     const bool described = component.describeAccessibility(context, element);
-    if (!described && common.accessibilityLabel.isEmpty() && !common.accessibilityRole) {
+    const bool moves = component.isDragNode();
+    if (!described && !moves && common.accessibilityLabel.isEmpty() && !common.accessibilityRole) {
         --count;
         levels.push_back({.firstTarget = context.getFocus().getTargetCount()});
         return;
@@ -43,6 +44,11 @@ void AccessibilityTree::enter(Context& context, const Component& component, ImGu
 
     if (common.accessibilityRole) {
         element.role = *common.accessibilityRole;
+    }
+
+    // A node of drag and drop answers activate as accept does, which picks it up or drops on it what the focus carries.
+    if (moves) {
+        element.actions |= Element::Activate;
     }
 
     // An alert tells its changes at once unless the app says otherwise.

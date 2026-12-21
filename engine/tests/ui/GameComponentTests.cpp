@@ -429,23 +429,70 @@ TEST_F(GameComponentTest, DragsAndCarriesItemsBetweenSlotsAndLists) {
     // The keyboard carries the selected slot to the next one, and cancel puts a carried item back without reaching the GUI.
     focus(*gui, "bag");
     key(input::Key::Enter);
-    ASSERT_TRUE(getUi().getFocus().getCarried().has_value());
+    ASSERT_TRUE(getUi().getDrag().isCarried());
     key(input::Key::Right);
     key(input::Key::Enter);
     EXPECT_EQ(findLastEvent("drop").value, (core::Json{{"item", "s2"}, {"source", "bag"}, {"sourceItem", "s1"}}));
-    EXPECT_FALSE(getUi().getFocus().getCarried().has_value());
+    EXPECT_FALSE(getUi().getDrag().isCarried());
     key(input::Key::Enter);
     key(input::Key::Escape);
     frames();
-    EXPECT_FALSE(getUi().getFocus().getCarried().has_value());
+    EXPECT_FALSE(getUi().getDrag().isCarried());
     EXPECT_EQ(count("cancel"), 0U);
 
     // An item carried from a node that stops drawing goes back.
     key(input::Key::Enter);
-    ASSERT_TRUE(getUi().getFocus().getCarried().has_value());
+    ASSERT_TRUE(getUi().getDrag().isCarried());
     gui->set("bag", {{"visible", false}});
     frames(2);
-    EXPECT_FALSE(getUi().getFocus().getCarried().has_value());
+    EXPECT_FALSE(getUi().getDrag().isCarried());
+}
+
+// The pointer and the keyboard move a node onto a node that accepts its type, while a payload of another type drops nowhere and stays carried until cancel puts it back.
+TEST_F(GameComponentTest, DropsNodesOnTargetsThatAcceptTheirType) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 20, "gap": 20, "children": [
+        {"kind": "column", "id": "apple", "width": 80, "height": 80, "draggable": true, "dragType": "fruit"},
+        {"kind": "column", "id": "stone", "width": 80, "height": 80, "draggable": true, "dragType": "rock"},
+        {"kind": "column", "id": "basket", "width": 200, "height": 120, "accepts": ["fruit"]}
+    ]})");
+    // clang-format on
+    for (const Component::Notice notice : {Component::Notice::DragEnter, Component::Notice::DragLeave, Component::Notice::Drop}) {
+        gui->listen("basket", notice, true);
+    }
+
+    const math::Vec2 basket = getBounds(*gui, "basket").getCenter();
+    drag(getBounds(*gui, "apple").getCenter(), basket);
+    EXPECT_EQ(findLastEvent("dragEnter").value, (core::Json{{"type", "fruit"}, {"source", "apple"}, {"sourceItem", "apple"}}));
+    ASSERT_EQ(count("drop"), 1U);
+    EXPECT_EQ(findLastEvent("drop").value.at("sourceItem"), "apple");
+    EXPECT_EQ(count("dragLeave"), 0U);
+    EXPECT_FALSE(getUi().getDrag().isActive());
+
+    // A rock never drops in the basket of fruit.
+    drag(getBounds(*gui, "stone").getCenter(), basket);
+    EXPECT_EQ(count("drop"), 1U);
+    EXPECT_FALSE(getUi().getDrag().isActive());
+
+    // Accept picks the focused node up and drops it on the target that the focus moves to.
+    focus(*gui, "apple");
+    key(input::Key::Enter);
+    ASSERT_TRUE(getUi().getDrag().isCarried());
+    focus(*gui, "basket");
+    key(input::Key::Enter);
+    EXPECT_EQ(count("drop"), 2U);
+    EXPECT_FALSE(getUi().getDrag().isActive());
+
+    // A carried rock stays carried on the basket, and cancel puts it back without reaching the GUI.
+    focus(*gui, "stone");
+    key(input::Key::Enter);
+    focus(*gui, "basket");
+    key(input::Key::Enter);
+    EXPECT_EQ(count("drop"), 2U);
+    EXPECT_TRUE(getUi().getDrag().isCarried());
+    key(input::Key::Escape);
+    EXPECT_FALSE(getUi().getDrag().isActive());
+    EXPECT_EQ(count("cancel"), 0U);
 }
 
 // A drag that the pointer holds still draws its frames without allocating.
@@ -481,11 +528,11 @@ TEST_F(GameComponentTest, ChoosesTheRowsOfADraggableListBeforeCarryingThem) {
     focus(*gui, "queue");
     key(input::Key::Enter);
     EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "a"}}));
-    EXPECT_FALSE(getUi().getFocus().getCarried().has_value());
+    EXPECT_FALSE(getUi().getDrag().isCarried());
 
     // Accept on the chosen row picks it up, and accept on another row drops it there.
     key(input::Key::Enter);
-    ASSERT_TRUE(getUi().getFocus().getCarried().has_value());
+    ASSERT_TRUE(getUi().getDrag().isCarried());
     EXPECT_EQ(findLastEvent("dragStart").value, (core::Json{{"item", "a"}}));
     key(input::Key::Down);
     key(input::Key::Enter);
