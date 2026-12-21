@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `7bfe0db1df7d34e8ff7b0150aac3b1be361351cbc36c4178ee37d248f469f391`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `f757709608e5a185985d5accf50af30d6968469d73575b0ecf130f483d05285d`.
 #pragma once
 
 #include <cstdint>
@@ -43,15 +43,15 @@ class RecognizerProvider {
   private:
     static HaylenResult updateEntry(void* self, const HaylenInputRecognizerFrame* frame, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, RecognizerClient::kName, "update", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_INPUT_RECOGNIZER_FRAME_TYPE, "haylen.input.Recognizer.Frame"}}}, [&] {
-            core::ContractChain::requireKnown(frame->header.next, static_cast<RecognizerProvider*>(self)->getKnownChains(), RecognizerClient::kName, "update");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecognizerClient::kName, "update", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_INPUT_RECOGNIZER_FRAME_TYPE, "haylen.input.Recognizer.Frame"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<RecognizerProvider*>(self)->getKnownChains(), RecognizerClient::kName, "update");
             static_cast<RecognizerProvider*>(self)->update(RecognizerClient::Frame::fromC(*frame));
         });
         // clang-format on
     }
 
     static HaylenResult cancelEntry(void* self, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, RecognizerClient::kName, "cancel", {}}, [&] { static_cast<RecognizerProvider*>(self)->cancel(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecognizerClient::kName, "cancel", {}}, [&] { static_cast<RecognizerProvider*>(self)->cancel(); });
     }
 
     [[nodiscard]] static const HaylenInputRecognizerTable& getTable() noexcept {

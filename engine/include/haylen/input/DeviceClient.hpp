@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `0b8c097989ff27342597f218485528d393247dcaa3977f06d154451cd53723cc`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `3149b8b524d72b08ba3150a91aff5dce51d1f05f0014a6ce5cdb92692dd6a939`.
 #pragma once
 
 #include <string_view>
@@ -25,7 +25,7 @@ class DeviceClient final {
     }
 
     void rumble(float low, float high, float seconds) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->rumble(self, low, high, seconds, failure.getError());
         failure.check(code, kName, "rumble");
     }

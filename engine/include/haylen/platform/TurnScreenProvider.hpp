@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ce471a20a021624b2570db1ede9e5a6c53b4a57190b3e24dbbb8998c89eef4e8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3d19297e5dc22e17465bc4a13c056099d42876b37afbae30e2ab5f57fb848f1e`.
 #pragma once
 
 #include <cstdint>
@@ -44,24 +44,24 @@ class TurnScreenProvider {
 
   private:
     static bool isWindowShapeFreeEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, TurnScreenClient::kName, "isWindowShapeFree", {}}, [&]() noexcept { return static_cast<TurnScreenProvider*>(self)->isWindowShapeFree(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TurnScreenClient::kName, "isWindowShapeFree", {}}, [&]() noexcept { return static_cast<TurnScreenProvider*>(self)->isWindowShapeFree(); });
     }
 
     static bool isWindowFillingScreenEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, TurnScreenClient::kName, "isWindowFillingScreen", {}}, [&]() noexcept { return static_cast<TurnScreenProvider*>(self)->isWindowFillingScreen(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TurnScreenClient::kName, "isWindowFillingScreen", {}}, [&]() noexcept { return static_cast<TurnScreenProvider*>(self)->isWindowFillingScreen(); });
     }
 
     static HaylenResult showEntry(void* self, const HaylenPlatformTurnScreenRequest* request, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TurnScreenClient::kName, "show", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_TURN_SCREEN_REQUEST_TYPE, "haylen.platform.TurnScreen.Request"}}}, [&] {
-            core::ContractChain::requireKnown(request->header.next, static_cast<TurnScreenProvider*>(self)->getKnownChains(), TurnScreenClient::kName, "show");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TurnScreenClient::kName, "show", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_TURN_SCREEN_REQUEST_TYPE, "haylen.platform.TurnScreen.Request"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<TurnScreenProvider*>(self)->getKnownChains(), TurnScreenClient::kName, "show");
             static_cast<TurnScreenProvider*>(self)->show(TurnScreenClient::Request::fromC(*request));
         });
         // clang-format on
     }
 
     static void hideEntry(void* self) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, TurnScreenClient::kName, "hide", {}}, [&]() noexcept { static_cast<TurnScreenProvider*>(self)->hide(); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TurnScreenClient::kName, "hide", {}}, [&]() noexcept { static_cast<TurnScreenProvider*>(self)->hide(); });
     }
 
     [[nodiscard]] static const HaylenPlatformTurnScreenTable& getTable() noexcept {

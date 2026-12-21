@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9e828b828eb62f75646378c34ea9187da81739bbfc018594d6ad3a7a76ae7105`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cdeccc06c217eba3d3e83a0c9c1db24e2c52e1f42def262df15ec2b5fd2724a2`.
 #pragma once
 
 #include <cstdint>
@@ -22,18 +22,18 @@ struct AnswerRequirement {
         HaylenPlatformAnswerRequirement result{};
         result.header.type = HAYLEN_PLATFORM_ANSWER_REQUIREMENT_TYPE;
         result.header.next = value.next;
-        result.kind = core::ContractValues::toC(value.kind);
-        result.name = core::ContractValues::toC(value.name);
-        result.file = core::ContractValues::toC(value.file);
-        result.snippet = core::ContractValues::toC(value.snippet);
+        result.kind = haylen::core::ContractValues::toC(value.kind);
+        result.name = haylen::core::ContractValues::toC(value.name);
+        result.file = haylen::core::ContractValues::toC(value.file);
+        result.snippet = haylen::core::ContractValues::toC(value.snippet);
         return result;
     }
     [[nodiscard]] static AnswerRequirement fromC(const HaylenPlatformAnswerRequirement& value) noexcept {
         AnswerRequirement result;
-        result.kind = core::ContractValues::fromC(value.kind);
-        result.name = core::ContractValues::fromC(value.name);
-        result.file = core::ContractValues::fromC(value.file);
-        result.snippet = core::ContractValues::fromC(value.snippet);
+        result.kind = haylen::core::ContractValues::fromC(value.kind);
+        result.name = haylen::core::ContractValues::fromC(value.name);
+        result.file = haylen::core::ContractValues::fromC(value.file);
+        result.snippet = haylen::core::ContractValues::fromC(value.snippet);
         result.next = value.header.next;
         return result;
     }

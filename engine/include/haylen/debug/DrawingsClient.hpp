@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `4e58180be8a3368dd75481697a37911f50e270a6eedfc710d77e2d9ed28b847f`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `5e9e7aee5062fa6ef66fec7f5a230f261e928e29b55b42285025a09a68aed1d8`.
 #pragma once
 
 #include <cstdint>
@@ -32,28 +32,28 @@ class DrawingsClient final {
 
     [[nodiscard]] HaylenHandle add(std::string_view name, DrawerClient drawer, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->add(self, core::ContractValues::toC(name), drawer.getObject(), owner, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), drawer.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle drawer) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, drawer, failure.getError());
         failure.check(code, kName, "remove");
     }
 
     void enable(std::string_view name) const noexcept {
-        table->enable(self, core::ContractValues::toC(name));
+        table->enable(self, haylen::core::ContractValues::toC(name));
     }
 
     void disable(std::string_view name) const noexcept {
-        table->disable(self, core::ContractValues::toC(name));
+        table->disable(self, haylen::core::ContractValues::toC(name));
     }
 
     [[nodiscard]] bool isEnabled(std::string_view name) const noexcept {
-        return table->isEnabled(self, core::ContractValues::toC(name));
+        return table->isEnabled(self, haylen::core::ContractValues::toC(name));
     }
 
     void toggle() const noexcept {
@@ -61,13 +61,13 @@ class DrawingsClient final {
     }
 
     void draw(DebugDrawClient target) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->draw(self, target.getObject(), failure.getError());
         failure.check(code, kName, "draw");
     }
 
-    void drawLabel(math::Vec2 position, std::string_view text, float size, math::Color color) const noexcept {
-        table->drawLabel(self, core::ContractValues::toC(position), core::ContractValues::toC(text), size, core::ContractValues::toC(color));
+    void drawLabel(haylen::math::Vec2 position, std::string_view text, float size, haylen::math::Color color) const noexcept {
+        table->drawLabel(self, haylen::core::ContractValues::toC(position), haylen::core::ContractValues::toC(text), size, haylen::core::ContractValues::toC(color));
     }
 
   private:

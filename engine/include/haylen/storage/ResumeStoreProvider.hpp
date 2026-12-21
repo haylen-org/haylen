@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `f67938b3c956a37c3d88efdfa193b68f494cfef8e6b1b824b6a73652f6ed5ec6`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `ea4f585d2ef56f21bcf36ae1c7b008ea35934345855ec87c876e1eaac3cdeed0`.
 #pragma once
 
 #include <cstdint>
@@ -43,11 +43,11 @@ class ResumeStoreProvider {
 
   private:
     static HaylenResult keepEntry(void* self, HaylenString section, HaylenString value, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ResumeStoreClient::kName, "keep", {}}, [&] { static_cast<ResumeStoreProvider*>(self)->keep(core::ContractValues::fromC(section), core::ContractValues::fromC(value)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ResumeStoreClient::kName, "keep", {}}, [&] { static_cast<ResumeStoreProvider*>(self)->keep(haylen::core::ContractValues::fromC(section), haylen::core::ContractValues::fromC(value)); });
     }
 
     static HaylenResult getRestoredEntry(void* self, HaylenString section, HaylenStorageResumeStoreRestored* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ResumeStoreClient::kName, "getRestored", {}}, [&] { *result = ResumeStoreClient::Restored::toC(static_cast<ResumeStoreProvider*>(self)->getRestored(core::ContractValues::fromC(section))); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ResumeStoreClient::kName, "getRestored", {}}, [&] { *result = ResumeStoreClient::Restored::toC(static_cast<ResumeStoreProvider*>(self)->getRestored(haylen::core::ContractValues::fromC(section))); });
     }
 
     [[nodiscard]] static const HaylenStorageResumeStoreTable& getTable() noexcept {

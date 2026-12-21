@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `63616c216a83c5ad9c03eb1a99b9871b757ace43ddd0cc57fc06f1049db75bf1`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8c6636c4ab320c05693f229f0b235d4099bbfa09d59f3d4c92926d8ae2c60328`.
 #pragma once
 
 #include <array>
@@ -58,7 +58,7 @@ class DeviceScreenClient final {
     // The fold of a foldable device, or the hinge between the two screens of a dual-screen device, across the window.
     struct Fold {
         bool present{};
-        math::Rect2D bounds{};
+        haylen::math::Rect2D bounds{};
         DeviceScreenClient::FoldAxis axis{};
         DeviceScreenClient::FoldState state{};
         bool separating{};
@@ -70,7 +70,7 @@ class DeviceScreenClient final {
             result.header.type = HAYLEN_PLATFORM_DEVICE_SCREEN_FOLD_TYPE;
             result.header.next = value.next;
             result.present = value.present;
-            result.bounds = core::ContractValues::toC(value.bounds);
+            result.bounds = haylen::core::ContractValues::toC(value.bounds);
             result.axis = static_cast<std::uint32_t>(value.axis);
             result.state = static_cast<std::uint32_t>(value.state);
             result.separating = value.separating;
@@ -80,7 +80,7 @@ class DeviceScreenClient final {
         [[nodiscard]] static Fold fromC(const HaylenPlatformDeviceScreenFold& value) noexcept {
             Fold result;
             result.present = value.present;
-            result.bounds = core::ContractValues::fromC(value.bounds);
+            result.bounds = haylen::core::ContractValues::fromC(value.bounds);
             result.axis = static_cast<DeviceScreenClient::FoldAxis>(value.axis);
             result.state = static_cast<DeviceScreenClient::FoldState>(value.state);
             result.separating = value.separating;
@@ -142,9 +142,9 @@ class DeviceScreenClient final {
 
     void lockOrientation(DeviceScreenClient::Orientation orientation, HaylenCallback answer) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->lockOrientation(self, static_cast<std::uint32_t>(orientation), answer, failure.getError());
         failure.check(code, kName, "lockOrientation");
     }

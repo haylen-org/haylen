@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bd0899ab009e5923324e08d3d44958e97e7db24f25b1d5568b9fe7baa4fa4c10`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0873a240e4489fcf4b78d2fe927ecd356969a0ce8db42e864fbf7410280b8b87`.
 #pragma once
 
 #include <array>
@@ -37,13 +37,13 @@ class WebSocketConnectionClient final {
     }
 
     void send(std::span<const std::byte> data, WebSocketConnectionClient::MessageKind kind) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->send(self, core::ContractValues::toC(data), static_cast<std::uint32_t>(kind), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->send(self, haylen::core::ContractValues::toC(data), static_cast<std::uint32_t>(kind), failure.getError());
         failure.check(code, kName, "send");
     }
 
     void close(std::int32_t code, std::string_view reason) const noexcept {
-        table->close(self, code, core::ContractValues::toC(reason));
+        table->close(self, code, haylen::core::ContractValues::toC(reason));
     }
 
     [[nodiscard]] std::uint64_t getBufferedAmount() const noexcept {

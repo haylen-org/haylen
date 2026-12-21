@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0e015d6143c3ae39f5dfc3902bf6d267ae4ab6f4633283ff793bf5dcdcdafe55`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4804a3283e035a1492fa654ec67f9c88fe324377bda518f31111ee8d7bcad1c2`.
 #pragma once
 
 #include <array>
@@ -175,7 +175,7 @@ class SystemStateClient final {
             result.action = static_cast<std::uint32_t>(value.action);
             result.selectionStart = value.selectionStart;
             result.selectionEnd = value.selectionEnd;
-            result.text = core::ContractValues::toC(value.text);
+            result.text = haylen::core::ContractValues::toC(value.text);
             return result;
         }
         [[nodiscard]] static AccessibilityAction fromC(const HaylenPlatformSystemStateAccessibilityAction& value) noexcept {
@@ -184,7 +184,7 @@ class SystemStateClient final {
             result.action = static_cast<AccessibilityClient::Action>(value.action);
             result.selectionStart = value.selectionStart;
             result.selectionEnd = value.selectionEnd;
-            result.text = core::ContractValues::fromC(value.text);
+            result.text = haylen::core::ContractValues::fromC(value.text);
             result.next = value.header.next;
             return result;
         }
@@ -208,7 +208,7 @@ class SystemStateClient final {
 
     void setBattery(const SystemStateClient::Battery& battery) const {
         const HaylenPlatformSystemStateBattery batteryValue = SystemStateClient::Battery::toC(battery);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setBattery(self, &batteryValue, failure.getError());
         failure.check(code, kName, "setBattery");
     }
@@ -222,21 +222,21 @@ class SystemStateClient final {
     }
 
     void setTimeZone(std::string_view zone) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setTimeZone(self, core::ContractValues::toC(zone), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setTimeZone(self, haylen::core::ContractValues::toC(zone), failure.getError());
         failure.check(code, kName, "setTimeZone");
     }
 
     void setLanguages(const SystemStateClient::Languages& languages) const {
         const HaylenPlatformSystemStateLanguages languagesValue = SystemStateClient::Languages::toC(languages);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setLanguages(self, &languagesValue, failure.getError());
         failure.check(code, kName, "setLanguages");
     }
 
     void setAccessibilitySettings(const SystemStateClient::AccessibilitySettings& settings) const {
         const HaylenPlatformSystemStateAccessibilitySettings settingsValue = SystemStateClient::AccessibilitySettings::toC(settings);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setAccessibilitySettings(self, &settingsValue, failure.getError());
         failure.check(code, kName, "setAccessibilitySettings");
     }
@@ -246,14 +246,14 @@ class SystemStateClient final {
     }
 
     void receiveLink(std::string_view url) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->receiveLink(self, core::ContractValues::toC(url), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->receiveLink(self, haylen::core::ContractValues::toC(url), failure.getError());
         failure.check(code, kName, "receiveLink");
     }
 
     void performAccessibility(const SystemStateClient::AccessibilityAction& action) const {
         const HaylenPlatformSystemStateAccessibilityAction actionValue = SystemStateClient::AccessibilityAction::toC(action);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->performAccessibility(self, &actionValue, failure.getError());
         failure.check(code, kName, "performAccessibility");
     }
@@ -282,15 +282,15 @@ class SystemStateClient final {
 
     [[nodiscard]] std::string_view getTimeZone() const {
         HaylenString result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getTimeZone(self, &result, failure.getError());
         failure.check(code, kName, "getTimeZone");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
     [[nodiscard]] SystemStateClient::Languages getLanguages() const {
         HaylenPlatformSystemStateLanguages result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getLanguages(self, &result, failure.getError());
         failure.check(code, kName, "getLanguages");
         return SystemStateClient::Languages::fromC(result);
@@ -298,7 +298,7 @@ class SystemStateClient final {
 
     [[nodiscard]] SystemStateClient::AccessibilitySettings getAccessibilitySettings() const {
         HaylenPlatformSystemStateAccessibilitySettings result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getAccessibilitySettings(self, &result, failure.getError());
         failure.check(code, kName, "getAccessibilitySettings");
         return SystemStateClient::AccessibilitySettings::fromC(result);

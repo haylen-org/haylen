@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `60ffa26dcbfe9403c3eae90379f62f3c339b6b2fdcf3febd2ff1b97f6edfb9df`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `369b118155b4df62beddf4ea0d7e7d9783b5af9e8ecf7fed40aaa883ae11c6c6`.
 #pragma once
 
 #include <cstdint>
@@ -38,32 +38,32 @@ class DebugDrawClient final {
         return table->getUnitSize(self);
     }
 
-    void drawLine(math::Vec3 from, math::Vec3 to, float thickness, math::Color color) const noexcept {
-        table->drawLine(self, core::ContractValues::toC(from), core::ContractValues::toC(to), thickness, core::ContractValues::toC(color));
+    void drawLine(haylen::math::Vec3 from, haylen::math::Vec3 to, float thickness, haylen::math::Color color) const noexcept {
+        table->drawLine(self, haylen::core::ContractValues::toC(from), haylen::core::ContractValues::toC(to), thickness, haylen::core::ContractValues::toC(color));
     }
 
-    void drawPolyline(std::span<const HaylenVec3> points, float thickness, math::Color color) const noexcept {
-        table->drawPolyline(self, points.data(), points.size(), thickness, core::ContractValues::toC(color));
+    void drawPolyline(std::span<const HaylenVec3> points, float thickness, haylen::math::Color color) const noexcept {
+        table->drawPolyline(self, points.data(), points.size(), thickness, haylen::core::ContractValues::toC(color));
     }
 
-    void drawOutline(std::span<const HaylenVec3> points, float thickness, math::Color color) const noexcept {
-        table->drawOutline(self, points.data(), points.size(), thickness, core::ContractValues::toC(color));
+    void drawOutline(std::span<const HaylenVec3> points, float thickness, haylen::math::Color color) const noexcept {
+        table->drawOutline(self, points.data(), points.size(), thickness, haylen::core::ContractValues::toC(color));
     }
 
-    void drawCircle(math::Vec3 center, float radius, math::Color color) const noexcept {
-        table->drawCircle(self, core::ContractValues::toC(center), radius, core::ContractValues::toC(color));
+    void drawCircle(haylen::math::Vec3 center, float radius, haylen::math::Color color) const noexcept {
+        table->drawCircle(self, haylen::core::ContractValues::toC(center), radius, haylen::core::ContractValues::toC(color));
     }
 
-    void drawRing(math::Vec3 center, float radius, float thickness, math::Color color) const noexcept {
-        table->drawRing(self, core::ContractValues::toC(center), radius, thickness, core::ContractValues::toC(color));
+    void drawRing(haylen::math::Vec3 center, float radius, float thickness, haylen::math::Color color) const noexcept {
+        table->drawRing(self, haylen::core::ContractValues::toC(center), radius, thickness, haylen::core::ContractValues::toC(color));
     }
 
-    void drawArc(math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, math::Color color) const noexcept {
-        table->drawArc(self, core::ContractValues::toC(center), radius, thickness, startAngle, endAngle, core::ContractValues::toC(color));
+    void drawArc(haylen::math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, haylen::math::Color color) const noexcept {
+        table->drawArc(self, haylen::core::ContractValues::toC(center), radius, thickness, startAngle, endAngle, haylen::core::ContractValues::toC(color));
     }
 
-    void drawText(math::Vec3 position, std::string_view text, float size, math::Color color) const noexcept {
-        table->drawText(self, core::ContractValues::toC(position), core::ContractValues::toC(text), size, core::ContractValues::toC(color));
+    void drawText(haylen::math::Vec3 position, std::string_view text, float size, haylen::math::Color color) const noexcept {
+        table->drawText(self, haylen::core::ContractValues::toC(position), haylen::core::ContractValues::toC(text), size, haylen::core::ContractValues::toC(color));
     }
 
     void setDepthTest(bool enabled) const noexcept {

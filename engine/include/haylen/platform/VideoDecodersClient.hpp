@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c4ae3a987309192bd9405690e196b9479c2be81e171176eb8cfb41778347d05d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c3ed93cfe4890d5d32d09c22ec811f87db8ca772642136db3c80a85b3ca94280`.
 #pragma once
 
 #include <cstdint>
@@ -31,13 +31,13 @@ class VideoDecodersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] VideoDecoderClient open(io::PackageReaderClient file, std::string_view path) const {
+    [[nodiscard]] VideoDecoderClient open(haylen::io::PackageReaderClient file, std::string_view path) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->open(self, file.getObject(), core::ContractValues::toC(path), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->open(self, file.getObject(), haylen::core::ContractValues::toC(path), &result, failure.getError());
         failure.check(code, kName, "open");
         return VideoDecoderClient(result);
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6d57f3e4c3eea2abdcfccd15f7165c30c410977865700f170c87d059d89ae715`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `92dea53884dec202c9a8ef2ca77698419d631596a5c9cbd8cf1e7564d00d2d2d`.
 #pragma once
 
 #include <cstdint>
@@ -44,11 +44,11 @@ class ComponentKindsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString kind, uint32_t type, HaylenObject component, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "add", {}}, [&] { *result = static_cast<ComponentKindsProvider*>(self)->add(core::ContractValues::fromC(kind), type, ComponentKindClient(component), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "add", {}}, [&] { *result = static_cast<ComponentKindsProvider*>(self)->add(haylen::core::ContractValues::fromC(kind), type, ComponentKindClient(component), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle component, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "remove", {}}, [&] { static_cast<ComponentKindsProvider*>(self)->remove(component); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "remove", {}}, [&] { static_cast<ComponentKindsProvider*>(self)->remove(component); });
     }
 
     [[nodiscard]] static const HaylenUiComponentKindsTable& getTable() noexcept {

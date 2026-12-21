@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e1445bcd6f6ddd8650c8d502eb521e5a32db6098a5adc39e15372d6f391ebe43`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `372fcd916f942cd123fd59b334bd7eea568428b0845a5376fea120703e6f4da7`.
 #pragma once
 
 #include <cstdint>
@@ -37,7 +37,7 @@ struct GpuSurface {
         result.layer = value.layer;
         result.window = value.window;
         result.display = value.display;
-        result.canvas = core::ContractValues::toC(value.canvas);
+        result.canvas = haylen::core::ContractValues::toC(value.canvas);
         result.gl = value.gl;
         result.width = value.width;
         result.height = value.height;
@@ -55,7 +55,7 @@ struct GpuSurface {
         result.layer = value.layer;
         result.window = value.window;
         result.display = value.display;
-        result.canvas = core::ContractValues::fromC(value.canvas);
+        result.canvas = haylen::core::ContractValues::fromC(value.canvas);
         result.gl = value.gl;
         result.width = value.width;
         result.height = value.height;

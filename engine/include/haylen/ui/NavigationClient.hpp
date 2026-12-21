@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `c45a1635318f25fbeb151bc6b31142d8bd419e90b7a5c3f923bbe986547c9d59`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b6dd2d65c8fa8f62d327aceafecc0f0430a34e1a2775c2050dc4a54e203aa040`.
 #pragma once
 
 #include <string_view>
@@ -28,7 +28,7 @@ class NavigationClient final {
 
     [[nodiscard]] bool canGoBack() const {
         bool result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->canGoBack(self, &result, failure.getError());
         failure.check(code, kName, "canGoBack");
         return result;
@@ -36,15 +36,15 @@ class NavigationClient final {
 
     [[nodiscard]] bool goBack() const {
         bool result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->goBack(self, &result, failure.getError());
         failure.check(code, kName, "goBack");
         return result;
     }
 
-    void showMessage(const core::Variant& properties) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->showMessage(self, core::ContractValues::toC(properties), failure.getError());
+    void showMessage(const haylen::core::Variant& properties) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->showMessage(self, haylen::core::ContractValues::toC(properties), failure.getError());
         failure.check(code, kName, "showMessage");
     }
 

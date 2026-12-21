@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `efec2459d843f186588994684a78dfcc994be72c8781d443999e831f76c1e14e`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `649e19d46a40749fd494692ee79d027845944aceccb2852f6647f1ecfc5ab6b3`.
 #pragma once
 
 #include <cstdint>
@@ -29,22 +29,22 @@ class MatchmakersClient final {
 
     [[nodiscard]] HaylenHandle add(std::string_view name, MatchmakerClient matchmaker, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->add(self, core::ContractValues::toC(name), matchmaker.getObject(), owner, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), matchmaker.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle matchmaker) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, matchmaker, failure.getError());
         failure.check(code, kName, "remove");
     }
 
     [[nodiscard]] MatchmakerClient find(std::string_view name) const {
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->find(self, core::ContractValues::toC(name), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->find(self, haylen::core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "find");
         return MatchmakerClient(result);
     }

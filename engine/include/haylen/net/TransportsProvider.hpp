@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `3926a7c282e6ee8d63fca31601638408a93e6900f36a1a1dde2b525ecfb9cafe`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `0c39e4cadf5c11185ed6d85c903b5ce4f50c9d8b30f80900b704d97e9d3c589b`.
 #pragma once
 
 #include <cstdint>
@@ -45,15 +45,15 @@ class TransportsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject transport, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TransportsClient::kName, "add", {}}, [&] { *result = static_cast<TransportsProvider*>(self)->add(core::ContractValues::fromC(name), TransportClient(transport), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransportsClient::kName, "add", {}}, [&] { *result = static_cast<TransportsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), TransportClient(transport), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle transport, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TransportsClient::kName, "remove", {}}, [&] { static_cast<TransportsProvider*>(self)->remove(transport); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransportsClient::kName, "remove", {}}, [&] { static_cast<TransportsProvider*>(self)->remove(transport); });
     }
 
     static HaylenResult findEntry(void* self, HaylenString name, HaylenObject* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TransportsClient::kName, "find", {}}, [&] { *result = static_cast<TransportsProvider*>(self)->find(core::ContractValues::fromC(name)).getObject(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransportsClient::kName, "find", {}}, [&] { *result = static_cast<TransportsProvider*>(self)->find(haylen::core::ContractValues::fromC(name)).getObject(); });
     }
 
     [[nodiscard]] static const HaylenNetTransportsTable& getTable() noexcept {

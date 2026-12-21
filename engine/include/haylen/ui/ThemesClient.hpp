@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `31910448e4ec6a69ad21c5438a56ffd8de05694ac8ff8e09d6c0732edb0393d8`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e4a80faee6e9ce2fcdfa4859624061a50c34132db356d9f26a8776f0c1fd7b16`.
 #pragma once
 
 #include <cstdint>
@@ -48,13 +48,13 @@ class ThemesClient final {
 
     void setActive(std::string_view name, const ThemesClient::Change& options) const {
         const HaylenUiThemesChange optionsValue = ThemesClient::Change::toC(options);
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setActive(self, core::ContractValues::toC(name), &optionsValue, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setActive(self, haylen::core::ContractValues::toC(name), &optionsValue, failure.getError());
         failure.check(code, kName, "setActive");
     }
 
     [[nodiscard]] std::string_view getActive() const noexcept {
-        return core::ContractValues::fromC(table->getActive(self));
+        return haylen::core::ContractValues::fromC(table->getActive(self));
     }
 
     [[nodiscard]] bool isMoving() const noexcept {

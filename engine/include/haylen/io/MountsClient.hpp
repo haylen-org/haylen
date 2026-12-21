@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `bcfe0d3c9b286d264c0a6d710ae219bb17eefa6d6ac1e079b408dd5a5d3a8ae1`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `7b86d212a9519828994c58cbc6922fe325625d5d81f763f9a47b31b0087f87e4`.
 #pragma once
 
 #include <cstdint>
@@ -29,14 +29,14 @@ class MountsClient final {
 
     [[nodiscard]] HaylenHandle add(std::string_view name, PackageClient package, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->add(self, core::ContractValues::toC(name), package.getObject(), owner, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), package.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle mount) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, mount, failure.getError());
         failure.check(code, kName, "remove");
     }

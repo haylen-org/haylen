@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `275dd0602c9edd029747c467e99c86ef60f90d277884406e20ac7f818a8c9476`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `fc0f547833649bd78ca5fea34bd6f15d01ce92f3c9a98d2ffdb291718c368a32`.
 #pragma once
 
 #include <array>
@@ -30,7 +30,7 @@ class MatchmakerClient final {
     struct LobbyOptions {
         std::uint32_t maxMembers{};
         MatchmakerClient::Visibility visibility{};
-        core::Variant data{};
+        haylen::core::Variant data{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetMatchmakerLobbyOptions toC(const LobbyOptions& value) {
@@ -39,14 +39,14 @@ class MatchmakerClient final {
             result.header.next = value.next;
             result.maxMembers = value.maxMembers;
             result.visibility = static_cast<std::uint32_t>(value.visibility);
-            result.data = core::ContractValues::toC(value.data);
+            result.data = haylen::core::ContractValues::toC(value.data);
             return result;
         }
         [[nodiscard]] static LobbyOptions fromC(const HaylenNetMatchmakerLobbyOptions& value) {
             LobbyOptions result;
             result.maxMembers = value.maxMembers;
             result.visibility = static_cast<MatchmakerClient::Visibility>(value.visibility);
-            result.data = core::ContractValues::fromC(value.data);
+            result.data = haylen::core::ContractValues::fromC(value.data);
             result.next = value.header.next;
             return result;
         }
@@ -57,25 +57,25 @@ class MatchmakerClient final {
         std::string_view lobby{};
         std::uint32_t members{};
         std::uint32_t maxMembers{};
-        core::Variant data{};
+        haylen::core::Variant data{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetMatchmakerLobbyInfo toC(const LobbyInfo& value) {
             HaylenNetMatchmakerLobbyInfo result{};
             result.header.type = HAYLEN_NET_MATCHMAKER_LOBBY_INFO_TYPE;
             result.header.next = value.next;
-            result.lobby = core::ContractValues::toC(value.lobby);
+            result.lobby = haylen::core::ContractValues::toC(value.lobby);
             result.members = value.members;
             result.maxMembers = value.maxMembers;
-            result.data = core::ContractValues::toC(value.data);
+            result.data = haylen::core::ContractValues::toC(value.data);
             return result;
         }
         [[nodiscard]] static LobbyInfo fromC(const HaylenNetMatchmakerLobbyInfo& value) {
             LobbyInfo result;
-            result.lobby = core::ContractValues::fromC(value.lobby);
+            result.lobby = haylen::core::ContractValues::fromC(value.lobby);
             result.members = value.members;
             result.maxMembers = value.maxMembers;
-            result.data = core::ContractValues::fromC(value.data);
+            result.data = haylen::core::ContractValues::fromC(value.data);
             result.next = value.header.next;
             return result;
         }
@@ -93,13 +93,13 @@ class MatchmakerClient final {
             result.header.next = value.next;
             result.lobbies = value.lobbies.data();
             result.lobbiesCount = value.lobbies.size();
-            result.message = core::ContractValues::toC(value.message);
+            result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Found fromC(const HaylenNetMatchmakerFound& value) noexcept {
             Found result;
             result.lobbies = value.lobbiesCount == 0 ? std::span<const HaylenNetMatchmakerLobbyInfo>() : std::span<const HaylenNetMatchmakerLobbyInfo>(value.lobbies, value.lobbiesCount);
-            result.message = core::ContractValues::fromC(value.message);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
         }
@@ -120,7 +120,7 @@ class MatchmakerClient final {
     [[nodiscard]] LobbyClient hostLobby(HaylenCallback events, const MatchmakerClient::LobbyOptions& options) const {
         const HaylenNetMatchmakerLobbyOptions optionsValue = MatchmakerClient::LobbyOptions::toC(options);
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->hostLobby(self, events, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "hostLobby");
         return LobbyClient(result);
@@ -128,15 +128,15 @@ class MatchmakerClient final {
 
     [[nodiscard]] LobbyClient joinLobby(std::string_view lobby, HaylenCallback events) const {
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->joinLobby(self, core::ContractValues::toC(lobby), events, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->joinLobby(self, haylen::core::ContractValues::toC(lobby), events, &result, failure.getError());
         failure.check(code, kName, "joinLobby");
         return LobbyClient(result);
     }
 
-    void findLobbies(const core::Variant& filter, HaylenCallback done) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->findLobbies(self, core::ContractValues::toC(filter), done, failure.getError());
+    void findLobbies(const haylen::core::Variant& filter, HaylenCallback done) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->findLobbies(self, haylen::core::ContractValues::toC(filter), done, failure.getError());
         failure.check(code, kName, "findLobbies");
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9298691701373f7418e5529ed033dc4c9ef123a6fe39dfed34933266fc87a700`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bab213ca3ae10eed945829e7a071dd2d8c73f81fa0ff9f49e3b96f037a0cd1fe`.
 #pragma once
 
 #include <cstdint>
@@ -45,8 +45,8 @@ class NativeRepliesProvider {
   private:
     static HaylenResult resolveEntry(void* self, const HaylenPlatformNativeRepliesReply* reply, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, NativeRepliesClient::kName, "resolve", {{reply == nullptr ? nullptr : &reply->header, HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE, "haylen.platform.NativeReplies.Reply"}}}, [&] {
-            core::ContractChain::requireKnown(reply->header.next, static_cast<NativeRepliesProvider*>(self)->getKnownChains(), NativeRepliesClient::kName, "resolve");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, NativeRepliesClient::kName, "resolve", {{reply == nullptr ? nullptr : &reply->header, HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE, "haylen.platform.NativeReplies.Reply"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(reply->header.next, static_cast<NativeRepliesProvider*>(self)->getKnownChains(), NativeRepliesClient::kName, "resolve");
             static_cast<NativeRepliesProvider*>(self)->resolve(NativeRepliesClient::Reply::fromC(*reply));
         });
         // clang-format on
@@ -54,8 +54,8 @@ class NativeRepliesProvider {
 
     static HaylenResult emitEntry(void* self, const HaylenPlatformNativeRepliesEvent* event, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, NativeRepliesClient::kName, "emit", {{event == nullptr ? nullptr : &event->header, HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE, "haylen.platform.NativeReplies.Event"}}}, [&] {
-            core::ContractChain::requireKnown(event->header.next, static_cast<NativeRepliesProvider*>(self)->getKnownChains(), NativeRepliesClient::kName, "emit");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, NativeRepliesClient::kName, "emit", {{event == nullptr ? nullptr : &event->header, HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE, "haylen.platform.NativeReplies.Event"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(event->header.next, static_cast<NativeRepliesProvider*>(self)->getKnownChains(), NativeRepliesClient::kName, "emit");
             static_cast<NativeRepliesProvider*>(self)->emit(NativeRepliesClient::Event::fromC(*event));
         });
         // clang-format on
@@ -63,8 +63,8 @@ class NativeRepliesProvider {
 
     static HaylenResult finishScreenEntry(void* self, const HaylenPlatformNativeRepliesReply* reply, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, NativeRepliesClient::kName, "finishScreen", {{reply == nullptr ? nullptr : &reply->header, HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE, "haylen.platform.NativeReplies.Reply"}}}, [&] {
-            core::ContractChain::requireKnown(reply->header.next, static_cast<NativeRepliesProvider*>(self)->getKnownChains(), NativeRepliesClient::kName, "finishScreen");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, NativeRepliesClient::kName, "finishScreen", {{reply == nullptr ? nullptr : &reply->header, HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE, "haylen.platform.NativeReplies.Reply"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(reply->header.next, static_cast<NativeRepliesProvider*>(self)->getKnownChains(), NativeRepliesClient::kName, "finishScreen");
             static_cast<NativeRepliesProvider*>(self)->finishScreen(NativeRepliesClient::Reply::fromC(*reply));
         });
         // clang-format on
@@ -72,8 +72,8 @@ class NativeRepliesProvider {
 
     static HaylenResult restoreScreenEntry(void* self, const HaylenPlatformNativeRepliesRestored* restored, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, NativeRepliesClient::kName, "restoreScreen", {{restored == nullptr ? nullptr : &restored->header, HAYLEN_PLATFORM_NATIVE_REPLIES_RESTORED_TYPE, "haylen.platform.NativeReplies.Restored"}}}, [&] {
-            core::ContractChain::requireKnown(restored->header.next, static_cast<NativeRepliesProvider*>(self)->getKnownChains(), NativeRepliesClient::kName, "restoreScreen");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, NativeRepliesClient::kName, "restoreScreen", {{restored == nullptr ? nullptr : &restored->header, HAYLEN_PLATFORM_NATIVE_REPLIES_RESTORED_TYPE, "haylen.platform.NativeReplies.Restored"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(restored->header.next, static_cast<NativeRepliesProvider*>(self)->getKnownChains(), NativeRepliesClient::kName, "restoreScreen");
             static_cast<NativeRepliesProvider*>(self)->restoreScreen(NativeRepliesClient::Restored::fromC(*restored));
         });
         // clang-format on

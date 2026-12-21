@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `c19a8793b9ea80815527cfbf654cd2464371dca055b198d286386c8c9f81ada2`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `5bb31bfc6cf15c9ad2aac40fdbbea472887f443b6853909072addc51a4212d84`.
 #pragma once
 
 #include <cstdint>
@@ -45,15 +45,15 @@ class MatchmakersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject matchmaker, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, MatchmakersClient::kName, "add", {}}, [&] { *result = static_cast<MatchmakersProvider*>(self)->add(core::ContractValues::fromC(name), MatchmakerClient(matchmaker), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MatchmakersClient::kName, "add", {}}, [&] { *result = static_cast<MatchmakersProvider*>(self)->add(haylen::core::ContractValues::fromC(name), MatchmakerClient(matchmaker), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle matchmaker, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, MatchmakersClient::kName, "remove", {}}, [&] { static_cast<MatchmakersProvider*>(self)->remove(matchmaker); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MatchmakersClient::kName, "remove", {}}, [&] { static_cast<MatchmakersProvider*>(self)->remove(matchmaker); });
     }
 
     static HaylenResult findEntry(void* self, HaylenString name, HaylenObject* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, MatchmakersClient::kName, "find", {}}, [&] { *result = static_cast<MatchmakersProvider*>(self)->find(core::ContractValues::fromC(name)).getObject(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MatchmakersClient::kName, "find", {}}, [&] { *result = static_cast<MatchmakersProvider*>(self)->find(haylen::core::ContractValues::fromC(name)).getObject(); });
     }
 
     [[nodiscard]] static const HaylenNetMatchmakersTable& getTable() noexcept {

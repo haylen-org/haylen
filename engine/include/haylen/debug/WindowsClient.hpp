@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `c321b20c79b0b2ae8fd95a728a6a336779b32532efb137c218b6bf1d1e9d124c`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `9377469762dfbe753955f7374eaba2d10e5608e15c7e651be0078adb56dd89f8`.
 #pragma once
 
 #include <cstdint>
@@ -28,14 +28,14 @@ class WindowsClient final {
 
     [[nodiscard]] HaylenHandle add(WindowClient window, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, window.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle window) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, window, failure.getError());
         failure.check(code, kName, "remove");
     }

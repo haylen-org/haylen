@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e8e10182810400746b1748ff2a6533b702b06643a365de143286e6bfa8118de7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `05e1572cbaeb9c900177cb1c59a1d2648a11f417a9a7850538e559cccf00cc26`.
 #pragma once
 
 #include <cstdint>
@@ -43,7 +43,7 @@ class WebSocketsProvider {
 
   private:
     static HaylenResult openEntry(void* self, HaylenString url, const HaylenString* protocols, size_t protocolsCount, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, WebSocketsClient::kName, "open", {}}, [&] { *result = static_cast<WebSocketsProvider*>(self)->open(core::ContractValues::fromC(url), protocolsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(protocols, protocolsCount), events).getObject(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebSocketsClient::kName, "open", {}}, [&] { *result = static_cast<WebSocketsProvider*>(self)->open(haylen::core::ContractValues::fromC(url), protocolsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(protocols, protocolsCount), events).getObject(); });
     }
 
     [[nodiscard]] static const HaylenPlatformWebSocketsTable& getTable() noexcept {

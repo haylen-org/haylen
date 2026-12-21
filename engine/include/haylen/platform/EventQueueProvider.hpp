@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `51753fecb2f4ad017d6fe0f93449fc6d537dfdddf7d7204c2fed0dbc1894f346`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0aa7b8c5cb7435e08050ecce5f03b2aa5f717d514263581b781a1ed54ac1c8eb`.
 #pragma once
 
 #include <cstdint>
@@ -43,8 +43,8 @@ class EventQueueProvider {
   private:
     static HaylenResult postEntry(void* self, const HaylenPlatformEventQueueEvent* event, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, EventQueueClient::kName, "post", {{event == nullptr ? nullptr : &event->header, HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE, "haylen.platform.EventQueue.Event"}}}, [&] {
-            core::ContractChain::requireKnown(event->header.next, static_cast<EventQueueProvider*>(self)->getKnownChains(), EventQueueClient::kName, "post");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, EventQueueClient::kName, "post", {{event == nullptr ? nullptr : &event->header, HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE, "haylen.platform.EventQueue.Event"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(event->header.next, static_cast<EventQueueProvider*>(self)->getKnownChains(), EventQueueClient::kName, "post");
             static_cast<EventQueueProvider*>(self)->post(EventQueueClient::Event::fromC(*event));
         });
         // clang-format on
@@ -52,8 +52,8 @@ class EventQueueProvider {
 
     static HaylenResult handleEntry(void* self, const HaylenPlatformEventQueueEvent* event, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EventQueueClient::kName, "handle", {{event == nullptr ? nullptr : &event->header, HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE, "haylen.platform.EventQueue.Event"}}}, [&] {
-            core::ContractChain::requireKnown(event->header.next, static_cast<EventQueueProvider*>(self)->getKnownChains(), EventQueueClient::kName, "handle");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, EventQueueClient::kName, "handle", {{event == nullptr ? nullptr : &event->header, HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE, "haylen.platform.EventQueue.Event"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(event->header.next, static_cast<EventQueueProvider*>(self)->getKnownChains(), EventQueueClient::kName, "handle");
             static_cast<EventQueueProvider*>(self)->handle(EventQueueClient::Event::fromC(*event));
         });
         // clang-format on

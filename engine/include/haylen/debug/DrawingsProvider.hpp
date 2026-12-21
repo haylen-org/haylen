@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `17372ceb489889c607cdd2d46a1d83c461f529faafb63015fd3a8339f1a1a298`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `83c829ad633ca3f9f0f2ee39d8b21adc9d3db952fb18b1faee3424f295575c66`.
 #pragma once
 
 #include <cstdint>
@@ -46,42 +46,42 @@ class DrawingsProvider {
     [[nodiscard]] virtual bool isEnabled(std::string_view name) noexcept = 0;
     virtual void toggle() noexcept = 0;
     virtual void draw(DebugDrawClient target) = 0;
-    virtual void drawLabel(math::Vec2 position, std::string_view text, float size, math::Color color) noexcept = 0;
+    virtual void drawLabel(haylen::math::Vec2 position, std::string_view text, float size, haylen::math::Color color) noexcept = 0;
 
   protected:
     DrawingsProvider() = default;
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject drawer, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DrawingsClient::kName, "add", {}}, [&] { *result = static_cast<DrawingsProvider*>(self)->add(core::ContractValues::fromC(name), DrawerClient(drawer), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawingsClient::kName, "add", {}}, [&] { *result = static_cast<DrawingsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), DrawerClient(drawer), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle drawer, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DrawingsClient::kName, "remove", {}}, [&] { static_cast<DrawingsProvider*>(self)->remove(drawer); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawingsClient::kName, "remove", {}}, [&] { static_cast<DrawingsProvider*>(self)->remove(drawer); });
     }
 
     static void enableEntry(void* self, HaylenString name) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DrawingsClient::kName, "enable", {}}, [&]() noexcept { static_cast<DrawingsProvider*>(self)->enable(core::ContractValues::fromC(name)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DrawingsClient::kName, "enable", {}}, [&]() noexcept { static_cast<DrawingsProvider*>(self)->enable(haylen::core::ContractValues::fromC(name)); });
     }
 
     static void disableEntry(void* self, HaylenString name) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DrawingsClient::kName, "disable", {}}, [&]() noexcept { static_cast<DrawingsProvider*>(self)->disable(core::ContractValues::fromC(name)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DrawingsClient::kName, "disable", {}}, [&]() noexcept { static_cast<DrawingsProvider*>(self)->disable(haylen::core::ContractValues::fromC(name)); });
     }
 
     static bool isEnabledEntry(void* self, HaylenString name) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, DrawingsClient::kName, "isEnabled", {}}, [&]() noexcept { return static_cast<DrawingsProvider*>(self)->isEnabled(core::ContractValues::fromC(name)); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DrawingsClient::kName, "isEnabled", {}}, [&]() noexcept { return static_cast<DrawingsProvider*>(self)->isEnabled(haylen::core::ContractValues::fromC(name)); });
     }
 
     static void toggleEntry(void* self) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DrawingsClient::kName, "toggle", {}}, [&]() noexcept { static_cast<DrawingsProvider*>(self)->toggle(); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DrawingsClient::kName, "toggle", {}}, [&]() noexcept { static_cast<DrawingsProvider*>(self)->toggle(); });
     }
 
     static HaylenResult drawEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DrawingsClient::kName, "draw", {}}, [&] { static_cast<DrawingsProvider*>(self)->draw(DebugDrawClient(target)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawingsClient::kName, "draw", {}}, [&] { static_cast<DrawingsProvider*>(self)->draw(DebugDrawClient(target)); });
     }
 
     static void drawLabelEntry(void* self, HaylenVec2 position, HaylenString text, float size, HaylenColor color) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DrawingsClient::kName, "drawLabel", {}}, [&]() noexcept { static_cast<DrawingsProvider*>(self)->drawLabel(core::ContractValues::fromC(position), core::ContractValues::fromC(text), size, core::ContractValues::fromC(color)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DrawingsClient::kName, "drawLabel", {}}, [&]() noexcept { static_cast<DrawingsProvider*>(self)->drawLabel(haylen::core::ContractValues::fromC(position), haylen::core::ContractValues::fromC(text), size, haylen::core::ContractValues::fromC(color)); });
     }
 
     [[nodiscard]] static const HaylenDebugDrawingsTable& getTable() noexcept {

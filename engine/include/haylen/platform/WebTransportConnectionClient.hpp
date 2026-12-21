@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e4c5612070d0c588993925f501cee92542ea7985d5e547d112d6133ff0008295`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ec8e9f10c9e3a97067144f734f720ac522e4a35bdbb3259e08f7603aeade7866`.
 #pragma once
 
 #include <array>
@@ -38,8 +38,8 @@ class WebTransportConnectionClient final {
     }
 
     void write(WebTransportConnectionClient::Stream stream, std::span<const std::byte> data) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->write(self, static_cast<std::uint32_t>(stream), core::ContractValues::toC(data), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->write(self, static_cast<std::uint32_t>(stream), haylen::core::ContractValues::toC(data), failure.getError());
         failure.check(code, kName, "write");
     }
 

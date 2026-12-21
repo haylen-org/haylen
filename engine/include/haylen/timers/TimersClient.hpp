@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `949e7d259dfeb942f18ceda553e4ea77444a5d1a845d01fa0d6b49ac74040165`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `0c7e02b254bbab2830fb38d0852b26f4de0e984a147a608ff16322064b183efa`.
 #pragma once
 
 #include <cstdint>
@@ -36,7 +36,7 @@ class TimersClient final {
 
     // How a timer runs.
     struct Options {
-        core::ProcessMode processMode{};
+        haylen::core::ProcessMode processMode{};
         bool unscaled{};
         std::int32_t count{};
         HaylenOwner owner{};
@@ -54,7 +54,7 @@ class TimersClient final {
         }
         [[nodiscard]] static Options fromC(const HaylenTimersTimersOptions& value) noexcept {
             Options result;
-            result.processMode = static_cast<core::ProcessMode>(value.processMode);
+            result.processMode = static_cast<haylen::core::ProcessMode>(value.processMode);
             result.unscaled = value.unscaled;
             result.count = value.count;
             result.owner = value.owner;
@@ -78,7 +78,7 @@ class TimersClient final {
     [[nodiscard]] HaylenHandle after(float seconds, HaylenCallback fired, const TimersClient::Options& options) const {
         const HaylenTimersTimersOptions optionsValue = TimersClient::Options::toC(options);
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->after(self, seconds, fired, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "after");
         return result;
@@ -87,26 +87,26 @@ class TimersClient final {
     [[nodiscard]] HaylenHandle every(float seconds, HaylenCallback fired, const TimersClient::Options& options) const {
         const HaylenTimersTimersOptions optionsValue = TimersClient::Options::toC(options);
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->every(self, seconds, fired, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "every");
         return result;
     }
 
     void cancel(HaylenHandle timer) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->cancel(self, timer, failure.getError());
         failure.check(code, kName, "cancel");
     }
 
     void pause(HaylenHandle timer) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->pause(self, timer, failure.getError());
         failure.check(code, kName, "pause");
     }
 
     void resume(HaylenHandle timer) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->resume(self, timer, failure.getError());
         failure.check(code, kName, "resume");
     }

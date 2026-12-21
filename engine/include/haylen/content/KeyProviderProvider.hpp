@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `a7dcac2eaef756edb4d60c61c8f6c5b0d3327b740cfa115e17fe244c9df95bbf`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `60efbd8aad05897d3dea4544110b38f35239a8ad515c4dad5e0a2b9fa1ac4c28`.
 #pragma once
 
 #include <cstddef>
@@ -44,19 +44,19 @@ class KeyProviderProvider {
 
   private:
     static HaylenResult getKeyIdsEntry(void* self, HaylenSink ids, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { static_cast<KeyProviderProvider*>(self)->getKeyIds(ids); });
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<KeyProviderProvider*>(self)->getKeyIds(ids); });
     }
 
     static HaylenResult getKeyEntry(void* self, HaylenBytes id, varn_dataview* target, bool* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { *result = static_cast<KeyProviderProvider*>(self)->getKey(core::ContractValues::fromC(id), target); });
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<KeyProviderProvider*>(self)->getKey(haylen::core::ContractValues::fromC(id), target); });
     }
 
     static HaylenResult requestKeyEntry(void* self, HaylenBytes id, HaylenCallback done, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { static_cast<KeyProviderProvider*>(self)->requestKey(core::ContractValues::fromC(id), done); });
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<KeyProviderProvider*>(self)->requestKey(haylen::core::ContractValues::fromC(id), done); });
     }
 
     static void releaseEntry(void* self) noexcept {
-        core::ContractGuard::call([&]() noexcept { static_cast<KeyProviderProvider*>(self)->release(); });
+        haylen::core::ContractGuard::call([&]() noexcept { static_cast<KeyProviderProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenContentKeyProviderTable& getTable() noexcept {

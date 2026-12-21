@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cb065ffd3ca81cccc3e54854ec2acb3d15616bcb7ac269d575712e2a3e0c1d02`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0250789d1af0926b46a7c3c2d1a4d2a986f2ebb08b3c317ed33337f860211014`.
 #pragma once
 
 #include <cstdint>
@@ -28,13 +28,13 @@ class ClipboardClient final {
             result.header.type = HAYLEN_PLATFORM_CLIPBOARD_CONTENTS_TYPE;
             result.header.next = value.next;
             result.answer = Answer::toC(value.answer);
-            result.text = core::ContractValues::toC(value.text);
+            result.text = haylen::core::ContractValues::toC(value.text);
             return result;
         }
         [[nodiscard]] static Contents fromC(const HaylenPlatformClipboardContents& value) noexcept {
             Contents result;
             result.answer = Answer::fromC(value.answer);
-            result.text = core::ContractValues::fromC(value.text);
+            result.text = haylen::core::ContractValues::fromC(value.text);
             result.next = value.header.next;
             return result;
         }
@@ -55,10 +55,10 @@ class ClipboardClient final {
 
     void setText(std::string_view text, HaylenCallback answer) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setText(self, core::ContractValues::toC(text), answer, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setText(self, haylen::core::ContractValues::toC(text), answer, failure.getError());
         failure.check(code, kName, "setText");
     }
 
@@ -66,14 +66,14 @@ class ClipboardClient final {
         if (table == nullptr) {
             return {};
         }
-        return core::ContractValues::fromC(table->getText(self));
+        return haylen::core::ContractValues::fromC(table->getText(self));
     }
 
     void readText(HaylenCallback contents) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->readText(self, contents, failure.getError());
         failure.check(code, kName, "readText");
     }

@@ -24,6 +24,11 @@ class ContractNames:
         return "_".join(part for part in ("HAYLEN", ContractNames.upper(context), ContractNames.upper(owner or ""), ContractNames.upper(name)) if part)
 
     @staticmethod
+    def scope(context: str, namespace: str) -> str:
+        """How code of the C++ layer of a context names a namespace of the engine, such as `core::` or `math::`. The core names them by their short names, and every other context names them in full, since a context may hold a namespace of the same short name, such as `haylen::lua::core`."""
+        return f"{namespace}::" if context == "core" else f"haylen::{namespace}::"
+
+    @staticmethod
     def c_header(context: str) -> str:
         return f"Haylen{ContractNames.pascal(context)}.h"
 

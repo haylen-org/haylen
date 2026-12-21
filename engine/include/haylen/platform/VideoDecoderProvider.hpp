@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cbaa8efbdd1b672c2c8e90c02b3b12b879421c9591f08c4d54031fc1f1ee195e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9eeb80c32f7d6034e5d51bef363805fd469c71fadbcdd8e08c065fd7e9acb0a6`.
 #pragma once
 
 #include <cstdint>
@@ -47,35 +47,35 @@ class VideoDecoderProvider {
 
   private:
     static void getInfoEntry(void* self, HaylenPlatformVideoDecoderInfo* result) noexcept {
-        core::ContractGuard::call([&]() noexcept { *result = VideoDecoderClient::Info::toC(static_cast<VideoDecoderProvider*>(self)->getInfo()); });
+        haylen::core::ContractGuard::call([&]() noexcept { *result = VideoDecoderClient::Info::toC(static_cast<VideoDecoderProvider*>(self)->getInfo()); });
     }
 
     static HaylenResult readFrameEntry(void* self, HaylenPlatformVideoDecoderFrame* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { *result = VideoDecoderClient::Frame::toC(static_cast<VideoDecoderProvider*>(self)->readFrame()); });
+        return haylen::core::ContractGuard::run(error, [&] { *result = VideoDecoderClient::Frame::toC(static_cast<VideoDecoderProvider*>(self)->readFrame()); });
     }
 
     static HaylenResult readAudioEntry(void* self, double until, HaylenPlatformVideoDecoderAudio* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { *result = VideoDecoderClient::Audio::toC(static_cast<VideoDecoderProvider*>(self)->readAudio(until)); });
+        return haylen::core::ContractGuard::run(error, [&] { *result = VideoDecoderClient::Audio::toC(static_cast<VideoDecoderProvider*>(self)->readAudio(until)); });
     }
 
     static HaylenResult seekEntry(void* self, double seconds, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { static_cast<VideoDecoderProvider*>(self)->seek(seconds); });
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<VideoDecoderProvider*>(self)->seek(seconds); });
     }
 
     static void playEntry(void* self, double rate) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, VideoDecoderClient::kName, "play", {}}, [&]() noexcept { static_cast<VideoDecoderProvider*>(self)->play(rate); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, VideoDecoderClient::kName, "play", {}}, [&]() noexcept { static_cast<VideoDecoderProvider*>(self)->play(rate); });
     }
 
     static void pauseEntry(void* self) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, VideoDecoderClient::kName, "pause", {}}, [&]() noexcept { static_cast<VideoDecoderProvider*>(self)->pause(); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, VideoDecoderClient::kName, "pause", {}}, [&]() noexcept { static_cast<VideoDecoderProvider*>(self)->pause(); });
     }
 
     static double getTimeEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, VideoDecoderClient::kName, "getTime", {}}, [&]() noexcept { return static_cast<VideoDecoderProvider*>(self)->getTime(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, VideoDecoderClient::kName, "getTime", {}}, [&]() noexcept { return static_cast<VideoDecoderProvider*>(self)->getTime(); });
     }
 
     static void releaseEntry(void* self) noexcept {
-        core::ContractGuard::call([&]() noexcept { static_cast<VideoDecoderProvider*>(self)->release(); });
+        haylen::core::ContractGuard::call([&]() noexcept { static_cast<VideoDecoderProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenPlatformVideoDecoderTable& getTable() noexcept {

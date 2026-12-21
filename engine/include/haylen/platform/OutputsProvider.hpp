@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3374756a985a646ca4296616e8ac0dbb946775d3e93b644a30d5b9ebe2f5d1ae`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `971d84391bf623351ec1f3184717aeebb20f634544ba9d06f9f0b1a6e4484b77`.
 #pragma once
 
 #include <cstdint>
@@ -50,36 +50,36 @@ class OutputsProvider {
   private:
     static HaylenResult openEntry(void* self, uint32_t number, HaylenString display, const HaylenPlatformOutputsOptions* options, HaylenString* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, OutputsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_OUTPUTS_OPTIONS_TYPE, "haylen.platform.Outputs.Options"}}}, [&] {
-            core::ContractChain::requireKnown(options->header.next, static_cast<OutputsProvider*>(self)->getKnownChains(), OutputsClient::kName, "open");
-            *result = core::ContractValues::toC(static_cast<OutputsProvider*>(self)->open(number, core::ContractValues::fromC(display), OutputsClient::Options::fromC(*options)));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, OutputsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_OUTPUTS_OPTIONS_TYPE, "haylen.platform.Outputs.Options"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<OutputsProvider*>(self)->getKnownChains(), OutputsClient::kName, "open");
+            *result = haylen::core::ContractValues::toC(static_cast<OutputsProvider*>(self)->open(number, haylen::core::ContractValues::fromC(display), OutputsClient::Options::fromC(*options)));
         });
         // clang-format on
     }
 
     static void closeEntry(void* self, uint32_t number) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, OutputsClient::kName, "close", {}}, [&]() noexcept { static_cast<OutputsProvider*>(self)->close(number); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, OutputsClient::kName, "close", {}}, [&]() noexcept { static_cast<OutputsProvider*>(self)->close(number); });
     }
 
     static void getReportEntry(void* self, uint32_t number, HaylenPlatformOutputsReport* result) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, OutputsClient::kName, "getReport", {}}, [&]() noexcept { *result = OutputsClient::Report::toC(static_cast<OutputsProvider*>(self)->getReport(number)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, OutputsClient::kName, "getReport", {}}, [&]() noexcept { *result = OutputsClient::Report::toC(static_cast<OutputsProvider*>(self)->getReport(number)); });
     }
 
     static HaylenResult prepareSurfaceEntry(void* self, uint32_t number, const HaylenPlatformGpuSurface* native, HaylenPlatformGpuSurface* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, OutputsClient::kName, "prepareSurface", {{native == nullptr ? nullptr : &native->header, HAYLEN_PLATFORM_GPU_SURFACE_TYPE, "haylen.platform.GpuSurface"}}}, [&] {
-            core::ContractChain::requireKnown(native->header.next, static_cast<OutputsProvider*>(self)->getKnownChains(), OutputsClient::kName, "prepareSurface");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, OutputsClient::kName, "prepareSurface", {{native == nullptr ? nullptr : &native->header, HAYLEN_PLATFORM_GPU_SURFACE_TYPE, "haylen.platform.GpuSurface"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(native->header.next, static_cast<OutputsProvider*>(self)->getKnownChains(), OutputsClient::kName, "prepareSurface");
             *result = GpuSurface::toC(static_cast<OutputsProvider*>(self)->prepareSurface(number, GpuSurface::fromC(*native)));
         });
         // clang-format on
     }
 
     static void releaseSurfaceEntry(void* self, uint32_t number) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, OutputsClient::kName, "releaseSurface", {}}, [&]() noexcept { static_cast<OutputsProvider*>(self)->releaseSurface(number); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, OutputsClient::kName, "releaseSurface", {}}, [&]() noexcept { static_cast<OutputsProvider*>(self)->releaseSurface(number); });
     }
 
     static void setExternalDisplaysEntry(void* self, bool value) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, OutputsClient::kName, "setExternalDisplays", {}}, [&]() noexcept { static_cast<OutputsProvider*>(self)->setExternalDisplays(value); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, OutputsClient::kName, "setExternalDisplays", {}}, [&]() noexcept { static_cast<OutputsProvider*>(self)->setExternalDisplays(value); });
     }
 
     [[nodiscard]] static const HaylenPlatformOutputsTable& getTable() noexcept {

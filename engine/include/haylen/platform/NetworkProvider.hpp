@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d8b2a9f405cc6cc92ac20ba9bae8f434adff4433df91e1ea5a1d3b62f0e0c02f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `169e38476c48b446cea5301954906aabeef87830e3b220e8e6b0c66f9c55bd10`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class NetworkProvider {
 
   private:
     static HaylenString getRequirementEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, NetworkClient::kName, "getRequirement", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<NetworkProvider*>(self)->getRequirement()); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NetworkClient::kName, "getRequirement", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<NetworkProvider*>(self)->getRequirement()); });
     }
 
     [[nodiscard]] static const HaylenPlatformNetworkTable& getTable() noexcept {

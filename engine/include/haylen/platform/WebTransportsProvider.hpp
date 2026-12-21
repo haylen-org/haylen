@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `983d6a24a04761ee03b9ea8e03bc099b967d2e4a72a997f51f7b3e2f8d57e36d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f1654fe7283fcd0003a95bd6645ab4ae683772d2427feefe5a2453d284b4b218`.
 #pragma once
 
 #include <cstdint>
@@ -43,7 +43,7 @@ class WebTransportsProvider {
 
   private:
     static HaylenResult openEntry(void* self, HaylenString url, const HaylenString* serverCertificateHashes, size_t serverCertificateHashesCount, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, WebTransportsClient::kName, "open", {}}, [&] { *result = static_cast<WebTransportsProvider*>(self)->open(core::ContractValues::fromC(url), serverCertificateHashesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(serverCertificateHashes, serverCertificateHashesCount), events).getObject(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportsClient::kName, "open", {}}, [&] { *result = static_cast<WebTransportsProvider*>(self)->open(haylen::core::ContractValues::fromC(url), serverCertificateHashesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(serverCertificateHashes, serverCertificateHashesCount), events).getObject(); });
     }
 
     [[nodiscard]] static const HaylenPlatformWebTransportsTable& getTable() noexcept {

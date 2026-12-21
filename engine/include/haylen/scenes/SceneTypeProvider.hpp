@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `b8f0248dca7e1318a9fbd7c247e889b606fa43c09fc3174b7ff4337aad674b57`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `96c892235511de7ce730456dcc153ee8c7f2064c1fb9c356a7462c47c9ca7497`.
 #pragma once
 
 #include <cstdint>
@@ -35,8 +35,8 @@ class SceneTypeProvider {
         return {};
     }
 
-    virtual void load(HaylenHandle scene, const core::Variant& parameters) = 0;
-    virtual void enter(HaylenHandle scene, const core::Variant& parameters) = 0;
+    virtual void load(HaylenHandle scene, const haylen::core::Variant& parameters) = 0;
+    virtual void enter(HaylenHandle scene, const haylen::core::Variant& parameters) = 0;
     virtual void exit(HaylenHandle scene) = 0;
     virtual void unload(HaylenHandle scene) = 0;
     virtual void pause(HaylenHandle scene) = 0;
@@ -52,47 +52,47 @@ class SceneTypeProvider {
 
   private:
     static HaylenResult loadEntry(void* self, HaylenHandle scene, HaylenVariant parameters, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "load", {}}, [&] { static_cast<SceneTypeProvider*>(self)->load(scene, core::ContractValues::fromC(parameters)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "load", {}}, [&] { static_cast<SceneTypeProvider*>(self)->load(scene, haylen::core::ContractValues::fromC(parameters)); });
     }
 
     static HaylenResult enterEntry(void* self, HaylenHandle scene, HaylenVariant parameters, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "enter", {}}, [&] { static_cast<SceneTypeProvider*>(self)->enter(scene, core::ContractValues::fromC(parameters)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "enter", {}}, [&] { static_cast<SceneTypeProvider*>(self)->enter(scene, haylen::core::ContractValues::fromC(parameters)); });
     }
 
     static HaylenResult exitEntry(void* self, HaylenHandle scene, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "exit", {}}, [&] { static_cast<SceneTypeProvider*>(self)->exit(scene); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "exit", {}}, [&] { static_cast<SceneTypeProvider*>(self)->exit(scene); });
     }
 
     static HaylenResult unloadEntry(void* self, HaylenHandle scene, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "unload", {}}, [&] { static_cast<SceneTypeProvider*>(self)->unload(scene); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "unload", {}}, [&] { static_cast<SceneTypeProvider*>(self)->unload(scene); });
     }
 
     static HaylenResult pauseEntry(void* self, HaylenHandle scene, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "pause", {}}, [&] { static_cast<SceneTypeProvider*>(self)->pause(scene); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "pause", {}}, [&] { static_cast<SceneTypeProvider*>(self)->pause(scene); });
     }
 
     static HaylenResult resumeEntry(void* self, HaylenHandle scene, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "resume", {}}, [&] { static_cast<SceneTypeProvider*>(self)->resume(scene); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "resume", {}}, [&] { static_cast<SceneTypeProvider*>(self)->resume(scene); });
     }
 
     static HaylenResult fixedUpdateEntry(void* self, HaylenHandle scene, float step, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "fixedUpdate", {}}, [&] { static_cast<SceneTypeProvider*>(self)->fixedUpdate(scene, step); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "fixedUpdate", {}}, [&] { static_cast<SceneTypeProvider*>(self)->fixedUpdate(scene, step); });
     }
 
     static HaylenResult updateEntry(void* self, HaylenHandle scene, float delta, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "update", {}}, [&] { static_cast<SceneTypeProvider*>(self)->update(scene, delta); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "update", {}}, [&] { static_cast<SceneTypeProvider*>(self)->update(scene, delta); });
     }
 
     static HaylenResult lateUpdateEntry(void* self, HaylenHandle scene, float delta, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "lateUpdate", {}}, [&] { static_cast<SceneTypeProvider*>(self)->lateUpdate(scene, delta); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "lateUpdate", {}}, [&] { static_cast<SceneTypeProvider*>(self)->lateUpdate(scene, delta); });
     }
 
     static HaylenResult renderEntry(void* self, HaylenHandle scene, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "render", {}}, [&] { static_cast<SceneTypeProvider*>(self)->render(scene); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "render", {}}, [&] { static_cast<SceneTypeProvider*>(self)->render(scene); });
     }
 
     static HaylenResult uiEntry(void* self, HaylenHandle scene, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "ui", {}}, [&] { static_cast<SceneTypeProvider*>(self)->ui(scene); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "ui", {}}, [&] { static_cast<SceneTypeProvider*>(self)->ui(scene); });
     }
 
     [[nodiscard]] static const HaylenScenesSceneTypeTable& getTable() noexcept {

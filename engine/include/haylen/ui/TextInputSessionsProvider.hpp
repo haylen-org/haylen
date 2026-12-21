@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `333ee6261baf694f4dfbdb576ab37dc83dec7246329380de29014cc8477cf0c1`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8653eb98a638150756bbf706cd366950ec4eaf41a84f43077a6afc161642d20d`.
 #pragma once
 
 #include <cstdint>
@@ -36,8 +36,8 @@ class TextInputSessionsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(const platform::TextInputClient::Field& field, TextInputSessionClient session, HaylenOwner owner) = 0;
-    virtual void update(HaylenHandle session, const platform::TextInputClient::Field& field) = 0;
+    [[nodiscard]] virtual HaylenHandle add(const haylen::platform::TextInputClient::Field& field, TextInputSessionClient session, HaylenOwner owner) = 0;
+    virtual void update(HaylenHandle session, const haylen::platform::TextInputClient::Field& field) = 0;
     virtual void remove(HaylenHandle session) = 0;
 
   protected:
@@ -46,24 +46,24 @@ class TextInputSessionsProvider {
   private:
     static HaylenResult addEntry(void* self, const HaylenPlatformTextInputField* field, HaylenObject session, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TextInputSessionsClient::kName, "add", {{field == nullptr ? nullptr : &field->header, HAYLEN_PLATFORM_TEXT_INPUT_FIELD_TYPE, "haylen.platform.TextInput.Field"}}}, [&] {
-            core::ContractChain::requireKnown(field->header.next, static_cast<TextInputSessionsProvider*>(self)->getKnownChains(), TextInputSessionsClient::kName, "add");
-            *result = static_cast<TextInputSessionsProvider*>(self)->add(platform::TextInputClient::Field::fromC(*field), TextInputSessionClient(session), owner);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionsClient::kName, "add", {{field == nullptr ? nullptr : &field->header, HAYLEN_PLATFORM_TEXT_INPUT_FIELD_TYPE, "haylen.platform.TextInput.Field"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(field->header.next, static_cast<TextInputSessionsProvider*>(self)->getKnownChains(), TextInputSessionsClient::kName, "add");
+            *result = static_cast<TextInputSessionsProvider*>(self)->add(haylen::platform::TextInputClient::Field::fromC(*field), TextInputSessionClient(session), owner);
         });
         // clang-format on
     }
 
     static HaylenResult updateEntry(void* self, HaylenHandle session, const HaylenPlatformTextInputField* field, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TextInputSessionsClient::kName, "update", {{field == nullptr ? nullptr : &field->header, HAYLEN_PLATFORM_TEXT_INPUT_FIELD_TYPE, "haylen.platform.TextInput.Field"}}}, [&] {
-            core::ContractChain::requireKnown(field->header.next, static_cast<TextInputSessionsProvider*>(self)->getKnownChains(), TextInputSessionsClient::kName, "update");
-            static_cast<TextInputSessionsProvider*>(self)->update(session, platform::TextInputClient::Field::fromC(*field));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionsClient::kName, "update", {{field == nullptr ? nullptr : &field->header, HAYLEN_PLATFORM_TEXT_INPUT_FIELD_TYPE, "haylen.platform.TextInput.Field"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(field->header.next, static_cast<TextInputSessionsProvider*>(self)->getKnownChains(), TextInputSessionsClient::kName, "update");
+            static_cast<TextInputSessionsProvider*>(self)->update(session, haylen::platform::TextInputClient::Field::fromC(*field));
         });
         // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle session, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TextInputSessionsClient::kName, "remove", {}}, [&] { static_cast<TextInputSessionsProvider*>(self)->remove(session); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionsClient::kName, "remove", {}}, [&] { static_cast<TextInputSessionsProvider*>(self)->remove(session); });
     }
 
     [[nodiscard]] static const HaylenUiTextInputSessionsTable& getTable() noexcept {

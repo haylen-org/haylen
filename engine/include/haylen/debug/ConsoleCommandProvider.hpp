@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `9b51605dbea1d6eb2646bf4a69b567055b4a1b095e1ee1ddc4966e684aacbd78`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `29474d8d2ace185fa03f06b28fac05014d85e6c0a971eb6f3f76965dfb4f3321`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class ConsoleCommandProvider {
 
   private:
     static HaylenResult runEntry(void* self, HaylenString arguments, HaylenString* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConsoleCommandClient::kName, "run", {}}, [&] { *result = core::ContractValues::toC(static_cast<ConsoleCommandProvider*>(self)->run(core::ContractValues::fromC(arguments))); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConsoleCommandClient::kName, "run", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<ConsoleCommandProvider*>(self)->run(haylen::core::ContractValues::fromC(arguments))); });
     }
 
     [[nodiscard]] static const HaylenDebugConsoleCommandTable& getTable() noexcept {

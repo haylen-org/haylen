@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6c4b1b77cdc405b99a301b79182fa5e36a3ec35a34a0c8cbffaf72b85b9f9d1c`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2178518ce15a518dfc6552023250763ae00976a73edfea5c7517a4361f671074`.
 #pragma once
 
 #include <cstdint>
@@ -35,7 +35,7 @@ class AccessibilityElementsProvider {
         return {};
     }
 
-    virtual void add(const platform::AccessibilityClient::Element& element) = 0;
+    virtual void add(const haylen::platform::AccessibilityClient::Element& element) = 0;
 
   protected:
     AccessibilityElementsProvider() = default;
@@ -43,9 +43,9 @@ class AccessibilityElementsProvider {
   private:
     static HaylenResult addEntry(void* self, const HaylenPlatformAccessibilityElement* element, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AccessibilityElementsClient::kName, "add", {{element == nullptr ? nullptr : &element->header, HAYLEN_PLATFORM_ACCESSIBILITY_ELEMENT_TYPE, "haylen.platform.Accessibility.Element"}}}, [&] {
-            core::ContractChain::requireKnown(element->header.next, static_cast<AccessibilityElementsProvider*>(self)->getKnownChains(), AccessibilityElementsClient::kName, "add");
-            static_cast<AccessibilityElementsProvider*>(self)->add(platform::AccessibilityClient::Element::fromC(*element));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AccessibilityElementsClient::kName, "add", {{element == nullptr ? nullptr : &element->header, HAYLEN_PLATFORM_ACCESSIBILITY_ELEMENT_TYPE, "haylen.platform.Accessibility.Element"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(element->header.next, static_cast<AccessibilityElementsProvider*>(self)->getKnownChains(), AccessibilityElementsClient::kName, "add");
+            static_cast<AccessibilityElementsProvider*>(self)->add(haylen::platform::AccessibilityClient::Element::fromC(*element));
         });
         // clang-format on
     }

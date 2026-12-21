@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `84579a8cf31c75ae730b71f995b87d6b79baa2e5e9d476f1e9ab59936bbf6fa6`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `eb0bbf8bc50df682618dd7e1e095534a5436b31bfad6e2235858eb1cd7359134`.
 #pragma once
 
 #include <cstdint>
@@ -46,19 +46,19 @@ class ThemesProvider {
   private:
     static HaylenResult setActiveEntry(void* self, HaylenString name, const HaylenUiThemesChange* options, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ThemesClient::kName, "setActive", {{options == nullptr ? nullptr : &options->header, HAYLEN_UI_THEMES_CHANGE_TYPE, "haylen.ui.Themes.Change"}}}, [&] {
-            core::ContractChain::requireKnown(options->header.next, static_cast<ThemesProvider*>(self)->getKnownChains(), ThemesClient::kName, "setActive");
-            static_cast<ThemesProvider*>(self)->setActive(core::ContractValues::fromC(name), ThemesClient::Change::fromC(*options));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ThemesClient::kName, "setActive", {{options == nullptr ? nullptr : &options->header, HAYLEN_UI_THEMES_CHANGE_TYPE, "haylen.ui.Themes.Change"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ThemesProvider*>(self)->getKnownChains(), ThemesClient::kName, "setActive");
+            static_cast<ThemesProvider*>(self)->setActive(haylen::core::ContractValues::fromC(name), ThemesClient::Change::fromC(*options));
         });
         // clang-format on
     }
 
     static HaylenString getActiveEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, ThemesClient::kName, "getActive", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<ThemesProvider*>(self)->getActive()); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ThemesClient::kName, "getActive", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<ThemesProvider*>(self)->getActive()); });
     }
 
     static bool isMovingEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, ThemesClient::kName, "isMoving", {}}, [&]() noexcept { return static_cast<ThemesProvider*>(self)->isMoving(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ThemesClient::kName, "isMoving", {}}, [&]() noexcept { return static_cast<ThemesProvider*>(self)->isMoving(); });
     }
 
     [[nodiscard]] static const HaylenUiThemesTable& getTable() noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `790d12756214b1aa16850bbcc4183a23c7a433178afc6b154e59b71dd41c8f7c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cf41b8ec0db74463d5b87fe9a73e84df6cf1f303248b4a865470ca7d93b138ba`.
 #pragma once
 
 #include <cstddef>
@@ -29,7 +29,7 @@ class AudioMixClient final {
     }
 
     [[nodiscard]] std::span<const std::byte> render(std::uint32_t frames) const noexcept {
-        return core::ContractValues::fromC(table->render(self, frames));
+        return haylen::core::ContractValues::fromC(table->render(self, frames));
     }
 
   private:

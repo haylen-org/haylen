@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `47fcb0d7cbabca74c2b1a3f318222b4194eccfcb5189d74f67fec1720782f1d4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5361b906a2a31d773c72a1ee7e96f96aefca9901e71399ecee989c629e4eead5`.
 #pragma once
 
 #include <cstdint>
@@ -46,27 +46,27 @@ class AudioPlaybackProvider {
 
   private:
     static void getFormatEntry(void* self, HaylenPlatformAudioPlaybackFormat* result) noexcept {
-        core::ContractGuard::call([&]() noexcept { *result = AudioPlaybackClient::Format::toC(static_cast<AudioPlaybackProvider*>(self)->getFormat()); });
+        haylen::core::ContractGuard::call([&]() noexcept { *result = AudioPlaybackClient::Format::toC(static_cast<AudioPlaybackProvider*>(self)->getFormat()); });
     }
 
     static void startEntry(void* self) noexcept {
-        core::ContractGuard::call([&]() noexcept { static_cast<AudioPlaybackProvider*>(self)->start(); });
+        haylen::core::ContractGuard::call([&]() noexcept { static_cast<AudioPlaybackProvider*>(self)->start(); });
     }
 
     static void stopEntry(void* self) noexcept {
-        core::ContractGuard::call([&]() noexcept { static_cast<AudioPlaybackProvider*>(self)->stop(); });
+        haylen::core::ContractGuard::call([&]() noexcept { static_cast<AudioPlaybackProvider*>(self)->stop(); });
     }
 
     static bool isLockedEntry(void* self) noexcept {
-        return core::ContractGuard::call([&]() noexcept { return static_cast<AudioPlaybackProvider*>(self)->isLocked(); });
+        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<AudioPlaybackProvider*>(self)->isLocked(); });
     }
 
     static HaylenString getFailureEntry(void* self) noexcept {
-        return core::ContractGuard::call([&]() noexcept { return core::ContractValues::toC(static_cast<AudioPlaybackProvider*>(self)->getFailure()); });
+        return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<AudioPlaybackProvider*>(self)->getFailure()); });
     }
 
     static void releaseEntry(void* self) noexcept {
-        core::ContractGuard::call([&]() noexcept { static_cast<AudioPlaybackProvider*>(self)->release(); });
+        haylen::core::ContractGuard::call([&]() noexcept { static_cast<AudioPlaybackProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenPlatformAudioPlaybackTable& getTable() noexcept {

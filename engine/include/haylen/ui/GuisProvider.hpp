@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5c1ffd4cf64407d674a601806813443a9f297dcf98a44c08aedeb1d2a896a314`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ec002f83de777b86d22ea58c9093e73d16d462e89709ba369a4c6a119c3f97eb`.
 #pragma once
 
 #include <cstdint>
@@ -38,10 +38,10 @@ class GuisProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle mount(const core::Variant& tree, const GuisClient::Mount& options) = 0;
+    [[nodiscard]] virtual HaylenHandle mount(const haylen::core::Variant& tree, const GuisClient::Mount& options) = 0;
     virtual void unmount(HaylenHandle gui) = 0;
-    virtual void set(HaylenHandle gui, std::string_view node, const core::Variant& properties) = 0;
-    [[nodiscard]] virtual math::Rect2D getBounds(HaylenHandle gui, std::string_view node) = 0;
+    virtual void set(HaylenHandle gui, std::string_view node, const haylen::core::Variant& properties) = 0;
+    [[nodiscard]] virtual haylen::math::Rect2D getBounds(HaylenHandle gui, std::string_view node) = 0;
     [[nodiscard]] virtual std::uint32_t getCount() noexcept = 0;
 
   protected:
@@ -50,27 +50,27 @@ class GuisProvider {
   private:
     static HaylenResult mountEntry(void* self, HaylenVariant tree, const HaylenUiGuisMount* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, GuisClient::kName, "mount", {{options == nullptr ? nullptr : &options->header, HAYLEN_UI_GUIS_MOUNT_TYPE, "haylen.ui.Guis.Mount"}}}, [&] {
-            core::ContractChain::requireKnown(options->header.next, static_cast<GuisProvider*>(self)->getKnownChains(), GuisClient::kName, "mount");
-            *result = static_cast<GuisProvider*>(self)->mount(core::ContractValues::fromC(tree), GuisClient::Mount::fromC(*options));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "mount", {{options == nullptr ? nullptr : &options->header, HAYLEN_UI_GUIS_MOUNT_TYPE, "haylen.ui.Guis.Mount"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<GuisProvider*>(self)->getKnownChains(), GuisClient::kName, "mount");
+            *result = static_cast<GuisProvider*>(self)->mount(haylen::core::ContractValues::fromC(tree), GuisClient::Mount::fromC(*options));
         });
         // clang-format on
     }
 
     static HaylenResult unmountEntry(void* self, HaylenHandle gui, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, GuisClient::kName, "unmount", {}}, [&] { static_cast<GuisProvider*>(self)->unmount(gui); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "unmount", {}}, [&] { static_cast<GuisProvider*>(self)->unmount(gui); });
     }
 
     static HaylenResult setEntry(void* self, HaylenHandle gui, HaylenString node, HaylenVariant properties, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, GuisClient::kName, "set", {}}, [&] { static_cast<GuisProvider*>(self)->set(gui, core::ContractValues::fromC(node), core::ContractValues::fromC(properties)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "set", {}}, [&] { static_cast<GuisProvider*>(self)->set(gui, haylen::core::ContractValues::fromC(node), haylen::core::ContractValues::fromC(properties)); });
     }
 
     static HaylenResult getBoundsEntry(void* self, HaylenHandle gui, HaylenString node, HaylenRect* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, GuisClient::kName, "getBounds", {}}, [&] { *result = core::ContractValues::toC(static_cast<GuisProvider*>(self)->getBounds(gui, core::ContractValues::fromC(node))); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "getBounds", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<GuisProvider*>(self)->getBounds(gui, haylen::core::ContractValues::fromC(node))); });
     }
 
     static uint32_t getCountEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, GuisClient::kName, "getCount", {}}, [&]() noexcept { return static_cast<GuisProvider*>(self)->getCount(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "getCount", {}}, [&]() noexcept { return static_cast<GuisProvider*>(self)->getCount(); });
     }
 
     [[nodiscard]] static const HaylenUiGuisTable& getTable() noexcept {

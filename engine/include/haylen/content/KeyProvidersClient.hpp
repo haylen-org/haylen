@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `1d61e506ea13b13d266e98530a1fbc924ef47836229bd6222ac24001bab4ca20`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `e1f18885b776b3af42c321af7bcec1c6daaa5a63789f309f00573e2fa23558e3`.
 #pragma once
 
 #include <cstdint>
@@ -28,14 +28,14 @@ class KeyProvidersClient final {
 
     [[nodiscard]] HaylenHandle add(KeyProviderClient provider, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, provider.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle provider) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, provider, failure.getError());
         failure.check(code, kName, "remove");
     }

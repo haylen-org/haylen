@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `406fb0eedd7d11bab71b174f010fa2b9abd069470ecb1a1dbabd07c737f08ecc`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6dd20b4a8eed9d1a9ba9e568d0ff1465bc7a35ffc84c57c503c20820257f3c35`.
 #pragma once
 
 #include <array>
@@ -43,19 +43,19 @@ class WebSocketsClient final {
             result.header.type = HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_TYPE;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
-            result.data = core::ContractValues::toC(value.data);
+            result.data = haylen::core::ContractValues::toC(value.data);
             result.message = static_cast<std::uint32_t>(value.message);
             result.code = value.code;
-            result.text = core::ContractValues::toC(value.text);
+            result.text = haylen::core::ContractValues::toC(value.text);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenPlatformWebSocketsEvent& value) noexcept {
             Event result;
             result.kind = static_cast<WebSocketsClient::EventKind>(value.kind);
-            result.data = core::ContractValues::fromC(value.data);
+            result.data = haylen::core::ContractValues::fromC(value.data);
             result.message = static_cast<WebSocketConnectionClient::MessageKind>(value.message);
             result.code = value.code;
-            result.text = core::ContractValues::fromC(value.text);
+            result.text = haylen::core::ContractValues::fromC(value.text);
             result.next = value.header.next;
             return result;
         }
@@ -76,11 +76,11 @@ class WebSocketsClient final {
 
     [[nodiscard]] WebSocketConnectionClient open(std::string_view url, std::span<const HaylenString> protocols, HaylenCallback events) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->open(self, core::ContractValues::toC(url), protocols.data(), protocols.size(), events, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->open(self, haylen::core::ContractValues::toC(url), protocols.data(), protocols.size(), events, &result, failure.getError());
         failure.check(code, kName, "open");
         return WebSocketConnectionClient(result);
     }

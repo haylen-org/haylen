@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `7ed5f9c456274d52a550071a874e7fa6e5c404937281d297cfe97789ead9176b`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `e4d91f1bc061b1fdf4ccdcbc304e2f6a3b6d5263e131196afd7c20dcb25b5fd8`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class CatalogSourceProvider {
 
   private:
     static HaylenResult loadEntry(void* self, HaylenString language, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, CatalogSourceClient::kName, "load", {}}, [&] { static_cast<CatalogSourceProvider*>(self)->load(core::ContractValues::fromC(language)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogSourceClient::kName, "load", {}}, [&] { static_cast<CatalogSourceProvider*>(self)->load(haylen::core::ContractValues::fromC(language)); });
     }
 
     [[nodiscard]] static const HaylenLocalizationCatalogSourceTable& getTable() noexcept {

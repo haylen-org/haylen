@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `78b41cb6d881147c603fef3f55572771b7d8131671d724be34e5a166a54153bc`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7a88ef1d5a92e5fb3977dd1412b3770bf5ef58e6c368b2e04d60905bd3b935e1`.
 #pragma once
 
 #include <array>
@@ -88,8 +88,8 @@ class TextInputClient final {
         std::string_view text{};
         std::int32_t selectionStart{};
         std::int32_t selectionEnd{};
-        math::Rect2D bounds{};
-        math::Rect2D caret{};
+        haylen::math::Rect2D bounds{};
+        haylen::math::Rect2D caret{};
         TextInputClient::Keyboard keyboard{};
         TextInputClient::ReturnKey returnKey{};
         TextInputClient::Capitalization capitalization{};
@@ -106,11 +106,11 @@ class TextInputClient final {
             result.header.next = value.next;
             result.id = value.id;
             result.revision = value.revision;
-            result.text = core::ContractValues::toC(value.text);
+            result.text = haylen::core::ContractValues::toC(value.text);
             result.selectionStart = value.selectionStart;
             result.selectionEnd = value.selectionEnd;
-            result.bounds = core::ContractValues::toC(value.bounds);
-            result.caret = core::ContractValues::toC(value.caret);
+            result.bounds = haylen::core::ContractValues::toC(value.bounds);
+            result.caret = haylen::core::ContractValues::toC(value.caret);
             result.keyboard = static_cast<std::uint32_t>(value.keyboard);
             result.returnKey = static_cast<std::uint32_t>(value.returnKey);
             result.capitalization = static_cast<std::uint32_t>(value.capitalization);
@@ -125,11 +125,11 @@ class TextInputClient final {
             Field result;
             result.id = value.id;
             result.revision = value.revision;
-            result.text = core::ContractValues::fromC(value.text);
+            result.text = haylen::core::ContractValues::fromC(value.text);
             result.selectionStart = value.selectionStart;
             result.selectionEnd = value.selectionEnd;
-            result.bounds = core::ContractValues::fromC(value.bounds);
-            result.caret = core::ContractValues::fromC(value.caret);
+            result.bounds = haylen::core::ContractValues::fromC(value.bounds);
+            result.caret = haylen::core::ContractValues::fromC(value.caret);
             result.keyboard = static_cast<TextInputClient::Keyboard>(value.keyboard);
             result.returnKey = static_cast<TextInputClient::ReturnKey>(value.returnKey);
             result.capitalization = static_cast<TextInputClient::Capitalization>(value.capitalization);
@@ -165,10 +165,10 @@ class TextInputClient final {
 
     void edit(const TextInputClient::Field& field) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformTextInputField fieldValue = TextInputClient::Field::toC(field);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->edit(self, &fieldValue, failure.getError());
         failure.check(code, kName, "edit");
     }
@@ -182,9 +182,9 @@ class TextInputClient final {
 
     void setVisibleFields(std::span<const HaylenPlatformTextInputField> fields, float tapSlop) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setVisibleFields(self, fields.data(), fields.size(), tapSlop, failure.getError());
         failure.check(code, kName, "setVisibleFields");
     }
@@ -196,12 +196,12 @@ class TextInputClient final {
         table->submitForm(self, form);
     }
 
-    void showEditMenu(std::uint64_t field, math::Rect2D target, std::span<const uint32_t> commands) const {
+    void showEditMenu(std::uint64_t field, haylen::math::Rect2D target, std::span<const uint32_t> commands) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->showEditMenu(self, field, core::ContractValues::toC(target), commands.data(), commands.size(), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->showEditMenu(self, field, haylen::core::ContractValues::toC(target), commands.data(), commands.size(), failure.getError());
         failure.check(code, kName, "showEditMenu");
     }
 

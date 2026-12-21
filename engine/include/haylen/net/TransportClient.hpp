@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `928e7d1ca6a200fa15608e99b57a1088b9be21d178be7c0f4bc93f29ea8cb10d`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `df15a7b883f800d56df4e676b46ff5687b03b174c1b2183b06dd4da182ae396b`.
 #pragma once
 
 #include <cstdint>
@@ -28,10 +28,10 @@ class TransportClient final {
         return {table, self};
     }
 
-    [[nodiscard]] PeerClient open(PeerClient::Role role, const core::Variant& options) const {
+    [[nodiscard]] PeerClient open(PeerClient::Role role, const haylen::core::Variant& options) const {
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->open(self, static_cast<std::uint32_t>(role), core::ContractValues::toC(options), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->open(self, static_cast<std::uint32_t>(role), haylen::core::ContractValues::toC(options), &result, failure.getError());
         failure.check(code, kName, "open");
         return PeerClient(result);
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `4080be522b5f420837322a285bea341cc51f410a20c1f5d3c9804a63fd0276fc`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2c05157d3c5f5d095c8c7b642c2c96bffbe49e6f72608b79415d7ae52d88c8f6`.
 #pragma once
 
 #include <cstdint>
@@ -46,23 +46,23 @@ class DevicesProvider {
   private:
     static HaylenResult addEntry(void* self, HaylenObject device, const HaylenInputDevicesDescription* description, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DevicesClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_INPUT_DEVICES_DESCRIPTION_TYPE, "haylen.input.Devices.Description"}}}, [&] {
-            core::ContractChain::requireKnown(description->header.next, static_cast<DevicesProvider*>(self)->getKnownChains(), DevicesClient::kName, "add");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DevicesClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_INPUT_DEVICES_DESCRIPTION_TYPE, "haylen.input.Devices.Description"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(description->header.next, static_cast<DevicesProvider*>(self)->getKnownChains(), DevicesClient::kName, "add");
             *result = static_cast<DevicesProvider*>(self)->add(DeviceClient(device), DevicesClient::Description::fromC(*description), owner);
         });
         // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle device, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DevicesClient::kName, "remove", {}}, [&] { static_cast<DevicesProvider*>(self)->remove(device); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DevicesClient::kName, "remove", {}}, [&] { static_cast<DevicesProvider*>(self)->remove(device); });
     }
 
     static HaylenResult writeEntry(void* self, HaylenHandle device, const HaylenInputDevicesValue* values, size_t valuesCount, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { static_cast<DevicesProvider*>(self)->write(device, valuesCount == 0 ? std::span<const HaylenInputDevicesValue>() : std::span<const HaylenInputDevicesValue>(values, valuesCount)); });
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<DevicesProvider*>(self)->write(device, valuesCount == 0 ? std::span<const HaylenInputDevicesValue>() : std::span<const HaylenInputDevicesValue>(values, valuesCount)); });
     }
 
     static HaylenResult rumbleEntry(void* self, HaylenHandle device, float low, float high, float seconds, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DevicesClient::kName, "rumble", {}}, [&] { static_cast<DevicesProvider*>(self)->rumble(device, low, high, seconds); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DevicesClient::kName, "rumble", {}}, [&] { static_cast<DevicesProvider*>(self)->rumble(device, low, high, seconds); });
     }
 
     [[nodiscard]] static const HaylenInputDevicesTable& getTable() noexcept {

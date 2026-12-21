@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e2fab70af5c1bcedee109939fe76cfa8f79f6e8e1afb562054dffc2770dca038`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `99ea87786b62aa7683eefaa3458f22d2998805e26ead2b2b011b8b3ddc7c687e`.
 #pragma once
 
 #include <array>
@@ -38,20 +38,20 @@ class PeerConnectionClient final {
     }
 
     void offer() const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->offer(self, failure.getError());
         failure.check(code, kName, "offer");
     }
 
     void signal(std::string_view text) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->signal(self, core::ContractValues::toC(text), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->signal(self, haylen::core::ContractValues::toC(text), failure.getError());
         failure.check(code, kName, "signal");
     }
 
     void send(PeerConnectionClient::Channel channel, std::span<const std::byte> data) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->send(self, static_cast<std::uint32_t>(channel), core::ContractValues::toC(data), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->send(self, static_cast<std::uint32_t>(channel), haylen::core::ContractValues::toC(data), failure.getError());
         failure.check(code, kName, "send");
     }
 

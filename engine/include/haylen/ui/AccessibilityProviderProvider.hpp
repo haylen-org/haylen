@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `670b3c90d9af4d68a82e839bb1cb0957a83a8ad3da0d46800f204fac9d37a548`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2d34e9a700147d2a99b0deda2e433cbb38d7c9d2f4bb995c590c0eda4badc63d`.
 #pragma once
 
 #include <cstdint>
@@ -36,18 +36,18 @@ class AccessibilityProviderProvider {
     }
 
     virtual void describe(AccessibilityElementsClient elements) = 0;
-    [[nodiscard]] virtual bool perform(std::uint64_t element, platform::AccessibilityClient::Action action) = 0;
+    [[nodiscard]] virtual bool perform(std::uint64_t element, haylen::platform::AccessibilityClient::Action action) = 0;
 
   protected:
     AccessibilityProviderProvider() = default;
 
   private:
     static HaylenResult describeEntry(void* self, HaylenObject elements, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AccessibilityProviderClient::kName, "describe", {}}, [&] { static_cast<AccessibilityProviderProvider*>(self)->describe(AccessibilityElementsClient(elements)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AccessibilityProviderClient::kName, "describe", {}}, [&] { static_cast<AccessibilityProviderProvider*>(self)->describe(AccessibilityElementsClient(elements)); });
     }
 
     static HaylenResult performEntry(void* self, uint64_t element, uint32_t action, bool* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AccessibilityProviderClient::kName, "perform", {}}, [&] { *result = static_cast<AccessibilityProviderProvider*>(self)->perform(element, static_cast<platform::AccessibilityClient::Action>(action)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AccessibilityProviderClient::kName, "perform", {}}, [&] { *result = static_cast<AccessibilityProviderProvider*>(self)->perform(element, static_cast<haylen::platform::AccessibilityClient::Action>(action)); });
     }
 
     [[nodiscard]] static const HaylenUiAccessibilityProviderTable& getTable() noexcept {

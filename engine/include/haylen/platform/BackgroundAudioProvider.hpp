@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `981f1a34f448bdee57c274f5d32c7fa68499aa48d0664141c1a7ed3b246ccd10`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fc3aa01c8a60b666a7bbe5626ec687a070e659e21bb2bf4347ff484b39647e10`.
 #pragma once
 
 #include <cstdint>
@@ -41,11 +41,11 @@ class BackgroundAudioProvider {
 
   private:
     static bool isDeclaredEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, BackgroundAudioClient::kName, "isDeclared", {}}, [&]() noexcept { return static_cast<BackgroundAudioProvider*>(self)->isDeclared(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, BackgroundAudioClient::kName, "isDeclared", {}}, [&]() noexcept { return static_cast<BackgroundAudioProvider*>(self)->isDeclared(); });
     }
 
     static void setEnabledEntry(void* self, bool value) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, BackgroundAudioClient::kName, "setEnabled", {}}, [&]() noexcept { static_cast<BackgroundAudioProvider*>(self)->setEnabled(value); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, BackgroundAudioClient::kName, "setEnabled", {}}, [&]() noexcept { static_cast<BackgroundAudioProvider*>(self)->setEnabled(value); });
     }
 
     [[nodiscard]] static const HaylenPlatformBackgroundAudioTable& getTable() noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7bcb68dbfd952af06a2cea3c0fb8995944d0bb679c7b923656fef325cbe0e87f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8eb0d15af2150fafcabc1e750c9215dd56eee52a85c316abaf15742fb6a60801`.
 #pragma once
 
 #include <array>
@@ -79,9 +79,9 @@ class NativeViewClient final {
         NativeViewClient::PointerKind kind{};
         NativeViewClient::PointerDevice device{};
         std::uint64_t id{};
-        math::Vec2 position{};
+        haylen::math::Vec2 position{};
         NativeViewClient::PointerButton button{};
-        math::Vec2 scroll{};
+        haylen::math::Vec2 scroll{};
         bool precise{};
         NativeViewClient::Modifiers modifiers{};
         const HaylenStruct* next = nullptr;
@@ -93,9 +93,9 @@ class NativeViewClient final {
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.device = static_cast<std::uint32_t>(value.device);
             result.id = value.id;
-            result.position = core::ContractValues::toC(value.position);
+            result.position = haylen::core::ContractValues::toC(value.position);
             result.button = static_cast<std::uint32_t>(value.button);
-            result.scroll = core::ContractValues::toC(value.scroll);
+            result.scroll = haylen::core::ContractValues::toC(value.scroll);
             result.precise = value.precise;
             result.modifiers = NativeViewClient::Modifiers::toC(value.modifiers);
             return result;
@@ -105,9 +105,9 @@ class NativeViewClient final {
             result.kind = static_cast<NativeViewClient::PointerKind>(value.kind);
             result.device = static_cast<NativeViewClient::PointerDevice>(value.device);
             result.id = value.id;
-            result.position = core::ContractValues::fromC(value.position);
+            result.position = haylen::core::ContractValues::fromC(value.position);
             result.button = static_cast<NativeViewClient::PointerButton>(value.button);
-            result.scroll = core::ContractValues::fromC(value.scroll);
+            result.scroll = haylen::core::ContractValues::fromC(value.scroll);
             result.precise = value.precise;
             result.modifiers = NativeViewClient::Modifiers::fromC(value.modifiers);
             result.next = value.header.next;
@@ -127,7 +127,7 @@ class NativeViewClient final {
             HaylenPlatformNativeViewKey result{};
             result.header.type = HAYLEN_PLATFORM_NATIVE_VIEW_KEY_TYPE;
             result.header.next = value.next;
-            result.key = core::ContractValues::toC(value.key);
+            result.key = haylen::core::ContractValues::toC(value.key);
             result.down = value.down;
             result.repeat = value.repeat;
             result.modifiers = NativeViewClient::Modifiers::toC(value.modifiers);
@@ -135,7 +135,7 @@ class NativeViewClient final {
         }
         [[nodiscard]] static Key fromC(const HaylenPlatformNativeViewKey& value) noexcept {
             Key result;
-            result.key = core::ContractValues::fromC(value.key);
+            result.key = haylen::core::ContractValues::fromC(value.key);
             result.down = value.down;
             result.repeat = value.repeat;
             result.modifiers = NativeViewClient::Modifiers::fromC(value.modifiers);
@@ -146,11 +146,11 @@ class NativeViewClient final {
 
     // Where a view lies in one frame, in framebuffer pixels of the window.
     struct Frame {
-        math::Rect2D rect{};
-        math::Vec4 linear{};
-        math::Vec2 translation{};
-        math::Rect2D clip{};
-        math::Vec4 radii{};
+        haylen::math::Rect2D rect{};
+        haylen::math::Vec4 linear{};
+        haylen::math::Vec2 translation{};
+        haylen::math::Rect2D clip{};
+        haylen::math::Vec4 radii{};
         float opacity{};
         bool visible{};
         std::uint32_t layer{};
@@ -161,11 +161,11 @@ class NativeViewClient final {
             HaylenPlatformNativeViewFrame result{};
             result.header.type = HAYLEN_PLATFORM_NATIVE_VIEW_FRAME_TYPE;
             result.header.next = value.next;
-            result.rect = core::ContractValues::toC(value.rect);
-            result.linear = core::ContractValues::toC(value.linear);
-            result.translation = core::ContractValues::toC(value.translation);
-            result.clip = core::ContractValues::toC(value.clip);
-            result.radii = core::ContractValues::toC(value.radii);
+            result.rect = haylen::core::ContractValues::toC(value.rect);
+            result.linear = haylen::core::ContractValues::toC(value.linear);
+            result.translation = haylen::core::ContractValues::toC(value.translation);
+            result.clip = haylen::core::ContractValues::toC(value.clip);
+            result.radii = haylen::core::ContractValues::toC(value.radii);
             result.opacity = value.opacity;
             result.visible = value.visible;
             result.layer = value.layer;
@@ -175,11 +175,11 @@ class NativeViewClient final {
         }
         [[nodiscard]] static Frame fromC(const HaylenPlatformNativeViewFrame& value) noexcept {
             Frame result;
-            result.rect = core::ContractValues::fromC(value.rect);
-            result.linear = core::ContractValues::fromC(value.linear);
-            result.translation = core::ContractValues::fromC(value.translation);
-            result.clip = core::ContractValues::fromC(value.clip);
-            result.radii = core::ContractValues::fromC(value.radii);
+            result.rect = haylen::core::ContractValues::fromC(value.rect);
+            result.linear = haylen::core::ContractValues::fromC(value.linear);
+            result.translation = haylen::core::ContractValues::fromC(value.translation);
+            result.clip = haylen::core::ContractValues::fromC(value.clip);
+            result.radii = haylen::core::ContractValues::fromC(value.radii);
             result.opacity = value.opacity;
             result.visible = value.visible;
             result.layer = value.layer;
@@ -203,31 +203,31 @@ class NativeViewClient final {
 
     void update(const NativeViewClient::Frame& frame) const {
         const HaylenPlatformNativeViewFrame frameValue = NativeViewClient::Frame::toC(frame);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, &frameValue, failure.getError());
         failure.check(code, kName, "update");
     }
 
     void setParams(std::string_view params) const noexcept {
-        table->setParams(self, core::ContractValues::toC(params));
+        table->setParams(self, haylen::core::ContractValues::toC(params));
     }
 
     void pointer(const NativeViewClient::Pointer& pointer) const {
         const HaylenPlatformNativeViewPointer pointerValue = NativeViewClient::Pointer::toC(pointer);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->pointer(self, &pointerValue, failure.getError());
         failure.check(code, kName, "pointer");
     }
 
     void key(const NativeViewClient::Key& key) const {
         const HaylenPlatformNativeViewKey keyValue = NativeViewClient::Key::toC(key);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->key(self, &keyValue, failure.getError());
         failure.check(code, kName, "key");
     }
 
     void text(std::string_view text) const noexcept {
-        table->text(self, core::ContractValues::toC(text));
+        table->text(self, haylen::core::ContractValues::toC(text));
     }
 
     void focus() const noexcept {

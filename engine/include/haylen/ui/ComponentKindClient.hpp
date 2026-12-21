@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `c7a0e16f31d5aa85bab376a203c6c8a4cd0ac6e2591e38fa938d8e055e8311d8`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b4a6f5c6671ef14e732b6c7e27e265c360064dad7f2ebccf6615ef512c994b4c`.
 #pragma once
 
 #include <cstdint>
@@ -26,12 +26,12 @@ class ComponentKindClient final {
             HaylenUiComponentKindNode result{};
             result.header.type = HAYLEN_UI_COMPONENT_KIND_NODE_TYPE;
             result.header.next = value.next;
-            result.kind = core::ContractValues::toC(value.kind);
+            result.kind = haylen::core::ContractValues::toC(value.kind);
             return result;
         }
         [[nodiscard]] static Node fromC(const HaylenUiComponentKindNode& value) noexcept {
             Node result;
-            result.kind = core::ContractValues::fromC(value.kind);
+            result.kind = haylen::core::ContractValues::fromC(value.kind);
             result.next = value.header.next;
             return result;
         }
@@ -52,7 +52,7 @@ class ComponentKindClient final {
     [[nodiscard]] HaylenInstance create(const ComponentKindClient::Node& options) const {
         const HaylenUiComponentKindNode optionsValue = ComponentKindClient::Node::toC(options);
         HaylenInstance result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->create(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "create");
         return result;
@@ -62,23 +62,23 @@ class ComponentKindClient final {
         table->destroy(self, node);
     }
 
-    [[nodiscard]] math::Vec2 measure(HaylenInstance node, math::Vec2 available) const {
+    [[nodiscard]] haylen::math::Vec2 measure(HaylenInstance node, haylen::math::Vec2 available) const {
         HaylenVec2 result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->measure(self, node, core::ContractValues::toC(available), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->measure(self, node, haylen::core::ContractValues::toC(available), &result, failure.getError());
         failure.check(code, kName, "measure");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
-    void arrange(HaylenInstance node, math::Rect2D bounds) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->arrange(self, node, core::ContractValues::toC(bounds), failure.getError());
+    void arrange(HaylenInstance node, haylen::math::Rect2D bounds) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->arrange(self, node, haylen::core::ContractValues::toC(bounds), failure.getError());
         failure.check(code, kName, "arrange");
     }
 
-    void paint(HaylenInstance node, PainterClient painter, math::Rect2D bounds) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->paint(self, node, painter.getObject(), core::ContractValues::toC(bounds), failure.getError());
+    void paint(HaylenInstance node, PainterClient painter, haylen::math::Rect2D bounds) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->paint(self, node, painter.getObject(), haylen::core::ContractValues::toC(bounds), failure.getError());
         failure.check(code, kName, "paint");
     }
 

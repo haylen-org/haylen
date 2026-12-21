@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `30df11607b49df41448884af9fbc6b58558eb2817f1fe386e6d8364451495037`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `4ac006c0579b4d8be7ea7e0494d41bde7c01d5b26668c362774513ead8f16601`.
 #pragma once
 
 #include <cstdint>
@@ -45,8 +45,8 @@ class ConversationsProvider {
     [[nodiscard]] virtual bool isFinished(HaylenHandle walk) = 0;
     virtual void advance(HaylenHandle walk) = 0;
     virtual void choose(HaylenHandle walk, std::uint32_t place) = 0;
-    [[nodiscard]] virtual const core::Variant& getVariable(HaylenHandle walk, std::string_view name) = 0;
-    virtual void setVariable(HaylenHandle walk, std::string_view name, const core::Variant& value) = 0;
+    [[nodiscard]] virtual const haylen::core::Variant& getVariable(HaylenHandle walk, std::string_view name) = 0;
+    virtual void setVariable(HaylenHandle walk, std::string_view name, const haylen::core::Variant& value) = 0;
     virtual void takeCommands(HaylenHandle walk, HaylenSink commands) = 0;
     [[nodiscard]] virtual std::string_view save(HaylenHandle walk) = 0;
 
@@ -56,55 +56,55 @@ class ConversationsProvider {
   private:
     static HaylenResult createEntry(void* self, HaylenString document, HaylenString node, HaylenOwner owner, const HaylenConversationConversationsOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConversationsClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_CONVERSATION_CONVERSATIONS_OPTIONS_TYPE, "haylen.conversation.Conversations.Options"}}}, [&] {
-            core::ContractChain::requireKnown(options->header.next, static_cast<ConversationsProvider*>(self)->getKnownChains(), ConversationsClient::kName, "create");
-            *result = static_cast<ConversationsProvider*>(self)->create(core::ContractValues::fromC(document), core::ContractValues::fromC(node), owner, ConversationsClient::Options::fromC(*options));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_CONVERSATION_CONVERSATIONS_OPTIONS_TYPE, "haylen.conversation.Conversations.Options"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ConversationsProvider*>(self)->getKnownChains(), ConversationsClient::kName, "create");
+            *result = static_cast<ConversationsProvider*>(self)->create(haylen::core::ContractValues::fromC(document), haylen::core::ContractValues::fromC(node), owner, ConversationsClient::Options::fromC(*options));
         });
         // clang-format on
     }
 
     static HaylenResult restoreEntry(void* self, HaylenString document, HaylenString saved, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConversationsClient::kName, "restore", {}}, [&] { *result = static_cast<ConversationsProvider*>(self)->restore(core::ContractValues::fromC(document), core::ContractValues::fromC(saved), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "restore", {}}, [&] { *result = static_cast<ConversationsProvider*>(self)->restore(haylen::core::ContractValues::fromC(document), haylen::core::ContractValues::fromC(saved), owner); });
     }
 
     static HaylenResult releaseEntry(void* self, HaylenHandle walk, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConversationsClient::kName, "release", {}}, [&] { static_cast<ConversationsProvider*>(self)->release(walk); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "release", {}}, [&] { static_cast<ConversationsProvider*>(self)->release(walk); });
     }
 
     static HaylenResult getLineEntry(void* self, HaylenHandle walk, HaylenConversationConversationsLine* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConversationsClient::kName, "getLine", {}}, [&] { *result = ConversationsClient::Line::toC(static_cast<ConversationsProvider*>(self)->getLine(walk)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "getLine", {}}, [&] { *result = ConversationsClient::Line::toC(static_cast<ConversationsProvider*>(self)->getLine(walk)); });
     }
 
     static HaylenResult getChoicesEntry(void* self, HaylenHandle walk, HaylenSink choices, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConversationsClient::kName, "getChoices", {}}, [&] { static_cast<ConversationsProvider*>(self)->getChoices(walk, choices); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "getChoices", {}}, [&] { static_cast<ConversationsProvider*>(self)->getChoices(walk, choices); });
     }
 
     static HaylenResult isFinishedEntry(void* self, HaylenHandle walk, bool* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConversationsClient::kName, "isFinished", {}}, [&] { *result = static_cast<ConversationsProvider*>(self)->isFinished(walk); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "isFinished", {}}, [&] { *result = static_cast<ConversationsProvider*>(self)->isFinished(walk); });
     }
 
     static HaylenResult advanceEntry(void* self, HaylenHandle walk, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConversationsClient::kName, "advance", {}}, [&] { static_cast<ConversationsProvider*>(self)->advance(walk); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "advance", {}}, [&] { static_cast<ConversationsProvider*>(self)->advance(walk); });
     }
 
     static HaylenResult chooseEntry(void* self, HaylenHandle walk, uint32_t place, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConversationsClient::kName, "choose", {}}, [&] { static_cast<ConversationsProvider*>(self)->choose(walk, place); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "choose", {}}, [&] { static_cast<ConversationsProvider*>(self)->choose(walk, place); });
     }
 
     static HaylenResult getVariableEntry(void* self, HaylenHandle walk, HaylenString name, HaylenVariant* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConversationsClient::kName, "getVariable", {}}, [&] { *result = core::ContractValues::toC(static_cast<ConversationsProvider*>(self)->getVariable(walk, core::ContractValues::fromC(name))); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "getVariable", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<ConversationsProvider*>(self)->getVariable(walk, haylen::core::ContractValues::fromC(name))); });
     }
 
     static HaylenResult setVariableEntry(void* self, HaylenHandle walk, HaylenString name, HaylenVariant value, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConversationsClient::kName, "setVariable", {}}, [&] { static_cast<ConversationsProvider*>(self)->setVariable(walk, core::ContractValues::fromC(name), core::ContractValues::fromC(value)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "setVariable", {}}, [&] { static_cast<ConversationsProvider*>(self)->setVariable(walk, haylen::core::ContractValues::fromC(name), haylen::core::ContractValues::fromC(value)); });
     }
 
     static HaylenResult takeCommandsEntry(void* self, HaylenHandle walk, HaylenSink commands, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConversationsClient::kName, "takeCommands", {}}, [&] { static_cast<ConversationsProvider*>(self)->takeCommands(walk, commands); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "takeCommands", {}}, [&] { static_cast<ConversationsProvider*>(self)->takeCommands(walk, commands); });
     }
 
     static HaylenResult saveEntry(void* self, HaylenHandle walk, HaylenString* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConversationsClient::kName, "save", {}}, [&] { *result = core::ContractValues::toC(static_cast<ConversationsProvider*>(self)->save(walk)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "save", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<ConversationsProvider*>(self)->save(walk)); });
     }
 
     [[nodiscard]] static const HaylenConversationConversationsTable& getTable() noexcept {

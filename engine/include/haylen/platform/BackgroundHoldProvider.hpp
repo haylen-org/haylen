@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `138a0e785ddf91e2eec8f1ca2854d865d0d192e0dcf9f27112bf55a2dd323334`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d009b0a3daec3f87d3852a3a52b359b7dca9f4fe4839739a5e8cd7595ba41a0d`.
 #pragma once
 
 #include <cstdint>
@@ -39,7 +39,7 @@ class BackgroundHoldProvider {
 
   private:
     static void releaseEntry(void* self) noexcept {
-        core::ContractGuard::call([&]() noexcept { static_cast<BackgroundHoldProvider*>(self)->release(); });
+        haylen::core::ContractGuard::call([&]() noexcept { static_cast<BackgroundHoldProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenPlatformBackgroundHoldTable& getTable() noexcept {

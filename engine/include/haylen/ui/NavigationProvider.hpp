@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e608f46505ffa3fccc65d25366798a8e51ccad48df8f3da5a051c58be91959bc`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `af0ad3c1c36e0035931ffdd87b57b48600ddbfb3de159decd48ed9601fc2fed3`.
 #pragma once
 
 #include <cstdint>
@@ -37,22 +37,22 @@ class NavigationProvider {
 
     [[nodiscard]] virtual bool canGoBack() = 0;
     [[nodiscard]] virtual bool goBack() = 0;
-    virtual void showMessage(const core::Variant& properties) = 0;
+    virtual void showMessage(const haylen::core::Variant& properties) = 0;
 
   protected:
     NavigationProvider() = default;
 
   private:
     static HaylenResult canGoBackEntry(void* self, bool* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NavigationClient::kName, "canGoBack", {}}, [&] { *result = static_cast<NavigationProvider*>(self)->canGoBack(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "canGoBack", {}}, [&] { *result = static_cast<NavigationProvider*>(self)->canGoBack(); });
     }
 
     static HaylenResult goBackEntry(void* self, bool* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NavigationClient::kName, "goBack", {}}, [&] { *result = static_cast<NavigationProvider*>(self)->goBack(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "goBack", {}}, [&] { *result = static_cast<NavigationProvider*>(self)->goBack(); });
     }
 
     static HaylenResult showMessageEntry(void* self, HaylenVariant properties, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NavigationClient::kName, "showMessage", {}}, [&] { static_cast<NavigationProvider*>(self)->showMessage(core::ContractValues::fromC(properties)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "showMessage", {}}, [&] { static_cast<NavigationProvider*>(self)->showMessage(haylen::core::ContractValues::fromC(properties)); });
     }
 
     [[nodiscard]] static const HaylenUiNavigationTable& getTable() noexcept {

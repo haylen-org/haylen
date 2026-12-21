@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `aa21adaf9aa229ff911d97052cb45653ebeb273d4c6b8c4d1d90b59f796ae0ba`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4389f38803acb6cc912ebf127180790fbe5d7578fc706f8839a94dcedab7ef6f`.
 #pragma once
 
 #include <cstddef>
@@ -43,11 +43,11 @@ class WebTransportConnectionProvider {
 
   private:
     static HaylenResult writeEntry(void* self, uint32_t stream, HaylenBytes data, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "write", {}}, [&] { static_cast<WebTransportConnectionProvider*>(self)->write(static_cast<WebTransportConnectionClient::Stream>(stream), core::ContractValues::fromC(data)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "write", {}}, [&] { static_cast<WebTransportConnectionProvider*>(self)->write(static_cast<WebTransportConnectionClient::Stream>(stream), haylen::core::ContractValues::fromC(data)); });
     }
 
     static void releaseEntry(void* self) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "release", {}}, [&]() noexcept { static_cast<WebTransportConnectionProvider*>(self)->release(); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "release", {}}, [&]() noexcept { static_cast<WebTransportConnectionProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenPlatformWebTransportConnectionTable& getTable() noexcept {

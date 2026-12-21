@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `81bb5d51fb22dd1f42072482d0e0561b2e9a19661d2da7bbc2a7ccbb543ca64e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ae0b9dcf5f31cba9b169b409e97cf31141512dcff7a2a6481e31fe731f5e153e`.
 #pragma once
 
 #include <cstddef>
@@ -29,15 +29,15 @@ class SystemFontsClient final {
             HaylenPlatformSystemFontsFace result{};
             result.header.type = HAYLEN_PLATFORM_SYSTEM_FONTS_FACE_TYPE;
             result.header.next = value.next;
-            result.name = core::ContractValues::toC(value.name);
-            result.file = core::ContractValues::toC(value.file);
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.file = haylen::core::ContractValues::toC(value.file);
             result.index = value.index;
             return result;
         }
         [[nodiscard]] static Face fromC(const HaylenPlatformSystemFontsFace& value) noexcept {
             Face result;
-            result.name = core::ContractValues::fromC(value.name);
-            result.file = core::ContractValues::fromC(value.file);
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.file = haylen::core::ContractValues::fromC(value.file);
             result.index = value.index;
             result.next = value.header.next;
             return result;
@@ -68,14 +68,14 @@ class SystemFontsClient final {
 
     [[nodiscard]] std::span<const std::byte> read(const SystemFontsClient::Face& face) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformSystemFontsFace faceValue = SystemFontsClient::Face::toC(face);
         HaylenBytes result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->read(self, &faceValue, &result, failure.getError());
         failure.check(code, kName, "read");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
   private:

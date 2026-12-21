@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a62f52a5e6d375b6c807684779489c7a60cdc7829b582eb04e5a31cbb2cbc545`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8234b17af280dc834e4a75b6b71dff529976875d7a3fd6269386a75331ab64f8`.
 #pragma once
 
 #include <cstdint>
@@ -26,12 +26,12 @@ class BackgroundHoldsClient final {
             HaylenPlatformBackgroundHoldsExpired result{};
             result.header.type = HAYLEN_PLATFORM_BACKGROUND_HOLDS_EXPIRED_TYPE;
             result.header.next = value.next;
-            result.reason = core::ContractValues::toC(value.reason);
+            result.reason = haylen::core::ContractValues::toC(value.reason);
             return result;
         }
         [[nodiscard]] static Expired fromC(const HaylenPlatformBackgroundHoldsExpired& value) noexcept {
             Expired result;
-            result.reason = core::ContractValues::fromC(value.reason);
+            result.reason = haylen::core::ContractValues::fromC(value.reason);
             result.next = value.header.next;
             return result;
         }
@@ -48,13 +48,13 @@ class BackgroundHoldsClient final {
             result.header.type = HAYLEN_PLATFORM_BACKGROUND_HOLDS_OPTIONS_TYPE;
             result.header.next = value.next;
             result.owner = value.owner;
-            result.reason = core::ContractValues::toC(value.reason);
+            result.reason = haylen::core::ContractValues::toC(value.reason);
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenPlatformBackgroundHoldsOptions& value) noexcept {
             Options result;
             result.owner = value.owner;
-            result.reason = core::ContractValues::fromC(value.reason);
+            result.reason = haylen::core::ContractValues::fromC(value.reason);
             result.next = value.header.next;
             return result;
         }
@@ -75,11 +75,11 @@ class BackgroundHoldsClient final {
 
     [[nodiscard]] BackgroundHoldClient hold(HaylenCallback expired, const BackgroundHoldsClient::Options& options) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformBackgroundHoldsOptions optionsValue = BackgroundHoldsClient::Options::toC(options);
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->hold(self, expired, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "hold");
         return BackgroundHoldClient(result);

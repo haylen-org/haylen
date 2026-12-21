@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9259ae09debf6df014a3bd937aa3fc74b647c6a373f96bfec2f6b05e55780eda`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `dec7297a70cda02cc9a7408a60891af01470a6827aa36c575f850f0e7ee022d0`.
 #pragma once
 
 #include <array>
@@ -36,7 +36,7 @@ class LobbyClient final {
         std::string_view member{};
         std::string_view name{};
         std::uint32_t maxMembers{};
-        core::Variant data{};
+        haylen::core::Variant data{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -45,25 +45,25 @@ class LobbyClient final {
             result.header.type = HAYLEN_NET_LOBBY_EVENT_TYPE;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
-            result.lobby = core::ContractValues::toC(value.lobby);
-            result.code = core::ContractValues::toC(value.code);
-            result.member = core::ContractValues::toC(value.member);
-            result.name = core::ContractValues::toC(value.name);
+            result.lobby = haylen::core::ContractValues::toC(value.lobby);
+            result.code = haylen::core::ContractValues::toC(value.code);
+            result.member = haylen::core::ContractValues::toC(value.member);
+            result.name = haylen::core::ContractValues::toC(value.name);
             result.maxMembers = value.maxMembers;
-            result.data = core::ContractValues::toC(value.data);
-            result.message = core::ContractValues::toC(value.message);
+            result.data = haylen::core::ContractValues::toC(value.data);
+            result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenNetLobbyEvent& value) {
             Event result;
             result.kind = static_cast<LobbyClient::EventKind>(value.kind);
-            result.lobby = core::ContractValues::fromC(value.lobby);
-            result.code = core::ContractValues::fromC(value.code);
-            result.member = core::ContractValues::fromC(value.member);
-            result.name = core::ContractValues::fromC(value.name);
+            result.lobby = haylen::core::ContractValues::fromC(value.lobby);
+            result.code = haylen::core::ContractValues::fromC(value.code);
+            result.member = haylen::core::ContractValues::fromC(value.member);
+            result.name = haylen::core::ContractValues::fromC(value.name);
             result.maxMembers = value.maxMembers;
-            result.data = core::ContractValues::fromC(value.data);
-            result.message = core::ContractValues::fromC(value.message);
+            result.data = haylen::core::ContractValues::fromC(value.data);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
         }
@@ -81,9 +81,9 @@ class LobbyClient final {
         return {table, self};
     }
 
-    void setData(const core::Variant& data) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setData(self, core::ContractValues::toC(data), failure.getError());
+    void setData(const haylen::core::Variant& data) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setData(self, haylen::core::ContractValues::toC(data), failure.getError());
         failure.check(code, kName, "setData");
     }
 

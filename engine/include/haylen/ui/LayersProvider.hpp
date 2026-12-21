@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `3d5a0b1b3b4a69fc518096d1a1dc64c89e273d3c04afb08fbd9455c7d99b3731`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6b286c31b23b6fdc60dbaccfba41c1b7f1e3667d9cbe3b4dea1089a865378ad8`.
 #pragma once
 
 #include <cstdint>
@@ -42,11 +42,11 @@ class LayersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject layer, int32_t order, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LayersClient::kName, "add", {}}, [&] { *result = static_cast<LayersProvider*>(self)->add(LayerClient(layer), order, owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LayersClient::kName, "add", {}}, [&] { *result = static_cast<LayersProvider*>(self)->add(LayerClient(layer), order, owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle layer, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LayersClient::kName, "remove", {}}, [&] { static_cast<LayersProvider*>(self)->remove(layer); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LayersClient::kName, "remove", {}}, [&] { static_cast<LayersProvider*>(self)->remove(layer); });
     }
 
     [[nodiscard]] static const HaylenUiLayersTable& getTable() noexcept {

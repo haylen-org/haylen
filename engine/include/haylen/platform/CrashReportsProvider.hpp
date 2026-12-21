@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `92d97c66dbcd343bddc62d0276c0972d0838e93a434896b8c67d74afb82153c1`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d045df2e13aeef2a9ad575d36c27ed753dfb70617e0235a8d7bfe02151c9282c`.
 #pragma once
 
 #include <cstdint>
@@ -44,15 +44,15 @@ class CrashReportsProvider {
 
   private:
     static HaylenResult setReportEntry(void* self, HaylenString path, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, CrashReportsClient::kName, "setReport", {}}, [&] { static_cast<CrashReportsProvider*>(self)->setReport(core::ContractValues::fromC(path)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CrashReportsClient::kName, "setReport", {}}, [&] { static_cast<CrashReportsProvider*>(self)->setReport(haylen::core::ContractValues::fromC(path)); });
     }
 
     static uint64_t getContextRoomEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, CrashReportsClient::kName, "getContextRoom", {}}, [&]() noexcept { return static_cast<CrashReportsProvider*>(self)->getContextRoom(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CrashReportsClient::kName, "getContextRoom", {}}, [&]() noexcept { return static_cast<CrashReportsProvider*>(self)->getContextRoom(); });
     }
 
     static void setContextEntry(void* self, HaylenString json) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, CrashReportsClient::kName, "setContext", {}}, [&]() noexcept { static_cast<CrashReportsProvider*>(self)->setContext(core::ContractValues::fromC(json)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CrashReportsClient::kName, "setContext", {}}, [&]() noexcept { static_cast<CrashReportsProvider*>(self)->setContext(haylen::core::ContractValues::fromC(json)); });
     }
 
     [[nodiscard]] static const HaylenPlatformCrashReportsTable& getTable() noexcept {

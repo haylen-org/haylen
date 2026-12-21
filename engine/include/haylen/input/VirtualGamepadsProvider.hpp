@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `264603b7c3f0b3f41fd04f74853796ed88b685ba89a420ace05872c175ff5221`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `e6e7aee6ce80f79c52240c7839192c33f091dacdf7fc6a741fabed3dc21a59d5`.
 #pragma once
 
 #include <cstdint>
@@ -46,28 +46,28 @@ class VirtualGamepadsProvider {
   private:
     static HaylenResult addEntry(void* self, HaylenObject gamepad, const HaylenInputVirtualGamepadsDescription* description, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, VirtualGamepadsClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_INPUT_VIRTUAL_GAMEPADS_DESCRIPTION_TYPE, "haylen.input.VirtualGamepads.Description"}}}, [&] {
-            core::ContractChain::requireKnown(description->header.next, static_cast<VirtualGamepadsProvider*>(self)->getKnownChains(), VirtualGamepadsClient::kName, "add");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VirtualGamepadsClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_INPUT_VIRTUAL_GAMEPADS_DESCRIPTION_TYPE, "haylen.input.VirtualGamepads.Description"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(description->header.next, static_cast<VirtualGamepadsProvider*>(self)->getKnownChains(), VirtualGamepadsClient::kName, "add");
             *result = static_cast<VirtualGamepadsProvider*>(self)->add(VirtualGamepadClient(gamepad), VirtualGamepadsClient::Description::fromC(*description), owner);
         });
         // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle gamepad, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, VirtualGamepadsClient::kName, "remove", {}}, [&] { static_cast<VirtualGamepadsProvider*>(self)->remove(gamepad); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VirtualGamepadsClient::kName, "remove", {}}, [&] { static_cast<VirtualGamepadsProvider*>(self)->remove(gamepad); });
     }
 
     static HaylenResult writeEntry(void* self, HaylenHandle gamepad, const HaylenInputVirtualGamepadsState* state, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, VirtualGamepadsClient::kName, "write", {{state == nullptr ? nullptr : &state->header, HAYLEN_INPUT_VIRTUAL_GAMEPADS_STATE_TYPE, "haylen.input.VirtualGamepads.State"}}}, [&] {
-            core::ContractChain::requireKnown(state->header.next, static_cast<VirtualGamepadsProvider*>(self)->getKnownChains(), VirtualGamepadsClient::kName, "write");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, VirtualGamepadsClient::kName, "write", {{state == nullptr ? nullptr : &state->header, HAYLEN_INPUT_VIRTUAL_GAMEPADS_STATE_TYPE, "haylen.input.VirtualGamepads.State"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(state->header.next, static_cast<VirtualGamepadsProvider*>(self)->getKnownChains(), VirtualGamepadsClient::kName, "write");
             static_cast<VirtualGamepadsProvider*>(self)->write(gamepad, VirtualGamepadsClient::State::fromC(*state));
         });
         // clang-format on
     }
 
     static HaylenResult getGamepadEntry(void* self, HaylenHandle gamepad, uint32_t* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, VirtualGamepadsClient::kName, "getGamepad", {}}, [&] { *result = static_cast<VirtualGamepadsProvider*>(self)->getGamepad(gamepad); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VirtualGamepadsClient::kName, "getGamepad", {}}, [&] { *result = static_cast<VirtualGamepadsProvider*>(self)->getGamepad(gamepad); });
     }
 
     [[nodiscard]] static const HaylenInputVirtualGamepadsTable& getTable() noexcept {

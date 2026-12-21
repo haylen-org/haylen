@@ -299,6 +299,7 @@ class CppLayerWriter:
 
     def event_members(self, context: str, owner: str, event: dict[str, Any], indent: str) -> list[str]:
         """The members of an event besides its fields and its conversions: the name of its type, the accessors that read its fields for the type registry, `addType` and `emit`."""
+        core = ContractNames.scope(context, "core")
         name = event["name"]
         c_name = ContractNames.c_type(context, owner, name)
         fields = event["fields"]
@@ -307,64 +308,64 @@ class CppLayerWriter:
             f'{indent}static constexpr std::string_view kName = "{name}";',
             "",
             f"{indent}// Reads the fields of the event for the type registry by their places, so the inspector, the listeners of every plugin and the scripts read it, while nothing writes it.",
-            f"{indent}class Accessors final : public core::TypeAccessorsProvider {{",
+            f"{indent}class Accessors final : public {core}TypeAccessorsProvider {{",
             f"{indent}  public:",
         ]
         if fields:
             lines += [
-                f"{indent}    [[nodiscard]] const core::Variant& read(HaylenInstance target, std::uint32_t property) override {{",
+                f"{indent}    [[nodiscard]] const {core}Variant& read(HaylenInstance target, std::uint32_t property) override {{",
                 f"{indent}        const auto& event = *static_cast<const {c_name}*>(target.pointer);",
                 f"{indent}        switch (property) {{",
             ]
             for index, field in enumerate(fields):
                 lines += [
                     f"{indent}        case {index}:",
-                    f"{indent}            value = {self.variant_of(ContractType.parse(field['type']), 'event.' + field['name'])};",
+                    f"{indent}            value = {self.variant_of(context, ContractType.parse(field['type']), 'event.' + field['name'])};",
                     f"{indent}            break;",
                 ]
             lines += [
                 f"{indent}        default:",
-                f'{indent}            throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \\"{name}\\" has no property at that place.");',
+                f'{indent}            throw {core}ContractError(HAYLEN_RESULT_INVALID, "The event \\"{name}\\" has no property at that place.");',
                 f"{indent}        }}",
                 f"{indent}        return value;",
                 f"{indent}    }}",
             ]
         else:
             lines += [
-                f"{indent}    [[nodiscard]] const core::Variant& read(HaylenInstance, std::uint32_t) override {{",
-                f'{indent}        throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \\"{name}\\" has no properties.");',
+                f"{indent}    [[nodiscard]] const {core}Variant& read(HaylenInstance, std::uint32_t) override {{",
+                f'{indent}        throw {core}ContractError(HAYLEN_RESULT_INVALID, "The event \\"{name}\\" has no properties.");',
                 f"{indent}    }}",
             ]
         lines += [
-            f"{indent}    void write(HaylenInstance, std::uint32_t, const core::Variant&) override {{",
-            f'{indent}        throw core::ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \\"{name}\\" are read-only.");',
+            f"{indent}    void write(HaylenInstance, std::uint32_t, const {core}Variant&) override {{",
+            f'{indent}        throw {core}ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \\"{name}\\" are read-only.");',
             f"{indent}    }}",
-            f"{indent}    [[nodiscard]] const core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {{",
-            f'{indent}        throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \\"{name}\\" has no methods.");',
+            f"{indent}    [[nodiscard]] const {core}Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {{",
+            f'{indent}        throw {core}ContractError(HAYLEN_RESULT_INVALID, "The event \\"{name}\\" has no methods.");',
             f"{indent}    }}",
             f"{indent}    [[nodiscard]] bool isValid(HaylenInstance) noexcept override {{",
             f"{indent}        return true;",
             f"{indent}    }}",
         ]
         if fields:
-            lines += ["", f"{indent}  private:", f"{indent}    core::Variant value;"]
+            lines += ["", f"{indent}  private:", f"{indent}    {core}Variant value;"]
         lines += [f"{indent}}};", ""]
         properties = [
-            f'{indent}        core::TypesClient::Property::toC({{.name = "{field["name"]}", .kind = core::TypesClient::Kind::{CppLayerWriter.PROPERTIES[ContractType.parse(field["type"]).kind][0]}, .access = core::TypesClient::Access::ReadOnly}}),'
+            f'{indent}        {core}TypesClient::Property::toC({{.name = "{field["name"]}", .kind = {core}TypesClient::Kind::{CppLayerWriter.PROPERTIES[ContractType.parse(field["type"]).kind][0]}, .access = {core}TypesClient::Access::ReadOnly}}),'
             for field in fields
         ]
         lines += [
             f"{indent}// Registers the type of the event through `haylen.core.Types`, which its publisher does once in its start before it emits the event, and returns the id of the type, which `emit` and the listeners take.",
-            f"{indent}[[nodiscard]] static std::uint32_t addType(const core::TypesClient& types) {{",
+            f"{indent}[[nodiscard]] static std::uint32_t addType(const {core}TypesClient& types) {{",
             f"{indent}    static const std::array<HaylenCoreTypesProperty, {len(fields)}> properties{{{{",
             *properties,
             f"{indent}    }}}};",
             f"{indent}    static Accessors& accessors = *new Accessors();",
-            f"{indent}    return types.add({{.name = kName, .category = core::TypesClient::Category::Event, .properties = properties, .methods = {{}}}}, accessors.getClient());",
+            f"{indent}    return types.add({{.name = kName, .category = {core}TypesClient::Category::Event, .properties = properties, .methods = {{}}}}, accessors.getClient());",
             f"{indent}}}",
             "",
             f"{indent}// Publishes the event through `haylen.core.Events` as the type that `addType` returned, on a channel or on none for an empty text, and tells whether a listener consumed it.",
-            f"{indent}[[nodiscard]] static bool emit(const core::EventsClient& events, std::uint32_t type, const {name}& published, std::string_view channel) {{",
+            f"{indent}[[nodiscard]] static bool emit(const {core}EventsClient& events, std::uint32_t type, const {name}& published, std::string_view channel) {{",
             f"{indent}    {c_name} form = toC(published);",
             f"{indent}    return events.emit({{.type = type, .pointer = &form}}, channel);",
             f"{indent}}}",
@@ -372,16 +373,17 @@ class CppLayerWriter:
         return lines
 
     @staticmethod
-    def variant_of(parsed: ContractType, expression: str) -> str:
+    def variant_of(context: str, parsed: ContractType, expression: str) -> str:
         """The `core::Variant` that holds the value of a field of the C form of an event."""
+        core = ContractNames.scope(context, "core")
         function = CppLayerWriter.PROPERTIES[parsed.kind][1]
         if parsed.kind == "string":
-            return f"core::Variant::{function}(std::string(core::ContractValues::fromC({expression})))"
+            return f"{core}Variant::{function}(std::string({core}ContractValues::fromC({expression})))"
         if parsed.kind in ("i32", "u32", "i64", "u64"):
-            return f"core::Variant::{function}(static_cast<std::int64_t>({expression}))"
+            return f"{core}Variant::{function}(static_cast<std::int64_t>({expression}))"
         if parsed.kind in CppLayerWriter.MATH:
-            return f"core::Variant::{function}(core::ContractValues::fromC({expression}))"
-        return f"core::Variant::{function}({expression})"
+            return f"{core}Variant::{function}({core}ContractValues::fromC({expression}))"
+        return f"{core}Variant::{function}({expression})"
 
     def noexcept_of(self, struct: dict[str, Any]) -> str:
         """Conversions of structs that hold a variant may fail, and the others cannot."""
@@ -404,8 +406,9 @@ class CppLayerWriter:
         return f"result.{name} = {self.from_c(context, owner, parsed, f'value.{name}')};"
 
     def to_c(self, context: str, owner: str | None, parsed: ContractType, expression: str) -> str:
+        core = ContractNames.scope(context, "core")
         if parsed.kind in ContractType.CONVERTED:
-            return f"core::ContractValues::toC({expression})"
+            return f"{core}ContractValues::toC({expression})"
         if parsed.kind == "enum":
             return f"static_cast<std::uint32_t>({expression})"
         if parsed.kind == "struct":
@@ -415,8 +418,9 @@ class CppLayerWriter:
         return expression
 
     def from_c(self, context: str, owner: str | None, parsed: ContractType, expression: str) -> str:
+        core = ContractNames.scope(context, "core")
         if parsed.kind in ContractType.CONVERTED:
-            return f"core::ContractValues::fromC({expression})"
+            return f"{core}ContractValues::fromC({expression})"
         if parsed.kind == "enum":
             return f"static_cast<{self.cpp_type(context, owner, parsed)}>({expression})"
         if parsed.kind in ("struct", "object"):
@@ -426,6 +430,7 @@ class CppLayerWriter:
 
     def client_function(self, context: str, owner: str, function: dict[str, Any], answers_absent: bool) -> list[str]:
         """The function of a client that calls the table. The client of a service that answers without a provider throws `unsupported` with its sentence from a function that can fail, and returns at once, with a value-initialized result, from one that cannot."""
+        core = ContractNames.scope(context, "core")
         fails = bool(function.get("errors"))
         returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
         result_type = self.cpp_type(context, owner, returned) if returned is not None else "void"
@@ -434,7 +439,7 @@ class CppLayerWriter:
         nodiscard = "[[nodiscard]] " if returned is not None else ""
         lines = [f"    {nodiscard}{result_type} {function['name']}({parameters}){qualifiers} {{"]
         if answers_absent:
-            answer = "throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));" if fails else ("return {};" if returned is not None else "return;")
+            answer = f"throw {core}ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));" if fails else ("return {};" if returned is not None else "return;")
             lines += ["        if (table == nullptr) {", f"            {answer}", "        }"]
 
         arguments = ["self"]
@@ -454,7 +459,7 @@ class CppLayerWriter:
             lines.append(f"        {self.c_type(context, owner, returned)} result{{}};")
             arguments.append("&result")
         if fails:
-            lines.append("        core::ContractGuard::Collector failure;")
+            lines.append(f"        {core}ContractGuard::Collector failure;")
             arguments.append("failure.getError()")
         call = f"table->{function['name']}({', '.join(arguments)})"
 
@@ -495,6 +500,7 @@ class CppLayerWriter:
         return f"{nodiscard}virtual {result_type} {function['name']}({parameters}){qualifier} = 0;"
 
     def provider_entry(self, context: str, owner: str, provider: str, function: dict[str, Any]) -> list[str]:
+        core = ContractNames.scope(context, "core")
         declared_fails = bool(function.get("errors"))
         returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
         parameters = ["void* self"]
@@ -526,10 +532,10 @@ class CppLayerWriter:
             head = f"    static HaylenResult {function['name']}Entry({', '.join(parameters)}) noexcept {{"
             chain_checks = self.chain_checks(context, owner, provider, function)
             if not chain_checks:
-                return [head, f"        return core::ContractGuard::run(error, {checked}[&] {{ {body} }});", "    }"]
+                return [head, f"        return {core}ContractGuard::run(error, {checked}[&] {{ {body} }});", "    }"]
             # The lambda of an entry that checks chains holds several statements, which the markers keep as the generator lays them out.
             lambda_lines = [f"            {statement}" for statement in [*chain_checks, body]]
-            return [head, "        // clang-format off", f"        return core::ContractGuard::run(error, {checked}[&] {{", *lambda_lines, "        });", "        // clang-format on", "    }"]
+            return [head, "        // clang-format off", f"        return {core}ContractGuard::run(error, {checked}[&] {{", *lambda_lines, "        });", "        // clang-format on", "    }"]
         c_result = "void" if returned is None or out else self.c_type(context, owner, returned)
         if out and returned is not None:
             body = f"*result = {self.to_c(context, owner, returned, call)};"
@@ -539,20 +545,21 @@ class CppLayerWriter:
             body = f"{call};"
         checked = "" if checks is None else f"{{{checks}}}, "
         returning = "return " if c_result != "void" else ""
-        return [f"    static {c_result} {function['name']}Entry({', '.join(parameters)}) noexcept {{", f"        {returning}core::ContractGuard::call({checked}[&]() noexcept {{ {body} }});", "    }"]
+        return [f"    static {c_result} {function['name']}Entry({', '.join(parameters)}) noexcept {{", f"        {returning}{core}ContractGuard::call({checked}[&]() noexcept {{ {body} }});", "    }"]
 
     def chained(self, context: str, owner: str, function: dict[str, Any]) -> bool:
         """Whether the provider checks the chains of the structs that a call passes, which every function with errors that takes a struct does."""
         return bool(function.get("errors")) and any(ContractType.parse(parameter["type"]).kind == "struct" for parameter in function["parameters"])
 
     def chain_checks(self, context: str, owner: str, provider: str, function: dict[str, Any]) -> list[str]:
+        core = ContractNames.scope(context, "core")
         if not self.chained(context, owner, function):
             return []
         checks = []
         for parameter in function["parameters"]:
             if ContractType.parse(parameter["type"]).kind == "struct":
                 name = parameter["name"]
-                checks.append(f'core::ContractChain::requireKnown({name}->header.next, static_cast<{provider}*>(self)->getKnownChains(), {ContractNames.client(owner)}::kName, "{function["name"]}");')
+                checks.append(f'{core}ContractChain::requireKnown({name}->header.next, static_cast<{provider}*>(self)->getKnownChains(), {ContractNames.client(owner)}::kName, "{function["name"]}");')
         return checks
 
     def checked(self, context: str, owner: str, function: dict[str, Any]) -> bool:
@@ -561,6 +568,7 @@ class CppLayerWriter:
 
     def checks(self, context: str, owner: str, function: dict[str, Any]) -> str | None:
         """The arguments of the development checks of a call of the function, which name its thread, its service, its name and the structs it passes with their types, or nothing for a function of any thread that passes no struct."""
+        core = ContractNames.scope(context, "core")
         passed = []
         for parameter in function["parameters"]:
             parsed = ContractType.parse(parameter["type"])
@@ -572,14 +580,16 @@ class CppLayerWriter:
         thread = function["thread"]
         if thread != "frame" and not passed:
             return None
-        arguments = [f"core::ContractChecks::Thread::{ContractNames.pascal(thread)}", f"{ContractNames.client(owner)}::kName", f'"{function["name"]}"', "{" + ", ".join(passed) + "}"]
+        arguments = [f"{core}ContractChecks::Thread::{ContractNames.pascal(thread)}", f"{ContractNames.client(owner)}::kName", f'"{function["name"]}"', "{" + ", ".join(passed) + "}"]
         return ", ".join(arguments)
 
     def cpp_type(self, context: str, owner: str | None, parsed: ContractType | None) -> str:
         if parsed is None:
             return "void"
         if parsed.kind in ContractType.CPP_SCALARS:
-            return ContractType.CPP_SCALARS[parsed.kind]
+            scalar = ContractType.CPP_SCALARS[parsed.kind]
+            namespace, _, local = scalar.partition("::")
+            return ContractNames.scope(context, namespace) + local if namespace in ("core", "math") else scalar
         if parsed.kind == "list" and parsed.item is not None:
             return f"std::span<{ContractType.constant(self.c_type(context, owner, parsed.item))}>"
         simple = {"handle": "HaylenHandle", "callback": "HaylenCallback", "sink": "HaylenSink"}

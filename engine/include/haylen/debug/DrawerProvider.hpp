@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `af652c117487b28d643a4f672de8bebe3ac8ef307293588b5f63afde831b46ac`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `74c2207823b6f38e85841a3d891863b0f701eba5ea81f60d829a08e8c534905b`.
 #pragma once
 
 #include <cstdint>
@@ -41,7 +41,7 @@ class DrawerProvider {
 
   private:
     static HaylenResult drawEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DrawerClient::kName, "draw", {}}, [&] { static_cast<DrawerProvider*>(self)->draw(DebugDrawClient(target)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawerClient::kName, "draw", {}}, [&] { static_cast<DrawerProvider*>(self)->draw(DebugDrawClient(target)); });
     }
 
     [[nodiscard]] static const HaylenDebugDrawerTable& getTable() noexcept {

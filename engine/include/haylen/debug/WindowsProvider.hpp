@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `9c4d28fb243078083ab4f83e7d539c50802b5375befa883aac4e9e86da990cd3`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `349b32f093f8edd3cb5c6c7aa6762dc3649e0f95ab392178ca2c0a97a73504a4`.
 #pragma once
 
 #include <cstdint>
@@ -42,11 +42,11 @@ class WindowsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject window, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, WindowsClient::kName, "add", {}}, [&] { *result = static_cast<WindowsProvider*>(self)->add(WindowClient(window), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowsClient::kName, "add", {}}, [&] { *result = static_cast<WindowsProvider*>(self)->add(WindowClient(window), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle window, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, WindowsClient::kName, "remove", {}}, [&] { static_cast<WindowsProvider*>(self)->remove(window); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowsClient::kName, "remove", {}}, [&] { static_cast<WindowsProvider*>(self)->remove(window); });
     }
 
     [[nodiscard]] static const HaylenDebugWindowsTable& getTable() noexcept {

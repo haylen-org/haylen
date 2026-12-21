@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `498079196e73d8d5fbca0a880303ed545723b05922e2d99d541b2a5e795a78dd`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `5c8a96dc36bc2861626a4dc8b1a02d999ab20049c016170af436663097b83f9e`.
 #pragma once
 
 #include <cstdint>
@@ -27,13 +27,13 @@ class VirtualGamepadsClient final {
             HaylenInputVirtualGamepadsDescription result{};
             result.header.type = HAYLEN_INPUT_VIRTUAL_GAMEPADS_DESCRIPTION_TYPE;
             result.header.next = value.next;
-            result.name = core::ContractValues::toC(value.name);
+            result.name = haylen::core::ContractValues::toC(value.name);
             result.labels = static_cast<std::uint32_t>(value.labels);
             return result;
         }
         [[nodiscard]] static Description fromC(const HaylenInputVirtualGamepadsDescription& value) noexcept {
             Description result;
-            result.name = core::ContractValues::fromC(value.name);
+            result.name = haylen::core::ContractValues::fromC(value.name);
             result.labels = static_cast<GamepadLabels>(value.labels);
             result.next = value.header.next;
             return result;
@@ -80,28 +80,28 @@ class VirtualGamepadsClient final {
     [[nodiscard]] HaylenHandle add(VirtualGamepadClient gamepad, const VirtualGamepadsClient::Description& description, HaylenOwner owner) const {
         const HaylenInputVirtualGamepadsDescription descriptionValue = VirtualGamepadsClient::Description::toC(description);
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, gamepad.getObject(), &descriptionValue, owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle gamepad) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, gamepad, failure.getError());
         failure.check(code, kName, "remove");
     }
 
     void write(HaylenHandle gamepad, const VirtualGamepadsClient::State& state) const {
         const HaylenInputVirtualGamepadsState stateValue = VirtualGamepadsClient::State::toC(state);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->write(self, gamepad, &stateValue, failure.getError());
         failure.check(code, kName, "write");
     }
 
     [[nodiscard]] std::uint32_t getGamepad(HaylenHandle gamepad) const {
         uint32_t result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getGamepad(self, gamepad, &result, failure.getError());
         failure.check(code, kName, "getGamepad");
         return result;

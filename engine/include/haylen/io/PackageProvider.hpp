@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `db00bac2e0ee16ef08e3726529ae068b7f8af97ffbfb9d381477a42f0c150390`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `33751c9ae27c85f970b71efe78bf4a21841efb5ac2c46826027c0031ac930e31`.
 #pragma once
 
 #include <cstdint>
@@ -46,23 +46,23 @@ class PackageProvider {
 
   private:
     static HaylenResult listEntry(void* self, HaylenString directory, HaylenSink files, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { static_cast<PackageProvider*>(self)->list(core::ContractValues::fromC(directory), files); });
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<PackageProvider*>(self)->list(haylen::core::ContractValues::fromC(directory), files); });
     }
 
     static HaylenResult existsEntry(void* self, HaylenString path, bool* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { *result = static_cast<PackageProvider*>(self)->exists(core::ContractValues::fromC(path)); });
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<PackageProvider*>(self)->exists(haylen::core::ContractValues::fromC(path)); });
     }
 
     static HaylenResult getSizeEntry(void* self, HaylenString path, uint64_t* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { *result = static_cast<PackageProvider*>(self)->getSize(core::ContractValues::fromC(path)); });
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<PackageProvider*>(self)->getSize(haylen::core::ContractValues::fromC(path)); });
     }
 
     static HaylenResult openEntry(void* self, HaylenString path, HaylenObject* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { *result = static_cast<PackageProvider*>(self)->open(core::ContractValues::fromC(path)).getObject(); });
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<PackageProvider*>(self)->open(haylen::core::ContractValues::fromC(path)).getObject(); });
     }
 
     static void releaseEntry(void* self) noexcept {
-        core::ContractGuard::call([&]() noexcept { static_cast<PackageProvider*>(self)->release(); });
+        haylen::core::ContractGuard::call([&]() noexcept { static_cast<PackageProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenIoPackageTable& getTable() noexcept {

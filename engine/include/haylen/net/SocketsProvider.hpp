@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `329e25a1799bb4412bbf83c29b9285ab57c446afa88d8442bcd1cadbcbc4e1b4`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `5451d221403ea922925fa4b8ca17c9ad7c1b2463e4e1b4e54b203f9cae5e5e8b`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class SocketsProvider {
 
   private:
     static uint64_t getOpenSocketCountEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, SocketsClient::kName, "getOpenSocketCount", {}}, [&]() noexcept { return static_cast<SocketsProvider*>(self)->getOpenSocketCount(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SocketsClient::kName, "getOpenSocketCount", {}}, [&]() noexcept { return static_cast<SocketsProvider*>(self)->getOpenSocketCount(); });
     }
 
     [[nodiscard]] static const HaylenNetSocketsTable& getTable() noexcept {

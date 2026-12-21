@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `827bf65fdacf0764a8a06120e044b39bb5a51e7c7085a8b4756b7485c5976d69`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2a5b1e4013a36a8feae8df077109047beb600e798f9106b4ea0b1354465c2908`.
 #pragma once
 
 #include <cstdint>
@@ -20,8 +20,8 @@ class RecognizersClient final {
     // A recognized gesture.
     struct Gesture {
         std::string_view type{};
-        math::Vec2 position{};
-        math::Vec2 delta{};
+        haylen::math::Vec2 position{};
+        haylen::math::Vec2 delta{};
         float scale{};
         float rotation{};
         const HaylenStruct* next = nullptr;
@@ -30,18 +30,18 @@ class RecognizersClient final {
             HaylenInputRecognizersGesture result{};
             result.header.type = HAYLEN_INPUT_RECOGNIZERS_GESTURE_TYPE;
             result.header.next = value.next;
-            result.type = core::ContractValues::toC(value.type);
-            result.position = core::ContractValues::toC(value.position);
-            result.delta = core::ContractValues::toC(value.delta);
+            result.type = haylen::core::ContractValues::toC(value.type);
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.delta = haylen::core::ContractValues::toC(value.delta);
             result.scale = value.scale;
             result.rotation = value.rotation;
             return result;
         }
         [[nodiscard]] static Gesture fromC(const HaylenInputRecognizersGesture& value) noexcept {
             Gesture result;
-            result.type = core::ContractValues::fromC(value.type);
-            result.position = core::ContractValues::fromC(value.position);
-            result.delta = core::ContractValues::fromC(value.delta);
+            result.type = haylen::core::ContractValues::fromC(value.type);
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.delta = haylen::core::ContractValues::fromC(value.delta);
             result.scale = value.scale;
             result.rotation = value.rotation;
             result.next = value.header.next;
@@ -63,21 +63,21 @@ class RecognizersClient final {
 
     [[nodiscard]] HaylenHandle add(RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, recognizer.getObject(), types.data(), types.size(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle recognizer) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, recognizer, failure.getError());
         failure.check(code, kName, "remove");
     }
 
     void emit(HaylenHandle recognizer, const RecognizersClient::Gesture& gesture) const {
         const HaylenInputRecognizersGesture gestureValue = RecognizersClient::Gesture::toC(gesture);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->emit(self, recognizer, &gestureValue, failure.getError());
         failure.check(code, kName, "emit");
     }

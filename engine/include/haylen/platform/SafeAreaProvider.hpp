@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8fecc05a12583dd5ca4ad61a55f14969d06acb45d97727ba3faed6119261532f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0067b56bd5adc848ef1a9d1ded516d9f4314c999fb114758962d5a7be5b8febe`.
 #pragma once
 
 #include <cstdint>
@@ -41,7 +41,7 @@ class SafeAreaProvider {
 
   private:
     static void getInsetsEntry(void* self, HaylenPlatformEdgeInsets* result) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, SafeAreaClient::kName, "getInsets", {}}, [&]() noexcept { *result = EdgeInsets::toC(static_cast<SafeAreaProvider*>(self)->getInsets()); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SafeAreaClient::kName, "getInsets", {}}, [&]() noexcept { *result = EdgeInsets::toC(static_cast<SafeAreaProvider*>(self)->getInsets()); });
     }
 
     [[nodiscard]] static const HaylenPlatformSafeAreaTable& getTable() noexcept {

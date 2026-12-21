@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3ea9fd91e8fca48d7e8ba172a83c9563bebf60a7231b31d0f8b57db1e1d1b14a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b8d352c99ebed4f8e2b817bd8d8de4c065a654a54e8c2b27aca2dff87ad45062`.
 #pragma once
 
 #include <cstddef>
@@ -46,19 +46,19 @@ class WebSocketConnectionProvider {
 
   private:
     static HaylenResult sendEntry(void* self, HaylenBytes data, uint32_t kind, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, WebSocketConnectionClient::kName, "send", {}}, [&] { static_cast<WebSocketConnectionProvider*>(self)->send(core::ContractValues::fromC(data), static_cast<WebSocketConnectionClient::MessageKind>(kind)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebSocketConnectionClient::kName, "send", {}}, [&] { static_cast<WebSocketConnectionProvider*>(self)->send(haylen::core::ContractValues::fromC(data), static_cast<WebSocketConnectionClient::MessageKind>(kind)); });
     }
 
     static void closeEntry(void* self, int32_t code, HaylenString reason) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, WebSocketConnectionClient::kName, "close", {}}, [&]() noexcept { static_cast<WebSocketConnectionProvider*>(self)->close(code, core::ContractValues::fromC(reason)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WebSocketConnectionClient::kName, "close", {}}, [&]() noexcept { static_cast<WebSocketConnectionProvider*>(self)->close(code, haylen::core::ContractValues::fromC(reason)); });
     }
 
     static uint64_t getBufferedAmountEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, WebSocketConnectionClient::kName, "getBufferedAmount", {}}, [&]() noexcept { return static_cast<WebSocketConnectionProvider*>(self)->getBufferedAmount(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WebSocketConnectionClient::kName, "getBufferedAmount", {}}, [&]() noexcept { return static_cast<WebSocketConnectionProvider*>(self)->getBufferedAmount(); });
     }
 
     static void releaseEntry(void* self) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, WebSocketConnectionClient::kName, "release", {}}, [&]() noexcept { static_cast<WebSocketConnectionProvider*>(self)->release(); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WebSocketConnectionClient::kName, "release", {}}, [&]() noexcept { static_cast<WebSocketConnectionProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenPlatformWebSocketConnectionTable& getTable() noexcept {

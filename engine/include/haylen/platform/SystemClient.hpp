@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1c511c1bd93e4c05a27328300a7b382a4b5deb93b664ffa5451367d9fe06fcb2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7f63a578690e0e9d02d3752bc9d98013b6f625d80cbe76d1dc67b461a6763810`.
 #pragma once
 
 #include <array>
@@ -55,11 +55,11 @@ class SystemClient final {
             result.header.type = HAYLEN_PLATFORM_SYSTEM_INFO_TYPE;
             result.header.next = value.next;
             result.os = static_cast<std::uint32_t>(value.os);
-            result.osVersion = core::ContractValues::toC(value.osVersion);
-            result.deviceModel = core::ContractValues::toC(value.deviceModel);
-            result.manufacturer = core::ContractValues::toC(value.manufacturer);
+            result.osVersion = haylen::core::ContractValues::toC(value.osVersion);
+            result.deviceModel = haylen::core::ContractValues::toC(value.deviceModel);
+            result.manufacturer = haylen::core::ContractValues::toC(value.manufacturer);
             result.deviceKind = static_cast<std::uint32_t>(value.deviceKind);
-            result.cpuName = core::ContractValues::toC(value.cpuName);
+            result.cpuName = haylen::core::ContractValues::toC(value.cpuName);
             result.cpuCores = value.cpuCores;
             result.memoryBytes = value.memoryBytes;
             return result;
@@ -67,11 +67,11 @@ class SystemClient final {
         [[nodiscard]] static Info fromC(const HaylenPlatformSystemInfo& value) noexcept {
             Info result;
             result.os = static_cast<SystemClient::Os>(value.os);
-            result.osVersion = core::ContractValues::fromC(value.osVersion);
-            result.deviceModel = core::ContractValues::fromC(value.deviceModel);
-            result.manufacturer = core::ContractValues::fromC(value.manufacturer);
+            result.osVersion = haylen::core::ContractValues::fromC(value.osVersion);
+            result.deviceModel = haylen::core::ContractValues::fromC(value.deviceModel);
+            result.manufacturer = haylen::core::ContractValues::fromC(value.manufacturer);
             result.deviceKind = static_cast<SystemClient::DeviceKind>(value.deviceKind);
-            result.cpuName = core::ContractValues::fromC(value.cpuName);
+            result.cpuName = haylen::core::ContractValues::fromC(value.cpuName);
             result.cpuCores = value.cpuCores;
             result.memoryBytes = value.memoryBytes;
             result.next = value.header.next;
@@ -92,12 +92,12 @@ class SystemClient final {
     }
 
     [[nodiscard]] std::string_view getName() const noexcept {
-        return core::ContractValues::fromC(table->getName(self));
+        return haylen::core::ContractValues::fromC(table->getName(self));
     }
 
     [[nodiscard]] SystemClient::Info getInfo() const {
         HaylenPlatformSystemInfo result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getInfo(self, &result, failure.getError());
         failure.check(code, kName, "getInfo");
         return SystemClient::Info::fromC(result);

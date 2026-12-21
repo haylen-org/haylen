@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c03e54cb17c0f179da7b44fa8271f4b8f819af26cffcd785cbf2c2c2f7724e96`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4eb5e50c63f3f65e538279eabb4b27beb9e4e4098e55b41628e4f4fd91c48174`.
 #pragma once
 
 #include <string_view>
@@ -27,24 +27,24 @@ class UserDataClient final {
 
     [[nodiscard]] std::string_view getDirectory(std::string_view identifier) const {
         HaylenString result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->getDirectory(self, core::ContractValues::toC(identifier), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getDirectory(self, haylen::core::ContractValues::toC(identifier), &result, failure.getError());
         failure.check(code, kName, "getDirectory");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
     void persist() const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->persist(self, failure.getError());
         failure.check(code, kName, "persist");
     }
 
     [[nodiscard]] std::string_view getRefusal() const {
         HaylenString result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getRefusal(self, &result, failure.getError());
         failure.check(code, kName, "getRefusal");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
   private:

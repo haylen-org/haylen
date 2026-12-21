@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `52870ee358d8e3b3f9ccd47babf2d1bebd010c13c19ed146f7dfc45cde2a44ad`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `9f29bf612fb79c56d7ef713c38b80f6de4e3d2143604eb9704293dd5605855bc`.
 #pragma once
 
 #include <cstdint>
@@ -44,9 +44,9 @@ class GlyphSetProvider {
   private:
     static HaylenResult findEntry(void* self, const HaylenInputGlyphSetRequest* request, HaylenString* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, GlyphSetClient::kName, "find", {{request == nullptr ? nullptr : &request->header, HAYLEN_INPUT_GLYPH_SET_REQUEST_TYPE, "haylen.input.GlyphSet.Request"}}}, [&] {
-            core::ContractChain::requireKnown(request->header.next, static_cast<GlyphSetProvider*>(self)->getKnownChains(), GlyphSetClient::kName, "find");
-            *result = core::ContractValues::toC(static_cast<GlyphSetProvider*>(self)->find(GlyphSetClient::Request::fromC(*request)));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GlyphSetClient::kName, "find", {{request == nullptr ? nullptr : &request->header, HAYLEN_INPUT_GLYPH_SET_REQUEST_TYPE, "haylen.input.GlyphSet.Request"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<GlyphSetProvider*>(self)->getKnownChains(), GlyphSetClient::kName, "find");
+            *result = haylen::core::ContractValues::toC(static_cast<GlyphSetProvider*>(self)->find(GlyphSetClient::Request::fromC(*request)));
         });
         // clang-format on
     }

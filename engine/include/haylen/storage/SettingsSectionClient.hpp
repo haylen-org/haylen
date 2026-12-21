@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `1a91e17bfdbff48b8bed4ff3196b9effc2704e1bab0f2f5e65eb801cf71cfe5c`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `d330afd3cc1be6af7fc49a399dac36dab3775ba0a94c0b5f0bbd917b1adda71e`.
 #pragma once
 
 #include <string_view>
@@ -27,15 +27,15 @@ class SettingsSectionClient final {
 
     [[nodiscard]] std::string_view capture(std::string_view stored) const {
         HaylenString result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->capture(self, core::ContractValues::toC(stored), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->capture(self, haylen::core::ContractValues::toC(stored), &result, failure.getError());
         failure.check(code, kName, "capture");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
     void apply(std::string_view stored) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->apply(self, core::ContractValues::toC(stored), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->apply(self, haylen::core::ContractValues::toC(stored), failure.getError());
         failure.check(code, kName, "apply");
     }
 

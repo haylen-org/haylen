@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4a54bfbb2513b556697ff1ebbfddf3cea7b2b7376583e630808b409eb85b1c95`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `584fe45d1f325c7a97da1f02720aed7c8500f163b248158d0228b6543f626644`.
 #pragma once
 
 #include <cstddef>
@@ -44,14 +44,14 @@ class SystemFontsProvider {
 
   private:
     static void findEntry(void* self, uint32_t codePoint, HaylenPlatformSystemFontsFace* result) noexcept {
-        core::ContractGuard::call([&]() noexcept { *result = SystemFontsClient::Face::toC(static_cast<SystemFontsProvider*>(self)->find(codePoint)); });
+        haylen::core::ContractGuard::call([&]() noexcept { *result = SystemFontsClient::Face::toC(static_cast<SystemFontsProvider*>(self)->find(codePoint)); });
     }
 
     static HaylenResult readEntry(void* self, const HaylenPlatformSystemFontsFace* face, HaylenBytes* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Worker, SystemFontsClient::kName, "read", {{face == nullptr ? nullptr : &face->header, HAYLEN_PLATFORM_SYSTEM_FONTS_FACE_TYPE, "haylen.platform.SystemFonts.Face"}}}, [&] {
-            core::ContractChain::requireKnown(face->header.next, static_cast<SystemFontsProvider*>(self)->getKnownChains(), SystemFontsClient::kName, "read");
-            *result = core::ContractValues::toC(static_cast<SystemFontsProvider*>(self)->read(SystemFontsClient::Face::fromC(*face)));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Worker, SystemFontsClient::kName, "read", {{face == nullptr ? nullptr : &face->header, HAYLEN_PLATFORM_SYSTEM_FONTS_FACE_TYPE, "haylen.platform.SystemFonts.Face"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(face->header.next, static_cast<SystemFontsProvider*>(self)->getKnownChains(), SystemFontsClient::kName, "read");
+            *result = haylen::core::ContractValues::toC(static_cast<SystemFontsProvider*>(self)->read(SystemFontsClient::Face::fromC(*face)));
         });
         // clang-format on
     }

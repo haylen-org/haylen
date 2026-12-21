@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `410122581037b966cb2241de728b400a9ad871314c7eb30556f2a4f678913478`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `683ca9ce35787b68835d242f48d05791e3498413766f5be4261ba2d3b79e3ba6`.
 #pragma once
 
 #include <cstddef>
@@ -30,7 +30,7 @@ class NativeRepliesClient final {
             result.header.next = value.next;
             result.id = value.id;
             result.ok = value.ok;
-            result.value = core::ContractValues::toC(value.value);
+            result.value = haylen::core::ContractValues::toC(value.value);
             result.buffers = value.buffers.data();
             result.buffersCount = value.buffers.size();
             return result;
@@ -39,7 +39,7 @@ class NativeRepliesClient final {
             Reply result;
             result.id = value.id;
             result.ok = value.ok;
-            result.value = core::ContractValues::fromC(value.value);
+            result.value = haylen::core::ContractValues::fromC(value.value);
             result.buffers = value.buffersCount == 0 ? std::span<const HaylenBytes>() : std::span<const HaylenBytes>(value.buffers, value.buffersCount);
             result.next = value.header.next;
             return result;
@@ -60,8 +60,8 @@ class NativeRepliesClient final {
             HaylenPlatformNativeRepliesEvent result{};
             result.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE;
             result.header.next = value.next;
-            result.name = core::ContractValues::toC(value.name);
-            result.payload = core::ContractValues::toC(value.payload);
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.payload = haylen::core::ContractValues::toC(value.payload);
             result.buffers = value.buffers.data();
             result.buffersCount = value.buffers.size();
             result.retain = value.retain;
@@ -71,8 +71,8 @@ class NativeRepliesClient final {
         }
         [[nodiscard]] static Event fromC(const HaylenPlatformNativeRepliesEvent& value) noexcept {
             Event result;
-            result.name = core::ContractValues::fromC(value.name);
-            result.payload = core::ContractValues::fromC(value.payload);
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.payload = haylen::core::ContractValues::fromC(value.payload);
             result.buffers = value.buffersCount == 0 ? std::span<const HaylenBytes>() : std::span<const HaylenBytes>(value.buffers, value.buffersCount);
             result.retain = value.retain;
             result.batched = value.batched;
@@ -96,22 +96,22 @@ class NativeRepliesClient final {
             HaylenPlatformNativeRepliesRestored result{};
             result.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_RESTORED_TYPE;
             result.header.next = value.next;
-            result.plugin = core::ContractValues::toC(value.plugin);
-            result.screen = core::ContractValues::toC(value.screen);
-            result.state = core::ContractValues::toC(value.state);
+            result.plugin = haylen::core::ContractValues::toC(value.plugin);
+            result.screen = haylen::core::ContractValues::toC(value.screen);
+            result.state = haylen::core::ContractValues::toC(value.state);
             result.ok = value.ok;
-            result.value = core::ContractValues::toC(value.value);
+            result.value = haylen::core::ContractValues::toC(value.value);
             result.buffers = value.buffers.data();
             result.buffersCount = value.buffers.size();
             return result;
         }
         [[nodiscard]] static Restored fromC(const HaylenPlatformNativeRepliesRestored& value) noexcept {
             Restored result;
-            result.plugin = core::ContractValues::fromC(value.plugin);
-            result.screen = core::ContractValues::fromC(value.screen);
-            result.state = core::ContractValues::fromC(value.state);
+            result.plugin = haylen::core::ContractValues::fromC(value.plugin);
+            result.screen = haylen::core::ContractValues::fromC(value.screen);
+            result.state = haylen::core::ContractValues::fromC(value.state);
             result.ok = value.ok;
-            result.value = core::ContractValues::fromC(value.value);
+            result.value = haylen::core::ContractValues::fromC(value.value);
             result.buffers = value.buffersCount == 0 ? std::span<const HaylenBytes>() : std::span<const HaylenBytes>(value.buffers, value.buffersCount);
             result.next = value.header.next;
             return result;
@@ -132,28 +132,28 @@ class NativeRepliesClient final {
 
     void resolve(const NativeRepliesClient::Reply& reply) const {
         const HaylenPlatformNativeRepliesReply replyValue = NativeRepliesClient::Reply::toC(reply);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->resolve(self, &replyValue, failure.getError());
         failure.check(code, kName, "resolve");
     }
 
     void emit(const NativeRepliesClient::Event& event) const {
         const HaylenPlatformNativeRepliesEvent eventValue = NativeRepliesClient::Event::toC(event);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->emit(self, &eventValue, failure.getError());
         failure.check(code, kName, "emit");
     }
 
     void finishScreen(const NativeRepliesClient::Reply& reply) const {
         const HaylenPlatformNativeRepliesReply replyValue = NativeRepliesClient::Reply::toC(reply);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->finishScreen(self, &replyValue, failure.getError());
         failure.check(code, kName, "finishScreen");
     }
 
     void restoreScreen(const NativeRepliesClient::Restored& restored) const {
         const HaylenPlatformNativeRepliesRestored restoredValue = NativeRepliesClient::Restored::toC(restored);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->restoreScreen(self, &restoredValue, failure.getError());
         failure.check(code, kName, "restoreScreen");
     }

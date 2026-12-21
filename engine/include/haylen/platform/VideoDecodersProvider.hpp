@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ba27737dec2d585ce1251cf9fb8c2cce29184d92ae83e189805bb46549d4761b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a6469ba7a2aa3694f96b6e378020ee02122d35894b8315bf0165d3dbed5d1d06`.
 #pragma once
 
 #include <cstdint>
@@ -36,14 +36,14 @@ class VideoDecodersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual VideoDecoderClient open(io::PackageReaderClient file, std::string_view path) = 0;
+    [[nodiscard]] virtual VideoDecoderClient open(haylen::io::PackageReaderClient file, std::string_view path) = 0;
 
   protected:
     VideoDecodersProvider() = default;
 
   private:
     static HaylenResult openEntry(void* self, HaylenObject file, HaylenString path, HaylenObject* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { *result = static_cast<VideoDecodersProvider*>(self)->open(io::PackageReaderClient(file), core::ContractValues::fromC(path)).getObject(); });
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<VideoDecodersProvider*>(self)->open(haylen::io::PackageReaderClient(file), haylen::core::ContractValues::fromC(path)).getObject(); });
     }
 
     [[nodiscard]] static const HaylenPlatformVideoDecodersTable& getTable() noexcept {

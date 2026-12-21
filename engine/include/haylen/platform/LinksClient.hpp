@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `278b64d84932a53eae66a5421982f54dfacc62607fd806f5dc48e00d798d8d20`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2e75bb3ba28c932680fefdf69e4da9cd66b2a1dba09184ac681504b71b13926b`.
 #pragma once
 
 #include <string>
@@ -32,15 +32,15 @@ class LinksClient final {
         if (table == nullptr) {
             return {};
         }
-        return table->forward(self, core::ContractValues::toC(identifier), core::ContractValues::toC(url));
+        return table->forward(self, haylen::core::ContractValues::toC(identifier), haylen::core::ContractValues::toC(url));
     }
 
     void listen(std::string_view identifier) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->listen(self, core::ContractValues::toC(identifier), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listen(self, haylen::core::ContractValues::toC(identifier), failure.getError());
         failure.check(code, kName, "listen");
     }
 

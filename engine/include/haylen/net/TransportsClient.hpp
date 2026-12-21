@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `594ad52950dfacab3fd14e44bedb86e5a087539b70b6cc1847ddc1aac2870182`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7673341f4fc9bc459dc1193d5ffdb4cd6cd2f492b144b75a0461eba68e9ff73b`.
 #pragma once
 
 #include <cstdint>
@@ -29,22 +29,22 @@ class TransportsClient final {
 
     [[nodiscard]] HaylenHandle add(std::string_view name, TransportClient transport, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->add(self, core::ContractValues::toC(name), transport.getObject(), owner, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), transport.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle transport) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, transport, failure.getError());
         failure.check(code, kName, "remove");
     }
 
     [[nodiscard]] TransportClient find(std::string_view name) const {
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->find(self, core::ContractValues::toC(name), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->find(self, haylen::core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "find");
         return TransportClient(result);
     }

@@ -32,16 +32,16 @@ class ContractGeneratorTest:
         ("string", "HaylenString label", "std::string_view label{};"),
         ("bytes", "HaylenBytes data", "std::span<const std::byte> data{};"),
         ("name", "HaylenName tag", "HaylenName tag{};"),
-        ("vec2", "HaylenVec2 position", "math::Vec2 position{};"),
-        ("vec3", "HaylenVec3 normal", "math::Vec3 normal{};"),
-        ("vec4", "HaylenVec4 plane", "math::Vec4 plane{};"),
-        ("quat", "HaylenQuat rotation", "math::Quat rotation{};"),
-        ("mat3", "HaylenMat3 basis", "math::Mat3 basis{};"),
-        ("mat4", "HaylenMat4 transform", "math::Mat4 transform{};"),
-        ("rect", "HaylenRect area", "math::Rect2D area{};"),
-        ("color", "HaylenColor tint", "math::Color tint{};"),
-        ("transform2d", "HaylenTransform2D placement", "math::Transform2D placement{};"),
-        ("variant", "HaylenVariant value", "core::Variant value{};"),
+        ("vec2", "HaylenVec2 position", "haylen::math::Vec2 position{};"),
+        ("vec3", "HaylenVec3 normal", "haylen::math::Vec3 normal{};"),
+        ("vec4", "HaylenVec4 plane", "haylen::math::Vec4 plane{};"),
+        ("quat", "HaylenQuat rotation", "haylen::math::Quat rotation{};"),
+        ("mat3", "HaylenMat3 basis", "haylen::math::Mat3 basis{};"),
+        ("mat4", "HaylenMat4 transform", "haylen::math::Mat4 transform{};"),
+        ("rect", "HaylenRect area", "haylen::math::Rect2D area{};"),
+        ("color", "HaylenColor tint", "haylen::math::Color tint{};"),
+        ("transform2d", "HaylenTransform2D placement", "haylen::math::Transform2D placement{};"),
+        ("variant", "HaylenVariant value", "haylen::core::Variant value{};"),
         ("view", "varn_dataview* memory", "varn_dataview* memory = nullptr;"),
         ("owner", "HaylenOwner lifetime", "HaylenOwner lifetime{};"),
         ("instance", "HaylenInstance target", "HaylenInstance target{};"),
@@ -161,7 +161,7 @@ class ContractGeneratorTest:
             assert f"        {cpp_form}" in client, kind
         assert "    size_t indicesCount;" in header
         assert "result.indices = value.indicesCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.indices, value.indicesCount);" in client
-        assert "result.label = core::ContractValues::toC(value.label);" in client
+        assert "result.label = haylen::core::ContractValues::toC(value.label);" in client
         assert "result.mode = static_cast<ShapesClient::Mode>(value.mode);" in client
         assert "result.painter = PainterClient(value.painter);" in client
         assert "result.corner = ShapesClient::Point::toC(value.corner);" in client
@@ -193,12 +193,12 @@ class ContractGeneratorTest:
         assert "    [[nodiscard]] virtual ShapesClient::Point find(std::string_view label) = 0;" in provider
         assert "    [[nodiscard]] virtual std::uint32_t getCount() noexcept = 0;" in provider
         assert (
-            '        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ShapesClient::kName, "find", {}}, [&] { *result = ShapesClient::Point::toC(static_cast<ShapesProvider*>(self)->find(core::ContractValues::fromC(label))); });'
+            '        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ShapesClient::kName, "find", {}}, [&] { *result = ShapesClient::Point::toC(static_cast<ShapesProvider*>(self)->find(haylen::core::ContractValues::fromC(label))); });'
             in provider
         )
-        assert "    [[nodiscard]] virtual const core::Variant& getValue() = 0;" in provider
+        assert "    [[nodiscard]] virtual const haylen::core::Variant& getValue() = 0;" in provider
         assert "    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {" in provider
-        assert 'core::ContractChain::requireKnown(options->header.next, static_cast<ShapesProvider*>(self)->getKnownChains(), ShapesClient::kName, "createShape");' in provider
+        assert 'haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ShapesProvider*>(self)->getKnownChains(), ShapesClient::kName, "createShape");' in provider
         assert "template <> struct EnumNames<haylen::test::ShapesClient::Mode> : EnumTable<haylen::test::ShapesClient::Mode> {" in client
         assert '    static constexpr std::array<Entry, 2> kNames{{{"fill", Value::Fill}, {"stroke", Value::Stroke}}};' in client
         assert '#include "haylen/core/EnumTable.hpp"' in client
@@ -214,13 +214,16 @@ class ContractGeneratorTest:
         assert 'static const char HAYLEN_TEST_SHAPES_MOVED_NAME[] = "Moved";' in header
         assert "    struct Moved {" in client
         assert '        static constexpr std::string_view kName = "Moved";' in client
-        assert "        class Accessors final : public core::TypeAccessorsProvider {" in client
-        assert "                    value = core::Variant::fromNumber(event.distance);" in client
-        assert "                    value = core::Variant::fromString(std::string(core::ContractValues::fromC(event.label)));" in client
-        assert "                    value = core::Variant::fromVec2(core::ContractValues::fromC(event.position));" in client
-        assert '                core::TypesClient::Property::toC({.name = "position", .kind = core::TypesClient::Kind::Vec2, .access = core::TypesClient::Access::ReadOnly}),' in client
-        assert "        [[nodiscard]] static std::uint32_t addType(const core::TypesClient& types) {" in client
-        assert "        [[nodiscard]] static bool emit(const core::EventsClient& events, std::uint32_t type, const Moved& published, std::string_view channel) {" in client
+        assert "        class Accessors final : public haylen::core::TypeAccessorsProvider {" in client
+        assert "                    value = haylen::core::Variant::fromNumber(event.distance);" in client
+        assert "                    value = haylen::core::Variant::fromString(std::string(haylen::core::ContractValues::fromC(event.label)));" in client
+        assert "                    value = haylen::core::Variant::fromVec2(haylen::core::ContractValues::fromC(event.position));" in client
+        assert (
+            '                haylen::core::TypesClient::Property::toC({.name = "position", .kind = haylen::core::TypesClient::Kind::Vec2, .access = haylen::core::TypesClient::Access::ReadOnly}),'
+            in client
+        )
+        assert "        [[nodiscard]] static std::uint32_t addType(const haylen::core::TypesClient& types) {" in client
+        assert "        [[nodiscard]] static bool emit(const haylen::core::EventsClient& events, std::uint32_t type, const Moved& published, std::string_view channel) {" in client
         assert '#include "haylen/core/TypesClient.hpp"' in client
 
     def test_every_provider_hands_its_client_to_a_registry(self, tmp_path):
@@ -249,11 +252,11 @@ class ContractGeneratorTest:
         assert '    static constexpr std::string_view kAbsent = "This platform has no \\"shapes\\" for apps.";' in client
         assert "    [[nodiscard]] std::uint32_t getCount() const noexcept {\n        if (table == nullptr) {\n            return {};\n        }" in client
         assert (
-            "    void fill(std::span<const uint32_t> indices) const {\n        if (table == nullptr) {\n            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));"
+            "    void fill(std::span<const uint32_t> indices) const {\n        if (table == nullptr) {\n            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));"
             in client
         )
         assert (
-            "    [[nodiscard]] ShapesClient::Point find(std::string_view label) const {\n        if (table == nullptr) {\n            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));"
+            "    [[nodiscard]] ShapesClient::Point find(std::string_view label) const {\n        if (table == nullptr) {\n            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));"
             in client
         )
         assert '#include "haylen/core/ContractError.hpp"' in client
@@ -345,6 +348,7 @@ class ContractGeneratorTest:
                         {**function, "name": "use", "thread": "frame", "errors": [], "parameters": [{"name": "thing", "type": "struct<Missing>", "documentation": "A thing."}]},
                         {**function, "name": "spin", "thread": "frame", "errors": [], "parameters": [{"name": "angle", "type": "angle", "documentation": "An angle."}]},
                         {**function, "name": "store", "thread": "frame", "errors": [], "parameters": [{"name": "value", "type": "variant", "documentation": "a value"}]},
+                        {**function, "name": "getObject", "thread": "frame", "errors": [], "parameters": []},
                     ],
                 }
             ],
@@ -362,6 +366,7 @@ class ContractGeneratorTest:
             'The file `broken.json` gives the function "Things.move" the boolean parameter "fast" next to other parameters. A boolean is only the one switch of a function, so move it into an options struct or make it an enum.',
             'The file `broken.json` describes the function "Things.use", which takes a struct, without the error "unsupported". A plugin may chain a struct that the provider does not know and mark it as required, which fails the call, so add "unsupported" to its errors.',
             'The file `broken.json` describes the function "Things.store" without errors, but it carries a variant, whose conversion fails with "invalid" for a value that a language cannot hold. Add "invalid" to its errors.',
+            'The file `broken.json` names the function "Things.getObject", which every generated client and provider keeps for itself. Give the function another name.',
         ]
 
     def test_a_description_that_breaks_its_schema_names_the_file(self, tmp_path):

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `2b5e801675dbc30c7f27cadcbd699ab2731984eafa6d9c54318272ca540b97a0`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `f28b32b395999cf39fa9269f1ac07b1498f8c7ba7f08fff2e5b29e3f35dbc61b`.
 #pragma once
 
 #include <array>
@@ -33,14 +33,14 @@ class CatalogsClient final {
             HaylenLocalizationCatalogsLanguageChanged result{};
             result.header.type = HAYLEN_LOCALIZATION_CATALOGS_LANGUAGE_CHANGED_TYPE;
             result.header.next = value.next;
-            result.language = core::ContractValues::toC(value.language);
-            result.previous = core::ContractValues::toC(value.previous);
+            result.language = haylen::core::ContractValues::toC(value.language);
+            result.previous = haylen::core::ContractValues::toC(value.previous);
             return result;
         }
         [[nodiscard]] static LanguageChanged fromC(const HaylenLocalizationCatalogsLanguageChanged& value) noexcept {
             LanguageChanged result;
-            result.language = core::ContractValues::fromC(value.language);
-            result.previous = core::ContractValues::fromC(value.previous);
+            result.language = haylen::core::ContractValues::fromC(value.language);
+            result.previous = haylen::core::ContractValues::fromC(value.previous);
             result.next = value.header.next;
             return result;
         }
@@ -49,48 +49,48 @@ class CatalogsClient final {
         static constexpr std::string_view kName = "LanguageChanged";
 
         // Reads the fields of the event for the type registry by their places, so the inspector, the listeners of every plugin and the scripts read it, while nothing writes it.
-        class Accessors final : public core::TypeAccessorsProvider {
+        class Accessors final : public haylen::core::TypeAccessorsProvider {
           public:
-            [[nodiscard]] const core::Variant& read(HaylenInstance target, std::uint32_t property) override {
+            [[nodiscard]] const haylen::core::Variant& read(HaylenInstance target, std::uint32_t property) override {
                 const auto& event = *static_cast<const HaylenLocalizationCatalogsLanguageChanged*>(target.pointer);
                 switch (property) {
                 case 0:
-                    value = core::Variant::fromString(std::string(core::ContractValues::fromC(event.language)));
+                    value = haylen::core::Variant::fromString(std::string(haylen::core::ContractValues::fromC(event.language)));
                     break;
                 case 1:
-                    value = core::Variant::fromString(std::string(core::ContractValues::fromC(event.previous)));
+                    value = haylen::core::Variant::fromString(std::string(haylen::core::ContractValues::fromC(event.previous)));
                     break;
                 default:
-                    throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \"LanguageChanged\" has no property at that place.");
+                    throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The event \"LanguageChanged\" has no property at that place.");
                 }
                 return value;
             }
-            void write(HaylenInstance, std::uint32_t, const core::Variant&) override {
-                throw core::ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \"LanguageChanged\" are read-only.");
+            void write(HaylenInstance, std::uint32_t, const haylen::core::Variant&) override {
+                throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \"LanguageChanged\" are read-only.");
             }
-            [[nodiscard]] const core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
-                throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \"LanguageChanged\" has no methods.");
+            [[nodiscard]] const haylen::core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
+                throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The event \"LanguageChanged\" has no methods.");
             }
             [[nodiscard]] bool isValid(HaylenInstance) noexcept override {
                 return true;
             }
 
           private:
-            core::Variant value;
+            haylen::core::Variant value;
         };
 
         // Registers the type of the event through `haylen.core.Types`, which its publisher does once in its start before it emits the event, and returns the id of the type, which `emit` and the listeners take.
-        [[nodiscard]] static std::uint32_t addType(const core::TypesClient& types) {
+        [[nodiscard]] static std::uint32_t addType(const haylen::core::TypesClient& types) {
             static const std::array<HaylenCoreTypesProperty, 2> properties{{
-                core::TypesClient::Property::toC({.name = "language", .kind = core::TypesClient::Kind::String, .access = core::TypesClient::Access::ReadOnly}),
-                core::TypesClient::Property::toC({.name = "previous", .kind = core::TypesClient::Kind::String, .access = core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "language", .kind = haylen::core::TypesClient::Kind::String, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "previous", .kind = haylen::core::TypesClient::Kind::String, .access = haylen::core::TypesClient::Access::ReadOnly}),
             }};
             static Accessors& accessors = *new Accessors();
-            return types.add({.name = kName, .category = core::TypesClient::Category::Event, .properties = properties, .methods = {}}, accessors.getClient());
+            return types.add({.name = kName, .category = haylen::core::TypesClient::Category::Event, .properties = properties, .methods = {}}, accessors.getClient());
         }
 
         // Publishes the event through `haylen.core.Events` as the type that `addType` returned, on a channel or on none for an empty text, and tells whether a listener consumed it.
-        [[nodiscard]] static bool emit(const core::EventsClient& events, std::uint32_t type, const LanguageChanged& published, std::string_view channel) {
+        [[nodiscard]] static bool emit(const haylen::core::EventsClient& events, std::uint32_t type, const LanguageChanged& published, std::string_view channel) {
             HaylenLocalizationCatalogsLanguageChanged form = toC(published);
             return events.emit({.type = type, .pointer = &form}, channel);
         }
@@ -109,16 +109,16 @@ class CatalogsClient final {
     }
 
     [[nodiscard]] std::string_view getLanguage() const noexcept {
-        return core::ContractValues::fromC(table->getLanguage(self));
+        return haylen::core::ContractValues::fromC(table->getLanguage(self));
     }
 
     [[nodiscard]] std::string_view getFallback() const noexcept {
-        return core::ContractValues::fromC(table->getFallback(self));
+        return haylen::core::ContractValues::fromC(table->getFallback(self));
     }
 
     void setLanguage(std::string_view language) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setLanguage(self, core::ContractValues::toC(language), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setLanguage(self, haylen::core::ContractValues::toC(language), failure.getError());
         failure.check(code, kName, "setLanguage");
     }
 
@@ -127,15 +127,15 @@ class CatalogsClient final {
     }
 
     [[nodiscard]] bool has(std::string_view key) const noexcept {
-        return table->has(self, core::ContractValues::toC(key));
+        return table->has(self, haylen::core::ContractValues::toC(key));
     }
 
-    [[nodiscard]] std::string_view getText(std::string_view key, const core::Variant& arguments) const {
+    [[nodiscard]] std::string_view getText(std::string_view key, const haylen::core::Variant& arguments) const {
         HaylenString result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->getText(self, core::ContractValues::toC(key), core::ContractValues::toC(arguments), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getText(self, haylen::core::ContractValues::toC(key), haylen::core::ContractValues::toC(arguments), &result, failure.getError());
         failure.check(code, kName, "getText");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
   private:

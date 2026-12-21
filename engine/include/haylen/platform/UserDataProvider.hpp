@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a1924ad183b7e7c0612d36e8bd3d824b98d3de75ebe5896dc29a3200ab6009b9`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `dcf93c57f86cafa99c82e3fe2481e60bf63fc82b465498d1cf0b0423764c291d`.
 #pragma once
 
 #include <cstdint>
@@ -44,15 +44,15 @@ class UserDataProvider {
 
   private:
     static HaylenResult getDirectoryEntry(void* self, HaylenString identifier, HaylenString* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, UserDataClient::kName, "getDirectory", {}}, [&] { *result = core::ContractValues::toC(static_cast<UserDataProvider*>(self)->getDirectory(core::ContractValues::fromC(identifier))); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UserDataClient::kName, "getDirectory", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<UserDataProvider*>(self)->getDirectory(haylen::core::ContractValues::fromC(identifier))); });
     }
 
     static HaylenResult persistEntry(void* self, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { static_cast<UserDataProvider*>(self)->persist(); });
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<UserDataProvider*>(self)->persist(); });
     }
 
     static HaylenResult getRefusalEntry(void* self, HaylenString* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, UserDataClient::kName, "getRefusal", {}}, [&] { *result = core::ContractValues::toC(static_cast<UserDataProvider*>(self)->getRefusal()); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UserDataClient::kName, "getRefusal", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<UserDataProvider*>(self)->getRefusal()); });
     }
 
     [[nodiscard]] static const HaylenPlatformUserDataTable& getTable() noexcept {

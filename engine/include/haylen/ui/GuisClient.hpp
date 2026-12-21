@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8c9c9ab100897a795a93aff17e0bae05c3185f0d317e67910d7e8d39d2dcb3cb`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1b258a2323611d88791bc47ba09928cdc9298834345439409bf8221d4f686f34`.
 #pragma once
 
 #include <cstdint>
@@ -55,33 +55,33 @@ class GuisClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle mount(const core::Variant& tree, const GuisClient::Mount& options) const {
+    [[nodiscard]] HaylenHandle mount(const haylen::core::Variant& tree, const GuisClient::Mount& options) const {
         const HaylenUiGuisMount optionsValue = GuisClient::Mount::toC(options);
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->mount(self, core::ContractValues::toC(tree), &optionsValue, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->mount(self, haylen::core::ContractValues::toC(tree), &optionsValue, &result, failure.getError());
         failure.check(code, kName, "mount");
         return result;
     }
 
     void unmount(HaylenHandle gui) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->unmount(self, gui, failure.getError());
         failure.check(code, kName, "unmount");
     }
 
-    void set(HaylenHandle gui, std::string_view node, const core::Variant& properties) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->set(self, gui, core::ContractValues::toC(node), core::ContractValues::toC(properties), failure.getError());
+    void set(HaylenHandle gui, std::string_view node, const haylen::core::Variant& properties) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->set(self, gui, haylen::core::ContractValues::toC(node), haylen::core::ContractValues::toC(properties), failure.getError());
         failure.check(code, kName, "set");
     }
 
-    [[nodiscard]] math::Rect2D getBounds(HaylenHandle gui, std::string_view node) const {
+    [[nodiscard]] haylen::math::Rect2D getBounds(HaylenHandle gui, std::string_view node) const {
         HaylenRect result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->getBounds(self, gui, core::ContractValues::toC(node), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getBounds(self, gui, haylen::core::ContractValues::toC(node), &result, failure.getError());
         failure.check(code, kName, "getBounds");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
     [[nodiscard]] std::uint32_t getCount() const noexcept {

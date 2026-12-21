@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `4bf8eb8de239b7d455c4a6507953abc887da1ca7cc28fee5fea7628f3ec75605`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `a04e947afa78f82b2034109b165217bcc86fa62460bfa7fcb8056c794ba4ac23`.
 #pragma once
 
 #include <cstdint>
@@ -29,14 +29,14 @@ class EasingsClient final {
 
     [[nodiscard]] HaylenHandle add(std::string_view name, EasingClient easing, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->add(self, core::ContractValues::toC(name), easing.getObject(), owner, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), easing.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle easing) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, easing, failure.getError());
         failure.check(code, kName, "remove");
     }

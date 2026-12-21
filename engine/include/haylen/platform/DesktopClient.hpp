@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4f6c506081fe86dfe1309870b5c53b39b2fe1d9e27017f92cde8be0f6052b8d6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `36c2c880b9958939dce597e0e7e674039695bdf62d4867cc0e9da3cdb081e4e7`.
 #pragma once
 
 #include <array>
@@ -146,44 +146,44 @@ class DesktopClient final {
 
     void setWindowStyle(const DesktopClient::Style& style) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformDesktopStyle styleValue = DesktopClient::Style::toC(style);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setWindowStyle(self, &styleValue, failure.getError());
         failure.check(code, kName, "setWindowStyle");
     }
 
-    void setWindowBackground(math::Color color) const noexcept {
+    void setWindowBackground(haylen::math::Color color) const noexcept {
         if (table == nullptr) {
             return;
         }
-        table->setWindowBackground(self, core::ContractValues::toC(color));
+        table->setWindowBackground(self, haylen::core::ContractValues::toC(color));
     }
 
-    void setWindowFrame(math::Rect2D frame) const {
+    void setWindowFrame(haylen::math::Rect2D frame) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setWindowFrame(self, core::ContractValues::toC(frame), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setWindowFrame(self, haylen::core::ContractValues::toC(frame), failure.getError());
         failure.check(code, kName, "setWindowFrame");
     }
 
     void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setMousePassthrough(self, static_cast<std::uint32_t>(mode), regions.data(), regions.size(), failure.getError());
         failure.check(code, kName, "setMousePassthrough");
     }
 
     void startWindowDrag() const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->startWindowDrag(self, failure.getError());
         failure.check(code, kName, "startWindowDrag");
     }

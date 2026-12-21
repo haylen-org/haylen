@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `ced601119bfebd028962777509fb78a60b74b2b510c367f93d3fc80ed279e07d`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `8022e5dbab05d9ddd67aef21d5eeafc5b347c263eeb3928aeefee51b3372f079`.
 #pragma once
 
 #include <cstdint>
@@ -44,11 +44,11 @@ class ModulesProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject module, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ModulesClient::kName, "add", {}}, [&] { *result = static_cast<ModulesProvider*>(self)->add(core::ContractValues::fromC(name), ModuleClient(module), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModulesClient::kName, "add", {}}, [&] { *result = static_cast<ModulesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), ModuleClient(module), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle module, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ModulesClient::kName, "remove", {}}, [&] { static_cast<ModulesProvider*>(self)->remove(module); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModulesClient::kName, "remove", {}}, [&] { static_cast<ModulesProvider*>(self)->remove(module); });
     }
 
     [[nodiscard]] static const HaylenLuaModulesTable& getTable() noexcept {

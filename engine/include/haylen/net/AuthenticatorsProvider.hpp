@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1a59a8a89e03b50f82ffb4b08c77cd2acf1f710d5bb5d5877c93f2e8507b6065`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `a444903b9f577e1455813a7132f8d2cd49ca7bf6a156e7b9600351238db9bf15`.
 #pragma once
 
 #include <cstdint>
@@ -45,15 +45,15 @@ class AuthenticatorsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject authenticator, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AuthenticatorsClient::kName, "add", {}}, [&] { *result = static_cast<AuthenticatorsProvider*>(self)->add(core::ContractValues::fromC(name), AuthenticatorClient(authenticator), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AuthenticatorsClient::kName, "add", {}}, [&] { *result = static_cast<AuthenticatorsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), AuthenticatorClient(authenticator), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle authenticator, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AuthenticatorsClient::kName, "remove", {}}, [&] { static_cast<AuthenticatorsProvider*>(self)->remove(authenticator); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AuthenticatorsClient::kName, "remove", {}}, [&] { static_cast<AuthenticatorsProvider*>(self)->remove(authenticator); });
     }
 
     static HaylenResult findEntry(void* self, HaylenString name, HaylenObject* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AuthenticatorsClient::kName, "find", {}}, [&] { *result = static_cast<AuthenticatorsProvider*>(self)->find(core::ContractValues::fromC(name)).getObject(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AuthenticatorsClient::kName, "find", {}}, [&] { *result = static_cast<AuthenticatorsProvider*>(self)->find(haylen::core::ContractValues::fromC(name)).getObject(); });
     }
 
     [[nodiscard]] static const HaylenNetAuthenticatorsTable& getTable() noexcept {

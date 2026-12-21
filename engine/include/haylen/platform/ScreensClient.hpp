@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cb5cd82ede200721c9f9ff768b2066faafe97e7b4766c1e53a8e863a75328f0b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a234de7357f01d005d9054ebe9f78e076873fa91a3f0b3cc459f7f204ce0738c`.
 #pragma once
 
 #include <cstddef>
@@ -35,26 +35,26 @@ class ScreensClient final {
             result.header.type = HAYLEN_PLATFORM_SCREENS_REQUEST_TYPE;
             result.header.next = value.next;
             result.id = value.id;
-            result.plugin = core::ContractValues::toC(value.plugin);
-            result.screen = core::ContractValues::toC(value.screen);
-            result.params = core::ContractValues::toC(value.params);
+            result.plugin = haylen::core::ContractValues::toC(value.plugin);
+            result.screen = haylen::core::ContractValues::toC(value.screen);
+            result.params = haylen::core::ContractValues::toC(value.params);
             result.buffers = value.buffers.data();
             result.buffersCount = value.buffers.size();
             result.views = value.views.data();
             result.viewsCount = value.views.size();
-            result.state = core::ContractValues::toC(value.state);
+            result.state = haylen::core::ContractValues::toC(value.state);
             result.opaque = value.opaque;
             return result;
         }
         [[nodiscard]] static Request fromC(const HaylenPlatformScreensRequest& value) noexcept {
             Request result;
             result.id = value.id;
-            result.plugin = core::ContractValues::fromC(value.plugin);
-            result.screen = core::ContractValues::fromC(value.screen);
-            result.params = core::ContractValues::fromC(value.params);
+            result.plugin = haylen::core::ContractValues::fromC(value.plugin);
+            result.screen = haylen::core::ContractValues::fromC(value.screen);
+            result.params = haylen::core::ContractValues::fromC(value.params);
             result.buffers = value.buffersCount == 0 ? std::span<const HaylenBytes>() : std::span<const HaylenBytes>(value.buffers, value.buffersCount);
             result.views = value.viewsCount == 0 ? std::span<varn_dataview* const>() : std::span<varn_dataview* const>(value.views, value.viewsCount);
-            result.state = core::ContractValues::fromC(value.state);
+            result.state = haylen::core::ContractValues::fromC(value.state);
             result.opaque = value.opaque;
             result.next = value.header.next;
             return result;
@@ -76,19 +76,19 @@ class ScreensClient final {
 
     void open(const ScreensClient::Request& request) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformScreensRequest requestValue = ScreensClient::Request::toC(request);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->open(self, &requestValue, failure.getError());
         failure.check(code, kName, "open");
     }
 
     void cancel(std::uint64_t id) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->cancel(self, id, failure.getError());
         failure.check(code, kName, "cancel");
     }

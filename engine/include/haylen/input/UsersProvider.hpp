@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `86985bf854d1f814a9da7c43386c255db2153ee4a9a2c6ea646420f7a9fd8dca`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `65f3c4907edb930373679fb78066ce6e0bedbac53749e8f0ac72582235c31a15`.
 #pragma once
 
 #include <cstdint>
@@ -46,8 +46,8 @@ class UsersProvider {
   private:
     static HaylenResult addEntry(void* self, const HaylenInputUsersPairing* pairing, HaylenOwner owner, uint32_t* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, UsersClient::kName, "add", {{pairing == nullptr ? nullptr : &pairing->header, HAYLEN_INPUT_USERS_PAIRING_TYPE, "haylen.input.Users.Pairing"}}}, [&] {
-            core::ContractChain::requireKnown(pairing->header.next, static_cast<UsersProvider*>(self)->getKnownChains(), UsersClient::kName, "add");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UsersClient::kName, "add", {{pairing == nullptr ? nullptr : &pairing->header, HAYLEN_INPUT_USERS_PAIRING_TYPE, "haylen.input.Users.Pairing"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(pairing->header.next, static_cast<UsersProvider*>(self)->getKnownChains(), UsersClient::kName, "add");
             *result = static_cast<UsersProvider*>(self)->add(UsersClient::Pairing::fromC(*pairing), owner);
         });
         // clang-format on
@@ -55,23 +55,23 @@ class UsersProvider {
 
     static HaylenResult pairEntry(void* self, uint32_t user, const HaylenInputUsersPairing* pairing, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, UsersClient::kName, "pair", {{pairing == nullptr ? nullptr : &pairing->header, HAYLEN_INPUT_USERS_PAIRING_TYPE, "haylen.input.Users.Pairing"}}}, [&] {
-            core::ContractChain::requireKnown(pairing->header.next, static_cast<UsersProvider*>(self)->getKnownChains(), UsersClient::kName, "pair");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UsersClient::kName, "pair", {{pairing == nullptr ? nullptr : &pairing->header, HAYLEN_INPUT_USERS_PAIRING_TYPE, "haylen.input.Users.Pairing"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(pairing->header.next, static_cast<UsersProvider*>(self)->getKnownChains(), UsersClient::kName, "pair");
             static_cast<UsersProvider*>(self)->pair(user, UsersClient::Pairing::fromC(*pairing));
         });
         // clang-format on
     }
 
     static void removeEntry(void* self, uint32_t user) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, UsersClient::kName, "remove", {}}, [&]() noexcept { static_cast<UsersProvider*>(self)->remove(user); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, UsersClient::kName, "remove", {}}, [&]() noexcept { static_cast<UsersProvider*>(self)->remove(user); });
     }
 
     static uint32_t getGamepadUserEntry(void* self, uint32_t gamepad) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, UsersClient::kName, "getGamepadUser", {}}, [&]() noexcept { return static_cast<UsersProvider*>(self)->getGamepadUser(gamepad); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, UsersClient::kName, "getGamepadUser", {}}, [&]() noexcept { return static_cast<UsersProvider*>(self)->getGamepadUser(gamepad); });
     }
 
     static HaylenResult isLostEntry(void* self, uint32_t user, bool* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, UsersClient::kName, "isLost", {}}, [&] { *result = static_cast<UsersProvider*>(self)->isLost(user); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UsersClient::kName, "isLost", {}}, [&] { *result = static_cast<UsersProvider*>(self)->isLost(user); });
     }
 
     [[nodiscard]] static const HaylenInputUsersTable& getTable() noexcept {

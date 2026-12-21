@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `076848642e6e777aa168aa9ea20f0d48efa3a13b6392e934e7be6e92c262756a`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8410ee2374d57a102676ce3e9270ad1ba83d58b140681ebea347c18c3dc99f77`.
 #pragma once
 
 #include <string_view>
@@ -28,40 +28,40 @@ class PainterClient final {
         return {table, self};
     }
 
-    void fillRect(math::Rect2D bounds, float radius, math::Color color) const noexcept {
-        table->fillRect(self, core::ContractValues::toC(bounds), radius, core::ContractValues::toC(color));
+    void fillRect(haylen::math::Rect2D bounds, float radius, haylen::math::Color color) const noexcept {
+        table->fillRect(self, haylen::core::ContractValues::toC(bounds), radius, haylen::core::ContractValues::toC(color));
     }
 
-    void strokeRect(math::Rect2D bounds, float radius, float width, math::Color color) const noexcept {
-        table->strokeRect(self, core::ContractValues::toC(bounds), radius, width, core::ContractValues::toC(color));
+    void strokeRect(haylen::math::Rect2D bounds, float radius, float width, haylen::math::Color color) const noexcept {
+        table->strokeRect(self, haylen::core::ContractValues::toC(bounds), radius, width, haylen::core::ContractValues::toC(color));
     }
 
-    void fillCircle(math::Vec2 center, float radius, math::Color color) const noexcept {
-        table->fillCircle(self, core::ContractValues::toC(center), radius, core::ContractValues::toC(color));
+    void fillCircle(haylen::math::Vec2 center, float radius, haylen::math::Color color) const noexcept {
+        table->fillCircle(self, haylen::core::ContractValues::toC(center), radius, haylen::core::ContractValues::toC(color));
     }
 
-    void drawLine(math::Vec2 from, math::Vec2 to, float width, math::Color color) const noexcept {
-        table->drawLine(self, core::ContractValues::toC(from), core::ContractValues::toC(to), width, core::ContractValues::toC(color));
+    void drawLine(haylen::math::Vec2 from, haylen::math::Vec2 to, float width, haylen::math::Color color) const noexcept {
+        table->drawLine(self, haylen::core::ContractValues::toC(from), haylen::core::ContractValues::toC(to), width, haylen::core::ContractValues::toC(color));
     }
 
-    void drawText(math::Rect2D bounds, std::string_view text, math::Color color) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->drawText(self, core::ContractValues::toC(bounds), core::ContractValues::toC(text), core::ContractValues::toC(color), failure.getError());
+    void drawText(haylen::math::Rect2D bounds, std::string_view text, haylen::math::Color color) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->drawText(self, haylen::core::ContractValues::toC(bounds), haylen::core::ContractValues::toC(text), haylen::core::ContractValues::toC(color), failure.getError());
         failure.check(code, kName, "drawText");
     }
 
-    void drawImage(std::string_view path, math::Rect2D bounds, math::Color tint) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->drawImage(self, core::ContractValues::toC(path), core::ContractValues::toC(bounds), core::ContractValues::toC(tint), failure.getError());
+    void drawImage(std::string_view path, haylen::math::Rect2D bounds, haylen::math::Color tint) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->drawImage(self, haylen::core::ContractValues::toC(path), haylen::core::ContractValues::toC(bounds), haylen::core::ContractValues::toC(tint), failure.getError());
         failure.check(code, kName, "drawImage");
     }
 
-    void pushClip(math::Rect2D bounds, float radius) const noexcept {
-        table->pushClip(self, core::ContractValues::toC(bounds), radius);
+    void pushClip(haylen::math::Rect2D bounds, float radius) const noexcept {
+        table->pushClip(self, haylen::core::ContractValues::toC(bounds), radius);
     }
 
     void popClip() const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->popClip(self, failure.getError());
         failure.check(code, kName, "popClip");
     }

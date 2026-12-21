@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `09fce8a8fb2af2deaa885613ed51dcb947451364d99b355b6b645755c256d5c3`.
+// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `28907e4eeaed366459abf13268aed68ddbec16aa1d523346b928ce4e31ea9af3`.
 #pragma once
 
 #include <cstdint>
@@ -38,32 +38,32 @@ class ViewportProvider {
 
     [[nodiscard]] virtual ViewportClient::Mapping getMapping() noexcept = 0;
     virtual void setScaling(ScalingPolicy scaling) noexcept = 0;
-    virtual void setDesignSize(math::Vec2 size) = 0;
-    [[nodiscard]] virtual math::Vec2 toDesign(math::Vec2 point) noexcept = 0;
-    [[nodiscard]] virtual math::Vec2 toFramebuffer(math::Vec2 point) noexcept = 0;
+    virtual void setDesignSize(haylen::math::Vec2 size) = 0;
+    [[nodiscard]] virtual haylen::math::Vec2 toDesign(haylen::math::Vec2 point) noexcept = 0;
+    [[nodiscard]] virtual haylen::math::Vec2 toFramebuffer(haylen::math::Vec2 point) noexcept = 0;
 
   protected:
     ViewportProvider() = default;
 
   private:
     static void getMappingEntry(void* self, HaylenViewportViewportMapping* result) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, ViewportClient::kName, "getMapping", {}}, [&]() noexcept { *result = ViewportClient::Mapping::toC(static_cast<ViewportProvider*>(self)->getMapping()); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ViewportClient::kName, "getMapping", {}}, [&]() noexcept { *result = ViewportClient::Mapping::toC(static_cast<ViewportProvider*>(self)->getMapping()); });
     }
 
     static void setScalingEntry(void* self, uint32_t scaling) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, ViewportClient::kName, "setScaling", {}}, [&]() noexcept { static_cast<ViewportProvider*>(self)->setScaling(static_cast<ScalingPolicy>(scaling)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ViewportClient::kName, "setScaling", {}}, [&]() noexcept { static_cast<ViewportProvider*>(self)->setScaling(static_cast<ScalingPolicy>(scaling)); });
     }
 
     static HaylenResult setDesignSizeEntry(void* self, HaylenVec2 size, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ViewportClient::kName, "setDesignSize", {}}, [&] { static_cast<ViewportProvider*>(self)->setDesignSize(core::ContractValues::fromC(size)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ViewportClient::kName, "setDesignSize", {}}, [&] { static_cast<ViewportProvider*>(self)->setDesignSize(haylen::core::ContractValues::fromC(size)); });
     }
 
     static HaylenVec2 toDesignEntry(void* self, HaylenVec2 point) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, ViewportClient::kName, "toDesign", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<ViewportProvider*>(self)->toDesign(core::ContractValues::fromC(point))); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ViewportClient::kName, "toDesign", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<ViewportProvider*>(self)->toDesign(haylen::core::ContractValues::fromC(point))); });
     }
 
     static HaylenVec2 toFramebufferEntry(void* self, HaylenVec2 point) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, ViewportClient::kName, "toFramebuffer", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<ViewportProvider*>(self)->toFramebuffer(core::ContractValues::fromC(point))); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ViewportClient::kName, "toFramebuffer", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<ViewportProvider*>(self)->toFramebuffer(haylen::core::ContractValues::fromC(point))); });
     }
 
     [[nodiscard]] static const HaylenViewportViewportTable& getTable() noexcept {

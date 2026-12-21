@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6b6aa68e8d1fac3efee678bf19306e0526f36cd5212dc98a2fdc83f23edda745`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5f668c11a17c4a51f123f00768f27a5df2495652b03cca55ab40714fbf5799c1`.
 #pragma once
 
 #include <cstdint>
@@ -27,24 +27,24 @@ class TextInputSessionsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(const platform::TextInputClient::Field& field, TextInputSessionClient session, HaylenOwner owner) const {
-        const HaylenPlatformTextInputField fieldValue = platform::TextInputClient::Field::toC(field);
+    [[nodiscard]] HaylenHandle add(const haylen::platform::TextInputClient::Field& field, TextInputSessionClient session, HaylenOwner owner) const {
+        const HaylenPlatformTextInputField fieldValue = haylen::platform::TextInputClient::Field::toC(field);
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, &fieldValue, session.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
-    void update(HaylenHandle session, const platform::TextInputClient::Field& field) const {
-        const HaylenPlatformTextInputField fieldValue = platform::TextInputClient::Field::toC(field);
-        core::ContractGuard::Collector failure;
+    void update(HaylenHandle session, const haylen::platform::TextInputClient::Field& field) const {
+        const HaylenPlatformTextInputField fieldValue = haylen::platform::TextInputClient::Field::toC(field);
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, session, &fieldValue, failure.getError());
         failure.check(code, kName, "update");
     }
 
     void remove(HaylenHandle session) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, session, failure.getError());
         failure.check(code, kName, "remove");
     }

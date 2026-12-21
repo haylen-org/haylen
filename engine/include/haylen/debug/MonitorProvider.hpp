@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `7895c8b26be2d0dc32f5a2fdd43e0547d7dceba60335c9d25538ba1f59030d59`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `82de77a23ee17046445eb27a3e0f836e2bee1a419a9f088b724ffd10541152f8`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class MonitorProvider {
 
   private:
     static HaylenResult sampleEntry(void* self, double* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, MonitorClient::kName, "sample", {}}, [&] { *result = static_cast<MonitorProvider*>(self)->sample(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MonitorClient::kName, "sample", {}}, [&] { *result = static_cast<MonitorProvider*>(self)->sample(); });
     }
 
     [[nodiscard]] static const HaylenDebugMonitorTable& getTable() noexcept {

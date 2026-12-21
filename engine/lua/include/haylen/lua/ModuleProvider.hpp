@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `23ec4f01a231a3fe48bf7c1b572907ce513ab306d7bbf2c882b71075f0908403`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `03d79e39de0800f0a6e27e30bbc2570dc6a373f1cc0af10fe548a5ea33eb992a`.
 #pragma once
 
 #include <cstdint>
@@ -44,15 +44,15 @@ class ModuleProvider {
 
   private:
     static HaylenString getSourceEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, ModuleClient::kName, "getSource", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<ModuleProvider*>(self)->getSource()); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ModuleClient::kName, "getSource", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<ModuleProvider*>(self)->getSource()); });
     }
 
     static uint32_t getFieldCountEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, ModuleClient::kName, "getFieldCount", {}}, [&]() noexcept { return static_cast<ModuleProvider*>(self)->getFieldCount(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ModuleClient::kName, "getFieldCount", {}}, [&]() noexcept { return static_cast<ModuleProvider*>(self)->getFieldCount(); });
     }
 
     static HaylenResult getFieldEntry(void* self, uint32_t index, HaylenLuaModuleField* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ModuleClient::kName, "getField", {}}, [&] { *result = ModuleClient::Field::toC(static_cast<ModuleProvider*>(self)->getField(index)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModuleClient::kName, "getField", {}}, [&] { *result = ModuleClient::Field::toC(static_cast<ModuleProvider*>(self)->getField(index)); });
     }
 
     [[nodiscard]] static const HaylenLuaModuleTable& getTable() noexcept {

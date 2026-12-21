@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6fc8214f9a1d38fbc0ea4123661a92b41721252f588e13909e8110f57954b85b`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6a7ea32ad923557bf121a957be3ff4202ee20636e32a941b7c2c37eae420d237`.
 #pragma once
 
 #include <cstdint>
@@ -44,15 +44,15 @@ class TextInputSessionProvider {
 
   private:
     static HaylenResult editEntry(void* self, HaylenString text, int32_t selectionStart, int32_t selectionEnd, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "edit", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->edit(core::ContractValues::fromC(text), selectionStart, selectionEnd); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "edit", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->edit(haylen::core::ContractValues::fromC(text), selectionStart, selectionEnd); });
     }
 
     static HaylenResult submitEntry(void* self, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "submit", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->submit(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "submit", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->submit(); });
     }
 
     static HaylenResult endEntry(void* self, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "end", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->end(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "end", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->end(); });
     }
 
     [[nodiscard]] static const HaylenUiTextInputSessionTable& getTable() noexcept {

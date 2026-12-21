@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `35bc57253e1cbde975016ce1cd12c98480d81c1cc0ec7043d0c6076aa77bb656`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `4ffb0bf277132bc601eb119dbc4005b4cd9e842d8c6a3d0f2505a8b162528525`.
 #pragma once
 
 #include <cstdint>
@@ -27,18 +27,18 @@ class GlyphSetClient final {
             HaylenInputGlyphSetRequest result{};
             result.header.type = HAYLEN_INPUT_GLYPH_SET_REQUEST_TYPE;
             result.header.next = value.next;
-            result.binding = core::ContractValues::toC(value.binding);
+            result.binding = haylen::core::ContractValues::toC(value.binding);
             result.gamepad = value.gamepad;
             result.labels = static_cast<std::uint32_t>(value.labels);
-            result.gamepadName = core::ContractValues::toC(value.gamepadName);
+            result.gamepadName = haylen::core::ContractValues::toC(value.gamepadName);
             return result;
         }
         [[nodiscard]] static Request fromC(const HaylenInputGlyphSetRequest& value) noexcept {
             Request result;
-            result.binding = core::ContractValues::fromC(value.binding);
+            result.binding = haylen::core::ContractValues::fromC(value.binding);
             result.gamepad = value.gamepad;
             result.labels = static_cast<GamepadLabels>(value.labels);
-            result.gamepadName = core::ContractValues::fromC(value.gamepadName);
+            result.gamepadName = haylen::core::ContractValues::fromC(value.gamepadName);
             result.next = value.header.next;
             return result;
         }
@@ -59,10 +59,10 @@ class GlyphSetClient final {
     [[nodiscard]] std::string_view find(const GlyphSetClient::Request& request) const {
         const HaylenInputGlyphSetRequest requestValue = GlyphSetClient::Request::toC(request);
         HaylenString result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->find(self, &requestValue, &result, failure.getError());
         failure.check(code, kName, "find");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
   private:

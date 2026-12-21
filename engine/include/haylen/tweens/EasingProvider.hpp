@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `1a68f6a8dd43430dd225ca829af1714e845108a61a59f92c0911a54ec53bd3a0`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `940c9d6227890879fa5d271545828e63f34b55abf71cdd4e78eccbcc50827ae7`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class EasingProvider {
 
   private:
     static float applyEntry(void* self, float progress) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, EasingClient::kName, "apply", {}}, [&]() noexcept { return static_cast<EasingProvider*>(self)->apply(progress); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, EasingClient::kName, "apply", {}}, [&]() noexcept { return static_cast<EasingProvider*>(self)->apply(progress); });
     }
 
     [[nodiscard]] static const HaylenTweensEasingTable& getTable() noexcept {

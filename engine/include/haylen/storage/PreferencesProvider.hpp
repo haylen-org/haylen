@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `a706de15f5f0e1e8fb86bb6668bccb7bf3422b033072a82221a51222bc32cffa`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `5f009820a1ae3c2aadab0fffe695311a060a6639e537fdf5531dbfd8db4268f7`.
 #pragma once
 
 #include <cstdint>
@@ -44,15 +44,15 @@ class PreferencesProvider {
 
   private:
     static HaylenResult getEntry(void* self, HaylenString key, HaylenString* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PreferencesClient::kName, "get", {}}, [&] { *result = core::ContractValues::toC(static_cast<PreferencesProvider*>(self)->get(core::ContractValues::fromC(key))); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PreferencesClient::kName, "get", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<PreferencesProvider*>(self)->get(haylen::core::ContractValues::fromC(key))); });
     }
 
     static HaylenResult setEntry(void* self, HaylenString key, HaylenString value, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PreferencesClient::kName, "set", {}}, [&] { static_cast<PreferencesProvider*>(self)->set(core::ContractValues::fromC(key), core::ContractValues::fromC(value)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PreferencesClient::kName, "set", {}}, [&] { static_cast<PreferencesProvider*>(self)->set(haylen::core::ContractValues::fromC(key), haylen::core::ContractValues::fromC(value)); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenString key, bool* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PreferencesClient::kName, "remove", {}}, [&] { *result = static_cast<PreferencesProvider*>(self)->remove(core::ContractValues::fromC(key)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PreferencesClient::kName, "remove", {}}, [&] { *result = static_cast<PreferencesProvider*>(self)->remove(haylen::core::ContractValues::fromC(key)); });
     }
 
     [[nodiscard]] static const HaylenStoragePreferencesTable& getTable() noexcept {

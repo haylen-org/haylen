@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c7678cba0dc5f5219b244b65cfa54dcb4be2ecd29d9de1ea1ee41218a16b172d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7b5a561dff6d0039530dcfdfed6b591ec5a72fb31b736f41bc75017fac2b175b`.
 #pragma once
 
 #include <array>
@@ -46,18 +46,18 @@ class PeerConnectionsClient final {
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.channel = static_cast<std::uint32_t>(value.channel);
-            result.data = core::ContractValues::toC(value.data);
+            result.data = haylen::core::ContractValues::toC(value.data);
             result.roundTrip = value.roundTrip;
-            result.text = core::ContractValues::toC(value.text);
+            result.text = haylen::core::ContractValues::toC(value.text);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenPlatformPeerConnectionsEvent& value) noexcept {
             Event result;
             result.kind = static_cast<PeerConnectionsClient::EventKind>(value.kind);
             result.channel = static_cast<PeerConnectionClient::Channel>(value.channel);
-            result.data = core::ContractValues::fromC(value.data);
+            result.data = haylen::core::ContractValues::fromC(value.data);
             result.roundTrip = value.roundTrip;
-            result.text = core::ContractValues::fromC(value.text);
+            result.text = haylen::core::ContractValues::fromC(value.text);
             result.next = value.header.next;
             return result;
         }
@@ -78,11 +78,11 @@ class PeerConnectionsClient final {
 
     [[nodiscard]] PeerConnectionClient open(std::string_view configuration, HaylenCallback events) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->open(self, core::ContractValues::toC(configuration), events, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->open(self, haylen::core::ContractValues::toC(configuration), events, &result, failure.getError());
         failure.check(code, kName, "open");
         return PeerConnectionClient(result);
     }

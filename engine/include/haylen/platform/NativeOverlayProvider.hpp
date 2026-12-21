@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e012e32d5dfa02c823402828fe022fda51970de3cffbd432d3d02db445c77137`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7b6bdcb09aaf3c6f705cd6552e9f72b1535c5fd58fa7cab4e63e042d78a88de9`.
 #pragma once
 
 #include <cstdint>
@@ -45,19 +45,19 @@ class NativeOverlayProvider {
   private:
     static HaylenResult updateEntry(void* self, const HaylenPlatformNativeOverlayFrame* frame, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NativeOverlayClient::kName, "update", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_PLATFORM_NATIVE_OVERLAY_FRAME_TYPE, "haylen.platform.NativeOverlay.Frame"}}}, [&] {
-            core::ContractChain::requireKnown(frame->header.next, static_cast<NativeOverlayProvider*>(self)->getKnownChains(), NativeOverlayClient::kName, "update");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeOverlayClient::kName, "update", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_PLATFORM_NATIVE_OVERLAY_FRAME_TYPE, "haylen.platform.NativeOverlay.Frame"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<NativeOverlayProvider*>(self)->getKnownChains(), NativeOverlayClient::kName, "update");
             static_cast<NativeOverlayProvider*>(self)->update(NativeOverlayClient::Frame::fromC(*frame));
         });
         // clang-format on
     }
 
     static void getSurfaceEntry(void* self, HaylenPlatformGpuSurface* result) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, NativeOverlayClient::kName, "getSurface", {}}, [&]() noexcept { *result = GpuSurface::toC(static_cast<NativeOverlayProvider*>(self)->getSurface()); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NativeOverlayClient::kName, "getSurface", {}}, [&]() noexcept { *result = GpuSurface::toC(static_cast<NativeOverlayProvider*>(self)->getSurface()); });
     }
 
     static void releaseEntry(void* self) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, NativeOverlayClient::kName, "release", {}}, [&]() noexcept { static_cast<NativeOverlayProvider*>(self)->release(); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NativeOverlayClient::kName, "release", {}}, [&]() noexcept { static_cast<NativeOverlayProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenPlatformNativeOverlayTable& getTable() noexcept {

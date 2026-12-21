@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `3f668cb6f8246b68f21ea094346e6e567ccbd94c0d323f50742f800e04127f79`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `a0eb15c605e994e65c69d6f36b7e3dbcf920220405376658232cc3cb15b57d34`.
 #pragma once
 
 #include <string_view>
@@ -26,8 +26,8 @@ class CatalogSourceClient final {
     }
 
     void load(std::string_view language) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->load(self, core::ContractValues::toC(language), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->load(self, haylen::core::ContractValues::toC(language), failure.getError());
         failure.check(code, kName, "load");
     }
 

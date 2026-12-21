@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `0b2c4a9dd70a311b3d1bba28fafe1d9ce1f5f2251a5cad01ca6b0973f92bcaeb`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `27c7e702382fbc381e8e1655d326a823adb17a5a7a375fea097532105e5bf1b2`.
 #pragma once
 
 #include <cstdint>
@@ -44,11 +44,11 @@ class AccessibilityProvidersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString label, HaylenObject provider, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AccessibilityProvidersClient::kName, "add", {}}, [&] { *result = static_cast<AccessibilityProvidersProvider*>(self)->add(core::ContractValues::fromC(label), AccessibilityProviderClient(provider), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AccessibilityProvidersClient::kName, "add", {}}, [&] { *result = static_cast<AccessibilityProvidersProvider*>(self)->add(haylen::core::ContractValues::fromC(label), AccessibilityProviderClient(provider), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle provider, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AccessibilityProvidersClient::kName, "remove", {}}, [&] { static_cast<AccessibilityProvidersProvider*>(self)->remove(provider); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AccessibilityProvidersClient::kName, "remove", {}}, [&] { static_cast<AccessibilityProvidersProvider*>(self)->remove(provider); });
     }
 
     [[nodiscard]] static const HaylenUiAccessibilityProvidersTable& getTable() noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `716e021f87f9b16f6c052a9285281f9e95d4bc9bd3c7f74a265bfc659f6fb868`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `6b7c2f9c3029f5543e172ae42ae15c858c6b83dce57c28476db547a415110232`.
 #pragma once
 
 #include <cstdint>
@@ -42,11 +42,11 @@ class GlyphSetsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject set, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, GlyphSetsClient::kName, "add", {}}, [&] { *result = static_cast<GlyphSetsProvider*>(self)->add(GlyphSetClient(set), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GlyphSetsClient::kName, "add", {}}, [&] { *result = static_cast<GlyphSetsProvider*>(self)->add(GlyphSetClient(set), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle set, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, GlyphSetsClient::kName, "remove", {}}, [&] { static_cast<GlyphSetsProvider*>(self)->remove(set); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GlyphSetsClient::kName, "remove", {}}, [&] { static_cast<GlyphSetsProvider*>(self)->remove(set); });
     }
 
     [[nodiscard]] static const HaylenInputGlyphSetsTable& getTable() noexcept {

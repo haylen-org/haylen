@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `79746200820283265d8df07159451026b9d739d00eb0eb6fb370a155143aaebe`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `d40ff72605f629483a539291f41853c092cfe299baed85a1df5e71d6806dd37c`.
 #pragma once
 
 #include <cstdint>
@@ -45,15 +45,15 @@ class PaintersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject painter, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PaintersClient::kName, "add", {}}, [&] { *result = static_cast<PaintersProvider*>(self)->add(PainterClient(painter), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PaintersClient::kName, "add", {}}, [&] { *result = static_cast<PaintersProvider*>(self)->add(PainterClient(painter), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle painter, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PaintersClient::kName, "remove", {}}, [&] { static_cast<PaintersProvider*>(self)->remove(painter); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PaintersClient::kName, "remove", {}}, [&] { static_cast<PaintersProvider*>(self)->remove(painter); });
     }
 
     static HaylenResult paintAllEntry(void* self, uint32_t strokes, HaylenString label, uint32_t* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PaintersClient::kName, "paintAll", {}}, [&] { *result = static_cast<PaintersProvider*>(self)->paintAll(strokes, core::ContractValues::fromC(label)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PaintersClient::kName, "paintAll", {}}, [&] { *result = static_cast<PaintersProvider*>(self)->paintAll(strokes, haylen::core::ContractValues::fromC(label)); });
     }
 
     [[nodiscard]] static const HaylenTestPaintersTable& getTable() noexcept {

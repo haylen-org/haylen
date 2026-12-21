@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8570d24482e3a0f2624ff25ecc990de0cdaee791a7f8e465bac3e7368f7fe0eb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `27f0e1867a9cf2c63dc37b4bd8bbafa1db55b5af0383347518bc373b60a68f82`.
 #pragma once
 
 #include <cstdint>
@@ -74,7 +74,7 @@ class AudioPlaybackClient final {
     }
 
     [[nodiscard]] std::string_view getFailure() const noexcept {
-        return core::ContractValues::fromC(table->getFailure(self));
+        return haylen::core::ContractValues::fromC(table->getFailure(self));
     }
 
     void release() const noexcept {

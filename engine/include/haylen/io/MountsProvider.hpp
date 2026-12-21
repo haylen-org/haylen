@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `275953ee418694e6a4f45c95e5e7f4cc3463f57f7de9e1b0b01cae5bf827b39d`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `647666ea4352321337e6d1a3839782d6313c347c304126a84fb893055d4b829d`.
 #pragma once
 
 #include <cstdint>
@@ -44,11 +44,11 @@ class MountsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject package, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, MountsClient::kName, "add", {}}, [&] { *result = static_cast<MountsProvider*>(self)->add(core::ContractValues::fromC(name), PackageClient(package), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MountsClient::kName, "add", {}}, [&] { *result = static_cast<MountsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PackageClient(package), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle mount, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, MountsClient::kName, "remove", {}}, [&] { static_cast<MountsProvider*>(self)->remove(mount); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MountsClient::kName, "remove", {}}, [&] { static_cast<MountsProvider*>(self)->remove(mount); });
     }
 
     [[nodiscard]] static const HaylenIoMountsTable& getTable() noexcept {

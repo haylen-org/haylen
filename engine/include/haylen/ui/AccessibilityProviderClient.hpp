@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6305774d0475ec5967ecbccd9b42ec95d190a57a8c5f7c8d3aa042f8f744d4cb`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `9d08081dde36ab271c36a184b33328481e612971b36acb80af4558f615d30a74`.
 #pragma once
 
 #include <cstdint>
@@ -28,14 +28,14 @@ class AccessibilityProviderClient final {
     }
 
     void describe(AccessibilityElementsClient elements) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->describe(self, elements.getObject(), failure.getError());
         failure.check(code, kName, "describe");
     }
 
-    [[nodiscard]] bool perform(std::uint64_t element, platform::AccessibilityClient::Action action) const {
+    [[nodiscard]] bool perform(std::uint64_t element, haylen::platform::AccessibilityClient::Action action) const {
         bool result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->perform(self, element, static_cast<std::uint32_t>(action), &result, failure.getError());
         failure.check(code, kName, "perform");
         return result;

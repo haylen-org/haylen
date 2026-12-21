@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `ab6ec453c6e521dd69588977ac39db96c0f8991b1e4644d8491800024f1ad323`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `c2b7628902fda9e8e9df7c47bafee765fee828904227061ce5983afaa9adbe42`.
 #pragma once
 
 #include <string_view>
@@ -27,22 +27,22 @@ class PreferencesClient final {
 
     [[nodiscard]] std::string_view get(std::string_view key) const {
         HaylenString result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->get(self, core::ContractValues::toC(key), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->get(self, haylen::core::ContractValues::toC(key), &result, failure.getError());
         failure.check(code, kName, "get");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
     void set(std::string_view key, std::string_view value) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->set(self, core::ContractValues::toC(key), core::ContractValues::toC(value), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->set(self, haylen::core::ContractValues::toC(key), haylen::core::ContractValues::toC(value), failure.getError());
         failure.check(code, kName, "set");
     }
 
     [[nodiscard]] bool remove(std::string_view key) const {
         bool result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->remove(self, core::ContractValues::toC(key), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->remove(self, haylen::core::ContractValues::toC(key), &result, failure.getError());
         failure.check(code, kName, "remove");
         return result;
     }

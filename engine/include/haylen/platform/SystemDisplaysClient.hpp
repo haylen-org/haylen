@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e6e9a13bdb0d2df94a18aa1f837adffb8228d714bc20b920374caa19a76f7610`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a10b069b1e8256bb7be4ab99600c48e62ff0dcef66578bb84a6b797478535b13`.
 #pragma once
 
 #include <cstdint>
@@ -49,8 +49,8 @@ class SystemDisplaysClient final {
     struct Display {
         std::string_view id{};
         std::string_view name{};
-        math::Rect2D bounds{};
-        math::Rect2D workArea{};
+        haylen::math::Rect2D bounds{};
+        haylen::math::Rect2D workArea{};
         float scale{};
         float refreshRate{};
         float headroom{};
@@ -62,10 +62,10 @@ class SystemDisplaysClient final {
             HaylenPlatformSystemDisplaysDisplay result{};
             result.header.type = HAYLEN_PLATFORM_SYSTEM_DISPLAYS_DISPLAY_TYPE;
             result.header.next = value.next;
-            result.id = core::ContractValues::toC(value.id);
-            result.name = core::ContractValues::toC(value.name);
-            result.bounds = core::ContractValues::toC(value.bounds);
-            result.workArea = core::ContractValues::toC(value.workArea);
+            result.id = haylen::core::ContractValues::toC(value.id);
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.bounds = haylen::core::ContractValues::toC(value.bounds);
+            result.workArea = haylen::core::ContractValues::toC(value.workArea);
             result.scale = value.scale;
             result.refreshRate = value.refreshRate;
             result.headroom = value.headroom;
@@ -76,10 +76,10 @@ class SystemDisplaysClient final {
         }
         [[nodiscard]] static Display fromC(const HaylenPlatformSystemDisplaysDisplay& value) noexcept {
             Display result;
-            result.id = core::ContractValues::fromC(value.id);
-            result.name = core::ContractValues::fromC(value.name);
-            result.bounds = core::ContractValues::fromC(value.bounds);
-            result.workArea = core::ContractValues::fromC(value.workArea);
+            result.id = haylen::core::ContractValues::fromC(value.id);
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.bounds = haylen::core::ContractValues::fromC(value.bounds);
+            result.workArea = haylen::core::ContractValues::fromC(value.workArea);
             result.scale = value.scale;
             result.refreshRate = value.refreshRate;
             result.headroom = value.headroom;
@@ -125,7 +125,7 @@ class SystemDisplaysClient final {
 
     [[nodiscard]] SystemDisplaysClient::List getDisplays() const {
         HaylenPlatformSystemDisplaysList result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getDisplays(self, &result, failure.getError());
         failure.check(code, kName, "getDisplays");
         return SystemDisplaysClient::List::fromC(result);
@@ -133,10 +133,10 @@ class SystemDisplaysClient final {
 
     [[nodiscard]] std::string_view getWindowDisplayId() const {
         HaylenString result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getWindowDisplayId(self, &result, failure.getError());
         failure.check(code, kName, "getWindowDisplayId");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
     [[nodiscard]] bool hasUnlistedDisplays() const noexcept {
@@ -144,17 +144,17 @@ class SystemDisplaysClient final {
     }
 
     void requestEveryScreen(HaylenCallback answer) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->requestEveryScreen(self, answer, failure.getError());
         failure.check(code, kName, "requestEveryScreen");
     }
 
-    [[nodiscard]] math::Rect2D getWindowFrame() const {
+    [[nodiscard]] haylen::math::Rect2D getWindowFrame() const {
         HaylenRect result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getWindowFrame(self, &result, failure.getError());
         failure.check(code, kName, "getWindowFrame");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
   private:

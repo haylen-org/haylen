@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `77c2433d78e5550007fb41aba082143d388bf6af2cac21e301bf54dfbb46a2d6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b3b574b135436bc943cc678871922fcda3c14c4c7ed0926878a53e140ebe1c6c`.
 #pragma once
 
 #include <array>
@@ -28,8 +28,8 @@ class TurnScreenClient final {
     // What the screen shows.
     struct Request {
         TurnScreenClient::Orientation orientation{};
-        math::Color background{};
-        math::Color darkBackground{};
+        haylen::math::Color background{};
+        haylen::math::Color darkBackground{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformTurnScreenRequest toC(const Request& value) noexcept {
@@ -37,15 +37,15 @@ class TurnScreenClient final {
             result.header.type = HAYLEN_PLATFORM_TURN_SCREEN_REQUEST_TYPE;
             result.header.next = value.next;
             result.orientation = static_cast<std::uint32_t>(value.orientation);
-            result.background = core::ContractValues::toC(value.background);
-            result.darkBackground = core::ContractValues::toC(value.darkBackground);
+            result.background = haylen::core::ContractValues::toC(value.background);
+            result.darkBackground = haylen::core::ContractValues::toC(value.darkBackground);
             return result;
         }
         [[nodiscard]] static Request fromC(const HaylenPlatformTurnScreenRequest& value) noexcept {
             Request result;
             result.orientation = static_cast<TurnScreenClient::Orientation>(value.orientation);
-            result.background = core::ContractValues::fromC(value.background);
-            result.darkBackground = core::ContractValues::fromC(value.darkBackground);
+            result.background = haylen::core::ContractValues::fromC(value.background);
+            result.darkBackground = haylen::core::ContractValues::fromC(value.darkBackground);
             result.next = value.header.next;
             return result;
         }
@@ -80,10 +80,10 @@ class TurnScreenClient final {
 
     void show(const TurnScreenClient::Request& request) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformTurnScreenRequest requestValue = TurnScreenClient::Request::toC(request);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->show(self, &requestValue, failure.getError());
         failure.check(code, kName, "show");
     }

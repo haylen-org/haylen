@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f8ad2832670dd9c8939c3dba4e7391f3091b2ff4bd5c783bb9afe2c1955c971f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3ee3bd704a477fc54b2565ef6491e7590cdc0aa1d52162e32b2bd90f112fe7e4`.
 #pragma once
 
 #include <array>
@@ -67,11 +67,11 @@ class AudioOutputClient final {
 
     [[nodiscard]] AudioPlaybackClient open(const AudioOutputClient::Request& request, AudioMixClient mix) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformAudioOutputRequest requestValue = AudioOutputClient::Request::toC(request);
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->open(self, &requestValue, mix.getObject(), &result, failure.getError());
         failure.check(code, kName, "open");
         return AudioPlaybackClient(result);

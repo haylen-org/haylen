@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0e881af9e147548472bd2ee6006b104809da7c1f44e2cd07dfb1bf8e3d396387`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `56c083eb7ccf8f533ace02d0c8cdcd69892f55065fd425d579c3ce2c0d4161af`.
 #pragma once
 
 #include <cstdint>
@@ -46,24 +46,24 @@ class NativeCallsProvider {
 
   private:
     static HaylenResult getPluginsEntry(void* self, HaylenPlatformNativeCallsPlugins* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NativeCallsClient::kName, "getPlugins", {}}, [&] { *result = NativeCallsClient::Plugins::toC(static_cast<NativeCallsProvider*>(self)->getPlugins()); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeCallsClient::kName, "getPlugins", {}}, [&] { *result = NativeCallsClient::Plugins::toC(static_cast<NativeCallsProvider*>(self)->getPlugins()); });
     }
 
     static HaylenResult dispatchEntry(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NativeCallsClient::kName, "dispatch", {{call == nullptr ? nullptr : &call->header, HAYLEN_PLATFORM_NATIVE_CALLS_CALL_TYPE, "haylen.platform.NativeCalls.Call"}}}, [&] {
-            core::ContractChain::requireKnown(call->header.next, static_cast<NativeCallsProvider*>(self)->getKnownChains(), NativeCallsClient::kName, "dispatch");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeCallsClient::kName, "dispatch", {{call == nullptr ? nullptr : &call->header, HAYLEN_PLATFORM_NATIVE_CALLS_CALL_TYPE, "haylen.platform.NativeCalls.Call"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(call->header.next, static_cast<NativeCallsProvider*>(self)->getKnownChains(), NativeCallsClient::kName, "dispatch");
             static_cast<NativeCallsProvider*>(self)->dispatch(NativeCallsClient::Call::fromC(*call));
         });
         // clang-format on
     }
 
     static HaylenResult cancelEntry(void* self, uint64_t id, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NativeCallsClient::kName, "cancel", {}}, [&] { static_cast<NativeCallsProvider*>(self)->cancel(id); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeCallsClient::kName, "cancel", {}}, [&] { static_cast<NativeCallsProvider*>(self)->cancel(id); });
     }
 
     static HaylenResult reportErrorEntry(void* self, HaylenString report, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NativeCallsClient::kName, "reportError", {}}, [&] { static_cast<NativeCallsProvider*>(self)->reportError(core::ContractValues::fromC(report)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeCallsClient::kName, "reportError", {}}, [&] { static_cast<NativeCallsProvider*>(self)->reportError(haylen::core::ContractValues::fromC(report)); });
     }
 
     [[nodiscard]] static const HaylenPlatformNativeCallsTable& getTable() noexcept {

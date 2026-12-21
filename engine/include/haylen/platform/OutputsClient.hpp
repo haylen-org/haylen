@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0cdb2482965935681b6b3bb030129a2e1dda22c825fbe4fe95df36bf7eb3df6f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `887a365acedd258e74d6fc8b4d4a1109490a563336565efd6f78d09e49bacfa5`.
 #pragma once
 
 #include <array>
@@ -32,9 +32,9 @@ class OutputsClient final {
     // How an output opens.
     struct Options {
         bool fullscreen{};
-        math::Vec2 size{};
+        haylen::math::Vec2 size{};
         std::string_view title{};
-        math::Color clearColor{};
+        haylen::math::Color clearColor{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformOutputsOptions toC(const Options& value) noexcept {
@@ -42,17 +42,17 @@ class OutputsClient final {
             result.header.type = HAYLEN_PLATFORM_OUTPUTS_OPTIONS_TYPE;
             result.header.next = value.next;
             result.fullscreen = value.fullscreen;
-            result.size = core::ContractValues::toC(value.size);
-            result.title = core::ContractValues::toC(value.title);
-            result.clearColor = core::ContractValues::toC(value.clearColor);
+            result.size = haylen::core::ContractValues::toC(value.size);
+            result.title = haylen::core::ContractValues::toC(value.title);
+            result.clearColor = haylen::core::ContractValues::toC(value.clearColor);
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenPlatformOutputsOptions& value) noexcept {
             Options result;
             result.fullscreen = value.fullscreen;
-            result.size = core::ContractValues::fromC(value.size);
-            result.title = core::ContractValues::fromC(value.title);
-            result.clearColor = core::ContractValues::fromC(value.clearColor);
+            result.size = haylen::core::ContractValues::fromC(value.size);
+            result.title = haylen::core::ContractValues::fromC(value.title);
+            result.clearColor = haylen::core::ContractValues::fromC(value.clearColor);
             result.next = value.header.next;
             return result;
         }
@@ -75,7 +75,7 @@ class OutputsClient final {
             result.header.next = value.next;
             result.ended = value.ended;
             result.ending = static_cast<std::uint32_t>(value.ending);
-            result.reason = core::ContractValues::toC(value.reason);
+            result.reason = haylen::core::ContractValues::toC(value.reason);
             result.shown = value.shown;
             result.surface = GpuSurface::toC(value.surface);
             result.scale = value.scale;
@@ -86,7 +86,7 @@ class OutputsClient final {
             Report result;
             result.ended = value.ended;
             result.ending = static_cast<OutputsClient::Ending>(value.ending);
-            result.reason = core::ContractValues::fromC(value.reason);
+            result.reason = haylen::core::ContractValues::fromC(value.reason);
             result.shown = value.shown;
             result.surface = GpuSurface::fromC(value.surface);
             result.scale = value.scale;
@@ -111,14 +111,14 @@ class OutputsClient final {
 
     [[nodiscard]] std::string_view open(std::uint32_t number, std::string_view display, const OutputsClient::Options& options) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformOutputsOptions optionsValue = OutputsClient::Options::toC(options);
         HaylenString result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->open(self, number, core::ContractValues::toC(display), &optionsValue, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->open(self, number, haylen::core::ContractValues::toC(display), &optionsValue, &result, failure.getError());
         failure.check(code, kName, "open");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
     void close(std::uint32_t number) const noexcept {
@@ -139,11 +139,11 @@ class OutputsClient final {
 
     [[nodiscard]] GpuSurface prepareSurface(std::uint32_t number, const GpuSurface& native) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformGpuSurface nativeValue = GpuSurface::toC(native);
         HaylenPlatformGpuSurface result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->prepareSurface(self, number, &nativeValue, &result, failure.getError());
         failure.check(code, kName, "prepareSurface");
         return GpuSurface::fromC(result);

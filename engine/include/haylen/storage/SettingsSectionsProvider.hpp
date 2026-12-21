@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `8245e79ff6883329b33610364fad7998608b359bddfd3fa31e0a66673edb76f6`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `6516ab0e5e4617b866301f5d4141d508f8a0d2e8480edb83fc07fc0fb69ec548`.
 #pragma once
 
 #include <cstdint>
@@ -46,19 +46,19 @@ class SettingsSectionsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString key, HaylenObject section, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "add", {}}, [&] { *result = static_cast<SettingsSectionsProvider*>(self)->add(core::ContractValues::fromC(key), SettingsSectionClient(section), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "add", {}}, [&] { *result = static_cast<SettingsSectionsProvider*>(self)->add(haylen::core::ContractValues::fromC(key), SettingsSectionClient(section), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle section, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "remove", {}}, [&] { static_cast<SettingsSectionsProvider*>(self)->remove(section); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "remove", {}}, [&] { static_cast<SettingsSectionsProvider*>(self)->remove(section); });
     }
 
     static HaylenResult captureEntry(void* self, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "capture", {}}, [&] { static_cast<SettingsSectionsProvider*>(self)->capture(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "capture", {}}, [&] { static_cast<SettingsSectionsProvider*>(self)->capture(); });
     }
 
     static HaylenResult applyEntry(void* self, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "apply", {}}, [&] { static_cast<SettingsSectionsProvider*>(self)->apply(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "apply", {}}, [&] { static_cast<SettingsSectionsProvider*>(self)->apply(); });
     }
 
     [[nodiscard]] static const HaylenStorageSettingsSectionsTable& getTable() noexcept {

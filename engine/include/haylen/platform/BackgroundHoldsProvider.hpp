@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `515040f46900d95120ce933816798b0ec5e7ee81c98c3fba17dc6056f338d2db`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `36a1f630aa3e34d77804f7d00e7b4e85500eece541766fc816fcbae2a41a4397`.
 #pragma once
 
 #include <cstdint>
@@ -43,8 +43,8 @@ class BackgroundHoldsProvider {
   private:
     static HaylenResult holdEntry(void* self, HaylenCallback expired, const HaylenPlatformBackgroundHoldsOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, BackgroundHoldsClient::kName, "hold", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_BACKGROUND_HOLDS_OPTIONS_TYPE, "haylen.platform.BackgroundHolds.Options"}}}, [&] {
-            core::ContractChain::requireKnown(options->header.next, static_cast<BackgroundHoldsProvider*>(self)->getKnownChains(), BackgroundHoldsClient::kName, "hold");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BackgroundHoldsClient::kName, "hold", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_BACKGROUND_HOLDS_OPTIONS_TYPE, "haylen.platform.BackgroundHolds.Options"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<BackgroundHoldsProvider*>(self)->getKnownChains(), BackgroundHoldsClient::kName, "hold");
             *result = static_cast<BackgroundHoldsProvider*>(self)->hold(expired, BackgroundHoldsClient::Options::fromC(*options)).getObject();
         });
         // clang-format on

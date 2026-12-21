@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `902cb4d543be585c2f84d308d619588fc8586c17edbd0bf60696c6f047f78c9c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b517c0b5cb293f32ab431f3ca2b315dcf2be719ff2e561d8424ddebacf68dfb6`.
 #pragma once
 
 #include <array>
@@ -86,8 +86,8 @@ class AccessibilityClient final {
         std::uint64_t id{};
         std::uint64_t parent{};
         std::uint32_t order{};
-        math::Rect2D bounds{};
-        math::Vec2 offset{};
+        haylen::math::Rect2D bounds{};
+        haylen::math::Vec2 offset{};
         AccessibilityClient::Role role{};
         std::string_view label{};
         std::string_view value{};
@@ -109,12 +109,12 @@ class AccessibilityClient final {
             result.id = value.id;
             result.parent = value.parent;
             result.order = value.order;
-            result.bounds = core::ContractValues::toC(value.bounds);
-            result.offset = core::ContractValues::toC(value.offset);
+            result.bounds = haylen::core::ContractValues::toC(value.bounds);
+            result.offset = haylen::core::ContractValues::toC(value.offset);
             result.role = static_cast<std::uint32_t>(value.role);
-            result.label = core::ContractValues::toC(value.label);
-            result.value = core::ContractValues::toC(value.value);
-            result.hint = core::ContractValues::toC(value.hint);
+            result.label = haylen::core::ContractValues::toC(value.label);
+            result.value = haylen::core::ContractValues::toC(value.value);
+            result.hint = haylen::core::ContractValues::toC(value.hint);
             result.states = value.states;
             result.actions = value.actions;
             result.live = static_cast<std::uint32_t>(value.live);
@@ -133,12 +133,12 @@ class AccessibilityClient final {
             result.id = value.id;
             result.parent = value.parent;
             result.order = value.order;
-            result.bounds = core::ContractValues::fromC(value.bounds);
-            result.offset = core::ContractValues::fromC(value.offset);
+            result.bounds = haylen::core::ContractValues::fromC(value.bounds);
+            result.offset = haylen::core::ContractValues::fromC(value.offset);
             result.role = static_cast<AccessibilityClient::Role>(value.role);
-            result.label = core::ContractValues::fromC(value.label);
-            result.value = core::ContractValues::fromC(value.value);
-            result.hint = core::ContractValues::fromC(value.hint);
+            result.label = haylen::core::ContractValues::fromC(value.label);
+            result.value = haylen::core::ContractValues::fromC(value.value);
+            result.hint = haylen::core::ContractValues::fromC(value.hint);
             result.states = value.states;
             result.actions = value.actions;
             result.live = static_cast<AccessibilityClient::Live>(value.live);
@@ -205,10 +205,10 @@ class AccessibilityClient final {
 
     void update(const AccessibilityClient::Update& update) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformAccessibilityUpdate updateValue = AccessibilityClient::Update::toC(update);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, &updateValue, failure.getError());
         failure.check(code, kName, "update");
     }
@@ -217,7 +217,7 @@ class AccessibilityClient final {
         if (table == nullptr) {
             return;
         }
-        table->announce(self, core::ContractValues::toC(text), static_cast<std::uint32_t>(live));
+        table->announce(self, haylen::core::ContractValues::toC(text), static_cast<std::uint32_t>(live));
     }
 
   private:

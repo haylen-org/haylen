@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bf7d9445303605e464d8c40b33b9d31edc3962b8876bb4c28e6a41b577684ba5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `772ea39ffeb470b97b97384abd5f25a0011c5bf06259be16c0cceffef9dfee4e`.
 #pragma once
 
 #include <array>
@@ -59,7 +59,7 @@ class WindowClient final {
             HaylenPlatformWindowFullscreenTarget result{};
             result.header.type = HAYLEN_PLATFORM_WINDOW_FULLSCREEN_TARGET_TYPE;
             result.header.next = value.next;
-            result.display = core::ContractValues::toC(value.display);
+            result.display = haylen::core::ContractValues::toC(value.display);
             result.exclusive = value.exclusive;
             result.width = value.width;
             result.height = value.height;
@@ -69,7 +69,7 @@ class WindowClient final {
         }
         [[nodiscard]] static FullscreenTarget fromC(const HaylenPlatformWindowFullscreenTarget& value) noexcept {
             FullscreenTarget result;
-            result.display = core::ContractValues::fromC(value.display);
+            result.display = haylen::core::ContractValues::fromC(value.display);
             result.exclusive = value.exclusive;
             result.width = value.width;
             result.height = value.height;
@@ -115,9 +115,9 @@ class WindowClient final {
 
     void openFor(GpuApi api) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->openFor(self, static_cast<std::uint32_t>(api), failure.getError());
         failure.check(code, kName, "openFor");
     }
@@ -138,10 +138,10 @@ class WindowClient final {
 
     [[nodiscard]] GpuSurface getSurface() const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         HaylenPlatformGpuSurface result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getSurface(self, &result, failure.getError());
         failure.check(code, kName, "getSurface");
         return GpuSurface::fromC(result);
@@ -156,9 +156,9 @@ class WindowClient final {
 
     void renewContext() const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->renewContext(self, failure.getError());
         failure.check(code, kName, "renewContext");
     }
@@ -170,11 +170,11 @@ class WindowClient final {
         table->closeSurface(self);
     }
 
-    [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept {
+    [[nodiscard]] haylen::math::Vec2 getFramebufferSize() const noexcept {
         if (table == nullptr) {
             return {};
         }
-        return core::ContractValues::fromC(table->getFramebufferSize(self));
+        return haylen::core::ContractValues::fromC(table->getFramebufferSize(self));
     }
 
     [[nodiscard]] float getDpiScale() const noexcept {
@@ -193,10 +193,10 @@ class WindowClient final {
 
     void enterFullscreen(const WindowClient::FullscreenTarget& target, HaylenCallback answer) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformWindowFullscreenTarget targetValue = WindowClient::FullscreenTarget::toC(target);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->enterFullscreen(self, &targetValue, answer, failure.getError());
         failure.check(code, kName, "enterFullscreen");
     }
@@ -212,7 +212,7 @@ class WindowClient final {
         if (table == nullptr) {
             return;
         }
-        table->setTitle(self, core::ContractValues::toC(value));
+        table->setTitle(self, haylen::core::ContractValues::toC(value));
     }
 
     void setCursor(WindowClient::Cursor value) const noexcept {
@@ -224,10 +224,10 @@ class WindowClient final {
 
     void setMouseMode(WindowClient::MouseMode mode, const WindowClient::MouseModeOptions& options, HaylenCallback answer) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformWindowMouseModeOptions optionsValue = WindowClient::MouseModeOptions::toC(options);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setMouseMode(self, static_cast<std::uint32_t>(mode), &optionsValue, answer, failure.getError());
         failure.check(code, kName, "setMouseMode");
     }

@@ -37,7 +37,7 @@ class ContractEntry:
             local = f"{ContractNames.client(self.owner)}::{self.name}"
         else:
             local = self.name
-        return local if namespace == self.context else f"{self.context}::{local}"
+        return local if namespace == self.context else ContractNames.scope(namespace, self.context) + local
 
     def cpp_header(self) -> str:
         """The header of the C++ layer that declares the entry, relative to `engine/include`."""

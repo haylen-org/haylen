@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `866f94db1a0754d233b5ed89c2697047d183e22705b81febbfe1503ee63ae3de`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `aa8c371d54bde5f418ab1ba641662d0e2c769314eafc23d0af67b179c445f669`.
 #pragma once
 
 #include <cstdint>
@@ -46,17 +46,17 @@ class RecognizersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject recognizer, const HaylenString* types, size_t typesCount, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, RecognizersClient::kName, "add", {}}, [&] { *result = static_cast<RecognizersProvider*>(self)->add(RecognizerClient(recognizer), typesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(types, typesCount), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecognizersClient::kName, "add", {}}, [&] { *result = static_cast<RecognizersProvider*>(self)->add(RecognizerClient(recognizer), typesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(types, typesCount), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle recognizer, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, RecognizersClient::kName, "remove", {}}, [&] { static_cast<RecognizersProvider*>(self)->remove(recognizer); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecognizersClient::kName, "remove", {}}, [&] { static_cast<RecognizersProvider*>(self)->remove(recognizer); });
     }
 
     static HaylenResult emitEntry(void* self, HaylenHandle recognizer, const HaylenInputRecognizersGesture* gesture, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, RecognizersClient::kName, "emit", {{gesture == nullptr ? nullptr : &gesture->header, HAYLEN_INPUT_RECOGNIZERS_GESTURE_TYPE, "haylen.input.Recognizers.Gesture"}}}, [&] {
-            core::ContractChain::requireKnown(gesture->header.next, static_cast<RecognizersProvider*>(self)->getKnownChains(), RecognizersClient::kName, "emit");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecognizersClient::kName, "emit", {{gesture == nullptr ? nullptr : &gesture->header, HAYLEN_INPUT_RECOGNIZERS_GESTURE_TYPE, "haylen.input.Recognizers.Gesture"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(gesture->header.next, static_cast<RecognizersProvider*>(self)->getKnownChains(), RecognizersClient::kName, "emit");
             static_cast<RecognizersProvider*>(self)->emit(recognizer, RecognizersClient::Gesture::fromC(*gesture));
         });
         // clang-format on

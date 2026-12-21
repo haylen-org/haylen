@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d2974348eb57ca93fea9c09084d06cbe86f19b94c3fdf4f693e735d431b4140c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2bcb335c77595aa5668510830cd872b3249bb5cb37c1944e0a75075d772aa06b`.
 #pragma once
 
 #include <cstdint>
@@ -44,8 +44,8 @@ class AudioOutputProvider {
   private:
     static HaylenResult openEntry(void* self, const HaylenPlatformAudioOutputRequest* request, HaylenObject mix, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, AudioOutputClient::kName, "open", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_AUDIO_OUTPUT_REQUEST_TYPE, "haylen.platform.AudioOutput.Request"}}}, [&] {
-            core::ContractChain::requireKnown(request->header.next, static_cast<AudioOutputProvider*>(self)->getKnownChains(), AudioOutputClient::kName, "open");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, AudioOutputClient::kName, "open", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_AUDIO_OUTPUT_REQUEST_TYPE, "haylen.platform.AudioOutput.Request"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<AudioOutputProvider*>(self)->getKnownChains(), AudioOutputClient::kName, "open");
             *result = static_cast<AudioOutputProvider*>(self)->open(AudioOutputClient::Request::fromC(*request), AudioMixClient(mix)).getObject();
         });
         // clang-format on

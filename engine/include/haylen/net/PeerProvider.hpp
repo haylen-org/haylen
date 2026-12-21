@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `080ec6e487a7f19baaafec3af42dc1421fd700e8665393a1e954e83b0de1c614`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1f5b92ca8bf83d52edad2b5777d1be9e567fc6a0ecb94e490a4a90ab5243a3b7`.
 #pragma once
 
 #include <cstddef>
@@ -49,35 +49,35 @@ class PeerProvider {
 
   private:
     static uint32_t getLocalPlayerEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, PeerClient::kName, "getLocalPlayer", {}}, [&]() noexcept { return static_cast<PeerProvider*>(self)->getLocalPlayer(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, PeerClient::kName, "getLocalPlayer", {}}, [&]() noexcept { return static_cast<PeerProvider*>(self)->getLocalPlayer(); });
     }
 
     static uint32_t getRoleEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, PeerClient::kName, "getRole", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<PeerProvider*>(self)->getRole()); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, PeerClient::kName, "getRole", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<PeerProvider*>(self)->getRole()); });
     }
 
     static uint64_t getMaxMessageSizeEntry(void* self, uint32_t channel) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, PeerClient::kName, "getMaxMessageSize", {}}, [&]() noexcept { return static_cast<PeerProvider*>(self)->getMaxMessageSize(static_cast<PeerClient::Channel>(channel)); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, PeerClient::kName, "getMaxMessageSize", {}}, [&]() noexcept { return static_cast<PeerProvider*>(self)->getMaxMessageSize(static_cast<PeerClient::Channel>(channel)); });
     }
 
     static HaylenResult sendEntry(void* self, uint32_t player, uint32_t channel, HaylenBytes data, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PeerClient::kName, "send", {}}, [&] { static_cast<PeerProvider*>(self)->send(player, static_cast<PeerClient::Channel>(channel), core::ContractValues::fromC(data)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeerClient::kName, "send", {}}, [&] { static_cast<PeerProvider*>(self)->send(player, static_cast<PeerClient::Channel>(channel), haylen::core::ContractValues::fromC(data)); });
     }
 
     static void receiveEntry(void* self, HaylenSink events) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, PeerClient::kName, "receive", {}}, [&]() noexcept { static_cast<PeerProvider*>(self)->receive(events); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, PeerClient::kName, "receive", {}}, [&]() noexcept { static_cast<PeerProvider*>(self)->receive(events); });
     }
 
     static HaylenResult getStatsEntry(void* self, uint32_t player, HaylenNetPeerStats* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PeerClient::kName, "getStats", {}}, [&] { *result = PeerClient::Stats::toC(static_cast<PeerProvider*>(self)->getStats(player)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeerClient::kName, "getStats", {}}, [&] { *result = PeerClient::Stats::toC(static_cast<PeerProvider*>(self)->getStats(player)); });
     }
 
     static HaylenResult disconnectEntry(void* self, uint32_t player, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PeerClient::kName, "disconnect", {}}, [&] { static_cast<PeerProvider*>(self)->disconnect(player); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeerClient::kName, "disconnect", {}}, [&] { static_cast<PeerProvider*>(self)->disconnect(player); });
     }
 
     static void releaseEntry(void* self) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, PeerClient::kName, "release", {}}, [&]() noexcept { static_cast<PeerProvider*>(self)->release(); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, PeerClient::kName, "release", {}}, [&]() noexcept { static_cast<PeerProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenNetPeerTable& getTable() noexcept {

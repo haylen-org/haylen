@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ad63fe3cc31d214514dc28958ec6e1ef3045a2f85ed894a22d657141020afc5a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5b26f845602136903a1b8a77cb02571b164ded68bf6946c09429ab9dc9770f5e`.
 #pragma once
 
 #include <cstdint>
@@ -35,14 +35,14 @@ class WindowSizeProvider {
         return {};
     }
 
-    virtual void requestSize(math::Vec2 points) noexcept = 0;
+    virtual void requestSize(haylen::math::Vec2 points) noexcept = 0;
 
   protected:
     WindowSizeProvider() = default;
 
   private:
     static void requestSizeEntry(void* self, HaylenVec2 points) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, WindowSizeClient::kName, "requestSize", {}}, [&]() noexcept { static_cast<WindowSizeProvider*>(self)->requestSize(core::ContractValues::fromC(points)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowSizeClient::kName, "requestSize", {}}, [&]() noexcept { static_cast<WindowSizeProvider*>(self)->requestSize(haylen::core::ContractValues::fromC(points)); });
     }
 
     [[nodiscard]] static const HaylenPlatformWindowSizeTable& getTable() noexcept {

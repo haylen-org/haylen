@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b36af51c0e0cd6c052efb58e3113191eb9330fd70ce997cbefd9bca37a7d3ae4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7290682345279e58371a8b77d76fb1f4ffa858741b2b5c16944e06c1e596ed0f`.
 #pragma once
 
 #include <cstdint>
@@ -40,30 +40,30 @@ class SystemDisplaysProvider {
     [[nodiscard]] virtual std::string_view getWindowDisplayId() = 0;
     [[nodiscard]] virtual bool hasUnlistedDisplays() noexcept = 0;
     virtual void requestEveryScreen(HaylenCallback answer) = 0;
-    [[nodiscard]] virtual math::Rect2D getWindowFrame() = 0;
+    [[nodiscard]] virtual haylen::math::Rect2D getWindowFrame() = 0;
 
   protected:
     SystemDisplaysProvider() = default;
 
   private:
     static HaylenResult getDisplaysEntry(void* self, HaylenPlatformSystemDisplaysList* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SystemDisplaysClient::kName, "getDisplays", {}}, [&] { *result = SystemDisplaysClient::List::toC(static_cast<SystemDisplaysProvider*>(self)->getDisplays()); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SystemDisplaysClient::kName, "getDisplays", {}}, [&] { *result = SystemDisplaysClient::List::toC(static_cast<SystemDisplaysProvider*>(self)->getDisplays()); });
     }
 
     static HaylenResult getWindowDisplayIdEntry(void* self, HaylenString* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SystemDisplaysClient::kName, "getWindowDisplayId", {}}, [&] { *result = core::ContractValues::toC(static_cast<SystemDisplaysProvider*>(self)->getWindowDisplayId()); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SystemDisplaysClient::kName, "getWindowDisplayId", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<SystemDisplaysProvider*>(self)->getWindowDisplayId()); });
     }
 
     static bool hasUnlistedDisplaysEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, SystemDisplaysClient::kName, "hasUnlistedDisplays", {}}, [&]() noexcept { return static_cast<SystemDisplaysProvider*>(self)->hasUnlistedDisplays(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SystemDisplaysClient::kName, "hasUnlistedDisplays", {}}, [&]() noexcept { return static_cast<SystemDisplaysProvider*>(self)->hasUnlistedDisplays(); });
     }
 
     static HaylenResult requestEveryScreenEntry(void* self, HaylenCallback answer, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SystemDisplaysClient::kName, "requestEveryScreen", {}}, [&] { static_cast<SystemDisplaysProvider*>(self)->requestEveryScreen(answer); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SystemDisplaysClient::kName, "requestEveryScreen", {}}, [&] { static_cast<SystemDisplaysProvider*>(self)->requestEveryScreen(answer); });
     }
 
     static HaylenResult getWindowFrameEntry(void* self, HaylenRect* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SystemDisplaysClient::kName, "getWindowFrame", {}}, [&] { *result = core::ContractValues::toC(static_cast<SystemDisplaysProvider*>(self)->getWindowFrame()); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SystemDisplaysClient::kName, "getWindowFrame", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<SystemDisplaysProvider*>(self)->getWindowFrame()); });
     }
 
     [[nodiscard]] static const HaylenPlatformSystemDisplaysTable& getTable() noexcept {

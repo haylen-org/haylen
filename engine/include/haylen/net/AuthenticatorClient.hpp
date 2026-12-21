@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `0b53b5ea3757e241c4b979ba6b1dd4ac64e34f2b3d0b278ee8df3a3c6ac6922e`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `eb649a208b593186d134a59afad05b6b027f387219f6529589519d9a0722e0f1`.
 #pragma once
 
 #include <array>
@@ -40,19 +40,19 @@ class AuthenticatorClient final {
             result.header.type = HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
-            result.account = core::ContractValues::toC(value.account);
-            result.name = core::ContractValues::toC(value.name);
-            result.ticket = core::ContractValues::toC(value.ticket);
-            result.message = core::ContractValues::toC(value.message);
+            result.account = haylen::core::ContractValues::toC(value.account);
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.ticket = haylen::core::ContractValues::toC(value.ticket);
+            result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static SignIn fromC(const HaylenNetAuthenticatorSignIn& value) noexcept {
             SignIn result;
             result.outcome = static_cast<AuthenticatorClient::Outcome>(value.outcome);
-            result.account = core::ContractValues::fromC(value.account);
-            result.name = core::ContractValues::fromC(value.name);
-            result.ticket = core::ContractValues::fromC(value.ticket);
-            result.message = core::ContractValues::fromC(value.message);
+            result.account = haylen::core::ContractValues::fromC(value.account);
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.ticket = haylen::core::ContractValues::fromC(value.ticket);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
         }
@@ -70,14 +70,14 @@ class AuthenticatorClient final {
         return {table, self};
     }
 
-    void signIn(const core::Variant& options, HaylenCallback done) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->signIn(self, core::ContractValues::toC(options), done, failure.getError());
+    void signIn(const haylen::core::Variant& options, HaylenCallback done) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->signIn(self, haylen::core::ContractValues::toC(options), done, failure.getError());
         failure.check(code, kName, "signIn");
     }
 
     void signOut() const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->signOut(self, failure.getError());
         failure.check(code, kName, "signOut");
     }

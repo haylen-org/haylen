@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `57833e10208a0496d51ca1cf5a8149c12d6f4a83ffb46a42a68ef2fd847a076e`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `288c0959ac50c520de34c7cb9382e50bca0a57309b6bfb2760f5a67b3de78147`.
 #pragma once
 
 #include <cstdint>
@@ -29,14 +29,14 @@ class ComponentKindsClient final {
 
     [[nodiscard]] HaylenHandle add(std::string_view kind, std::uint32_t type, ComponentKindClient component, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->add(self, core::ContractValues::toC(kind), type, component.getObject(), owner, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(kind), type, component.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle component) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, component, failure.getError());
         failure.check(code, kName, "remove");
     }

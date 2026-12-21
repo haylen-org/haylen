@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `7b955b29236b450ac96970a7e591b5655bb37a3414836a45d2881b9ac1cbbde7`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `69ebf09d385b93236b08746caffeaf6eba3a090722c9764f8b0bc004c3d673ab`.
 #pragma once
 
 #include <cstdint>
@@ -24,12 +24,12 @@ class PackageClient final {
             HaylenIoPackageFile result{};
             result.header.type = HAYLEN_IO_PACKAGE_FILE_TYPE;
             result.header.next = value.next;
-            result.path = core::ContractValues::toC(value.path);
+            result.path = haylen::core::ContractValues::toC(value.path);
             return result;
         }
         [[nodiscard]] static File fromC(const HaylenIoPackageFile& value) noexcept {
             File result;
-            result.path = core::ContractValues::fromC(value.path);
+            result.path = haylen::core::ContractValues::fromC(value.path);
             result.next = value.header.next;
             return result;
         }
@@ -48,31 +48,31 @@ class PackageClient final {
     }
 
     void list(std::string_view directory, HaylenSink files) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->list(self, core::ContractValues::toC(directory), files, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->list(self, haylen::core::ContractValues::toC(directory), files, failure.getError());
         failure.check(code, kName, "list");
     }
 
     [[nodiscard]] bool exists(std::string_view path) const {
         bool result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->exists(self, core::ContractValues::toC(path), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->exists(self, haylen::core::ContractValues::toC(path), &result, failure.getError());
         failure.check(code, kName, "exists");
         return result;
     }
 
     [[nodiscard]] std::uint64_t getSize(std::string_view path) const {
         uint64_t result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->getSize(self, core::ContractValues::toC(path), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getSize(self, haylen::core::ContractValues::toC(path), &result, failure.getError());
         failure.check(code, kName, "getSize");
         return result;
     }
 
     [[nodiscard]] PackageReaderClient open(std::string_view path) const {
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->open(self, core::ContractValues::toC(path), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->open(self, haylen::core::ContractValues::toC(path), &result, failure.getError());
         failure.check(code, kName, "open");
         return PackageReaderClient(result);
     }

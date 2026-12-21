@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e464b34b956fbaabb59e4cc6ee86d326099f05568f4e41216ae33fba5f219565`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1d1f939dbe664f4065bbb54f1c168919b238d7d9143f826e126fc6fb97be9e84`.
 #pragma once
 
 #include <cstdint>
@@ -36,14 +36,14 @@ class TransportProvider {
         return {};
     }
 
-    [[nodiscard]] virtual PeerClient open(PeerClient::Role role, const core::Variant& options) = 0;
+    [[nodiscard]] virtual PeerClient open(PeerClient::Role role, const haylen::core::Variant& options) = 0;
 
   protected:
     TransportProvider() = default;
 
   private:
     static HaylenResult openEntry(void* self, uint32_t role, HaylenVariant options, HaylenObject* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TransportClient::kName, "open", {}}, [&] { *result = static_cast<TransportProvider*>(self)->open(static_cast<PeerClient::Role>(role), core::ContractValues::fromC(options)).getObject(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransportClient::kName, "open", {}}, [&] { *result = static_cast<TransportProvider*>(self)->open(static_cast<PeerClient::Role>(role), haylen::core::ContractValues::fromC(options)).getObject(); });
     }
 
     [[nodiscard]] static const HaylenNetTransportTable& getTable() noexcept {

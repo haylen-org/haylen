@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a48c5660c2c622507c7cbc4b79edefbb6a7f1b59d3e110f7c4081d4cf2c17298`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `06b6435f2798b300d4afc403d5c1acb0a1fd505882be9e0d7120bfeff6afa07c`.
 #pragma once
 
 #include <array>
@@ -39,7 +39,7 @@ class UsersClient final {
             result.mouse = value.mouse;
             result.gamepad = value.gamepad;
             result.virtualControls = value.virtualControls;
-            result.virtualPrefix = core::ContractValues::toC(value.virtualPrefix);
+            result.virtualPrefix = haylen::core::ContractValues::toC(value.virtualPrefix);
             return result;
         }
         [[nodiscard]] static Pairing fromC(const HaylenInputUsersPairing& value) noexcept {
@@ -48,7 +48,7 @@ class UsersClient final {
             result.mouse = value.mouse;
             result.gamepad = value.gamepad;
             result.virtualControls = value.virtualControls;
-            result.virtualPrefix = core::ContractValues::fromC(value.virtualPrefix);
+            result.virtualPrefix = haylen::core::ContractValues::fromC(value.virtualPrefix);
             result.next = value.header.next;
             return result;
         }
@@ -80,48 +80,48 @@ class UsersClient final {
         static constexpr std::string_view kName = "UserDeviceLost";
 
         // Reads the fields of the event for the type registry by their places, so the inspector, the listeners of every plugin and the scripts read it, while nothing writes it.
-        class Accessors final : public core::TypeAccessorsProvider {
+        class Accessors final : public haylen::core::TypeAccessorsProvider {
           public:
-            [[nodiscard]] const core::Variant& read(HaylenInstance target, std::uint32_t property) override {
+            [[nodiscard]] const haylen::core::Variant& read(HaylenInstance target, std::uint32_t property) override {
                 const auto& event = *static_cast<const HaylenInputUsersUserDeviceLost*>(target.pointer);
                 switch (property) {
                 case 0:
-                    value = core::Variant::fromInteger(static_cast<std::int64_t>(event.user));
+                    value = haylen::core::Variant::fromInteger(static_cast<std::int64_t>(event.user));
                     break;
                 case 1:
-                    value = core::Variant::fromInteger(static_cast<std::int64_t>(event.gamepad));
+                    value = haylen::core::Variant::fromInteger(static_cast<std::int64_t>(event.gamepad));
                     break;
                 default:
-                    throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \"UserDeviceLost\" has no property at that place.");
+                    throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The event \"UserDeviceLost\" has no property at that place.");
                 }
                 return value;
             }
-            void write(HaylenInstance, std::uint32_t, const core::Variant&) override {
-                throw core::ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \"UserDeviceLost\" are read-only.");
+            void write(HaylenInstance, std::uint32_t, const haylen::core::Variant&) override {
+                throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \"UserDeviceLost\" are read-only.");
             }
-            [[nodiscard]] const core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
-                throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \"UserDeviceLost\" has no methods.");
+            [[nodiscard]] const haylen::core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
+                throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The event \"UserDeviceLost\" has no methods.");
             }
             [[nodiscard]] bool isValid(HaylenInstance) noexcept override {
                 return true;
             }
 
           private:
-            core::Variant value;
+            haylen::core::Variant value;
         };
 
         // Registers the type of the event through `haylen.core.Types`, which its publisher does once in its start before it emits the event, and returns the id of the type, which `emit` and the listeners take.
-        [[nodiscard]] static std::uint32_t addType(const core::TypesClient& types) {
+        [[nodiscard]] static std::uint32_t addType(const haylen::core::TypesClient& types) {
             static const std::array<HaylenCoreTypesProperty, 2> properties{{
-                core::TypesClient::Property::toC({.name = "user", .kind = core::TypesClient::Kind::Integer, .access = core::TypesClient::Access::ReadOnly}),
-                core::TypesClient::Property::toC({.name = "gamepad", .kind = core::TypesClient::Kind::Integer, .access = core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "user", .kind = haylen::core::TypesClient::Kind::Integer, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "gamepad", .kind = haylen::core::TypesClient::Kind::Integer, .access = haylen::core::TypesClient::Access::ReadOnly}),
             }};
             static Accessors& accessors = *new Accessors();
-            return types.add({.name = kName, .category = core::TypesClient::Category::Event, .properties = properties, .methods = {}}, accessors.getClient());
+            return types.add({.name = kName, .category = haylen::core::TypesClient::Category::Event, .properties = properties, .methods = {}}, accessors.getClient());
         }
 
         // Publishes the event through `haylen.core.Events` as the type that `addType` returned, on a channel or on none for an empty text, and tells whether a listener consumed it.
-        [[nodiscard]] static bool emit(const core::EventsClient& events, std::uint32_t type, const UserDeviceLost& published, std::string_view channel) {
+        [[nodiscard]] static bool emit(const haylen::core::EventsClient& events, std::uint32_t type, const UserDeviceLost& published, std::string_view channel) {
             HaylenInputUsersUserDeviceLost form = toC(published);
             return events.emit({.type = type, .pointer = &form}, channel);
         }
@@ -153,48 +153,48 @@ class UsersClient final {
         static constexpr std::string_view kName = "UserDeviceRegained";
 
         // Reads the fields of the event for the type registry by their places, so the inspector, the listeners of every plugin and the scripts read it, while nothing writes it.
-        class Accessors final : public core::TypeAccessorsProvider {
+        class Accessors final : public haylen::core::TypeAccessorsProvider {
           public:
-            [[nodiscard]] const core::Variant& read(HaylenInstance target, std::uint32_t property) override {
+            [[nodiscard]] const haylen::core::Variant& read(HaylenInstance target, std::uint32_t property) override {
                 const auto& event = *static_cast<const HaylenInputUsersUserDeviceRegained*>(target.pointer);
                 switch (property) {
                 case 0:
-                    value = core::Variant::fromInteger(static_cast<std::int64_t>(event.user));
+                    value = haylen::core::Variant::fromInteger(static_cast<std::int64_t>(event.user));
                     break;
                 case 1:
-                    value = core::Variant::fromInteger(static_cast<std::int64_t>(event.gamepad));
+                    value = haylen::core::Variant::fromInteger(static_cast<std::int64_t>(event.gamepad));
                     break;
                 default:
-                    throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \"UserDeviceRegained\" has no property at that place.");
+                    throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The event \"UserDeviceRegained\" has no property at that place.");
                 }
                 return value;
             }
-            void write(HaylenInstance, std::uint32_t, const core::Variant&) override {
-                throw core::ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \"UserDeviceRegained\" are read-only.");
+            void write(HaylenInstance, std::uint32_t, const haylen::core::Variant&) override {
+                throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \"UserDeviceRegained\" are read-only.");
             }
-            [[nodiscard]] const core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
-                throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \"UserDeviceRegained\" has no methods.");
+            [[nodiscard]] const haylen::core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
+                throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The event \"UserDeviceRegained\" has no methods.");
             }
             [[nodiscard]] bool isValid(HaylenInstance) noexcept override {
                 return true;
             }
 
           private:
-            core::Variant value;
+            haylen::core::Variant value;
         };
 
         // Registers the type of the event through `haylen.core.Types`, which its publisher does once in its start before it emits the event, and returns the id of the type, which `emit` and the listeners take.
-        [[nodiscard]] static std::uint32_t addType(const core::TypesClient& types) {
+        [[nodiscard]] static std::uint32_t addType(const haylen::core::TypesClient& types) {
             static const std::array<HaylenCoreTypesProperty, 2> properties{{
-                core::TypesClient::Property::toC({.name = "user", .kind = core::TypesClient::Kind::Integer, .access = core::TypesClient::Access::ReadOnly}),
-                core::TypesClient::Property::toC({.name = "gamepad", .kind = core::TypesClient::Kind::Integer, .access = core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "user", .kind = haylen::core::TypesClient::Kind::Integer, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "gamepad", .kind = haylen::core::TypesClient::Kind::Integer, .access = haylen::core::TypesClient::Access::ReadOnly}),
             }};
             static Accessors& accessors = *new Accessors();
-            return types.add({.name = kName, .category = core::TypesClient::Category::Event, .properties = properties, .methods = {}}, accessors.getClient());
+            return types.add({.name = kName, .category = haylen::core::TypesClient::Category::Event, .properties = properties, .methods = {}}, accessors.getClient());
         }
 
         // Publishes the event through `haylen.core.Events` as the type that `addType` returned, on a channel or on none for an empty text, and tells whether a listener consumed it.
-        [[nodiscard]] static bool emit(const core::EventsClient& events, std::uint32_t type, const UserDeviceRegained& published, std::string_view channel) {
+        [[nodiscard]] static bool emit(const haylen::core::EventsClient& events, std::uint32_t type, const UserDeviceRegained& published, std::string_view channel) {
             HaylenInputUsersUserDeviceRegained form = toC(published);
             return events.emit({.type = type, .pointer = &form}, channel);
         }
@@ -215,7 +215,7 @@ class UsersClient final {
     [[nodiscard]] std::uint32_t add(const UsersClient::Pairing& pairing, HaylenOwner owner) const {
         const HaylenInputUsersPairing pairingValue = UsersClient::Pairing::toC(pairing);
         uint32_t result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, &pairingValue, owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
@@ -223,7 +223,7 @@ class UsersClient final {
 
     void pair(std::uint32_t user, const UsersClient::Pairing& pairing) const {
         const HaylenInputUsersPairing pairingValue = UsersClient::Pairing::toC(pairing);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->pair(self, user, &pairingValue, failure.getError());
         failure.check(code, kName, "pair");
     }
@@ -238,7 +238,7 @@ class UsersClient final {
 
     [[nodiscard]] bool isLost(std::uint32_t user) const {
         bool result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->isLost(self, user, &result, failure.getError());
         failure.check(code, kName, "isLost");
         return result;

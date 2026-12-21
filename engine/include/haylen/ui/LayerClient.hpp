@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `4b42168e7a6d598f7dd76e092d4d94f7cf429118eba123cd14d22116500828f5`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a4b6087a03248776dc89e03ca745640ecf0783f1e2b992b842faf727d6cd6bc4`.
 #pragma once
 
 #include <array>
@@ -65,8 +65,8 @@ class LayerClient final {
         LayerClient::PointerPhase phase{};
         std::uint64_t id{};
         LayerClient::PointerDevice device{};
-        math::Vec2 position{};
-        math::Vec2 scroll{};
+        haylen::math::Vec2 position{};
+        haylen::math::Vec2 scroll{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiLayerPointer toC(const Pointer& value) noexcept {
@@ -76,8 +76,8 @@ class LayerClient final {
             result.phase = static_cast<std::uint32_t>(value.phase);
             result.id = value.id;
             result.device = static_cast<std::uint32_t>(value.device);
-            result.position = core::ContractValues::toC(value.position);
-            result.scroll = core::ContractValues::toC(value.scroll);
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.scroll = haylen::core::ContractValues::toC(value.scroll);
             return result;
         }
         [[nodiscard]] static Pointer fromC(const HaylenUiLayerPointer& value) noexcept {
@@ -85,8 +85,8 @@ class LayerClient final {
             result.phase = static_cast<LayerClient::PointerPhase>(value.phase);
             result.id = value.id;
             result.device = static_cast<LayerClient::PointerDevice>(value.device);
-            result.position = core::ContractValues::fromC(value.position);
-            result.scroll = core::ContractValues::fromC(value.scroll);
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.scroll = haylen::core::ContractValues::fromC(value.scroll);
             result.next = value.header.next;
             return result;
         }
@@ -105,7 +105,7 @@ class LayerClient final {
             HaylenUiLayerKey result{};
             result.header.type = HAYLEN_UI_LAYER_KEY_TYPE;
             result.header.next = value.next;
-            result.key = core::ContractValues::toC(value.key);
+            result.key = haylen::core::ContractValues::toC(value.key);
             result.down = value.down;
             result.repeat = value.repeat;
             result.modifiers = value.modifiers;
@@ -114,7 +114,7 @@ class LayerClient final {
         }
         [[nodiscard]] static Key fromC(const HaylenUiLayerKey& value) noexcept {
             Key result;
-            result.key = core::ContractValues::fromC(value.key);
+            result.key = haylen::core::ContractValues::fromC(value.key);
             result.down = value.down;
             result.repeat = value.repeat;
             result.modifiers = value.modifiers;
@@ -162,14 +162,14 @@ class LayerClient final {
         return {table, self};
     }
 
-    [[nodiscard]] bool hitTest(math::Vec2 point) const noexcept {
-        return table->hitTest(self, core::ContractValues::toC(point));
+    [[nodiscard]] bool hitTest(haylen::math::Vec2 point) const noexcept {
+        return table->hitTest(self, haylen::core::ContractValues::toC(point));
     }
 
     [[nodiscard]] bool handlePointer(const LayerClient::Pointer& event) const {
         const HaylenUiLayerPointer eventValue = LayerClient::Pointer::toC(event);
         bool result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->handlePointer(self, &eventValue, &result, failure.getError());
         failure.check(code, kName, "handlePointer");
         return result;
@@ -178,7 +178,7 @@ class LayerClient final {
     [[nodiscard]] bool handleKey(const LayerClient::Key& event) const {
         const HaylenUiLayerKey eventValue = LayerClient::Key::toC(event);
         bool result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->handleKey(self, &eventValue, &result, failure.getError());
         failure.check(code, kName, "handleKey");
         return result;
@@ -187,14 +187,14 @@ class LayerClient final {
     [[nodiscard]] bool handleAction(const LayerClient::Action& event) const {
         const HaylenUiLayerAction eventValue = LayerClient::Action::toC(event);
         bool result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->handleAction(self, &eventValue, &result, failure.getError());
         failure.check(code, kName, "handleAction");
         return result;
     }
 
     void draw(PainterClient painter) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->draw(self, painter.getObject(), failure.getError());
         failure.check(code, kName, "draw");
     }

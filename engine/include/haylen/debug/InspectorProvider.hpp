@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `8caf9c385c49e471994b0e6e91b7ecd5fc1811e6ee39ee2673eb646a8360684a`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `f762d505107115a4cc85595cb9969facf39a5ee2560f8e71a8c9ca5ac7b5cf5b`.
 #pragma once
 
 #include <cstdint>
@@ -45,19 +45,19 @@ class InspectorProvider {
 
   private:
     static HaylenResult setVisibleEntry(void* self, bool visible, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, InspectorClient::kName, "setVisible", {}}, [&] { static_cast<InspectorProvider*>(self)->setVisible(visible); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InspectorClient::kName, "setVisible", {}}, [&] { static_cast<InspectorProvider*>(self)->setVisible(visible); });
     }
 
     static bool isVisibleEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, InspectorClient::kName, "isVisible", {}}, [&]() noexcept { return static_cast<InspectorProvider*>(self)->isVisible(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, InspectorClient::kName, "isVisible", {}}, [&]() noexcept { return static_cast<InspectorProvider*>(self)->isVisible(); });
     }
 
     static HaylenResult listEntry(void* self, HaylenString path, HaylenString* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, InspectorClient::kName, "list", {}}, [&] { *result = core::ContractValues::toC(static_cast<InspectorProvider*>(self)->list(core::ContractValues::fromC(path))); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InspectorClient::kName, "list", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<InspectorProvider*>(self)->list(haylen::core::ContractValues::fromC(path))); });
     }
 
     static HaylenResult setEntry(void* self, HaylenString path, HaylenString value, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, InspectorClient::kName, "set", {}}, [&] { static_cast<InspectorProvider*>(self)->set(core::ContractValues::fromC(path), core::ContractValues::fromC(value)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InspectorClient::kName, "set", {}}, [&] { static_cast<InspectorProvider*>(self)->set(haylen::core::ContractValues::fromC(path), haylen::core::ContractValues::fromC(value)); });
     }
 
     [[nodiscard]] static const HaylenDebugInspectorTable& getTable() noexcept {

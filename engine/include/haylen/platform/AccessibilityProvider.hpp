@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cc151c1c1269308792904df0608dbad6239e3d52ae680e89da73e7c9d1bdd837`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `321d6e30ed1dd1887f9d429f0a1f395d8da12dc5ed1385c05c2b11e0af3a2aac`.
 #pragma once
 
 #include <cstdint>
@@ -45,20 +45,20 @@ class AccessibilityProvider {
 
   private:
     static bool isWantedEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, AccessibilityClient::kName, "isWanted", {}}, [&]() noexcept { return static_cast<AccessibilityProvider*>(self)->isWanted(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, AccessibilityClient::kName, "isWanted", {}}, [&]() noexcept { return static_cast<AccessibilityProvider*>(self)->isWanted(); });
     }
 
     static HaylenResult updateEntry(void* self, const HaylenPlatformAccessibilityUpdate* update, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AccessibilityClient::kName, "update", {{update == nullptr ? nullptr : &update->header, HAYLEN_PLATFORM_ACCESSIBILITY_UPDATE_TYPE, "haylen.platform.Accessibility.Update"}}}, [&] {
-            core::ContractChain::requireKnown(update->header.next, static_cast<AccessibilityProvider*>(self)->getKnownChains(), AccessibilityClient::kName, "update");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AccessibilityClient::kName, "update", {{update == nullptr ? nullptr : &update->header, HAYLEN_PLATFORM_ACCESSIBILITY_UPDATE_TYPE, "haylen.platform.Accessibility.Update"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(update->header.next, static_cast<AccessibilityProvider*>(self)->getKnownChains(), AccessibilityClient::kName, "update");
             static_cast<AccessibilityProvider*>(self)->update(AccessibilityClient::Update::fromC(*update));
         });
         // clang-format on
     }
 
     static void announceEntry(void* self, HaylenString text, uint32_t live) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, AccessibilityClient::kName, "announce", {}}, [&]() noexcept { static_cast<AccessibilityProvider*>(self)->announce(core::ContractValues::fromC(text), static_cast<AccessibilityClient::Live>(live)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, AccessibilityClient::kName, "announce", {}}, [&]() noexcept { static_cast<AccessibilityProvider*>(self)->announce(haylen::core::ContractValues::fromC(text), static_cast<AccessibilityClient::Live>(live)); });
     }
 
     [[nodiscard]] static const HaylenPlatformAccessibilityTable& getTable() noexcept {

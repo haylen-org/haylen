@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `580a09a94d1d6d71642bae30acfeae663853d88e24ca516653235066a8367fba`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `266a7e67d2adaec5dd92cd04372948e01ed899413aad29349a088c22c21cf788`.
 #pragma once
 
 #include <cstdint>
@@ -27,19 +27,19 @@ class TextInputSessionClient final {
     }
 
     void edit(std::string_view text, std::int32_t selectionStart, std::int32_t selectionEnd) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->edit(self, core::ContractValues::toC(text), selectionStart, selectionEnd, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->edit(self, haylen::core::ContractValues::toC(text), selectionStart, selectionEnd, failure.getError());
         failure.check(code, kName, "edit");
     }
 
     void submit() const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->submit(self, failure.getError());
         failure.check(code, kName, "submit");
     }
 
     void end() const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->end(self, failure.getError());
         failure.check(code, kName, "end");
     }

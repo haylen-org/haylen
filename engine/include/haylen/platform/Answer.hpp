@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `604aa70c3bcb0926777c8ecfdefc132e3a65e6de3c835a0c36d645eb953261c3`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8fe99c75dcf6141e38f6a1be3e3a4e626df8b426c5f5711ea168c84b121a5f44`.
 #pragma once
 
 #include <cstdint>
@@ -27,14 +27,14 @@ struct Answer {
         result.state = static_cast<std::uint32_t>(value.state);
         result.missing = value.missing.data();
         result.missingCount = value.missing.size();
-        result.message = core::ContractValues::toC(value.message);
+        result.message = haylen::core::ContractValues::toC(value.message);
         return result;
     }
     [[nodiscard]] static Answer fromC(const HaylenPlatformAnswer& value) noexcept {
         Answer result;
         result.state = static_cast<AnswerState>(value.state);
         result.missing = value.missingCount == 0 ? std::span<const HaylenPlatformAnswerRequirement>() : std::span<const HaylenPlatformAnswerRequirement>(value.missing, value.missingCount);
-        result.message = core::ContractValues::fromC(value.message);
+        result.message = haylen::core::ContractValues::fromC(value.message);
         result.next = value.header.next;
         return result;
     }

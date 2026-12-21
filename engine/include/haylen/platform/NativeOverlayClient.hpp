@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4a993c662a8faf16d4cc3737128ba8ff0e703caac31c4fc80346fadc4de86479`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `08ba08f29b53d12c058fef7c6042022fd111fc77dd4ec4a6a419a6cf18f0e719`.
 #pragma once
 
 #include <cstdint>
@@ -18,7 +18,7 @@ class NativeOverlayClient final {
   public:
     // Where an overlay lies in one frame.
     struct Frame {
-        math::Rect2D rect{};
+        haylen::math::Rect2D rect{};
         std::uint32_t layer{};
         bool visible{};
         const HaylenStruct* next = nullptr;
@@ -27,14 +27,14 @@ class NativeOverlayClient final {
             HaylenPlatformNativeOverlayFrame result{};
             result.header.type = HAYLEN_PLATFORM_NATIVE_OVERLAY_FRAME_TYPE;
             result.header.next = value.next;
-            result.rect = core::ContractValues::toC(value.rect);
+            result.rect = haylen::core::ContractValues::toC(value.rect);
             result.layer = value.layer;
             result.visible = value.visible;
             return result;
         }
         [[nodiscard]] static Frame fromC(const HaylenPlatformNativeOverlayFrame& value) noexcept {
             Frame result;
-            result.rect = core::ContractValues::fromC(value.rect);
+            result.rect = haylen::core::ContractValues::fromC(value.rect);
             result.layer = value.layer;
             result.visible = value.visible;
             result.next = value.header.next;
@@ -56,7 +56,7 @@ class NativeOverlayClient final {
 
     void update(const NativeOverlayClient::Frame& frame) const {
         const HaylenPlatformNativeOverlayFrame frameValue = NativeOverlayClient::Frame::toC(frame);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, &frameValue, failure.getError());
         failure.check(code, kName, "update");
     }

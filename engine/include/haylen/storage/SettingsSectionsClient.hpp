@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `759267600b2e77b2aa97a5e56d8dc19b5ac8f7004c32239874c6cf87b0190ede`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `866f14809742643a0bd486991eb5f4c2533e24b907b7426ebbc63a8826450baa`.
 #pragma once
 
 #include <cstdint>
@@ -29,26 +29,26 @@ class SettingsSectionsClient final {
 
     [[nodiscard]] HaylenHandle add(std::string_view key, SettingsSectionClient section, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->add(self, core::ContractValues::toC(key), section.getObject(), owner, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(key), section.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle section) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, section, failure.getError());
         failure.check(code, kName, "remove");
     }
 
     void capture() const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->capture(self, failure.getError());
         failure.check(code, kName, "capture");
     }
 
     void apply() const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->apply(self, failure.getError());
         failure.check(code, kName, "apply");
     }

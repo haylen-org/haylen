@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8c4f18018c02879fcb0151d1d469d9de06e5aa389945c9b3a09550bcb3fc04cc`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `22baed452ada1fed347c58015b1971fded47aef797198880ca8af8fe1b46194d`.
 #pragma once
 
 #include <cstdint>
@@ -38,13 +38,13 @@ class PainterProvider {
         return {};
     }
 
-    virtual void fillRect(math::Rect2D bounds, float radius, math::Color color) noexcept = 0;
-    virtual void strokeRect(math::Rect2D bounds, float radius, float width, math::Color color) noexcept = 0;
-    virtual void fillCircle(math::Vec2 center, float radius, math::Color color) noexcept = 0;
-    virtual void drawLine(math::Vec2 from, math::Vec2 to, float width, math::Color color) noexcept = 0;
-    virtual void drawText(math::Rect2D bounds, std::string_view text, math::Color color) = 0;
-    virtual void drawImage(std::string_view path, math::Rect2D bounds, math::Color tint) = 0;
-    virtual void pushClip(math::Rect2D bounds, float radius) noexcept = 0;
+    virtual void fillRect(haylen::math::Rect2D bounds, float radius, haylen::math::Color color) noexcept = 0;
+    virtual void strokeRect(haylen::math::Rect2D bounds, float radius, float width, haylen::math::Color color) noexcept = 0;
+    virtual void fillCircle(haylen::math::Vec2 center, float radius, haylen::math::Color color) noexcept = 0;
+    virtual void drawLine(haylen::math::Vec2 from, haylen::math::Vec2 to, float width, haylen::math::Color color) noexcept = 0;
+    virtual void drawText(haylen::math::Rect2D bounds, std::string_view text, haylen::math::Color color) = 0;
+    virtual void drawImage(std::string_view path, haylen::math::Rect2D bounds, haylen::math::Color tint) = 0;
+    virtual void pushClip(haylen::math::Rect2D bounds, float radius) noexcept = 0;
     virtual void popClip() = 0;
 
   protected:
@@ -52,35 +52,35 @@ class PainterProvider {
 
   private:
     static void fillRectEntry(void* self, HaylenRect bounds, float radius, HaylenColor color) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, PainterClient::kName, "fillRect", {}}, [&]() noexcept { static_cast<PainterProvider*>(self)->fillRect(core::ContractValues::fromC(bounds), radius, core::ContractValues::fromC(color)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "fillRect", {}}, [&]() noexcept { static_cast<PainterProvider*>(self)->fillRect(haylen::core::ContractValues::fromC(bounds), radius, haylen::core::ContractValues::fromC(color)); });
     }
 
     static void strokeRectEntry(void* self, HaylenRect bounds, float radius, float width, HaylenColor color) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, PainterClient::kName, "strokeRect", {}}, [&]() noexcept { static_cast<PainterProvider*>(self)->strokeRect(core::ContractValues::fromC(bounds), radius, width, core::ContractValues::fromC(color)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "strokeRect", {}}, [&]() noexcept { static_cast<PainterProvider*>(self)->strokeRect(haylen::core::ContractValues::fromC(bounds), radius, width, haylen::core::ContractValues::fromC(color)); });
     }
 
     static void fillCircleEntry(void* self, HaylenVec2 center, float radius, HaylenColor color) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, PainterClient::kName, "fillCircle", {}}, [&]() noexcept { static_cast<PainterProvider*>(self)->fillCircle(core::ContractValues::fromC(center), radius, core::ContractValues::fromC(color)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "fillCircle", {}}, [&]() noexcept { static_cast<PainterProvider*>(self)->fillCircle(haylen::core::ContractValues::fromC(center), radius, haylen::core::ContractValues::fromC(color)); });
     }
 
     static void drawLineEntry(void* self, HaylenVec2 from, HaylenVec2 to, float width, HaylenColor color) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, PainterClient::kName, "drawLine", {}}, [&]() noexcept { static_cast<PainterProvider*>(self)->drawLine(core::ContractValues::fromC(from), core::ContractValues::fromC(to), width, core::ContractValues::fromC(color)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "drawLine", {}}, [&]() noexcept { static_cast<PainterProvider*>(self)->drawLine(haylen::core::ContractValues::fromC(from), haylen::core::ContractValues::fromC(to), width, haylen::core::ContractValues::fromC(color)); });
     }
 
     static HaylenResult drawTextEntry(void* self, HaylenRect bounds, HaylenString text, HaylenColor color, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PainterClient::kName, "drawText", {}}, [&] { static_cast<PainterProvider*>(self)->drawText(core::ContractValues::fromC(bounds), core::ContractValues::fromC(text), core::ContractValues::fromC(color)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "drawText", {}}, [&] { static_cast<PainterProvider*>(self)->drawText(haylen::core::ContractValues::fromC(bounds), haylen::core::ContractValues::fromC(text), haylen::core::ContractValues::fromC(color)); });
     }
 
     static HaylenResult drawImageEntry(void* self, HaylenString path, HaylenRect bounds, HaylenColor tint, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PainterClient::kName, "drawImage", {}}, [&] { static_cast<PainterProvider*>(self)->drawImage(core::ContractValues::fromC(path), core::ContractValues::fromC(bounds), core::ContractValues::fromC(tint)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "drawImage", {}}, [&] { static_cast<PainterProvider*>(self)->drawImage(haylen::core::ContractValues::fromC(path), haylen::core::ContractValues::fromC(bounds), haylen::core::ContractValues::fromC(tint)); });
     }
 
     static void pushClipEntry(void* self, HaylenRect bounds, float radius) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, PainterClient::kName, "pushClip", {}}, [&]() noexcept { static_cast<PainterProvider*>(self)->pushClip(core::ContractValues::fromC(bounds), radius); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "pushClip", {}}, [&]() noexcept { static_cast<PainterProvider*>(self)->pushClip(haylen::core::ContractValues::fromC(bounds), radius); });
     }
 
     static HaylenResult popClipEntry(void* self, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PainterClient::kName, "popClip", {}}, [&] { static_cast<PainterProvider*>(self)->popClip(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "popClip", {}}, [&] { static_cast<PainterProvider*>(self)->popClip(); });
     }
 
     [[nodiscard]] static const HaylenUiPainterTable& getTable() noexcept {

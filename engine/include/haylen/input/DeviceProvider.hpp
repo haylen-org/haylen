@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `52301161acde15b84dcb0003654f8f43a96ab648c2748509fd5c3ed0b3575442`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `439cb4767d9c62a8b0f91810231a6be769f7cddccebbb0205806d4157d0a54f3`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class DeviceProvider {
 
   private:
     static HaylenResult rumbleEntry(void* self, float low, float high, float seconds, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DeviceClient::kName, "rumble", {}}, [&] { static_cast<DeviceProvider*>(self)->rumble(low, high, seconds); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "rumble", {}}, [&] { static_cast<DeviceProvider*>(self)->rumble(low, high, seconds); });
     }
 
     [[nodiscard]] static const HaylenInputDeviceTable& getTable() noexcept {

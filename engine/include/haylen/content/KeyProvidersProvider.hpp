@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `d994fa8d81b7f37cbff0d76a85d84645e8273de841bc6afb548dbaaaa9b59c9f`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `fb3a045430c13941be3b243cb41902e52af5b3ecac4103182c203a3f2b6ab44a`.
 #pragma once
 
 #include <cstdint>
@@ -42,11 +42,11 @@ class KeyProvidersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject provider, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, KeyProvidersClient::kName, "add", {}}, [&] { *result = static_cast<KeyProvidersProvider*>(self)->add(KeyProviderClient(provider), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, KeyProvidersClient::kName, "add", {}}, [&] { *result = static_cast<KeyProvidersProvider*>(self)->add(KeyProviderClient(provider), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle provider, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, KeyProvidersClient::kName, "remove", {}}, [&] { static_cast<KeyProvidersProvider*>(self)->remove(provider); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, KeyProvidersClient::kName, "remove", {}}, [&] { static_cast<KeyProvidersProvider*>(self)->remove(provider); });
     }
 
     [[nodiscard]] static const HaylenContentKeyProvidersTable& getTable() noexcept {

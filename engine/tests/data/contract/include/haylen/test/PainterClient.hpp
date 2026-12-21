@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `410afc61eb930930f526978df64793500323da92134eaf788db38780c8e2d756`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `2d9ed907519ff402ec376a59f4d85ee44bff636bdc9b2f22dd2ec43142153315`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class PainterClient final {
 
     [[nodiscard]] std::uint32_t paint(std::uint32_t strokes) const {
         uint32_t result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->paint(self, strokes, &result, failure.getError());
         failure.check(code, kName, "paint");
         return result;

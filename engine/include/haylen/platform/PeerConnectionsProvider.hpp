@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e925cd5bd6df047705116dc6041d05c5d6a75e66d44895a2bc3ac6e140674c76`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cdeaaada5024c43fb89c85827e8b6c82de42b76a7f27a2aed54fdd0c38169969`.
 #pragma once
 
 #include <cstdint>
@@ -43,7 +43,7 @@ class PeerConnectionsProvider {
 
   private:
     static HaylenResult openEntry(void* self, HaylenString configuration, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PeerConnectionsClient::kName, "open", {}}, [&] { *result = static_cast<PeerConnectionsProvider*>(self)->open(core::ContractValues::fromC(configuration), events).getObject(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeerConnectionsClient::kName, "open", {}}, [&] { *result = static_cast<PeerConnectionsProvider*>(self)->open(haylen::core::ContractValues::fromC(configuration), events).getObject(); });
     }
 
     [[nodiscard]] static const HaylenPlatformPeerConnectionsTable& getTable() noexcept {

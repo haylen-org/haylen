@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `f65d5a0b6ce152bf98b1afb178bb058a7f05e501535fdbf0a1e0c71b47b5c955`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `72f7c88bb7e17f3be0d33578f675d715c639ae08bcc26dec53e8729caaf04d3c`.
 #pragma once
 
 #include <cstdint>
@@ -35,7 +35,7 @@ class AuthenticatorProvider {
         return {};
     }
 
-    virtual void signIn(const core::Variant& options, HaylenCallback done) = 0;
+    virtual void signIn(const haylen::core::Variant& options, HaylenCallback done) = 0;
     virtual void signOut() = 0;
 
   protected:
@@ -43,11 +43,11 @@ class AuthenticatorProvider {
 
   private:
     static HaylenResult signInEntry(void* self, HaylenVariant options, HaylenCallback done, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AuthenticatorClient::kName, "signIn", {}}, [&] { static_cast<AuthenticatorProvider*>(self)->signIn(core::ContractValues::fromC(options), done); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AuthenticatorClient::kName, "signIn", {}}, [&] { static_cast<AuthenticatorProvider*>(self)->signIn(haylen::core::ContractValues::fromC(options), done); });
     }
 
     static HaylenResult signOutEntry(void* self, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AuthenticatorClient::kName, "signOut", {}}, [&] { static_cast<AuthenticatorProvider*>(self)->signOut(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AuthenticatorClient::kName, "signOut", {}}, [&] { static_cast<AuthenticatorProvider*>(self)->signOut(); });
     }
 
     [[nodiscard]] static const HaylenNetAuthenticatorTable& getTable() noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ad17c86f6ab417a471437596f0413ffb50abe458decb4dfdd85eae85a5558337`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `35ad2cd7709cd3d9da5b08f858054948c852251dcfe53ae2acaf1643c34bdc87`.
 #pragma once
 
 #include <cstdint>
@@ -48,35 +48,35 @@ class DeviceScreenProvider {
 
   private:
     static void getSafeAreaInsetsEntry(void* self, HaylenPlatformEdgeInsets* result) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getSafeAreaInsets", {}}, [&]() noexcept { *result = EdgeInsets::toC(static_cast<DeviceScreenProvider*>(self)->getSafeAreaInsets()); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getSafeAreaInsets", {}}, [&]() noexcept { *result = EdgeInsets::toC(static_cast<DeviceScreenProvider*>(self)->getSafeAreaInsets()); });
     }
 
     static uint32_t getOrientationEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getOrientation", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<DeviceScreenProvider*>(self)->getOrientation()); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getOrientation", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<DeviceScreenProvider*>(self)->getOrientation()); });
     }
 
     static HaylenResult lockOrientationEntry(void* self, uint32_t orientation, HaylenCallback answer, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "lockOrientation", {}}, [&] { static_cast<DeviceScreenProvider*>(self)->lockOrientation(static_cast<DeviceScreenClient::Orientation>(orientation), answer); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "lockOrientation", {}}, [&] { static_cast<DeviceScreenProvider*>(self)->lockOrientation(static_cast<DeviceScreenClient::Orientation>(orientation), answer); });
     }
 
     static void setStatusBarEntry(void* self, uint32_t value) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "setStatusBar", {}}, [&]() noexcept { static_cast<DeviceScreenProvider*>(self)->setStatusBar(static_cast<DeviceScreenClient::StatusBar>(value)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "setStatusBar", {}}, [&]() noexcept { static_cast<DeviceScreenProvider*>(self)->setStatusBar(static_cast<DeviceScreenClient::StatusBar>(value)); });
     }
 
     static float getStatusBarHeightEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getStatusBarHeight", {}}, [&]() noexcept { return static_cast<DeviceScreenProvider*>(self)->getStatusBarHeight(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getStatusBarHeight", {}}, [&]() noexcept { return static_cast<DeviceScreenProvider*>(self)->getStatusBarHeight(); });
     }
 
     static void setSystemGesturesEntry(void* self, uint32_t value) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "setSystemGestures", {}}, [&]() noexcept { static_cast<DeviceScreenProvider*>(self)->setSystemGestures(static_cast<DeviceScreenClient::SystemGestures>(value)); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "setSystemGestures", {}}, [&]() noexcept { static_cast<DeviceScreenProvider*>(self)->setSystemGestures(static_cast<DeviceScreenClient::SystemGestures>(value)); });
     }
 
     static void getFoldEntry(void* self, HaylenPlatformDeviceScreenFold* result) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getFold", {}}, [&]() noexcept { *result = DeviceScreenClient::Fold::toC(static_cast<DeviceScreenProvider*>(self)->getFold()); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getFold", {}}, [&]() noexcept { *result = DeviceScreenClient::Fold::toC(static_cast<DeviceScreenProvider*>(self)->getFold()); });
     }
 
     static void getCutoutsEntry(void* self, HaylenPlatformDeviceScreenCutouts* result) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getCutouts", {}}, [&]() noexcept { *result = DeviceScreenClient::Cutouts::toC(static_cast<DeviceScreenProvider*>(self)->getCutouts()); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getCutouts", {}}, [&]() noexcept { *result = DeviceScreenClient::Cutouts::toC(static_cast<DeviceScreenProvider*>(self)->getCutouts()); });
     }
 
     [[nodiscard]] static const HaylenPlatformDeviceScreenTable& getTable() noexcept {

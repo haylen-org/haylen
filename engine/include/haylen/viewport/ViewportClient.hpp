@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `916dbf5d38948ace8cd5ef23769a24d0a21e6e57939d3c91621b5cd3d3a93a87`.
+// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `3da8ccdd32932472bc3e922149bdb3ea03872e8290b4a4944ca4c2c9a82403d2`.
 #pragma once
 
 #include <cstdint>
@@ -19,34 +19,34 @@ class ViewportClient final {
   public:
     // How the design space maps onto the framebuffer now.
     struct Mapping {
-        math::Vec2 framebufferSize{};
-        math::Vec2 designSize{};
+        haylen::math::Vec2 framebufferSize{};
+        haylen::math::Vec2 designSize{};
         ScalingPolicy scaling{};
-        math::Rect2D pixelRect{};
-        math::Rect2D visibleRect{};
-        math::Rect2D safeRect{};
+        haylen::math::Rect2D pixelRect{};
+        haylen::math::Rect2D visibleRect{};
+        haylen::math::Rect2D safeRect{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenViewportViewportMapping toC(const Mapping& value) noexcept {
             HaylenViewportViewportMapping result{};
             result.header.type = HAYLEN_VIEWPORT_VIEWPORT_MAPPING_TYPE;
             result.header.next = value.next;
-            result.framebufferSize = core::ContractValues::toC(value.framebufferSize);
-            result.designSize = core::ContractValues::toC(value.designSize);
+            result.framebufferSize = haylen::core::ContractValues::toC(value.framebufferSize);
+            result.designSize = haylen::core::ContractValues::toC(value.designSize);
             result.scaling = static_cast<std::uint32_t>(value.scaling);
-            result.pixelRect = core::ContractValues::toC(value.pixelRect);
-            result.visibleRect = core::ContractValues::toC(value.visibleRect);
-            result.safeRect = core::ContractValues::toC(value.safeRect);
+            result.pixelRect = haylen::core::ContractValues::toC(value.pixelRect);
+            result.visibleRect = haylen::core::ContractValues::toC(value.visibleRect);
+            result.safeRect = haylen::core::ContractValues::toC(value.safeRect);
             return result;
         }
         [[nodiscard]] static Mapping fromC(const HaylenViewportViewportMapping& value) noexcept {
             Mapping result;
-            result.framebufferSize = core::ContractValues::fromC(value.framebufferSize);
-            result.designSize = core::ContractValues::fromC(value.designSize);
+            result.framebufferSize = haylen::core::ContractValues::fromC(value.framebufferSize);
+            result.designSize = haylen::core::ContractValues::fromC(value.designSize);
             result.scaling = static_cast<ScalingPolicy>(value.scaling);
-            result.pixelRect = core::ContractValues::fromC(value.pixelRect);
-            result.visibleRect = core::ContractValues::fromC(value.visibleRect);
-            result.safeRect = core::ContractValues::fromC(value.safeRect);
+            result.pixelRect = haylen::core::ContractValues::fromC(value.pixelRect);
+            result.visibleRect = haylen::core::ContractValues::fromC(value.visibleRect);
+            result.safeRect = haylen::core::ContractValues::fromC(value.safeRect);
             result.next = value.header.next;
             return result;
         }
@@ -74,18 +74,18 @@ class ViewportClient final {
         table->setScaling(self, static_cast<std::uint32_t>(scaling));
     }
 
-    void setDesignSize(math::Vec2 size) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setDesignSize(self, core::ContractValues::toC(size), failure.getError());
+    void setDesignSize(haylen::math::Vec2 size) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setDesignSize(self, haylen::core::ContractValues::toC(size), failure.getError());
         failure.check(code, kName, "setDesignSize");
     }
 
-    [[nodiscard]] math::Vec2 toDesign(math::Vec2 point) const noexcept {
-        return core::ContractValues::fromC(table->toDesign(self, core::ContractValues::toC(point)));
+    [[nodiscard]] haylen::math::Vec2 toDesign(haylen::math::Vec2 point) const noexcept {
+        return haylen::core::ContractValues::fromC(table->toDesign(self, haylen::core::ContractValues::toC(point)));
     }
 
-    [[nodiscard]] math::Vec2 toFramebuffer(math::Vec2 point) const noexcept {
-        return core::ContractValues::fromC(table->toFramebuffer(self, core::ContractValues::toC(point)));
+    [[nodiscard]] haylen::math::Vec2 toFramebuffer(haylen::math::Vec2 point) const noexcept {
+        return haylen::core::ContractValues::fromC(table->toFramebuffer(self, haylen::core::ContractValues::toC(point)));
     }
 
   private:

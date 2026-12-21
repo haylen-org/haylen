@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `ce2403080230cf2624a794afbe6585e7dd0eb8d2eda9581a6c7de7ad18395a27`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `7efe73e30bd492fa53ab5a2cece4b2e48e08183212cabdf4a394ef718868eca5`.
 #pragma once
 
 #include <cstdint>
@@ -43,11 +43,11 @@ class SettingsSectionProvider {
 
   private:
     static HaylenResult captureEntry(void* self, HaylenString stored, HaylenString* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SettingsSectionClient::kName, "capture", {}}, [&] { *result = core::ContractValues::toC(static_cast<SettingsSectionProvider*>(self)->capture(core::ContractValues::fromC(stored))); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SettingsSectionClient::kName, "capture", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<SettingsSectionProvider*>(self)->capture(haylen::core::ContractValues::fromC(stored))); });
     }
 
     static HaylenResult applyEntry(void* self, HaylenString stored, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SettingsSectionClient::kName, "apply", {}}, [&] { static_cast<SettingsSectionProvider*>(self)->apply(core::ContractValues::fromC(stored)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SettingsSectionClient::kName, "apply", {}}, [&] { static_cast<SettingsSectionProvider*>(self)->apply(haylen::core::ContractValues::fromC(stored)); });
     }
 
     [[nodiscard]] static const HaylenStorageSettingsSectionTable& getTable() noexcept {

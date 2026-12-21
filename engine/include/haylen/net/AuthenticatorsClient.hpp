@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8659a7cd9745a0f5c5992a799ee6d24d7de130a2778b2e62b2fed101a37257ed`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `3a9ac4b6e1530386fea827b3ebc5c89318765bb2e92e663b48ea6530b3260cf2`.
 #pragma once
 
 #include <cstdint>
@@ -29,22 +29,22 @@ class AuthenticatorsClient final {
 
     [[nodiscard]] HaylenHandle add(std::string_view name, AuthenticatorClient authenticator, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->add(self, core::ContractValues::toC(name), authenticator.getObject(), owner, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), authenticator.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle authenticator) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, authenticator, failure.getError());
         failure.check(code, kName, "remove");
     }
 
     [[nodiscard]] AuthenticatorClient find(std::string_view name) const {
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->find(self, core::ContractValues::toC(name), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->find(self, haylen::core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "find");
         return AuthenticatorClient(result);
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `3cca57bfe6236564edd3cfb54536d0797f96cb236b725ae650e65791758a2378`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `e4e2dbf7bfbe7f6687febdbea02af130e315abf00bfaa4d2d1df16b1b6fdf01f`.
 #pragma once
 
 #include <cstdint>
@@ -28,13 +28,13 @@ class DevicesClient final {
             HaylenInputDevicesControl result{};
             result.header.type = HAYLEN_INPUT_DEVICES_CONTROL_TYPE;
             result.header.next = value.next;
-            result.name = core::ContractValues::toC(value.name);
+            result.name = haylen::core::ContractValues::toC(value.name);
             result.kind = static_cast<std::uint32_t>(value.kind);
             return result;
         }
         [[nodiscard]] static Control fromC(const HaylenInputDevicesControl& value) noexcept {
             Control result;
-            result.name = core::ContractValues::fromC(value.name);
+            result.name = haylen::core::ContractValues::fromC(value.name);
             result.kind = static_cast<ControlKind>(value.kind);
             result.next = value.header.next;
             return result;
@@ -52,16 +52,16 @@ class DevicesClient final {
             HaylenInputDevicesDescription result{};
             result.header.type = HAYLEN_INPUT_DEVICES_DESCRIPTION_TYPE;
             result.header.next = value.next;
-            result.layout = core::ContractValues::toC(value.layout);
-            result.name = core::ContractValues::toC(value.name);
+            result.layout = haylen::core::ContractValues::toC(value.layout);
+            result.name = haylen::core::ContractValues::toC(value.name);
             result.controls = value.controls.data();
             result.controlsCount = value.controls.size();
             return result;
         }
         [[nodiscard]] static Description fromC(const HaylenInputDevicesDescription& value) noexcept {
             Description result;
-            result.layout = core::ContractValues::fromC(value.layout);
-            result.name = core::ContractValues::fromC(value.name);
+            result.layout = haylen::core::ContractValues::fromC(value.layout);
+            result.name = haylen::core::ContractValues::fromC(value.name);
             result.controls = value.controlsCount == 0 ? std::span<const HaylenInputDevicesControl>() : std::span<const HaylenInputDevicesControl>(value.controls, value.controlsCount);
             result.next = value.header.next;
             return result;
@@ -71,7 +71,7 @@ class DevicesClient final {
     // The value of one control of a device.
     struct Value {
         std::uint32_t control{};
-        math::Vec4 value{};
+        haylen::math::Vec4 value{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputDevicesValue toC(const Value& value) noexcept {
@@ -79,13 +79,13 @@ class DevicesClient final {
             result.header.type = HAYLEN_INPUT_DEVICES_VALUE_TYPE;
             result.header.next = value.next;
             result.control = value.control;
-            result.value = core::ContractValues::toC(value.value);
+            result.value = haylen::core::ContractValues::toC(value.value);
             return result;
         }
         [[nodiscard]] static Value fromC(const HaylenInputDevicesValue& value) noexcept {
             Value result;
             result.control = value.control;
-            result.value = core::ContractValues::fromC(value.value);
+            result.value = haylen::core::ContractValues::fromC(value.value);
             result.next = value.header.next;
             return result;
         }
@@ -106,26 +106,26 @@ class DevicesClient final {
     [[nodiscard]] HaylenHandle add(DeviceClient device, const DevicesClient::Description& description, HaylenOwner owner) const {
         const HaylenInputDevicesDescription descriptionValue = DevicesClient::Description::toC(description);
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, device.getObject(), &descriptionValue, owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle device) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, device, failure.getError());
         failure.check(code, kName, "remove");
     }
 
     void write(HaylenHandle device, std::span<const HaylenInputDevicesValue> values) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->write(self, device, values.data(), values.size(), failure.getError());
         failure.check(code, kName, "write");
     }
 
     void rumble(HaylenHandle device, float low, float high, float seconds) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->rumble(self, device, low, high, seconds, failure.getError());
         failure.check(code, kName, "rumble");
     }

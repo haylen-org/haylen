@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e82e66f84d32150388744a77364e9310e9dbbea76f89fee909e1744dc2c71bd2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f26df6726e1e34555ade02e622ca578c659acb99e399849d82fbe5eb65239560`.
 #pragma once
 
 #include <cstdint>
@@ -43,15 +43,15 @@ class ScreensProvider {
   private:
     static HaylenResult openEntry(void* self, const HaylenPlatformScreensRequest* request, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ScreensClient::kName, "open", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_SCREENS_REQUEST_TYPE, "haylen.platform.Screens.Request"}}}, [&] {
-            core::ContractChain::requireKnown(request->header.next, static_cast<ScreensProvider*>(self)->getKnownChains(), ScreensClient::kName, "open");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScreensClient::kName, "open", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_SCREENS_REQUEST_TYPE, "haylen.platform.Screens.Request"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<ScreensProvider*>(self)->getKnownChains(), ScreensClient::kName, "open");
             static_cast<ScreensProvider*>(self)->open(ScreensClient::Request::fromC(*request));
         });
         // clang-format on
     }
 
     static HaylenResult cancelEntry(void* self, uint64_t id, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ScreensClient::kName, "cancel", {}}, [&] { static_cast<ScreensProvider*>(self)->cancel(id); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScreensClient::kName, "cancel", {}}, [&] { static_cast<ScreensProvider*>(self)->cancel(id); });
     }
 
     [[nodiscard]] static const HaylenPlatformScreensTable& getTable() noexcept {

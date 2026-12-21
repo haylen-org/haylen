@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `89b73c4610bb70d3cbace08b9d9ca49e9c500a4414b998d8453d1282b5a3e412`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `1022a9a2661fef0840f64a7e3f21549acd760ec95fb9dd544d0b009d4b459199`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class VirtualGamepadProvider {
 
   private:
     static HaylenResult rumbleEntry(void* self, float low, float high, float seconds, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, VirtualGamepadClient::kName, "rumble", {}}, [&] { static_cast<VirtualGamepadProvider*>(self)->rumble(low, high, seconds); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VirtualGamepadClient::kName, "rumble", {}}, [&] { static_cast<VirtualGamepadProvider*>(self)->rumble(low, high, seconds); });
     }
 
     [[nodiscard]] static const HaylenInputVirtualGamepadTable& getTable() noexcept {

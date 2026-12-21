@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `e8287f604c01a109e06c1f637bc97f0bb1bc584f6dae74537442bc0f60b762f9`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `46a77d7d8642318b7b73fb0097528d06c0394a5fd48e9b820c95e106d3a4f6ea`.
 #pragma once
 
 #include <cstdint>
@@ -28,14 +28,14 @@ class GlyphSetsClient final {
 
     [[nodiscard]] HaylenHandle add(GlyphSetClient set, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, set.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle set) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, set, failure.getError());
         failure.check(code, kName, "remove");
     }

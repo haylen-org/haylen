@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8c60de022e37fd17d83fad3881844731f18ad4cffd4e16e255d35cdc3e579de1`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `21656958bb5b65c98654bfe329ca07c5ad4c1485e44f803e83e987269236af7b`.
 #pragma once
 
 #include <array>
@@ -74,7 +74,7 @@ class VideoDecoderClient final {
             result.header.type = HAYLEN_PLATFORM_VIDEO_DECODER_FRAME_TYPE;
             result.header.next = value.next;
             result.read = static_cast<std::uint32_t>(value.read);
-            result.pixels = core::ContractValues::toC(value.pixels);
+            result.pixels = haylen::core::ContractValues::toC(value.pixels);
             result.width = value.width;
             result.height = value.height;
             result.time = value.time;
@@ -83,7 +83,7 @@ class VideoDecoderClient final {
         [[nodiscard]] static Frame fromC(const HaylenPlatformVideoDecoderFrame& value) noexcept {
             Frame result;
             result.read = static_cast<VideoDecoderClient::Read>(value.read);
-            result.pixels = core::ContractValues::fromC(value.pixels);
+            result.pixels = haylen::core::ContractValues::fromC(value.pixels);
             result.width = value.width;
             result.height = value.height;
             result.time = value.time;
@@ -136,7 +136,7 @@ class VideoDecoderClient final {
 
     [[nodiscard]] VideoDecoderClient::Frame readFrame() const {
         HaylenPlatformVideoDecoderFrame result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->readFrame(self, &result, failure.getError());
         failure.check(code, kName, "readFrame");
         return VideoDecoderClient::Frame::fromC(result);
@@ -144,14 +144,14 @@ class VideoDecoderClient final {
 
     [[nodiscard]] VideoDecoderClient::Audio readAudio(double until) const {
         HaylenPlatformVideoDecoderAudio result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->readAudio(self, until, &result, failure.getError());
         failure.check(code, kName, "readAudio");
         return VideoDecoderClient::Audio::fromC(result);
     }
 
     void seek(double seconds) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->seek(self, seconds, failure.getError());
         failure.check(code, kName, "seek");
     }

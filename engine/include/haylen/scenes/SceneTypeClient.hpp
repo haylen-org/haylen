@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `8028e82a6b04766e2e538e20c064873bef2bf1e64fdd38aba18907a1f380279b`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `acc1a550477d9d9d9e603e9e19e535bb178ffdd9106647780ada0feb93392c48`.
 #pragma once
 
 #include <string_view>
@@ -26,68 +26,68 @@ class SceneTypeClient final {
         return {table, self};
     }
 
-    void load(HaylenHandle scene, const core::Variant& parameters) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->load(self, scene, core::ContractValues::toC(parameters), failure.getError());
+    void load(HaylenHandle scene, const haylen::core::Variant& parameters) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->load(self, scene, haylen::core::ContractValues::toC(parameters), failure.getError());
         failure.check(code, kName, "load");
     }
 
-    void enter(HaylenHandle scene, const core::Variant& parameters) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->enter(self, scene, core::ContractValues::toC(parameters), failure.getError());
+    void enter(HaylenHandle scene, const haylen::core::Variant& parameters) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->enter(self, scene, haylen::core::ContractValues::toC(parameters), failure.getError());
         failure.check(code, kName, "enter");
     }
 
     void exit(HaylenHandle scene) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->exit(self, scene, failure.getError());
         failure.check(code, kName, "exit");
     }
 
     void unload(HaylenHandle scene) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->unload(self, scene, failure.getError());
         failure.check(code, kName, "unload");
     }
 
     void pause(HaylenHandle scene) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->pause(self, scene, failure.getError());
         failure.check(code, kName, "pause");
     }
 
     void resume(HaylenHandle scene) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->resume(self, scene, failure.getError());
         failure.check(code, kName, "resume");
     }
 
     void fixedUpdate(HaylenHandle scene, float step) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->fixedUpdate(self, scene, step, failure.getError());
         failure.check(code, kName, "fixedUpdate");
     }
 
     void update(HaylenHandle scene, float delta) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, scene, delta, failure.getError());
         failure.check(code, kName, "update");
     }
 
     void lateUpdate(HaylenHandle scene, float delta) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->lateUpdate(self, scene, delta, failure.getError());
         failure.check(code, kName, "lateUpdate");
     }
 
     void render(HaylenHandle scene) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->render(self, scene, failure.getError());
         failure.check(code, kName, "render");
     }
 
     void ui(HaylenHandle scene) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->ui(self, scene, failure.getError());
         failure.check(code, kName, "ui");
     }

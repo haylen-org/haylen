@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6498691dace7b0e91239808325259c1dac0c757e1d74f74b43d41fd42c969425`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9291ce4224cbf7f5abe2fbd0633e715d70902613ae90e212ab1ff07cd5fd1c61`.
 #pragma once
 
 #include <array>
@@ -54,7 +54,7 @@ class PeerClient final {
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.player = value.player;
             result.channel = static_cast<std::uint32_t>(value.channel);
-            result.data = core::ContractValues::toC(value.data);
+            result.data = haylen::core::ContractValues::toC(value.data);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenNetPeerEvent& value) noexcept {
@@ -62,7 +62,7 @@ class PeerClient final {
             result.kind = static_cast<PeerClient::EventKind>(value.kind);
             result.player = value.player;
             result.channel = static_cast<PeerClient::Channel>(value.channel);
-            result.data = core::ContractValues::fromC(value.data);
+            result.data = haylen::core::ContractValues::fromC(value.data);
             result.next = value.header.next;
             return result;
         }
@@ -122,8 +122,8 @@ class PeerClient final {
     }
 
     void send(std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->send(self, player, static_cast<std::uint32_t>(channel), core::ContractValues::toC(data), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->send(self, player, static_cast<std::uint32_t>(channel), haylen::core::ContractValues::toC(data), failure.getError());
         failure.check(code, kName, "send");
     }
 
@@ -133,14 +133,14 @@ class PeerClient final {
 
     [[nodiscard]] PeerClient::Stats getStats(std::uint32_t player) const {
         HaylenNetPeerStats result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getStats(self, player, &result, failure.getError());
         failure.check(code, kName, "getStats");
         return PeerClient::Stats::fromC(result);
     }
 
     void disconnect(std::uint32_t player) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->disconnect(self, player, failure.getError());
         failure.check(code, kName, "disconnect");
     }

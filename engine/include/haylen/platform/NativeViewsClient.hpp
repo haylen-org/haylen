@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4dcd16ce0a3be3dcb8cc6b43a116ffb53fe93b8ac3d2c6da894c0017258a9767`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6e8e2a173f38cfadbb8541c3e9a2d909d8f84d0af1c58a7555e2fd2298208bf7`.
 #pragma once
 
 #include <array>
@@ -67,9 +67,9 @@ class NativeViewsClient final {
             result.header.type = HAYLEN_PLATFORM_NATIVE_VIEWS_OPTIONS_TYPE;
             result.header.next = value.next;
             result.id = value.id;
-            result.plugin = core::ContractValues::toC(value.plugin);
-            result.view = core::ContractValues::toC(value.view);
-            result.params = core::ContractValues::toC(value.params);
+            result.plugin = haylen::core::ContractValues::toC(value.plugin);
+            result.view = haylen::core::ContractValues::toC(value.view);
+            result.params = haylen::core::ContractValues::toC(value.params);
             result.mode = static_cast<std::uint32_t>(value.mode);
             result.interaction = static_cast<std::uint32_t>(value.interaction);
             result.focusable = value.focusable;
@@ -78,9 +78,9 @@ class NativeViewsClient final {
         [[nodiscard]] static Options fromC(const HaylenPlatformNativeViewsOptions& value) noexcept {
             Options result;
             result.id = value.id;
-            result.plugin = core::ContractValues::fromC(value.plugin);
-            result.view = core::ContractValues::fromC(value.view);
-            result.params = core::ContractValues::fromC(value.params);
+            result.plugin = haylen::core::ContractValues::fromC(value.plugin);
+            result.view = haylen::core::ContractValues::fromC(value.view);
+            result.params = haylen::core::ContractValues::fromC(value.params);
             result.mode = static_cast<NativeViewsClient::Mode>(value.mode);
             result.interaction = static_cast<NativeViewsClient::Interaction>(value.interaction);
             result.focusable = value.focusable;
@@ -92,7 +92,7 @@ class NativeViewsClient final {
     // What a view tells the engine, with what it carries.
     struct Event {
         NativeViewsClient::EventKind kind{};
-        math::Vec2 size{};
+        haylen::math::Vec2 size{};
         std::string_view name{};
         std::string_view data{};
         std::string_view text{};
@@ -103,19 +103,19 @@ class NativeViewsClient final {
             result.header.type = HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_TYPE;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
-            result.size = core::ContractValues::toC(value.size);
-            result.name = core::ContractValues::toC(value.name);
-            result.data = core::ContractValues::toC(value.data);
-            result.text = core::ContractValues::toC(value.text);
+            result.size = haylen::core::ContractValues::toC(value.size);
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.data = haylen::core::ContractValues::toC(value.data);
+            result.text = haylen::core::ContractValues::toC(value.text);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenPlatformNativeViewsEvent& value) noexcept {
             Event result;
             result.kind = static_cast<NativeViewsClient::EventKind>(value.kind);
-            result.size = core::ContractValues::fromC(value.size);
-            result.name = core::ContractValues::fromC(value.name);
-            result.data = core::ContractValues::fromC(value.data);
-            result.text = core::ContractValues::fromC(value.text);
+            result.size = haylen::core::ContractValues::fromC(value.size);
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.data = haylen::core::ContractValues::fromC(value.data);
+            result.text = haylen::core::ContractValues::fromC(value.text);
             result.next = value.header.next;
             return result;
         }
@@ -143,10 +143,10 @@ class NativeViewsClient final {
 
     [[nodiscard]] NativeOverlayClient openOverlay() const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->openOverlay(self, &result, failure.getError());
         failure.check(code, kName, "openOverlay");
         return NativeOverlayClient(result);
@@ -154,11 +154,11 @@ class NativeViewsClient final {
 
     [[nodiscard]] NativeViewClient create(HaylenCallback events, const NativeViewsClient::Options& options) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformNativeViewsOptions optionsValue = NativeViewsClient::Options::toC(options);
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->create(self, events, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "create");
         return NativeViewClient(result);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `dc64b1863e81c0694aee094c9e69ef80dc1af372107814985adc5d3486960f88`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3de848def8e8f0b89451cfae780178ed39bfd509908bf4444d55c27ea8aae5ca`.
 #pragma once
 
 #include <array>
@@ -34,7 +34,7 @@ class GamepadsClient final {
     struct Finger {
         bool down{};
         std::uint32_t touchpad{};
-        math::Vec2 position{};
+        haylen::math::Vec2 position{};
         float pressure{};
         const HaylenStruct* next = nullptr;
 
@@ -44,7 +44,7 @@ class GamepadsClient final {
             result.header.next = value.next;
             result.down = value.down;
             result.touchpad = value.touchpad;
-            result.position = core::ContractValues::toC(value.position);
+            result.position = haylen::core::ContractValues::toC(value.position);
             result.pressure = value.pressure;
             return result;
         }
@@ -52,7 +52,7 @@ class GamepadsClient final {
             Finger result;
             result.down = value.down;
             result.touchpad = value.touchpad;
-            result.position = core::ContractValues::fromC(value.position);
+            result.position = haylen::core::ContractValues::fromC(value.position);
             result.pressure = value.pressure;
             result.next = value.header.next;
             return result;
@@ -68,9 +68,9 @@ class GamepadsClient final {
         std::span<const float> axes{};
         std::span<const bool> sensors{};
         std::span<const bool> readings{};
-        math::Vec3 acceleration{};
-        math::Vec3 rotationRate{};
-        math::Quat attitude{};
+        haylen::math::Vec3 acceleration{};
+        haylen::math::Vec3 rotationRate{};
+        haylen::math::Quat attitude{};
         std::span<const HaylenPlatformGamepadsFinger> fingers{};
         const HaylenStruct* next = nullptr;
 
@@ -79,7 +79,7 @@ class GamepadsClient final {
             result.header.type = HAYLEN_PLATFORM_GAMEPADS_PAD_TYPE;
             result.header.next = value.next;
             result.connected = value.connected;
-            result.name = core::ContractValues::toC(value.name);
+            result.name = haylen::core::ContractValues::toC(value.name);
             result.labels = static_cast<std::uint32_t>(value.labels);
             result.buttons = value.buttons.data();
             result.buttonsCount = value.buttons.size();
@@ -89,9 +89,9 @@ class GamepadsClient final {
             result.sensorsCount = value.sensors.size();
             result.readings = value.readings.data();
             result.readingsCount = value.readings.size();
-            result.acceleration = core::ContractValues::toC(value.acceleration);
-            result.rotationRate = core::ContractValues::toC(value.rotationRate);
-            result.attitude = core::ContractValues::toC(value.attitude);
+            result.acceleration = haylen::core::ContractValues::toC(value.acceleration);
+            result.rotationRate = haylen::core::ContractValues::toC(value.rotationRate);
+            result.attitude = haylen::core::ContractValues::toC(value.attitude);
             result.fingers = value.fingers.data();
             result.fingersCount = value.fingers.size();
             return result;
@@ -99,15 +99,15 @@ class GamepadsClient final {
         [[nodiscard]] static Pad fromC(const HaylenPlatformGamepadsPad& value) noexcept {
             Pad result;
             result.connected = value.connected;
-            result.name = core::ContractValues::fromC(value.name);
+            result.name = haylen::core::ContractValues::fromC(value.name);
             result.labels = static_cast<GamepadsClient::Labels>(value.labels);
             result.buttons = value.buttonsCount == 0 ? std::span<const bool>() : std::span<const bool>(value.buttons, value.buttonsCount);
             result.axes = value.axesCount == 0 ? std::span<const float>() : std::span<const float>(value.axes, value.axesCount);
             result.sensors = value.sensorsCount == 0 ? std::span<const bool>() : std::span<const bool>(value.sensors, value.sensorsCount);
             result.readings = value.readingsCount == 0 ? std::span<const bool>() : std::span<const bool>(value.readings, value.readingsCount);
-            result.acceleration = core::ContractValues::fromC(value.acceleration);
-            result.rotationRate = core::ContractValues::fromC(value.rotationRate);
-            result.attitude = core::ContractValues::fromC(value.attitude);
+            result.acceleration = haylen::core::ContractValues::fromC(value.acceleration);
+            result.rotationRate = haylen::core::ContractValues::fromC(value.rotationRate);
+            result.attitude = haylen::core::ContractValues::fromC(value.attitude);
             result.fingers = value.fingersCount == 0 ? std::span<const HaylenPlatformGamepadsFinger>() : std::span<const HaylenPlatformGamepadsFinger>(value.fingers, value.fingersCount);
             result.next = value.header.next;
             return result;

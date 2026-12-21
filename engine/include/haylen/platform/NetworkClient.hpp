@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `36193df557b038bd3096fa60da4e1fb53e47d10acde8b865d615e0e093bef559`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b26e68c3cc02c695c235b601b493eac9799c1668c5fc26b926fdcbe1dadf5c1a`.
 #pragma once
 
 #include <string>
@@ -32,7 +32,7 @@ class NetworkClient final {
         if (table == nullptr) {
             return {};
         }
-        return core::ContractValues::fromC(table->getRequirement(self));
+        return haylen::core::ContractValues::fromC(table->getRequirement(self));
     }
 
   private:

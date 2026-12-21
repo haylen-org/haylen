@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `acc69261ba2914188ff80b21f0dde38641d65cf2dacb061234e3f88184af73d1`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4ab7e162b9498ec87037700582b0d9e6f30c504f69d485d062ee0bc300da4125`.
 #pragma once
 
 #include <array>
@@ -46,20 +46,20 @@ class WebTransportsClient final {
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.stream = static_cast<std::uint32_t>(value.stream);
-            result.data = core::ContractValues::toC(value.data);
+            result.data = haylen::core::ContractValues::toC(value.data);
             result.maxDatagramSize = value.maxDatagramSize;
             result.roundTrip = value.roundTrip;
-            result.text = core::ContractValues::toC(value.text);
+            result.text = haylen::core::ContractValues::toC(value.text);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenPlatformWebTransportsEvent& value) noexcept {
             Event result;
             result.kind = static_cast<WebTransportsClient::EventKind>(value.kind);
             result.stream = static_cast<WebTransportConnectionClient::Stream>(value.stream);
-            result.data = core::ContractValues::fromC(value.data);
+            result.data = haylen::core::ContractValues::fromC(value.data);
             result.maxDatagramSize = value.maxDatagramSize;
             result.roundTrip = value.roundTrip;
-            result.text = core::ContractValues::fromC(value.text);
+            result.text = haylen::core::ContractValues::fromC(value.text);
             result.next = value.header.next;
             return result;
         }
@@ -80,11 +80,11 @@ class WebTransportsClient final {
 
     [[nodiscard]] WebTransportConnectionClient open(std::string_view url, std::span<const HaylenString> serverCertificateHashes, HaylenCallback events) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         HaylenObject result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->open(self, core::ContractValues::toC(url), serverCertificateHashes.data(), serverCertificateHashes.size(), events, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->open(self, haylen::core::ContractValues::toC(url), serverCertificateHashes.data(), serverCertificateHashes.size(), events, &result, failure.getError());
         failure.check(code, kName, "open");
         return WebTransportConnectionClient(result);
     }

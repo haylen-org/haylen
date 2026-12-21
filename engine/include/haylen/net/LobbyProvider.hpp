@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `40e3851387ec03ad32fe3aa54a8e6de082089976a572af14583c8f7d649a7928`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `c64df4401143ab5efa45f60e6fb1846847511de5f7660675a3cb483b2d68fae4`.
 #pragma once
 
 #include <cstdint>
@@ -35,7 +35,7 @@ class LobbyProvider {
         return {};
     }
 
-    virtual void setData(const core::Variant& data) = 0;
+    virtual void setData(const haylen::core::Variant& data) = 0;
     virtual void release() noexcept = 0;
 
   protected:
@@ -43,11 +43,11 @@ class LobbyProvider {
 
   private:
     static HaylenResult setDataEntry(void* self, HaylenVariant data, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LobbyClient::kName, "setData", {}}, [&] { static_cast<LobbyProvider*>(self)->setData(core::ContractValues::fromC(data)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LobbyClient::kName, "setData", {}}, [&] { static_cast<LobbyProvider*>(self)->setData(haylen::core::ContractValues::fromC(data)); });
     }
 
     static void releaseEntry(void* self) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, LobbyClient::kName, "release", {}}, [&]() noexcept { static_cast<LobbyProvider*>(self)->release(); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, LobbyClient::kName, "release", {}}, [&]() noexcept { static_cast<LobbyProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenNetLobbyTable& getTable() noexcept {

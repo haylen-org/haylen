@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3a0295f7f1d463410a4bd24b7b9f0fdd00356f4ca8e04323e0c5fee6399b6f5f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `211bf36bfb9c0ca70f162139a8de37414b5f863958ab38edd5e9baa7b9cc99dd`.
 #pragma once
 
 #include <string>
@@ -29,11 +29,11 @@ class WindowSizeClient final {
         return {table, self};
     }
 
-    void requestSize(math::Vec2 points) const noexcept {
+    void requestSize(haylen::math::Vec2 points) const noexcept {
         if (table == nullptr) {
             return;
         }
-        table->requestSize(self, core::ContractValues::toC(points));
+        table->requestSize(self, haylen::core::ContractValues::toC(points));
     }
 
   private:

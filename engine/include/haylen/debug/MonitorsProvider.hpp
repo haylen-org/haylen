@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `1a2cd958c1e73de806789a4cce236c661c1e32390e23ab2056dbfebd6a4bb65d`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `5e0af6543b3fd9e3b0c4fd5d7b212587850549127fe2fd45fe9a505755d7df70`.
 #pragma once
 
 #include <cstdint>
@@ -44,11 +44,11 @@ class MonitorsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject monitor, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, MonitorsClient::kName, "add", {}}, [&] { *result = static_cast<MonitorsProvider*>(self)->add(core::ContractValues::fromC(name), MonitorClient(monitor), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MonitorsClient::kName, "add", {}}, [&] { *result = static_cast<MonitorsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), MonitorClient(monitor), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle monitor, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, MonitorsClient::kName, "remove", {}}, [&] { static_cast<MonitorsProvider*>(self)->remove(monitor); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MonitorsClient::kName, "remove", {}}, [&] { static_cast<MonitorsProvider*>(self)->remove(monitor); });
     }
 
     [[nodiscard]] static const HaylenDebugMonitorsTable& getTable() noexcept {

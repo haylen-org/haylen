@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4069dd8c893cc245d4e7e94dfa2c09825b620017d8c244d1723fe2ec81cd7b50`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8f9026012b80d533596095629a33cd3cab555a7693a64c15dfc3a27f40ab02d4`.
 #pragma once
 
 #include <cstdint>
@@ -31,10 +31,10 @@ class CrashReportsClient final {
 
     void setReport(std::string_view path) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setReport(self, core::ContractValues::toC(path), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setReport(self, haylen::core::ContractValues::toC(path), failure.getError());
         failure.check(code, kName, "setReport");
     }
 
@@ -49,7 +49,7 @@ class CrashReportsClient final {
         if (table == nullptr) {
             return;
         }
-        table->setContext(self, core::ContractValues::toC(json));
+        table->setContext(self, haylen::core::ContractValues::toC(json));
     }
 
   private:

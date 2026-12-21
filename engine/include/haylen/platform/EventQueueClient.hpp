@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a11deb5005802ea3f9f9eda5ab025b02c0f4c2bfdb40ceca8906aa317c403378`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `adb0632e3ffa2a0f385d4459cf48f71ca58f59dbf540fc536406e4773a1ef593`.
 #pragma once
 
 #include <array>
@@ -78,7 +78,7 @@ class EventQueueClient final {
     // What a pen reports besides its place, which a platform or a pen that does not report a value leaves at rest.
     struct Pen {
         float pressure{};
-        math::Vec2 tilt{};
+        haylen::math::Vec2 tilt{};
         float rotation{};
         const HaylenStruct* next = nullptr;
 
@@ -87,14 +87,14 @@ class EventQueueClient final {
             result.header.type = HAYLEN_PLATFORM_EVENT_QUEUE_PEN_TYPE;
             result.header.next = value.next;
             result.pressure = value.pressure;
-            result.tilt = core::ContractValues::toC(value.tilt);
+            result.tilt = haylen::core::ContractValues::toC(value.tilt);
             result.rotation = value.rotation;
             return result;
         }
         [[nodiscard]] static Pen fromC(const HaylenPlatformEventQueuePen& value) noexcept {
             Pen result;
             result.pressure = value.pressure;
-            result.tilt = core::ContractValues::fromC(value.tilt);
+            result.tilt = haylen::core::ContractValues::fromC(value.tilt);
             result.rotation = value.rotation;
             result.next = value.header.next;
             return result;
@@ -104,7 +104,7 @@ class EventQueueClient final {
     // A finger on the screen, or a pen that touches it.
     struct TouchPoint {
         std::uint64_t id{};
-        math::Vec2 position{};
+        haylen::math::Vec2 position{};
         bool changed{};
         bool fromPen{};
         EventQueueClient::Pen pen{};
@@ -115,7 +115,7 @@ class EventQueueClient final {
             result.header.type = HAYLEN_PLATFORM_EVENT_QUEUE_TOUCH_POINT_TYPE;
             result.header.next = value.next;
             result.id = value.id;
-            result.position = core::ContractValues::toC(value.position);
+            result.position = haylen::core::ContractValues::toC(value.position);
             result.changed = value.changed;
             result.fromPen = value.fromPen;
             result.pen = EventQueueClient::Pen::toC(value.pen);
@@ -124,7 +124,7 @@ class EventQueueClient final {
         [[nodiscard]] static TouchPoint fromC(const HaylenPlatformEventQueueTouchPoint& value) noexcept {
             TouchPoint result;
             result.id = value.id;
-            result.position = core::ContractValues::fromC(value.position);
+            result.position = haylen::core::ContractValues::fromC(value.position);
             result.changed = value.changed;
             result.fromPen = value.fromPen;
             result.pen = EventQueueClient::Pen::fromC(value.pen);
@@ -149,10 +149,10 @@ class EventQueueClient final {
         bool fromTouch{};
         bool fromPen{};
         EventQueueClient::Pen pen{};
-        math::Vec2 position{};
-        math::Vec2 delta{};
-        math::Vec2 rawDelta{};
-        math::Vec2 scroll{};
+        haylen::math::Vec2 position{};
+        haylen::math::Vec2 delta{};
+        haylen::math::Vec2 rawDelta{};
+        haylen::math::Vec2 scroll{};
         bool preciseScroll{};
         DisplaysClient::ScrollPhase scrollPhase{};
         std::span<const HaylenPlatformEventQueueTouchPoint> touches{};
@@ -165,7 +165,7 @@ class EventQueueClient final {
         std::int32_t compositionEnd{};
         EventQueueClient::TextAction textAction{};
         TextInputClient::EditCommand textCommand{};
-        math::Rect2D keyboardFrame{};
+        haylen::math::Rect2D keyboardFrame{};
         bool online{};
         SystemStateClient::MemoryLevel memoryLevel{};
         std::uint32_t output{};
@@ -177,7 +177,7 @@ class EventQueueClient final {
             result.header.type = HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
-            result.key = core::ContractValues::toC(value.key);
+            result.key = haylen::core::ContractValues::toC(value.key);
             result.repeat = value.repeat;
             result.typedOnScreen = value.typedOnScreen;
             result.fromBackButton = value.fromBackButton;
@@ -190,34 +190,34 @@ class EventQueueClient final {
             result.fromTouch = value.fromTouch;
             result.fromPen = value.fromPen;
             result.pen = EventQueueClient::Pen::toC(value.pen);
-            result.position = core::ContractValues::toC(value.position);
-            result.delta = core::ContractValues::toC(value.delta);
-            result.rawDelta = core::ContractValues::toC(value.rawDelta);
-            result.scroll = core::ContractValues::toC(value.scroll);
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.delta = haylen::core::ContractValues::toC(value.delta);
+            result.rawDelta = haylen::core::ContractValues::toC(value.rawDelta);
+            result.scroll = haylen::core::ContractValues::toC(value.scroll);
             result.preciseScroll = value.preciseScroll;
             result.scrollPhase = static_cast<std::uint32_t>(value.scrollPhase);
             result.touches = value.touches.data();
             result.touchesCount = value.touches.size();
             result.field = value.field;
             result.revision = value.revision;
-            result.text = core::ContractValues::toC(value.text);
+            result.text = haylen::core::ContractValues::toC(value.text);
             result.selectionStart = value.selectionStart;
             result.selectionEnd = value.selectionEnd;
             result.compositionStart = value.compositionStart;
             result.compositionEnd = value.compositionEnd;
             result.textAction = static_cast<std::uint32_t>(value.textAction);
             result.textCommand = static_cast<std::uint32_t>(value.textCommand);
-            result.keyboardFrame = core::ContractValues::toC(value.keyboardFrame);
+            result.keyboardFrame = haylen::core::ContractValues::toC(value.keyboardFrame);
             result.online = value.online;
             result.memoryLevel = static_cast<std::uint32_t>(value.memoryLevel);
             result.output = value.output;
-            result.display = core::ContractValues::toC(value.display);
+            result.display = haylen::core::ContractValues::toC(value.display);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenPlatformEventQueueEvent& value) noexcept {
             Event result;
             result.type = static_cast<EventQueueClient::Type>(value.type);
-            result.key = core::ContractValues::fromC(value.key);
+            result.key = haylen::core::ContractValues::fromC(value.key);
             result.repeat = value.repeat;
             result.typedOnScreen = value.typedOnScreen;
             result.fromBackButton = value.fromBackButton;
@@ -230,27 +230,27 @@ class EventQueueClient final {
             result.fromTouch = value.fromTouch;
             result.fromPen = value.fromPen;
             result.pen = EventQueueClient::Pen::fromC(value.pen);
-            result.position = core::ContractValues::fromC(value.position);
-            result.delta = core::ContractValues::fromC(value.delta);
-            result.rawDelta = core::ContractValues::fromC(value.rawDelta);
-            result.scroll = core::ContractValues::fromC(value.scroll);
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.delta = haylen::core::ContractValues::fromC(value.delta);
+            result.rawDelta = haylen::core::ContractValues::fromC(value.rawDelta);
+            result.scroll = haylen::core::ContractValues::fromC(value.scroll);
             result.preciseScroll = value.preciseScroll;
             result.scrollPhase = static_cast<DisplaysClient::ScrollPhase>(value.scrollPhase);
             result.touches = value.touchesCount == 0 ? std::span<const HaylenPlatformEventQueueTouchPoint>() : std::span<const HaylenPlatformEventQueueTouchPoint>(value.touches, value.touchesCount);
             result.field = value.field;
             result.revision = value.revision;
-            result.text = core::ContractValues::fromC(value.text);
+            result.text = haylen::core::ContractValues::fromC(value.text);
             result.selectionStart = value.selectionStart;
             result.selectionEnd = value.selectionEnd;
             result.compositionStart = value.compositionStart;
             result.compositionEnd = value.compositionEnd;
             result.textAction = static_cast<EventQueueClient::TextAction>(value.textAction);
             result.textCommand = static_cast<TextInputClient::EditCommand>(value.textCommand);
-            result.keyboardFrame = core::ContractValues::fromC(value.keyboardFrame);
+            result.keyboardFrame = haylen::core::ContractValues::fromC(value.keyboardFrame);
             result.online = value.online;
             result.memoryLevel = static_cast<SystemStateClient::MemoryLevel>(value.memoryLevel);
             result.output = value.output;
-            result.display = core::ContractValues::fromC(value.display);
+            result.display = haylen::core::ContractValues::fromC(value.display);
             result.next = value.header.next;
             return result;
         }
@@ -270,14 +270,14 @@ class EventQueueClient final {
 
     void post(const EventQueueClient::Event& event) const {
         const HaylenPlatformEventQueueEvent eventValue = EventQueueClient::Event::toC(event);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->post(self, &eventValue, failure.getError());
         failure.check(code, kName, "post");
     }
 
     void handle(const EventQueueClient::Event& event) const {
         const HaylenPlatformEventQueueEvent eventValue = EventQueueClient::Event::toC(event);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->handle(self, &eventValue, failure.getError());
         failure.check(code, kName, "handle");
     }

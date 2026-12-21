@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `5e605c1d312ef8f8992428543dcb436b52f534fc294f1c3035db3c4f31517a38`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `93a0a64137a2852999f2831d577c908876ce08e9ba166eb0a9ac46f9d0c0c7f7`.
 #pragma once
 
 #include <cstdint>
@@ -30,14 +30,14 @@ class ConsoleCommandsClient final {
 
     [[nodiscard]] HaylenHandle add(std::string_view name, std::string_view help, std::span<const HaylenString> parameters, ConsoleCommandClient command, HaylenOwner owner) const {
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->add(self, core::ContractValues::toC(name), core::ContractValues::toC(help), parameters.data(), parameters.size(), command.getObject(), owner, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), haylen::core::ContractValues::toC(help), parameters.data(), parameters.size(), command.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }
 
     void remove(HaylenHandle command) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, command, failure.getError());
         failure.check(code, kName, "remove");
     }

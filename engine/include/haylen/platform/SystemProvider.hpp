@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3743a8a7fef791d35348229995a9f28a1f919a69e0bbc723e0c44fbc30e7e6d0`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3092b87d54bb5c3e2e21d5206889b18cfc41afdad580cd818ae85a856e6ab323`.
 #pragma once
 
 #include <cstdint>
@@ -45,19 +45,19 @@ class SystemProvider {
 
   private:
     static HaylenString getNameEntry(void* self) noexcept {
-        return core::ContractGuard::call([&]() noexcept { return core::ContractValues::toC(static_cast<SystemProvider*>(self)->getName()); });
+        return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<SystemProvider*>(self)->getName()); });
     }
 
     static HaylenResult getInfoEntry(void* self, HaylenPlatformSystemInfo* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { *result = SystemClient::Info::toC(static_cast<SystemProvider*>(self)->getInfo()); });
+        return haylen::core::ContractGuard::run(error, [&] { *result = SystemClient::Info::toC(static_cast<SystemProvider*>(self)->getInfo()); });
     }
 
     static bool hasPointerDeviceEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, SystemClient::kName, "hasPointerDevice", {}}, [&]() noexcept { return static_cast<SystemProvider*>(self)->hasPointerDevice(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SystemClient::kName, "hasPointerDevice", {}}, [&]() noexcept { return static_cast<SystemProvider*>(self)->hasPointerDevice(); });
     }
 
     static bool hasKeyRepeatsEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, SystemClient::kName, "hasKeyRepeats", {}}, [&]() noexcept { return static_cast<SystemProvider*>(self)->hasKeyRepeats(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SystemClient::kName, "hasKeyRepeats", {}}, [&]() noexcept { return static_cast<SystemProvider*>(self)->hasKeyRepeats(); });
     }
 
     [[nodiscard]] static const HaylenPlatformSystemTable& getTable() noexcept {

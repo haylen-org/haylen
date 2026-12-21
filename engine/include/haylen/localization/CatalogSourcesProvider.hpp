@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `170f0a13ebc65b176377241cea268656ca55ed8660694c154b8c34b8d2973e4d`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `8d85d0a8bb94922ee44acd7288e83dd63522ed4e412c9c1d3b3a67b3ddc88065`.
 #pragma once
 
 #include <cstdint>
@@ -45,15 +45,15 @@ class CatalogSourcesProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject source, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, CatalogSourcesClient::kName, "add", {}}, [&] { *result = static_cast<CatalogSourcesProvider*>(self)->add(core::ContractValues::fromC(name), CatalogSourceClient(source), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogSourcesClient::kName, "add", {}}, [&] { *result = static_cast<CatalogSourcesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), CatalogSourceClient(source), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle source, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, CatalogSourcesClient::kName, "remove", {}}, [&] { static_cast<CatalogSourcesProvider*>(self)->remove(source); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogSourcesClient::kName, "remove", {}}, [&] { static_cast<CatalogSourcesProvider*>(self)->remove(source); });
     }
 
     static HaylenResult deliverEntry(void* self, HaylenHandle source, HaylenString language, HaylenString texts, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, CatalogSourcesClient::kName, "deliver", {}}, [&] { static_cast<CatalogSourcesProvider*>(self)->deliver(source, core::ContractValues::fromC(language), core::ContractValues::fromC(texts)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogSourcesClient::kName, "deliver", {}}, [&] { static_cast<CatalogSourcesProvider*>(self)->deliver(source, haylen::core::ContractValues::fromC(language), haylen::core::ContractValues::fromC(texts)); });
     }
 
     [[nodiscard]] static const HaylenLocalizationCatalogSourcesTable& getTable() noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `b8999b68389d0ad92a34795e7ce720ab6478402c9230f29d3121552352ca333c`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `82eb93ddf8765de544e11023fd01cdb16cfa4e15e6095d9758bd5cd7e70b53dc`.
 #pragma once
 
 #include <cstdint>
@@ -44,11 +44,11 @@ class ConsoleCommandsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenString help, const HaylenString* parameters, size_t parametersCount, HaylenObject command, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConsoleCommandsClient::kName, "add", {}}, [&] { *result = static_cast<ConsoleCommandsProvider*>(self)->add(core::ContractValues::fromC(name), core::ContractValues::fromC(help), parametersCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(parameters, parametersCount), ConsoleCommandClient(command), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConsoleCommandsClient::kName, "add", {}}, [&] { *result = static_cast<ConsoleCommandsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), haylen::core::ContractValues::fromC(help), parametersCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(parameters, parametersCount), ConsoleCommandClient(command), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle command, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ConsoleCommandsClient::kName, "remove", {}}, [&] { static_cast<ConsoleCommandsProvider*>(self)->remove(command); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConsoleCommandsClient::kName, "remove", {}}, [&] { static_cast<ConsoleCommandsProvider*>(self)->remove(command); });
     }
 
     [[nodiscard]] static const HaylenDebugConsoleCommandsTable& getTable() noexcept {

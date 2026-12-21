@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `9ea3ef4484262b189553bf78e23597cad2ce8a1c974a29849531b7bed7d5530f`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `eef71a4408d3ae63b2c8e8d242ffef29b35dc44a9322d67bb315917c040d6f78`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class WindowClient final {
     }
 
     [[nodiscard]] std::string_view getTitle() const noexcept {
-        return core::ContractValues::fromC(table->getTitle(self));
+        return haylen::core::ContractValues::fromC(table->getTitle(self));
     }
 
     [[nodiscard]] bool isShown() const noexcept {
@@ -40,15 +40,15 @@ class WindowClient final {
 
     [[nodiscard]] std::string_view getBody() const {
         HaylenString result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getBody(self, &result, failure.getError());
         failure.check(code, kName, "getBody");
-        return core::ContractValues::fromC(result);
+        return haylen::core::ContractValues::fromC(result);
     }
 
     void hear(std::string_view node, std::string_view event) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->hear(self, core::ContractValues::toC(node), core::ContractValues::toC(event), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->hear(self, haylen::core::ContractValues::toC(node), haylen::core::ContractValues::toC(event), failure.getError());
         failure.check(code, kName, "hear");
     }
 

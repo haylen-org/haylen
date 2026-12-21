@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `9714b67a611e53f35a17b500b1769dcd6bc52348b15e14301651e20213eee2b0`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `47055644046ded66e07a1abdeef96e4e56e21c5ff348705c4e7ac6628acc6d5e`.
 #pragma once
 
 #include <cstdint>
@@ -25,13 +25,13 @@ class ConsoleClient final {
             result.header.type = HAYLEN_DEBUG_CONSOLE_RESULT_TYPE;
             result.header.next = value.next;
             result.ok = value.ok;
-            result.output = core::ContractValues::toC(value.output);
+            result.output = haylen::core::ContractValues::toC(value.output);
             return result;
         }
         [[nodiscard]] static Result fromC(const HaylenDebugConsoleResult& value) noexcept {
             Result result;
             result.ok = value.ok;
-            result.output = core::ContractValues::fromC(value.output);
+            result.output = haylen::core::ContractValues::fromC(value.output);
             result.next = value.header.next;
             return result;
         }
@@ -51,7 +51,7 @@ class ConsoleClient final {
 
     [[nodiscard]] ConsoleClient::Result run(std::string_view line) const noexcept {
         HaylenDebugConsoleResult result{};
-        table->run(self, core::ContractValues::toC(line), &result);
+        table->run(self, haylen::core::ContractValues::toC(line), &result);
         return ConsoleClient::Result::fromC(result);
     }
 

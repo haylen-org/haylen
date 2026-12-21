@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `5334e923e1a2ed707b58202314e0c924e4d14afa194caa6f911bd8b4c2a4b90f`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `15e3bf1b42b038fcded3e427fd78db9eeaa45e856f32d8a9e2b8827e9071dd6c`.
 #pragma once
 
 #include <cstdint>
@@ -24,13 +24,13 @@ class ResumeStoreClient final {
             HaylenStorageResumeStoreRestored result{};
             result.header.type = HAYLEN_STORAGE_RESUME_STORE_RESTORED_TYPE;
             result.header.next = value.next;
-            result.value = core::ContractValues::toC(value.value);
+            result.value = haylen::core::ContractValues::toC(value.value);
             result.age = value.age;
             return result;
         }
         [[nodiscard]] static Restored fromC(const HaylenStorageResumeStoreRestored& value) noexcept {
             Restored result;
-            result.value = core::ContractValues::fromC(value.value);
+            result.value = haylen::core::ContractValues::fromC(value.value);
             result.age = value.age;
             result.next = value.header.next;
             return result;
@@ -50,15 +50,15 @@ class ResumeStoreClient final {
     }
 
     void keep(std::string_view section, std::string_view value) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->keep(self, core::ContractValues::toC(section), core::ContractValues::toC(value), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->keep(self, haylen::core::ContractValues::toC(section), haylen::core::ContractValues::toC(value), failure.getError());
         failure.check(code, kName, "keep");
     }
 
     [[nodiscard]] ResumeStoreClient::Restored getRestored(std::string_view section) const {
         HaylenStorageResumeStoreRestored result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->getRestored(self, core::ContractValues::toC(section), &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getRestored(self, haylen::core::ContractValues::toC(section), &result, failure.getError());
         failure.check(code, kName, "getRestored");
         return ResumeStoreClient::Restored::fromC(result);
     }

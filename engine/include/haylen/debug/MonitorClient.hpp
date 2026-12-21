@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `ce7d4d4a79933c17fd0a090da05056cf4f2cc59f94a0dd51c8220133f9f76af3`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `d91be04b95d905c7edb88ea3f66a7ec6c541f52e7726b204b555bed4b07b54e9`.
 #pragma once
 
 #include <string_view>
@@ -26,7 +26,7 @@ class MonitorClient final {
 
     [[nodiscard]] double sample() const {
         double result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->sample(self, &result, failure.getError());
         failure.check(code, kName, "sample");
         return result;

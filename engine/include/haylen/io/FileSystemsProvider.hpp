@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `f8c8c15539cc80148f4f9f14f3cdd890e0665cf6121cb230c0d84efe3bbd9266`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `fbabedda7b6c5bc5c358312136da90043655d5daf011d1025fd29ce550bd7ec9`.
 #pragma once
 
 #include <cstdint>
@@ -44,11 +44,11 @@ class FileSystemsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString scheme, HaylenObject fileSystem, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, FileSystemsClient::kName, "add", {}}, [&] { *result = static_cast<FileSystemsProvider*>(self)->add(core::ContractValues::fromC(scheme), PackageClient(fileSystem), owner); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FileSystemsClient::kName, "add", {}}, [&] { *result = static_cast<FileSystemsProvider*>(self)->add(haylen::core::ContractValues::fromC(scheme), PackageClient(fileSystem), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle fileSystem, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, FileSystemsClient::kName, "remove", {}}, [&] { static_cast<FileSystemsProvider*>(self)->remove(fileSystem); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FileSystemsClient::kName, "remove", {}}, [&] { static_cast<FileSystemsProvider*>(self)->remove(fileSystem); });
     }
 
     [[nodiscard]] static const HaylenIoFileSystemsTable& getTable() noexcept {

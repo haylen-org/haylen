@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ce350745eb1b1a5abdfc49052a99cb1bf596eacf8c0712740274957950cb4191`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `00d20af4ec47e6b4bf84d9519c538ef7ddff79f052c81758dc917520b097eb20`.
 #pragma once
 
 #include <cstddef>
@@ -41,7 +41,7 @@ class AudioMixProvider {
 
   private:
     static HaylenBytes renderEntry(void* self, uint32_t frames) noexcept {
-        return core::ContractGuard::call([&]() noexcept { return core::ContractValues::toC(static_cast<AudioMixProvider*>(self)->render(frames)); });
+        return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<AudioMixProvider*>(self)->render(frames)); });
     }
 
     [[nodiscard]] static const HaylenPlatformAudioMixTable& getTable() noexcept {

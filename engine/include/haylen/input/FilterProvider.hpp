@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `3fc85e743f2107765db23195dd5844ddf30ad588b924fdfc410312b9fd301509`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `5d442f39dc73cf92051d36b38a0179d5c2a9f136b2d9b81d24b44b736e67bf00`.
 #pragma once
 
 #include <cstdint>
@@ -42,8 +42,8 @@ class FilterProvider {
   private:
     static HaylenResult filterEntry(void* self, const HaylenInputFilterInput* input, bool* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, FilterClient::kName, "filter", {{input == nullptr ? nullptr : &input->header, HAYLEN_INPUT_FILTER_INPUT_TYPE, "haylen.input.Filter.Input"}}}, [&] {
-            core::ContractChain::requireKnown(input->header.next, static_cast<FilterProvider*>(self)->getKnownChains(), FilterClient::kName, "filter");
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FilterClient::kName, "filter", {{input == nullptr ? nullptr : &input->header, HAYLEN_INPUT_FILTER_INPUT_TYPE, "haylen.input.Filter.Input"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(input->header.next, static_cast<FilterProvider*>(self)->getKnownChains(), FilterClient::kName, "filter");
             *result = static_cast<FilterProvider*>(self)->filter(FilterClient::Input::fromC(*input));
         });
         // clang-format on

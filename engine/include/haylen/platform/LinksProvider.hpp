@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ecc5cd575cd8c26921cbdaf6708c15aac15990cd0ea0bea1cc11293afb220dd6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `726e8ee91aef04695f6b860dcd8137cb4994150e471d398d609ac824c68d9ecf`.
 #pragma once
 
 #include <cstdint>
@@ -43,11 +43,11 @@ class LinksProvider {
 
   private:
     static bool forwardEntry(void* self, HaylenString identifier, HaylenString url) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, LinksClient::kName, "forward", {}}, [&]() noexcept { return static_cast<LinksProvider*>(self)->forward(core::ContractValues::fromC(identifier), core::ContractValues::fromC(url)); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, LinksClient::kName, "forward", {}}, [&]() noexcept { return static_cast<LinksProvider*>(self)->forward(haylen::core::ContractValues::fromC(identifier), haylen::core::ContractValues::fromC(url)); });
     }
 
     static HaylenResult listenEntry(void* self, HaylenString identifier, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LinksClient::kName, "listen", {}}, [&] { static_cast<LinksProvider*>(self)->listen(core::ContractValues::fromC(identifier)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LinksClient::kName, "listen", {}}, [&] { static_cast<LinksProvider*>(self)->listen(haylen::core::ContractValues::fromC(identifier)); });
     }
 
     [[nodiscard]] static const HaylenPlatformLinksTable& getTable() noexcept {

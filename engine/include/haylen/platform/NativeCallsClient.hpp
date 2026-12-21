@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `219125b5fc29dad1dc83563228ead03cfc466d0e8dd6105f4eaf9f755871fbd7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0849560c219c8dda8e8236730a5e6ff77f76746bb68d858fec1f69bf311622a4`.
 #pragma once
 
 #include <cstddef>
@@ -53,8 +53,8 @@ class NativeCallsClient final {
             result.header.type = HAYLEN_PLATFORM_NATIVE_CALLS_CALL_TYPE;
             result.header.next = value.next;
             result.id = value.id;
-            result.method = core::ContractValues::toC(value.method);
-            result.params = core::ContractValues::toC(value.params);
+            result.method = haylen::core::ContractValues::toC(value.method);
+            result.params = haylen::core::ContractValues::toC(value.params);
             result.buffers = value.buffers.data();
             result.buffersCount = value.buffers.size();
             result.views = value.views.data();
@@ -64,8 +64,8 @@ class NativeCallsClient final {
         [[nodiscard]] static Call fromC(const HaylenPlatformNativeCallsCall& value) noexcept {
             Call result;
             result.id = value.id;
-            result.method = core::ContractValues::fromC(value.method);
-            result.params = core::ContractValues::fromC(value.params);
+            result.method = haylen::core::ContractValues::fromC(value.method);
+            result.params = haylen::core::ContractValues::fromC(value.params);
             result.buffers = value.buffersCount == 0 ? std::span<const HaylenBytes>() : std::span<const HaylenBytes>(value.buffers, value.buffersCount);
             result.views = value.viewsCount == 0 ? std::span<varn_dataview* const>() : std::span<varn_dataview* const>(value.views, value.viewsCount);
             result.next = value.header.next;
@@ -88,10 +88,10 @@ class NativeCallsClient final {
 
     [[nodiscard]] NativeCallsClient::Plugins getPlugins() const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         HaylenPlatformNativeCallsPlugins result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getPlugins(self, &result, failure.getError());
         failure.check(code, kName, "getPlugins");
         return NativeCallsClient::Plugins::fromC(result);
@@ -99,29 +99,29 @@ class NativeCallsClient final {
 
     void dispatch(const NativeCallsClient::Call& call) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformNativeCallsCall callValue = NativeCallsClient::Call::toC(call);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->dispatch(self, &callValue, failure.getError());
         failure.check(code, kName, "dispatch");
     }
 
     void cancel(std::uint64_t id) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->cancel(self, id, failure.getError());
         failure.check(code, kName, "cancel");
     }
 
     void reportError(std::string_view report) const {
         if (table == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->reportError(self, core::ContractValues::toC(report), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->reportError(self, haylen::core::ContractValues::toC(report), failure.getError());
         failure.check(code, kName, "reportError");
     }
 

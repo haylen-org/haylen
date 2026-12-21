@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `388d80b90e10242bf300f432f41c0d24ffec626fddfa2c6793405014403de2b2`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `e0a66be6097a4fa402d4d54cbf6a6f128c484b4bb5b0bc909a72aa6683112e94`.
 #pragma once
 
 #include <cstdint>
@@ -24,13 +24,13 @@ class ModuleClient final {
             HaylenLuaModuleField result{};
             result.header.type = HAYLEN_LUA_MODULE_FIELD_TYPE;
             result.header.next = value.next;
-            result.name = core::ContractValues::toC(value.name);
+            result.name = haylen::core::ContractValues::toC(value.name);
             result.object = value.object;
             return result;
         }
         [[nodiscard]] static Field fromC(const HaylenLuaModuleField& value) noexcept {
             Field result;
-            result.name = core::ContractValues::fromC(value.name);
+            result.name = haylen::core::ContractValues::fromC(value.name);
             result.object = value.object;
             result.next = value.header.next;
             return result;
@@ -50,7 +50,7 @@ class ModuleClient final {
     }
 
     [[nodiscard]] std::string_view getSource() const noexcept {
-        return core::ContractValues::fromC(table->getSource(self));
+        return haylen::core::ContractValues::fromC(table->getSource(self));
     }
 
     [[nodiscard]] std::uint32_t getFieldCount() const noexcept {
@@ -59,7 +59,7 @@ class ModuleClient final {
 
     [[nodiscard]] ModuleClient::Field getField(std::uint32_t index) const {
         HaylenLuaModuleField result{};
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getField(self, index, &result, failure.getError());
         failure.check(code, kName, "getField");
         return ModuleClient::Field::fromC(result);

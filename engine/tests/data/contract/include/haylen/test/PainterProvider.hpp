@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `aeada810c3db2e093aa09f840b44e581248933e13f6d4fc1d7781e501e80145d`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `2434195fefe7a3a94b12395df1db771824f98ee7c1da4de49d7f8a66a628071d`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class PainterProvider {
 
   private:
     static HaylenResult paintEntry(void* self, uint32_t strokes, uint32_t* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PainterClient::kName, "paint", {}}, [&] { *result = static_cast<PainterProvider*>(self)->paint(strokes); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "paint", {}}, [&] { *result = static_cast<PainterProvider*>(self)->paint(strokes); });
     }
 
     [[nodiscard]] static const HaylenTestPainterTable& getTable() noexcept {

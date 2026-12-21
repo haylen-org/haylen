@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `986c8f969ab02c95396139bc973f3a0bea3c71e810abaa263621cf0ab9fbf951`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d4de99f23f65dc87da1261860f02fb129cb82c0d658517f97602530e7047facb`.
 #pragma once
 
 #include <array>
@@ -54,56 +54,56 @@ class SafeAreaClient final {
         static constexpr std::string_view kName = "SafeAreaChanged";
 
         // Reads the fields of the event for the type registry by their places, so the inspector, the listeners of every plugin and the scripts read it, while nothing writes it.
-        class Accessors final : public core::TypeAccessorsProvider {
+        class Accessors final : public haylen::core::TypeAccessorsProvider {
           public:
-            [[nodiscard]] const core::Variant& read(HaylenInstance target, std::uint32_t property) override {
+            [[nodiscard]] const haylen::core::Variant& read(HaylenInstance target, std::uint32_t property) override {
                 const auto& event = *static_cast<const HaylenPlatformSafeAreaSafeAreaChanged*>(target.pointer);
                 switch (property) {
                 case 0:
-                    value = core::Variant::fromNumber(event.left);
+                    value = haylen::core::Variant::fromNumber(event.left);
                     break;
                 case 1:
-                    value = core::Variant::fromNumber(event.top);
+                    value = haylen::core::Variant::fromNumber(event.top);
                     break;
                 case 2:
-                    value = core::Variant::fromNumber(event.right);
+                    value = haylen::core::Variant::fromNumber(event.right);
                     break;
                 case 3:
-                    value = core::Variant::fromNumber(event.bottom);
+                    value = haylen::core::Variant::fromNumber(event.bottom);
                     break;
                 default:
-                    throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \"SafeAreaChanged\" has no property at that place.");
+                    throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The event \"SafeAreaChanged\" has no property at that place.");
                 }
                 return value;
             }
-            void write(HaylenInstance, std::uint32_t, const core::Variant&) override {
-                throw core::ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \"SafeAreaChanged\" are read-only.");
+            void write(HaylenInstance, std::uint32_t, const haylen::core::Variant&) override {
+                throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \"SafeAreaChanged\" are read-only.");
             }
-            [[nodiscard]] const core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
-                throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \"SafeAreaChanged\" has no methods.");
+            [[nodiscard]] const haylen::core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
+                throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The event \"SafeAreaChanged\" has no methods.");
             }
             [[nodiscard]] bool isValid(HaylenInstance) noexcept override {
                 return true;
             }
 
           private:
-            core::Variant value;
+            haylen::core::Variant value;
         };
 
         // Registers the type of the event through `haylen.core.Types`, which its publisher does once in its start before it emits the event, and returns the id of the type, which `emit` and the listeners take.
-        [[nodiscard]] static std::uint32_t addType(const core::TypesClient& types) {
+        [[nodiscard]] static std::uint32_t addType(const haylen::core::TypesClient& types) {
             static const std::array<HaylenCoreTypesProperty, 4> properties{{
-                core::TypesClient::Property::toC({.name = "left", .kind = core::TypesClient::Kind::Number, .access = core::TypesClient::Access::ReadOnly}),
-                core::TypesClient::Property::toC({.name = "top", .kind = core::TypesClient::Kind::Number, .access = core::TypesClient::Access::ReadOnly}),
-                core::TypesClient::Property::toC({.name = "right", .kind = core::TypesClient::Kind::Number, .access = core::TypesClient::Access::ReadOnly}),
-                core::TypesClient::Property::toC({.name = "bottom", .kind = core::TypesClient::Kind::Number, .access = core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "left", .kind = haylen::core::TypesClient::Kind::Number, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "top", .kind = haylen::core::TypesClient::Kind::Number, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "right", .kind = haylen::core::TypesClient::Kind::Number, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "bottom", .kind = haylen::core::TypesClient::Kind::Number, .access = haylen::core::TypesClient::Access::ReadOnly}),
             }};
             static Accessors& accessors = *new Accessors();
-            return types.add({.name = kName, .category = core::TypesClient::Category::Event, .properties = properties, .methods = {}}, accessors.getClient());
+            return types.add({.name = kName, .category = haylen::core::TypesClient::Category::Event, .properties = properties, .methods = {}}, accessors.getClient());
         }
 
         // Publishes the event through `haylen.core.Events` as the type that `addType` returned, on a channel or on none for an empty text, and tells whether a listener consumed it.
-        [[nodiscard]] static bool emit(const core::EventsClient& events, std::uint32_t type, const SafeAreaChanged& published, std::string_view channel) {
+        [[nodiscard]] static bool emit(const haylen::core::EventsClient& events, std::uint32_t type, const SafeAreaChanged& published, std::string_view channel) {
             HaylenPlatformSafeAreaSafeAreaChanged form = toC(published);
             return events.emit({.type = type, .pointer = &form}, channel);
         }

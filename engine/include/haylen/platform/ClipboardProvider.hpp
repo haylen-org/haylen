@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ed5fa3b20baa6a9bed11c7e5c43494f20c0f61684b02b02cd9a832d2958f9e1d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4133ebd3d0b8bfcb66cb4d722549ebfcad3340359f361f5d7c6556b3f27e5ed8`.
 #pragma once
 
 #include <cstdint>
@@ -44,15 +44,15 @@ class ClipboardProvider {
 
   private:
     static HaylenResult setTextEntry(void* self, HaylenString text, HaylenCallback answer, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ClipboardClient::kName, "setText", {}}, [&] { static_cast<ClipboardProvider*>(self)->setText(core::ContractValues::fromC(text), answer); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ClipboardClient::kName, "setText", {}}, [&] { static_cast<ClipboardProvider*>(self)->setText(haylen::core::ContractValues::fromC(text), answer); });
     }
 
     static HaylenString getTextEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, ClipboardClient::kName, "getText", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<ClipboardProvider*>(self)->getText()); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ClipboardClient::kName, "getText", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<ClipboardProvider*>(self)->getText()); });
     }
 
     static HaylenResult readTextEntry(void* self, HaylenCallback contents, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ClipboardClient::kName, "readText", {}}, [&] { static_cast<ClipboardProvider*>(self)->readText(contents); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ClipboardClient::kName, "readText", {}}, [&] { static_cast<ClipboardProvider*>(self)->readText(contents); });
     }
 
     [[nodiscard]] static const HaylenPlatformClipboardTable& getTable() noexcept {

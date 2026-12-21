@@ -17,6 +17,8 @@ class ContractRules:
     }
     # The names of members that the C forms of structs use themselves.
     RESERVED: ClassVar[frozenset[str]] = frozenset({"header", "next", "self", "error", "result"})
+    # The names of the functions that every generated client and provider gives itself.
+    OWN_FUNCTIONS: ClassVar[frozenset[str]] = frozenset({"getObject", "getClient", "isPresent", "getKnownChains"})
     CREATING: ClassVar[tuple[str, ...]] = ("create", "configure")
     # The kinds of the fields of an event, which the type registry holds as the values of its properties.
     # The keys whose text becomes a comment, a cell of the reference or a message, by what each one says.
@@ -182,6 +184,8 @@ class ContractRules:
             found.append(f'The file `{file}` describes {place} without its thread. Add "thread" with "frame", "any", "worker" or "realtime".')
         if "errors" not in function:
             found.append(f'The file `{file}` describes {place} without its errors. Add "errors" with the codes it fails with, or an empty list when it cannot fail.')
+        if function["name"] in ContractRules.OWN_FUNCTIONS:
+            found.append(f"The file `{file}` names {place}, which every generated client and provider keeps for itself. Give the function another name.")
         parameters = function["parameters"]
         kinds = [ContractType.parse(parameter["type"]) for parameter in parameters]
         if function["name"].startswith(ContractRules.CREATING):

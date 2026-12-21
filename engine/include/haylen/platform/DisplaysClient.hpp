@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `52afec6cb0bd979027d5b1e5249e8f72fefce120c1fe8b4a9ba2bd91242ef8c3`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `31d32c628c907ba1f7558b93ca8fed7bbf5ea4803899d7bb60173c2535634414`.
 #pragma once
 
 #include <array>
@@ -58,8 +58,8 @@ class DisplaysClient final {
         std::string_view id{};
         std::string_view plugin{};
         std::string_view name{};
-        math::Rect2D bounds{};
-        math::Rect2D workArea{};
+        haylen::math::Rect2D bounds{};
+        haylen::math::Rect2D workArea{};
         float scale{};
         float refreshRate{};
         float headroom{};
@@ -72,11 +72,11 @@ class DisplaysClient final {
             HaylenPlatformDisplaysDescription result{};
             result.header.type = HAYLEN_PLATFORM_DISPLAYS_DESCRIPTION_TYPE;
             result.header.next = value.next;
-            result.id = core::ContractValues::toC(value.id);
-            result.plugin = core::ContractValues::toC(value.plugin);
-            result.name = core::ContractValues::toC(value.name);
-            result.bounds = core::ContractValues::toC(value.bounds);
-            result.workArea = core::ContractValues::toC(value.workArea);
+            result.id = haylen::core::ContractValues::toC(value.id);
+            result.plugin = haylen::core::ContractValues::toC(value.plugin);
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.bounds = haylen::core::ContractValues::toC(value.bounds);
+            result.workArea = haylen::core::ContractValues::toC(value.workArea);
             result.scale = value.scale;
             result.refreshRate = value.refreshRate;
             result.headroom = value.headroom;
@@ -87,11 +87,11 @@ class DisplaysClient final {
         }
         [[nodiscard]] static Description fromC(const HaylenPlatformDisplaysDescription& value) noexcept {
             Description result;
-            result.id = core::ContractValues::fromC(value.id);
-            result.plugin = core::ContractValues::fromC(value.plugin);
-            result.name = core::ContractValues::fromC(value.name);
-            result.bounds = core::ContractValues::fromC(value.bounds);
-            result.workArea = core::ContractValues::fromC(value.workArea);
+            result.id = haylen::core::ContractValues::fromC(value.id);
+            result.plugin = haylen::core::ContractValues::fromC(value.plugin);
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.bounds = haylen::core::ContractValues::fromC(value.bounds);
+            result.workArea = haylen::core::ContractValues::fromC(value.workArea);
             result.scale = value.scale;
             result.refreshRate = value.refreshRate;
             result.headroom = value.headroom;
@@ -106,8 +106,8 @@ class DisplaysClient final {
     // An input that a display received, which reaches the input of the engine with the id of the display.
     struct Input {
         DisplaysClient::InputKind kind{};
-        math::Vec2 position{};
-        math::Vec2 scroll{};
+        haylen::math::Vec2 position{};
+        haylen::math::Vec2 scroll{};
         bool precise{};
         DisplaysClient::ScrollPhase phase{};
         std::string_view key{};
@@ -118,21 +118,21 @@ class DisplaysClient final {
             result.header.type = HAYLEN_PLATFORM_DISPLAYS_INPUT_TYPE;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
-            result.position = core::ContractValues::toC(value.position);
-            result.scroll = core::ContractValues::toC(value.scroll);
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.scroll = haylen::core::ContractValues::toC(value.scroll);
             result.precise = value.precise;
             result.phase = static_cast<std::uint32_t>(value.phase);
-            result.key = core::ContractValues::toC(value.key);
+            result.key = haylen::core::ContractValues::toC(value.key);
             return result;
         }
         [[nodiscard]] static Input fromC(const HaylenPlatformDisplaysInput& value) noexcept {
             Input result;
             result.kind = static_cast<DisplaysClient::InputKind>(value.kind);
-            result.position = core::ContractValues::fromC(value.position);
-            result.scroll = core::ContractValues::fromC(value.scroll);
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.scroll = haylen::core::ContractValues::fromC(value.scroll);
             result.precise = value.precise;
             result.phase = static_cast<DisplaysClient::ScrollPhase>(value.phase);
-            result.key = core::ContractValues::fromC(value.key);
+            result.key = haylen::core::ContractValues::fromC(value.key);
             result.next = value.header.next;
             return result;
         }
@@ -152,33 +152,33 @@ class DisplaysClient final {
 
     void add(const DisplaysClient::Description& description) const {
         const HaylenPlatformDisplaysDescription descriptionValue = DisplaysClient::Description::toC(description);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, &descriptionValue, failure.getError());
         failure.check(code, kName, "add");
     }
 
     void update(const DisplaysClient::Description& description) const {
         const HaylenPlatformDisplaysDescription descriptionValue = DisplaysClient::Description::toC(description);
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, &descriptionValue, failure.getError());
         failure.check(code, kName, "update");
     }
 
     void setPresence(std::string_view id, DisplaysClient::Presence presence) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setPresence(self, core::ContractValues::toC(id), static_cast<std::uint32_t>(presence), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setPresence(self, haylen::core::ContractValues::toC(id), static_cast<std::uint32_t>(presence), failure.getError());
         failure.check(code, kName, "setPresence");
     }
 
     void postInput(std::string_view id, const DisplaysClient::Input& input) const {
         const HaylenPlatformDisplaysInput inputValue = DisplaysClient::Input::toC(input);
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->postInput(self, core::ContractValues::toC(id), &inputValue, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->postInput(self, haylen::core::ContractValues::toC(id), &inputValue, failure.getError());
         failure.check(code, kName, "postInput");
     }
 
     void remove(std::string_view id) const noexcept {
-        table->remove(self, core::ContractValues::toC(id));
+        table->remove(self, haylen::core::ContractValues::toC(id));
     }
 
   private:

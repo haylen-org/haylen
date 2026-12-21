@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `12de69784088d12c933d4c844cc0bac4068328f466f00353c28c6c6551ce5a03`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `e32b07f662fb50d11f0e44846704d6671e782c53a1d2b7ebc471027fa7a4c65e`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class DrawerClient final {
     }
 
     void draw(DebugDrawClient target) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->draw(self, target.getObject(), failure.getError());
         failure.check(code, kName, "draw");
     }

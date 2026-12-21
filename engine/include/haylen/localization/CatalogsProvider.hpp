@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `abbd03e2d05dde8d99f8656507ec108eb62b52242ce8d9483f6ea4790e1ddc50`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `1df1a34afb128423320707518efc06b1a3c86cf3d220b54666e8b10862458691`.
 #pragma once
 
 #include <cstdint>
@@ -41,34 +41,34 @@ class CatalogsProvider {
     virtual void setLanguage(std::string_view language) = 0;
     virtual void followSystem() noexcept = 0;
     [[nodiscard]] virtual bool has(std::string_view key) noexcept = 0;
-    [[nodiscard]] virtual std::string_view getText(std::string_view key, const core::Variant& arguments) = 0;
+    [[nodiscard]] virtual std::string_view getText(std::string_view key, const haylen::core::Variant& arguments) = 0;
 
   protected:
     CatalogsProvider() = default;
 
   private:
     static HaylenString getLanguageEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, CatalogsClient::kName, "getLanguage", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<CatalogsProvider*>(self)->getLanguage()); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "getLanguage", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<CatalogsProvider*>(self)->getLanguage()); });
     }
 
     static HaylenString getFallbackEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, CatalogsClient::kName, "getFallback", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<CatalogsProvider*>(self)->getFallback()); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "getFallback", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<CatalogsProvider*>(self)->getFallback()); });
     }
 
     static HaylenResult setLanguageEntry(void* self, HaylenString language, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, CatalogsClient::kName, "setLanguage", {}}, [&] { static_cast<CatalogsProvider*>(self)->setLanguage(core::ContractValues::fromC(language)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "setLanguage", {}}, [&] { static_cast<CatalogsProvider*>(self)->setLanguage(haylen::core::ContractValues::fromC(language)); });
     }
 
     static void followSystemEntry(void* self) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, CatalogsClient::kName, "followSystem", {}}, [&]() noexcept { static_cast<CatalogsProvider*>(self)->followSystem(); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "followSystem", {}}, [&]() noexcept { static_cast<CatalogsProvider*>(self)->followSystem(); });
     }
 
     static bool hasEntry(void* self, HaylenString key) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, CatalogsClient::kName, "has", {}}, [&]() noexcept { return static_cast<CatalogsProvider*>(self)->has(core::ContractValues::fromC(key)); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "has", {}}, [&]() noexcept { return static_cast<CatalogsProvider*>(self)->has(haylen::core::ContractValues::fromC(key)); });
     }
 
     static HaylenResult getTextEntry(void* self, HaylenString key, HaylenVariant arguments, HaylenString* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, CatalogsClient::kName, "getText", {}}, [&] { *result = core::ContractValues::toC(static_cast<CatalogsProvider*>(self)->getText(core::ContractValues::fromC(key), core::ContractValues::fromC(arguments))); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "getText", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<CatalogsProvider*>(self)->getText(haylen::core::ContractValues::fromC(key), haylen::core::ContractValues::fromC(arguments))); });
     }
 
     [[nodiscard]] static const HaylenLocalizationCatalogsTable& getTable() noexcept {

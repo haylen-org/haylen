@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ef869252f3ec7cdf925801689d04bfcffba495bf75c9f61f9ec6efff045966ba`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8735e0d5c8319b744bc9ae5cb4543556ae83875dfc7c0aceb27718b9aa0edf7e`.
 #pragma once
 
 #include <cstddef>
@@ -46,19 +46,19 @@ class PeerConnectionProvider {
 
   private:
     static HaylenResult offerEntry(void* self, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PeerConnectionClient::kName, "offer", {}}, [&] { static_cast<PeerConnectionProvider*>(self)->offer(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeerConnectionClient::kName, "offer", {}}, [&] { static_cast<PeerConnectionProvider*>(self)->offer(); });
     }
 
     static HaylenResult signalEntry(void* self, HaylenString text, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PeerConnectionClient::kName, "signal", {}}, [&] { static_cast<PeerConnectionProvider*>(self)->signal(core::ContractValues::fromC(text)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeerConnectionClient::kName, "signal", {}}, [&] { static_cast<PeerConnectionProvider*>(self)->signal(haylen::core::ContractValues::fromC(text)); });
     }
 
     static HaylenResult sendEntry(void* self, uint32_t channel, HaylenBytes data, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PeerConnectionClient::kName, "send", {}}, [&] { static_cast<PeerConnectionProvider*>(self)->send(static_cast<PeerConnectionClient::Channel>(channel), core::ContractValues::fromC(data)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeerConnectionClient::kName, "send", {}}, [&] { static_cast<PeerConnectionProvider*>(self)->send(static_cast<PeerConnectionClient::Channel>(channel), haylen::core::ContractValues::fromC(data)); });
     }
 
     static void releaseEntry(void* self) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, PeerConnectionClient::kName, "release", {}}, [&]() noexcept { static_cast<PeerConnectionProvider*>(self)->release(); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, PeerConnectionClient::kName, "release", {}}, [&]() noexcept { static_cast<PeerConnectionProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenPlatformPeerConnectionTable& getTable() noexcept {

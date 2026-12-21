@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `76276ed1f41ee90a84723f2527c0c1f943fd4312cc48bb5c68345c0985f69fb1`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `16ff19680ff8ad0dd3f01f1694cf77db4b1deffb3fcdc72d779c1b58e33b6b2c`.
 #pragma once
 
 #include <cstdint>
@@ -42,14 +42,14 @@ class TweensClient final {
 
     // How a tween plays.
     struct Options {
-        core::Variant from{};
-        core::Variant to{};
+        haylen::core::Variant from{};
+        haylen::core::Variant to{};
         float duration{};
         float delay{};
         std::string_view ease{};
         std::int32_t repeatCount{};
         LoopMode loopMode{};
-        core::ProcessMode processMode{};
+        haylen::core::ProcessMode processMode{};
         bool unscaled{};
         std::string_view tag{};
         HaylenOwner target{};
@@ -60,32 +60,32 @@ class TweensClient final {
             HaylenTweensTweensOptions result{};
             result.header.type = HAYLEN_TWEENS_TWEENS_OPTIONS_TYPE;
             result.header.next = value.next;
-            result.from = core::ContractValues::toC(value.from);
-            result.to = core::ContractValues::toC(value.to);
+            result.from = haylen::core::ContractValues::toC(value.from);
+            result.to = haylen::core::ContractValues::toC(value.to);
             result.duration = value.duration;
             result.delay = value.delay;
-            result.ease = core::ContractValues::toC(value.ease);
+            result.ease = haylen::core::ContractValues::toC(value.ease);
             result.repeatCount = value.repeatCount;
             result.loopMode = static_cast<std::uint32_t>(value.loopMode);
             result.processMode = static_cast<std::uint32_t>(value.processMode);
             result.unscaled = value.unscaled;
-            result.tag = core::ContractValues::toC(value.tag);
+            result.tag = haylen::core::ContractValues::toC(value.tag);
             result.target = value.target;
             result.owner = value.owner;
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenTweensTweensOptions& value) {
             Options result;
-            result.from = core::ContractValues::fromC(value.from);
-            result.to = core::ContractValues::fromC(value.to);
+            result.from = haylen::core::ContractValues::fromC(value.from);
+            result.to = haylen::core::ContractValues::fromC(value.to);
             result.duration = value.duration;
             result.delay = value.delay;
-            result.ease = core::ContractValues::fromC(value.ease);
+            result.ease = haylen::core::ContractValues::fromC(value.ease);
             result.repeatCount = value.repeatCount;
             result.loopMode = static_cast<LoopMode>(value.loopMode);
-            result.processMode = static_cast<core::ProcessMode>(value.processMode);
+            result.processMode = static_cast<haylen::core::ProcessMode>(value.processMode);
             result.unscaled = value.unscaled;
-            result.tag = core::ContractValues::fromC(value.tag);
+            result.tag = haylen::core::ContractValues::fromC(value.tag);
             result.target = value.target;
             result.owner = value.owner;
             result.next = value.header.next;
@@ -108,50 +108,50 @@ class TweensClient final {
     [[nodiscard]] HaylenHandle animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const TweensClient::Options& options) const {
         const HaylenTweensTweensOptions optionsValue = TweensClient::Options::toC(options);
         HaylenHandle result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->animate(self, object, core::ContractValues::toC(property), finished, &optionsValue, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->animate(self, object, haylen::core::ContractValues::toC(property), finished, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "animate");
         return result;
     }
 
     void cancel(HaylenHandle tween) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->cancel(self, tween, failure.getError());
         failure.check(code, kName, "cancel");
     }
 
     void complete(HaylenHandle tween) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->complete(self, tween, failure.getError());
         failure.check(code, kName, "complete");
     }
 
     void pause(HaylenHandle tween) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->pause(self, tween, failure.getError());
         failure.check(code, kName, "pause");
     }
 
     void resume(HaylenHandle tween) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->resume(self, tween, failure.getError());
         failure.check(code, kName, "resume");
     }
 
     void cancelTag(std::string_view tag) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->cancelTag(self, core::ContractValues::toC(tag), failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->cancelTag(self, haylen::core::ContractValues::toC(tag), failure.getError());
         failure.check(code, kName, "cancelTag");
     }
 
     void setTimeScale(std::string_view tag, float scale) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setTimeScale(self, core::ContractValues::toC(tag), scale, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setTimeScale(self, haylen::core::ContractValues::toC(tag), scale, failure.getError());
         failure.check(code, kName, "setTimeScale");
     }
 
     [[nodiscard]] float getTimeScale(std::string_view tag) const noexcept {
-        return table->getTimeScale(self, core::ContractValues::toC(tag));
+        return table->getTimeScale(self, haylen::core::ContractValues::toC(tag));
     }
 
     [[nodiscard]] std::uint32_t getCount() const noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `00341c489275e60144cf71487bb7afd7ffd3649c54fe527c1f146c2c64b5031c`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `1b9c80074e71bad5124ba01ed122a336854ab83ddb1317b3b3b9d9992e3b670d`.
 #pragma once
 
 #include <cstddef>
@@ -25,12 +25,12 @@ class KeyProviderClient final {
             HaylenContentKeyProviderKeyId result{};
             result.header.type = HAYLEN_CONTENT_KEY_PROVIDER_KEY_ID_TYPE;
             result.header.next = value.next;
-            result.id = core::ContractValues::toC(value.id);
+            result.id = haylen::core::ContractValues::toC(value.id);
             return result;
         }
         [[nodiscard]] static KeyId fromC(const HaylenContentKeyProviderKeyId& value) noexcept {
             KeyId result;
-            result.id = core::ContractValues::fromC(value.id);
+            result.id = haylen::core::ContractValues::fromC(value.id);
             result.next = value.header.next;
             return result;
         }
@@ -69,22 +69,22 @@ class KeyProviderClient final {
     }
 
     void getKeyIds(HaylenSink ids) const {
-        core::ContractGuard::Collector failure;
+        haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getKeyIds(self, ids, failure.getError());
         failure.check(code, kName, "getKeyIds");
     }
 
     [[nodiscard]] bool getKey(std::span<const std::byte> id, varn_dataview* target) const {
         bool result{};
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->getKey(self, core::ContractValues::toC(id), target, &result, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getKey(self, haylen::core::ContractValues::toC(id), target, &result, failure.getError());
         failure.check(code, kName, "getKey");
         return result;
     }
 
     void requestKey(std::span<const std::byte> id, HaylenCallback done) const {
-        core::ContractGuard::Collector failure;
-        const HaylenResult code = table->requestKey(self, core::ContractValues::toC(id), done, failure.getError());
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->requestKey(self, haylen::core::ContractValues::toC(id), done, failure.getError());
         failure.check(code, kName, "requestKey");
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `cb1e90f8a66085bad565058bdc9eec999dad7b435637cbefb70a60f47d7e49b4`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `21a615ae27d213e43ff9bd7aa45bf81c4c1d10cb1fb0e6e3339018bb4bfda65d`.
 #pragma once
 
 #include <cstdint>
@@ -47,27 +47,27 @@ class WindowProvider {
 
   private:
     static HaylenString getTitleEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, WindowClient::kName, "getTitle", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<WindowProvider*>(self)->getTitle()); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "getTitle", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<WindowProvider*>(self)->getTitle()); });
     }
 
     static bool isShownEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, WindowClient::kName, "isShown", {}}, [&]() noexcept { return static_cast<WindowProvider*>(self)->isShown(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "isShown", {}}, [&]() noexcept { return static_cast<WindowProvider*>(self)->isShown(); });
     }
 
     static uint64_t getRevisionEntry(void* self) noexcept {
-        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, WindowClient::kName, "getRevision", {}}, [&]() noexcept { return static_cast<WindowProvider*>(self)->getRevision(); });
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "getRevision", {}}, [&]() noexcept { return static_cast<WindowProvider*>(self)->getRevision(); });
     }
 
     static HaylenResult getBodyEntry(void* self, HaylenString* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, WindowClient::kName, "getBody", {}}, [&] { *result = core::ContractValues::toC(static_cast<WindowProvider*>(self)->getBody()); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "getBody", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<WindowProvider*>(self)->getBody()); });
     }
 
     static HaylenResult hearEntry(void* self, HaylenString node, HaylenString event, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, WindowClient::kName, "hear", {}}, [&] { static_cast<WindowProvider*>(self)->hear(core::ContractValues::fromC(node), core::ContractValues::fromC(event)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "hear", {}}, [&] { static_cast<WindowProvider*>(self)->hear(haylen::core::ContractValues::fromC(node), haylen::core::ContractValues::fromC(event)); });
     }
 
     static void closeEntry(void* self) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, WindowClient::kName, "close", {}}, [&]() noexcept { static_cast<WindowProvider*>(self)->close(); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "close", {}}, [&]() noexcept { static_cast<WindowProvider*>(self)->close(); });
     }
 
     [[nodiscard]] static const HaylenDebugWindowTable& getTable() noexcept {
