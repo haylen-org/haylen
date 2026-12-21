@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -17,6 +18,7 @@
 #include "haylen/2d/physics/RaycastHit.hpp"
 #include "haylen/2d/physics/SensorEvent.hpp"
 #include "haylen/2d/physics/Shape.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedCount.hpp"
 #include "haylen/math/Rect.hpp"
@@ -362,3 +364,11 @@ class World final {
 };
 
 } // namespace haylen::physics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics2d::World::StepPhase> : EnumTable<haylen::physics2d::World::StepPhase> {
+    static constexpr std::array<Entry, 2> kNames{{{"before", Value::Before}, {"after", Value::After}}};
+};
+
+} // namespace haylen::core

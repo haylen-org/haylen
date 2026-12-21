@@ -118,6 +118,26 @@ scene.push({
 })
 ```
 
+### world:addStepHook(phase, hook, options)
+
+Adds a function that `world:step` calls in every step with the time of the step, and returns its id. A hook of the phase `'before'` runs before the world advances, where forces apply, and a hook of `'after'` runs once the world advanced, before the event callbacks of the step. A hook runs once for each step, never once for each body, so a hook that acts on many bodies at once suits Lua, and a helper that acts on every body each step, such as a [force field](#forcefield2d), runs in C++. The table `options` takes `owner`, and a hook ends with its owner, or with the default owner without one. A hook may add and remove hooks and destroy the world, which ends the step, and each phase runs the hooks it held when it began, except those removed since. A phase that is neither raises a bad argument error with `unknown value`.
+
+```lua
+world:addStepHook('before', function(seconds)
+    for _, balloon in ipairs(balloons) do
+        balloon:applyForce(0, -balloon.mass * 400)
+    end
+end, {owner = self})
+```
+
+### world:removeStepHook(id)
+
+Removes the hook of the id, which does nothing for a hook that is gone.
+
+```lua
+world:removeStepHook(lift)
+```
+
 ### world:wakeAll()
 
 Wakes every sleeping body of the world. Use it for changes the solver does not notice by itself, such as a rule of the app that makes resting bodies move again. Writing `world.gravity`, and turning `world.sleepEnabled` off, already wake every body.

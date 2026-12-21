@@ -79,10 +79,10 @@ class WorldBinding final {
     static int step(lua_State* L);
 
     // Returns the step hooks of Lua of the world at the index.
-    [[nodiscard]] static ScriptedStepHooks3D& getStepHooks(lua_State* L, int worldIndex);
+    [[nodiscard]] static lua::ScriptedStepHooks<haylen::physics3d::World::StepPhase>& getStepHooks(lua_State* L, int worldIndex);
 
-    // Runs the hooks of the phase that the world held when the phase began, except those removed since, and drops those whose owner is gone.
-    static void runStepHooks(lua_State* L, int worldIndex, haylen::physics3d::World::StepPhase phase, float seconds);
+    // Returns the step hooks of Lua of the world at the index, or null once the world was destroyed.
+    [[nodiscard]] static lua::ScriptedStepHooks<haylen::physics3d::World::StepPhase>* findStepHooks(lua_State* L, int worldIndex);
     static int addStepHook(lua_State* L);
     static int removeStepHook(lua_State* L);
     static int addBody(lua_State* L);

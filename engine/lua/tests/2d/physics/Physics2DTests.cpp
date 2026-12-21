@@ -206,6 +206,38 @@ TEST(Physics2DLuaTest, DeliversEveryEventWhenACallbackStepsTheWorld) {
     EXPECT_EQ(fixture.lua("world:step(1 / 60) return table.concat(events, ',')"), "contact,sensor");
 }
 
+// A hook that destroys the world ends the step, so no later hook and no callback runs for the destroyed world.
+TEST(Physics2DLuaTest, RunsStepHooksBeforeAndAfterEachStepUntilRemovedOrTheirOwnerEnds) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        world = physics2d.newWorld({gravity = {0, 0}})
+        ball = world:createBody({x = 0, y = 0, linearDamping = 0})
+        ball:addCircle(8)
+        order = {}
+        owner = {}
+        before = world:addStepHook('before', function(seconds)
+            order[#order + 1] = 'before ' .. string.format('%.3f', seconds)
+            ball:applyForce(ball.mass * 60, 0)
+        end)
+        after = world:addStepHook('after', function() order[#order + 1] = 'after ' .. tostring(ball.velocity.x > 0) end, {owner = owner})
+        world:step(0.5)
+        world:removeStepHook(before)
+        world:removeStepHook(before)
+        world:step(0.5)
+        owner = nil
+        collectgarbage()
+        collectgarbage()
+    )");
+    // clang-format on
+
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("world:step(0.5) return table.concat(order, ', ')"), "before 0.500, after true, after true");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addStepHook, world, 'during', function() end) return message:match('unknown value.*')"), "unknown value 'during')");
+    EXPECT_EQ(fixture.lua("world:addStepHook('before', function() world:destroy() end) world:addStepHook('after', function() order[#order + 1] = 'late' end) world:step(0.5) return tostring(world.destroyed) .. ' ' .. #order"), "true 3");
+}
+
 // A world that `destroy` ended lets its callbacks and the data of its bodies go, and its world, bodies, shapes and joints fail with sentences that name what was destroyed.
 TEST(Physics2DLuaTest, DestroysWorldsFromLua) {
     test::LuaFixture fixture;

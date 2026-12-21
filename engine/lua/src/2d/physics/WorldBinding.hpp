@@ -13,12 +13,13 @@
 #include "haylen/2d/physics/SensorEvent.hpp"
 #include "haylen/2d/physics/Shape.hpp"
 #include "haylen/2d/physics/World.hpp"
+#include "runtime/ScriptedStepHooks.hpp"
 
 struct lua_State;
 
 namespace haylen::lua::physics2d {
 
-// Installs the `PhysicsWorld2D` class of `haylen.physics2d`. The user value of a world object is its state table, which holds the event callbacks and the data of its bodies.
+// Installs the `PhysicsWorld2D` class of `haylen.physics2d`. The user value of a world object is its state table, which holds the event callbacks, the data of its bodies and its step hooks of Lua.
 class WorldBinding final {
   public:
     static void install(lua_State* L);
@@ -26,7 +27,7 @@ class WorldBinding final {
     // Reads `{type, x, y, rotation, vx, vy, angularVelocity, linearDamping, angularDamping, gravityScale, lockX, lockY, lockRotation, bullet, continuousThreshold, fastRotation, sleepEnabled, sleepThreshold}`, where `nil` gives the defaults.
     [[nodiscard]] static haylen::physics2d::Body::Options readBodyOptions(lua_State* L, int index);
 
-    // Gives the world object at `index` a new state table, without callbacks and with no data of its bodies.
+    // Gives the world object at `index` a new state table, without callbacks, step hooks or data of its bodies.
     static void resetState(lua_State* L, int index);
 
   private:
@@ -46,6 +47,10 @@ class WorldBinding final {
     [[nodiscard]] static bool pushCallback(lua_State* L, int worldIndex, const char* name);
     [[nodiscard]] static bool hasCallback(lua_State* L, int worldIndex, const char* name);
     static void releaseDestroyedData(lua_State* L, int worldIndex);
+
+    // Returns the step hooks of Lua of the world at the index, and with `findStepHooks` null once the world was destroyed.
+    [[nodiscard]] static lua::ScriptedStepHooks<haylen::physics2d::World::StepPhase>& getStepHooks(lua_State* L, int worldIndex);
+    [[nodiscard]] static lua::ScriptedStepHooks<haylen::physics2d::World::StepPhase>* findStepHooks(lua_State* L, int worldIndex);
     static void dispatchContacts(lua_State* L, int worldIndex, const char* name, const std::vector<haylen::physics2d::ContactEvent>& events);
     static void dispatchSensors(lua_State* L, int worldIndex, const char* name, const std::vector<haylen::physics2d::SensorEvent>& events);
     static void dispatchJointBreaks(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::World::JointBreak>& breaks);
@@ -74,6 +79,8 @@ class WorldBinding final {
     static int readTransforms(lua_State* L);
     static int writeTransforms(lua_State* L);
     static int step(lua_State* L);
+    static int addStepHook(lua_State* L);
+    static int removeStepHook(lua_State* L);
     static int wakeAll(lua_State* L);
     static int destroy(lua_State* L);
     static int isDestroyed(lua_State* L);

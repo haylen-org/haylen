@@ -145,14 +145,26 @@ A fixed step keeps the simulation stable, and it makes the simulation repeat exa
 One step does this, in order:
 
 1. It releases the `data` of the bodies destroyed since the last step.
-2. Vehicles and force fields apply their forces.
-3. Box2D advances the bodies in the sub-steps of the world, on its threads.
-4. Joints loaded beyond their break limits break.
-5. A world that interpolates records where its bodies moved.
-6. Fluids move their particles and push the bodies they hit.
-7. The event callbacks of the world run for the contacts, hits, sensor overlaps and broken joints of the step.
+2. The step hooks of Lua of the phase `'before'` run.
+3. Vehicles and force fields apply their forces.
+4. Box2D advances the bodies in the sub-steps of the world, on its threads.
+5. Joints loaded beyond their break limits break.
+6. A world that interpolates records where its bodies moved.
+7. Fluids move their particles and push the bodies they hit.
+8. The step hooks of Lua of the phase `'after'` run.
+9. The event callbacks of the world run for the contacts, hits, sensor overlaps and broken joints of the step.
 
 Vehicles, force fields and fluids act through the step hooks of the world. So they run in every step without a call from the app.
+
+### Step hooks
+
+The method [`world:addStepHook`](../lua-api/physics2d.md#worldaddstephookphase-hook-options) gives the world a function of the app for each step. A hook of `'before'` pushes bodies ahead of the move, and a hook of `'after'` reads where they landed. It lasts until its owner ends, such as the scene that added it, and it runs once for each step and never once for each body, so it fits a handful of bodies or a single call that moves a whole list.
+
+```lua
+world:addStepHook('before', function(seconds)
+    rocket:applyForce(0, -rocket.mass * 900)
+end, {owner = self})
+```
 
 ### Sub-steps
 

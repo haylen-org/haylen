@@ -18,12 +18,18 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "runtime/ScriptedStepHooks.hpp"
 
 namespace haylen::lua {
 
 template <> struct Type<haylen::physics2d::World> {
     static constexpr const char* kName = "haylen.PhysicsWorld2D";
     using Storage = std::shared_ptr<haylen::physics2d::World>;
+};
+
+template <> struct Type<lua::ScriptedStepHooks<haylen::physics2d::World::StepPhase>> {
+    static constexpr const char* kName = "haylen.StepHooks2D";
+    using Storage = lua::ScriptedStepHooks<haylen::physics2d::World::StepPhase>;
 };
 
 template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Body>> {
