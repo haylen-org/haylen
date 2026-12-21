@@ -1,0 +1,116 @@
+#include "net/MatchClockBinding.hpp"
+
+#include <optional>
+
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Userdata.hpp"
+
+namespace haylen::lua::net {
+
+// Makes a clock with `newMatchClock({stepRate = steps, maxSteps = steps, maxSpeedChange = share, settleTime = seconds, maxDrift = seconds, lead = steps, minInputDelay = steps, maxInputDelay = steps, samples = count})`.
+int MatchClockBinding::newMatchClock(lua_State* L) {
+    haylen::net::MatchClock::Options options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kOptions})) {
+        fields->read("stepRate", options.stepRate);
+        fields->read("maxSteps", options.maxSteps);
+        fields->read("maxSpeedChange", options.maxSpeedChange);
+        fields->read("settleTime", options.settleTime);
+        fields->read("maxDrift", options.maxDrift);
+        fields->read("lead", options.lead);
+        fields->read("minInputDelay", options.minInputDelay);
+        fields->read("maxInputDelay", options.maxInputDelay);
+        fields->read("samples", options.samples);
+    }
+
+    lua::Userdata::emplace<haylen::net::MatchClock>(L, options);
+    return 1;
+}
+
+int MatchClockBinding::advance(lua_State* L) {
+    haylen::net::MatchClock& clock = lua::Userdata::check<haylen::net::MatchClock>(L, 1);
+    lua::Stack::push(L, clock.advance(lua::Stack::read<double>(L, 2)));
+    return 1;
+}
+
+int MatchClockBinding::addSample(lua_State* L) {
+    haylen::net::MatchClock& clock = lua::Userdata::check<haylen::net::MatchClock>(L, 1);
+    clock.addSample(lua::Stack::read<double>(L, 2), lua::Stack::read<double>(L, 3));
+    return 0;
+}
+
+int MatchClockBinding::getTime(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchClock>(L, 1).getTime());
+    return 1;
+}
+
+int MatchClockBinding::getStep(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchClock>(L, 1).getStep());
+    return 1;
+}
+
+int MatchClockBinding::getAlpha(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchClock>(L, 1).getAlpha());
+    return 1;
+}
+
+int MatchClockBinding::getPreciseStep(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchClock>(L, 1).getPreciseStep());
+    return 1;
+}
+
+int MatchClockBinding::getSpeed(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchClock>(L, 1).getSpeed());
+    return 1;
+}
+
+int MatchClockBinding::isSynced(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchClock>(L, 1).isSynced());
+    return 1;
+}
+
+int MatchClockBinding::getRoundTrip(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchClock>(L, 1).getRoundTrip());
+    return 1;
+}
+
+int MatchClockBinding::getJitter(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchClock>(L, 1).getJitter());
+    return 1;
+}
+
+int MatchClockBinding::getInputDelay(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchClock>(L, 1).getInputDelay());
+    return 1;
+}
+
+int MatchClockBinding::getInputStep(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchClock>(L, 1).getInputStep());
+    return 1;
+}
+
+int MatchClockBinding::getResyncCount(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchClock>(L, 1).getResyncCount());
+    return 1;
+}
+
+int MatchClockBinding::getStepRate(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchClock>(L, 1).getStepRate());
+    return 1;
+}
+
+void MatchClockBinding::addFunctions(lua_State* L) {
+    const luaL_Reg functions[] = {
+        {"newMatchClock", &lua::Binding::native<&newMatchClock>},
+        {nullptr, nullptr},
+    };
+    luaL_setfuncs(L, functions, 0);
+}
+
+void MatchClockBinding::install(lua_State* L) {
+    lua::ClassBuilder<haylen::net::MatchClock>(L).function("advance", &lua::Binding::native<&advance>).function("addSample", &lua::Binding::native<&addSample>).property("time", &getTime).property("step", &getStep).property("alpha", &getAlpha).property("preciseStep", &getPreciseStep).property("speed", &getSpeed).property("synced", &isSynced).property("roundTrip", &getRoundTrip).property("jitter", &getJitter).property("inputDelay", &getInputDelay).property("inputStep", &getInputStep).property("resyncs", &getResyncCount).property("stepRate", &getStepRate).install();
+}
+
+} // namespace haylen::lua::net

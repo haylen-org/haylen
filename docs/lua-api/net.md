@@ -276,6 +276,28 @@ local session = net.newUdpSession({host = '192.168.1.20', port = 7400})
 local client = session:addPeer()
 ```
 
+### net.newMatchClock(options)
+
+Makes a [`MatchClock`](#matchclock), the clock that numbers the fixed steps of a match apart from the frames of the app. Every player of a match keeps one. The authority of the match, such as its server or the host of a match between peers, only advances its clock, and every other player also adds the answers of the authority to its pings, so its clock agrees on the step. The [network architecture guide](../network/architecture.md#the-clock-of-a-match) explains it. The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `stepRate` | number | `60` | The steps that the simulation runs in one second, above `0` and at most `1000`. |
+| `maxSteps` | integer | `8` | The steps that one [`clock:advance`](#clockadvanceseconds) runs at most, from `1` to `240`. A long frame drops the time beyond them. |
+| `maxSpeedChange` | number | `0.05` | The share by which a clock that follows the authority runs faster or slower at most, from `0` up to below `1`. |
+| `settleTime` | number | `1` | The seconds in which a clock that follows the authority closes a gap to its step, above `0`. |
+| `maxDrift` | number | `1` | The seconds that a clock that follows the authority may be off before it moves to the step of the authority at once, above `0`. |
+| `lead` | number | `0` | The steps that a clock that follows the authority runs ahead of it, such as the steps that a client predicts before its server confirms them. |
+| `minInputDelay` | integer | `0` | The fewest steps by which the input of the player waits before the simulation applies it. |
+| `maxInputDelay` | integer | `8` | The most steps by which the input of the player waits. Set it equal to `minInputDelay` for a fixed delay. |
+| `samples` | integer | `16` | The latest answers of the authority that the clock reads, from `1` to `256`. |
+
+```lua
+local net = require('haylen.net')
+
+local clock = net.newMatchClock({stepRate = 30, minInputDelay = 1, maxInputDelay = 6})
+```
+
 ### net.newPeer(transport, role, options)
 
 Opens a [`Peer`](#peer) of the transport that a plugin added under the name `transport`, such as `'store-network.Relay'`, with the `role` `'server'`, `'client'` or `'member'`. The table `options` goes to the transport as it is, and each transport documents its keys, such as the address of a server. The peer returns at once and reports the players it reaches through [`peer:receive`](#peerreceive). The [network architecture guide](../network/architecture.md#transports-of-plugins) explains the transports of plugins.
@@ -1096,6 +1118,141 @@ Read-only integer with the port that the socket bound once it opened, which the 
 print(server.port) -- 7400
 ```
 
+## MatchClock
+
+A `MatchClock`, named `haylen.MatchClock` in messages, is the clock of the fixed steps of a match that [`net.newMatchClock`](#netnewmatchclockoptions) makes. It needs no network itself: the app carries the pings and their answers in its own messages, on any peer.
+
+### clock:advance(seconds)
+
+Moves the clock by the seconds of a frame and returns the count of the steps that the simulation runs now, which is `0` in the frame where a clock moved to the step of the authority at once. Call it once in each frame with the time of the frame, such as from `update`.
+
+```lua
+function match:update(dt)
+    local steps = self.clock:advance(dt)
+    local first = self.clock.step - steps
+    for index = 1, steps do
+        self:step(first + index)
+    end
+end
+```
+
+### clock:addSample(sentTime, authorityStep)
+
+Adds the answer of the authority to a ping. The player sends [`clock.time`](#clocktime) in the ping, the authority answers it together with its [`clock.preciseStep`](#clockprecisestep), and the player hands both here. The first answer moves the clock to the step of the authority. A ping sent before `0` or after the time of the clock, or a step that is negative or not finite, raises an error.
+
+```lua
+local net = require('haylen.net')
+
+-- On the player, every few frames.
+peer:send(server, net.encodeMessagePack({ping = clock.time}), {channel = 'unreliable'})
+
+-- On the authority, for each ping.
+peer:send(event.player, net.encodeMessagePack({pong = ping, step = clock.preciseStep}), {channel = 'unreliable'})
+
+-- On the player, for each answer.
+clock:addSample(answer.pong, answer.step)
+```
+
+### Properties
+
+#### clock.step
+
+Read-only integer with the steps that the simulation ran.
+
+```lua
+print(clock.step)
+```
+
+#### clock.alpha
+
+Read-only number from `0` up to below `1` with how far the clock is between the last step and the next one, which a view interpolates by.
+
+```lua
+local x = previous.x + (current.x - previous.x) * clock.alpha
+```
+
+#### clock.preciseStep
+
+Read-only number with the step and the share of the next one, which the authority answers pings with.
+
+```lua
+print(string.format('%.2f', clock.preciseStep))
+```
+
+#### clock.time
+
+Read-only number with the seconds that the clock advanced, which the player sends in its pings.
+
+```lua
+print(clock.time)
+```
+
+#### clock.speed
+
+Read-only number with how fast the clock runs against real time: `1` for the authority, and within `1 - maxSpeedChange` and `1 + maxSpeedChange` for a clock that follows it.
+
+```lua
+print(string.format('Speed %.3f', clock.speed))
+```
+
+#### clock.synced
+
+Read-only boolean that tells whether an answer of the authority arrived, so the clock follows it.
+
+```lua
+if not clock.synced then
+    print('Waiting for the server.')
+end
+```
+
+#### clock.roundTrip
+
+Read-only number with the mean of the round trips of the answers, in seconds.
+
+```lua
+print(string.format('Ping %.0f ms', clock.roundTrip * 1000))
+```
+
+#### clock.jitter
+
+Read-only number with the mean distance of the round trips from their mean, in seconds.
+
+```lua
+print(clock.jitter)
+```
+
+#### clock.inputDelay
+
+Read-only integer with the steps by which the input of the player waits: half the round trip and twice the jitter in steps, within `minInputDelay` and `maxInputDelay`, or `minInputDelay` before the first answer.
+
+```lua
+print(clock.inputDelay)
+```
+
+#### clock.inputStep
+
+Read-only integer with the step that the input gathered now belongs to, [`clock.step`](#clockstep) plus [`clock.inputDelay`](#clockinputdelay).
+
+```lua
+peer:send(server, net.encodeMessagePack({step = clock.inputStep, input = buttons}))
+```
+
+#### clock.resyncs
+
+Read-only integer with the times that the clock moved to the step of the authority at once, the first answer among them. A new count tells the app to take the state of the authority again.
+
+```lua
+print(clock.resyncs)
+```
+
+#### clock.stepRate
+
+Read-only number with the steps of one second.
+
+```lua
+print(1 / clock.stepRate)
+```
+
 ## Lobby
 
 A `Lobby`, named `haylen.Lobby` in messages, is the place of the player in a lobby of a matchmaker, which [`net.hostLobby`](#nethostlobbymatchmaker-options) and [`net.joinLobby`](#netjoinlobbymatchmaker-lobby) return. It keeps the state of the lobby, which the matchmaker updates, and the events that arrived since the last [`lobby:receive`](#lobbyreceive). A lobby that the app no longer holds closes when Lua collects it.
@@ -1336,6 +1493,16 @@ These messages are raised by the functions and methods.
 | `A connect token names a server of 1 to 255 bytes, and the name has <size>.` | The option `server` of `net.connectToken` is missing or too long. |
 | `A connect token carries at most 677 bytes of data, and the data has <size>.` | The option `data` of `net.connectToken` is too long. |
 | `A UDP session holds one peer at a time, which it already has.` | The method `session:addPeer` ran while the session holds a peer. |
+| `A match clock runs above 0 and at most 1000 steps in a second.` | The option `stepRate` of `net.newMatchClock` is out of its range. |
+| `A match clock runs from 1 to 240 steps in one advance.` | The option `maxSteps` is out of its range. |
+| `A match clock changes its speed by a share from 0 up to below 1.` | The option `maxSpeedChange` is out of its range. |
+| `A match clock needs a time to settle and a drift of more than 0 seconds.` | The option `settleTime` or `maxDrift` is not above `0`. |
+| `A match clock runs ahead of its authority by a finite number of steps.` | The option `lead` is not finite. |
+| `The least delay of the input of a match clock is at most its largest delay.` | The option `minInputDelay` is above `maxInputDelay`. |
+| `A match clock reads from 1 to 256 samples.` | The option `samples` is out of its range. |
+| `A match clock advances by a finite time of 0 seconds or more.` | The time of `clock:advance` is negative or not finite. |
+| `A sample of a match clock answers a ping sent between 0 and the <time> seconds of the clock, and <sent> is not.` | The first value of `clock:addSample` is outside the time of the clock. |
+| `The step that the authority of a match answers is finite and 0 or more.` | The second value of `clock:addSample` is negative or not finite. |
 | `No transport is named "<name>". Add the plugin that provides it to the app.` | The function `net.newPeer` named a transport that no plugin of the app added. |
 | `No matchmaker is named "<name>". Add the plugin that provides it to the app.` | The functions `net.hostLobby`, `net.joinLobby` or `net.findLobbiesAsync` named a matchmaker that no plugin of the app added. |
 | `No authenticator is named "<name>". Add the plugin that provides it to the app.` | The functions `net.signInAsync` or `net.signOut` named an authenticator that no plugin of the app added. |

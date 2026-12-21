@@ -1,6 +1,6 @@
 # 🧱 Network architecture
 
-This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the WebRTC sessions of the browser, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own, how plugins add transports, matchmakers and authenticators by name and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
+This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the WebRTC sessions of the browser, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own, the clock that numbers the steps of a match, how plugins add transports, matchmakers and authenticators by name and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
 
 ## The layers
 
@@ -423,6 +423,35 @@ while (reader.next(message)) {
 ```
 
 The suite `PeerContractTest` of `engine/tests/net/PeerContractTests.cpp` checks these rules on any peer: joins, the delivery of each channel under loss, the refusals, the leaves and the counts of bytes. A transport runs it through a `PeerHarness` of `engine/tests/net/PeerHarness.hpp`, which starts its sessions, lets its transport carry what was sent for one step and waits for the events. A transport whose peers also join as members runs the suite `PeerMembersContractTest` too, through a `PeerMembersHarness`. The tests of the local network instantiate both in `engine/tests/net/LocalNetworkTests.cpp`, and a plugin compiles the suites into its own test program with a harness of its peer the same way.
+
+## The clock of a match
+
+A match runs its simulation in fixed steps, such as 60 in a second, apart from the frames of the app, so a phone at 120 hertz and a laptop at 60 hertz run the same steps. The players also agree on the number of each step, since the commands of a player and the state of the server name the step they belong to. `net::MatchClock`, `haylen.MatchClock` in Lua, does both and needs no transport of its own, so it works on every peer.
+
+- The authority of the match, such as the server or the host of a match between peers, advances its clock with the time of each frame and runs the steps that `advance` answers.
+- Every other player advances its clock the same way, sends the time of its clock in a ping every few frames and hands the answer, the time it sent and the precise step of the authority, to `addSample`.
+- The clock of a player estimates where the authority is now from the answer with the shortest round trip among the latest ones, since it waited least in queues, and adds half that round trip.
+- A small gap to that step changes the speed of the clock by at most `maxSpeedChange`, so the steps of a player never jump while it catches up or waits. A gap beyond `maxDrift` moves the clock to the step at once, which `resyncs` counts, and the app then takes the state of the authority again.
+- The option `lead` keeps a player ahead of the authority by some steps, as a client that predicts its own moves does, so its commands reach the server before the server runs their step.
+
+The input of a player waits some steps before the simulation applies it, so the commands of every player of a match between peers arrive before their step runs. The delay is half the round trip and twice the jitter, counted in steps, within `minInputDelay` and `maxInputDelay`, so it grows on a slow network and shrinks on a fast one, and equal bounds keep it fixed. A game that rolls back takes a small delay to roll back fewer steps, and a game that waits for every input takes a delay that covers the whole latency.
+
+```cpp
+#include "haylen/net/MatchClock.hpp"
+
+haylen::net::MatchClock clock({.stepRate = 60.0, .minInputDelay = 1, .maxInputDelay = 6});
+
+void Match::update(double seconds) {
+    const std::uint32_t steps = clock.advance(seconds);
+    for (std::uint32_t index = 0; index < steps; ++index) {
+        simulate(clock.getStep() - steps + index + 1);
+    }
+
+    commands.add(clock.getInputStep(), readInput());
+}
+```
+
+A clock allocates nothing once its window of samples is full. The tests `MatchClockTest` play a server and a client over a `LocalNetwork` with latency and jitter, at frames of uneven length, and check that the client stays within one step of the server, ahead by its lead, with an input delay that follows the round trip.
 
 ## Transports of plugins
 

@@ -299,6 +299,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/WindowModule.cpp
   src/net/ConnectTokenBinding.cpp
   src/net/LobbyBinding.cpp
+  src/net/MatchClockBinding.cpp
   src/net/MessagePackBinding.cpp
   src/net/MessagePackCodec.cpp
   src/net/MessagePackExtensions.cpp

@@ -183,6 +183,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   math/Transform3DLuaTests.cpp
   math/VectorLuaTests.cpp
   net/HttpDownloadTests.cpp
+  net/MatchClockLuaTests.cpp
   net/NetLuaTests.cpp
   net/NetPluginTests.cpp
   net/NetworkExtensionsLuaTests.cpp

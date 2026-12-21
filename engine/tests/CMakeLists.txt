@@ -301,6 +301,7 @@ set(HAYLEN_TEST_SOURCES
   net/ContractWebSocketTests.cpp
   net/HttpClientTests.cpp
   net/LocalNetworkTests.cpp
+  net/MatchClockTests.cpp
   net/MessageFramingTests.cpp
   net/NetRedrawTests.cpp
   net/NetworkExtensionsTests.cpp

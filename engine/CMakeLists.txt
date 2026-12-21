@@ -821,6 +821,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/Lobby.cpp
   src/net/LocalNetwork.cpp
   src/net/LocalPeer.cpp
+  src/net/MatchClock.cpp
   src/net/MessageFraming.cpp
   src/net/NativeWebSocket.cpp
   src/net/NetPlugin.cpp
