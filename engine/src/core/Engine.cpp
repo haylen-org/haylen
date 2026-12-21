@@ -40,6 +40,7 @@
 #include "haylen/input/GamepadMotion.hpp"
 #include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/input/PlayerInput.hpp"
 #include "haylen/input/PointerEmulation.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/io/FileSystemsClient.hpp"
@@ -51,7 +52,6 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
-#include "input/InputPlugin.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/EnginePlatform.hpp"
 #include "platform/RuntimeServices.hpp"
@@ -388,7 +388,7 @@ void Engine::frame(double frameSeconds) {
     current.graphics->collectGarbage();
     current.graphics->followSpareMemory(frameSeconds);
 
-    if (input::InputPlugin* input = findService<input::InputPlugin>()) {
+    if (input::PlayerInput* input = findService<input::PlayerInput>()) {
         input->endFrame();
     }
 
@@ -396,10 +396,10 @@ void Engine::frame(double frameSeconds) {
     profiler.endFrame();
 }
 
-// The input plugin turns the mouse and the fingers into the device the app asked for, which may turn one event into several. An engine without it takes no input of the player.
+// The input of the player turns the mouse and the fingers into the device the app asked for, which may turn one event into several. An engine without a provider of `input::PlayerInput` takes no input of the player.
 void Engine::handleEvent(const platform::Event& event) {
     const EntryScope entry(*this, "event");
-    input::InputPlugin* input = findService<input::InputPlugin>();
+    input::PlayerInput* input = findService<input::PlayerInput>();
     if (input == nullptr) {
         dispatchEvent(event);
         return;
@@ -420,7 +420,7 @@ void Engine::dispatchEvent(const platform::Event& event) {
         return;
     }
 
-    if (input::InputPlugin* input = findService<input::InputPlugin>()) {
+    if (input::PlayerInput* input = findService<input::PlayerInput>()) {
         input->receive(event);
     }
 

@@ -18,8 +18,8 @@ class PluginBoundaryTest:
     # The places that add plugins to a set: the built-in plugins of every engine, the plugins of the Lua layer and the runtime plugin of the process.
     SET_BUILDERS = frozenset({"engine/src/plugins/BuiltInPlugins.cpp", "engine/lua/src/toolkit/Application.cpp", "engine/src/port/Process.cpp"})
 
-    # The engine itself adds the plugin set, and it hands the events of the player to the input plugin, which turns them into the input of the app before anything else hears them.
-    ENGINE_REACHES = frozenset({("engine/src/core/Engine.cpp", "plugins/BuiltInPlugins.hpp"), ("engine/src/core/Engine.cpp", "input/InputPlugin.hpp")})
+    # The engine itself adds the plugin set.
+    ENGINE_REACHES = frozenset({("engine/src/core/Engine.cpp", "plugins/BuiltInPlugins.hpp")})
 
     @staticmethod
     def plugins(sources: dict[str, str]) -> dict[str, str]:

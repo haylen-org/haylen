@@ -31,7 +31,7 @@ namespace haylen::input {
 void InputPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.input");
     definition.setName("Input");
-    definition.provide(*this);
+    definition.provide<PlayerInput>(*this);
     definition.provide(input);
     definition.provide(gestures);
     definition.provide(actions);
