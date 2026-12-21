@@ -9,7 +9,7 @@
 namespace haylen::nodes2d {
 
 // The local state of a new node. The transform is relative to the parent, the color multiplies the colors of the ancestors, a hidden node hides its descendants, and the layer adds to the layers of the ancestors, while the depth and the sort offset place the node itself.
-struct NodeProperties {
+struct NodeProperties2D {
     std::string name{};
     math::Vec2 position{};
     float rotation = 0.0F;

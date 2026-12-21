@@ -1293,7 +1293,7 @@ scene.push({
 
 ## Node trees
 
-A node tree, `nodes2d::NodeTree` (`engine/include/haylen/2d/nodes/NodeTree.hpp`), keeps composed objects as a tree that lives between frames, as the [nodes guide](nodes.md) describes. Its draw walks the nodes in tree order and leaves out the nodes whose world bounds miss the area the canvas shows. It gathers neighbouring sprite nodes of one texture and draw order into one `drawBatch`. So a tree of many sprites of an atlas costs a few draw items however deep it is. Text, frames and particles draw through the usual functions of the renderer. Frames draw as one batch of their pieces, each turned with its node.
+A node tree, `nodes2d::NodeTree2D` (`engine/include/haylen/2d/nodes/NodeTree2D.hpp`), keeps composed objects as a tree that lives between frames, as the [nodes guide](nodes.md) describes. Its draw walks the nodes in tree order and leaves out the nodes whose world bounds miss the area the canvas shows. It gathers neighbouring sprite nodes of one texture and draw order into one `drawBatch`. So a tree of many sprites of an atlas costs a few draw items however deep it is. Text, frames and particles draw through the usual functions of the renderer. Frames draw as one batch of their pieces, each turned with its node.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

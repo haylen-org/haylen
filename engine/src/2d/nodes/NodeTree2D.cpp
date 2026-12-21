@@ -1,4 +1,4 @@
-#include "haylen/2d/nodes/NodeTree.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
 
 #include <algorithm>
 #include <array>
@@ -18,26 +18,26 @@
 
 namespace haylen::nodes2d {
 
-std::shared_ptr<NodeTree> NodeTree::create() {
-    return std::make_shared<NodeTree>(Passkey{});
+std::shared_ptr<NodeTree2D> NodeTree2D::create() {
+    return std::make_shared<NodeTree2D>(Passkey{});
 }
 
-NodeTree::Placement NodeTree::placementOf(const math::Transform2D& transform) noexcept {
+NodeTree2D::Placement NodeTree2D::placementOf(const math::Transform2D& transform) noexcept {
     const float scaleX = std::hypot(transform.a, transform.b);
     const float scaleY = scaleX > 0.0F ? transform.getDeterminant() / scaleX : std::hypot(transform.c, transform.d);
     return {.position = transform.getTranslation(), .rotation = std::atan2(transform.b, transform.a), .scale = {scaleX, scaleY}};
 }
 
-math::Rect NodeTree::transformBounds(const math::Transform2D& transform, const math::Rect& area) noexcept {
+math::Rect NodeTree2D::transformBounds(const math::Transform2D& transform, const math::Rect& area) noexcept {
     const std::array<math::Vec2, 4> corners{transform.apply(area.getMin()), transform.apply(math::Vec2{area.getRight(), area.y}), transform.apply(area.getMax()), transform.apply(math::Vec2{area.x, area.getBottom()})};
     return math::Geometry2D::bounds(corners);
 }
 
-bool NodeTree::isParticles(const NodeContent& content) noexcept {
+bool NodeTree2D::isParticles(const NodeContent& content) noexcept {
     return std::holds_alternative<std::shared_ptr<particles2d::Emitter>>(content.value) || std::holds_alternative<std::shared_ptr<particles2d::System>>(content.value);
 }
 
-std::optional<math::Rect> NodeTree::measure(const NodeContent& content) {
+std::optional<math::Rect> NodeTree2D::measure(const NodeContent& content) {
     if (const auto* sprite = std::get_if<graphics2d::Sprite>(&content.value)) {
         if (!sprite->texture.isValid()) {
             throw std::invalid_argument("A sprite node needs a texture.");
@@ -81,15 +81,15 @@ std::optional<math::Rect> NodeTree::measure(const NodeContent& content) {
     return std::nullopt;
 }
 
-Node NodeTree::add(const NodeProperties& properties) {
+Node2D NodeTree2D::add(const NodeProperties2D& properties) {
     return insert(kNone, properties);
 }
 
-Node NodeTree::add(const Node& parent, const NodeProperties& properties) {
+Node2D NodeTree2D::add(const Node2D& parent, const NodeProperties2D& properties) {
     return insert(static_cast<std::int32_t>(check(parent)), properties);
 }
 
-Node NodeTree::insert(std::int32_t parent, const NodeProperties& properties) {
+Node2D NodeTree2D::insert(std::int32_t parent, const NodeProperties2D& properties) {
     if (count >= kMaxNodes) {
         throw std::length_error("A node tree holds at most 16777216 nodes.");
     }
@@ -119,13 +119,13 @@ Node NodeTree::insert(std::int32_t parent, const NodeProperties& properties) {
     return handle(index);
 }
 
-Node NodeTree::find(std::string_view path) const {
+Node2D NodeTree2D::find(std::string_view path) const {
     const std::int32_t found = findPath(kNone, path);
-    return found == kNone ? Node{} : handle(found);
+    return found == kNone ? Node2D{} : handle(found);
 }
 
-std::vector<Node> NodeTree::getRoots() const {
-    std::vector<Node> roots;
+std::vector<Node2D> NodeTree2D::getRoots() const {
+    std::vector<Node2D> roots;
     for (std::int32_t index = firstRoot; index != kNone; index = details[static_cast<std::size_t>(index)].next) {
         roots.push_back(handle(index));
     }
@@ -133,19 +133,19 @@ std::vector<Node> NodeTree::getRoots() const {
     return roots;
 }
 
-void NodeTree::clear() {
+void NodeTree2D::clear() {
     while (firstRoot != kNone) {
         release(firstRoot);
     }
 }
 
-void NodeTree::update(float deltaSeconds, float blend, core::JobSystem* jobs) {
+void NodeTree2D::update(float deltaSeconds, float blend, core::JobSystem* jobs) {
     lastBlend = blend;
     refresh(jobs);
     advanceParticles(deltaSeconds, jobs);
 }
 
-void NodeTree::refresh(core::JobSystem* jobs) {
+void NodeTree2D::refresh(core::JobSystem* jobs) {
     if (orderChanged) {
         rebuildOrder();
     }
@@ -171,7 +171,7 @@ void NodeTree::refresh(core::JobSystem* jobs) {
     updateRange(0, order.size(), lastBlend);
 }
 
-void NodeTree::follow(Slot& slot, const physics2d::Body& body, float blend) const {
+void NodeTree2D::follow(Slot& slot, const physics2d::Body& body, float blend) const {
     const physics2d::World& world = *body.getWorld();
     const physics2d::World::Transform placed = world.isInterpolating() ? world.getInterpolatedTransform(body, blend) : physics2d::World::Transform{body.getPosition(), body.getRotation()};
     if (slot.parent == kNone) {
@@ -191,7 +191,7 @@ void NodeTree::follow(Slot& slot, const physics2d::Body& body, float blend) cons
     slot.changed = true;
 }
 
-void NodeTree::updateRange(std::size_t begin, std::size_t end, float blend) {
+void NodeTree2D::updateRange(std::size_t begin, std::size_t end, float blend) {
     for (std::size_t place = begin; place < end; ++place) {
         const std::uint32_t index = order[place];
         Slot& slot = slots[index];
@@ -223,7 +223,7 @@ void NodeTree::updateRange(std::size_t begin, std::size_t end, float blend) {
 }
 
 // Particles are born at the place of their node, turned and scaled with it.
-void NodeTree::advanceParticles(float deltaSeconds, core::JobSystem* jobs) {
+void NodeTree2D::advanceParticles(float deltaSeconds, core::JobSystem* jobs) {
     for (const std::uint32_t index : particles) {
         const Slot& slot = slots[index];
         const Placement placement = placementOf(slot.world);
@@ -252,7 +252,7 @@ void NodeTree::advanceParticles(float deltaSeconds, core::JobSystem* jobs) {
     }
 }
 
-bool NodeTree::hasLiveParticles() const noexcept {
+bool NodeTree2D::hasLiveParticles() const noexcept {
     for (const std::uint32_t index : particles) {
         const NodeContent::Value& value = details[index].content.value;
         if (const auto* emitter = std::get_if<std::shared_ptr<particles2d::Emitter>>(&value); emitter != nullptr && (*emitter)->isAlive()) {
@@ -267,7 +267,7 @@ bool NodeTree::hasLiveParticles() const noexcept {
     return false;
 }
 
-void NodeTree::draw(graphics2d::Renderer2D& renderer) {
+void NodeTree2D::draw(graphics2d::Renderer2D& renderer) {
     const math::Rect view = renderer.getCanvasBounds();
     refresh(nullptr);
     drawn = 0;
@@ -307,7 +307,7 @@ void NodeTree::draw(graphics2d::Renderer2D& renderer) {
     runOrder = {};
 }
 
-void NodeTree::offerPick(graphics2d::Renderer2D& renderer, std::uint32_t index) const {
+void NodeTree2D::offerPick(graphics2d::Renderer2D& renderer, std::uint32_t index) const {
     const Slot& slot = slots[index];
     const math::Rect& area = slot.localBounds;
     const math::Transform2D& world = slot.world;
@@ -319,7 +319,7 @@ void NodeTree::offerPick(graphics2d::Renderer2D& renderer, std::uint32_t index) 
     renderer.offerPick({.owner = reinterpret_cast<std::uintptr_t>(this), .item = key}, placement, slot.worldLayer);
 }
 
-void NodeTree::flushSprites(graphics2d::Renderer2D& renderer) {
+void NodeTree2D::flushSprites(graphics2d::Renderer2D& renderer) {
     if (!run.empty()) {
         renderer.drawBatch(runTexture, run, runOrder);
         run.clear();
@@ -327,7 +327,7 @@ void NodeTree::flushSprites(graphics2d::Renderer2D& renderer) {
 }
 
 // Neighbouring sprites of one texture and order gather into a run that draws as one batch, and everything else draws on its own after the run before it.
-void NodeTree::drawNode(graphics2d::Renderer2D& renderer, std::uint32_t index) {
+void NodeTree2D::drawNode(graphics2d::Renderer2D& renderer, std::uint32_t index) {
     const Slot& slot = slots[index];
     const NodeContent& content = details[index].content;
     // clang-format off
@@ -396,7 +396,7 @@ void NodeTree::drawNode(graphics2d::Renderer2D& renderer, std::uint32_t index) {
     }
 }
 
-void NodeTree::drawParticles(graphics2d::Renderer2D& renderer, const NodeContent& content) {
+void NodeTree2D::drawParticles(graphics2d::Renderer2D& renderer, const NodeContent& content) {
     if (const auto* emitter = std::get_if<std::shared_ptr<particles2d::Emitter>>(&content.value)) {
         (*emitter)->draw(renderer);
     } else if (const auto* system = std::get_if<std::shared_ptr<particles2d::System>>(&content.value)) {
@@ -404,17 +404,17 @@ void NodeTree::drawParticles(graphics2d::Renderer2D& renderer, const NodeContent
     }
 }
 
-core::Connection NodeTree::onDestroyed(const Node& node, core::Signal<const Node&>::Slot slot, core::Signal<const Node&>::Options options) {
+core::Connection NodeTree2D::onDestroyed(const Node2D& node, core::Signal<const Node2D&>::Slot slot, core::Signal<const Node2D&>::Options options) {
     (void)check(node);
-    std::unique_ptr<core::Signal<const Node&>>& watcher = watchers[node.getKey()];
+    std::unique_ptr<core::Signal<const Node2D&>>& watcher = watchers[node.getKey()];
     if (!watcher) {
-        watcher = std::make_unique<core::Signal<const Node&>>();
+        watcher = std::make_unique<core::Signal<const Node2D&>>();
     }
 
     return watcher->connect(std::move(slot), std::move(options));
 }
 
-void NodeTree::writeTransforms(std::span<const Node> nodes, std::span<const float> values) {
+void NodeTree2D::writeTransforms(std::span<const Node2D> nodes, std::span<const float> values) {
     if (values.size() != nodes.size() * 3) {
         throw std::invalid_argument("The values hold three floats for each node: x, y and rotation.");
     }
@@ -428,7 +428,7 @@ void NodeTree::writeTransforms(std::span<const Node> nodes, std::span<const floa
     }
 }
 
-void NodeTree::readTransforms(std::span<const Node> nodes, std::span<float> values) const {
+void NodeTree2D::readTransforms(std::span<const Node2D> nodes, std::span<float> values) const {
     if (values.size() != nodes.size() * 3) {
         throw std::invalid_argument("The values hold three floats for each node: x, y and rotation.");
     }
@@ -442,7 +442,7 @@ void NodeTree::readTransforms(std::span<const Node> nodes, std::span<float> valu
     }
 }
 
-std::uint32_t NodeTree::check(const Node& node) const {
+std::uint32_t NodeTree2D::check(const Node2D& node) const {
     if (node.tree.lock().get() != this) {
         throw std::logic_error("The node belongs to another tree.");
     }
@@ -454,7 +454,7 @@ std::uint32_t NodeTree::check(const Node& node) const {
     return node.index;
 }
 
-Node NodeTree::findByKey(std::uint64_t key) const {
+Node2D NodeTree2D::findByKey(std::uint64_t key) const {
     const auto slot = static_cast<std::uint32_t>(key & 0xFFFFFFFFU);
     const auto generation = static_cast<std::uint32_t>(key >> 32U);
     if (slot >= slots.size() || !holds(slot, generation)) {
@@ -464,12 +464,12 @@ Node NodeTree::findByKey(std::uint64_t key) const {
     return handle(static_cast<std::int32_t>(slot));
 }
 
-Node NodeTree::handle(std::int32_t index) const {
+Node2D NodeTree2D::handle(std::int32_t index) const {
     const auto slot = static_cast<std::uint32_t>(index);
-    return {std::const_pointer_cast<NodeTree>(shared_from_this()), slot, details[slot].generation};
+    return {std::const_pointer_cast<NodeTree2D>(shared_from_this()), slot, details[slot].generation};
 }
 
-std::int32_t NodeTree::allocate() {
+std::int32_t NodeTree2D::allocate() {
     if (!freeSlots.empty()) {
         const std::int32_t index = freeSlots.back();
         freeSlots.pop_back();
@@ -482,7 +482,7 @@ std::int32_t NodeTree::allocate() {
     return static_cast<std::int32_t>(slots.size() - 1);
 }
 
-void NodeTree::link(std::int32_t index, std::int32_t parent) {
+void NodeTree2D::link(std::int32_t index, std::int32_t parent) {
     Detail& detail = details[static_cast<std::size_t>(index)];
     slots[static_cast<std::size_t>(index)].parent = parent;
     std::int32_t& first = parent == kNone ? firstRoot : details[static_cast<std::size_t>(parent)].firstChild;
@@ -498,7 +498,7 @@ void NodeTree::link(std::int32_t index, std::int32_t parent) {
     last = index;
 }
 
-void NodeTree::unlink(std::int32_t index) noexcept {
+void NodeTree2D::unlink(std::int32_t index) noexcept {
     Detail& detail = details[static_cast<std::size_t>(index)];
     const std::int32_t parent = slots[static_cast<std::size_t>(index)].parent;
     std::int32_t& first = parent == kNone ? firstRoot : details[static_cast<std::size_t>(parent)].firstChild;
@@ -521,7 +521,7 @@ void NodeTree::unlink(std::int32_t index) noexcept {
 }
 
 // Children go first, and a listener that adds a child to a node on its way out sees that child go too. A listener may destroy this node itself, and its slot may then hold a node added since, which stays. The walk keeps its own stack, so a chain of any depth goes without deep recursion, and a listener that destroys other nodes walks above the entries of the walk it interrupts.
-void NodeTree::release(std::int32_t index) {
+void NodeTree2D::release(std::int32_t index) {
     const std::size_t base = releasing.size();
     const ReleaseScope scope(releasing, base);
     releasing.push_back({.index = index, .generation = details[static_cast<std::size_t>(index)].generation});
@@ -552,19 +552,19 @@ void NodeTree::release(std::int32_t index) {
 }
 
 // Tells the listeners of the whole tree and then those of the node that the node goes.
-void NodeTree::announce(std::int32_t index, std::uint32_t generation) {
+void NodeTree2D::announce(std::int32_t index, std::uint32_t generation) {
     const auto slot = static_cast<std::size_t>(index);
-    const Node node = handle(index);
+    const Node2D node = handle(index);
     destroyed.emit(node);
 
     if (const auto watched = watchers.find(node.getKey()); watched != watchers.end() && holds(slot, generation)) {
-        const std::unique_ptr<core::Signal<const Node&>> watcher = std::move(watched->second);
+        const std::unique_ptr<core::Signal<const Node2D&>> watcher = std::move(watched->second);
         watchers.erase(watched);
         watcher->emit(node);
     }
 }
 
-void NodeTree::recycle(std::int32_t index) {
+void NodeTree2D::recycle(std::int32_t index) {
     const auto slot = static_cast<std::size_t>(index);
     const std::uint32_t generation = details[slot].generation;
     unlink(index);
@@ -581,16 +581,16 @@ void NodeTree::recycle(std::int32_t index) {
     pending = true;
 }
 
-bool NodeTree::holds(std::size_t slot, std::uint32_t generation) const noexcept {
+bool NodeTree2D::holds(std::size_t slot, std::uint32_t generation) const noexcept {
     return slots[slot].alive && details[slot].generation == generation;
 }
 
-void NodeTree::touch(std::uint32_t index) noexcept {
+void NodeTree2D::touch(std::uint32_t index) noexcept {
     slots[index].changed = true;
     pending = true;
 }
 
-void NodeTree::setContent(std::uint32_t index, NodeContent content) {
+void NodeTree2D::setContent(std::uint32_t index, NodeContent content) {
     const std::optional<math::Rect> bounds = measure(content);
     Detail& detail = details[index];
     if (isParticles(detail.content) != isParticles(content)) {
@@ -603,7 +603,7 @@ void NodeTree::setContent(std::uint32_t index, NodeContent content) {
     touch(index);
 }
 
-void NodeTree::setParent(std::uint32_t index, std::int32_t parent) {
+void NodeTree2D::setParent(std::uint32_t index, std::int32_t parent) {
     for (std::int32_t ancestor = parent; ancestor != kNone; ancestor = slots[static_cast<std::size_t>(ancestor)].parent) {
         if (ancestor == static_cast<std::int32_t>(index)) {
             throw std::invalid_argument("A node cannot move under itself or under one of its descendants.");
@@ -616,7 +616,7 @@ void NodeTree::setParent(std::uint32_t index, std::int32_t parent) {
     touch(index);
 }
 
-std::int32_t NodeTree::findChild(std::int32_t parent, std::string_view name) const {
+std::int32_t NodeTree2D::findChild(std::int32_t parent, std::string_view name) const {
     std::int32_t child = parent == kNone ? firstRoot : details[static_cast<std::size_t>(parent)].firstChild;
     while (child != kNone && details[static_cast<std::size_t>(child)].name != name) {
         child = details[static_cast<std::size_t>(child)].next;
@@ -625,7 +625,7 @@ std::int32_t NodeTree::findChild(std::int32_t parent, std::string_view name) con
     return child;
 }
 
-std::int32_t NodeTree::findPath(std::int32_t from, std::string_view path) const {
+std::int32_t NodeTree2D::findPath(std::int32_t from, std::string_view path) const {
     std::int32_t current = from;
     while (!path.empty()) {
         const std::size_t slash = path.find('/');
@@ -640,7 +640,7 @@ std::int32_t NodeTree::findPath(std::int32_t from, std::string_view path) const 
     return current;
 }
 
-void NodeTree::rebuildOrder() {
+void NodeTree2D::rebuildOrder() {
     order.clear();
     particles.clear();
     chunks.clear();

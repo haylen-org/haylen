@@ -8,9 +8,9 @@
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/nodes/Node.hpp"
+#include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeSerializer.hpp"
-#include "haylen/2d/nodes/NodeTree.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/nodes/Prefab.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -39,10 +39,10 @@ class NodeTreeTest : public ::testing::Test {
 using NodeSerializerTest = NodeTreeTest;
 
 TEST_F(NodeTreeTest, ComposesNestedTransformsLikeTheirProduct) {
-    const std::shared_ptr<NodeTree> tree = NodeTree::create();
-    Node tank = tree->add({.name = "tank", .position = {100.0F, 50.0F}, .rotation = 0.5F, .scale = {2.0F, 1.5F}});
-    Node turret = tank.add({.name = "turret", .position = {10.0F, -4.0F}, .rotation = -0.25F, .scale = {0.5F, 0.5F}});
-    const Node barrel = turret.add({.name = "barrel", .position = {8.0F, 0.0F}, .rotation = 0.1F});
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    Node2D tank = tree->add({.name = "tank", .position = {100.0F, 50.0F}, .rotation = 0.5F, .scale = {2.0F, 1.5F}});
+    Node2D turret = tank.add({.name = "turret", .position = {10.0F, -4.0F}, .rotation = -0.25F, .scale = {0.5F, 0.5F}});
+    const Node2D barrel = turret.add({.name = "barrel", .position = {8.0F, 0.0F}, .rotation = 0.1F});
     tree->update(0.0F);
 
     const haylen::math::Transform2D expected = haylen::math::Transform2D::compose({100.0F, 50.0F}, 0.5F, {2.0F, 1.5F}) * haylen::math::Transform2D::compose({10.0F, -4.0F}, -0.25F, {0.5F, 0.5F}) * haylen::math::Transform2D::compose({8.0F, 0.0F}, 0.1F, {1.0F, 1.0F});
@@ -63,7 +63,7 @@ TEST_F(NodeTreeTest, ComposesNestedTransformsLikeTheirProduct) {
     test::VectorExpectations::expectNear(turret.getPosition(), {10.0F, -4.0F});
 
     // A node moved under another parent keeps its local transform.
-    const Node other = tree->add({.name = "other", .position = {500.0F, 0.0F}});
+    const Node2D other = tree->add({.name = "other", .position = {500.0F, 0.0F}});
     turret.setParent(other);
     tree->update(0.0F);
     test::VectorExpectations::expectNear(turret.toWorld({}), {510.0F, -4.0F});
@@ -73,9 +73,9 @@ TEST_F(NodeTreeTest, ComposesNestedTransformsLikeTheirProduct) {
 }
 
 TEST_F(NodeTreeTest, InheritsColorsVisibilityAndLayers) {
-    const std::shared_ptr<NodeTree> tree = NodeTree::create();
-    Node root = tree->add({.color = {1.0F, 0.5F, 1.0F, 0.5F}, .layer = 2});
-    const Node child = root.add({.color = {0.5F, 1.0F, 1.0F, 1.0F}, .layer = 3});
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    Node2D root = tree->add({.color = {1.0F, 0.5F, 1.0F, 0.5F}, .layer = 2});
+    const Node2D child = root.add({.color = {0.5F, 1.0F, 1.0F, 1.0F}, .layer = 3});
     tree->update(0.0F);
     EXPECT_EQ(child.getWorldColor(), (haylen::math::Color{0.5F, 0.5F, 1.0F, 0.5F}));
     EXPECT_EQ(child.getWorldLayer(), 5);
@@ -88,15 +88,15 @@ TEST_F(NodeTreeTest, InheritsColorsVisibilityAndLayers) {
 }
 
 TEST_F(NodeTreeTest, InvalidatesHandlesOfDestroyedNodesAndOfGoneTrees) {
-    std::shared_ptr<NodeTree> tree = NodeTree::create();
-    Node parent = tree->add({.name = "parent"});
-    const Node child = parent.add({.name = "child"});
-    const Node grandchild = child.add({.name = "grandchild"});
+    std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    Node2D parent = tree->add({.name = "parent"});
+    const Node2D child = parent.add({.name = "child"});
+    const Node2D grandchild = child.add({.name = "grandchild"});
 
     std::vector<std::string> gone;
-    tree->destroyed.connect([&gone](const Node& node) { gone.push_back(node.getName()); });
+    tree->destroyed.connect([&gone](const Node2D& node) { gone.push_back(node.getName()); });
     bool watched = false;
-    (void)tree->onDestroyed(child, [&watched, &child](const Node& node) { watched = node == child; });
+    (void)tree->onDestroyed(child, [&watched, &child](const Node2D& node) { watched = node == child; });
     parent.destroy();
 
     EXPECT_EQ(gone, (std::vector<std::string>{"grandchild", "child", "parent"}));
@@ -107,7 +107,7 @@ TEST_F(NodeTreeTest, InvalidatesHandlesOfDestroyedNodesAndOfGoneTrees) {
     EXPECT_THROW((void)child.getName(), std::logic_error);
 
     // A new node takes the slot of a destroyed one with a new generation, so old handles stay invalid.
-    const Node reused = tree->add({.name = "reused"});
+    const Node2D reused = tree->add({.name = "reused"});
     EXPECT_TRUE(reused.isValid());
     EXPECT_FALSE(grandchild.isValid());
     EXPECT_NE(reused.getKey(), grandchild.getKey());
@@ -124,15 +124,15 @@ TEST_F(NodeTreeTest, InvalidatesHandlesOfDestroyedNodesAndOfGoneTrees) {
 }
 
 TEST_F(NodeTreeTest, DestroysChainsDeeperThanTheStackHolds) {
-    const std::shared_ptr<NodeTree> tree = NodeTree::create();
-    Node root = tree->add({.name = "root"});
-    Node last = root;
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    Node2D root = tree->add({.name = "root"});
+    Node2D last = root;
     for (int level = 0; level < 300000; ++level) {
         last = last.add({});
     }
 
     std::size_t gone = 0;
-    tree->destroyed.connect([&gone](const Node&) { ++gone; });
+    tree->destroyed.connect([&gone](const Node2D&) { ++gone; });
     root.destroy();
 
     EXPECT_EQ(gone, 300001U);
@@ -141,12 +141,12 @@ TEST_F(NodeTreeTest, DestroysChainsDeeperThanTheStackHolds) {
 }
 
 TEST_F(NodeTreeTest, KeepsANodeThatTakesTheSlotOfANodeThatAListenerDestroyed) {
-    const std::shared_ptr<NodeTree> tree = NodeTree::create();
-    Node parent = tree->add({.name = "parent"});
-    const Node child = parent.add({.name = "child"});
-    Node fresh;
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    Node2D parent = tree->add({.name = "parent"});
+    const Node2D child = parent.add({.name = "child"});
+    Node2D fresh;
     // clang-format off
-    (void)tree->onDestroyed(child, [&parent, &fresh, &tree](const Node&) {
+    (void)tree->onDestroyed(child, [&parent, &fresh, &tree](const Node2D&) {
         parent.destroy();
         fresh = tree->add({.name = "fresh"});
     });
@@ -161,10 +161,10 @@ TEST_F(NodeTreeTest, KeepsANodeThatTakesTheSlotOfANodeThatAListenerDestroyed) {
 
 TEST_F(NodeTreeTest, MovesManyNodesFromBuffersAndUpdatesLargeTreesInParallel) {
     test::EngineFixture fixture;
-    const std::shared_ptr<NodeTree> tree = NodeTree::create();
-    std::vector<Node> nodes;
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    std::vector<Node2D> nodes;
     for (int index = 0; index < 6000; ++index) {
-        const Node root = tree->add({.position = {static_cast<float>(index), 0.0F}});
+        const Node2D root = tree->add({.position = {static_cast<float>(index), 0.0F}});
         nodes.push_back(root.add({.position = {0.0F, 1.0F}}));
     }
 
@@ -189,13 +189,13 @@ TEST_F(NodeTreeTest, MovesManyNodesFromBuffersAndUpdatesLargeTreesInParallel) {
 TEST_F(NodeTreeTest, DrawsVisibleNodesAndCullsTheOthers) {
     test::EngineFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(16, 16, haylen::math::Color::white()));
-    const std::shared_ptr<NodeTree> tree = NodeTree::create();
-    Node row = tree->add({});
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    Node2D row = tree->add({});
     for (int index = 0; index < 10; ++index) {
         row.add({.position = {static_cast<float>(index) * 400.0F, 0.0F}, .content = {.value = haylen::graphics2d::Sprite{.texture = texture}}});
     }
 
-    Node hidden = tree->add({.visible = false});
+    Node2D hidden = tree->add({.visible = false});
     hidden.add({.content = {.value = haylen::graphics2d::Sprite{.texture = texture}}});
 
     haylen::graphics2d::Camera camera;
@@ -227,9 +227,9 @@ TEST_F(NodeTreeTest, FollowsBodiesBetweenSteps) {
     world.step(0.1F);
     world.step(0.1F);
 
-    const std::shared_ptr<NodeTree> tree = NodeTree::create();
-    const Node parent = tree->add({.position = {100.0F, 0.0F}});
-    Node follower = parent.add({});
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    const Node2D parent = tree->add({.position = {100.0F, 0.0F}});
+    Node2D follower = parent.add({});
     follower.follow(body);
     tree->update(0.0F, 0.5F);
 
@@ -249,9 +249,9 @@ TEST_F(NodeTreeTest, KeepsFollowersInPlaceUnderAParentScaledToNothing) {
     haylen::physics2d::World world({.gravity = {0.0F, 0.0F}});
     haylen::physics2d::Body body = world.createBody({.type = haylen::physics2d::Body::Type::Kinematic, .position = {50.0F, 0.0F}});
 
-    const std::shared_ptr<NodeTree> tree = NodeTree::create();
-    Node parent = tree->add({.position = {100.0F, 0.0F}, .scale = {0.0F, 0.0F}});
-    Node follower = parent.add({.position = {3.0F, 4.0F}});
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    Node2D parent = tree->add({.position = {100.0F, 0.0F}, .scale = {0.0F, 0.0F}});
+    Node2D follower = parent.add({.position = {3.0F, 4.0F}});
     follower.follow(body);
     tree->update(0.0F);
     test::VectorExpectations::expectNear(follower.getPosition(), {3.0F, 4.0F});
@@ -264,7 +264,7 @@ TEST_F(NodeTreeTest, KeepsFollowersInPlaceUnderAParentScaledToNothing) {
 }
 
 TEST_F(NodeTreeTest, RejectsContentItCannotDraw) {
-    const std::shared_ptr<NodeTree> tree = NodeTree::create();
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
     try {
         (void)tree->add({.content = {.value = haylen::graphics2d::Sprite{}}});
         FAIL();
@@ -298,8 +298,8 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtrees) {
     })"));
     // clang-format on
 
-    const std::shared_ptr<NodeTree> tree = NodeTree::create();
-    const Node tank = prefab.instantiate(*tree, {}, haylen::core::Json::parse(R"({"x": 300, "y": 40, "name": "first"})"), assets);
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    const Node2D tank = prefab.instantiate(*tree, {}, haylen::core::Json::parse(R"({"x": 300, "y": 40, "name": "first"})"), assets);
     EXPECT_EQ(tank.getName(), "first");
     test::VectorExpectations::expectNear(tank.getPosition(), {300.0F, 40.0F});
     EXPECT_EQ(tank.getSprite().texture.getOptions().filter, haylen::graphics::Texture::Filter::Linear);
@@ -314,11 +314,11 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtrees) {
     EXPECT_EQ(saved["children"][0]["text"]["wrap"], false);
     EXPECT_EQ(saved["children"][0]["text"]["lineHeight"], "uniform");
     EXPECT_FALSE(saved.contains("visible"));
-    const Node copy = NodeSerializer::load(*tree, {}, saved, assets);
+    const Node2D copy = NodeSerializer::load(*tree, {}, saved, assets);
     EXPECT_EQ(NodeSerializer::save(copy, engine.getService<text::FontLibrary>().getDefaultFont()), saved);
 
     const haylen::graphics::Texture made = engine.getGraphics().createTexture(haylen::graphics::Image(4, 4));
-    const Node custom = tree->add({.name = "custom", .content = {.value = haylen::graphics2d::Sprite{.texture = made}}});
+    const Node2D custom = tree->add({.name = "custom", .content = {.value = haylen::graphics2d::Sprite{.texture = made}}});
     EXPECT_THROW((void)NodeSerializer::save(custom, engine.getService<text::FontLibrary>().getDefaultFont()), std::invalid_argument);
 }
 
@@ -358,8 +358,8 @@ TEST_F(NodeSerializerTest, NamesTheNodeAndTheKeyOfBadDescriptions) {
     const haylen::core::Json deeper{{"name", "n"}, {"children", haylen::core::Json::array({deepest})}};
     EXPECT_EQ(message(deeper.dump().c_str()), "The description of the node \"" + path + "/n\" nests deeper than 64 levels.");
 
-    const std::shared_ptr<NodeTree> tree = NodeTree::create();
-    Node node = tree->add({.name = "n"});
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    Node2D node = tree->add({.name = "n"});
     for (int level = 0; level < NodeSerializer::kMaxDepth; ++level) {
         node = node.add({.name = "n"});
     }

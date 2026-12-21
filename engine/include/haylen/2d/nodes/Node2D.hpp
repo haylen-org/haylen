@@ -18,13 +18,13 @@ class Body;
 
 namespace haylen::nodes2d {
 
-class NodeTree;
-struct NodeProperties;
+class NodeTree2D;
+struct NodeProperties2D;
 
 // Handle to a node of a tree. It reports `isValid()` while its node and its tree exist, and every other method throws `std::logic_error` once the node was destroyed or its tree is gone. Two handles are equal when they refer to the same node.
-class Node final {
+class Node2D final {
   public:
-    Node() = default;
+    Node2D() = default;
 
     [[nodiscard]] bool isValid() const noexcept;
 
@@ -33,7 +33,7 @@ class Node final {
         return (static_cast<std::uint64_t>(generation) << 32U) | index;
     }
 
-    [[nodiscard]] NodeTree& getTree() const;
+    [[nodiscard]] NodeTree2D& getTree() const;
 
     [[nodiscard]] const std::string& getName() const;
     void setName(std::string value);
@@ -73,16 +73,16 @@ class Node final {
     [[nodiscard]] physics2d::Body getFollowed() const;
 
     // The parent is invalid for a node at the root of its tree, and moving a node under a new parent keeps its local transform. A node cannot move under itself or under one of its descendants.
-    [[nodiscard]] Node getParent() const;
-    void setParent(const Node& value);
-    [[nodiscard]] std::vector<Node> getChildren() const;
+    [[nodiscard]] Node2D getParent() const;
+    void setParent(const Node2D& value);
+    [[nodiscard]] std::vector<Node2D> getChildren() const;
     [[nodiscard]] std::size_t getChildCount() const;
 
     // Adds a child after the children the node has.
-    Node add(const NodeProperties& properties) const;
+    Node2D add(const NodeProperties2D& properties) const;
 
     // Finds a descendant by a path of names separated by slashes, such as `turret/barrel`, or returns an invalid node.
-    [[nodiscard]] Node find(std::string_view path) const;
+    [[nodiscard]] Node2D find(std::string_view path) const;
 
     // Returns the path of names from the root of the tree, such as `tank/turret`.
     [[nodiscard]] std::string getPath() const;
@@ -98,19 +98,19 @@ class Node final {
     // Destroys the node and its descendants, deepest first.
     void destroy();
 
-    friend bool operator==(const Node& lhs, const Node& rhs) noexcept {
+    friend bool operator==(const Node2D& lhs, const Node2D& rhs) noexcept {
         return lhs.index == rhs.index && lhs.generation == rhs.generation && !lhs.tree.owner_before(rhs.tree) && !rhs.tree.owner_before(lhs.tree);
     }
 
   private:
-    friend class NodeTree;
+    friend class NodeTree2D;
 
-    Node(std::weak_ptr<NodeTree> owner, std::uint32_t slot, std::uint32_t slotGeneration) noexcept : tree(std::move(owner)), index(slot), generation(slotGeneration) {}
+    Node2D(std::weak_ptr<NodeTree2D> owner, std::uint32_t slot, std::uint32_t slotGeneration) noexcept : tree(std::move(owner)), index(slot), generation(slotGeneration) {}
 
     // Returns the tree with the node checked, which stays alive while the result lives.
-    [[nodiscard]] std::shared_ptr<NodeTree> lock() const;
+    [[nodiscard]] std::shared_ptr<NodeTree2D> lock() const;
 
-    std::weak_ptr<NodeTree> tree;
+    std::weak_ptr<NodeTree2D> tree;
     std::uint32_t index = 0;
     std::uint32_t generation = 0;
 };

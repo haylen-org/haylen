@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "haylen/2d/nodes/NodeTree.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
@@ -21,13 +21,13 @@ class Nodes2DPlugin final : public core::Plugin {
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    void track(const std::shared_ptr<nodes2d::NodeTree>& tree);
+    void track(const std::shared_ptr<nodes2d::NodeTree2D>& tree);
 
   private:
     // Whether the particles of a node of a tree live, which the next update of the tree moves.
     [[nodiscard]] bool isMoving() const;
 
-    LiveObjects<nodes2d::NodeTree> trees;
+    LiveObjects<nodes2d::NodeTree2D> trees;
 };
 
 } // namespace haylen::plugins

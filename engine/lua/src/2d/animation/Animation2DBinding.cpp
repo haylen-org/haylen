@@ -17,7 +17,7 @@
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
-#include "haylen/2d/nodes/Node.hpp"
+#include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -205,7 +205,7 @@ void Animation2DBinding::pushFrame(lua_State* L, const haylen::animation2d::Spri
 }
 
 haylen::graphics2d::Sprite Animation2DBinding::readSprite(lua_State* L, int index) {
-    if (const haylen::nodes2d::Node* node = lua::Userdata::test<haylen::nodes2d::Node>(L, index)) {
+    if (const haylen::nodes2d::Node2D* node = lua::Userdata::test<haylen::nodes2d::Node2D>(L, index)) {
         return node->getSprite();
     }
 
@@ -404,7 +404,7 @@ int Animation2DBinding::animatorPoint(lua_State* L) {
 // Applies the frame to a sprite, or to the sprite a node shows.
 int Animation2DBinding::animatorApply(lua_State* L) {
     const haylen::animation2d::Animator& animator = lua::Userdata::check<haylen::animation2d::Animator>(L, 1);
-    haylen::nodes2d::Node* node = lua::Userdata::test<haylen::nodes2d::Node>(L, 2);
+    haylen::nodes2d::Node2D* node = lua::Userdata::test<haylen::nodes2d::Node2D>(L, 2);
     haylen::graphics2d::Sprite* target = node != nullptr ? nullptr : &lua::Userdata::check<haylen::graphics2d::Sprite>(L, 2);
     const haylen::animation2d::SpriteFrame* shown = animator.getShownFrame();
     if (shown == nullptr) {

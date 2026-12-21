@@ -42,10 +42,10 @@ void Nodes2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::Stag
 }
 
 bool Nodes2DPlugin::isMoving() const {
-    return trees.any([](const nodes2d::NodeTree& tree) { return tree.hasLiveParticles(); });
+    return trees.any([](const nodes2d::NodeTree2D& tree) { return tree.hasLiveParticles(); });
 }
 
-void Nodes2DPlugin::track(const std::shared_ptr<nodes2d::NodeTree>& tree) {
+void Nodes2DPlugin::track(const std::shared_ptr<nodes2d::NodeTree2D>& tree) {
     trees.add(tree);
 }
 

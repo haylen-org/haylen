@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/2d/nodes/NodeTree.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/particles/System.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/text/Font.hpp"
@@ -178,9 +178,9 @@ void NodeSerializer::validateNode(const core::Json& description, const std::stri
     }
 }
 
-NodeProperties NodeSerializer::readProperties(const core::Json& description, const std::string& path, const Assets& assets) {
+NodeProperties2D NodeSerializer::readProperties(const core::Json& description, const std::string& path, const Assets& assets) {
     requireKeys(description, path, {}, {kNodeKeys, kContentKeys});
-    NodeProperties properties{
+    NodeProperties2D properties{
         .name = text(description, "name", path),
         .position = {number(description, "x", 0.0F, path), number(description, "y", 0.0F, path)},
         .rotation = number(description, "rotation", 0.0F, path),
@@ -336,15 +336,15 @@ NodeContent NodeSerializer::readContent(const core::Json& description, const std
     return {};
 }
 
-Node NodeSerializer::load(NodeTree& tree, const Node& parent, const core::Json& description, const Assets& assets) {
+Node2D NodeSerializer::load(NodeTree2D& tree, const Node2D& parent, const core::Json& description, const Assets& assets) {
     validate(description);
     return loadNode(tree, parent, description, text(description, "name", "", ""), assets);
 }
 
 // A node whose children fail to load goes with them, so a load that fails leaves nothing in the tree. The node goes outside the handler, since its listeners may run Lua.
-Node NodeSerializer::loadNode(NodeTree& tree, const Node& parent, const core::Json& description, const std::string& path, const Assets& assets) {
-    const NodeProperties properties = readProperties(description, path, assets);
-    Node node = parent.isValid() ? tree.add(parent, properties) : tree.add(properties);
+Node2D NodeSerializer::loadNode(NodeTree2D& tree, const Node2D& parent, const core::Json& description, const std::string& path, const Assets& assets) {
+    const NodeProperties2D properties = readProperties(description, path, assets);
+    Node2D node = parent.isValid() ? tree.add(parent, properties) : tree.add(properties);
     const auto children = description.find("children");
     if (children == description.end()) {
         return node;
@@ -387,7 +387,7 @@ void NodeSerializer::writeTexture(core::Json& object, const graphics::Texture& t
     }
 }
 
-core::Json NodeSerializer::save(const Node& node, const std::shared_ptr<text::Font>& defaultFont) {
+core::Json NodeSerializer::save(const Node2D& node, const std::shared_ptr<text::Font>& defaultFont) {
     return saveNode(node, defaultFont, 1);
 }
 
@@ -395,7 +395,7 @@ std::string NodeSerializer::describeDepth(std::string_view path) {
     return "The description of the node \"" + std::string(path) + "\" nests deeper than " + std::to_string(kMaxDepth) + " levels.";
 }
 
-core::Json NodeSerializer::saveNode(const Node& node, const std::shared_ptr<text::Font>& defaultFont, int depth) {
+core::Json NodeSerializer::saveNode(const Node2D& node, const std::shared_ptr<text::Font>& defaultFont, int depth) {
     if (depth > kMaxDepth) {
         throw std::invalid_argument(describeDepth(node.getPath()));
     }
@@ -425,10 +425,10 @@ core::Json NodeSerializer::saveNode(const Node& node, const std::shared_ptr<text
     put("sortOffset", node.getSortOffset(), 0.0F);
     writeContent(description, node, defaultFont);
 
-    const std::vector<Node> children = node.getChildren();
+    const std::vector<Node2D> children = node.getChildren();
     if (!children.empty()) {
         core::Json list = core::Json::array();
-        for (const Node& child : children) {
+        for (const Node2D& child : children) {
             list.push_back(saveNode(child, defaultFont, depth + 1));
         }
 
@@ -438,7 +438,7 @@ core::Json NodeSerializer::saveNode(const Node& node, const std::shared_ptr<text
     return description;
 }
 
-void NodeSerializer::writeContent(core::Json& object, const Node& node, const std::shared_ptr<text::Font>& defaultFont) {
+void NodeSerializer::writeContent(core::Json& object, const Node2D& node, const std::shared_ptr<text::Font>& defaultFont) {
     const NodeContent& content = node.getContent();
     const std::string path = node.getPath();
     core::Json part = core::Json::object();

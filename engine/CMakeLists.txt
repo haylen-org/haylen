@@ -150,9 +150,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/navigation/NavMesh.cpp
   src/2d/navigation/SteeringAgent.cpp
   src/2d/navigation/Wanderer.cpp
-  src/2d/nodes/Node.cpp
+  src/2d/nodes/Node2D.cpp
   src/2d/nodes/NodeSerializer.cpp
-  src/2d/nodes/NodeTree.cpp
+  src/2d/nodes/NodeTree2D.cpp
   src/2d/nodes/Prefab.cpp
   src/2d/particles/Effect.cpp
   src/2d/particles/Emitter.cpp

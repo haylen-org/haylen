@@ -14,9 +14,9 @@
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
-#include "haylen/2d/nodes/Node.hpp"
+#include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeContent.hpp"
-#include "haylen/2d/nodes/NodeProperties.hpp"
+#include "haylen/2d/nodes/NodeProperties2D.hpp"
 #include "haylen/2d/physics/Body.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Signal.hpp"
@@ -37,7 +37,7 @@ class Renderer2D;
 namespace haylen::nodes2d {
 
 // A retained tree of 2D nodes whose local transforms compose into world transforms, so children follow their parents, with colors, visibility and layers that subtrees inherit. Nodes live in contiguous arrays in the order of a walk from the roots, so an update and a draw visit them in one pass without a call per node from scripts. A tree lives in a shared pointer, which its node handles watch.
-class NodeTree final : public std::enable_shared_from_this<NodeTree> {
+class NodeTree2D final : public std::enable_shared_from_this<NodeTree2D> {
     struct Passkey {
         explicit Passkey() = default;
     };
@@ -47,23 +47,23 @@ class NodeTree final : public std::enable_shared_from_this<NodeTree> {
     static constexpr std::size_t kParallelNodes = 4096;
     static constexpr std::size_t kMaxNodes = std::size_t{1} << 24U;
 
-    explicit NodeTree(Passkey) {}
+    explicit NodeTree2D(Passkey) {}
 
-    NodeTree(const NodeTree&) = delete;
-    NodeTree& operator=(const NodeTree&) = delete;
+    NodeTree2D(const NodeTree2D&) = delete;
+    NodeTree2D& operator=(const NodeTree2D&) = delete;
 
-    [[nodiscard]] static std::shared_ptr<NodeTree> create();
+    [[nodiscard]] static std::shared_ptr<NodeTree2D> create();
 
     // Adds a node at the root, after the roots the tree has, or under a parent of this tree. Throws `std::length_error` past `kMaxNodes` nodes.
-    Node add(const NodeProperties& properties);
-    Node add(const Node& parent, const NodeProperties& properties);
+    Node2D add(const NodeProperties2D& properties);
+    Node2D add(const Node2D& parent, const NodeProperties2D& properties);
 
     // Finds a node by a path of names from the roots separated by slashes, such as `tank/turret`, or returns an invalid node.
-    [[nodiscard]] Node find(std::string_view path) const;
-    [[nodiscard]] std::vector<Node> getRoots() const;
+    [[nodiscard]] Node2D find(std::string_view path) const;
+    [[nodiscard]] std::vector<Node2D> getRoots() const;
 
     // Finds a node by the key of its handle, or returns an invalid node once that node is gone.
-    [[nodiscard]] Node findByKey(std::uint64_t key) const;
+    [[nodiscard]] Node2D findByKey(std::uint64_t key) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return count;
     }
@@ -81,10 +81,10 @@ class NodeTree final : public std::enable_shared_from_this<NodeTree> {
     void draw(graphics2d::Renderer2D& renderer);
 
     // Sets the position and rotation of each node from three floats of the values, x, y and rotation, in order, which moves many nodes in one call. Throws `std::invalid_argument` unless the values hold three floats for each node.
-    void writeTransforms(std::span<const Node> nodes, std::span<const float> values);
+    void writeTransforms(std::span<const Node2D> nodes, std::span<const float> values);
 
     // Copies the world position and rotation of each node into three floats of the values, as of the last update.
-    void readTransforms(std::span<const Node> nodes, std::span<float> values) const;
+    void readTransforms(std::span<const Node2D> nodes, std::span<float> values) const;
 
     // The nodes a draw drew and left out last time.
     [[nodiscard]] std::size_t getDrawnCount() const noexcept {
@@ -95,13 +95,13 @@ class NodeTree final : public std::enable_shared_from_this<NodeTree> {
     }
 
     // Calls the slot once, right before the node goes, after the `destroyed` signal of the tree.
-    core::Connection onDestroyed(const Node& node, core::Signal<const Node&>::Slot slot, core::Signal<const Node&>::Options options = {});
+    core::Connection onDestroyed(const Node2D& node, core::Signal<const Node2D&>::Slot slot, core::Signal<const Node2D&>::Options options = {});
 
     // Emits every node right before it goes, descendants before their parents.
-    core::Signal<const Node&> destroyed;
+    core::Signal<const Node2D&> destroyed;
 
   private:
-    friend class Node;
+    friend class Node2D;
 
     static constexpr std::int32_t kNone = -1;
 
@@ -188,9 +188,9 @@ class NodeTree final : public std::enable_shared_from_this<NodeTree> {
     [[nodiscard]] static std::optional<math::Rect> measure(const NodeContent& content);
 
     // Returns the slot of a live node of this tree, and throws for a destroyed one.
-    [[nodiscard]] std::uint32_t check(const Node& node) const;
-    [[nodiscard]] Node handle(std::int32_t index) const;
-    Node insert(std::int32_t parent, const NodeProperties& properties);
+    [[nodiscard]] std::uint32_t check(const Node2D& node) const;
+    [[nodiscard]] Node2D handle(std::int32_t index) const;
+    Node2D insert(std::int32_t parent, const NodeProperties2D& properties);
     [[nodiscard]] std::int32_t allocate();
     void link(std::int32_t index, std::int32_t parent);
     void unlink(std::int32_t index) noexcept;
@@ -222,7 +222,7 @@ class NodeTree final : public std::enable_shared_from_this<NodeTree> {
     std::vector<Slot> slots;
     std::vector<Detail> details;
     std::vector<std::int32_t> freeSlots;
-    std::unordered_map<std::uint64_t, std::unique_ptr<core::Signal<const Node&>>> watchers;
+    std::unordered_map<std::uint64_t, std::unique_ptr<core::Signal<const Node2D&>>> watchers;
 
     // The slots in the order of a walk from the roots, the end of the subtree that starts at each place of the order, and the place of each slot.
     std::vector<std::uint32_t> order;

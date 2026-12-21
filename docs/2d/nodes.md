@@ -287,7 +287,7 @@ The command `haylen engine bench --suite nodes` times a tree of 100,000 sprite n
 
 ## From C++
 
-The same tree is `haylen::nodes2d::NodeTree` in `haylen/2d/nodes/NodeTree.hpp`. It lives in a shared pointer that `NodeTree::create()` makes. Its `Node` handles watch the tree, so a handle reports `isValid()` as `false` once its node or its tree is gone.
+The same tree is `haylen::nodes2d::NodeTree2D` in `haylen/2d/nodes/NodeTree2D.hpp`. It lives in a shared pointer that `NodeTree2D::create()` makes. Its `Node2D` handles watch the tree, so a handle reports `isValid()` as `false` once its node or its tree is gone.
 
 - The struct `NodeProperties` describes a new node, and `NodeContent` what it shows.
 - The class `NodeSerializer` reads and writes descriptions, and `Prefab` holds a checked description.
@@ -297,7 +297,7 @@ The same tree is `haylen::nodes2d::NodeTree` in `haylen/2d/nodes/NodeTree.hpp`. 
 #include <memory>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/nodes/NodeTree.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/Variant.hpp"
@@ -306,7 +306,7 @@ The same tree is `haylen::nodes2d::NodeTree` in `haylen/2d/nodes/NodeTree.hpp`. 
 class Garage final : public haylen::core::Scene {
   public:
     void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
-        haylen::nodes2d::Node tank = tree->add({.name = "tank", .position = {400.0F, 300.0F}});
+        haylen::nodes2d::Node2D tank = tree->add({.name = "tank", .position = {400.0F, 300.0F}});
         turret = tank.add({.name = "turret", .position = {0.0F, -8.0F}, .content = {.value = haylen::nodes2d::NodeContent::Text{.font = engine.getService<haylen::text::FontLibrary>().getDefaultFont(), .content = "Turret"}}});
     }
 
@@ -321,8 +321,8 @@ class Garage final : public haylen::core::Scene {
     }
 
   private:
-    std::shared_ptr<haylen::nodes2d::NodeTree> tree = haylen::nodes2d::NodeTree::create();
-    haylen::nodes2d::Node turret;
+    std::shared_ptr<haylen::nodes2d::NodeTree2D> tree = haylen::nodes2d::NodeTree2D::create();
+    haylen::nodes2d::Node2D turret;
     haylen::graphics2d::Camera camera;
 };
 ```

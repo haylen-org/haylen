@@ -12,7 +12,7 @@ Prefab Prefab::parse(core::Json value) {
     return prefab;
 }
 
-Node Prefab::instantiate(NodeTree& tree, const Node& parent, const core::Json& overrides, const NodeSerializer::Assets& assets) const {
+Node2D Prefab::instantiate(NodeTree2D& tree, const Node2D& parent, const core::Json& overrides, const NodeSerializer::Assets& assets) const {
     if (!overrides.is_object()) {
         throw std::invalid_argument("The overrides of a prefab must be an object of the keys of a description.");
     }

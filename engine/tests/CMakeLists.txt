@@ -31,7 +31,7 @@ set(HAYLEN_TEST_SOURCES
   2d/navigation/Navigation2DTests.cpp
   2d/navigation/NavMeshTests.cpp
   2d/navigation/PathfindingTests.cpp
-  2d/nodes/NodeTreeTests.cpp
+  2d/nodes/NodeTree2DTests.cpp
   2d/particles/Particles2DTests.cpp
   2d/physics/AssemblyTests.cpp
   2d/physics/BodyOccluders2DTests.cpp

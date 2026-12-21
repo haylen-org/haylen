@@ -4,8 +4,8 @@
 #include <memory>
 #include <string_view>
 
-#include "haylen/2d/nodes/Node.hpp"
-#include "haylen/2d/nodes/NodeProperties.hpp"
+#include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/nodes/NodeProperties2D.hpp"
 #include "haylen/2d/nodes/NodeSerializer.hpp"
 #include "haylen/lua/Type.hpp"
 #include "runtime/Owners.hpp"
@@ -21,15 +21,15 @@ class Prefab;
 
 namespace haylen::lua {
 
-template <> struct Type<haylen::nodes2d::NodeTree> {
+template <> struct Type<haylen::nodes2d::NodeTree2D> {
     static constexpr const char* kName = "haylen.NodeTree2D";
-    using Storage = std::shared_ptr<haylen::nodes2d::NodeTree>;
+    using Storage = std::shared_ptr<haylen::nodes2d::NodeTree2D>;
 };
 
 // A node keeps the userdata of its tree as its user value, where the tree keeps the data and the listeners of its nodes.
-template <> struct Type<haylen::nodes2d::Node> {
+template <> struct Type<haylen::nodes2d::Node2D> {
     static constexpr const char* kName = "haylen.Node2D";
-    using Storage = haylen::nodes2d::Node;
+    using Storage = haylen::nodes2d::Node2D;
 };
 
 template <> struct Type<haylen::nodes2d::Prefab> {
@@ -82,24 +82,24 @@ class Nodes2DBinding final {
         lua_State* previous;
     };
 
-    [[nodiscard]] static haylen::nodes2d::NodeTree& checkTree(lua_State* L, int index);
+    [[nodiscard]] static haylen::nodes2d::NodeTree2D& checkTree(lua_State* L, int index);
 
     // Pushes the userdata of a tree, and returns `false` without pushing when the state holds none for it.
-    static bool pushTree(lua_State* L, const haylen::nodes2d::NodeTree* tree);
-    static void pushNode(lua_State* L, const haylen::nodes2d::Node& node);
-    static void pushNodes(lua_State* L, const std::vector<haylen::nodes2d::Node>& nodes);
-    static void notifyDestroyed(const lua::Owners::Function& function, lua_State* main, const haylen::nodes2d::Node& gone);
-    static void callDestroyed(const lua::Owners::Function& function, lua_State* state, const haylen::nodes2d::Node& gone, bool reported);
+    static bool pushTree(lua_State* L, const haylen::nodes2d::NodeTree2D* tree);
+    static void pushNode(lua_State* L, const haylen::nodes2d::Node2D& node);
+    static void pushNodes(lua_State* L, const std::vector<haylen::nodes2d::Node2D>& nodes);
+    static void notifyDestroyed(const lua::Owners::Function& function, lua_State* main, const haylen::nodes2d::Node2D& gone);
+    static void callDestroyed(const lua::Owners::Function& function, lua_State* state, const haylen::nodes2d::Node2D& gone, bool reported);
 
     // Pushes the table of the tree of the node at index under `field`, creating it when asked.
     static bool pushTreeTable(lua_State* L, int node, const char* field, bool create);
     [[nodiscard]] static haylen::nodes2d::NodeContent readContent(lua_State* L, int index);
-    [[nodiscard]] static haylen::nodes2d::NodeProperties readProperties(lua_State* L, int index);
+    [[nodiscard]] static haylen::nodes2d::NodeProperties2D readProperties(lua_State* L, int index);
 
     // Builds the node of a properties table under the parent, with its body, data and children.
-    static haylen::nodes2d::Node addNode(lua_State* L, haylen::nodes2d::NodeTree& tree, const haylen::nodes2d::Node& parent, int properties);
-    static void clearData(lua_State* L, const haylen::nodes2d::NodeTree* tree, std::uint64_t key);
-    [[nodiscard]] static std::vector<haylen::nodes2d::Node> readNodes(lua_State* L, int index);
+    static haylen::nodes2d::Node2D addNode(lua_State* L, haylen::nodes2d::NodeTree2D& tree, const haylen::nodes2d::Node2D& parent, int properties);
+    static void clearData(lua_State* L, const haylen::nodes2d::NodeTree2D* tree, std::uint64_t key);
+    [[nodiscard]] static std::vector<haylen::nodes2d::Node2D> readNodes(lua_State* L, int index);
 
     static int newTree(lua_State* L);
     static int newPrefab(lua_State* L);

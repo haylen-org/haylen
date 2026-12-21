@@ -11,7 +11,7 @@
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/nodes/NodeTree.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -77,9 +77,9 @@ class NodeBenchmark final {
     }
 
     // A tree of `kRoots` units of a body and `kChildren` parts each, every node a sprite, spread over an area of 32000 by 32000 units.
-    [[nodiscard]] static std::pair<std::shared_ptr<nodes2d::NodeTree>, std::vector<nodes2d::Node>> makeTree(const graphics::Texture& texture) {
-        auto tree = nodes2d::NodeTree::create();
-        std::vector<nodes2d::Node> roots;
+    [[nodiscard]] static std::pair<std::shared_ptr<nodes2d::NodeTree2D>, std::vector<nodes2d::Node2D>> makeTree(const graphics::Texture& texture) {
+        auto tree = nodes2d::NodeTree2D::create();
+        std::vector<nodes2d::Node2D> roots;
         for (int root = 0; root < kRoots; ++root) {
             const math::Vec2 place{static_cast<float>(root % 32) * 1000.0F, static_cast<float>(root / 32) * 1000.0F};
             roots.push_back(tree->add({.position = place, .content = {.value = graphics2d::Sprite{.texture = texture}}}));
