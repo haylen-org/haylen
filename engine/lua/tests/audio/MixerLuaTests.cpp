@@ -7,6 +7,7 @@
 
 #include "audio/MixerFixture.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::audio {
@@ -53,7 +54,7 @@ TEST_F(MixerLuaTest, PausesEveryVoiceAndReportsInterruptions) {
     EXPECT_EQ(fixture->lua("return tostring(audio.paused(mine)) .. ' ' .. tostring(audio.paused(other))"), "true false");
 
     fixture->runLua("heard = {} for _, name in ipairs({'audioInterrupted', 'audioResumed', 'audioRouteChanged'}) do events.on(name, function() heard[#heard + 1] = name end) end");
-    haylen::audio::Mixer& engineMixer = fixture->engine().getAudio();
+    haylen::audio::Mixer& engineMixer = fixture->engine().getService<haylen::plugins::AudioPlugin>().getMixer();
     engineMixer.reportDeviceEvent(haylen::audio::Mixer::DeviceEvent::InterruptionBegan);
     fixture->frames(1);
     EXPECT_EQ(fixture->lua("return tostring(audio.interrupted()) .. ' ' .. table.concat(heard, ',')"), "true audioInterrupted");

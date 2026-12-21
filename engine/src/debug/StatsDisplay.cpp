@@ -19,6 +19,7 @@
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Window.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
@@ -95,7 +96,7 @@ void StatsDisplay::format(core::Engine& engine, const Counters& rendering) {
             std::format_to(out, "Particles 2D {}", countAlive("Particle"));
             break;
         case Item::Audio:
-            std::format_to(out, "Voices {}", engine.getAudio().getVoiceCount());
+            std::format_to(out, "Voices {}", engine.getService<haylen::plugins::AudioPlugin>().getMixer().getVoiceCount());
             break;
         }
     }

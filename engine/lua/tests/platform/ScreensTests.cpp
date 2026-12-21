@@ -19,6 +19,7 @@
 #include "haylen/platform/Screens.hpp"
 #include "haylen/platform/native/HaylenNative.h"
 #include "haylen/platform/native/NativeApi.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
 #include "support/LuaFixture.hpp"
@@ -87,7 +88,7 @@ TEST_F(ScreensTest, OpensTheScreenOnceTheCoverHoldsAndAnswersWithItsResult) {
     EXPECT_TRUE(engine.isAppCovered());
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Inactive);
     EXPECT_TRUE(engine.isHalted());
-    EXPECT_TRUE(engine.getAudio().isOutputMuted());
+    EXPECT_TRUE(engine.getService<haylen::plugins::AudioPlugin>().getMixer().isOutputMuted());
     ASSERT_EQ(fixture.device().getScreenRequests().size(), 1U);
     const haylen::platform::ScreenRequest& request = fixture.device().getScreenRequests()[0];
     EXPECT_EQ(request.id, id);
@@ -109,7 +110,7 @@ TEST_F(ScreensTest, OpensTheScreenOnceTheCoverHoldsAndAnswersWithItsResult) {
     EXPECT_EQ(answer->value.buffers, (std::vector<std::vector<std::byte>>{{std::byte{7}}}));
     EXPECT_FALSE(engine.isAppCovered());
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Active);
-    EXPECT_FALSE(engine.getAudio().isOutputMuted());
+    EXPECT_FALSE(engine.getService<haylen::plugins::AudioPlugin>().getMixer().isOutputMuted());
     EXPECT_FALSE(screens.isShowing());
     EXPECT_EQ(screens.getPendingCount(), 0U);
 

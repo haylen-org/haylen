@@ -934,7 +934,7 @@ C++ code sees the same lifecycle through the engine.
 | `Engine::getReservedInsets()` | Returns the edges that native views reserve, in framebuffer pixels. |
 | `Engine::setPaused`, `Engine::isPaused` and the events `Engine::Paused` and `Unpaused` | Control the pause. |
 | `Engine::setLifecycle` | Changes the lifecycle options. |
-| `Engine::setBackgroundAudio`, `Engine::isBackgroundAudio` | Turn the sound that plays in the background off and on within what the app declared to the system, as `audio.setBackground` does. |
+| `AudioPlugin::setBackground`, `Engine::isBackgroundAudio` | Turn the sound that plays in the background off and on within what the app declared to the system, as `audio.setBackground` does, and keep the output in step at once. |
 | The event `Engine::AppLowMemory` | Follows the memory warnings with their `platform::Event::MemoryLevel`. |
 | `platform::System::getPowerSaving()`, `getThermalState()`, `getTimeZone()` | The power saving mode, the thermal state and the time zone, as `haylen.system` reads them. |
 | `TimerScheduler::after`, `every` and their `Options` | Start a timer with a process mode, `unscaled` and an `owner`, and return the `core::Connection` that cancels it and that pauses it while it is blocked. The built-in plugin `haylen.timers` owns the scheduler, which C++ finds with `engine.getService<haylen::core::TimerScheduler>()`, and plugins of every language start timers through the service `haylen.timers.Timers` of the [contract](../reference/contract.md). |

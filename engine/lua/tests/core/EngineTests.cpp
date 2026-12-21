@@ -38,6 +38,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
@@ -438,15 +439,15 @@ TEST_F(EngineTest, HaltsUpdatesByTheLifecycleOptions) {
 
     engine.handleEvent({.type = haylen::platform::Event::Type::FocusLost});
     EXPECT_TRUE(engine.isHalted());
-    EXPECT_TRUE(engine.getAudio().isOutputMuted());
-    EXPECT_FALSE(engine.getAudio().isBusMuted("master")) << "What the app saves of its mute stays its own choice.";
+    EXPECT_TRUE(engine.getService<haylen::plugins::AudioPlugin>().getMixer().isOutputMuted());
+    EXPECT_FALSE(engine.getService<haylen::plugins::AudioPlugin>().getMixer().isBusMuted("master")) << "What the app saves of its mute stays its own choice.";
     EXPECT_EQ(fixture.lua("return tostring(require('haylen.audio').outputMuted()) .. ' ' .. tostring(require('haylen.audio').busMuted('master'))"), "true false");
     fixture.frames(5);
     EXPECT_EQ(ticks, 0);
 
     // Coming back does not jump the clock by the time the app was away.
     engine.handleEvent({.type = haylen::platform::Event::Type::FocusGained});
-    EXPECT_FALSE(engine.getAudio().isOutputMuted());
+    EXPECT_FALSE(engine.getService<haylen::plugins::AudioPlugin>().getMixer().isOutputMuted());
     fixture.frames(1, 10.0);
     EXPECT_EQ(ticks, 0);
     fixture.frames(1, 0.06);

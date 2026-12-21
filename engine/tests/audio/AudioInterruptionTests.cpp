@@ -9,6 +9,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::audio {
@@ -63,7 +64,7 @@ TEST_F(AudioInterruptionTest, InterruptionsStopTheOutputUntilTheyEnd) {
 TEST_F(AudioInterruptionTest, TheEngineResumesAudioOnlyWhileTheAppIsActive) {
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
-    Mixer& audio = engine.getAudio();
+    Mixer& audio = engine.getService<plugins::AudioPlugin>().getMixer();
     listen(engine);
 
     audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionBegan);
@@ -100,32 +101,33 @@ TEST_F(AudioInterruptionTest, TheEngineResumesAudioOnlyWhileTheAppIsActive) {
 TEST_F(AudioInterruptionTest, PlatformInterruptionsTakeTheSamePath) {
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
+    Mixer& audio = engine.getService<plugins::AudioPlugin>().getMixer();
     listen(engine);
 
     engine.handleEvent({.type = platform::Event::Type::InterruptionBegan});
-    EXPECT_TRUE(engine.getAudio().isInterrupted());
+    EXPECT_TRUE(audio.isInterrupted());
     EXPECT_EQ(engine.getAppState(), core::Engine::AppState::Inactive);
     engine.handleEvent({.type = platform::Event::Type::InterruptionEnded});
-    EXPECT_FALSE(engine.getAudio().isInterrupted());
+    EXPECT_FALSE(audio.isInterrupted());
     EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
 
     // The device and the platform often report the same interruption, and it still pauses, resumes and publishes once.
     published.clear();
     engine.handleEvent({.type = platform::Event::Type::InterruptionBegan});
-    engine.getAudio().reportDeviceEvent(Mixer::DeviceEvent::InterruptionBegan);
+    audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionBegan);
     fixture.frames(1);
-    engine.getAudio().reportDeviceEvent(Mixer::DeviceEvent::InterruptionEnded);
+    audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionEnded);
     fixture.frames(1);
-    EXPECT_TRUE(engine.getAudio().isInterrupted());
+    EXPECT_TRUE(audio.isInterrupted());
     engine.handleEvent({.type = platform::Event::Type::InterruptionEnded});
     fixture.frames(1);
-    EXPECT_FALSE(engine.getAudio().isInterrupted());
+    EXPECT_FALSE(audio.isInterrupted());
     EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
 
     engine.setPaused(true);
-    EXPECT_TRUE(engine.getAudio().isProcessPaused());
+    EXPECT_TRUE(audio.isProcessPaused());
     engine.setPaused(false);
-    EXPECT_FALSE(engine.getAudio().isProcessPaused());
+    EXPECT_FALSE(audio.isProcessPaused());
 }
 
 } // namespace haylen::audio

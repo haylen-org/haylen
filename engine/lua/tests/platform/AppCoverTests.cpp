@@ -16,6 +16,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "platform/NativeViews.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -34,6 +35,7 @@ class AppCoverTest : public ::testing::Test {
 TEST_F(AppCoverTest, MakesTheAppInactiveHaltedAndMutedWhileCovered) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
+    haylen::audio::Mixer& mixer = engine.getService<haylen::plugins::AudioPlugin>().getMixer();
     haylen::platform::NativeViews& views = fixture.device().getNativeViews();
     std::vector<std::string> log;
     recordStates(engine, log);
@@ -47,7 +49,7 @@ TEST_F(AppCoverTest, MakesTheAppInactiveHaltedAndMutedWhileCovered) {
     EXPECT_TRUE(engine.isAppCovered());
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Inactive);
     EXPECT_TRUE(engine.isHalted());
-    EXPECT_TRUE(engine.getAudio().isOutputMuted());
+    EXPECT_TRUE(mixer.isOutputMuted());
     EXPECT_EQ(ticks, 0);
     views.uncoverApp();
     fixture.frames(2, 0.06);
@@ -60,25 +62,25 @@ TEST_F(AppCoverTest, MakesTheAppInactiveHaltedAndMutedWhileCovered) {
     EXPECT_FALSE(engine.isAppCovered());
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Active);
     EXPECT_FALSE(engine.isHalted());
-    EXPECT_FALSE(engine.getAudio().isOutputMuted());
+    EXPECT_FALSE(mixer.isOutputMuted());
     EXPECT_EQ(ticks, 0);
     fixture.frames(1, 0.06);
     EXPECT_EQ(ticks, 1);
     EXPECT_EQ(log, (std::vector<std::string>{"appInactive", "appActive"}));
 
     // The mute the player chose survives a cover, which keeps the app silent whatever the app unmutes meanwhile, and the app reads its own mute all along.
-    engine.getAudio().setBusMuted("master", true);
+    mixer.setBusMuted("master", true);
     views.coverApp();
     fixture.frames(1);
-    EXPECT_TRUE(engine.getAudio().isOutputMuted());
-    engine.getAudio().setBusMuted("master", false);
-    EXPECT_FALSE(engine.getAudio().isBusMuted("master"));
-    EXPECT_TRUE(engine.getAudio().isOutputMuted());
-    engine.getAudio().setBusMuted("master", true);
+    EXPECT_TRUE(mixer.isOutputMuted());
+    mixer.setBusMuted("master", false);
+    EXPECT_FALSE(mixer.isBusMuted("master"));
+    EXPECT_TRUE(mixer.isOutputMuted());
+    mixer.setBusMuted("master", true);
     views.uncoverApp();
     fixture.frames(1);
-    EXPECT_TRUE(engine.getAudio().isBusMuted("master"));
-    EXPECT_FALSE(engine.getAudio().isOutputMuted());
+    EXPECT_TRUE(mixer.isBusMuted("master"));
+    EXPECT_FALSE(mixer.isOutputMuted());
 }
 
 TEST_F(AppCoverTest, DrawsTheCoveredFrameOnce) {
@@ -141,7 +143,7 @@ TEST_F(AppCoverTest, KeepsTheAppCoveredThroughTheBackground) {
     EXPECT_FALSE(engine.isAppCovered());
     engine.handleEvent({.type = haylen::platform::Event::Type::Resumed});
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Active);
-    EXPECT_FALSE(engine.getAudio().isOutputMuted());
+    EXPECT_FALSE(engine.getService<haylen::plugins::AudioPlugin>().getMixer().isOutputMuted());
     EXPECT_EQ(log, (std::vector<std::string>{"appInactive", "appBackground", "appInactive", "appActive", "appInactive", "appBackground", "appActive"}));
 }
 
@@ -157,7 +159,7 @@ TEST_F(AppCoverTest, CoversAnAppThatRestartsUnderNativeUi) {
     EXPECT_FALSE(fixture.engine().isAppCovered());
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat({tostring(haylen.appCovered()), haylen.appState(), #states}, ' ')"), "true inactive 1");
-    EXPECT_TRUE(fixture.engine().getAudio().isOutputMuted());
+    EXPECT_TRUE(fixture.engine().getService<haylen::plugins::AudioPlugin>().getMixer().isOutputMuted());
     views.uncoverApp();
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(haylen.appCovered()) .. ' ' .. haylen.appState()"), "false active");

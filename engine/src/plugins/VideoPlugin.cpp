@@ -11,6 +11,7 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/ExternalTextures.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "io/LentPackageReader.hpp"
 
 namespace haylen::plugins {
@@ -75,7 +76,7 @@ bool VideoPlugin::isMoving() const {
 }
 
 std::shared_ptr<graphics::Video> VideoPlugin::create(core::Engine& engine, std::shared_ptr<graphics::VideoFile> file, const graphics::Video::Options& options) {
-    auto video = std::make_shared<graphics::Video>(engine.getJobs(), engine.getGraphics(), engine.getService<graphics::ExternalTextures>(), engine.getAudio(), options);
+    auto video = std::make_shared<graphics::Video>(engine.getJobs(), engine.getGraphics(), engine.getService<graphics::ExternalTextures>(), engine.getService<haylen::plugins::AudioPlugin>().getMixer(), options);
     videos.push_back(video);
     graphics::Video::Opener opener = makeOpener(engine, file->getPath());
     video->load(std::move(file), std::move(opener));
@@ -84,7 +85,7 @@ std::shared_ptr<graphics::Video> VideoPlugin::create(core::Engine& engine, std::
 
 // The load settles on the frame thread, and its entry leaves at the start of a later frame, once the video took its file or its failure, since the handle that settles it is the one the entry holds.
 std::shared_ptr<graphics::Video> VideoPlugin::create(core::Engine& engine, std::string_view path, const graphics::Video::Options& options) {
-    auto video = std::make_shared<graphics::Video>(engine.getJobs(), engine.getGraphics(), engine.getService<graphics::ExternalTextures>(), engine.getAudio(), options);
+    auto video = std::make_shared<graphics::Video>(engine.getJobs(), engine.getGraphics(), engine.getService<graphics::ExternalTextures>(), engine.getService<haylen::plugins::AudioPlugin>().getMixer(), options);
     assets::Handle<std::shared_ptr<graphics::VideoFile>> file = engine.getAssets().loadAsync<std::shared_ptr<graphics::VideoFile>>("video", path);
     videos.push_back(video);
 

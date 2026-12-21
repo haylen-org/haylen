@@ -1,6 +1,8 @@
 #pragma once
 
+#include <memory>
 #include <optional>
+#include <string_view>
 
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Decoders.hpp"
@@ -16,18 +18,27 @@
 
 namespace haylen::plugins {
 
-// Provides the decoders of sound files as the service `haylen.audio.Decoders` and registers the `sound` asset type, which decodes the files of every format that they read, `.wav`, `.ogg`, `.mp3` and `.flac` from the start, and streams them instead when the `stream` option is set. It applies the engine pause to the mixer and handles audio interruptions from the audio device and from the platform, whose events of the bus it hears before the app does: an interruption pauses the mixer and publishes `audioInterrupted`, its end resumes the mixer and publishes `audioResumed` once the app is active, a route change publishes `audioRouteChanged`, and an output that the platform unlocks publishes `audioUnlocked`. An output that the system refused tries to open again whenever the app becomes active. The volume and the mute of every bus are the section `audio` of the settings of the storage, as the groups `audio.volume` and `audio.muted` whose keys are the bus names.
+// Owns the mixer of the app and its output, which `getMixer` returns, and the decoders of sound files, which it provides as the service `haylen.audio.Decoders`, and registers the `sound` asset type, which decodes the files of every format that they read, `.wav`, `.ogg`, `.mp3` and `.flac` from the start, and streams them instead when the `stream` option is set. The mixer opens the output that the platform gives the app with the session and the latency of `haylen.json`, and a limiter on the `master` bus unless `haylen.json` leaves it out. The plugin applies the engine pause to the mixer and follows the app state: the output stops in the background, unless the app plays there while a voice plays, and goes silent while native UI covers the app or, with `muteOnFocusLoss`, while the app is not active. It handles audio interruptions from the audio device and from the platform, whose events of the bus it hears before the app does: an interruption pauses the mixer and publishes `audioInterrupted`, its end resumes the mixer and publishes `audioResumed` once the app is active, a route change publishes `audioRouteChanged`, and an output that the platform unlocks publishes `audioUnlocked`. An output that the system refused tries to open again whenever the app becomes active. The volume and the mute of every bus are the section `audio` of the settings of the storage, as the groups `audio.volume` and `audio.muted` whose keys are the bus names.
 class AudioPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.audio.Audio";
+
+    // Takes the output that the platform gives the app, such as the audio device of the system, a port of a console or a mixer that only keeps time.
+    explicit AudioPlugin(audio::Mixer::Setup platformSetup);
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
     void update(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
-    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
+    // Advances the mixer, follows the app state and asks an app that redraws on change for the next frame while the output changes, in the stage `haylen.stage.platform`, which runs in every frame.
+    void advance(core::Engine& engine, const core::Plugin::StageContext& context);
+
+    // Turns the sound that plays in the background off and on within what the app declared to the system, through `Engine::setBackgroundAudio`, and the output of an app in the background follows at once: it stops when the sound may no longer play there, and plays again in the next frame when a voice plays.
+    void setBackground(core::Engine& engine, bool value);
+
+    // Returns the mixer, which exists while the plugin runs. Throws `std::logic_error` when the plugin does not run.
+    [[nodiscard]] audio::Mixer& getMixer();
 
   private:
     // Whether the state of the output changed since the last update, which the next update publishes.
@@ -42,14 +53,23 @@ class AudioPlugin final : public core::Plugin {
     void handleDeviceEvent(core::Engine& engine, audio::Mixer::DeviceEvent deviceEvent);
     void beginInterruption(core::Engine& engine);
     void endInterruption(core::Engine& engine);
+    void enterBackground(const core::Engine& engine);
+    void leaveBackground();
+    void followBackground(const core::Engine& engine);
+    void applyMute(const core::Engine& engine);
 
+    audio::Mixer::Setup setup;
     audio::Decoders decoders;
+    std::unique_ptr<audio::Mixer> mixer;
     core::ConnectionScope listeners;
     core::ScopedConnection deviceConnection;
     audio::Mixer::OutputState outputState = audio::Mixer::OutputState::Unavailable;
-    const audio::Mixer* mixer = nullptr;
     HaylenObject sectionsObject{};
     std::optional<storage::JsonSettingsSection> settings;
+
+    // Whether the app is in the background, and whether its output plays there, which it does while the app plays in the background and a voice plays.
+    bool background = false;
+    bool backgroundPlaying = false;
 };
 
 } // namespace haylen::plugins

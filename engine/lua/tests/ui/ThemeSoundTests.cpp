@@ -13,6 +13,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaUiFixture.hpp"
@@ -57,7 +58,7 @@ class ThemeSoundTest : public ::testing::Test, public test::LuaUiFixture {
 
     [[nodiscard]] std::size_t playing(std::string_view bus) {
         std::vector<haylen::audio::Mixer::BusStats> buses;
-        getEngine().getAudio().readBusStats(buses);
+        getEngine().getService<haylen::plugins::AudioPlugin>().getMixer().readBusStats(buses);
         for (const haylen::audio::Mixer::BusStats& stats : buses) {
             if (stats.name == bus) {
                 return stats.playing;

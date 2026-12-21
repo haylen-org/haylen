@@ -21,7 +21,6 @@
 #include "core/kernel/FrameRunner.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/PluginScope.hpp"
-#include "haylen/audio/Limiter.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/EventsClient.hpp"
 #include "haylen/core/FramesClient.hpp"
@@ -123,14 +122,6 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     });
     // clang-format on
     current.graphics = std::make_unique<graphics::Device>(host.createGpuDevice(), *current.jobs);
-    audio::Mixer::Setup audioSetup = host.getAudioSetup();
-    audioSetup.session = current.config.audioSession;
-    audioSetup.latency = current.config.audioOutput.latency;
-    current.audio = std::make_unique<audio::Mixer>(audioSetup, *current.jobs);
-
-    if (current.config.audioOutput.limiter) {
-        current.audio->addBusEffect("master", std::make_shared<audio::Limiter>(audio::Limiter::Settings{}));
-    }
 
     // An app without an identifier, such as the screen of an app that did not load, keeps no files, so it never reaches the storage of another app.
     if (current.config.identifier.empty()) {
@@ -207,11 +198,10 @@ Engine::~Engine() {
 
     current.jobs->stop();
 
-    // The plugins go in reverse order, so a plugin that runs scripts closes their runtime before the plugins it builds on go, and the motion of gamepads, audio and assets outlive it, since its owners still end their requests while it closes.
+    // The plugins go in reverse order, so a plugin that runs scripts closes their runtime before the plugins it builds on go, and the motion of gamepads, the audio and the assets outlive it, since its owners still end their requests while it closes.
     current.pluginsService.setScope(nullptr);
     current.plugins.reset();
     current.jobsService.reset();
-    current.audio.reset();
     current.assets.reset();
     current.composer.reset();
     current.graphics->collectGarbage();
@@ -369,8 +359,6 @@ void Engine::frame(double frameSeconds) {
             current.clock.skipFixedSteps();
         }
 
-        current.audio->update(static_cast<float>(current.clock.getUnscaledDelta()));
-        platform.followBackgroundPlayback();
     } catch (const std::exception& exception) {
         reportError(exception);
     }
@@ -817,10 +805,6 @@ graphics::FrameComposer& Engine::getFrameComposer() noexcept {
 
 graphics::ScreenCanvas& Engine::getScreenCanvas() {
     return state->composer->getScreenCanvas();
-}
-
-audio::Mixer& Engine::getAudio() noexcept {
-    return *state->audio;
 }
 
 graphics::Viewport& Engine::getViewport() noexcept {

@@ -343,18 +343,12 @@ void EnginePlatform::setAppState(core::Engine::AppState value) {
     const bool wasHalted = isHalted();
     appState = value;
 
-    // Leaving the foreground stops the rumbles of the gamepads and suspends audio unless the app plays in the background, while the input plugin lets go of what is held as the app hears the change. Coming back skips the time the app was away. The platform may have dropped the surface of an app in the background, so a covered app draws its frame again when it comes back.
+    // Leaving the foreground stops the rumbles of the gamepads, while the input plugin lets go of what is held and the audio plugin stops the output as the app hears the change. Coming back skips the time the app was away. The platform may have dropped the surface of an app in the background, so a covered app draws its frame again when it comes back.
     if (value != core::Engine::AppState::Active) {
         system->stopRumbles();
     }
 
-    if (value == core::Engine::AppState::Background && !backgroundAudio) {
-        state.audio->suspend();
-    }
-
     if (previous == core::Engine::AppState::Background) {
-        backgroundSilent = false;
-        state.audio->resume();
         state.clock.skipNextDelta();
         coveredFrameDrawn = false;
     }
@@ -362,8 +356,6 @@ void EnginePlatform::setAppState(core::Engine::AppState value) {
     if (wasHalted && !isHalted()) {
         state.clock.skipNextDelta();
     }
-
-    applyStateMute();
 
     switch (value) {
     case core::Engine::AppState::Active:
@@ -442,7 +434,6 @@ void EnginePlatform::applyCover() {
         state.clock.skipNextDelta();
     }
 
-    applyStateMute();
     refreshForegroundState();
 }
 
@@ -462,33 +453,6 @@ void EnginePlatform::publishLinks() {
 
     for (const std::string& url : LinkRelay::take()) {
         state.events.emit(core::Engine::LinkOpened{.url = url});
-    }
-}
-
-// An app that plays in the background keeps its output there only while a voice plays, so a platform that runs such apps, as iOS does, suspends the app once its sound ended or paused, and a voice that starts again, such as from the controls of the lock screen, brings the output back.
-void EnginePlatform::followBackgroundPlayback() {
-    if (appState != core::Engine::AppState::Background || !backgroundAudio) {
-        return;
-    }
-
-    const bool silent = !state.audio->isPlaying();
-    if (silent == backgroundSilent) {
-        return;
-    }
-
-    backgroundSilent = silent;
-    if (silent) {
-        state.audio->suspend();
-        return;
-    }
-
-    state.audio->resume();
-}
-
-void EnginePlatform::applyStateMute() {
-    const bool mute = covered || (options.muteOnFocusLoss && appState != core::Engine::AppState::Active);
-    if (mute != state.audio->isOutputMuted()) {
-        state.audio->setOutputMuted(mute);
     }
 }
 
@@ -638,11 +602,9 @@ void EnginePlatform::setOptions(const core::AppConfig::Lifecycle& value) {
     if (wasHalted && !isHalted()) {
         state.clock.skipNextDelta();
     }
-
-    applyStateMute();
 }
 
-// The output of an app in the background follows the change at once: it stops when the sound may no longer play there, and plays again in the next frame when a voice plays.
+// The platform runs the frames of an app in the background while it plays there, and the audio plugin keeps the output in step with the switch.
 void EnginePlatform::setBackgroundAudio(bool value) {
     if (value && !backgroundAudioDeclared) {
         throw std::invalid_argument("The app plays in the background only when it declares that to the system, with the mode \"audio\" of \"UIBackgroundModes\" in its \"Info.plist\" on Apple platforms and a service of the type \"mediaPlayback\" in its manifest on Android, which a plugin that plays in the background brings.");
@@ -654,15 +616,6 @@ void EnginePlatform::setBackgroundAudio(bool value) {
 
     backgroundAudio = value;
     backgroundAudioService.setEnabled(value);
-
-    if (appState != core::Engine::AppState::Background) {
-        return;
-    }
-
-    backgroundSilent = value;
-    if (!value) {
-        state.audio->suspend();
-    }
 }
 
 bool EnginePlatform::isBackgroundAudio() const noexcept {

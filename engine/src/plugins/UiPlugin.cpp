@@ -51,6 +51,7 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/platform/Theme.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/Font.hpp"
@@ -166,7 +167,7 @@ void UiPlugin::start(core::Engine& engine) {
     scaling = engine.getConfig().uiScaling;
     // clang-format off
     images = std::make_unique<ui::ImageLibrary>(engine.getAssets(), engine.getGraphics(), engine.getJobs());
-    sounds = std::make_unique<ui::SoundLibrary>(engine.getAssets(), engine.getAudio());
+    sounds = std::make_unique<ui::SoundLibrary>(engine.getAssets(), engine.getService<haylen::plugins::AudioPlugin>().getMixer());
     text::FontLibrary& library = engine.getService<text::FontLibrary>();
     ui::Context::Sources sources{
         .images = [this](std::string_view path, float scale) { return images->getTexture(path, getTheme().getImageFilter(), scale); },

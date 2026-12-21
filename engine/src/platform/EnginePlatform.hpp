@@ -75,9 +75,6 @@ class EnginePlatform final {
     // Handles a fact of the platform that the engine received, except the input of the player.
     void receive(const Event& event);
 
-    // Keeps the output of an app in the background in step with what plays, after the audio updated.
-    void followBackgroundPlayback();
-
     void paintStatusBar();
     void presentOutputs(graphics::FrameComposer& composer);
     void markFrameDrawn() noexcept;
@@ -151,7 +148,6 @@ class EnginePlatform final {
     void setAppState(core::Engine::AppState value);
     void refreshForegroundState();
     void applyWindowAttachment(bool attached);
-    void applyStateMute();
     void flushUserData();
     void receiveOutputEvent(const Event& event);
     void dispatchNative(std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
@@ -213,7 +209,6 @@ class EnginePlatform final {
     BackgroundAudioClient backgroundAudioService;
     const bool backgroundAudioDeclared;
     bool backgroundAudio;
-    bool backgroundSilent = false;
 
     // Whether the covered app drew the frame that stays on screen under the cover, which a halted app would only draw again the same, until the window changes size or the app comes back from the background.
     bool coveredFrameDrawn = false;

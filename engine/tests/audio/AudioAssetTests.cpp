@@ -8,6 +8,7 @@
 #include "audio/MixerFixture.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -25,7 +26,7 @@ TEST_F(AudioAssetTest, LoadsSoundsThroughTheAssetManager) {
     EXPECT_EQ(assets.load<std::shared_ptr<haylen::audio::SoundData>>("sound", "sfx/hit.wav", {{"stream", false}}), decoded);
     EXPECT_NE(assets.load<std::shared_ptr<haylen::audio::SoundData>>("sound", "sfx/hit.wav", {{"stream", true}}), decoded);
     EXPECT_THROW((void)assets.load<std::shared_ptr<haylen::audio::SoundData>>("sound", "sfx/hit.wav", {{"loop", true}}), haylen::assets::LoadError);
-    EXPECT_EQ(fixture.engine().getAudio().getSampleRate(), 48000U);
+    EXPECT_EQ(fixture.engine().getService<haylen::plugins::AudioPlugin>().getMixer().getSampleRate(), 48000U);
 }
 
 } // namespace haylen::audio

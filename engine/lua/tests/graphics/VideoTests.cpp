@@ -14,6 +14,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Video.hpp"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "haylen/plugins/VideoPlugin.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
 #include "support/FakeVideoDecoder.hpp"
@@ -176,7 +177,7 @@ TEST_F(VideoTest, HoldsWithThePauseOfTheGameByItsProcessMode) {
 }
 
 TEST_F(VideoTest, PlaysItsSoundThroughABusOfTheMixer) {
-    haylen::audio::Mixer& mixer = fixture.engine().getAudio();
+    haylen::audio::Mixer& mixer = fixture.engine().getService<haylen::plugins::AudioPlugin>().getMixer();
     const std::size_t before = mixer.getVoiceCount();
     loadIntro("{bus = 'music', volume = 0.5}");
     EXPECT_EQ(mixer.getVoiceCount(), before);

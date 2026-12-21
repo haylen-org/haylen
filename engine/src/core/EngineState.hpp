@@ -20,7 +20,6 @@
 #include "core/kernel/StartHoldsService.hpp"
 #include "core/kernel/TypesService.hpp"
 #include "haylen/assets/Manager.hpp"
-#include "haylen/audio/Mixer.hpp"
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Application.hpp"
@@ -68,7 +67,6 @@ struct EngineState {
     std::unique_ptr<Application> application;
     std::unique_ptr<graphics::Device> graphics;
     std::unique_ptr<content::ContentManager> content;
-    std::unique_ptr<audio::Mixer> audio;
     std::unique_ptr<storage::UserStorage> storage;
     FrameClock clock;
     TypeRegistry types;

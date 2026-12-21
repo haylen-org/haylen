@@ -39,6 +39,7 @@
 #include "haylen/platform/Theme.hpp"
 #include "haylen/platform/UserDataClient.hpp"
 #include "haylen/platform/native/HaylenNative.h"
+#include "haylen/plugins/AudioPlugin.hpp"
 #include "io/OverlayPackage.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/BridgeRelay.hpp"
@@ -738,7 +739,7 @@ core::Json WebPage::getFrameStatistics(core::Engine& engine) {
     }
 
     return {
-        {"fps", profiler.getFramesPerSecond()}, {"frameMilliseconds", profiler.getLastFrameMilliseconds()}, {"averageMilliseconds", average}, {"rendering", std::move(rendering)}, {"assets", engine.getAssets().getCachedCount()}, {"voices", engine.getAudio().getVoiceCount()}, {"scopes", std::move(scopes)},
+        {"fps", profiler.getFramesPerSecond()}, {"frameMilliseconds", profiler.getLastFrameMilliseconds()}, {"averageMilliseconds", average}, {"rendering", std::move(rendering)}, {"assets", engine.getAssets().getCachedCount()}, {"voices", engine.getService<haylen::plugins::AudioPlugin>().getMixer().getVoiceCount()}, {"scopes", std::move(scopes)},
     };
 }
 

@@ -51,10 +51,6 @@ namespace haylen::content {
 class ContentManager;
 }
 
-namespace haylen::audio {
-class Mixer;
-}
-
 namespace haylen::debug {
 class Profiler;
 }
@@ -446,7 +442,6 @@ class Engine final {
 
     // The canvas of the screen that the parts of the engine without a dimension draw on, such as the error screen and the compact statistics, which a renderer gives the frame composer. Throws `std::logic_error` while no renderer gives one.
     [[nodiscard]] graphics::ScreenCanvas& getScreenCanvas();
-    [[nodiscard]] audio::Mixer& getAudio() noexcept;
     [[nodiscard]] graphics::Viewport& getViewport() noexcept;
     [[nodiscard]] assets::Manager& getAssets() noexcept;
     [[nodiscard]] content::ContentManager& getContent() noexcept;
