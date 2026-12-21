@@ -401,7 +401,7 @@ world:shiftOrigin(camera.position)
 
 ### world:save([state])
 
-Saves the state of the world into a new [`WorldState3D`](#worldstate3d), or into the `WorldState3D` it is given, and returns it: every body, soft body, joint and vehicle with the contacts that its steps advance, and every character with its place, turn and velocity. Saving into the same state again reuses its memory. The time of a force field and what the step hooks of the app keep stay out of it, and the app keeps them next to the state.
+Saves the state of the world into a new [`WorldState3D`](#worldstate3d), or into the `WorldState3D` it is given, and returns it: every body, soft body, joint and vehicle with the contacts that its steps advance, every character with its place, turn and velocity and every articulation with the coordinates and velocities of its tree. Saving into the same state again reuses its memory. The time of a force field and what the step hooks of the app keep stay out of it, and the app keeps them next to the state.
 
 ```lua
 local saved = world:save()
@@ -410,7 +410,7 @@ world:save(saved)
 
 ### world:restore(state)
 
-Takes the world back to a `WorldState3D` of `world:save`, so the steps after it run as they ran after the save, with the same `stateHash`. The state restores into the world that saved it or into another one that holds the same bodies, soft bodies, joints, vehicles and characters, made in the same order. The bodies draw where the state puts them, without motion between. A state of a world that holds other ones raises `The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.` and leaves the world as it was, and a state that no world saved into raises `No 3D physics world saved into this state. Save it with "save" before restoring it.`
+Takes the world back to a `WorldState3D` of `world:save`, so the steps after it run as they ran after the save, with the same `stateHash`. The state restores into the world that saved it or into another one that holds the same bodies, soft bodies, joints, vehicles, characters and articulations, made in the same order. The bodies draw where the state puts them, without motion between. A state of a world that holds other ones raises `The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters or articulations. Restore it into a world that holds the same ones, made in the same order.` and leaves the world as it was, and a state that no world saved into raises `No 3D physics world saved into this state. Save it with "save" before restoring it.`
 
 ```lua
 local saved = world:save()
@@ -2858,7 +2858,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `Body transforms take seven floats for each body.` | Raised by `world:readTransforms`, as its section explains. |
 | `Only a 3D physics world made with "interpolate" blends the transforms of its bodies.` | Raised by `world:readTransforms`, as its section explains. |
 | `The offset of the origin of a 3D physics world must be a vector of three finite numbers.` | Raised by `world:shiftOrigin`, as its section explains. |
-| `The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.` | Raised by `world:restore`, as its section explains. |
+| `The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters or articulations. Restore it into a world that holds the same ones, made in the same order.` | Raised by `world:restore`, as its section explains. |
 | `No 3D physics world saved into this state. Save it with "save" before restoring it.` | Raised by `world:restore`, as its section explains. |
 | `The portable state of a 3D world is damaged or was not made by this version of Haylen.` | Raised by `world:decode`, as its section explains. |
 | `The portable state holds other bodies or joints than this 3D world. Restore it into a world that holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects.` | Raised by `world:decode`, as its section explains. |

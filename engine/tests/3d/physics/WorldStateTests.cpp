@@ -102,7 +102,7 @@ TEST_F(PhysicsWorldState3DTest, RefusesTheStateOfAWorldThatHoldsOtherBodiesAndSt
     scene.run(5);
     const std::uint64_t now = scene.world.computeStateHash();
 
-    EXPECT_EQ(refusal([&] { scene.world.restore(state); }), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.");
+    EXPECT_EQ(refusal([&] { scene.world.restore(state); }), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters or articulations. Restore it into a world that holds the same ones, made in the same order.");
     EXPECT_EQ(scene.world.computeStateHash(), now);
 }
 
