@@ -18,7 +18,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation2d.newAnimatedBatch(texture, animations)`](#animation2dnewanimatedbatchtexture-animations) | A batch of animated sprites | [AnimatedBatch](#animatedbatch) |
 | [`animation2d.newSkeleton(description, atlas)`](#animation2dnewskeletondescription-atlas) | A skeleton | [Skeleton2D](#skeleton2d) |
 | [`animation2d.newPose(skeleton, options)`](#animation2dnewposeskeleton-options) | A pose of a skeleton in its rest pose | [Pose2D](#pose2d) |
-| [`animation2d.newAnimator(pose)`](#animation2dnewanimatorpose) | An animator of the clips of a pose | [Animator2D](#animator2d) |
+| [`animation2d.animator(component)`](#animation2danimatorcomponent) | The handle of an animator component of a node | [Animator2D](#animator2d) |
 | [`animation2d.newClipPlayer(skeleton, clip, options)`](#animation2dnewclipplayerskeleton-clip-options) | A player of one clip | [ClipPlayer2D](#clipplayer2d) |
 | [`animation2d.newAtlasBuilder()`](#animation2dnewatlasbuilder) | An empty atlas builder | [AtlasBuilder](#atlasbuilder) |
 | [`animation2d.newChain(options)`](#animation2dnewchainoptions) | A chain of segments | [Chain](#chain) |
@@ -723,7 +723,7 @@ print(#skeleton.bones, #skeleton.slots, skeleton.skins[1], #skeleton.events, ske
 
 ## Pose2D
 
-A `Pose2D` is the state of one character of a [`Skeleton2D`](#skeleton2d): the local transform of every bone, the attachment and color of every slot, the skin, the targets and mixes of its inverse kinematics and its place in the world. It comes from `animation2d.newPose`, and an [`Animator2D`](#animator2d) or a [`ClipPlayer2D`](#clipplayer2d) poses it. Two values compare equal with `==` when they are the same pose.
+A `Pose2D` is the state of one character of a [`Skeleton2D`](#skeleton2d): the local transform of every bone, the attachment and color of every slot, the skin, the targets and mixes of its inverse kinematics and its place in the world. It comes from `animation2d.newPose`, which a [`ClipPlayer2D`](#clipplayer2d) poses, or from the `pose` of an [`Animator2D`](#animator2d), which lies in the space of the node of the animator, so its place and the targets of its inverse kinematics are in the space of that node. Two values compare equal with `==` when they are the same pose.
 
 ### animation2d.newPose(skeleton, options)
 
@@ -828,111 +828,91 @@ scene.push({
 
 ## Animator2D
 
-An `Animator2D` plays the clips of a skeleton on a [`Pose2D`](#pose2d) in layers. Each layer plays one clip with a weight, crossfades from the clip it played before, and mixes over the layers under it, so a walk on one layer and a wave on another mix. Every update advances the layers, poses the pose from its rest pose, solves the constraints and computes the world transforms, then reports the events the layers passed, in layer order. Layers are numbered from 1 to 32, and a layer below 1 raises an argument error that says `layers are numbered from one`. An animator joins [`haylen.snapshots`](snapshots.md) as a part with `snapshots.add(name, animator)`, which keeps its layers by step and poses the pose when it restores one.
+An `Animator2D` is the handle of the `animator2d` component of a 2D node, which keeps a [`Pose2D`](#pose2d) of its skeleton and plays one clip of the skeleton by name on it in the update phase of the node trees. Every update poses the pose from its rest pose, plays the clip over it, mixes its layers over the clip in order, solves the constraints and computes the world transforms. The `skeleton2d` component of [`haylen.nodes2d`](nodes2d.md#skeleton2d) draws the pose in the space of the node, and the [2D animation guide](../2d/animation.md#skeletons) explains how they work together. Two handles of one animator compare equal with `==`. Once its component is removed, `valid` is `false` and every other member raises `The node "<path>" holds no "animator2d" component.`. An animator joins [`haylen.snapshots`](snapshots.md) as a part with `snapshots.add(name, animator)`, which keeps its clip, its layers and their crossfades by step and poses the pose when it restores one. A restore into an animator with other layers raises `The animator of "<path>" holds other layers than the state it restores. Restore a state into an animator with the same layers, added in the same order.`, and a state that plays a clip its skeleton lacks raises `The animator of "<path>" has no clip "<name>" in its skeleton, which plays in the state it restores. Give the animator the skeleton that played the state first.`.
 
-### animation2d.newAnimator(pose)
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `valid` | boolean | read | Whether its node still holds the animator. |
+| `clip` | string or nil | read and write | The name of the clip that plays, or nil for none. Setting it plays that clip from its start and nil stops. An animator without a skeleton raises `The animator of "<path>" has no skeleton, so it has no clip "<name>" to play. Give it a skeleton first.`, and a name of no clip of the skeleton raises `The skeleton of the animator of "<path>" holds no clip named "<name>".`. |
+| `playing` | boolean | read | Whether a clip plays, which needs the skeleton and the clip that `clip` names. |
+| `time` | number | read and write | The time in the clip, as `ClipPlayer2D` has it, or the time the next clip starts at while none plays. A time outside the clip raises `The time <time> lies outside the clip "<name>", which lasts <seconds> seconds.`, and a time below zero while none plays raises `The time of an animator is a finite number of seconds from zero, while it was given <value>.`. |
+| `speed` | number | read and write | How fast it plays, negative to play backward. |
+| `paused` | boolean | read and write | Whether the time stands still, for the clip, the clips of the layers and their fades. |
+| `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. |
+| `finished` | boolean | read | Whether a clip of `'once'` reached the end it plays toward. |
+| `skeleton` | Skeleton2D or nil | read and write | The skeleton whose clips it plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and layers again, and nil takes the pose away. |
+| `pose` | Pose2D or nil | read | The pose it plays on, as of the last update, or nil without a skeleton. Its skin, attachments, colors and targets of inverse kinematics are the app's to set. |
+| `layers` | list of strings | read | The names of the [layers](#animatoraddlayername-options), from the lowest to the highest. |
 
-Creates an [`Animator2D`](#animator2d) of `pose`, with every layer empty.
+### animation2d.animator(component)
+
+Returns the [`Animator2D`](#animator2d) handle of a `Component` of the type `animator2d` of [`haylen.nodes2d`](nodes2d.md), which `node:addComponent('animator2d', properties)` adds. Its properties are `clip` (default `''`, no clip), `time` (default `0`), `speed` (default `1`), `loop` (default `'loop'`) and `paused` (default `false`), and another property raises `The "animator2d" component has no property "<name>".`. A `clip` that the component names before its skeleton holds it waits until a skeleton that holds it joins the animator. A component of another type raises `An animator handle needs an "animator2d" component.`.
 
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local input = require('haylen.input')
+local nodes2d = require('haylen.nodes2d')
+
+local tree = nodes2d.newTree()
+local knight = tree:add({name = 'knight', components = {skeleton2d = {}}})
+local animator = animation2d.animator(knight:addComponent('animator2d', {clip = 'walk', speed = 1.5}))
+animator.skeleton = assets.load('characters/knight.skeleton')
+animator.pose.skin = 'blue'
+```
+
+### animator:addLayer(name, options)
+
+Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the skeleton of its own from its start and mixes it over the pose by its weight. A clip of a 2D skeleton moves only the bones and slots that its tracks name, so a layer leaves the rest to the layers under it. The table `options` takes:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `clip` | string | required | The name of a clip of the skeleton. |
+| `weight` | number | `1` | How much of the layer shows, from 0 to 1. |
+| `loop` | string | `'loop'` | `'loop'`, `'once'` or `'pingPong'`. |
+| `speed` | number | `1` | How fast the clip of the layer plays, negative to play it backward. |
+
+A missing `clip` raises `A layer of an animator plays a clip, so its option "clip" names a clip of the skeleton of the animator.`, an empty name raises `A layer of the animator of "<path>" needs a name, which the animator finds it by.`, a name it holds already raises `The animator of "<path>" holds a layer named "<name>" already.`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, a speed that is not finite raises `The speed of the layer "<name>" must be a finite number.`, an animator without a skeleton raises `The animator of "<path>" has no skeleton, so it has no clip "<clip>" for the layer "<name>". Give it a skeleton first.`, and a clip the skeleton lacks raises `The skeleton of the animator of "<path>" holds no clip named "<clip>" for the layer "<name>".`. A later `skeleton` without the clip of a layer stops that layer until a skeleton that holds it joins the animator, and a clone of the node keeps the layers. The layers are no properties of the component, so a loaded animator gets them from the app again. A frame that plays the same layers allocates nothing.
+
+```lua
+animator:addLayer('wave', {clip = 'wave', weight = 0})
+animator:fadeLayer('wave', 1, 0.3)
+```
+
+### animator:removeLayer(name)
+
+Removes the layer of the name, and does nothing without one.
+
+### animator:layerWeight(name)
+
+Returns the weight of the layer of the name as of the last update. A name of no layer raises `The animator of "<path>" holds no layer named "<name>".`.
+
+### animator:fadeLayer(name, weight, seconds)
+
+Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once without `seconds`, so a layer comes in and goes out without a jump. A name of no layer raises the error of `animator:layerWeight`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, and seconds below zero raise `The layer "<name>" fades over a finite number of seconds from zero, while it was given <seconds>.`.
+
+### animator:on(event, listener, options)
+
+Listens to `'event'`, which calls the listener with the [event table](animation.md#event-tables) `{name, time, data}` of every event that the clip and the layers pass, with the `data` of the event in the file, or to `'complete'`, which calls it with the table `{name, time}` of the clip once a clip of `'once'` reaches its end, and returns a [`Connection`](signal.md#connection). The listeners run once the update phase of the frame ends, after every animator moved. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The animator has no event "<event>". Its events are "event" and "complete".`.
+
+```lua
+local animation2d = require('haylen.animation2d')
+local assets = require('haylen.assets')
+local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
-local camera = graphics2d.newCamera()
-local knight = animation2d.newPose(assets.load('characters/knight.skeleton'), {skin = 'blue', x = 0, y = 200})
-local animator = animation2d.newAnimator(knight)
-animator:play('walk', {layer = 1})
+local tree = nodes2d.newTree()
+local puppet = tree:add({name = 'puppet', components = {skeleton2d = {}}})
+local animator = animation2d.animator(puppet:addComponent('animator2d', {clip = 'walk'}))
+animator.skeleton = assets.load('animation/puppet.skeleton')
 
 scene.push({
     enter = function(self)
-        animator:on('event', function(event) if event.name == 'step' then print('Footstep.') end end, {owner = self})
-    end,
-    update = function(self, dt)
-        if input.pressed('attack') then
-            animator:play('slash', {layer = 2, loop = 'once', fade = 0.1})
-        end
-        knight:setIkTarget('aim', camera:screenToWorld(input.mousePosition()))
-        animator:update(dt)
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera, {sort = 'y'})
-        knight:draw({layer = 2})
+        animator:on('event', function(event) print(event.name, event.time, event.data and event.data.foot) end, {owner = self})
     end,
 })
 ```
 
-### Properties
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `pose` | Pose2D | read | The pose the animator poses. |
-| `playing` | boolean | read | Whether a layer plays a clip that loops or has not reached its end, or still fades out the clip before. |
-
-### animator:play(clip, options)
-
-Plays a clip on a layer from its start. The optional table `options` takes `layer`, counted from 1 (default `1`), `loop`, a [loop mode](animation.md#loop-modes) (default `'loop'`), and `fade`, the seconds it crossfades from what the layer played (default `0`). A clip the skeleton lacks raises `The skeleton has no clip "<name>".`, a negative fade raises `A fade lasts zero seconds or more.` and a layer past 32 raises `An animator has at most 32 layers.`
-
-### animator:stop(layer)
-
-Clears a layer, 1 by default.
-
-### animator:setLayerWeight(layer, weight)
-
-Sets the weight from 0 to 1 that a layer mixes in by.
-
-### animator:layerWeight(layer)
-
-Returns the weight from 0 to 1 that a layer mixes in by, 1 for a layer that never had a weight set.
-
-### animator:layerClip(layer)
-
-Returns the name of the clip of a layer, or `nil` for a layer that plays nothing.
-
-### animator:layerTime(layer)
-
-Returns the time of the clip of a layer in seconds.
-
-### animator:setLayerTime(layer, seconds)
-
-Moves the clip of a layer to a time in seconds without the events it skips, such as a scrubber that shows one moment of a clip. A time outside the clip raises `The time <time> lies outside the clip "<name>", which lasts <seconds> seconds.`
-
-### animator:update(dt)
-
-Advances every layer by `dt` seconds, poses the pose and reports the events that the layers passed and the ends of the clips that play once.
-
-### animator:sample()
-
-Poses the pose at the current times of the layers without advancing them, such as after `setLayerTime`.
-
-### animator:on(event, listener, options)
-
-Calls `listener` with the [event table](animation.md#event-tables) of every report of `event` and returns a [`Connection`](signal.md#connection) that stops it. The listener ends with the `owner` of `options`, or with the default owner without one. Listeners run inside `animator:update`. A name the animator lacks raises `The animator has no event "<name>". Its events are "event" and "complete".`
-
-| Event | Table | Meaning |
-| --- | --- | --- |
-| `event` | `{name, time, data}` | A layer passed the event `name` of its clip at the time `time`, with the `data` of the event in the file. |
-| `complete` | `{name, time}` | The clip `name`, which plays once, reached its end at the time `time`. |
-
-```lua
-local animation2d = require('haylen.animation2d')
-local assets = require('haylen.assets')
-
-local puppet = animation2d.newPose(assets.load('animation/puppet.skeleton'))
-local animator = animation2d.newAnimator(puppet)
-animator:play('walk')
-animator:play('wave', {layer = 2, fade = 0.2})
-animator:setLayerWeight(2, 0.5)
-animator:setLayerTime(2, 0.25)
-animator:sample()
-animator:on('event', function(event) print(event.name, event.time, event.data and event.data.foot) end)
-print(animator:layerClip(1), animator:layerWeight(2), animator:layerTime(2), animator.playing)
-animator:stop(2)
-```
-
-A [state graph](animation.md#stategraph) plays its states on one layer of an animator with `graph:newPlayer(animator, {layer = index})`, and crossfades by the `fade` of each transition. Players on several layers of one animator make layers of states, such as legs that walk on one layer while the arms aim on another.
+A [state graph](animation.md#stategraph) plays its states on the clip of an animator with `graph:newPlayer(animator)`, or on one of its layers with `graph:newPlayer(animator, {layer = name})`, where a name of no layer raises the error of `animator:layerWeight`. Its clips crossfade by the `fade` of each transition: the clip of the state before plays on without its events and gives way to the new clip over the fade. Players on several layers of one animator make layers of states, such as legs that walk on the clip while the arms aim on a layer.
 
 ## ClipPlayer2D
 
@@ -1356,15 +1336,30 @@ scene.push({
 | `The animations of the animated batch count seconds, so it cannot step by ticks.` | Raised by `batch:step`, as its section explains. |
 | `The animated batch has no event "<event>". Its only event is "complete".` | Raised by `batch:on`, as its section explains. |
 | `A state graph player of an animated batch needs the number of one of its sprites in "sprite".` | Raised by `graph:newPlayer` of an animated batch, as its section explains. |
-| `The skeleton has no clip "<name>".` | Raised by `skeleton:duration`, `animator:play` of an animator and `animation2d.newClipPlayer`, as their sections explain. |
+| `The skeleton has no clip "<name>".` | Raised by `skeleton:duration` and `animation2d.newClipPlayer`, as their sections explain. |
 | `The skeleton has no skin "<name>".` | Raised by `animation2d.newPose` and the `skin` of a pose, as their sections explain. |
 | `The skeleton has no slot "<slot>".` | Raised by `pose:setAttachment`, as its section explains. |
 | `The slot "<slot>" has no attachment "<name>" in the skin "<skin>".` | Raised by `pose:setAttachment`, as its section explains. |
 | `The skeleton has no bone "<name>".` | Raised by `pose:bone`, as its section explains. |
 | `The skeleton has no inverse kinematics constraint "<name>".` | Raised by `pose:setIkTarget`, as its section explains. |
-| `A fade lasts zero seconds or more.` | Raised by `animator:play` of an animator, as its section explains. |
-| `An animator has at most 32 layers.` | Raised by `animator:play` of an animator, as its section explains. |
-| `The time <time> lies outside the clip "<name>", which lasts <seconds> seconds.` | Raised by `animator:setLayerTime` and the `time` of a clip player, as their sections explain. |
+| `The time <time> lies outside the clip "<name>", which lasts <seconds> seconds.` | Raised by the `time` of an animator and of a clip player, as their sections explain. |
+| `The node "<path>" holds no "animator2d" component.` | Raised by every member of an `Animator2D` whose component was removed, as its section explains. |
+| `An animator handle needs an "animator2d" component.` | Raised by `animation2d.animator`, as its section explains. |
+| `The "animator2d" component has no property "<name>".` | Raised by `animation2d.animator`, as its section explains. |
+| `The animator of "<path>" has no skeleton, so it has no clip "<name>" to play. Give it a skeleton first.` | Raised by the `clip` of an animator, as its section explains. |
+| `The skeleton of the animator of "<path>" holds no clip named "<name>".` | Raised by the `clip` of an animator, as its section explains. |
+| `The time of an animator is a finite number of seconds from zero, while it was given <value>.` | Raised by the `time` of an animator, as its section explains. |
+| `A layer of an animator plays a clip, so its option "clip" names a clip of the skeleton of the animator.` | Raised by `animator:addLayer`, as its section explains. |
+| `A layer of the animator of "<path>" needs a name, which the animator finds it by.` | Raised by `animator:addLayer`, as its section explains. |
+| `The animator of "<path>" holds a layer named "<name>" already.` | Raised by `animator:addLayer`, as its section explains. |
+| `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.` | Raised by `animator:addLayer` and `animator:fadeLayer`, as their sections explain. |
+| `The speed of the layer "<name>" must be a finite number.` | Raised by `animator:addLayer`, as its section explains. |
+| `The animator of "<path>" has no skeleton, so it has no clip "<clip>" for the layer "<name>". Give it a skeleton first.` | Raised by `animator:addLayer`, as its section explains. |
+| `The skeleton of the animator of "<path>" holds no clip named "<clip>" for the layer "<name>".` | Raised by `animator:addLayer`, as its section explains. |
+| `The animator of "<path>" holds no layer named "<name>".` | Raised by `animator:layerWeight`, `animator:fadeLayer` and a state graph player of a layer the animator lacks, as their sections explain. |
+| `The layer "<name>" fades over a finite number of seconds from zero, while it was given <seconds>.` | Raised by `animator:fadeLayer`, as its section explains. |
+| `The animator of "<path>" holds other layers than the state it restores. Restore a state into an animator with the same layers, added in the same order.` | Raised by `snapshots.restore` for an animator, as the section [Animator2D](#animator2d) explains. |
+| `The animator of "<path>" has no clip "<name>" in its skeleton, which plays in the state it restores. Give the animator the skeleton that played the state first.` | Raised by `snapshots.restore` for an animator, as the section [Animator2D](#animator2d) explains. |
 | `The animator has no event "<name>". Its events are "event" and "complete".` | Raised by `animator:on` of an animator, as its section explains. |
 | `The speed of a clip player is a finite number, while it was given <value>.` | Raised by the `speed` of a clip player, as its section explains. |
 | `A clip player updates by a finite time step of zero or more seconds, while it was given <value>.` | Raised by `player:update`, as its section explains. |

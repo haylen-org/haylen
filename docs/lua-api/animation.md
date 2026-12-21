@@ -143,7 +143,7 @@ Returns a [`StateGraphPlayer`](#stategraphplayer) that runs the graph on a targe
 | --- | --- | --- |
 | A [`SpriteAnimator2D`](animation2d.md#spriteanimator2d) | None. | Its sprite animations, which change at once. |
 | An [`AnimatedBatch`](animation2d.md#animatedbatch) | `sprite`, the number of one of its sprites. | The animations of that sprite, which change at once. |
-| An [`Animator2D`](animation2d.md#animator2d) | `layer`, counted from 1, `1` by default. | The clips of that layer, which crossfade by the `fade` of each transition. |
+| An [`Animator2D`](animation2d.md#animator2d) | `layer`, the name of one of its layers, or none for its clip. | Its clip or the clip of that layer, which crossfade by the `fade` of each transition. |
 | An [`Animator3D`](animation3d.md#animator3d) | None. | Its clips, which crossfade by the `fade` of each transition. |
 
 Another target raises `A state graph plays on a sprite animator, an animated batch, a 2D animator or a 3D animator.`, and a target without a clip that a state plays raises `The state graph plays the clip "<name>", which its target lacks.`
@@ -152,17 +152,22 @@ Another target raises `A state graph plays on a sprite animator, an animated bat
 local animation = require('haylen.animation')
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
+local nodes2d = require('haylen.nodes2d')
 
 local graph = animation.newStateGraph('animation/villager.graph.json')
-local animator = animation2d.newAnimator(animation2d.newPose(assets.load('animation/puppet.skeleton')))
-local legs = graph:newPlayer(animator, {layer = 1})
-local arms = graph:newPlayer(animator, {layer = 2})
+local tree = nodes2d.newTree()
+local villager = tree:add({name = 'villager', components = {skeleton2d = {}}})
+local animator = animation2d.animator(villager:addComponent('animator2d'))
+animator.skeleton = assets.load('animation/puppet.skeleton')
+animator:addLayer('arms', {clip = 'rest'})
+local legs = graph:newPlayer(animator)
+local arms = graph:newPlayer(animator, {layer = 'arms'})
 print(legs.state, arms.state)
 ```
 
 ## StateGraphPlayer
 
-A `StateGraphPlayer` keeps the parameter values and the state of one character. It switches the clips of its target and never advances it, so the app updates its animator or batch as usual. Parameters are stored by index and the conditions of the graph are evaluated in C++, so a player that has no source of parameters of Lua calls Lua only for its changes of state.
+A `StateGraphPlayer` keeps the parameter values and the state of one character. It switches the clips of its target and never advances it, so the app updates its sprite animator or batch as usual, and the node trees move the animators of nodes. Parameters are stored by index and the conditions of the graph are evaluated in C++, so a player that has no source of parameters of Lua calls Lua only for its changes of state.
 
 ### Properties
 

@@ -1,6 +1,6 @@
 # 🎞️ Animation
 
-This guide explains how to animate 2D images with the module `haylen.animation2d`. It is for developers who animate characters, effects and animated UI. It covers frame animations from sprite sheets and atlases and the data that frames carry for action games. It also covers the players that run animations, the state graphs of [`haylen.animation`](../core/animation.md) that pick an animation from the state of a character, skeletons with their poses, animators and clip players for characters made of parts, chains for procedural motion and atlases packed while the app runs. The [`haylen.animation2d` reference](../lua-api/animation2d.md) lists every function, option and error.
+This guide explains how to animate 2D images with the module `haylen.animation2d`. It is for developers who animate characters, effects and animated UI. It covers frame animations from sprite sheets and atlases and the data that frames carry for action games. It also covers the players that run animations, the state graphs of [`haylen.animation`](../core/animation.md) that pick an animation from the state of a character, skeletons with their poses, the animators of 2D nodes and clip players for characters made of parts, chains for procedural motion and atlases packed while the app runs. The [`haylen.animation2d` reference](../lua-api/animation2d.md) lists every function, option and error.
 
 ## Choosing a player
 
@@ -10,8 +10,8 @@ An animation is only data: a list of frames. A player runs it over time and show
 | --- | --- |
 | One character whose code picks its animations. | A `SpriteAnimator2D`, which plays named animations on its sprite, queues the next one and reports frames, events and the end of a one-shot animation. |
 | Many sprites of one texture, such as a crowd, bullets or coins. | An `AnimatedBatch`, which advances and draws every sprite in C++ with one call from Lua per frame. |
-| A character whose animation follows its state, such as idle, run, jump and fall. | A `StateGraph` of [`haylen.animation`](../core/animation.md) with a `StateGraphPlayer` for each character. It drives a sprite animator, a sprite of a batch or a layer of an animator, so only the changes of state reach Lua. |
-| A character made of parts, with smooth motion, aiming and equipment. | A `Skeleton2D` of a `.skeleton` file, a `Pose2D` for each character and an `Animator2D` with layers that mix clips, cross fades, inverse kinematics, skins and events. |
+| A character whose animation follows its state, such as idle, run, jump and fall. | A `StateGraph` of [`haylen.animation`](../core/animation.md) with a `StateGraphPlayer` for each character. It drives a sprite animator, a sprite of a batch, or an animator of a node or one of its layers, so only the changes of state reach Lua. |
+| A character made of parts, with smooth motion, aiming and equipment. | A `Skeleton2D` of a `.skeleton` file and a node for each character with the `animator2d` component, which plays clips on a pose with layers that mix them, crossfades, inverse kinematics, skins and events, and the `skeleton2d` component, which draws the pose. |
 | One clip of a skeleton played by hand, such as a scrubber or a mix that the app computes. | A `ClipPlayer2D`, which plays one clip with its own time and speed and samples it into any pose with a weight. |
 | Legs, arms, bodies, tails and tentacles moved by code alone, such as procedural creatures. | A `Chain`, which reaches a target from its root or follows its head. |
 
@@ -199,7 +199,7 @@ scene.push({
 
 ## State graphs
 
-A [state graph](../core/animation.md#state-graphs) of `haylen.animation` picks the animation of a character from parameters that the game sets, such as its speed and the direction it faces. A player of the graph plays its states on a sprite animator, on one sprite of an animated batch with the option `sprite`, or on one layer of an `Animator2D` with the option `layer`, where its transitions crossfade by their `fade`. A blend space of four or eight points gives a character of 2D one clip for each direction it faces, in screen coordinates where `{0, 1}` points down.
+A [state graph](../core/animation.md#state-graphs) of `haylen.animation` picks the animation of a character from parameters that the game sets, such as its speed and the direction it faces. A player of the graph plays its states on a sprite animator, on one sprite of an animated batch with the option `sprite`, or on an `Animator2D` and on one of its layers with the option `layer`, where its transitions crossfade by their `fade`. A blend space of four or eight points gives a character of 2D one clip for each direction it faces, in screen coordinates where `{0, 1}` points down.
 
 ```lua
 local animation = require('haylen.animation')
@@ -255,37 +255,44 @@ The parts of a skeleton work like this:
 - A skin is a set of attachments, such as the blue armor or the red armor. The skin `default` always exists, and another skin falls back to it for the slots it leaves out.
 - Clips turn, move and scale bones from their rest pose. They also color slots, swap attachments, bend meshes, change constraints, reorder slots and fire events.
 
-Three objects split the work, as in 3D:
+Four parts split the work, as in 3D:
 
 - A `Skeleton2D` is the shared hierarchy of a file: the bones, slots, skins, constraints and clips. It never changes once loaded, so many characters share one file.
-- A `Pose2D` is the state of one character: the transform of each bone, the attachment and color of each slot, the skin, the targets of inverse kinematics and the place of the character in the world. It draws itself.
-- An `Animator2D` plays clips on a pose in layers. Each layer plays one clip with its own time, loop and weight, and later layers play over earlier ones. A walk on layer 1 and a wave on layer 2 mix into a walking wave. The option `fade` of `animator:play` blends the old clip of a layer into the new one over some seconds, so changes look smooth.
+- A `Pose2D` is the state of one character: the transform of each bone, the attachment and color of each slot, the skin, the targets of inverse kinematics and the place of its root. It draws itself with `pose:draw`.
+- An animator is the `animator2d` [component](nodes.md#other-components) of a 2D node, and `animation2d.animator(component)` returns its `Animator2D` handle. It keeps a pose of its `skeleton` and plays the clip that its `clip` names on that pose in every frame. Layers mix more clips over it: `animator:addLayer(name, {clip, weight, loop, speed})` plays a clip of the skeleton with its own time, loop and weight, and later layers mix over earlier ones, so a walk as the clip and a wave as a layer mix into a walking wave. A clip of a 2D skeleton moves only the bones and slots that its tracks name, so a layer of an aim moves the arm and leaves the legs to the walk. `animator:fadeLayer(name, weight, seconds)` moves the weight of a layer over some seconds, so a layer comes in and goes out smoothly.
+- The `skeleton2d` component of the same node draws the pose of the animator of its node. The pose lies in the space of the node, so the node moves, turns, scales and tints the character, and the tree draws it in its order with the other drawables of its nodes.
 
-A `ClipPlayer2D` plays one clip without layers and samples it into any pose with a weight, for an app that mixes clips itself or scrubs through one.
+A `ClipPlayer2D` plays one clip without layers and samples it into any pose with a weight, for an app that mixes clips itself, scrubs through one or poses a character without nodes.
+
+The animators move in the update phase of the nodes plugin, after the scenes update, and an app that redraws on change keeps drawing while one of them plays. The component keeps the name of its clip and the way it plays as its properties `clip`, `time`, `speed`, `loop` and `paused`, so `node:saveComponents()` saves them. The skeleton and the layers are objects of the app, so a loaded animator gets them from the app again.
 
 Constraints bend bones toward goals:
 
-- Inverse kinematics bends one bone, or a bone and its child, so the end of the chain reaches a target. The target is a bone, or a point that the app gives with `pose:setIkTarget`, such as the mouse for an arm that aims.
+- Inverse kinematics bends one bone, or a bone and its child, so the end of the chain reaches a target. The target is a bone, or a point in the space of the pose that the app gives with `pose:setIkTarget`, such as the mouse for an arm that aims.
 - Transform constraints make bones follow the rotation and the place of another bone.
 
-Events fire as the layers pass them, and reach the listeners of `animator:on('event')` as one [event table](../lua-api/animation.md#event-tables) with the `data` that the file gives them. A state graph can drive a layer, and players on several layers of one animator make layers of states, such as legs that walk on one layer while the arms aim on another.
+Events fire as the clips pass them, and reach the listeners of `animator:on('event')` as one [event table](../lua-api/animation.md#event-tables) with the `data` that the file gives them, once every animator of the frame moved. A [state graph](#state-graphs) plays its states on the clip of an animator, or on one of its layers with the option `layer`, and crossfades by the `fade` of each transition: the clip of the state before plays on without its events and gives way to the new clip. With players on the clip and on layers, one animator plays layers of states, such as legs that walk while the arms aim.
 
 A draw sends the slots in draw order as meshes of the atlas texture, through the skeleton renderer of the [graphics guide](graphics.md#skeletons). Neighbouring slots of one blend mode share a draw call, and lit canvases light them like other meshes. Posing and skinning run in C++ on the frame thread, and nothing allocates once the buffers of a pose, an animator and the renderer have grown.
 
-A game that rolls back its simulation, such as a fighting game over the network, adds the animator to the [snapshots](../lua-api/snapshots.md) with `snapshots.add('fighter', animator)`. The snapshots then keep, for every step, the clip of each layer and the clip it fades from by name, with their times, the fade and the weight, and a restore plays those clips again and poses the pose at once, without the events between, so the steps after it pass the same events as the first time. C++ joins an animator through `core::StatePart<animation2d::Animator2D>`.
+A game that rolls back its simulation, such as a fighting game over the network, adds the animator to the [snapshots](../lua-api/snapshots.md) with `snapshots.add('fighter', animator)`. The snapshots then keep, for every step, the clip of the animator and of each layer and the clip that each one fades from by name, with their times, the fades and the weights, and a restore plays those clips again and poses the pose at once, without the events between, so the steps after it pass the same events as the first time. C++ joins an animator through `core::StatePart<animation2d::Animator2D>`.
 
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local input = require('haylen.input')
+local m = require('haylen.math')
+local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local skeleton = assets.load('characters/knight.skeleton')
-local knight = animation2d.newPose(skeleton, {skin = 'blue', x = 0, y = 200})
-local animator = animation2d.newAnimator(knight)
-animator:play('walk', {layer = 1})
+local tree = nodes2d.newTree()
+local knight = tree:add({name = 'knight', y = 200, components = {animator2d = {clip = 'walk'}, skeleton2d = {layer = 2}}})
+local animator = animation2d.animator(knight:component('animator2d'))
+animator.skeleton = assets.load('characters/knight.skeleton')
+animator.pose.skin = 'blue'
+animator:addLayer('slash', {clip = 'slash', weight = 0})
 
 scene.push({
     enter = function(self)
@@ -296,15 +303,13 @@ scene.push({
         end, {owner = self})
     end,
     update = function(self, dt)
-        if input.pressed('attack') then
-            animator:play('slash', {layer = 2, loop = 'once', fade = 0.1})
-        end
-        knight:setIkTarget('aim', camera:screenToWorld(input.mousePosition()))
-        animator:update(dt)
+        animator:fadeLayer('slash', input.down('attack') and 1 or 0, 0.1)
+        local aim = knight:toLocal(m.vec2(camera:screenToWorld(input.mousePosition())))
+        animator.pose:setIkTarget('aim', aim.x, aim.y)
     end,
     render = function(self)
         graphics2d.beginWorld(camera, {sort = 'y'})
-        knight:draw({layer = 2})
+        tree:draw()
     end,
 })
 ```
@@ -391,7 +396,7 @@ The command `haylen engine bench --suite animation` measures this on the headles
 
 ## From C++
 
-The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `SpriteAnimation2D`, `SpriteFrame`, `SpriteAnimator2D`, `BatchAnimator2D`, `Skeleton2D`, `Clip2D`, `Pose2D`, `Animator2D`, `ClipPlayer2D`, `SpriteAtlas`, `AtlasBuilder` and `Chain`. The loop modes, the events and the state graphs are the shared types `animation::Loop`, `animation::Event` and `animation::StateGraph` of [`haylen/animation/`](../core/animation.md), and each player of 2D has a nested `StateGraphTarget` that a state graph player drives. Their signals, such as `eventFired` and `completed`, take slots with an owner. The renderer of 2D draws them: `graphics2d::AtlasRegion2D` shows a frame on a sprite, `graphics2d::AnimatedBatch2D` draws the sprites that a `BatchAnimator2D` plays and `graphics2d::SkeletonRenderer2D` draws a `Pose2D`, as the [graphics guide](graphics.md#atlas-frames-on-sprites) explains.
+The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `SpriteAnimation2D`, `SpriteFrame`, `SpriteAnimator2D`, `BatchAnimator2D`, `Skeleton2D`, `Clip2D`, `Pose2D`, `Animator2D`, `ClipPlayer2D`, `SpriteAtlas`, `AtlasBuilder` and `Chain`. The loop modes, the events and the state graphs are the shared types `animation::Loop`, `animation::Event` and `animation::StateGraph` of [`haylen/animation/`](../core/animation.md), and each player of 2D has a nested `StateGraphTarget` that a state graph player drives. Their signals, such as `eventFired` and `completed`, take slots with an owner. An `Animator2D` is the handle of the `animator2d` component of a node, made from the `nodes::Component` that `addComponent` returns with the type of `Animation2DPlugin::getAnimatorType`, and its `onEvent` and `onComplete` take slots with an owner too. The renderer of 2D draws them: `graphics2d::AtlasRegion2D` shows a frame on a sprite, `graphics2d::AnimatedBatch2D` draws the sprites that a `BatchAnimator2D` plays and `graphics2d::SkeletonRenderer2D` draws a `Pose2D`, which the `skeleton2d` component draws for the animator of its node, as the [graphics guide](graphics.md#atlas-frames-on-sprites) explains.
 
 ```cpp
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"

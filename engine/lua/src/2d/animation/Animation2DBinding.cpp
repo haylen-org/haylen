@@ -346,7 +346,7 @@ int Animation2DBinding::atlasAnimationFromFrames(lua_State* L) {
 
 int Animation2DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"fromGrid", &lua::Binding::native<&fromGrid>}, {"fromFrames", &lua::Binding::native<&fromFrames>}, {"newSpriteAnimator", &lua::Binding::native<&SpriteAnimator2DBinding::create>}, {"newAnimatedBatch", &lua::Binding::native<&AnimatedBatchBinding::create>}, {"newSkeleton", &lua::Binding::native<&Skeleton2DBinding::create>}, {"newPose", &lua::Binding::native<&Pose2DBinding::create>}, {"newAnimator", &lua::Binding::native<&Animator2DBinding::create>}, {"newClipPlayer", &lua::Binding::native<&ClipPlayer2DBinding::create>}, {"newAtlasBuilder", &AtlasBuilderBinding::create}, {"newChain", &lua::Binding::native<&ChainBinding::create>}, {nullptr, nullptr},
+        {"fromGrid", &lua::Binding::native<&fromGrid>}, {"fromFrames", &lua::Binding::native<&fromFrames>}, {"newSpriteAnimator", &lua::Binding::native<&SpriteAnimator2DBinding::create>}, {"newAnimatedBatch", &lua::Binding::native<&AnimatedBatchBinding::create>}, {"newSkeleton", &lua::Binding::native<&Skeleton2DBinding::create>}, {"newPose", &lua::Binding::native<&Pose2DBinding::create>}, {"animator", &lua::Binding::native<&Animator2DBinding::create>}, {"newClipPlayer", &lua::Binding::native<&ClipPlayer2DBinding::create>}, {"newAtlasBuilder", &AtlasBuilderBinding::create}, {"newChain", &lua::Binding::native<&ChainBinding::create>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

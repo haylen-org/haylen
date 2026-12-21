@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "2d/animation/AnimatorComponent2D.hpp"
 #include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -14,6 +15,8 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/io/Path.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 
 namespace haylen::animation2d {
 
@@ -21,7 +24,9 @@ void Animation2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.animation2d");
     definition.setName("2D animation");
     definition.provide(*this);
+    definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Animation2DPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&Animation2DPlugin::update>(core::Stages::kUpdate);
 }
 
 struct Animation2DPlugin::DecodedAtlas {
@@ -78,13 +83,22 @@ void Animation2DPlugin::start(core::Engine& engine) {
         },
     }, getLifetime());
     // clang-format on
+
+    // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
+    animatorType = std::make_shared<AnimatorComponent2D>(engine.getTypes());
+    if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
+        plugin->getComponentTypes().add(animatorType);
+    }
 }
 
 void Animation2DPlugin::stop(core::Engine&) {
     spriteAnimators.clear();
-    animators.clear();
     clipPlayers.clear();
     batches.clear();
+}
+
+void Animation2DPlugin::update(core::Engine&, const core::Plugin::StageContext&) {
+    animatorType->deliverEvents();
 }
 
 void Animation2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
@@ -94,15 +108,11 @@ void Animation2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::
 }
 
 bool Animation2DPlugin::isMoving() const {
-    return spriteAnimators.any([](const SpriteAnimator2D& animator) { return animator.isPlaying() && !animator.isFinished() && animator.speed != 0.0F; }) || animators.any([](const Animator2D& animator) { return animator.isPlaying(); }) || clipPlayers.any([](const ClipPlayer2D& player) { return player.isMoving(); }) || batches.any([](const BatchAnimator2D& batch) { return batch.isPlaying(); });
+    return spriteAnimators.any([](const SpriteAnimator2D& animator) { return animator.isPlaying() && !animator.isFinished() && animator.speed != 0.0F; }) || clipPlayers.any([](const ClipPlayer2D& player) { return player.isMoving(); }) || batches.any([](const BatchAnimator2D& batch) { return batch.isPlaying(); });
 }
 
 void Animation2DPlugin::track(const std::shared_ptr<SpriteAnimator2D>& animator) {
     spriteAnimators.add(animator);
-}
-
-void Animation2DPlugin::track(const std::shared_ptr<Animator2D>& animator) {
-    animators.add(animator);
 }
 
 void Animation2DPlugin::track(const std::shared_ptr<ClipPlayer2D>& player) {
@@ -111,6 +121,10 @@ void Animation2DPlugin::track(const std::shared_ptr<ClipPlayer2D>& player) {
 
 void Animation2DPlugin::track(const std::shared_ptr<BatchAnimator2D>& batch) {
     batches.add(batch);
+}
+
+std::shared_ptr<const nodes::ComponentType> Animation2DPlugin::getAnimatorType() const noexcept {
+    return animatorType;
 }
 
 } // namespace haylen::animation2d

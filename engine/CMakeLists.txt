@@ -82,6 +82,7 @@ include(haylen-embed)
 set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/Animation2DPlugin.cpp
   src/2d/animation/Animator2D.cpp
+  src/2d/animation/AnimatorComponent2D.cpp
   src/2d/animation/AtlasBuilder.cpp
   src/2d/animation/BatchAnimator2D.cpp
   src/2d/animation/Chain.cpp
@@ -126,6 +127,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/SceneTransition.cpp
   src/2d/graphics/ScreenCanvas2D.cpp
   src/2d/graphics/Shape.cpp
+  src/2d/graphics/SkeletonComponent2D.cpp
   src/2d/graphics/SkeletonRenderer2D.cpp
   src/2d/graphics/SpriteBatch.cpp
   src/2d/graphics/SpriteComponent2D.cpp

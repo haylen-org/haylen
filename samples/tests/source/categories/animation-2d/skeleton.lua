@@ -1,9 +1,11 @@
--- Skeletons: a cutout puppet whose walk and idle crossfade on one layer of its animator, whose back arm waves on a second layer over them, whose cape mesh flaps on a third, whose front arm reaches for the pointer through inverse kinematics and whose cap a skin swaps for a crown, with the footsteps its walk reports. While it walks the ground scrolls under it. A row of smaller puppets walks the same skeleton at other speeds and skins along a far ledge.
+-- Skeletons: a cutout puppet on a node, whose animator crossfades its walk and idle through a state graph, whose back arm waves on a layer that fades over them, whose cape mesh flaps on a second layer, whose front arm reaches for the pointer through inverse kinematics and whose cap a skin swaps for a crown, with the footsteps its walk reports. While it walks the ground scrolls under it. A row of smaller puppets walks the same skeleton at other speeds and skins along a far ledge.
+local animation = require('haylen.animation')
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local nodes2d = require('haylen.nodes2d')
 local ui = require('haylen.ui')
 
 local AnimationTest = require('categories.animation-2d.animation-test')
@@ -22,25 +24,38 @@ Skeletons.lines = 5
 Skeletons.stride = 165
 Skeletons.fade = 0.25
 Skeletons.actions = {actions = Pointer.actions}
-Skeletons.doing = {idle = 'stands idle', walk = 'walks', wave = 'waves', flap = 'flaps the cape'}
+Skeletons.doing = {idle = 'stands idle', walk = 'walks'}
+Skeletons.gait = {
+    parameters = {walking = false},
+    initial = 'idle',
+    states = {idle = {clip = 'idle'}, walk = {clip = 'walk'}},
+    transitions = {
+        {from = 'idle', to = 'walk', when = 'walking', fade = Skeletons.fade},
+        {from = 'walk', to = 'idle', when = 'not walking', fade = Skeletons.fade},
+    },
+}
 
 Skeletons.code = [[
-local skeleton = assets.load('animation-2d/puppet.skeleton')
-local puppet = animation2d.newPose(skeleton, {scaleX = 1.45, scaleY = 1.45})
-local animator = animation2d.newAnimator(puppet)
-animator:play('walk', {layer = 1, fade = 0.25})
-animator:play('wave', {layer = 2})
-puppet:setIkTarget('reach', x, y)
-puppet.skin = 'royal'
+local knight = tree:add({components = {skeleton2d = {}, animator2d = {}}})
+local animator = animation2d.animator(knight:component('animator2d'))
+animator.skeleton = assets.load('animation-2d/puppet.skeleton')
+animator:addLayer('wave', {clip = 'wave', weight = 0})
+animator:fadeLayer('wave', 1, 0.2)
+graph:newPlayer(animator):set('walking', true)  -- Crossfades.
+animator.pose:setIkTarget('reach', knight:toLocal(point):unpack())
 animator:on('event', function(event) self:record(event) end, {owner = self})]]
 
 function Skeletons:enter()
     self.skeleton = assets.load('animation-2d/puppet.skeleton', 'skeleton2d', AnimationTest.linear)
     self.backdrop = Backdrop()
-    self.puppet = animation2d.newPose(self.skeleton, {x = -170, y = Skeletons.ground, scaleX = Skeletons.scale, scaleY = Skeletons.scale})
-    self.animator = animation2d.newAnimator(self.puppet)
-    self.animator:play('idle', {layer = 1})
-    self.animator:play('flap', {layer = 3})
+    self.tree = nodes2d.newTree()
+    self.puppet = self.tree:add({name = 'puppet', x = -170, y = Skeletons.ground, scaleX = Skeletons.scale, scaleY = Skeletons.scale, components = {skeleton2d = {layer = 1}, animator2d = {}}})
+    self.animator = animation2d.animator(self.puppet:component('animator2d'))
+    self.animator.skeleton = self.skeleton
+    self.animator:addLayer('wave', {clip = 'wave', weight = 0})
+    self.animator:addLayer('flap', {clip = 'flap'})
+    self.pose = self.animator.pose
+    self.gait = animation.newStateGraph(Skeletons.gait):newPlayer(self.animator)
     self.walking = false
     self.aiming = false
     self.pace = 0
@@ -50,11 +65,13 @@ function Skeletons:enter()
     self.animator:on('event', function(event) self:record(event) end, {owner = self})
     self.row = {}
     for index = 1, 4 do
-        local small = animation2d.newPose(self.skeleton, {skin = index % 2 == 0 and 'royal' or 'default', y = Skeletons.ledge.ground, scaleX = Skeletons.rowScale, scaleY = Skeletons.rowScale})
-        local animator = animation2d.newAnimator(small)
-        animator:play('walk', {layer = 1})
-        animator:play('flap', {layer = 3})
-        self.row[index] = {pose = small, animator = animator, speed = 0.7 + index * 0.15, place = index * 260}
+        local speed = 0.7 + index * 0.15
+        local node = self.tree:add({name = 'walker' .. index, y = Skeletons.ledge.ground, scaleX = Skeletons.rowScale, scaleY = Skeletons.rowScale, components = {skeleton2d = {layer = -20}, animator2d = {clip = 'walk', speed = speed}}})
+        local animator = animation2d.animator(node:component('animator2d'))
+        animator.skeleton = self.skeleton
+        animator:addLayer('flap', {clip = 'flap', speed = speed})
+        animator.pose.skin = index % 2 == 0 and 'royal' or 'default'
+        self.row[index] = {node = node, speed = speed, place = index * 260}
     end
     self:loadActions(Skeletons.actions)
     self:frame{
@@ -62,23 +79,14 @@ function Skeletons:enter()
         play = true,
         hint = 'Turn on the reach and move the pointer or the right stick over the play area, and switch the layers with the controls.',
         controls = {
-            ui.toggle{id = 'walk', text = 'Walk, crossfading from idle', onChange = function(event)
-                self.walking = event.checked
-                self.animator:play(event.checked and 'walk' or 'idle', {layer = 1, fade = Skeletons.fade})
-            end},
-            ui.toggle{id = 'wave', text = 'Wave on a second layer', onChange = function(event)
-                if event.checked then
-                    self.animator:play('wave', {layer = 2, fade = 0.2})
-                else
-                    self.animator:stop(2)
-                end
-            end},
+            ui.toggle{id = 'walk', text = 'Walk, crossfading from idle', onChange = function(event) self.walking = event.checked end},
+            ui.toggle{id = 'wave', text = 'Wave on a layer', onChange = function(event) self.animator:fadeLayer('wave', event.checked and 1 or 0, 0.2) end},
             ui.toggle{id = 'aim', text = 'Reach for the pointer', onChange = function(event)
                 self.aiming = event.checked
                 self.pointer.shown = event.checked
-                self.puppet:setIkMix('reach', event.checked and 1 or 0)
+                self.pose:setIkMix('reach', event.checked and 1 or 0)
             end},
-            ui.toggle{id = 'royal', text = 'Wear the crown', onChange = function(event) self.puppet.skin = event.checked and 'royal' or 'default' end},
+            ui.toggle{id = 'royal', text = 'Wear the crown', onChange = function(event) self.pose.skin = event.checked and 'royal' or 'default' end},
             ui.sectionTitle{text = 'Footsteps'},
             ui.column{id = 'history', gap = 4, ui.label{text = 'Turn on the walk to list the steps of its feet.', color = 'textMuted'}},
         },
@@ -104,9 +112,11 @@ function Skeletons:update(dt)
     Backdrop.frame(self, Skeletons.world, Skeletons.ground, 0.85)
     self.pointer:update(dt, self)
     if self.aiming then
-        self.puppet:setIkTarget('reach', self.pointer.worldX, self.pointer.worldY)
+        local target = self.puppet:toLocal(m.vec2(self.pointer.worldX, self.pointer.worldY))
+        self.pose:setIkTarget('reach', target.x, target.y)
     end
-    self.animator:update(dt)
+    self.gait:set('walking', self.walking)
+    self.gait:update(dt)
 
     -- The ground scrolls under the walking puppet at the pace of its feet, easing in and out with the crossfade.
     self.pace = m.moveToward(self.pace, self.walking and 1 or 0, dt / Skeletons.fade)
@@ -117,25 +127,24 @@ function Skeletons:update(dt)
     local left, span = bounds.x - 120, bounds.width + 240
     for _, entry in ipairs(self.row) do
         entry.place = entry.place + Skeletons.stride * Skeletons.rowScale * entry.speed * dt
-        entry.pose.x = left + (entry.place - self.offset * 0.6 - left) % span
-        entry.animator:update(dt * entry.speed)
+        entry.node.x = left + (entry.place - self.offset * 0.6 - left) % span
     end
-    local animator = self.animator
-    self:status(string.format('Layer 1 %s, layer 2 %s and layer 3 %s.', Skeletons.doing[animator:layerClip(1)] or 'is empty', Skeletons.doing[animator:layerClip(2)] or 'is empty', Skeletons.doing[animator:layerClip(3)] or 'is empty'))
+    local wave = math.floor(self.animator:layerWeight('wave') * 100 + 0.5)
+    self:status(string.format('The puppet %s, its wave layer shows at %d%% and its cape flaps on a second layer.', Skeletons.doing[self.animator.clip], wave))
 end
 
 function Skeletons:draw(area)
     self.backdrop:draw(graphics2d.canvasBounds(), Skeletons.ground, 300, self.offset, Skeletons.ledge)
     for _, entry in ipairs(self.row) do
-        Backdrop.shadow(entry.pose.x, Skeletons.ledge.ground, 70, -21)
-        entry.pose:draw({layer = -20})
+        Backdrop.shadow(entry.node.x, Skeletons.ledge.ground, 70, -21)
     end
     Backdrop.shadow(self.puppet.x, Skeletons.ground, 150, 0)
-    self.puppet:draw({layer = 1})
+    self.tree:draw()
     -- While the arm reaches, a dot marks the point of the hand that inverse kinematics brings to the pointer.
-    local x, y = self.puppet:point('hand')
+    local x, y = self.pose:point('hand')
     if x and self.aiming then
-        graphics2d.drawShape({x - 8, y - 8, 16, 16}, {kind = 'ellipse', color = '#FFFFC93C', borderWidth = 3, borderColor = '#FF1E1B33', layer = 5})
+        local hand = self.puppet:toWorld(m.vec2(x, y))
+        graphics2d.drawShape({hand.x - 8, hand.y - 8, 16, 16}, {kind = 'ellipse', color = '#FFFFC93C', borderWidth = 3, borderColor = '#FF1E1B33', layer = 5})
     end
 end
 

@@ -120,9 +120,11 @@ TEST_F(StateGraphTest, PlaysOnEveryKindOfAnimationObject) {
         local animation2d = require('haylen.animation2d')
         local assets = require('haylen.assets')
         local graph = animation.newStateGraph({parameters = {lifting = false}, states = {wave = {clip = 'wave'}, lift = {clip = 'lift'}}, transitions = {{from = 'wave', to = 'lift', when = 'lifting', fade = 0.25}}})
-        local animator = animation2d.newAnimator(animation2d.newPose(assets.load('hero.skeleton')))
-        local player = graph:newPlayer(animator, {layer = 2})
-        local before = animator:layerClip(2)
+        local hero = require('haylen.nodes2d').newTree():add({name = 'Hero'})
+        local animator = animation2d.animator(hero:addComponent('animator2d'))
+        animator.skeleton = assets.load('hero.skeleton')
+        local player = graph:newPlayer(animator)
+        local before = animator.clip
         player:set('lifting', true)
         player:update(0)
         local sheet = assets.texture('hero.png')
@@ -134,7 +136,7 @@ TEST_F(StateGraphTest, PlaysOnEveryKindOfAnimationObject) {
         member:set('lifting', true)
         member:update(0)
         local ok, message = pcall(graph.newPlayer, graph, {})
-        return before .. ' ' .. animator:layerClip(2) .. ' ' .. batch:animation(1) .. ' ' .. batch:animation(2) .. ' ' .. message:match('A state graph.*')
+        return before .. ' ' .. animator.clip .. ' ' .. batch:animation(1) .. ' ' .. batch:animation(2) .. ' ' .. message:match('A state graph.*')
     )"), "wave lift wave lift A state graph plays on a sprite animator, an animated batch, a 2D animator or a 3D animator.");
     // clang-format on
 }

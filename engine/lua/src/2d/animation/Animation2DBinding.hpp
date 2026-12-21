@@ -14,7 +14,7 @@ class Options;
 
 namespace haylen::lua::animation2d {
 
-// Installs `haylen.animation2d` with the `SpriteAnimation2D` and `SpriteAtlas` classes and the classes of sprite animators, animated batches, skeletons, poses, animators, clip players, atlas builders and chains. Frames count from one in Lua.
+// Installs `haylen.animation2d` with the `SpriteAnimation2D` and `SpriteAtlas` classes and the classes of sprite animators, animated batches, skeletons, poses, the handles of the animators of 2D nodes, clip players, atlas builders and chains. Frames count from one in Lua.
 class Animation2DBinding final {
   public:
     static void install(lua_State* L);

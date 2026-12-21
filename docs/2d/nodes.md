@@ -55,13 +55,14 @@ print(eyes.worldVisible)
 
 ## What a node shows
 
-A node shows what its component of the group `drawable2d` draws. The engine registers four such component types, and a node holds at most one of them:
+A node shows what its component of the group `drawable2d` draws. The engine registers five such component types, and a node holds at most one of them:
 
 | Type | What it draws |
 | --- | --- |
 | `sprite2d` | A sprite of a texture, with its `source`, `size`, `pivot`, `color`, `flash` and flips. |
 | `text2d` | A block of text in a font, with its size, colors, outline, shadow, wrapping and anchor. |
 | `frame2d` | A nine-slice frame of a texture, cut by its `borders`, at a `size` around its `pivot`. |
+| `skeleton2d` | The pose of a skeleton that the `animator2d` component of the node plays, in the space of the node. |
 | `particles2d` | The particles of a `.particles` effect file, or of an emitter that code gives it. |
 
 The options of a component are its properties, which the [reference](../lua-api/nodes2d.md#components-of-2d-nodes) lists. A component names its texture, font or effect by its path in the package, so a description saves it as plain data. To show a texture, a font, a sprite or particles made in code, hand them to the component through the functions of [`haylen.graphics2d`](../lua-api/graphics2d.md#components-of-nodes) and [`haylen.particles2d`](../lua-api/particles2d.md#particles-of-nodes).
@@ -253,6 +254,19 @@ The number properties of a node and its `color` are native properties. So [`hayl
 
 A sprite animator of [`haylen.animation2d`](animation.md) made with `animation2d.newSpriteAnimator(component)` shows its frames on the sprite of a `sprite2d` component, as on any sprite.
 
+The component `animator2d` plays the clips of a skeleton on a pose of its own in the update phase of the tree, with layers that mix more clips over it, and the component `skeleton2d` of the same node draws that pose, so the node moves, turns, scales and tints the character. The handle that `animation2d.animator(component)` returns sets its skeleton, layers and listeners, as [Skeletons](animation.md#skeletons) explains.
+
+```lua
+local animation2d = require('haylen.animation2d')
+local assets = require('haylen.assets')
+local nodes2d = require('haylen.nodes2d')
+
+local tree = nodes2d.newTree()
+local knight = tree:add({name = 'knight', x = 200, y = 300, components = {skeleton2d = {layer = 2}, animator2d = {clip = 'walk'}}})
+local animator = animation2d.animator(knight:component('animator2d'))
+animator.skeleton = assets.load('characters/knight.skeleton')
+```
+
 ```lua
 local nodes2d = require('haylen.nodes2d')
 local tween = require('haylen.tween')
@@ -329,6 +343,7 @@ The same tree is `haylen::nodes2d::NodeTree2D` in `haylen/2d/nodes/NodeTree2D.hp
 
 - The struct `NodeProperties2D` describes a new node.
 - The method `graphics2d::Graphics2DPlugin::drawTree` draws a tree into the open canvas through `graphics2d::NodeDrawer2D`, and its methods `setTexture`, `setFont`, `getSprite` and `setSprite` hand a component what code made.
+- The class `animation2d::Animator2D` of `haylen/2d/animation/Animator2D.hpp` is the handle of an `animator2d` component, and its static `findPose` gives the pose that the animator of a node plays, which the `skeleton2d` component draws.
 - The classes `nodes::NodeSerializer` and `nodes::Prefab` of `haylen/nodes/` read and write descriptions of both dimensions.
 - A component type that a 2D node draws names the group `graphics2d::DrawablePool2D::kGroup`, and its pool derives from `graphics2d::DrawablePool2D`, which gives the drawer the bounds of each component and draws it at its world state. The drawer calls `flush` when the next node draws through another pool, so a pool joins neighbouring components into one batch.
 

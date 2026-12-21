@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "FrameComponent2D.hpp"
+#include "SkeletonComponent2D.hpp"
 #include "SpriteComponent2D.hpp"
 #include "TextComponent2D.hpp"
 #include "haylen/2d/graphics/SceneTransition.hpp"
@@ -45,11 +46,13 @@ void Graphics2DPlugin::start(core::Engine& engine) {
     sprites = std::make_shared<SpriteComponent2D>(engine.getTypes(), engine.getAssets());
     texts = std::make_shared<TextComponent2D>(engine.getTypes(), engine);
     frames = std::make_shared<FrameComponent2D>(engine.getTypes(), engine.getAssets());
+    skeletons = std::make_shared<SkeletonComponent2D>(engine.getTypes());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         nodes::ComponentTypes& types = plugin->getComponentTypes();
         types.add(sprites);
         types.add(texts);
         types.add(frames);
+        types.add(skeletons);
     }
 }
 

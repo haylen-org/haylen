@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <numbers>
@@ -9,11 +10,21 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/Animator2D.hpp"
+#include "haylen/2d/animation/Pose2D.hpp"
+#include "haylen/2d/animation/Skeleton2D.hpp"
+#include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/StatePart.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/SkeletonFiles.hpp"
 #include "support/VectorExpectations.hpp"
@@ -22,147 +33,300 @@ namespace haylen::animation2d {
 
 class Animator2DTest : public ::testing::Test {
   protected:
-    [[nodiscard]] static std::shared_ptr<Pose2D> makePose(test::EngineFixture& fixture) {
-        return std::make_shared<Pose2D>(test::SkeletonFiles::load(fixture.engine().getGraphics()));
+    static constexpr float kQuarterTurn = std::numbers::pi_v<float> * 0.5F;
+
+    [[nodiscard]] std::shared_ptr<const Skeleton2D> hero() {
+        return test::SkeletonFiles::load(app.engine().getGraphics());
     }
 
-    [[nodiscard]] static std::size_t findBone(const Pose2D& pose, std::string_view name) {
-        const std::optional<std::size_t> bone = pose.findBone(name);
+    [[nodiscard]] Animator2D addAnimator(const nodes2d::Node2D& node, const core::Json& options = core::Json::object()) {
+        return Animator2D(node.addComponent(plugin().getAnimatorType(), options));
+    }
+
+    // The component of an animator, whose properties and removal a test changes.
+    [[nodiscard]] static nodes::Component componentOf(const Animator2D& animator) {
+        return animator.getComponent();
+    }
+
+    [[nodiscard]] Animation2DPlugin& plugin() {
+        return app.engine().getService<Animation2DPlugin>();
+    }
+
+    [[nodiscard]] std::shared_ptr<nodes2d::NodeTree2D> createTree() {
+        return app.engine().getService<nodes::NodesPlugin>().createTree<nodes2d::NodeTree2D>();
+    }
+
+    // The local pose of a bone of the pose of an animator, as of the last update.
+    [[nodiscard]] static const Pose2D::BonePose& boneOf(const Animator2D& animator, std::string_view name) {
+        const std::shared_ptr<Pose2D>& pose = animator.getPose();
+        if (!pose) {
+            throw std::runtime_error("The animator has no pose.");
+        }
+
+        const std::optional<std::size_t> bone = pose->findBone(name);
         if (!bone) {
             throw std::runtime_error("The skeleton has no bone \"" + std::string(name) + "\".");
         }
 
-        return *bone;
+        return pose->getBonePose(*bone);
     }
+
+    test::EngineFixture app;
 };
 
-TEST_F(Animator2DTest, PlaysClipsInLayersAndReportsTheirEvents) {
-    test::EngineFixture fixture;
-    const std::shared_ptr<Pose2D> pose = makePose(fixture);
-    Animator2D animator(pose);
-    std::vector<std::string> heard;
-    animator.eventFired.connect([&heard](const animation::Event& event) { heard.push_back(event.name + ":" + event.data.at("foot").get<std::string>()); });
+TEST_F(Animator2DTest, PlaysTheClipItNamesOnThePoseOfItsSkeleton) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const nodes2d::Node2D character = tree->add({.name = "Hero"});
+    Animator2D animator = addAnimator(character, {{"clip", "wave"}});
 
-    // Halfway through the wave the arm turned back by 45 degrees, and the event fires once per pass.
-    animator.play("wave", {});
-    animator.update(0.5F);
-    EXPECT_NEAR(pose->getBonePose(findBone(*pose, "upper")).rotation, std::numbers::pi_v<float> * 0.25F, 1.0e-4F);
-    animator.update(0.75F);
-    animator.update(2.0F);
-    EXPECT_EQ(heard, (std::vector<std::string>{"step:left", "step:left", "step:left"}));
-
-    // A second layer mixes on top, by its weight, and reports the end of a clip that plays once with the time it ended at.
-    std::vector<std::string> completed;
-    animator.completed.connect([&completed](const animation::Event& event) { completed.push_back(event.name + "@" + std::to_string(static_cast<int>(event.time))); });
-    animator.play("lift", {.layer = 1, .loop = animation::Loop::Once});
-    animator.setLayerWeight(1, 0.5F);
-    animator.update(1.0F);
-    test::VectorExpectations::expectNear(pose->getBonePose(findBone(*pose, "body")).position, {0.0F, -37.0F});
-    EXPECT_EQ(animator.getLayerClip(1), "lift");
-    EXPECT_EQ(completed, (std::vector<std::string>{"lift@1"}));
-    EXPECT_TRUE(animator.isPlaying());
-
-    animator.stop(0);
-    animator.update(0.1F);
+    // The animator waits for a skeleton, and plays the clip it names once the skeleton holds it.
     EXPECT_FALSE(animator.isPlaying());
-    EXPECT_THROW(animator.play("wave", {.layer = Animator2D::kMaxLayers}), std::out_of_range);
-    EXPECT_THROW(animator.play("swim", {}), std::invalid_argument);
-    EXPECT_THROW(Animator2D(nullptr), std::invalid_argument);
+    EXPECT_EQ(animator.getPose(), nullptr);
+    EXPECT_EQ(Animator2D::findPose(character), nullptr);
+    animator.setSkeleton(hero());
+    EXPECT_TRUE(animator.isPlaying());
+    EXPECT_EQ(Animator2D::findPose(character), animator.getPose().get());
+    app.frames(30, 1.0 / 60.0);
+    EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn * 0.5F, 1e-3F);
+    EXPECT_NEAR(animator.getTime(), 0.5F, 1e-3F);
+    EXPECT_EQ(animator.getComponent().get("clip").getString(), "wave");
+
+    // The properties of the component are those of the handle.
+    componentOf(animator).set("speed", core::Variant::fromNumber(-1.0));
+    EXPECT_EQ(animator.getSpeed(), -1.0F);
+    componentOf(animator).set("paused", core::Variant::fromBool(true));
+    app.frames(10, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getTime(), 0.5F, 1e-3F);
+
+    // An empty name stops the animator, and a clip that the skeleton lacks is refused.
+    animator.setClip("");
+    EXPECT_FALSE(animator.isPlaying());
+    EXPECT_THROW(animator.setClip("swim"), std::invalid_argument);
+    animator.setSkeleton(nullptr);
+    EXPECT_EQ(animator.getPose(), nullptr);
+    EXPECT_THROW(animator.setClip("wave"), std::invalid_argument);
 }
 
-TEST_F(Animator2DTest, ReportsEventsSafelyWhenListenersUpdateAndLongStepsPass) {
-    test::EngineFixture fixture;
-    Animator2D animator(makePose(fixture));
-    animator.play("wave", {});
+TEST_F(Animator2DTest, ReportsTheEventsOfItsClipsAfterTheUpdatePhase) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    Animator2D animator = addAnimator(tree->add({.name = "Hero"}));
+    animator.setSkeleton(hero());
+    animator.setLoop(animation::Loop::Once);
+    animator.setClip("wave");
+    std::vector<std::string> heard;
+    (void)animator.onEvent([&heard](const animation::Event& event) { heard.push_back(event.name + ":" + event.data.at("foot").get<std::string>()); });
+    std::vector<std::string> ended;
+    (void)animator.onComplete([&ended](const animation::Event& event) { ended.push_back(event.name); });
 
-    // A listener that updates the animator again hears its own events without losing the ones still waiting.
-    std::vector<int> heard;
-    bool nested = false;
-    // clang-format off
-    animator.eventFired.connect([&](const animation::Event& event) {
-        heard.push_back(event.data.at("weight").get<int>());
+    // The listeners hear the event once the frame passes it, and the end once the clip that plays once reaches it.
+    app.frames(40, 1.0 / 60.0);
+    EXPECT_EQ(heard, (std::vector<std::string>{"step:left"}));
+    EXPECT_TRUE(ended.empty());
+    app.frames(40, 1.0 / 60.0);
+    EXPECT_EQ(ended, (std::vector<std::string>{"wave"}));
+    EXPECT_TRUE(animator.isFinished());
 
-        if (!nested) {
-            nested = true;
-            animator.update(2.0F);
-        }
-    });
-    // clang-format on
-    animator.update(1.5F);
-    EXPECT_EQ(heard.size(), 4U);
-
-    // A step of a billion seconds reports the events of its last passes and ends.
-    heard.clear();
-    animator.update(1.0e9F);
-    EXPECT_GE(heard.size(), 1U);
-    EXPECT_LE(heard.size(), 3U);
+    // A listener that takes the animator away ends the events of that animator.
+    animator.setTime(0.0F);
+    (void)animator.onEvent([&animator](const animation::Event&) { componentOf(animator).remove(); });
+    app.frames(40, 1.0 / 60.0);
+    EXPECT_FALSE(animator.isValid());
+    EXPECT_EQ(heard.size(), 2U);
 }
 
-TEST_F(Animator2DTest, CrossfadesBetweenClips) {
-    test::EngineFixture fixture;
-    const std::shared_ptr<Pose2D> pose = makePose(fixture);
-    Animator2D animator(pose);
-    animator.play("wave", {.loop = animation::Loop::Once});
-    animator.update(1.0F);
-    const std::size_t upper = findBone(*pose, "upper");
-    EXPECT_NEAR(pose->getBonePose(upper).rotation, 0.0F, 1.0e-4F);
+// Each layer mixes its clip over the clip of the animator and the layers under it by its weight, and a fade moves the weight evenly over its seconds.
+TEST_F(Animator2DTest, MixesItsLayersOverItsClipByWeight) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const nodes2d::Node2D character = tree->add({.name = "Hero"});
+    Animator2D animator = addAnimator(character, {{"clip", "wave"}});
+    animator.setSkeleton(hero());
+    animator.addLayer("lift", {.clip = "lift", .weight = 0.5F, .loop = animation::Loop::Once});
+    EXPECT_EQ(animator.getLayers(), (std::vector<std::string>{"lift"}));
+    app.frames(70, 1.0 / 60.0);
+    test::VectorExpectations::expectNear(boneOf(animator, "body").position, {0.0F, -37.0F});
 
-    // The lift starts while the wave fades out over a second, so the arm returns to its rest halfway.
-    animator.play("lift", {.loop = animation::Loop::Once, .fade = 1.0F});
-    animator.update(0.5F);
-    EXPECT_NEAR(pose->getBonePose(upper).rotation, std::numbers::pi_v<float> * 0.25F, 1.0e-3F);
-    animator.update(0.6F);
-    EXPECT_NEAR(pose->getBonePose(upper).rotation, std::numbers::pi_v<float> * 0.5F, 1.0e-3F);
+    animator.fadeLayer("lift", 0.0F, 0.5F);
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getLayerWeight("lift"), 0.25F, 1e-3F);
+    animator.setPaused(true);
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getLayerWeight("lift"), 0.25F, 1e-3F);
+    animator.setPaused(false);
+    app.frames(30, 1.0 / 60.0);
+    EXPECT_EQ(animator.getLayerWeight("lift"), 0.0F);
+    test::VectorExpectations::expectNear(boneOf(animator, "body").position, {0.0F, -32.0F});
+
+    // A clone keeps the layers, and a removed layer leaves the clip alone.
+    const nodes2d::Node2D copy = character.clone();
+    EXPECT_EQ(Animator2D(copy.findComponent(plugin().getAnimatorType())).getLayers(), animator.getLayers());
+    animator.removeLayer("lift");
+    EXPECT_TRUE(animator.getLayers().empty());
+    EXPECT_TRUE(animator.isPlaying());
 }
 
-// A simulation that rolls back takes the clips, the crossfades and the weights of the layers back to a step through the part of the animator, which poses the pose at it, and the steps after it reach the same state as the first time.
-TEST_F(Animator2DTest, RollsBackItsLayersThroughAPartOfTheSnapshots) {
-    test::EngineFixture fixture;
-    const std::shared_ptr<Pose2D> pose = makePose(fixture);
-    Animator2D animator(pose);
-    core::StatePart<Animator2D> part(animator);
-    animator.play("wave", {.loop = animation::Loop::Once});
-    const std::size_t upper = findBone(*pose, "upper");
+TEST_F(Animator2DTest, SavesTheNameOfItsClipAndCopiesItsPoseToAClone) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const nodes2d::Node2D character = tree->add({.name = "Hero"});
+    Animator2D animator = addAnimator(character, {{"clip", "wave"}, {"speed", 0.5F}, {"loop", "pingPong"}});
+    animator.setSkeleton(hero());
+    animator.setTime(0.25F);
+    const core::Json saved = tree->getComponents().save(character);
+    EXPECT_EQ(saved, (core::Json{{"animator2d", {{"clip", "wave"}, {"time", 0.25F}, {"speed", 0.5F}, {"loop", "pingPong"}, {"paused", false}}}}));
 
-    std::vector<float> rotations;
-    for (std::uint64_t step = 0; step < 8; ++step) {
-        part.save(step);
-        if (step == 3) {
-            animator.play("lift", {.loop = animation::Loop::Once, .fade = 0.4F});
-            animator.setLayerWeight(1, 0.5F);
-        }
+    // A loaded animator gets its skeleton from the app again and starts at the saved time.
+    const nodes2d::Node2D loadedNode = tree->add({.name = "Loaded"});
+    tree->getComponents().load(loadedNode, saved, app.engine().getService<nodes::NodesPlugin>().getComponentTypes());
+    Animator2D loaded(loadedNode.findComponent(plugin().getAnimatorType()));
+    EXPECT_FALSE(loaded.isPlaying());
+    loaded.setSkeleton(hero());
+    EXPECT_NEAR(loaded.getTime(), 0.25F, 1e-6F);
+    EXPECT_EQ(loaded.getLoop(), animation::Loop::PingPong);
 
-        animator.update(0.1F);
-        rotations.push_back(pose->getBonePose(upper).rotation);
-    }
+    // The copy shares the skeleton, keeps a pose of its own and plays on from the time of the original.
+    app.frames(15, 1.0 / 60.0);
+    const nodes2d::Node2D copy = character.clone();
+    Animator2D copied(copy.findComponent(plugin().getAnimatorType()));
+    EXPECT_EQ(copied.getSkeleton(), animator.getSkeleton());
+    EXPECT_NE(copied.getPose(), animator.getPose());
+    EXPECT_NEAR(copied.getTime(), animator.getTime(), 1e-6F);
+    EXPECT_NEAR(boneOf(copied, "upper").rotation, boneOf(animator, "upper").rotation, 1e-6F);
+    copied.setPaused(true);
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_GT(animator.getTime(), copied.getTime());
+}
 
-    const std::uint64_t ahead = animator.computeStateHash();
-    part.restore(2);
-    EXPECT_EQ(animator.getLayerClip(0), "wave");
-    EXPECT_EQ(pose->getBonePose(upper).rotation, rotations[1]);
-    for (std::uint64_t step = 2; step < 8; ++step) {
-        if (step == 3) {
-            animator.play("lift", {.loop = animation::Loop::Once, .fade = 0.4F});
-            animator.setLayerWeight(1, 0.5F);
-        }
+// A transition of a state graph crossfades: the clip of the state before plays on without its events and gives way to the new clip over the fade.
+TEST_F(Animator2DTest, CrossfadesTheTransitionsOfAStateGraph) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    Animator2D animator = addAnimator(tree->add({.name = "Hero"}));
+    animator.setSkeleton(hero());
+    std::vector<std::string> heard;
+    (void)animator.onEvent([&heard](const animation::Event& event) { heard.push_back(event.name); });
 
-        animator.update(0.1F);
-        EXPECT_EQ(pose->getBonePose(upper).rotation, rotations[step]) << "Step " << step << ".";
-    }
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "wave", "states": {"wave": {"clip": "wave"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "wave", "to": "lift", "when": "lifting", "fade": 0.5}]})")));
+    animation::StateGraphPlayer player(graph, std::make_shared<Animator2D::StateGraphTarget>(animator));
+    EXPECT_EQ(animator.getClip(), "wave");
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn * 0.75F, 1e-3F);
 
-    EXPECT_EQ(animator.computeStateHash(), ahead);
+    // Two thirds of the way through the fade the wave, which reached 0.58, keeps a third of the arm, and its event passes unheard.
+    player.setBoolean("lifting", true);
+    player.update(0.0F);
+    EXPECT_EQ(animator.getClip(), "lift");
+    app.frames(20, 1.0 / 60.0);
+    EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn - kQuarterTurn * (0.25F + 20.0F / 60.0F) / 3.0F, 1e-3F);
+    EXPECT_TRUE(heard.empty());
+
+    // Once the fade ends, the lift alone poses the arm, which it leaves at its rest.
+    app.frames(20, 1.0 / 60.0);
+    EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn, 1e-5F);
+    EXPECT_EQ(animator.getLoop(), animation::Loop::Loop);
 }
 
 TEST_F(Animator2DTest, PlaysTheStatesOfAGraphOnALayer) {
-    test::EngineFixture fixture;
-    const auto animator = std::make_shared<Animator2D>(makePose(fixture));
-    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "wave", "states": {"wave": {"clip": "wave"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "wave", "to": "lift", "when": "lifting", "fade": 0.25}]})")));
-    animation::StateGraphPlayer player(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, 1));
-    EXPECT_EQ(animator->getLayerClip(1), "wave");
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "wave"}});
+    animator.setSkeleton(hero());
+    animator.addLayer("body", {.clip = "wave", .weight = 1.0F});
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "rest", "states": {"rest": {"clip": "flap"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "rest", "to": "lift", "when": "lifting", "fade": 0.25}]})")));
+    animation::StateGraphPlayer player(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "body"));
     player.setBoolean("lifting", true);
     player.update(0.0F);
-    EXPECT_EQ(animator->getLayerClip(1), "lift");
-    EXPECT_TRUE(animator->isPlaying());
+    app.frames(45, 1.0 / 60.0);
+
+    // The layer plays the lift over the wave of the animator, which plays on, and the flap that it faded from moves no bone.
+    EXPECT_NEAR(boneOf(animator, "body").position.y, -39.5F, 1e-2F);
+    EXPECT_EQ(animator.getClip(), "wave");
+    EXPECT_THROW((void)animation::StateGraphPlayer(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "legs")), std::invalid_argument);
+}
+
+TEST_F(Animator2DTest, UpdatesItsCrossfadesAndLayersWithoutAllocating) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "lift"}});
+    animator.setSkeleton(hero());
+    animator.addLayer("wave", {.clip = "wave"});
+    animator.fadeLayer("wave", 0.0F, 1.0F);
+    Animator2D::StateGraphTarget target(animator);
+    target.play("wave", 0.0F, 1.0F);
+    tree->getComponents().run(nodes::ComponentType::Phase::Update, 1.0F / 60.0F);
+
+    const test::AllocationTracker tracker;
+    for (int frame = 0; frame < 10; ++frame) {
+        tree->getComponents().run(nodes::ComponentType::Phase::Update, 1.0F / 60.0F);
+    }
+
+    EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// A simulation that rolls back takes the clip, its crossfade and the layers back to a step through the part of the animator, which poses the pose at it, and the steps after it reach the same state as the first time, while the part allocates nothing once it kept a state of every step.
+TEST_F(Animator2DTest, RollsBackItsClipCrossfadeAndLayersThroughAPartOfTheSnapshots) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "wave"}});
+    animator.setSkeleton(hero());
+    animator.addLayer("flap", {.clip = "flap", .weight = 0.0F});
+    Animator2D::StateGraphTarget target(animator);
+    core::StatePart<Animator2D> part(animator);
+
+    // clang-format off
+    const auto step = [&](std::uint64_t index) {
+        part.save(index);
+        if (index == 3) {
+            target.play("lift", 0.0F, 0.4F);
+            animator.fadeLayer("flap", 1.0F, 0.3F);
+        }
+
+        tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.1F);
+        return boneOf(animator, "upper").rotation;
+    };
+    // clang-format on
+
+    std::vector<float> rotations;
+    for (std::uint64_t index = 0; index < 9; ++index) {
+        rotations.push_back(step(index));
+    }
+    const std::uint64_t ahead = animator.computeStateHash();
+
+    // The step 5 lies inside the crossfade, whose wave the restore plays again by name.
+    part.restore(5);
+    EXPECT_EQ(animator.getClip(), "lift");
+    EXPECT_EQ(boneOf(animator, "upper").rotation, rotations[4]);
+    for (std::uint64_t index = 5; index < 9; ++index) {
+        EXPECT_EQ(step(index), rotations[index]) << "Step " << index << ".";
+    }
+    EXPECT_EQ(animator.computeStateHash(), ahead);
+    EXPECT_EQ(animator.getLayerWeight("flap"), 1.0F);
+
+    const test::AllocationTracker tracker;
+    for (std::uint64_t index = 7; index < 9; ++index) {
+        part.restore(index);
+        part.save(index);
+    }
+    EXPECT_EQ(tracker.getTotal(), 0U);
+
+    // A state keeps the layers of its animator, so an animator with other layers refuses it.
+    animator.removeLayer("flap");
+    EXPECT_THROW(part.restore(8), std::invalid_argument);
+}
+
+TEST_F(Animator2DTest, RefusesWhatItCannotPlay) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = createTree();
+    const nodes2d::Node2D character = tree->add({.name = "Hero"});
+    Animator2D animator = addAnimator(character);
+    EXPECT_THROW(animator.addLayer("wave", {.clip = "wave"}), std::invalid_argument);
+    animator.setSkeleton(hero());
+    animator.addLayer("wave", {.clip = "wave"});
+    EXPECT_THROW(animator.addLayer("wave", {.clip = "wave"}), std::invalid_argument);
+    EXPECT_THROW(animator.addLayer("", {.clip = "wave"}), std::invalid_argument);
+    EXPECT_THROW(animator.addLayer("swim", {.clip = "swim"}), std::invalid_argument);
+    EXPECT_THROW(animator.addLayer("heavy", {.clip = "wave", .weight = 2.0F}), std::invalid_argument);
+    EXPECT_THROW((void)animator.getLayerWeight("swim"), std::invalid_argument);
+    EXPECT_THROW(animator.fadeLayer("wave", 1.0F, -1.0F), std::invalid_argument);
+    EXPECT_THROW(animator.fadeLayer("wave", 1.5F), std::invalid_argument);
+    EXPECT_THROW(componentOf(animator).set("loop", core::Variant::fromString("twice")), std::invalid_argument);
+    EXPECT_THROW((void)character.addComponent(plugin().getAnimatorType()), std::invalid_argument);
+    EXPECT_THROW((void)tree->add({}).addComponent(plugin().getAnimatorType(), {{"time", -1.0F}}), std::invalid_argument);
+    animator.setClip("wave");
+    EXPECT_THROW(animator.setTime(2.0F), std::invalid_argument);
 }
 
 } // namespace haylen::animation2d

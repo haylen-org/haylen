@@ -21,7 +21,7 @@ class Font;
 
 namespace haylen::graphics2d {
 
-// Owns the 2D renderer of the engine, which every 2D module and the UI draw through, adds it to the frame composer as a source of the frame gives the composer the canvas of the screen that the parts of the engine without a dimension draw on, and offers the scene manager every kind of `graphics2d::SceneTransition` by its name. A plugin draws in 2D through `getRenderer`. It registers the component types `sprite2d`, `text2d` and `frame2d` of 2D nodes in the nodes plugin and draws trees of 2D nodes through `drawTree`.
+// Owns the 2D renderer of the engine, which every 2D module and the UI draw through, adds it to the frame composer as a source of the frame gives the composer the canvas of the screen that the parts of the engine without a dimension draw on, and offers the scene manager every kind of `graphics2d::SceneTransition` by its name. A plugin draws in 2D through `getRenderer`. It registers the component types `sprite2d`, `text2d`, `frame2d` and `skeleton2d` of 2D nodes in the nodes plugin and draws trees of 2D nodes through `drawTree`.
 class Graphics2DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics2d.Graphics2D";
@@ -57,6 +57,7 @@ class Graphics2DPlugin final : public core::Plugin {
     std::shared_ptr<const nodes::ComponentType> sprites;
     std::shared_ptr<const nodes::ComponentType> texts;
     std::shared_ptr<const nodes::ComponentType> frames;
+    std::shared_ptr<const nodes::ComponentType> skeletons;
     HaylenObject nodesObject{};
 };
 

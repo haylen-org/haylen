@@ -1,6 +1,7 @@
 # The tests of the Lua layer: every test that runs Lua, the bindings, the modules, the runtime of the scripts, the Lua development tools, the headless player and the content tool, which compiles Lua modules. They run Lua through the headless engine with `test::LuaFixture` and share the helpers of the tests of the core.
 set(HAYLEN_LUA_TEST_SOURCES
   2d/animation/AnimatedBatchTests.cpp
+  2d/animation/Animator2DLuaTests.cpp
   2d/animation/ChainTests.cpp
   2d/animation/FrameDataTests.cpp
   2d/animation/SkeletonTests.cpp

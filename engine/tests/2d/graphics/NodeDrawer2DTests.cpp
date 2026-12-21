@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/2d/animation/Animator2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/NodeDrawer2D.hpp"
@@ -27,6 +28,7 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
+#include "support/SkeletonFiles.hpp"
 #include "support/TestFiles.hpp"
 #include "support/VectorExpectations.hpp"
 
@@ -156,6 +158,29 @@ TEST_F(NodeDrawer2DTest, CutsFramesFromNinePieces) {
 }
 
 // The particles of an emitter are born at the world place of their node and advance with the frames while the node is on.
+// A skeleton draws the pose of the animator of its node, and a node without a pose draws nothing.
+TEST_F(NodeDrawer2DTest, DrawsThePoseOfTheAnimatorOfItsNode) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const nodes2d::Node2D hero = tree->add({.name = "Hero", .position = {100.0F, 100.0F}});
+    (void)add(hero, "skeleton2d", {{"layer", 2}});
+    const nodes2d::Node2D statue = tree->add({.name = "Statue"});
+    (void)add(statue, "skeleton2d");
+    (void)add(statue, "animator2d");
+    animation2d::Animator2D animator(add(hero, "animator2d"));
+    animator.setSkeleton(test::SkeletonFiles::load(fixture.engine().getGraphics()));
+    EXPECT_THROW((void)add(hero, "sprite2d", {{"texture", "units/tank.png"}}), std::invalid_argument);
+
+    // The body, the cape and the fist of the pose draw as one mesh of 4, 4 and 4 vertices.
+    // clang-format off
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
+        getGraphics().getRenderer().beginScreen();
+        (void)getGraphics().drawTree(*tree);
+    });
+    // clang-format on
+    EXPECT_EQ(stats.drawCalls, 1U);
+    EXPECT_EQ(stats.vertices, 12U);
+}
+
 TEST_F(NodeDrawer2DTest, PlaysParticlesAtTheirNode) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
     const nodes2d::Node2D parent = tree->add({.position = {50.0F, 20.0F}});

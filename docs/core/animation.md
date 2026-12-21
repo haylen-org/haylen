@@ -19,10 +19,12 @@ local animation2d = require('haylen.animation2d')
 local animation3d = require('haylen.animation3d')
 local assets = require('haylen.assets')
 local gltf = require('haylen.gltf')
+local nodes2d = require('haylen.nodes2d')
 
-local puppet = animation2d.newPose(assets.load('animation/puppet.skeleton'))
-local cutout = animation2d.newAnimator(puppet)
-cutout:play('walk', {loop = 'loop'})
+local tree = nodes2d.newTree()
+local puppet = tree:add({name = 'puppet', components = {skeleton2d = {}}})
+local cutout = animation2d.animator(puppet:addComponent('animator2d', {clip = 'walk', loop = 'loop'}))
+cutout.skeleton = assets.load('animation/puppet.skeleton')
 cutout:on('event', function(event) print('2D', event.name, event.time) end)
 
 local document = gltf.read('models/robot.glb')
@@ -79,13 +81,14 @@ A state graph plays on the animation objects of both dimensions, which each give
 | --- | --- | --- |
 | A sprite animator of 2D | Its sprite animations. | None, since frames change at once. |
 | One sprite of an animated batch of 2D | The animations of that sprite. | None. |
-| One layer of an animator of 2D | The clips of that layer. | The `fade` of each transition crossfades. |
+| An animator of 2D, or one of its layers | Its clip, or the clip of that layer. | The `fade` of each transition crossfades. |
 | An animator of 3D | Its clips. | The `fade` of each transition crossfades, on the bones of its pose and on the nodes of its subtree. |
 
 ```lua
 local animation = require('haylen.animation')
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
+local nodes2d = require('haylen.nodes2d')
 local scene = require('haylen.scene')
 
 local graph = animation.newStateGraph({
@@ -98,10 +101,13 @@ local graph = animation.newStateGraph({
         {from = 'aim', to = 'rest', when = 'not aiming', fade = 0.1},
     },
 })
-local puppet = animation2d.newPose(assets.load('animation/puppet.skeleton'))
-local animator = animation2d.newAnimator(puppet)
-local legs = graph:newPlayer(animator, {layer = 1})
-local arms = graph:newPlayer(animator, {layer = 2})
+local tree = nodes2d.newTree()
+local puppet = tree:add({name = 'puppet', components = {skeleton2d = {}}})
+local animator = animation2d.animator(puppet:addComponent('animator2d'))
+animator.skeleton = assets.load('animation/puppet.skeleton')
+animator:addLayer('arms', {clip = 'rest'})
+local legs = graph:newPlayer(animator)
+local arms = graph:newPlayer(animator, {layer = 'arms'})
 arms:enter('rest')
 
 scene.push({
@@ -110,7 +116,6 @@ scene.push({
         arms:set('aiming', true)
         legs:update(dt)
         arms:update(dt)
-        animator:update(dt)
     end,
 })
 ```

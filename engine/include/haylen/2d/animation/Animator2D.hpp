@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -9,127 +8,149 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/animation/Clip2D.hpp"
 #include "haylen/2d/animation/ClipPlayer2D.hpp"
 #include "haylen/2d/animation/Pose2D.hpp"
+#include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/animation/Event.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/Node.hpp"
 
 namespace haylen::animation2d {
 
-// Plays the clips of a skeleton on a pose in layers: each layer plays a clip with a weight and a crossfade from the clip it played before, and the layers mix over each other in order, so a walk on one layer and an aim on another mix. Every update advances the layers, poses the bones from the rest pose, solves the constraints and computes the world transforms, then reports the events the layers passed, in layer order.
+// Handle to the `animator2d` component of a 2D node, which `Animation2DPlugin::getAnimatorType` names. The animator keeps a pose of its skeleton and plays the clips of the skeleton on it by name in the update phase of the nodes plugin: its clip over the rest pose, then its layers over it in order, each mixed by its weight, before it solves the constraints and computes the world transforms of the bones in the space of its node, where the `skeleton2d` component of the node draws the pose. Its events reach the listeners after the update phase, once every animator of the frame moved. The properties `clip`, `time`, `speed`, `loop` and `paused` of the component are the ones of this handle, while the layers and the skeleton are not properties, so a saved animator keeps the name of its clip and gets its skeleton and layers from the app again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no animator.
 class Animator2D final {
   public:
-    static constexpr std::size_t kMaxLayers = 32;
+    // A layer over the clip of the animator, which plays a clip of the skeleton of its own and mixes it over the pose by its weight, after the clip of the animator and the layers added before it. A clip of a 2D skeleton moves only the bones and slots that its tracks name, so a layer of an aim moves the arm and leaves the rest to the layers under it.
+    struct Layer {
+        // The name of a clip of the skeleton.
+        std::string clip{};
 
-    struct PlayOptions {
-        std::size_t layer = 0;
+        // How much of the layer shows, from 0 to 1.
+        float weight = 1.0F;
         animation::Loop loop = animation::Loop::Loop;
-        float fade = 0.0F;
+        float speed = 1.0F;
     };
 
-    // The state of the layers for the snapshots of a simulation: the clip that each layer plays and the clip it fades from, by name, with the place of their players, the fade and the weight.
+    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, and the clip of the animator and of each layer, in their order, with the place of its player, the clip it fades from by name with the place of that player and the fade, and the weight and the fade of the weight of each layer.
     struct State {
-        struct Layer {
-            std::string current{};
-            std::optional<ClipPlayer2D::State> currentPlayer{};
-            std::string previous{};
-            std::optional<ClipPlayer2D::State> previousPlayer{};
+        struct Playback {
+            std::optional<ClipPlayer2D::State> player{};
+            std::string fading{};
+            std::optional<ClipPlayer2D::State> fadingPlayer{};
             float fade = 0.0F;
             float fadeDuration = 0.0F;
-            float weight = 1.0F;
         };
 
+        struct Layer {
+            std::string name{};
+            std::string clip{};
+            float weight = 0.0F;
+            float target = 0.0F;
+            float rate = 0.0F;
+            Playback playback{};
+        };
+
+        std::string clip{};
+        ClipPlayer2D::Options options{};
+        Playback playback{};
         std::vector<Layer> layers{};
     };
 
     class StateGraphTarget;
 
-    // Throws `std::invalid_argument` without a pose.
-    explicit Animator2D(std::shared_ptr<Pose2D> animatedPose);
+    // Throws `std::invalid_argument` for a component of another type.
+    explicit Animator2D(nodes::Component animator);
 
-    [[nodiscard]] Pose2D& getPose() const noexcept {
-        return *pose;
+    [[nodiscard]] bool isValid() const noexcept {
+        return component.isValid();
     }
-    [[nodiscard]] const std::shared_ptr<Pose2D>& getPosePointer() const noexcept {
-        return pose;
+    [[nodiscard]] const nodes::Component& getComponent() const noexcept {
+        return component;
     }
 
-    // Plays a clip on a layer from its start, crossfading from the clip the layer played over the fade in seconds. Throws `std::invalid_argument` for a clip the skeleton lacks and a fade below zero, and `std::out_of_range` for a layer past the last.
-    void play(std::string_view clip, const PlayOptions& options);
-    void stop(std::size_t layer);
-    void setLayerWeight(std::size_t layer, float value);
-    [[nodiscard]] float getLayerWeight(std::size_t layer) const;
+    // The skeleton whose clips the animator plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and the clips of its layers again, and null takes the pose away.
+    [[nodiscard]] const std::shared_ptr<const Skeleton2D>& getSkeleton() const;
+    void setSkeleton(std::shared_ptr<const Skeleton2D> value);
 
-    // The clip a layer plays, empty for a layer that plays nothing.
-    [[nodiscard]] std::string_view getLayerClip(std::size_t layer) const;
-    [[nodiscard]] float getLayerTime(std::size_t layer) const;
+    // The pose that the animator plays its clips on, as of the last update, or null without a skeleton.
+    [[nodiscard]] const std::shared_ptr<Pose2D>& getPose() const;
 
-    // The seconds of the clip of a layer that played since it started, as `ClipPlayer2D::getElapsed` counts them.
-    [[nodiscard]] float getLayerElapsed(std::size_t layer) const;
+    // The pose of the animator of a node, or null for a node without an animator or an animator without a skeleton, which the `skeleton2d` component draws.
+    [[nodiscard]] static const Pose2D* findPose(const nodes::Node& node);
 
-    // Moves the clip of a layer to a time, without the events it skips. Throws `std::invalid_argument` for a time outside the clip.
-    void setLayerTime(std::size_t layer, float time);
+    // The name of the clip that plays, or that waits until the skeleton holds a clip of the name, which is empty when the animator plays nothing.
+    [[nodiscard]] const std::string& getClip() const;
 
-    // Advances the layers, poses the pose and emits the events the layers passed and the ends of the clips that play once, in layer order.
-    void update(float deltaSeconds);
+    // Plays the clip of the name from its start, or from its end while the speed is negative, or stops for an empty name. Throws `std::invalid_argument` for an animator without a skeleton and a name that no clip of its skeleton has.
+    void setClip(std::string_view name);
 
-    // Poses the pose from the rest pose and the layers at their current times, without advancing them.
-    void sample();
+    // Whether a clip plays, and that clip, or null.
+    [[nodiscard]] bool isPlaying() const;
+    [[nodiscard]] const Clip2D* getPlayingClip() const;
 
-    // Copies the state of the layers into `state`, reusing its memory, so a `core::StatePart` of the animator keeps it by step.
+    // These work as those of `ClipPlayer2D`, with its errors. While no clip plays, they set how the next clip starts. A paused animator holds the time and the fades of its layers too.
+    [[nodiscard]] float getTime() const;
+    void setTime(float value);
+    [[nodiscard]] float getSpeed() const;
+    void setSpeed(float value);
+    [[nodiscard]] bool isPaused() const;
+    void setPaused(bool value);
+    [[nodiscard]] animation::Loop getLoop() const;
+    void setLoop(animation::Loop value);
+    [[nodiscard]] bool isFinished() const;
+
+    // The seconds of the playing clip that played since it started, as `ClipPlayer2D::getElapsed` counts them, or zero while no clip plays.
+    [[nodiscard]] float getElapsed() const;
+
+    // Adds a layer over the clip of the animator and the layers it holds, which starts its clip from the start. Throws `std::invalid_argument` for an empty name, a name the animator holds already, an animator without a skeleton, a clip that the skeleton lacks, a weight outside 0 to 1 and a speed that is not finite.
+    void addLayer(std::string_view name, const Layer& layer);
+
+    // Removes the layer of the name, or does nothing without one.
+    void removeLayer(std::string_view name);
+
+    // The names of the layers, from the lowest to the highest.
+    [[nodiscard]] std::vector<std::string> getLayers() const;
+
+    // The weight of the layer of the name as of the last update. Throws `std::invalid_argument` for a name of no layer.
+    [[nodiscard]] float getLayerWeight(std::string_view name) const;
+
+    // Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once for zero seconds, so a layer comes in and goes out without a jump. Throws `std::invalid_argument` for a name of no layer, a weight outside 0 to 1 and seconds that are not finite or below zero.
+    void fadeLayer(std::string_view name, float weight, float seconds = 0.0F);
+
+    // Copies the state of the animator into `state`, reusing its memory, so a `core::StatePart` of the animator keeps it by step.
     void save(State& state) const;
 
-    // Takes the layers back to a state that `save` copied, playing again by name the clips that it names, and poses the pose at it, without the events between. Throws `std::invalid_argument` for a clip that the skeleton lacks.
+    // Takes the animator back to a state that `save` copied, playing again by name the clips that it names when others play, without the events between, and poses the pose at it at once. Throws `std::invalid_argument` for a state of an animator with other layers, or that plays a clip that the skeleton of the animator lacks.
     void restore(const State& state);
 
-    // Hashes the state of the layers in a fixed order, the numbers by their bits.
+    // Hashes the state of the animator in a fixed order, the numbers by their bits.
     [[nodiscard]] std::uint64_t computeStateHash() const;
 
-    // Whether a layer plays a clip that loops or has not reached its end, or still fades out the one before.
-    [[nodiscard]] bool isPlaying() const noexcept;
+    // Calls the slot for each event that the playing clip or a clip of a layer passes and for the end of such a clip that plays once, after the update phase of the frame.
+    core::Connection onEvent(core::Signal<const animation::Event&>::Slot slot, core::Signal<const animation::Event&>::Options options = {});
+    core::Connection onComplete(core::Signal<const animation::Event&>::Slot slot, core::Signal<const animation::Event&>::Options options = {});
 
-    core::Signal<const animation::Event&> eventFired;
-
-    // Emits the name of a clip that plays once and the time it ended at, once it reaches its end.
-    core::Signal<const animation::Event&> completed;
+    friend bool operator==(const Animator2D& lhs, const Animator2D& rhs) noexcept {
+        return lhs.component == rhs.component;
+    }
 
   private:
-    struct Layer {
-        std::unique_ptr<ClipPlayer2D> current{};
-        std::unique_ptr<ClipPlayer2D> previous{};
-        float fade = 0.0F;
-        float fadeDuration = 0.0F;
-        float weight = 1.0F;
-    };
+    // Throws `std::invalid_argument` for an animator without a skeleton and a name that no clip of its skeleton has.
+    void requireClip(std::string_view name) const;
 
-    // An event that an update passed, or the end of a clip when it has no event.
-    struct Passed {
-        const animation::Event* event = nullptr;
-        const Clip2D* clip = nullptr;
-        float time = 0.0F;
-    };
-
-    [[nodiscard]] Layer& getLayer(std::size_t index);
-
-    // Saves a player of a layer, or nothing for no player.
-    static void savePlayer(const std::unique_ptr<ClipPlayer2D>& player, std::string& clip, std::optional<ClipPlayer2D::State>& saved);
-    void restorePlayer(std::unique_ptr<ClipPlayer2D>& player, const std::string& clip, const std::optional<ClipPlayer2D::State>& saved) const;
-
-    std::shared_ptr<Pose2D> pose;
-    std::vector<Layer> layers;
-
-    // Reused by every update, so an animator allocates nothing once they have grown.
-    std::vector<Passed> passed;
-    Pose2D::Snapshot before;
-    Pose2D::Snapshot faded;
+    nodes::Component component;
 };
 
-// The target of a state graph player that plays the clips of the states on one layer of an animator, which crossfades by the fade of each transition, so players on several layers of one animator make layers of states.
+// The target of a state graph player that plays the clips of the states on an animator, or on one of its layers, each in a loop, which crossfades from the clip of the state before over the fade of each transition: that clip plays on without reporting its events and gives way to the new clip. Players on several layers of one animator make layers of states.
 class Animator2D::StateGraphTarget final : public animation::StateGraphPlayer::Target {
   public:
-    StateGraphTarget(std::shared_ptr<Animator2D> target, std::size_t index) : animator(std::move(target)), layer(index) {}
+    // Plays on the clip of the animator for an empty layer name, or on the layer of the name, which the animator must hold whenever the player plays a state.
+    explicit StateGraphTarget(Animator2D target, std::string layerName = {}) : animator(std::move(target)), layer(std::move(layerName)) {}
 
     [[nodiscard]] bool hasClip(std::string_view name) const override;
     [[nodiscard]] float getTime() const override;
@@ -138,8 +159,8 @@ class Animator2D::StateGraphTarget final : public animation::StateGraphPlayer::T
     void play(const std::string& clip, float share, float fade) override;
 
   private:
-    std::shared_ptr<Animator2D> animator;
-    std::size_t layer = 0;
+    Animator2D animator;
+    std::string layer;
 };
 
 } // namespace haylen::animation2d

@@ -1,12 +1,18 @@
 #include "2d/animation/Animator2DBinding.hpp"
 
+#include <lua.hpp>
+
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "2d/animation/Pose2DBinding.hpp"
+#include "2d/animation/Skeleton2DBinding.hpp"
 #include "animation/AnimationEvents.hpp"
 #include "animation/StateGraphBinding.hpp"
-#include "haylen/2d/animation/Animation2DPlugin.hpp"
-#include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -15,74 +21,36 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "nodes/ComponentBinding.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::animation2d {
 
+using haylen::animation2d::Animator2D;
+
+void Animator2DBinding::install(lua_State* L) {
+    lua::ClassBuilder<Animator2D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("pose", &lua::Binding::native<&pose>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<Animator2D>).install();
+    lua::animation::StateGraphBinding::addTarget(L, lua::Type<Animator2D>::kName, &makeTarget);
+    lua::SnapshotSubjects::add<Animator2D>(L);
+}
+
 int Animator2DBinding::create(lua_State* L) {
-    auto animator = std::make_shared<haylen::animation2d::Animator2D>(lua::Userdata::checkShared<haylen::animation2d::Pose2D>(L, 1));
-    lua::Runtime::getEngine(L).getService<haylen::animation2d::Animation2DPlugin>().track(animator);
-    lua::Userdata::emplace<haylen::animation2d::Animator2D>(L, std::move(animator));
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    lua::Userdata::emplace<Animator2D>(L, Animator2D(component));
     return 1;
 }
 
-haylen::animation2d::Animator2D& Animator2DBinding::check(lua_State* L) {
-    return lua::Userdata::check<haylen::animation2d::Animator2D>(L, 1);
+Animator2D& Animator2DBinding::check(lua_State* L) {
+    return lua::Userdata::check<Animator2D>(L, 1);
 }
 
-std::size_t Animator2DBinding::readLayer(lua_State* L, int index) {
-    const lua_Integer layer = luaL_optinteger(L, index, 1);
-    luaL_argcheck(L, layer >= 1, index, "layers are numbered from one");
-    return static_cast<std::size_t>(layer - 1);
-}
-
-int Animator2DBinding::pose(lua_State* L) {
-    lua::Userdata::emplace<haylen::animation2d::Pose2D>(L, check(L).getPosePointer());
+int Animator2DBinding::valid(lua_State* L) {
+    lua::Stack::push(L, check(L).isValid());
     return 1;
 }
 
-int Animator2DBinding::playing(lua_State* L) {
-    lua::Stack::push(L, check(L).isPlaying());
-    return 1;
-}
-
-// Plays a clip with `play(clip, {layer = 1, loop = 'loop', fade = 0})`, crossfading from the clip of the layer over the fade in seconds.
-int Animator2DBinding::play(lua_State* L) {
-    haylen::animation2d::Animator2D& animator = check(L);
-    const std::string_view clip = lua::Stack::read<std::string_view>(L, 2);
-    haylen::animation2d::Animator2D::PlayOptions options;
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
-        const lua::Options fields(L, 3, {kPlayFields});
-        lua_Integer layer = 1;
-        fields.read("layer", layer);
-        luaL_argcheck(L, layer >= 1, 3, "layers are numbered from one");
-        options.layer = static_cast<std::size_t>(layer - 1);
-        fields.read("loop", options.loop);
-        fields.read("fade", options.fade);
-    }
-
-    animator.play(clip, options);
-    return 0;
-}
-
-int Animator2DBinding::stop(lua_State* L) {
-    check(L).stop(readLayer(L, 2));
-    return 0;
-}
-
-int Animator2DBinding::setLayerWeight(lua_State* L) {
-    check(L).setLayerWeight(readLayer(L, 2), lua::Stack::read<float>(L, 3));
-    return 0;
-}
-
-int Animator2DBinding::layerWeight(lua_State* L) {
-    lua::Stack::push(L, check(L).getLayerWeight(readLayer(L, 2)));
-    return 1;
-}
-
-int Animator2DBinding::layerClip(lua_State* L) {
-    const std::string_view clip = check(L).getLayerClip(readLayer(L, 2));
+int Animator2DBinding::getClip(lua_State* L) {
+    const std::string& clip = check(L).getClip();
     if (clip.empty()) {
         lua_pushnil(L);
         return 1;
@@ -92,64 +60,171 @@ int Animator2DBinding::layerClip(lua_State* L) {
     return 1;
 }
 
-int Animator2DBinding::layerTime(lua_State* L) {
-    lua::Stack::push(L, check(L).getLayerTime(readLayer(L, 2)));
+int Animator2DBinding::setClip(lua_State* L) {
+    Animator2D& animator = check(L);
+    animator.setClip(lua_isnil(L, 3) ? std::string_view() : lua::Stack::read<std::string_view>(L, 3));
+    return 0;
+}
+
+int Animator2DBinding::playing(lua_State* L) {
+    lua::Stack::push(L, check(L).isPlaying());
     return 1;
 }
 
-int Animator2DBinding::setLayerTime(lua_State* L) {
-    check(L).setLayerTime(readLayer(L, 2), lua::Stack::read<float>(L, 3));
+int Animator2DBinding::getTime(lua_State* L) {
+    lua::Stack::push(L, check(L).getTime());
+    return 1;
+}
+
+int Animator2DBinding::setTime(lua_State* L) {
+    check(L).setTime(lua::Stack::read<float>(L, 3));
     return 0;
 }
 
-int Animator2DBinding::update(lua_State* L) {
-    haylen::animation2d::Animator2D& animator = check(L);
-    const float delta = lua::Stack::read<float>(L, 2);
-    const lua::animation::AnimationEvents::UpdateScope scope(L);
-    animator.update(delta);
+int Animator2DBinding::getSpeed(lua_State* L) {
+    lua::Stack::push(L, check(L).getSpeed());
+    return 1;
+}
+
+int Animator2DBinding::setSpeed(lua_State* L) {
+    check(L).setSpeed(lua::Stack::read<float>(L, 3));
     return 0;
 }
 
-int Animator2DBinding::sample(lua_State* L) {
-    check(L).sample();
+int Animator2DBinding::getPaused(lua_State* L) {
+    lua::Stack::push(L, check(L).isPaused());
+    return 1;
+}
+
+int Animator2DBinding::setPaused(lua_State* L) {
+    check(L).setPaused(lua::Stack::read<bool>(L, 3));
     return 0;
 }
 
-// Listens with `on('event' or 'complete', listener, {owner})`, called with the table of every event the layers pass and of every clip that played once to its end.
+int Animator2DBinding::getLoop(lua_State* L) {
+    lua::Stack::push(L, check(L).getLoop());
+    return 1;
+}
+
+int Animator2DBinding::setLoop(lua_State* L) {
+    check(L).setLoop(lua::Stack::read<haylen::animation::Loop>(L, 3));
+    return 0;
+}
+
+int Animator2DBinding::finished(lua_State* L) {
+    lua::Stack::push(L, check(L).isFinished());
+    return 1;
+}
+
+int Animator2DBinding::getSkeleton(lua_State* L) {
+    const std::shared_ptr<const haylen::animation2d::Skeleton2D>& skeleton = check(L).getSkeleton();
+    if (!skeleton) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    Skeleton2DBinding::push(L, std::const_pointer_cast<haylen::animation2d::Skeleton2D>(skeleton));
+    return 1;
+}
+
+int Animator2DBinding::setSkeleton(lua_State* L) {
+    Animator2D& animator = check(L);
+    animator.setSkeleton(lua_isnil(L, 3) ? nullptr : lua::Userdata::checkShared<haylen::animation2d::Skeleton2D>(L, 3));
+    return 0;
+}
+
+// The pose is the one the animator plays on, so reading its bones reads the last update, and a new skeleton gives the animator another pose.
+int Animator2DBinding::pose(lua_State* L) {
+    const std::shared_ptr<haylen::animation2d::Pose2D>& played = check(L).getPose();
+    if (!played) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Userdata::emplace<haylen::animation2d::Pose2D>(L, played);
+    return 1;
+}
+
+// Adds a layer with `addLayer(name, {clip, weight, loop, speed})`.
+int Animator2DBinding::addLayer(lua_State* L) {
+    Animator2D& animator = check(L);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    const lua::Options fields(L, 3, {kLayerFields});
+    Animator2D::Layer layer;
+    lua_getfield(L, 3, "clip");
+    if (lua_type(L, -1) != LUA_TSTRING) {
+        throw std::invalid_argument("A layer of an animator plays a clip, so its option \"clip\" names a clip of the skeleton of the animator.");
+    }
+    layer.clip = lua::Stack::read<std::string>(L, -1);
+    lua_pop(L, 1);
+
+    fields.read("weight", layer.weight);
+    fields.read("loop", layer.loop);
+    fields.read("speed", layer.speed);
+    animator.addLayer(name, layer);
+    return 0;
+}
+
+int Animator2DBinding::removeLayer(lua_State* L) {
+    check(L).removeLayer(lua::Stack::read<std::string_view>(L, 2));
+    return 0;
+}
+
+int Animator2DBinding::layers(lua_State* L) {
+    const std::vector<std::string> names = check(L).getLayers();
+    lua_createtable(L, static_cast<int>(names.size()), 0);
+    for (std::size_t index = 0; index < names.size(); ++index) {
+        lua::Stack::push(L, names[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Animator2DBinding::layerWeight(lua_State* L) {
+    lua::Stack::push(L, check(L).getLayerWeight(lua::Stack::read<std::string_view>(L, 2)));
+    return 1;
+}
+
+// Moves the weight of a layer with `fadeLayer(name, weight[, seconds])`, at once without seconds.
+int Animator2DBinding::fadeLayer(lua_State* L) {
+    Animator2D& animator = check(L);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    const float weight = lua::Stack::read<float>(L, 3);
+    const float seconds = lua_isnoneornil(L, 4) ? 0.0F : lua::Stack::read<float>(L, 4);
+    animator.fadeLayer(name, weight, seconds);
+    return 0;
+}
+
+// Listens with `on('event' or 'complete', listener, {owner})`, called with the table of every event the clips pass and of the end of a clip that plays once. A listener ends with its owner, and without one it takes the default owner.
 int Animator2DBinding::on(lua_State* L) {
     using Kind = lua::animation::AnimationEvents::Kind;
-    haylen::animation2d::Animator2D& animator = check(L);
+    Animator2D& animator = check(L);
     static constexpr std::array<Kind, 2> kKinds{Kind::Event, Kind::Complete};
     const Kind kind = lua::animation::AnimationEvents::readKind(L, "animator", kKinds);
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
     lua_State* main = lua::Runtime::getMainThread(L);
-    haylen::core::Signal<const haylen::animation::Event&>& signal = kind == Kind::Event ? animator.eventFired : animator.completed;
 
     // clang-format off
-    haylen::core::Connection connection = signal.connect([function = listener.function, main](const haylen::animation::Event& fired) {
+    auto slot = [function = listener.function, main](const haylen::animation::Event& fired) {
         lua::animation::AnimationEvents::notify(*function, main, {.name = fired.name, .time = fired.time, .data = &fired.data});
-    }, {.owner = listener.lifetime});
+    };
     // clang-format on
+    haylen::core::Connection connection = kind == Kind::Event ? animator.onEvent(slot, {.owner = listener.lifetime}) : animator.onComplete(slot, {.owner = listener.lifetime});
     lua::Owners::pushConnection(L, listener, std::move(connection));
     return 1;
 }
 
 std::shared_ptr<haylen::animation::StateGraphPlayer::Target> Animator2DBinding::makeTarget(lua_State* L, int object, int options) {
-    lua_Integer layer = 1;
+    std::string layer;
     if (!lua_isnoneornil(L, options)) {
         luaL_checktype(L, options, LUA_TTABLE);
         const lua::Options fields(L, options, {kTargetFields});
         fields.read("layer", layer);
-        luaL_argcheck(L, layer >= 1, options, "layers are numbered from one");
     }
 
-    return std::make_shared<haylen::animation2d::Animator2D::StateGraphTarget>(lua::Userdata::checkShared<haylen::animation2d::Animator2D>(L, object), static_cast<std::size_t>(layer - 1));
-}
-
-void Animator2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::animation2d::Animator2D>(L).property("pose", &lua::Binding::native<&pose>).property("playing", &lua::Binding::native<&playing>).function("play", &lua::Binding::native<&play>).function("stop", &lua::Binding::native<&stop>).function("setLayerWeight", &lua::Binding::native<&setLayerWeight>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("layerClip", &lua::Binding::native<&layerClip>).function("layerTime", &lua::Binding::native<&layerTime>).function("setLayerTime", &lua::Binding::native<&setLayerTime>).function("update", &lua::Binding::native<&update>).function("sample", &lua::Binding::native<&sample>).function("on", &lua::Binding::native<&on>).install();
-    lua::animation::StateGraphBinding::addTarget(L, lua::Type<haylen::animation2d::Animator2D>::kName, &makeTarget);
-    lua::SnapshotSubjects::add<haylen::animation2d::Animator2D>(L);
+    return std::make_shared<Animator2D::StateGraphTarget>(lua::Userdata::check<Animator2D>(L, object), std::move(layer));
 }
 
 } // namespace haylen::lua::animation2d

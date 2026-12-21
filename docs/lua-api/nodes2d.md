@@ -43,7 +43,7 @@ A [description](nodes.md#descriptions) of 2D nodes names the `dimension` `2` at 
 
 ### Components of 2D nodes
 
-The engine registers these [component types](nodes.md#component) for 2D nodes. The first four belong to the group `drawable2d` of what a node shows, so a node holds at most one of them. A texture, a font and an effect load by their package paths, and the functions of [`haylen.graphics2d`](graphics2d.md#components-of-nodes) and [`haylen.particles2d`](particles2d.md#particles-of-nodes) hand a component what code made.
+The engine registers these [component types](nodes.md#component) for 2D nodes. The first five belong to the group `drawable2d` of what a node shows, so a node holds at most one of them. A texture, a font and an effect load by their package paths, and the functions of [`haylen.graphics2d`](graphics2d.md#components-of-nodes) and [`haylen.particles2d`](particles2d.md#particles-of-nodes) hand a component what code made.
 
 #### sprite2d
 
@@ -102,6 +102,15 @@ A nine-slice frame of a size around its pivot, whose pieces turn and scale with 
 | `borderScale` | number | `1` | The scale of the borders. |
 | `layer` | integer | `0` | The layer, which the world layer of the node adds to. |
 
+#### skeleton2d
+
+Draws the pose of the [`animator2d`](#animator2d) of its node in the space of the node, whose world transform turns, scales and moves it, whose world color multiplies its color and whose world layer adds to its own. A node without an animator, or with one without a skeleton, draws nothing.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `color` | color | white | Multiplies the color of every slot. |
+| `layer` | integer | `0` | The layer, which the world layer of the node adds to. |
+
 #### particles2d
 
 The particles of an effect or of one emitter, born at the place of their node, turned and scaled with it, which advance after the scenes update while their node is on. The draw never leaves them out. A clone of the node plays particles of its own.
@@ -130,6 +139,10 @@ sword:component('sprite2d'):set('flipHorizontal', true)
 #### body2d
 
 A rigid body of 2D physics at its node, which builds in the world that the tree is attached to and moves its node or follows it. The engine registers it with the 2D physics, and [`haylen.physics2d`](physics2d.md#the-body2d-component) lists its properties and finds the body that it built.
+
+#### animator2d
+
+An animator of the clips of a skeleton at its node, which poses the pose that the [`skeleton2d`](#skeleton2d) of the node draws in the update phase of the tree. The engine registers it with the 2D animation, and [`haylen.animation2d`](animation2d.md#animator2d) lists its properties and its handle, which plays clips and layers.
 
 ## NodeTree2D
 
@@ -467,7 +480,7 @@ scene.push({
 
 ### Animating nodes
 
-A sprite animator that [`animation2d.newSpriteAnimator(component)`](animation2d.md#animation2dnewspriteanimatorsprite) makes for a `sprite2d` component shows its frames on the sprite of the component.
+A sprite animator that [`animation2d.newSpriteAnimator(component)`](animation2d.md#animation2dnewspriteanimatorsprite) makes for a `sprite2d` component shows its frames on the sprite of the component, and the [`animator2d`](#animator2d) component plays the clips of a skeleton that the `skeleton2d` component of its node draws.
 
 ```lua
 local animation2d = require('haylen.animation2d')

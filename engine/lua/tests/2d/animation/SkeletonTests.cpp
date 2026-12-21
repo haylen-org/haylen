@@ -17,7 +17,7 @@ class SkeletonLuaTest : public ::testing::Test {
     }
 };
 
-TEST_F(SkeletonLuaTest, PosesAndDrawsSkeletonsThroughAnimators) {
+TEST_F(SkeletonLuaTest, PosesSkeletonsThroughClipPlayers) {
     test::LuaFixture fixture = makeFixture();
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
@@ -25,46 +25,19 @@ TEST_F(SkeletonLuaTest, PosesAndDrawsSkeletonsThroughAnimators) {
         assets = require('haylen.assets')
         local skeleton = assets.load('hero.skeleton')
         hero = animation2d.newPose(skeleton, {x = 200, y = 300, skin = 'sword'})
-        animator = animation2d.newAnimator(hero)
+        player = animation2d.newClipPlayer(skeleton, 'wave')
         heard = {}
-        animator:on('event', function(event) heard[#heard + 1] = string.format('%s %.1f %s %d', event.name, event.time, event.data.foot, event.data.weight) end, {owner = animator})
-        animator:play('wave')
-        animator:update(0.6)
+        player:on('event', function(event) heard[#heard + 1] = string.format('%s %.1f %s %d', event.name, event.time, event.data.foot, event.data.weight) end, {owner = player})
+        player:update(0.6)
+        player:sample(hero)
         local bone = hero:bone('lower')
         local x, y = hero:point('tip')
-        return #skeleton.bones .. ' ' .. table.concat(skeleton.clips, ',') .. ' ' .. hero.skin .. ' ' .. string.format('%.1f %.1f', bone.worldX, x) .. ' ' .. table.concat(heard, ',') .. ' ' .. animator:layerClip(1)
+        return #skeleton.bones .. ' ' .. table.concat(skeleton.clips, ',') .. ' ' .. hero.skin .. ' ' .. string.format('%.1f %.1f', bone.worldX, x) .. ' ' .. table.concat(heard, ',') .. ' ' .. player.clip
     )"), "5 flap,lift,wave sword 234.3 258.5 step 0.5 left 2 wave");
     // clang-format on
-    EXPECT_EQ(fixture.lua("animator:play('lift', {fade = 0.2, loop = 'once'}) hero:setIkTarget('reach', 220, 250) hero:setIkMix('reach', 1) animator:update(0.1) local bounds = hero:bounds() return tostring(bounds.width > 0) .. ' ' .. hero.skeleton:duration('lift')"), "true 1.0");
-    EXPECT_EQ(fixture.lua("animator:play('flap', {layer = 2}) animator:setLayerWeight(2, 0.25) animator:setLayerTime(2, 0.5) return animator:layerWeight(2) .. ' ' .. animator:layerTime(2) .. ' ' .. animator:layerWeight(3)"), "0.25 0.5 1.0");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(animator.play, animator, 'fly') return message:match('The skeleton.*')"), "The skeleton has no clip \"fly\".");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(animator.on, animator, 'frame', function() end) return message:match('The .*')"), "The animator has no event \"frame\". Its events are \"event\" and \"complete\".");
+    EXPECT_EQ(fixture.lua("hero:setIkTarget('reach', 220, 250) hero:setIkMix('reach', 1) hero:computeWorldTransforms() local bounds = hero:bounds() return tostring(bounds.width > 0) .. ' ' .. hero.skeleton:duration('lift')"), "true 1.0");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation2d.newClipPlayer, hero.skeleton, 'fly') return message:match('The skeleton.*')"), "The skeleton has no clip \"fly\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(animation2d.newSkeleton, {bones = {{name = 'root', x = 'left'}}}, assets.load('hero.json', 'spriteAtlas2d')) return message:match('The key.*')"), "The key \"bones[0].x\" of \"animation2d.newSkeleton\" needs a number, not \"left\".");
-}
-
-TEST_F(SkeletonLuaTest, RollsBackTheLayersOfAnAnimatorThroughTheSnapshots) {
-    test::LuaFixture fixture = makeFixture();
-    // clang-format off
-    EXPECT_EQ(fixture.lua(R"(
-        animation2d = require('haylen.animation2d')
-        snapshots = require('haylen.snapshots')
-        hero = animation2d.newPose(require('haylen.assets').load('hero.skeleton'))
-        animator = animation2d.newAnimator(hero)
-        snapshots.add('animators', animator)
-        animator:play('wave')
-        snapshots.save(0)
-        animator:update(0.3)
-        animator:play('lift', {fade = 0.2})
-        animator:update(0.1)
-        local ahead = snapshots.save(1)
-        snapshots.restore(0)
-        local first = animator:layerClip(1) .. ' ' .. animator:layerTime(1)
-        animator:update(0.3)
-        animator:play('lift', {fade = 0.2})
-        animator:update(0.1)
-        return first .. ' ' .. tostring(snapshots.save(1) == ahead) .. ' ' .. animator:layerClip(1)
-    )"), "wave 0.0 true lift");
-    // clang-format on
 }
 
 TEST_F(SkeletonLuaTest, PlaysOneClipIntoAPose) {

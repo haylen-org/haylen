@@ -1,240 +1,240 @@
 #include "haylen/2d/animation/Animator2D.hpp"
-#include "haylen/core/Fnv1a.hpp"
 
 #include <algorithm>
-#include <bit>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
+
+#include "2d/animation/AnimatorComponent2D.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+#include "haylen/nodes/NodeTree.hpp"
 
 namespace haylen::animation2d {
 
-Animator2D::Animator2D(std::shared_ptr<Pose2D> animatedPose) : pose(std::move(animatedPose)) {
-    if (!pose) {
-        throw std::invalid_argument("An animator needs the pose it animates.");
+Animator2D::Animator2D(nodes::Component animator) : component(std::move(animator)) {
+    if (dynamic_cast<const AnimatorComponent2D*>(component.getType().get()) == nullptr) {
+        throw std::invalid_argument("An animator handle needs an \"animator2d\" component.");
     }
 }
 
-Animator2D::Layer& Animator2D::getLayer(std::size_t index) {
-    if (index >= kMaxLayers) {
-        throw std::out_of_range("An animator has at most " + std::to_string(kMaxLayers) + " layers.");
-    }
-
-    if (index >= layers.size()) {
-        layers.resize(index + 1);
-    }
-
-    return layers[index];
+const std::shared_ptr<const Skeleton2D>& Animator2D::getSkeleton() const {
+    return AnimatorComponent2D::find(component).entry.skeleton;
 }
 
-void Animator2D::play(std::string_view clip, const PlayOptions& options) {
-    if (!(options.fade >= 0.0F)) {
-        throw std::invalid_argument("A fade lasts zero seconds or more.");
+void Animator2D::setSkeleton(std::shared_ptr<const Skeleton2D> value) {
+    AnimatorComponent2D::find(component).entry.setSkeleton(std::move(value));
+}
+
+const std::shared_ptr<Pose2D>& Animator2D::getPose() const {
+    return AnimatorComponent2D::find(component).entry.pose;
+}
+
+// The drawer asks for the pose of every node it draws, so the walk over the types of the tree allocates nothing.
+const Pose2D* Animator2D::findPose(const nodes::Node& node) {
+    nodes::ComponentStore& store = node.getTree().getComponents();
+    for (std::size_t place = 0; place < store.getColumnCount(); ++place) {
+        const nodes::ComponentStore::Column column = store.getColumn(place);
+        if (dynamic_cast<const AnimatorComponent2D*>(&column.pool.getType()) == nullptr) {
+            continue;
+        }
+
+        const std::uint32_t index = node.getIndex() < column.indices.size() ? column.indices[node.getIndex()] : nodes::ComponentStore::kAbsent;
+        if (index == nodes::ComponentStore::kAbsent) {
+            return nullptr;
+        }
+
+        return static_cast<AnimatorComponent2D::Pool&>(column.pool).at(index).pose.get();
     }
 
-    auto player = std::make_unique<ClipPlayer2D>(pose->getSkeletonPointer(), clip, ClipPlayer2D::Options{.loop = options.loop});
-    Layer& layer = getLayer(options.layer);
-    layer.previous = options.fade > 0.0F ? std::move(layer.current) : nullptr;
-    layer.current = std::move(player);
-    layer.fade = 0.0F;
-    layer.fadeDuration = options.fade;
+    return nullptr;
+}
+
+const std::string& Animator2D::getClip() const {
+    return AnimatorComponent2D::find(component).entry.clip;
+}
+
+void Animator2D::setClip(std::string_view name) {
+    if (!name.empty()) {
+        requireClip(name);
+    }
+
+    AnimatorComponent2D::find(component).entry.setClip(std::string(name));
+}
+
+void Animator2D::requireClip(std::string_view name) const {
+    const AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(component).entry;
+    if (!entry.skeleton) {
+        throw std::invalid_argument(std::format("The animator of \"{}\" has no skeleton, so it has no clip \"{}\" to play. Give it a skeleton first.", component.getNode().getPath(), name));
+    }
+    if (!entry.hasClip(name)) {
+        throw std::invalid_argument(std::format("The skeleton of the animator of \"{}\" holds no clip named \"{}\".", component.getNode().getPath(), name));
+    }
+}
+
+bool Animator2D::isPlaying() const {
+    return AnimatorComponent2D::find(component).entry.playback.player != nullptr;
+}
+
+const Clip2D* Animator2D::getPlayingClip() const {
+    const AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(component).entry;
+    return entry.playback.player ? &entry.playback.player->getClip() : nullptr;
+}
+
+float Animator2D::getTime() const {
+    return AnimatorComponent2D::find(component).entry.getTime();
+}
+
+void Animator2D::setTime(float value) {
+    AnimatorComponent2D::find(component).entry.setTime(value);
+}
+
+float Animator2D::getElapsed() const {
+    const AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(component).entry;
+    return entry.playback.player ? entry.playback.player->getElapsed() : 0.0F;
+}
+
+float Animator2D::getSpeed() const {
+    return AnimatorComponent2D::find(component).entry.getSpeed();
+}
+
+void Animator2D::setSpeed(float value) {
+    AnimatorComponent2D::find(component).entry.setSpeed(value);
+}
+
+bool Animator2D::isPaused() const {
+    return AnimatorComponent2D::find(component).entry.isPaused();
+}
+
+void Animator2D::setPaused(bool value) {
+    AnimatorComponent2D::find(component).entry.setPaused(value);
+}
+
+animation::Loop Animator2D::getLoop() const {
+    return AnimatorComponent2D::find(component).entry.getLoop();
+}
+
+void Animator2D::setLoop(animation::Loop value) {
+    AnimatorComponent2D::find(component).entry.setLoop(value);
+}
+
+bool Animator2D::isFinished() const {
+    const AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(component).entry;
+    return entry.playback.player && entry.playback.player->isFinished();
+}
+
+void Animator2D::addLayer(std::string_view name, const Layer& layer) {
+    AnimatorComponent2D::find(component).entry.addLayer(name, layer);
+}
+
+void Animator2D::removeLayer(std::string_view name) {
+    std::erase_if(AnimatorComponent2D::find(component).entry.layers, [name](const AnimatorComponent2D::Layer& layer) { return layer.name == name; });
+}
+
+std::vector<std::string> Animator2D::getLayers() const {
+    std::vector<std::string> names;
+    for (const AnimatorComponent2D::Layer& layer : AnimatorComponent2D::find(component).entry.layers) {
+        names.push_back(layer.name);
+    }
+
+    return names;
+}
+
+float Animator2D::getLayerWeight(std::string_view name) const {
+    return AnimatorComponent2D::find(component).entry.getLayer(name).settings.weight;
+}
+
+void Animator2D::fadeLayer(std::string_view name, float weight, float seconds) {
+    AnimatorComponent2D::Layer& layer = AnimatorComponent2D::find(component).entry.getLayer(name);
+    if (!(weight >= 0.0F && weight <= 1.0F)) {
+        throw std::invalid_argument(std::format("The weight of the layer \"{}\" must be from 0 to 1, while it was given {}.", name, weight));
+    }
+    if (!std::isfinite(seconds) || seconds < 0.0F) {
+        throw std::invalid_argument(std::format("The layer \"{}\" fades over a finite number of seconds from zero, while it was given {}.", name, seconds));
+    }
+
+    layer.target = weight;
+    if (seconds == 0.0F) {
+        layer.settings.weight = weight;
+        layer.rate = 0.0F;
+        return;
+    }
+
+    layer.rate = std::abs(weight - layer.settings.weight) / seconds;
 }
 
 void Animator2D::save(State& state) const {
-    state.layers.resize(layers.size());
-    for (std::size_t index = 0; index < layers.size(); ++index) {
-        const Layer& layer = layers[index];
-        State::Layer& saved = state.layers[index];
-        savePlayer(layer.current, saved.current, saved.currentPlayer);
-        savePlayer(layer.previous, saved.previous, saved.previousPlayer);
-        saved.fade = layer.fade;
-        saved.fadeDuration = layer.fadeDuration;
-        saved.weight = layer.weight;
-    }
+    AnimatorComponent2D::find(component).entry.save(state);
 }
 
-void Animator2D::savePlayer(const std::unique_ptr<ClipPlayer2D>& player, std::string& clip, std::optional<ClipPlayer2D::State>& saved) {
-    if (!player) {
-        clip.clear();
-        saved.reset();
-        return;
-    }
-
-    clip = player->getClip().name;
-    saved = player->save();
-}
-
-// The players of the clips that the layers play already keep playing, so a restore makes a player only for a clip that changed since the save.
 void Animator2D::restore(const State& state) {
-    layers.resize(state.layers.size());
-    for (std::size_t index = 0; index < layers.size(); ++index) {
-        const State::Layer& saved = state.layers[index];
-        Layer& layer = layers[index];
-        restorePlayer(layer.current, saved.current, saved.currentPlayer);
-        restorePlayer(layer.previous, saved.previous, saved.previousPlayer);
-        layer.fade = saved.fade;
-        layer.fadeDuration = saved.fadeDuration;
-        layer.weight = saved.weight;
-    }
-
-    sample();
-}
-
-void Animator2D::restorePlayer(std::unique_ptr<ClipPlayer2D>& player, const std::string& clip, const std::optional<ClipPlayer2D::State>& saved) const {
-    if (!saved) {
-        player.reset();
-        return;
-    }
-
-    if (!player || player->getClip().name != clip) {
-        player = std::make_unique<ClipPlayer2D>(pose->getSkeletonPointer(), clip, ClipPlayer2D::Options{});
-    }
-
-    player->restore(*saved);
+    AnimatorComponent2D::find(component).entry.restore(state);
 }
 
 std::uint64_t Animator2D::computeStateHash() const {
-    core::Fnv1a<std::uint64_t> hash;
-    for (const Layer& layer : layers) {
-        for (const ClipPlayer2D* player : {layer.current.get(), layer.previous.get()}) {
-            hash.mix(player != nullptr ? 1U : 0U);
-            if (player != nullptr) {
-                hash.mix(static_cast<std::uint64_t>(player->getClip().name.size()));
-                hash.mix(player->getClip().name);
-                player->save().mix(hash);
-            }
-        }
-
-        hash.mix(std::bit_cast<std::uint32_t>(layer.fade));
-        hash.mix(std::bit_cast<std::uint32_t>(layer.fadeDuration));
-        hash.mix(std::bit_cast<std::uint32_t>(layer.weight));
-    }
-
-    return hash.getValue();
+    return AnimatorComponent2D::find(component).entry.computeStateHash();
 }
 
-void Animator2D::stop(std::size_t layer) {
-    if (layer < layers.size()) {
-        layers[layer] = Layer{.weight = layers[layer].weight};
-    }
+core::Connection Animator2D::onEvent(core::Signal<const animation::Event&>::Slot slot, core::Signal<const animation::Event&>::Options options) {
+    return AnimatorComponent2D::find(component).entry.listeners->eventFired.connect(std::move(slot), std::move(options));
 }
 
-void Animator2D::setLayerWeight(std::size_t layer, float value) {
-    getLayer(layer).weight = std::clamp(value, 0.0F, 1.0F);
-}
-
-float Animator2D::getLayerWeight(std::size_t layer) const {
-    return layer < layers.size() ? layers[layer].weight : 1.0F;
-}
-
-std::string_view Animator2D::getLayerClip(std::size_t layer) const {
-    return layer < layers.size() && layers[layer].current ? std::string_view(layers[layer].current->getClip().name) : std::string_view();
-}
-
-float Animator2D::getLayerTime(std::size_t layer) const {
-    return layer < layers.size() && layers[layer].current ? layers[layer].current->getTime() : 0.0F;
-}
-
-float Animator2D::getLayerElapsed(std::size_t layer) const {
-    return layer < layers.size() && layers[layer].current ? layers[layer].current->getElapsed() : 0.0F;
-}
-
-void Animator2D::setLayerTime(std::size_t layer, float time) {
-    if (layer < layers.size() && layers[layer].current) {
-        layers[layer].current->setTime(time);
-    }
-}
-
-// A layer that crossfades samples both clips over the pose before the layer, and the pose becomes their blend by the share of the fade, mixed in by the weight of the layer.
-void Animator2D::sample() {
-    pose->setRest();
-    for (const Layer& layer : layers) {
-        if (!layer.current || layer.weight <= 0.0F) {
-            continue;
-        }
-
-        const float mix = layer.previous && layer.fadeDuration > 0.0F ? std::min(1.0F, layer.fade / layer.fadeDuration) : 1.0F;
-        if (mix >= 1.0F) {
-            layer.current->sample(*pose, layer.weight);
-            continue;
-        }
-
-        pose->save(before);
-        layer.previous->sample(*pose, 1.0F);
-        pose->save(faded);
-        pose->restore(before);
-        layer.current->sample(*pose, 1.0F);
-        pose->blend(before, faded, mix, layer.weight);
-    }
-
-    pose->computeWorldTransforms();
-}
-
-void Animator2D::update(float deltaSeconds) {
-    // Listeners may play other clips and update the animator again, so the events of an update wait in a list of their own that the next update reuses, pointing into the clips of the skeleton, which outlive every player.
-    std::vector<Passed> found = std::move(passed);
-    found.clear();
-    for (Layer& layer : layers) {
-        if (!layer.current) {
-            continue;
-        }
-
-        const bool completes = layer.current->advance(deltaSeconds);
-        const Clip2D& clip = layer.current->getClip();
-        for (const std::size_t event : layer.current->getPassed()) {
-            found.push_back({.event = &clip.events[event], .clip = &clip});
-        }
-
-        if (completes) {
-            found.push_back({.clip = &clip, .time = layer.current->getTime()});
-        }
-
-        if (layer.previous) {
-            (void)layer.previous->advance(deltaSeconds);
-            layer.fade += deltaSeconds;
-            if (layer.fade >= layer.fadeDuration) {
-                layer.previous.reset();
-            }
-        }
-    }
-
-    sample();
-    for (const Passed& entry : found) {
-        if (entry.event != nullptr) {
-            eventFired.emit(*entry.event);
-        } else {
-            completed.emit({.time = entry.time, .name = entry.clip->name});
-        }
-    }
-
-    found.clear();
-    passed = std::move(found);
-}
-
-bool Animator2D::isPlaying() const noexcept {
-    return std::ranges::any_of(layers, [](const Layer& layer) { return layer.current && (!layer.current->isFinished() || layer.previous); });
+core::Connection Animator2D::onComplete(core::Signal<const animation::Event&>::Slot slot, core::Signal<const animation::Event&>::Options options) {
+    return AnimatorComponent2D::find(component).entry.listeners->completed.connect(std::move(slot), std::move(options));
 }
 
 bool Animator2D::StateGraphTarget::hasClip(std::string_view name) const {
-    return animator->getPose().getSkeleton().findClip(name) != nullptr;
+    return AnimatorComponent2D::find(animator.getComponent()).entry.hasClip(name);
 }
 
 float Animator2D::StateGraphTarget::getTime() const {
-    return animator->getLayerTime(layer);
+    if (layer.empty()) {
+        return animator.getTime();
+    }
+
+    const AnimatorComponent2D::Layer& played = AnimatorComponent2D::find(animator.getComponent()).entry.getLayer(layer);
+    return played.playback.player ? played.playback.player->getTime() : 0.0F;
 }
 
 float Animator2D::StateGraphTarget::getElapsed() const {
-    return animator->getLayerElapsed(layer);
+    if (layer.empty()) {
+        return animator.getElapsed();
+    }
+
+    const AnimatorComponent2D::Layer& played = AnimatorComponent2D::find(animator.getComponent()).entry.getLayer(layer);
+    return played.playback.player ? played.playback.player->getElapsed() : 0.0F;
 }
 
 float Animator2D::StateGraphTarget::getCycleDuration() const {
-    const Clip2D* clip = animator->getPose().getSkeleton().findClip(animator->getLayerClip(layer));
-    return clip != nullptr ? clip->duration : 0.0F;
+    if (layer.empty()) {
+        const Clip2D* playing = animator.getPlayingClip();
+        return playing != nullptr ? playing->duration : 0.0F;
+    }
+
+    const AnimatorComponent2D::Layer& played = AnimatorComponent2D::find(animator.getComponent()).entry.getLayer(layer);
+    return played.playback.player ? played.playback.player->getClip().duration : 0.0F;
 }
 
+// The clip of the state before plays on and fades out over the fade of the transition, while the clip of the new state takes the loop mode of a state.
 void Animator2D::StateGraphTarget::play(const std::string& clip, float share, float fade) {
-    animator->play(clip, {.layer = layer, .fade = fade});
-    animator->setLayerTime(layer, share * getCycleDuration());
+    animator.requireClip(clip);
+    AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(animator.getComponent()).entry;
+    if (layer.empty()) {
+        entry.crossFade(clip, fade);
+        animator.setLoop(animation::Loop::Loop);
+        animator.setTime(share * getCycleDuration());
+        return;
+    }
+
+    AnimatorComponent2D::Layer& played = entry.getLayer(layer);
+    played.settings.loop = animation::Loop::Loop;
+    entry.crossFadeLayer(played, clip, fade);
+    played.playback.player->setTime(share * getCycleDuration());
 }
 
 } // namespace haylen::animation2d

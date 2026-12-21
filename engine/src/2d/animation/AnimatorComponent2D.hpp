@@ -1,0 +1,237 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "haylen/2d/animation/Animator2D.hpp"
+#include "haylen/2d/animation/Clip2D.hpp"
+#include "haylen/2d/animation/ClipPlayer2D.hpp"
+#include "haylen/2d/animation/Pose2D.hpp"
+#include "haylen/2d/animation/Skeleton2D.hpp"
+#include "haylen/core/Fnv1a.hpp"
+#include "haylen/core/Signal.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentType.hpp"
+#include "haylen/nodes/Node.hpp"
+
+namespace haylen::animation2d {
+
+// The `animator2d` component type of 2D nodes. Each animator keeps a pose of the skeleton that the app gives it, plays the clips of the skeleton on the pose by name in the update phase, with its layers over its clip, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase.
+class AnimatorComponent2D final : public nodes::ComponentType {
+  public:
+    // The listeners of one animator, which outlive it while an event for them waits, and which hear nothing once it is gone.
+    struct Listeners {
+        core::Signal<const animation::Event&> eventFired;
+        core::Signal<const animation::Event&> completed;
+        bool alive = true;
+    };
+
+    // An event that an update passed, or the end of a clip that plays once when `event` is null, waiting for the listeners, with the skeleton that holds its clip.
+    struct Pending {
+        std::shared_ptr<Listeners> listeners{};
+        std::shared_ptr<const Skeleton2D> skeleton{};
+        const Clip2D* clip = nullptr;
+        const animation::Event* event = nullptr;
+
+        // The time a clip that plays once ended at, for a pending end without an event.
+        float time = 0.0F;
+    };
+
+    // The events that the pools of every tree keep until `deliverEvents`, and the list that a delivery walks, which the next one reuses.
+    struct Queue {
+        std::vector<Pending> pending;
+        std::vector<Pending> delivering;
+    };
+
+    // A clip that plays, with the clip it took over from in a crossfade, which plays on without reporting its events and gives way to it over the seconds of the fade.
+    struct Playback {
+        std::unique_ptr<ClipPlayer2D> player{};
+        std::unique_ptr<ClipPlayer2D> fading{};
+        float fade = 0.0F;
+        float fadeDuration = 0.0F;
+
+        // The share of the playing clip in the crossfade, 1 without a clip that fades out.
+        [[nodiscard]] float getMix() const noexcept;
+        void stop() noexcept;
+
+        // Copies the places of the players and the fade into `saved`, reusing its memory.
+        void save(Animator2D::State::Playback& saved) const;
+
+        // Takes back the places that `save` copied into the player of the clip that the caller started, and makes a player of the clip that fades out only when it changed.
+        void restore(const Animator2D::State::Playback& saved, const std::shared_ptr<const Skeleton2D>& skeleton);
+        void mix(core::Fnv1a<std::uint64_t>& hash) const noexcept;
+    };
+
+    // One layer of an animator: its settings, the weight it fades to at a rate of weight per second, and the clip it plays.
+    struct Layer {
+        std::string name{};
+        Animator2D::Layer settings{};
+        float target = 0.0F;
+        float rate = 0.0F;
+        Playback playback{};
+    };
+
+    // One animator, which is the values of its component: the clip it plays or waits for, how it plays, its skeleton with the pose, and its layers.
+    struct Entry {
+        nodes::Node node{};
+        std::shared_ptr<Queue> queue{};
+        std::string clip{};
+        ClipPlayer2D::Options options{};
+        Playback playback{};
+        std::shared_ptr<const Skeleton2D> skeleton{};
+        std::shared_ptr<Pose2D> pose{};
+        std::vector<Layer> layers{};
+        std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
+
+        // The pose before a crossfade and the pose of the clip that fades out, which every crossfade reuses, so an update allocates nothing once they have grown.
+        Pose2D::Snapshot before{};
+        Pose2D::Snapshot faded{};
+
+        static void describe(core::TypeBuilder<Entry>& type);
+
+        // The name of the clip that plays, which plays from its start once the skeleton holds a clip of that name, or stops the animator while it holds none.
+        [[nodiscard]] const std::string& getClip() const noexcept {
+            return clip;
+        }
+        void setClip(std::string value);
+
+        // How the playing clip plays, or how the next clip starts while none plays, with the errors of `ClipPlayer2D`.
+        [[nodiscard]] float getTime() const noexcept;
+        void setTime(float value);
+        [[nodiscard]] float getSpeed() const noexcept;
+        void setSpeed(float value);
+        [[nodiscard]] animation::Loop getLoop() const noexcept;
+        void setLoop(animation::Loop value) noexcept;
+        [[nodiscard]] bool isPaused() const noexcept;
+        void setPaused(bool value) noexcept;
+
+        // Whether the skeleton holds a clip of the name.
+        [[nodiscard]] bool hasClip(std::string_view name) const noexcept;
+
+        // Starts the clip that the animator names when its skeleton holds a clip of that name, or stops playing without one. It ends a crossfade.
+        void start();
+
+        // Plays the clip of the name from its start, as `setClip` does, while the clip that played fades out over the seconds, or at once for zero seconds or no clip that played.
+        void crossFade(std::string name, float seconds);
+
+        // Gives the animator a skeleton, with a new pose at its rest, or takes it away for null, and starts its clip and the clips of its layers again.
+        void setSkeleton(std::shared_ptr<const Skeleton2D> value);
+
+        // Adds a layer and starts its clip, with the errors of `Animator2D::addLayer`.
+        void addLayer(std::string_view name, const Animator2D::Layer& settings);
+
+        // Starts the clip that the layer names when the skeleton holds it, or stops the layer without that clip. It ends a crossfade of the layer.
+        void startLayer(Layer& layer);
+
+        // Plays the clip of the name on the layer from its start, while the clip of the layer fades out over the seconds, as `crossFade` does for the clip of the animator.
+        void crossFadeLayer(Layer& layer, std::string name, float seconds);
+
+        // The layer of the name, or null.
+        [[nodiscard]] Layer* findLayer(std::string_view name) noexcept;
+
+        // The layer of the name. Throws `std::invalid_argument` for a name of no layer.
+        [[nodiscard]] Layer& getLayer(std::string_view name);
+
+        // Whether a clip of the animator or of a layer plays.
+        [[nodiscard]] bool isPlaying() const noexcept;
+
+        // Whether the time of the animator stands still, for its clip, the clips of its layers and the fades.
+        [[nodiscard]] bool isHeld() const noexcept;
+
+        // Moves the clips, their crossfades and the weights of the layers by the time, and queues the events that the playing clips passed.
+        void advance(float deltaSeconds);
+
+        // Poses the pose from the rest pose, the clip of the animator and the layers in order, and computes its world transforms.
+        void sample();
+
+        // Moves a clip and its crossfade by the time, queuing the events that the playing clip passed.
+        void advancePlayback(Playback& played, float step);
+        void samplePlayback(const Playback& played, float weight);
+
+        // The state of the animator for the snapshots, with the errors of `Animator2D::restore`.
+        void save(Animator2D::State& state) const;
+        void restore(const Animator2D::State& state);
+        [[nodiscard]] std::uint64_t computeStateHash() const noexcept;
+
+        // Throws `std::invalid_argument` for a saved clip or clip that fades out that the skeleton lacks.
+        void requireSavedClips(const std::string& played, const Animator2D::State::Playback& saved) const;
+    };
+
+    class Pool final : public nodes::ComponentPool {
+      public:
+        Pool(const AnimatorComponent2D& animatorType, std::shared_ptr<Queue> events) noexcept : ComponentPool(animatorType), queue(std::move(events)) {}
+        ~Pool() override;
+
+        Pool(const Pool&) = delete;
+        Pool& operator=(const Pool&) = delete;
+
+        [[nodiscard]] std::size_t size() const noexcept override {
+            return entries.size();
+        }
+        void add(const nodes::Node& node) override;
+        void remove(std::size_t index) override;
+        [[nodiscard]] void* getValues(std::size_t index) noexcept override {
+            return entries[index].get();
+        }
+        [[nodiscard]] const void* getValues(std::size_t index) const noexcept override {
+            return entries[index].get();
+        }
+        void copy(std::size_t index, const nodes::Node& node) override;
+        void run(Phase phase, const Batch& batch) override;
+
+        // Whether an animator whose node is on plays a clip that moves, crossfades or fades the weight of a layer.
+        [[nodiscard]] bool isAnimating(std::span<const std::uint8_t> active) const override;
+
+        [[nodiscard]] Entry& at(std::size_t index) noexcept {
+            return *entries[index];
+        }
+
+      private:
+        std::shared_ptr<Queue> queue;
+        std::vector<std::unique_ptr<Entry>> entries;
+    };
+
+    // The pool and the state of the animator of a component.
+    struct Target {
+        Pool& pool;
+        Entry& entry;
+    };
+
+    // Registers the values of an animator in the types of the engine.
+    explicit AnimatorComponent2D(core::TypeRegistry& types);
+
+    // Finds the animator of a component of this type, with the errors of `nodes::ComponentStore::locate`.
+    [[nodiscard]] static Target find(const nodes::Component& component);
+
+    [[nodiscard]] std::string_view getName() const noexcept override {
+        return "animator2d";
+    }
+    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+        return kPhases;
+    }
+    [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
+        return kDimensions;
+    }
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
+
+    // Runs the listeners of the events that the animators of every tree passed since the last delivery, in the order they passed them.
+    void deliverEvents() const;
+
+  private:
+    static constexpr std::array<Phase, 1> kPhases{Phase::Update};
+    static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
+
+    std::shared_ptr<Queue> queue = std::make_shared<Queue>();
+};
+
+} // namespace haylen::animation2d
