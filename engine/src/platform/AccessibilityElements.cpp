@@ -61,6 +61,15 @@ std::optional<math::Rect> AccessibilityElements::getScreenBounds(std::uint64_t i
     return place(id).shown;
 }
 
+std::optional<math::Rect> AccessibilityElements::getScreenBox(std::uint64_t id) const {
+    const std::scoped_lock lock(mutex);
+    if (!nodes.contains(id)) {
+        return std::nullopt;
+    }
+
+    return place(id).placed;
+}
+
 std::vector<std::uint64_t> AccessibilityElements::getChildren(std::uint64_t parent) const {
     const std::scoped_lock lock(mutex);
     if (parent == 0) {

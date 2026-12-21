@@ -98,7 +98,7 @@ Returns the elements of the [screen reader tree](#screen-readers) of the last fr
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `id` | integer | The id of the element. It stays the same while its node stays where it is. |
+| `id` | integer | The id of the element. It stays the same while its node lives, and no two GUIs share one. |
 | `parent` | integer | The id of the element that holds it, or `0` at the top. |
 | `role` | string | What the element is: `'group'`, `'text'`, `'heading'`, `'image'`, `'button'`, `'checkBox'`, `'switch'`, `'radioGroup'`, `'radioButton'`, `'tabList'`, `'tab'`, `'slider'`, `'textField'`, `'comboBox'`, `'progressBar'`, `'list'`, `'menu'`, `'menuItem'`, `'scrollArea'`, `'link'`, `'dialog'`, `'alert'` or `'playArea'`. |
 | `label` | string | What the screen reader says the element is. |
@@ -106,6 +106,7 @@ Returns the elements of the [screen reader tree](#screen-readers) of the last fr
 | `hint` | string | What the element does, which screen readers say after a pause. |
 | `bounds` | `Rect` | The part of the element that shows, in design units. An element that a scroll area hides has a line without area on the edge of the area toward it. |
 | `disabled`, `checked`, `selected`, `focused`, `expanded`, `busy` | boolean | The states of the element. |
+| `clipsChildren` | boolean | Whether the element cuts the elements under it to its bounds, as an area that scrolls does. |
 | `actions` | list of strings | What a screen reader can do with it: `'focus'`, `'activate'`, `'increment'` and `'decrement'`. |
 
 ```lua

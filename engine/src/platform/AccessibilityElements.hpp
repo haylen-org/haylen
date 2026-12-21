@@ -47,6 +47,9 @@ class AccessibilityElements final {
     // The part of the element that its ancestors show on the screen, or nothing for an element that the tree lacks.
     [[nodiscard]] std::optional<math::Rect> getScreenBounds(std::uint64_t id) const;
 
+    // The whole box of the element on the screen before its ancestors cut it, or nothing for an element that the tree lacks.
+    [[nodiscard]] std::optional<math::Rect> getScreenBox(std::uint64_t id) const;
+
     // The children of an element, or of the root for 0, in the order that a reader moves through them.
     [[nodiscard]] std::vector<std::uint64_t> getChildren(std::uint64_t parent) const;
 

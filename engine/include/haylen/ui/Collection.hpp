@@ -426,6 +426,7 @@ class Collection : public Component {
     [[nodiscard]] double getItemStart(std::size_t index) const;
     [[nodiscard]] double getViewStart() const noexcept;
     [[nodiscard]] math::Rect getItemRect(std::size_t index) const;
+    [[nodiscard]] math::Vec2 getScrolledOffset() const noexcept;
 
     // Returns the first item of the first line that starts at or after an offset from the start of the first line.
     [[nodiscard]] std::size_t findFirstFrom(double offset) const;

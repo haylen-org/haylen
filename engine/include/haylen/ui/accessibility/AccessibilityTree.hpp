@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -12,15 +13,17 @@
 #include <imgui.h>
 
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 
 namespace haylen::ui {
 
+class AccessibilityProvider;
 class Component;
 class Context;
 class FocusNavigator;
 
-// Builds the elements that screen readers read from the GUIs as they draw. Every component that describes itself becomes an element inside the nearest element around it, the first focus target it registers is the one its actions reach, and parts of a component that are elements of their own, such as the options of a radio group, join with their own targets. An element covers only the part of its node that the clip of the window shows, so what looks for an element by its place, such as touch exploration or the tap of a UI test, never finds one that a scroll area hides. A node scrolled out of sight keeps its element as a line without area on the edge of the clip toward it, which a screen reader still moves to. The tree keeps its elements from frame to frame, so a frame that draws what the frame before drew allocates nothing.
+// Builds the elements that screen readers read from the GUIs as they draw. Every component that describes itself becomes an element inside the nearest element around it, the first focus target it registers is the one its actions reach, and parts of a component that are elements of their own, such as the options of a radio group, join with their own targets. The id of an element comes from the handle of its node in its GUI, and the id of a part from the id of its node and the id the node gives the part, so an element keeps its id while its node lives and no two GUIs share one. An element covers only the part of its node that the clip of the window shows, so what looks for an element by its place, such as touch exploration or the tap of a UI test, never finds one that a scroll area hides. A node scrolled out of sight keeps its element as a line without area on the edge of the clip toward it, which a screen reader still moves to. An area that scrolls clips its children and hands the screen reader how far it scrolled, so its elements keep their whole boxes in its content and a scroll changes only the area. The tree keeps its elements from frame to frame, so a frame that draws what the frame before drew allocates nothing.
 class AccessibilityTree final {
   public:
     // Builds the elements of the frames that follow, which the UI does while the platform or the app wants them.
@@ -45,6 +48,18 @@ class AccessibilityTree final {
 
     // Adds an element that no focus target answers, such as a message that the navigation draws over every GUI, while the tree is enabled.
     void addElement(const Context& context, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label);
+
+    // Marks the element of the component being drawn as one that clips its children to its bounds, with how far its content scrolled in UI units, once the component pushed the clip of its content, while the tree is enabled. The children that draw inside that clip keep their whole boxes, which the screen reader cuts to the element.
+    void clipChildren(const Context& context, math::Vec2 offset);
+
+    // Adds the elements of a provider under an element of their own, the graft point, such as the elements of a layer that draws without nodes, while the tree is enabled. The actions of screen readers on those elements reach the provider through `perform` while it lives.
+    void graft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label);
+
+    // Adds an element that the provider being grafted describes, by the id it gives the element and the id of its parent, where 0 is the graft point, with its bounds in UI units. Only a provider calls it, from its `describe`.
+    void addProvided(const Context& context, const platform::AccessibilityElement& element);
+
+    // Hands the provider of an element of the last frame an action that a screen reader asked of it, and returns whether the element is one that a living provider describes.
+    bool performProvided(std::uint64_t element, platform::AccessibilityElement::Action action);
 
     // Wrap the parts of the component being drawn that an element of their own holds, such as the menu around its items, while the tree is enabled.
     void beginGroup(const Context& context, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label);
@@ -91,19 +106,47 @@ class AccessibilityTree final {
     [[nodiscard]] std::optional<ImGuiID> findTarget(std::uint64_t element) const noexcept;
 
   private:
+    // A node being drawn, with the id that the elements of its parts start from, its element if it has one, and the clip of the content of an element that clips its children.
     struct Level {
+        std::uint64_t node = 0;
         std::optional<std::size_t> element{};
         std::size_t firstTarget = 0;
         bool hidden = false;
+        std::optional<math::Rect> contentClip{};
     };
 
-    // Takes the next element of the frame, reusing the one an earlier frame kept in that place.
+    // A provider whose elements the frame grafted, and the id that its elements start from.
+    struct Graft {
+        std::weak_ptr<AccessibilityProvider> provider;
+        std::uint64_t node = 0;
+    };
+
+    // The element a provider described, by the graft and the id the provider gave it.
+    struct Provided {
+        std::size_t graft = 0;
+        std::uint64_t id = 0;
+    };
+
+    // Takes the next element of the frame with its final id, reusing the one an earlier frame kept in that place.
     platform::AccessibilityElement& add(const Context& context, std::uint64_t id, const math::Rect& bounds);
     [[nodiscard]] std::uint64_t getParent() const noexcept;
+    [[nodiscard]] std::uint64_t getNode() const noexcept;
+    [[nodiscard]] std::uint64_t getNodeId(const Context& context, const Component& component, ImGuiID drawId) const noexcept;
+    [[nodiscard]] const Level* findClipping() const noexcept;
+
+    // Joins the id of a node and the id of one of its parts into an id that no other pair is likely to give and that is never 0.
+    [[nodiscard]] static std::uint64_t combine(std::uint64_t node, std::uint64_t part) noexcept;
+    [[nodiscard]] static bool isSameClip(const math::Rect& first, const math::Rect& second) noexcept;
+
+    static constexpr float kClipTolerance = 0.5F;
 
     std::vector<platform::AccessibilityElement> elements;
     std::vector<ImGuiID> targets;
     std::vector<ImGuiID> buttons;
+    std::vector<std::optional<Provided>> provided;
+    std::vector<Graft> grafts;
+    std::size_t graftCount = 0;
+    std::optional<std::size_t> grafting;
     std::vector<Level> levels;
     ImGuiID pressed = 0;
     std::string_view fieldLabel;

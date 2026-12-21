@@ -98,10 +98,11 @@ class HeadlessDevice : public NativeWindow {
         float seconds = 0.0F;
     };
 
-    // A tree of accessible elements the engine handed the platform.
+    // A tree of accessible elements the engine handed the platform, with how many elements the update that made it changed.
     struct AccessibilityTree {
         std::vector<AccessibilityElement> elements;
         std::uint64_t focused = 0;
+        std::size_t changed = 0;
     };
 
     struct Announcement {
