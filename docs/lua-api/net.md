@@ -1,6 +1,6 @@
 # 📖 `haylen.net`
 
-The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server, over UDP between native apps and dedicated servers, over the WebRTC connections of a browser or over WebTransport. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
+The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server, over UDP between native apps and dedicated servers, over the WebRTC connections of a browser, over WebTransport or over the transports of plugins, and meets players in the lobbies of the matchmakers of plugins and signs them in with their authenticators. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
 
 ```lua
 local net = require('haylen.net')
@@ -272,6 +272,103 @@ local host = server:addPeer()
 
 local session = net.newUdpSession({host = '192.168.1.20', port = 7400})
 local client = session:addPeer()
+```
+
+### net.newPeer(transport, role, options)
+
+Opens a [`Peer`](#peer) of the transport that a plugin added under the name `transport`, such as `'store-network.Relay'`, with the `role` `'server'`, `'client'` or `'member'`. The table `options` goes to the transport as it is, and each transport documents its keys, such as the address of a server. The peer returns at once and reports the players it reaches through [`peer:receive`](#peerreceive). The [network architecture guide](../network/architecture.md#transports-of-plugins) explains the transports of plugins.
+
+```lua
+local net = require('haylen.net')
+
+local server = net.newPeer('store-network.Relay', 'server', {region = 'south'})
+local client = net.newPeer('store-network.Relay', 'client')
+```
+
+A name that no plugin added raises an error that names it, and a transport that refuses the role or the options raises the sentence of its plugin.
+
+### net.hostLobby(matchmaker, options)
+
+Hosts a new lobby on the matchmaker that a plugin added under the name `matchmaker`, such as `'store-network.Lobbies'`, and returns the [`Lobby`](#lobby) of the player, who owns it. The lobby starts in the state `'entering'` and turns `'entered'` once the matchmaker made it, or `'failed'`. The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `maxMembers` | integer | `4` | The members that the lobby holds at most, the host among them. |
+| `visibility` | string | `'public'` | Who finds the lobby in a search: `'public'` for everyone, `'friends'` for the friends of the host on the service and `'private'` for nobody, so only its ID or its invite code lets a player join. |
+| `data` | table | none | The data of the lobby, a map of strings, numbers and booleans that searches filter by. |
+
+```lua
+local net = require('haylen.net')
+
+local lobby = net.hostLobby('store-network.Lobbies', {maxMembers = 2, visibility = 'friends', data = {mode = 'duel'}})
+print(lobby.state, lobby.code)
+```
+
+### net.joinLobby(matchmaker, lobby)
+
+Joins the lobby with the ID or the invite code `lobby` on the matchmaker of the name `matchmaker` and returns the [`Lobby`](#lobby) of the player. It starts in the state `'entering'` and turns `'entered'` once the player is in, or `'failed'`, such as for a lobby that is full or gone, with the reason in [`lobby.message`](#lobbymessage).
+
+```lua
+local net = require('haylen.net')
+
+local lobby = net.joinLobby('store-network.Lobbies', 'K7QX')
+if lobby.state == 'failed' then
+    print(lobby.message)
+end
+```
+
+### net.findLobbiesAsync(matchmaker, options)
+
+Searches the lobbies of the matchmaker of the name `matchmaker` that the player may join and returns a promise of their list. Each item is a table with `lobby`, the ID that [`net.joinLobby`](#netjoinlobbymatchmaker-lobby) takes, `members`, the count of its members, `maxMembers` and `data`. The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `filter` | table | none | A map of the values that the data of every lobby found holds under the same keys. Without it, the search finds every lobby. |
+| `owner` | table or userdata | none | An object, such as a scene, whose end gives the search up. |
+| `cancel` | `haylen.Cancellation` | none | A cancellation whose `cancel` gives the search up. |
+
+A search that is given up rejects with the code `cancelled`, and a search that the matchmaker could not run rejects with the code `failed` and its sentence.
+
+```lua
+local net = require('haylen.net')
+
+local found, message = net.findLobbiesAsync('store-network.Lobbies', {filter = {mode = 'duel'}, owner = self}):await()
+for _, info in ipairs(found or {}) do
+    print(info.lobby .. ' holds ' .. info.members .. ' of ' .. info.maxMembers .. ' players.')
+end
+```
+
+### net.signInAsync(authenticator, options)
+
+Signs the player in with the authenticator that a plugin added under the name `authenticator`, such as `'store-network.Account'`, and returns a promise of the account, a table with `account`, its ID, `name`, the name that the service shows, and `ticket`, a string of bytes that a server of the game checks with the service. The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `parameters` | table | none | A map that goes to the authenticator as it is, whose keys it documents, such as whether it signs in without showing anything. |
+| `owner` | table or userdata | none | An object, such as a scene, whose end gives the sign-in up. |
+| `cancel` | `haylen.Cancellation` | none | A cancellation whose `cancel` gives the sign-in up. |
+
+When the player turns the sign-in down, the promise rejects with the code `cancelled` and `The player turned the sign-in down.`, which never reaches the error screen. A sign-in that fails rejects with the code `failed` and the sentence of the authenticator, and one that is given up rejects with the code `cancelled`.
+
+```lua
+local net = require('haylen.net')
+
+local account, message, failure = net.signInAsync('store-network.Account', {parameters = {silent = true}, owner = self}):await()
+if account then
+    print('Welcome, ' .. account.name .. '.')
+elseif failure.code == 'cancelled' then
+    print('Playing as a guest.')
+end
+```
+
+### net.signOut(authenticator)
+
+Ends the session of the account with the authenticator of the name `authenticator`.
+
+```lua
+local net = require('haylen.net')
+
+net.signOut('store-network.Account')
 ```
 
 ### net.sessionKeys()
@@ -997,6 +1094,126 @@ Read-only integer with the port that the socket bound once it opened, which the 
 print(server.port) -- 7400
 ```
 
+## Lobby
+
+A `Lobby`, named `haylen.Lobby` in messages, is the place of the player in a lobby of a matchmaker, which [`net.hostLobby`](#nethostlobbymatchmaker-options) and [`net.joinLobby`](#netjoinlobbymatchmaker-lobby) return. It keeps the state of the lobby, which the matchmaker updates, and the events that arrived since the last [`lobby:receive`](#lobbyreceive). A lobby that the app no longer holds closes when Lua collects it.
+
+### lobby:receive()
+
+Returns the list of the events that arrived since the last call, in the order they arrived. Each event is a table with `kind`, and with `member`, `name` and `message` where the kind carries them. Once it entered, a lobby reports `ownerChanged` and then `joined` for every member, its own player among them, before anything else.
+
+| Kind | Meaning |
+| --- | --- |
+| `'entered'` | The player is in the lobby, and `member` is the ID of its member. |
+| `'failed'` | The matchmaker could not make or join the lobby, and `message` says why. |
+| `'joined'` | The member `member` with the name `name` came in. |
+| `'left'` | The member `member` left. |
+| `'dataChanged'` | The owner replaced the data, which [`lobby.data`](#lobbydata) holds. |
+| `'ownerChanged'` | The member `member` owns the lobby. |
+| `'closed'` | The matchmaker closed the lobby, and `message` says why. |
+
+```lua
+for _, event in ipairs(lobby:receive()) do
+    if event.kind == 'joined' then
+        print(event.name .. ' came in.')
+    end
+end
+```
+
+### lobby:setData(data)
+
+Replaces the data of the lobby with the map `data` of strings, numbers and booleans. Only the owner changes it, and every member hears `dataChanged` once the matchmaker took it. A lobby that has not entered, failed or closed raises `The player is not in the lobby, which has not entered yet, failed or closed.`, and a matchmaker that refuses the change raises its sentence.
+
+```lua
+lobby:setData({mode = 'duel', started = true})
+```
+
+### lobby:close()
+
+Leaves the lobby without reporting anything more to this player, and every other member hears it leave. Closing a closed lobby does nothing.
+
+```lua
+lobby:close()
+```
+
+### Properties
+
+#### lobby.state
+
+Read-only string: `'entering'` while the matchmaker makes or joins the lobby, `'entered'` while the player is in it, `'failed'` when it could not enter and `'closed'` once it closed.
+
+```lua
+print(lobby.state) -- entered
+```
+
+#### lobby.id
+
+Read-only string with the ID of the lobby, which searches report, or an empty string before it entered.
+
+```lua
+print(lobby.id)
+```
+
+#### lobby.code
+
+Read-only string with the invite code of the lobby that other players join by, or an empty string where the matchmaker has none.
+
+```lua
+print('Join with ' .. lobby.code .. '.')
+```
+
+#### lobby.owner
+
+Read-only string with the ID of the member who owns the lobby.
+
+```lua
+local owns = lobby.owner == lobby.localMember
+```
+
+#### lobby.localMember
+
+Read-only string with the ID of the member of this player.
+
+```lua
+print(lobby.localMember)
+```
+
+#### lobby.maxMembers
+
+Read-only integer with the members that the lobby holds at most.
+
+```lua
+print(#lobby.members .. ' of ' .. lobby.maxMembers)
+```
+
+#### lobby.data
+
+Read-only table with the data of the lobby, a map of strings, numbers and booleans.
+
+```lua
+print(lobby.data.mode)
+```
+
+#### lobby.members
+
+Read-only list of the members of the lobby in the order they came in, each a table with `id` and `name`.
+
+```lua
+for _, member in ipairs(lobby.members) do
+    print(member.name)
+end
+```
+
+#### lobby.message
+
+Read-only string with the reason of a lobby that failed or that the matchmaker closed, or an empty string.
+
+```lua
+if lobby.state == 'failed' then
+    print(lobby.message)
+end
+```
+
 ## Events
 
 The method [`socket:on`](#socketonevent-listener-options) listens to these events. The engine delivers them at the start of each frame, in the order they arrived, before the app updates.
@@ -1115,6 +1332,11 @@ These messages are raised by the functions and methods.
 | `A connect token names a server of 1 to 255 bytes, and the name has <size>.` | The option `server` of `net.connectToken` is missing or too long. |
 | `A connect token carries at most 677 bytes of data, and the data has <size>.` | The option `data` of `net.connectToken` is too long. |
 | `A UDP session holds one peer at a time, which it already has.` | The method `session:addPeer` ran while the session holds a peer. |
+| `No transport is named "<name>". Add the plugin that provides it to the app.` | The function `net.newPeer` named a transport that no plugin of the app added. |
+| `No matchmaker is named "<name>". Add the plugin that provides it to the app.` | The functions `net.hostLobby`, `net.joinLobby` or `net.findLobbiesAsync` named a matchmaker that no plugin of the app added. |
+| `No authenticator is named "<name>". Add the plugin that provides it to the app.` | The functions `net.signInAsync` or `net.signOut` named an authenticator that no plugin of the app added. |
+| `The player is not in the lobby, which has not entered yet, failed or closed.` | The method `lobby:setData` ran on a lobby whose state is not `'entered'`. |
+| The sentence of the plugin | A transport, a matchmaker or an authenticator of a plugin refused a call, such as a role that a transport does not serve or data that a matchmaker does not take. |
 | `A WebSocket that reconnects carries no peer, since every connection of a session is a new player.` | The method `socket:addPeer` ran on a socket with the option `reconnect`. |
 | `The WebSocket to "<url>" closes, so it carries no peer.` | The method `socket:addPeer` ran on a socket that closes. |
 | `The WebSocket to "<url>" carries one peer, which it already has.` | The method `socket:addPeer` ran a second time. |

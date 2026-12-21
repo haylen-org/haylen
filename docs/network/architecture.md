@@ -1,6 +1,6 @@
 # 🧱 Network architecture
 
-This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the WebRTC sessions of the browser, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
+This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the WebRTC sessions of the browser, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own, how plugins add transports, matchmakers and authenticators by name and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
 
 ## The layers
 
@@ -10,9 +10,10 @@ Each layer reaches only the layer under it, so a layer changes without touching 
 | --- | --- | --- |
 | Transports | The HTTP client, the WebSocket client, the TCP and UDP sockets and servers of Varn, and MessagePack. | The engine, on every platform that allows each one. |
 | Peers | `net::Peer`, the connection of one player to a session of players, the local network, the WebSocket server with its clients, the UDP session, the WebRTC session, the WebTransport session and the WebTransport server. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
-| Sessions and models | Matchmaking, the server of a game and the models that keep a match in step, such as one that rolls back. | Plugins and apps. |
+| Services | The transports that open the peers of a store or of a cloud service, the matchmakers where players meet in lobbies before a match, and the authenticators that sign the player in, which plugins add by name. | The engine holds the interfaces, `net::Lobby` and the registries, and plugins bring each service. |
+| Sessions and models | The server of a game and the models that keep a match in step, such as one that rolls back. | Plugins and apps. |
 
-The code of the top layer reaches the network only through `net::Peer`, so it runs on every transport. The engine holds only the general pieces that every model of a match uses, and each model is a plugin that apps choose. A client of the game server of another company is a plugin too, written in Lua on the transports of the first layer with the model of its own server, so it skips the peers.
+The code of the top layer reaches the network only through `net::Peer` and the services that it names, so it runs on every transport and every store. The engine holds only the general pieces that every model of a match uses, and each model is a plugin that apps choose. A client of the game server of another company is a plugin too, written in Lua on the transports of the first layer with the model of its own server, so it skips the peers.
 
 ## The peer
 
@@ -422,6 +423,90 @@ while (reader.next(message)) {
 ```
 
 The suite `PeerContractTest` of `engine/tests/net/PeerContractTests.cpp` checks these rules on any peer: joins, the delivery of each channel under loss, the refusals, the leaves and the counts of bytes. A transport runs it through a `PeerHarness` of `engine/tests/net/PeerHarness.hpp`, which starts its sessions, lets its transport carry what was sent for one step and waits for the events. A transport whose peers also join as members runs the suite `PeerMembersContractTest` too, through a `PeerMembersHarness`. The tests of the local network instantiate both in `engine/tests/net/LocalNetworkTests.cpp`, and a plugin compiles the suites into its own test program with a harness of its peer the same way.
+
+## Transports of plugins
+
+A transport is the interface `haylen.net.Transport` of the [plugin contract](../reference/contract.md), which opens the peers of one way to carry a match, such as the network of a store or the relay of a cloud service. A plugin adds it to the service `haylen.net.Transports` under a name that starts with the id of the plugin and a dot, such as `store-network.Relay`, and an owner whose end removes it, and the game opens its peer by that name. So the code of a match names a transport in one place and runs on whichever one the app picks. Removing a transport keeps the peers that it opened with whoever holds them.
+
+```lua
+local net = require('haylen.net')
+
+local server = net.newPeer('store-network.Relay', 'server', {region = 'south'})
+local client = net.newPeer('store-network.Relay', 'client')
+client:send(server.localPlayer, 'ready')
+```
+
+`open` answers the peer at once, and the peer then reports the players it reaches through `receive`, such as a client that hears its server join once it connected. It fails with `unsupported` for a role that the transport does not serve, with `invalid` for options that it does not take and with `failed` for anything else, and the call raises that sentence. A C++ plugin derives from `net::TransportProvider`, whose `open` answers a `PeerClient` of a `net::PeerProvider` of its own, and C++ code opens a peer through `NetPlugin::openPeer`.
+
+```cpp
+#include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/TransportProvider.hpp"
+#include "haylen/net/TransportsClient.hpp"
+
+class RelayTransport final : public haylen::net::TransportProvider {
+  public:
+    haylen::net::PeerClient open(haylen::net::PeerClient::Role role, const haylen::core::Variant& options) override;
+};
+
+const HaylenHandle added = engine.getClient<haylen::net::TransportsClient>().add("store-network.Relay", relay.getClient(), lifetime.getOwner());
+const haylen::net::Peer peer = net.openPeer("store-network.Relay", haylen::net::Peer::Role::Client, {});
+```
+
+## Matchmakers of plugins
+
+A matchmaker is the interface `haylen.net.Matchmaker`, a service where players meet before a match, which a plugin adds to `haylen.net.Matchmakers` by name, such as the lobbies of a store. A player hosts a lobby, finds lobbies by their data or joins one by its ID or its invite code, and the members of a lobby then reach each other through a transport. The place of one player in one lobby is a `net::Lobby`, `haylen.Lobby` in Lua, which keeps the state of the lobby and the events that the matchmaker reported since the last `receive`.
+
+| State | Meaning |
+| --- | --- |
+| `entering` | The matchmaker is making or joining the lobby. |
+| `entered` | The player is in the lobby, with its ID, its invite code, its owner, its members and its data. |
+| `failed` | The matchmaker could not make or join the lobby, and `message` says why. |
+| `closed` | The player left with `close`, or the matchmaker closed the lobby. |
+
+The first events of a lobby that entered name its owner with `ownerChanged` and each of its members with `joined`, the player of the lobby too. Afterwards it reports `joined` and `left` as members come and go, `ownerChanged` when the owner left and another member owns the lobby, and `dataChanged` when the owner replaced the data, a map of texts, numbers and booleans that searches filter by. A lobby that failed or closed reports nothing more, and closing it leaves the lobby without reporting anything to its own player.
+
+```lua
+local net = require('haylen.net')
+
+local lobby = net.hostLobby('store-network.Lobbies', {maxMembers = 4, visibility = 'friends', data = {mode = 'race'}})
+local found = net.findLobbiesAsync('store-network.Lobbies', {filter = {mode = 'race'}, owner = self}):await()
+local guest = net.joinLobby('store-network.Lobbies', found[1].lobby)
+
+for _, event in ipairs(lobby:receive()) do
+    if event.kind == 'joined' then
+        print(event.name .. ' joined the lobby.')
+    end
+end
+```
+
+A C++ plugin derives from `net::MatchmakerProvider`, whose `hostLobby` and `joinLobby` answer a `LobbyClient` of a `net::LobbyProvider` of its own at once and report through the callback they took, which the provider owns from the call on and releases with the lobby. Its `findLobbies` calls its callback once with what it found. C++ code hosts and joins through `NetPlugin::hostLobby` and `NetPlugin::joinLobby`, which answer a `std::shared_ptr<net::Lobby>`, and searches through `NetPlugin::findLobbies`, whose function runs only while its owner lasts.
+
+```cpp
+#include "haylen/net/Lobby.hpp"
+#include "haylen/net/NetPlugin.hpp"
+
+const std::shared_ptr<haylen::net::Lobby> lobby = net.hostLobby("store-network.Lobbies", {.maxMembers = 4});
+lobby->receive([](const haylen::net::Lobby::Event& event) {
+    // The members of the lobby join, leave and change its data.
+});
+```
+
+## Authenticators of plugins
+
+An authenticator is the interface `haylen.net.Authenticator`, which signs the player in to a service, such as the account of a store, and which a plugin adds to `haylen.net.Authenticators` by name. A sign-in ends as `signedIn` with the ID of the account, the name that the service shows and a ticket of bytes that a server of the game checks with the service, as `cancelled` when the player turned it down or as `failed` with a sentence. `net.signInAsync` resolves with `{account, name, ticket}` and rejects with the code `cancelled` or `failed`, and `net.signOut` ends the session of the account.
+
+```lua
+local net = require('haylen.net')
+
+local account, message, failure = net.signInAsync('store-network.Account', {owner = self}):await()
+if account then
+    print('Signed in as ' .. account.name .. '.')
+elseif failure.code == 'cancelled' then
+    print('The player stays a guest.')
+end
+```
+
+A C++ plugin derives from `net::AuthenticatorProvider`, and C++ code signs in through `NetPlugin::signIn`, whose function runs only while its owner lasts. The engine part of the plugin `native-demo` of the test project adds a transport and a matchmaker with the C tables of the contract alone, and the test `PLG-031` plays a match and a lobby on them.
 
 ## Performance goals
 

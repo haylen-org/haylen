@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 89 of the contract.
+The engine follows version 90 of the contract.
 
 ## The context content
 
@@ -1124,7 +1124,7 @@ A registry service. The sources of texts that plugins add to the catalog, whose 
 
 ## The context net
 
-The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, and the peers of the sessions of players, which every transport implements.
+The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.net`.
 
@@ -1195,6 +1195,133 @@ How the connection to a player performs.
 | `sentBytes` | `u64` | The bytes of the messages sent to the player. |
 | `receivedBytes` | `u64` | The bytes of the messages received from the player. |
 
+### `haylen.net.Transport`
+
+An interface. A way to open the peers of sessions of players that a plugin adds to `Transports` under a name, such as the network of a store or the relay of a cloud service, so the code of a game opens its peer by the name of a transport and runs on whichever one the app picks. The C++ layer calls it through `net::TransportClient` and implements it through `net::TransportProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(role: enum<Peer.Role>, options: variant)` | `object<Peer>` | `frame` | `invalid`, `unsupported`, `failed` | Opens a peer with a role and the options of the transport and answers it at once. The peer then reports the players it reaches through `receive`, such as a client that hears its server join once it connected, or leave when it could not. It fails with `unsupported` for a role that the transport does not serve and with `invalid` for options that it does not take. |
+
+### `haylen.net.Lobby`
+
+An interface. The place of one player in a lobby of a matchmaker, where players meet before a match, which reports what happens to the lobby through the callback that `hostLobby` or `joinLobby` of its matchmaker took, on the frame thread. Once it entered, a lobby reports `ownerChanged` with its owner and `joined` with every member, its own player among them, before anything else. The one who opened it lets it go once with `release`, which leaves the lobby without reporting anything more, and no call reaches it after that. The C++ layer calls it through `net::LobbyClient` and implements it through `net::LobbyProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setData(data: variant)` | Nothing | `frame` | `invalid`, `failed` | Replaces the data of the lobby, a map of texts, numbers and booleans that searches filter by, which only its owner changes. Every member hears `dataChanged` once the matchmaker took it. |
+| `release()` | Nothing | `frame` | None | Leaves the lobby without reporting anything more and lets the object go. |
+
+#### The enum `Lobby.EventKind` of net
+
+What happened to the lobby.
+
+| Value | Description |
+| --- | --- |
+| `entered` | The player entered the lobby, whose ID, invite code, size and data the event carries. |
+| `failed` | The player could not enter the lobby, for the reason that the event carries, and the lobby reports nothing more. |
+| `joined` | A member joined the lobby. |
+| `left` | A member left the lobby. |
+| `dataChanged` | The owner changed the data of the lobby. |
+| `ownerChanged` | Another member owns the lobby, such as when its owner left. |
+| `closed` | The player is no longer in the lobby, such as when the owner removed it or the matchmaker ended the lobby, and the lobby reports nothing more. |
+
+#### The struct `Lobby.Event` of net
+
+What happened to the lobby, with what it carries, which stays valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `lobby` | `string` | The ID of the lobby, which `entered` carries. |
+| `code` | `string` | The code that invites a player to the lobby, which `entered` carries, or an empty text when the matchmaker has no codes. |
+| `member` | `string` | The ID of the member that joined, left or owns the lobby now, and of the player of this lobby for `entered`. |
+| `name` | `string` | The name that the member shows, which `joined` carries. |
+| `maxMembers` | `u32` | The most members of the lobby, which `entered` carries. |
+| `data` | `variant` | The data of the lobby, a map of texts, numbers and booleans, which `entered` and `dataChanged` carry. |
+| `message` | `string` | The sentence of `failed` and the reason of `closed`. |
+
+### `haylen.net.Matchmaker`
+
+An interface. A service where players meet before a match, which a plugin adds to `Matchmakers` under a name, such as the lobbies of a store or of a cloud service. A player hosts a lobby, finds lobbies or joins one by its ID or its invite code, and the members of a lobby then reach each other through a transport. The C++ layer calls it through `net::MatchmakerClient` and implements it through `net::MatchmakerProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `hostLobby(events: callback<Lobby.Event>, options: struct<LobbyOptions>)` | `object<Lobby>` | `frame` | `invalid`, `unsupported`, `failed` | Opens a new lobby that the player owns and answers its place at once, which reports `entered` once the matchmaker made the lobby, or `failed`. |
+| `joinLobby(lobby: string, events: callback<Lobby.Event>)` | `object<Lobby>` | `frame` | `invalid`, `failed` | Joins a lobby by its ID or its invite code and answers the place of the player at once, which reports `entered` once the player joined, or `failed`, such as for a lobby that is full or gone. |
+| `findLobbies(filter: variant, done: callback<Found>)` | Nothing | `frame` | `invalid`, `failed` | Searches the lobbies that the player may join and calls the callback once on the frame thread with what it found. |
+
+#### The enum `Matchmaker.Visibility` of net
+
+Who finds a lobby.
+
+| Value | Description |
+| --- | --- |
+| `public` | Every player finds the lobby. |
+| `friends` | The friends of its members find the lobby, where the matchmaker knows friends, and others join it by its ID or its code. |
+| `private` | No search finds the lobby, and players join it by its ID or its code alone. |
+
+#### The struct `Matchmaker.LobbyOptions` of net
+
+The lobby that a player hosts.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `maxMembers` | `u32` | The most members of the lobby, the host among them. |
+| `visibility` | `enum<Visibility>` | Who finds the lobby. |
+| `data` | `variant` | The data of the lobby, a map of texts, numbers and booleans that searches filter by, or null for none. |
+
+#### The struct `Matchmaker.LobbyInfo` of net
+
+A lobby that a search found.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `lobby` | `string` | The ID of the lobby, which `joinLobby` takes. |
+| `members` | `u32` | The members of the lobby now. |
+| `maxMembers` | `u32` | The most members of the lobby. |
+| `data` | `variant` | The data of the lobby, a map. |
+
+#### The struct `Matchmaker.Found` of net
+
+The answer of a search for lobbies, which stays valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `lobbies` | `list<struct<LobbyInfo>>` | The lobbies that the search found, with room for one more member. |
+| `message` | `string` | The sentence of a search that failed, or an empty text. |
+
+### `haylen.net.Authenticator`
+
+An interface. A way to sign the player in that a plugin adds to `Authenticators` under a name, such as the account of a store or of a cloud service. The ticket of a sign-in proves the account to the backend of the game, which then lets the player in, such as with a connect token for its servers. The C++ layer calls it through `net::AuthenticatorClient` and implements it through `net::AuthenticatorProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `signIn(options: variant, done: callback<SignIn>)` | Nothing | `frame` | `invalid`, `failed` | Signs the player in, which may show the screens of the service, and calls the callback once on the frame thread with how it ended. |
+| `signOut()` | Nothing | `frame` | `failed` | Signs the player out. |
+
+#### The enum `Authenticator.Outcome` of net
+
+How a sign-in ended.
+
+| Value | Description |
+| --- | --- |
+| `signedIn` | The player signed in. |
+| `cancelled` | The player turned the sign-in down. |
+| `failed` | The sign-in failed, for the reason of its message. |
+
+#### The struct `Authenticator.SignIn` of net
+
+How a sign-in ended, with the account, which stays valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How the sign-in ended. |
+| `account` | `string` | The ID of the account, which stays the same for the player. |
+| `name` | `string` | The name that the player shows. |
+| `ticket` | `bytes` | The proof of the account for the backend of the game, which may be empty. |
+| `message` | `string` | The sentence of a sign-in that failed, or an empty text. |
+
 ### `haylen.net.Sockets`
 
 A singleton service. The sockets of one engine, which the plugin keeps alive until they close and closes when the app stops. The C++ layer calls it through `net::SocketsClient` and implements it through `net::SocketsProvider`.
@@ -1231,6 +1358,36 @@ A WebSocket that reconnects waits before its next attempt.
 | `url` | `string` | The address of the WebSocket. |
 | `attempt` | `i32` | The number of the next attempt, from 1. |
 | `delay` | `f32` | The wait before the attempt, in seconds. |
+
+### `haylen.net.Transports`
+
+A registry service. The transports that plugins add by name, which open the peers of sessions of players next to the sessions of the engine. The C++ layer calls it through `net::TransportsClient` and implements it through `net::TransportsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, transport: object<Transport>, owner: owner)` | `handle<Transport>` | `frame` | `invalid`, `stale` | Adds a transport under a name and an owner, whose end removes it. |
+| `remove(transport: handle<Transport>)` | Nothing | `frame` | `stale` | Removes a transport, so `find` no longer answers it, while what it opened before stays with whoever holds it. |
+| `find(name: string)` | `object<Transport>` | `frame` | `notFound` | Finds the transport of a name. |
+
+### `haylen.net.Matchmakers`
+
+A registry service. The matchmakers that plugins add by name, where players meet before a match. The C++ layer calls it through `net::MatchmakersClient` and implements it through `net::MatchmakersProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, matchmaker: object<Matchmaker>, owner: owner)` | `handle<Matchmaker>` | `frame` | `invalid`, `stale` | Adds a matchmaker under a name and an owner, whose end removes it. |
+| `remove(matchmaker: handle<Matchmaker>)` | Nothing | `frame` | `stale` | Removes a matchmaker, so `find` no longer answers it, while what it opened before stays with whoever holds it. |
+| `find(name: string)` | `object<Matchmaker>` | `frame` | `notFound` | Finds the matchmaker of a name. |
+
+### `haylen.net.Authenticators`
+
+A registry service. The authenticators that plugins add by name, which sign the player in. The C++ layer calls it through `net::AuthenticatorsClient` and implements it through `net::AuthenticatorsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, authenticator: object<Authenticator>, owner: owner)` | `handle<Authenticator>` | `frame` | `invalid`, `stale` | Adds an authenticator under a name and an owner, whose end removes it. |
+| `remove(authenticator: handle<Authenticator>)` | Nothing | `frame` | `stale` | Removes an authenticator, so `find` no longer answers it, while what it opened before stays with whoever holds it. |
+| `find(name: string)` | `object<Authenticator>` | `frame` | `notFound` | Finds the authenticator of a name. |
 
 ## The context platform
 

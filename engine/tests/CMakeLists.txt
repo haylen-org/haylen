@@ -297,6 +297,7 @@ set(HAYLEN_TEST_SOURCES
   net/LocalNetworkTests.cpp
   net/MessageFramingTests.cpp
   net/NetRedrawTests.cpp
+  net/NetworkExtensionsTests.cpp
   net/PeerContractTests.cpp
   net/PeerMembersContractTests.cpp
   net/SocketTests.cpp
@@ -517,6 +518,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/FontCollection.cpp
   support/EngineFixture.cpp
   support/EventLog.cpp
+  support/LocalTransport.cpp
   support/LogListener.cpp
   support/LoopbackPeer.cpp
   support/LoopbackServer.cpp
@@ -524,9 +526,11 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/EventLoop.cpp
   support/FakeVideoDecoder.cpp
   support/GltfFiles.cpp
+  support/HeldAuthenticator.cpp
   support/HttpHead.cpp
   support/ImmediateGuiPlugin.cpp
   support/MaterialShaders.cpp
+  support/MemoryMatchmaker.cpp
   support/MeshChecks3D.cpp
   support/ReadRecordingPackage.cpp
   support/ShaderPackages.cpp

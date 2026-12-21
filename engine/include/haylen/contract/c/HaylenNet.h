@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `76963798704c3ca9530b4a950c02545c9c3cad5f04b7b66543109e5147324066`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `f63b3dd9689ef11adc11f3136638e0ffd5a22c19f6aa7e8d9b0d0db2faab9f6f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, and the peers of the sessions of players, which every transport implements.
+// The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.
 
 // The place of a peer in its session.
 enum HaylenNetPeerRole { HAYLEN_NET_PEER_ROLE_SERVER = 0, HAYLEN_NET_PEER_ROLE_CLIENT = 1, HAYLEN_NET_PEER_ROLE_MEMBER = 2 };
@@ -42,6 +42,78 @@ typedef struct HaylenNetPeerStats {
 
 // The id of the type of `HaylenNetPeerStats`, the hash of `haylen.net.Peer.Stats`.
 static const uint64_t HAYLEN_NET_PEER_STATS_TYPE = 0xF1574A5DFF6AE4A0ULL;
+
+// What happened to the lobby.
+enum HaylenNetLobbyEventKind { HAYLEN_NET_LOBBY_EVENT_KIND_ENTERED = 0, HAYLEN_NET_LOBBY_EVENT_KIND_FAILED = 1, HAYLEN_NET_LOBBY_EVENT_KIND_JOINED = 2, HAYLEN_NET_LOBBY_EVENT_KIND_LEFT = 3, HAYLEN_NET_LOBBY_EVENT_KIND_DATA_CHANGED = 4, HAYLEN_NET_LOBBY_EVENT_KIND_OWNER_CHANGED = 5, HAYLEN_NET_LOBBY_EVENT_KIND_CLOSED = 6 };
+
+// What happened to the lobby, with what it carries, which stays valid while the callback runs.
+typedef struct HaylenNetLobbyEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenString lobby;
+    HaylenString code;
+    HaylenString member;
+    HaylenString name;
+    uint32_t maxMembers;
+    HaylenVariant data;
+    HaylenString message;
+} HaylenNetLobbyEvent;
+
+// The id of the type of `HaylenNetLobbyEvent`, the hash of `haylen.net.Lobby.Event`.
+static const uint64_t HAYLEN_NET_LOBBY_EVENT_TYPE = 0x0FB8A3EB091AF069ULL;
+
+// Who finds a lobby.
+enum HaylenNetMatchmakerVisibility { HAYLEN_NET_MATCHMAKER_VISIBILITY_PUBLIC = 0, HAYLEN_NET_MATCHMAKER_VISIBILITY_FRIENDS = 1, HAYLEN_NET_MATCHMAKER_VISIBILITY_PRIVATE = 2 };
+
+// The lobby that a player hosts.
+typedef struct HaylenNetMatchmakerLobbyOptions {
+    HaylenStruct header;
+    uint32_t maxMembers;
+    uint32_t visibility;
+    HaylenVariant data;
+} HaylenNetMatchmakerLobbyOptions;
+
+// The id of the type of `HaylenNetMatchmakerLobbyOptions`, the hash of `haylen.net.Matchmaker.LobbyOptions`.
+static const uint64_t HAYLEN_NET_MATCHMAKER_LOBBY_OPTIONS_TYPE = 0xE8AFAB823776F20EULL;
+
+// A lobby that a search found.
+typedef struct HaylenNetMatchmakerLobbyInfo {
+    HaylenStruct header;
+    HaylenString lobby;
+    uint32_t members;
+    uint32_t maxMembers;
+    HaylenVariant data;
+} HaylenNetMatchmakerLobbyInfo;
+
+// The id of the type of `HaylenNetMatchmakerLobbyInfo`, the hash of `haylen.net.Matchmaker.LobbyInfo`.
+static const uint64_t HAYLEN_NET_MATCHMAKER_LOBBY_INFO_TYPE = 0xA3BC74D12C25E4CCULL;
+
+// The answer of a search for lobbies, which stays valid while the callback runs.
+typedef struct HaylenNetMatchmakerFound {
+    HaylenStruct header;
+    const HaylenNetMatchmakerLobbyInfo* lobbies;
+    size_t lobbiesCount;
+    HaylenString message;
+} HaylenNetMatchmakerFound;
+
+// The id of the type of `HaylenNetMatchmakerFound`, the hash of `haylen.net.Matchmaker.Found`.
+static const uint64_t HAYLEN_NET_MATCHMAKER_FOUND_TYPE = 0xE237CE9EFD2D74ACULL;
+
+// How a sign-in ended.
+enum HaylenNetAuthenticatorOutcome { HAYLEN_NET_AUTHENTICATOR_OUTCOME_SIGNED_IN = 0, HAYLEN_NET_AUTHENTICATOR_OUTCOME_CANCELLED = 1, HAYLEN_NET_AUTHENTICATOR_OUTCOME_FAILED = 2 };
+
+// How a sign-in ended, with the account, which stays valid while the callback runs.
+typedef struct HaylenNetAuthenticatorSignIn {
+    HaylenStruct header;
+    uint32_t outcome;
+    HaylenString account;
+    HaylenString name;
+    HaylenBytes ticket;
+    HaylenString message;
+} HaylenNetAuthenticatorSignIn;
+
+// The id of the type of `HaylenNetAuthenticatorSignIn`, the hash of `haylen.net.Authenticator.SignIn`.
+static const uint64_t HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE = 0x7FE7EF4F09905C48ULL;
 
 // A WebSocket connected, at its first connection or after it reconnected.
 typedef struct HaylenNetSocketsWebSocketConnected {
@@ -104,6 +176,38 @@ typedef struct HaylenNetPeerTable {
     void (*release)(void* self);
 } HaylenNetPeerTable;
 
+// A way to open the peers of sessions of players that a plugin adds to `Transports` under a name, such as the network of a store or the relay of a cloud service, so the code of a game opens its peer by the name of a transport and runs on whichever one the app picks.
+typedef struct HaylenNetTransportTable {
+    // Opens a peer with a role and the options of the transport and answers it at once. The peer then reports the players it reaches through `receive`, such as a client that hears its server join once it connected, or leave when it could not. It fails with `unsupported` for a role that the transport does not serve and with `invalid` for options that it does not take.
+    HaylenResult (*open)(void* self, uint32_t role, HaylenVariant options, HaylenObject* result, HaylenError* error);
+} HaylenNetTransportTable;
+
+// The place of one player in a lobby of a matchmaker, where players meet before a match, which reports what happens to the lobby through the callback that `hostLobby` or `joinLobby` of its matchmaker took, on the frame thread. Once it entered, a lobby reports `ownerChanged` with its owner and `joined` with every member, its own player among them, before anything else. The one who opened it lets it go once with `release`, which leaves the lobby without reporting anything more, and no call reaches it after that.
+typedef struct HaylenNetLobbyTable {
+    // Replaces the data of the lobby, a map of texts, numbers and booleans that searches filter by, which only its owner changes. Every member hears `dataChanged` once the matchmaker took it.
+    HaylenResult (*setData)(void* self, HaylenVariant data, HaylenError* error);
+    // Leaves the lobby without reporting anything more and lets the object go.
+    void (*release)(void* self);
+} HaylenNetLobbyTable;
+
+// A service where players meet before a match, which a plugin adds to `Matchmakers` under a name, such as the lobbies of a store or of a cloud service. A player hosts a lobby, finds lobbies or joins one by its ID or its invite code, and the members of a lobby then reach each other through a transport.
+typedef struct HaylenNetMatchmakerTable {
+    // Opens a new lobby that the player owns and answers its place at once, which reports `entered` once the matchmaker made the lobby, or `failed`.
+    HaylenResult (*hostLobby)(void* self, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error);
+    // Joins a lobby by its ID or its invite code and answers the place of the player at once, which reports `entered` once the player joined, or `failed`, such as for a lobby that is full or gone.
+    HaylenResult (*joinLobby)(void* self, HaylenString lobby, HaylenCallback events, HaylenObject* result, HaylenError* error);
+    // Searches the lobbies that the player may join and calls the callback once on the frame thread with what it found.
+    HaylenResult (*findLobbies)(void* self, HaylenVariant filter, HaylenCallback done, HaylenError* error);
+} HaylenNetMatchmakerTable;
+
+// A way to sign the player in that a plugin adds to `Authenticators` under a name, such as the account of a store or of a cloud service. The ticket of a sign-in proves the account to the backend of the game, which then lets the player in, such as with a connect token for its servers.
+typedef struct HaylenNetAuthenticatorTable {
+    // Signs the player in, which may show the screens of the service, and calls the callback once on the frame thread with how it ended.
+    HaylenResult (*signIn)(void* self, HaylenVariant options, HaylenCallback done, HaylenError* error);
+    // Signs the player out.
+    HaylenResult (*signOut)(void* self, HaylenError* error);
+} HaylenNetAuthenticatorTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenNetSocketsTable`.
 static const char HAYLEN_NET_SOCKETS_SERVICE[] = "haylen.net.Sockets";
 
@@ -112,6 +216,45 @@ typedef struct HaylenNetSocketsTable {
     // Counts the WebSockets and the TCP sockets that have not closed yet.
     uint64_t (*getOpenSocketCount)(void* self);
 } HaylenNetSocketsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNetTransportsTable`.
+static const char HAYLEN_NET_TRANSPORTS_SERVICE[] = "haylen.net.Transports";
+
+// The transports that plugins add by name, which open the peers of sessions of players next to the sessions of the engine.
+typedef struct HaylenNetTransportsTable {
+    // Adds a transport under a name and an owner, whose end removes it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject transport, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a transport, so `find` no longer answers it, while what it opened before stays with whoever holds it.
+    HaylenResult (*remove)(void* self, HaylenHandle transport, HaylenError* error);
+    // Finds the transport of a name.
+    HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
+} HaylenNetTransportsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNetMatchmakersTable`.
+static const char HAYLEN_NET_MATCHMAKERS_SERVICE[] = "haylen.net.Matchmakers";
+
+// The matchmakers that plugins add by name, where players meet before a match.
+typedef struct HaylenNetMatchmakersTable {
+    // Adds a matchmaker under a name and an owner, whose end removes it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject matchmaker, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a matchmaker, so `find` no longer answers it, while what it opened before stays with whoever holds it.
+    HaylenResult (*remove)(void* self, HaylenHandle matchmaker, HaylenError* error);
+    // Finds the matchmaker of a name.
+    HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
+} HaylenNetMatchmakersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNetAuthenticatorsTable`.
+static const char HAYLEN_NET_AUTHENTICATORS_SERVICE[] = "haylen.net.Authenticators";
+
+// The authenticators that plugins add by name, which sign the player in.
+typedef struct HaylenNetAuthenticatorsTable {
+    // Adds an authenticator under a name and an owner, whose end removes it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject authenticator, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an authenticator, so `find` no longer answers it, while what it opened before stays with whoever holds it.
+    HaylenResult (*remove)(void* self, HaylenHandle authenticator, HaylenError* error);
+    // Finds the authenticator of a name.
+    HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
+} HaylenNetAuthenticatorsTable;
 
 #ifdef __cplusplus
 }

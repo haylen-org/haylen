@@ -1,0 +1,98 @@
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `0b53b5ea3757e241c4b979ba6b1dd4ac64e34f2b3d0b278ee8df3a3c6ac6922e`.
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenNet.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Variant.hpp"
+
+namespace haylen::net {
+
+// The client of the interface `haylen.net.Authenticator`, which calls the table of its provider. A way to sign the player in that a plugin adds to `Authenticators` under a name, such as the account of a store or of a cloud service. The ticket of a sign-in proves the account to the backend of the game, which then lets the player in, such as with a connect token for its servers.
+class AuthenticatorClient final {
+  public:
+    // How a sign-in ended.
+    enum class Outcome : std::uint32_t {
+        SignedIn,
+        Cancelled,
+        Failed,
+    };
+
+    // How a sign-in ended, with the account, which stays valid while the callback runs.
+    struct SignIn {
+        AuthenticatorClient::Outcome outcome{};
+        std::string_view account{};
+        std::string_view name{};
+        std::span<const std::byte> ticket{};
+        std::string_view message{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetAuthenticatorSignIn toC(const SignIn& value) noexcept {
+            HaylenNetAuthenticatorSignIn result{};
+            result.header.type = HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE;
+            result.header.next = value.next;
+            result.outcome = static_cast<std::uint32_t>(value.outcome);
+            result.account = core::ContractValues::toC(value.account);
+            result.name = core::ContractValues::toC(value.name);
+            result.ticket = core::ContractValues::toC(value.ticket);
+            result.message = core::ContractValues::toC(value.message);
+            return result;
+        }
+        [[nodiscard]] static SignIn fromC(const HaylenNetAuthenticatorSignIn& value) noexcept {
+            SignIn result;
+            result.outcome = static_cast<AuthenticatorClient::Outcome>(value.outcome);
+            result.account = core::ContractValues::fromC(value.account);
+            result.name = core::ContractValues::fromC(value.name);
+            result.ticket = core::ContractValues::fromC(value.ticket);
+            result.message = core::ContractValues::fromC(value.message);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.net.Authenticator";
+
+    AuthenticatorClient() = default;
+    explicit AuthenticatorClient(HaylenObject object) noexcept : table(static_cast<const HaylenNetAuthenticatorTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    void signIn(const core::Variant& options, HaylenCallback done) const {
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->signIn(self, core::ContractValues::toC(options), done, failure.getError());
+        failure.check(code, kName, "signIn");
+    }
+
+    void signOut() const {
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->signOut(self, failure.getError());
+        failure.check(code, kName, "signOut");
+    }
+
+  private:
+    const HaylenNetAuthenticatorTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::net
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::net::AuthenticatorClient::Outcome> : EnumTable<haylen::net::AuthenticatorClient::Outcome> {
+    static constexpr std::array<Entry, 3> kNames{{{"signedIn", Value::SignedIn}, {"cancelled", Value::Cancelled}, {"failed", Value::Failed}}};
+};
+
+} // namespace haylen::core

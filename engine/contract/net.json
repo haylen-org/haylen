@@ -1,6 +1,6 @@
 {
   "context": "net",
-  "documentation": "The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, and the peers of the sessions of players, which every transport implements.",
+  "documentation": "The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.",
   "luaModules": [
     "haylen.net"
   ],
@@ -238,6 +238,403 @@
           "parameters": []
         }
       ]
+    },
+    {
+      "name": "Transport",
+      "documentation": "A way to open the peers of sessions of players that a plugin adds to `Transports` under a name, such as the network of a store or the relay of a cloud service, so the code of a game opens its peer by the name of a transport and runs on whichever one the app picks.",
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens a peer with a role and the options of the transport and answers it at once. The peer then reports the players it reaches through `receive`, such as a client that hears its server join once it connected, or leave when it could not. It fails with `unsupported` for a role that the transport does not serve and with `invalid` for options that it does not take.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "role",
+              "type": "enum<Peer.Role>",
+              "documentation": "The role of the peer in its session."
+            },
+            {
+              "name": "options",
+              "type": "variant",
+              "documentation": "The options of the transport, a map whose keys the transport documents, such as the address of a server, or null for none."
+            }
+          ],
+          "returns": {
+            "type": "object<Peer>",
+            "documentation": "The peer, which the caller releases."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lobby",
+      "documentation": "The place of one player in a lobby of a matchmaker, where players meet before a match, which reports what happens to the lobby through the callback that `hostLobby` or `joinLobby` of its matchmaker took, on the frame thread. Once it entered, a lobby reports `ownerChanged` with its owner and `joined` with every member, its own player among them, before anything else. The one who opened it lets it go once with `release`, which leaves the lobby without reporting anything more, and no call reaches it after that.",
+      "enums": [
+        {
+          "name": "EventKind",
+          "documentation": "What happened to the lobby.",
+          "values": [
+            {
+              "name": "entered",
+              "documentation": "The player entered the lobby, whose ID, invite code, size and data the event carries."
+            },
+            {
+              "name": "failed",
+              "documentation": "The player could not enter the lobby, for the reason that the event carries, and the lobby reports nothing more."
+            },
+            {
+              "name": "joined",
+              "documentation": "A member joined the lobby."
+            },
+            {
+              "name": "left",
+              "documentation": "A member left the lobby."
+            },
+            {
+              "name": "dataChanged",
+              "documentation": "The owner changed the data of the lobby."
+            },
+            {
+              "name": "ownerChanged",
+              "documentation": "Another member owns the lobby, such as when its owner left."
+            },
+            {
+              "name": "closed",
+              "documentation": "The player is no longer in the lobby, such as when the owner removed it or the matchmaker ended the lobby, and the lobby reports nothing more."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Event",
+          "documentation": "What happened to the lobby, with what it carries, which stays valid while the callback runs.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "enum<EventKind>",
+              "documentation": "What happened."
+            },
+            {
+              "name": "lobby",
+              "type": "string",
+              "documentation": "The ID of the lobby, which `entered` carries."
+            },
+            {
+              "name": "code",
+              "type": "string",
+              "documentation": "The code that invites a player to the lobby, which `entered` carries, or an empty text when the matchmaker has no codes."
+            },
+            {
+              "name": "member",
+              "type": "string",
+              "documentation": "The ID of the member that joined, left or owns the lobby now, and of the player of this lobby for `entered`."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that the member shows, which `joined` carries."
+            },
+            {
+              "name": "maxMembers",
+              "type": "u32",
+              "documentation": "The most members of the lobby, which `entered` carries."
+            },
+            {
+              "name": "data",
+              "type": "variant",
+              "documentation": "The data of the lobby, a map of texts, numbers and booleans, which `entered` and `dataChanged` carry."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The sentence of `failed` and the reason of `closed`."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "setData",
+          "documentation": "Replaces the data of the lobby, a map of texts, numbers and booleans that searches filter by, which only its owner changes. Every member hears `dataChanged` once the matchmaker took it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "data",
+              "type": "variant",
+              "documentation": "The data of the lobby, a map."
+            }
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Leaves the lobby without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "Matchmaker",
+      "documentation": "A service where players meet before a match, which a plugin adds to `Matchmakers` under a name, such as the lobbies of a store or of a cloud service. A player hosts a lobby, finds lobbies or joins one by its ID or its invite code, and the members of a lobby then reach each other through a transport.",
+      "enums": [
+        {
+          "name": "Visibility",
+          "documentation": "Who finds a lobby.",
+          "values": [
+            {
+              "name": "public",
+              "documentation": "Every player finds the lobby."
+            },
+            {
+              "name": "friends",
+              "documentation": "The friends of its members find the lobby, where the matchmaker knows friends, and others join it by its ID or its code."
+            },
+            {
+              "name": "private",
+              "documentation": "No search finds the lobby, and players join it by its ID or its code alone."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "LobbyOptions",
+          "documentation": "The lobby that a player hosts.",
+          "fields": [
+            {
+              "name": "maxMembers",
+              "type": "u32",
+              "documentation": "The most members of the lobby, the host among them."
+            },
+            {
+              "name": "visibility",
+              "type": "enum<Visibility>",
+              "documentation": "Who finds the lobby."
+            },
+            {
+              "name": "data",
+              "type": "variant",
+              "documentation": "The data of the lobby, a map of texts, numbers and booleans that searches filter by, or null for none."
+            }
+          ]
+        },
+        {
+          "name": "LobbyInfo",
+          "documentation": "A lobby that a search found.",
+          "fields": [
+            {
+              "name": "lobby",
+              "type": "string",
+              "documentation": "The ID of the lobby, which `joinLobby` takes."
+            },
+            {
+              "name": "members",
+              "type": "u32",
+              "documentation": "The members of the lobby now."
+            },
+            {
+              "name": "maxMembers",
+              "type": "u32",
+              "documentation": "The most members of the lobby."
+            },
+            {
+              "name": "data",
+              "type": "variant",
+              "documentation": "The data of the lobby, a map."
+            }
+          ]
+        },
+        {
+          "name": "Found",
+          "documentation": "The answer of a search for lobbies, which stays valid while the callback runs.",
+          "fields": [
+            {
+              "name": "lobbies",
+              "type": "list<struct<LobbyInfo>>",
+              "documentation": "The lobbies that the search found, with room for one more member."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The sentence of a search that failed, or an empty text."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "hostLobby",
+          "documentation": "Opens a new lobby that the player owns and answers its place at once, which reports `entered` once the matchmaker made the lobby, or `failed`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "events",
+              "type": "callback<Lobby.Event>",
+              "documentation": "The callback that receives what happens to the lobby, which the lobby releases with itself."
+            },
+            {
+              "name": "options",
+              "type": "struct<LobbyOptions>",
+              "documentation": "The lobby."
+            }
+          ],
+          "returns": {
+            "type": "object<Lobby>",
+            "documentation": "The place of the player in the lobby, which the caller releases."
+          }
+        },
+        {
+          "name": "joinLobby",
+          "documentation": "Joins a lobby by its ID or its invite code and answers the place of the player at once, which reports `entered` once the player joined, or `failed`, such as for a lobby that is full or gone.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "lobby",
+              "type": "string",
+              "documentation": "The ID of the lobby that a search or an invite named, or its invite code."
+            },
+            {
+              "name": "events",
+              "type": "callback<Lobby.Event>",
+              "documentation": "The callback that receives what happens to the lobby, which the lobby releases with itself."
+            }
+          ],
+          "returns": {
+            "type": "object<Lobby>",
+            "documentation": "The place of the player in the lobby, which the caller releases."
+          }
+        },
+        {
+          "name": "findLobbies",
+          "documentation": "Searches the lobbies that the player may join and calls the callback once on the frame thread with what it found.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "filter",
+              "type": "variant",
+              "documentation": "A map of the values that the data of every lobby found holds, or null for every lobby."
+            },
+            {
+              "name": "done",
+              "type": "callback<Found>",
+              "documentation": "The callback that receives the answer."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Authenticator",
+      "documentation": "A way to sign the player in that a plugin adds to `Authenticators` under a name, such as the account of a store or of a cloud service. The ticket of a sign-in proves the account to the backend of the game, which then lets the player in, such as with a connect token for its servers.",
+      "enums": [
+        {
+          "name": "Outcome",
+          "documentation": "How a sign-in ended.",
+          "values": [
+            {
+              "name": "signedIn",
+              "documentation": "The player signed in."
+            },
+            {
+              "name": "cancelled",
+              "documentation": "The player turned the sign-in down."
+            },
+            {
+              "name": "failed",
+              "documentation": "The sign-in failed, for the reason of its message."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "SignIn",
+          "documentation": "How a sign-in ended, with the account, which stays valid while the callback runs.",
+          "fields": [
+            {
+              "name": "outcome",
+              "type": "enum<Outcome>",
+              "documentation": "How the sign-in ended."
+            },
+            {
+              "name": "account",
+              "type": "string",
+              "documentation": "The ID of the account, which stays the same for the player."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that the player shows."
+            },
+            {
+              "name": "ticket",
+              "type": "bytes",
+              "documentation": "The proof of the account for the backend of the game, which may be empty."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The sentence of a sign-in that failed, or an empty text."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "signIn",
+          "documentation": "Signs the player in, which may show the screens of the service, and calls the callback once on the frame thread with how it ended.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "variant",
+              "documentation": "The options of the authenticator, a map whose keys the authenticator documents, or null for none."
+            },
+            {
+              "name": "done",
+              "type": "callback<SignIn>",
+              "documentation": "The callback that receives how the sign-in ended."
+            }
+          ]
+        },
+        {
+          "name": "signOut",
+          "documentation": "Signs the player out.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
+        }
+      ]
     }
   ],
   "services": [
@@ -315,6 +712,219 @@
           "returns": {
             "type": "u64",
             "documentation": "The number of open sockets."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transports",
+      "kind": "registry",
+      "documentation": "The transports that plugins add by name, which open the peers of sessions of players next to the sessions of the engine.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a transport under a name and an owner, whose end removes it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the transport, which starts with the id of its plugin and a dot, such as `store-network.Relay`, and which no other transport holds."
+            },
+            {
+              "name": "transport",
+              "type": "object<Transport>",
+              "documentation": "The transport, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the transport, or 0 for a transport that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Transport>",
+            "documentation": "The handle of the transport, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a transport, so `find` no longer answers it, while what it opened before stays with whoever holds it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "transport",
+              "type": "handle<Transport>",
+              "documentation": "The handle of the transport."
+            }
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds the transport of a name.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the transport."
+            }
+          ],
+          "returns": {
+            "type": "object<Transport>",
+            "documentation": "The transport, which stays valid while it is added."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Matchmakers",
+      "kind": "registry",
+      "documentation": "The matchmakers that plugins add by name, where players meet before a match.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a matchmaker under a name and an owner, whose end removes it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the matchmaker, which starts with the id of its plugin and a dot, such as `store-network.Lobbies`, and which no other matchmaker holds."
+            },
+            {
+              "name": "matchmaker",
+              "type": "object<Matchmaker>",
+              "documentation": "The matchmaker, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the matchmaker, or 0 for a matchmaker that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Matchmaker>",
+            "documentation": "The handle of the matchmaker, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a matchmaker, so `find` no longer answers it, while what it opened before stays with whoever holds it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "matchmaker",
+              "type": "handle<Matchmaker>",
+              "documentation": "The handle of the matchmaker."
+            }
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds the matchmaker of a name.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the matchmaker."
+            }
+          ],
+          "returns": {
+            "type": "object<Matchmaker>",
+            "documentation": "The matchmaker, which stays valid while it is added."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authenticators",
+      "kind": "registry",
+      "documentation": "The authenticators that plugins add by name, which sign the player in.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds an authenticator under a name and an owner, whose end removes it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the authenticator, which starts with the id of its plugin and a dot, such as `store-network.Account`, and which no other authenticator holds."
+            },
+            {
+              "name": "authenticator",
+              "type": "object<Authenticator>",
+              "documentation": "The authenticator, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the authenticator, or 0 for an authenticator that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Authenticator>",
+            "documentation": "The handle of the authenticator, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an authenticator, so `find` no longer answers it, while what it opened before stays with whoever holds it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "authenticator",
+              "type": "handle<Authenticator>",
+              "documentation": "The handle of the authenticator."
+            }
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds the authenticator of a name.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the authenticator."
+            }
+          ],
+          "returns": {
+            "type": "object<Authenticator>",
+            "documentation": "The authenticator, which stays valid while it is added."
           }
         }
       ]

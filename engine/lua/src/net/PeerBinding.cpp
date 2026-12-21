@@ -3,6 +3,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -14,6 +15,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/VariantConverter.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "net/ConnectTokenBinding.hpp"
 
@@ -34,6 +36,15 @@ int PeerBinding::newLocalNetwork(lua_State* L) {
     }
 
     lua::Userdata::emplace<haylen::net::LocalNetwork>(L, haylen::net::LocalNetwork::create(options));
+    return 1;
+}
+
+// Opens a peer of the transport that a plugin added with `newPeer(transport, role, options)`, whose options the transport documents.
+int PeerBinding::newPeer(lua_State* L) {
+    const std::string transport = lua::Stack::read<std::string>(L, 1);
+    const auto role = lua::Stack::read<haylen::net::Peer::Role>(L, 2);
+    const haylen::core::Variant options = lua::VariantConverter::read(L, 3);
+    lua::Userdata::emplace<haylen::net::Peer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().openPeer(transport, role, options));
     return 1;
 }
 
@@ -390,7 +401,7 @@ int PeerBinding::close(lua_State* L) {
 
 void PeerBinding::addFunctions(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newLocalNetwork", &lua::Binding::native<&newLocalNetwork>}, {"newWebRtcSession", &lua::Binding::native<&newWebRtcSession>}, {"newWebTransportSession", &lua::Binding::native<&newWebTransportSession>}, {"newWebSocketServer", &lua::Binding::native<&newWebSocketServer>}, {"newWebTransportServer", &lua::Binding::native<&newWebTransportServer>}, {"newUdpSession", &lua::Binding::native<&newUdpSession>}, {"sessionKeys", &lua::Binding::native<&sessionKeys>}, {nullptr, nullptr},
+        {"newPeer", &lua::Binding::native<&newPeer>}, {"newLocalNetwork", &lua::Binding::native<&newLocalNetwork>}, {"newWebRtcSession", &lua::Binding::native<&newWebRtcSession>}, {"newWebTransportSession", &lua::Binding::native<&newWebTransportSession>}, {"newWebSocketServer", &lua::Binding::native<&newWebSocketServer>}, {"newWebTransportServer", &lua::Binding::native<&newWebTransportServer>}, {"newUdpSession", &lua::Binding::native<&newUdpSession>}, {"sessionKeys", &lua::Binding::native<&sessionKeys>}, {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);
 }

@@ -402,7 +402,7 @@ void App::configurePlugins(haylen::core::PluginSet& set) {
 }
 ```
 
-Without the `remove`, the set holds two providers of `haylen.net.Net` and of `haylen.net.Sockets`, and the engine refuses it with the problem `TwoProviders` and both ids, unless the app chooses the plugin for each service, with `set.choose(haylen::net::NetPlugin::kService, "my-studio.net")` and `set.choose(haylen::net::SocketsClient::kName, "my-studio.net")`.
+Without the `remove`, the set holds two providers of each service of the network, `haylen.net.Net`, `haylen.net.Sockets`, `haylen.net.Transports`, `haylen.net.Matchmakers` and `haylen.net.Authenticators`, and the engine refuses it with the problem `TwoProviders` and both ids, unless the app chooses the plugin for each service, such as with `set.choose(haylen::net::NetPlugin::kService, "my-studio.net")` and `set.choose(haylen::net::SocketsClient::kName, "my-studio.net")`.
 
 ## Scopes
 

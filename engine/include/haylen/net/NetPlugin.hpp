@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -8,10 +9,20 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EventsClient.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/net/AuthenticatorClient.hpp"
+#include "haylen/net/AuthenticatorsProvider.hpp"
+#include "haylen/net/Lobby.hpp"
+#include "haylen/net/MatchmakerClient.hpp"
+#include "haylen/net/MatchmakersProvider.hpp"
+#include "haylen/net/Peer.hpp"
 #include "haylen/net/Socket.hpp"
 #include "haylen/net/SocketsProvider.hpp"
+#include "haylen/net/TransportClient.hpp"
+#include "haylen/net/TransportsProvider.hpp"
 #include "haylen/net/UdpSession.hpp"
 #include "haylen/net/UdpSocket.hpp"
 #include "haylen/net/WebRtcSession.hpp"
@@ -26,13 +37,19 @@
 
 namespace haylen::net {
 
+template <typename Provider, typename Client> class NamedRegistry;
+
 // Opens WebSockets, TCP sockets and UDP sockets and delivers their events at the start of every frame. The plugin keeps each socket alive until it closes, so an app can hold on to its listeners alone, and it closes whatever is still open when the app stops. Every socket publishes the events `WebSocketConnected`, `WebSocketDisconnected` and `WebSocketReconnecting` of `SocketsClient` with its address, and plugins of every language count the sockets through `haylen.net.Sockets`.
 // The plugin ends the connections of its WebSocket and WebTransport servers and its UDP sessions when the app stops, and an app that redraws on change updates once something reached one of them.
 // The plugin reads `haylen.platform.Network` where the platform provides it: the failures of every socket end with the sentence that the platform reports while the project of the app lacks what network access needs, and a socket that the platform blocked, such as one that Local Network Protection of Android drops, fails with the reason the platform gives. Its WebSockets connect through `haylen.platform.WebSockets` where the platform provides it, such as the page of a browser. Its WebRTC sessions connect through `haylen.platform.PeerConnections` and its WebTransport sessions through `haylen.platform.WebTransports`, and an app that redraws on change updates once something reached one of them.
+// The plugin provides `haylen.net.Transports`, `haylen.net.Matchmakers` and `haylen.net.Authenticators`, where plugins add their transports, matchmakers and authenticators by name, such as those of a store or a cloud service, which the app then reaches by those names.
 // A plugin that replaces the network of the engine derives from it and provides its service under an id of its own.
 class NetPlugin : public core::Plugin, public SocketsProvider {
   public:
     static constexpr std::string_view kService = "haylen.net.Net";
+
+    NetPlugin();
+    ~NetPlugin() override;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -64,6 +81,20 @@ class NetPlugin : public core::Plugin, public SocketsProvider {
     // Makes a UDP session that the plugin updates at the start of every frame and flushes at its end, with the clock of the plugin. Throws `std::invalid_argument` for options out of their ranges.
     [[nodiscard]] std::shared_ptr<UdpSession> createUdpSession(UdpSession::Options options);
 
+    // Opens a peer of the transport that a plugin added under the name, with the options that the transport documents. Throws `core::ContractError` with `notFound` for a name that no transport holds, and with the failure of the transport when it refuses the role or the options.
+    [[nodiscard]] Peer openPeer(std::string_view transport, Peer::Role role, const core::Variant& options);
+
+    // Hosts a lobby with the matchmaker that a plugin added under the name, or joins one by its ID or its invite code. Throws `core::ContractError` with `notFound` for a name that no matchmaker holds, and with the failure of the matchmaker when it refuses the lobby.
+    [[nodiscard]] std::shared_ptr<Lobby> hostLobby(std::string_view matchmaker, const Lobby::Options& options);
+    [[nodiscard]] std::shared_ptr<Lobby> joinLobby(std::string_view matchmaker, std::string_view lobby);
+
+    // Searches the lobbies of the matchmaker that the data of every lobby found matches, and calls the function once on the frame thread while the owner lasts, with what it found, which stays valid while the function runs. Throws `core::ContractError` as `hostLobby` does.
+    void findLobbies(std::string_view matchmaker, const core::Variant& filter, core::Lifetime owner, std::function<void(const MatchmakerClient::Found&)> done);
+
+    // Signs the player in with the authenticator that a plugin added under the name, with the options that the authenticator documents, and calls the function once on the frame thread while the owner lasts, with how it ended, which stays valid while the function runs. Throws `core::ContractError` with `notFound` for a name that no authenticator holds, and with the failure of the authenticator when it refuses the options.
+    void signIn(std::string_view authenticator, const core::Variant& options, core::Lifetime owner, std::function<void(const AuthenticatorClient::SignIn&)> done);
+    void signOut(std::string_view authenticator);
+
     [[nodiscard]] std::uint64_t getOpenSocketCount() noexcept override {
         return sockets.size() + tcpSockets.size();
     }
@@ -75,7 +106,7 @@ class NetPlugin : public core::Plugin, public SocketsProvider {
     // The seconds of the steady clock that the UDP sessions measure their connections with.
     [[nodiscard]] static double getTime() noexcept;
 
-    // Whether one of the WebRTC, WebTransport or UDP sessions or the WebSocket or WebTransport servers of the app has events that its app has not read yet, which forgets the ones that the app let go.
+    // Whether one of the WebRTC, WebTransport or UDP sessions, the WebSocket or WebTransport servers or the lobbies of the app has events that its app has not read yet, which forgets the ones that the app let go.
     [[nodiscard]] bool hasSessionEvents();
 
     void publishEvents(WebSocket& socket);
@@ -90,6 +121,10 @@ class NetPlugin : public core::Plugin, public SocketsProvider {
     platform::WebTransportsClient webTransports;
     HaylenObject typesObject{};
     HaylenObject eventsObject{};
+    HaylenObject lifetimesObject{};
+    std::unique_ptr<NamedRegistry<TransportsProvider, TransportClient>> transports;
+    std::unique_ptr<NamedRegistry<MatchmakersProvider, MatchmakerClient>> matchmakers;
+    std::unique_ptr<NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>> authenticators;
     core::EventsClient events;
     std::uint32_t connectedType = 0;
     std::uint32_t disconnectedType = 0;
@@ -106,6 +141,7 @@ class NetPlugin : public core::Plugin, public SocketsProvider {
     std::vector<std::weak_ptr<WebSocketServer>> webSocketServers;
     std::vector<std::weak_ptr<WebTransportServer>> webTransportServers;
     std::vector<std::weak_ptr<UdpSession>> udpSessions;
+    std::vector<std::weak_ptr<Lobby>> lobbies;
 };
 
 } // namespace haylen::net

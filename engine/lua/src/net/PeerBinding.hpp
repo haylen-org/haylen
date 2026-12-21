@@ -60,12 +60,12 @@ template <> struct Type<haylen::net::Peer> {
 
 namespace haylen::lua::net {
 
-// Installs the `Peer` class, which a script uses to talk with the other players of a session, the `LocalNetwork` class of the local network that simulates one in the process, the `WebRtcSession` class of the connections of WebRTC, the `WebTransportSession` class of the connection to a server over WebTransport, the `WebSocketServer` and `WebTransportServer` classes of servers of clients over WebSockets and WebTransport and the `UdpSession` class of a session over UDP.
+// Installs the `Peer` class, which a script uses to talk with the other players of a session over a transport of the engine or of a plugin, the `LocalNetwork` class of the local network that simulates one in the process, the `WebRtcSession` class of the connections of WebRTC, the `WebTransportSession` class of the connection to a server over WebTransport, the `WebSocketServer` and `WebTransportServer` classes of servers of clients over WebSockets and WebTransport and the `UdpSession` class of a session over UDP.
 class PeerBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newLocalNetwork`, `newWebRtcSession`, `newWebTransportSession`, `newWebSocketServer`, `newWebTransportServer`, `newUdpSession` and `sessionKeys` on the module table at the top of the stack.
+    // Sets `newPeer`, `newLocalNetwork`, `newWebRtcSession`, `newWebTransportSession`, `newWebSocketServer`, `newWebTransportServer`, `newUdpSession` and `sessionKeys` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
   private:
@@ -101,6 +101,7 @@ class PeerBinding final {
     [[nodiscard]] static haylen::net::Peer& checkOpen(lua_State* L);
     static void pushEvent(lua_State* L, const Received& event);
 
+    static int newPeer(lua_State* L);
     static int newLocalNetwork(lua_State* L);
     static int newWebRtcSession(lua_State* L);
     [[nodiscard]] static haylen::net::WebRtcSession::IceServer readIceServer(lua_State* L, int index);

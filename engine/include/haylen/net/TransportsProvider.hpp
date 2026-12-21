@@ -1,0 +1,65 @@
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `3926a7c282e6ee8d63fca31601638408a93e6900f36a1a1dde2b525ecfb9cafe`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/net/TransportClient.hpp"
+#include "haylen/net/TransportsClient.hpp"
+
+namespace haylen::net {
+
+// The base of an implementation of `haylen.net.Transports`, whose object fills the table of the contract with the functions of the class.
+class TransportsProvider {
+  public:
+    virtual ~TransportsProvider() = default;
+
+    TransportsProvider(const TransportsProvider&) = delete;
+    TransportsProvider& operator=(const TransportsProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] TransportsClient getClient() noexcept {
+        return TransportsClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(std::string_view name, TransportClient transport, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle transport) = 0;
+    [[nodiscard]] virtual TransportClient find(std::string_view name) = 0;
+
+  protected:
+    TransportsProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenString name, HaylenObject transport, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TransportsClient::kName, "add", {}}, [&] { *result = static_cast<TransportsProvider*>(self)->add(core::ContractValues::fromC(name), TransportClient(transport), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle transport, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TransportsClient::kName, "remove", {}}, [&] { static_cast<TransportsProvider*>(self)->remove(transport); });
+    }
+
+    static HaylenResult findEntry(void* self, HaylenString name, HaylenObject* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TransportsClient::kName, "find", {}}, [&] { *result = static_cast<TransportsProvider*>(self)->find(core::ContractValues::fromC(name)).getObject(); });
+    }
+
+    [[nodiscard]] static const HaylenNetTransportsTable& getTable() noexcept {
+        static constexpr HaylenNetTransportsTable table{.add = &TransportsProvider::addEntry, .remove = &TransportsProvider::removeEntry, .find = &TransportsProvider::findEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::net

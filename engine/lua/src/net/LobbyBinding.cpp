@@ -1,0 +1,202 @@
+#include "net/LobbyBinding.hpp"
+
+#include <optional>
+#include <span>
+#include <utility>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/VariantConverter.hpp"
+#include "haylen/net/NetPlugin.hpp"
+
+namespace haylen::lua::net {
+
+// Hosts a lobby with `hostLobby(matchmaker, {maxMembers = count, visibility = name, data = map})`, whose place answers at once and enters once the matchmaker made the lobby.
+int LobbyBinding::hostLobby(lua_State* L) {
+    const std::string matchmaker = lua::Stack::read<std::string>(L, 1);
+    haylen::net::Lobby::Options options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kHostOptions})) {
+        fields->read("maxMembers", options.maxMembers);
+        fields->read("visibility", options.visibility);
+        if (fields->push("data")) {
+            options.data = lua::VariantConverter::read(L, -1);
+            lua_pop(L, 1);
+        }
+    }
+
+    lua::Userdata::emplace<haylen::net::Lobby>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().hostLobby(matchmaker, options));
+    return 1;
+}
+
+// Joins a lobby with `joinLobby(matchmaker, lobby)` by its ID or its invite code.
+int LobbyBinding::joinLobby(lua_State* L) {
+    const std::string matchmaker = lua::Stack::read<std::string>(L, 1);
+    const std::string lobby = lua::Stack::read<std::string>(L, 2);
+    lua::Userdata::emplace<haylen::net::Lobby>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().joinLobby(matchmaker, lobby));
+    return 1;
+}
+
+// Searches lobbies with `findLobbiesAsync(matchmaker, {filter = map, owner = owner, cancel = cancellation})`, whose promise resolves with the list of the lobbies found.
+int LobbyBinding::findLobbiesAsync(lua_State* L) {
+    const std::string matchmaker = lua::Stack::read<std::string>(L, 1);
+    haylen::core::Variant filter;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kFindOptions, lua::Promise::kTieOptions})) {
+        if (fields->push("filter")) {
+            filter = lua::VariantConverter::read(L, -1);
+            lua_pop(L, 1);
+        }
+    }
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    const auto search = std::make_shared<haylen::core::LifetimeSource>();
+    engine.getService<haylen::net::NetPlugin>().findLobbies(matchmaker, filter, search->getLifetime(), [promise](const haylen::net::MatchmakerClient::Found& found) { settle(promise, found); });
+    promise.tie(L, 2, "net.findLobbiesAsync", [search] { search->end(); });
+    promise.push(L);
+    return 1;
+}
+
+// The answer lives only while the callback of the matchmaker runs, so its lobbies are copied before the coroutine resumes.
+void LobbyBinding::settle(const lua::Promise& promise, const haylen::net::MatchmakerClient::Found& found) {
+    if (!found.message.empty()) {
+        promise.reject(lua::Promise::Failure{.code = "failed", .message = std::string(found.message), .data = {}});
+        return;
+    }
+
+    auto lobbies = std::make_shared<std::vector<Found>>();
+    lobbies->reserve(found.lobbies.size());
+    for (const HaylenNetMatchmakerLobbyInfo& item : found.lobbies) {
+        const haylen::net::MatchmakerClient::LobbyInfo info = haylen::net::MatchmakerClient::LobbyInfo::fromC(item);
+        lobbies->push_back({.lobby = std::string(info.lobby), .members = info.members, .maxMembers = info.maxMembers, .data = info.data});
+    }
+
+    promise.resolveWith([lobbies](lua_State* L) { pushFound(L, *lobbies); });
+}
+
+void LobbyBinding::pushFound(lua_State* L, const std::vector<Found>& lobbies) {
+    lua_createtable(L, static_cast<int>(lobbies.size()), 0);
+    for (std::size_t index = 0; index < lobbies.size(); ++index) {
+        const Found& lobby = lobbies[index];
+        lua_createtable(L, 0, 4);
+        lua::Stack::push(L, std::string_view(lobby.lobby));
+        lua_setfield(L, -2, "lobby");
+        lua::Stack::push(L, lobby.members);
+        lua_setfield(L, -2, "members");
+        lua::Stack::push(L, lobby.maxMembers);
+        lua_setfield(L, -2, "maxMembers");
+        lua::VariantConverter::push(L, lobby.data);
+        lua_setfield(L, -2, "data");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+}
+
+// Answers the list of the events that arrived since the last call, which the lobby hands over before any of them becomes a table.
+int LobbyBinding::receive(lua_State* L) {
+    haylen::net::Lobby& lobby = lua::Userdata::check<haylen::net::Lobby>(L, 1);
+    std::vector<haylen::net::Lobby::Event> events;
+    lobby.receive([&events](const haylen::net::Lobby::Event& event) { events.push_back(event); });
+    lua_createtable(L, static_cast<int>(events.size()), 0);
+    for (std::size_t index = 0; index < events.size(); ++index) {
+        const haylen::net::Lobby::Event& event = events[index];
+        lua_createtable(L, 0, 4);
+        lua::Stack::push(L, event.kind);
+        lua_setfield(L, -2, "kind");
+        lua::Stack::push(L, std::string_view(event.member));
+        lua_setfield(L, -2, "member");
+        lua::Stack::push(L, std::string_view(event.name));
+        lua_setfield(L, -2, "name");
+        lua::Stack::push(L, std::string_view(event.message));
+        lua_setfield(L, -2, "message");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int LobbyBinding::setData(lua_State* L) {
+    const haylen::net::Lobby& lobby = lua::Userdata::check<haylen::net::Lobby>(L, 1);
+    lobby.setData(lua::VariantConverter::read(L, 2));
+    return 0;
+}
+
+int LobbyBinding::close(lua_State* L) {
+    lua::Userdata::check<haylen::net::Lobby>(L, 1).close();
+    return 0;
+}
+
+int LobbyBinding::getState(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::Lobby>(L, 1).getState());
+    return 1;
+}
+
+int LobbyBinding::getId(lua_State* L) {
+    lua::Stack::push(L, std::string_view(lua::Userdata::check<haylen::net::Lobby>(L, 1).getId()));
+    return 1;
+}
+
+int LobbyBinding::getCode(lua_State* L) {
+    lua::Stack::push(L, std::string_view(lua::Userdata::check<haylen::net::Lobby>(L, 1).getCode()));
+    return 1;
+}
+
+int LobbyBinding::getOwner(lua_State* L) {
+    lua::Stack::push(L, std::string_view(lua::Userdata::check<haylen::net::Lobby>(L, 1).getOwner()));
+    return 1;
+}
+
+int LobbyBinding::getLocalMember(lua_State* L) {
+    lua::Stack::push(L, std::string_view(lua::Userdata::check<haylen::net::Lobby>(L, 1).getLocalMember()));
+    return 1;
+}
+
+int LobbyBinding::getMaxMembers(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::Lobby>(L, 1).getMaxMembers());
+    return 1;
+}
+
+int LobbyBinding::getData(lua_State* L) {
+    lua::VariantConverter::push(L, lua::Userdata::check<haylen::net::Lobby>(L, 1).getData());
+    return 1;
+}
+
+int LobbyBinding::getMembers(lua_State* L) {
+    const std::span<const haylen::net::Lobby::Member> members = lua::Userdata::check<haylen::net::Lobby>(L, 1).getMembers();
+    lua_createtable(L, static_cast<int>(members.size()), 0);
+    for (std::size_t index = 0; index < members.size(); ++index) {
+        lua_createtable(L, 0, 2);
+        lua::Stack::push(L, std::string_view(members[index].id));
+        lua_setfield(L, -2, "id");
+        lua::Stack::push(L, std::string_view(members[index].name));
+        lua_setfield(L, -2, "name");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int LobbyBinding::getMessage(lua_State* L) {
+    lua::Stack::push(L, std::string_view(lua::Userdata::check<haylen::net::Lobby>(L, 1).getMessage()));
+    return 1;
+}
+
+void LobbyBinding::addFunctions(lua_State* L) {
+    const luaL_Reg functions[] = {
+        {"hostLobby", &lua::Binding::native<&hostLobby>},
+        {"joinLobby", &lua::Binding::native<&joinLobby>},
+        {"findLobbiesAsync", &lua::Binding::native<&findLobbiesAsync>},
+        {nullptr, nullptr},
+    };
+    luaL_setfuncs(L, functions, 0);
+}
+
+void LobbyBinding::install(lua_State* L) {
+    lua::ClassBuilder<haylen::net::Lobby>(L).function("receive", &lua::Binding::native<&receive>).function("setData", &lua::Binding::native<&setData>).function("close", &lua::Binding::native<&close>).property("state", &getState).property("id", &getId).property("code", &getCode).property("owner", &getOwner).property("localMember", &getLocalMember).property("maxMembers", &getMaxMembers).property("data", &lua::Binding::native<&getData>).property("members", &getMembers).property("message", &getMessage).install();
+}
+
+} // namespace haylen::lua::net

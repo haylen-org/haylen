@@ -1,0 +1,142 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/FunctionRef.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/net/LobbyClient.hpp"
+#include "haylen/net/MatchmakerClient.hpp"
+
+namespace haylen::net {
+
+// The place of the player in a lobby of a matchmaker that a plugin adds to `haylen.net.Matchmakers`, where players meet before a match. It keeps what the matchmaker reports about the lobby, its ID, invite code, owner, members and data, and queues each event for `receive`, so a game reads the lobby once in each step as it reads its peer. It leaves the lobby when it closes or is destroyed.
+class Lobby final {
+  public:
+    using EventKind = LobbyClient::EventKind;
+    using Visibility = MatchmakerClient::Visibility;
+
+    enum class State : std::uint8_t {
+        Entering,
+        Entered,
+        Failed,
+        Closed,
+    };
+
+    struct Options {
+        std::uint32_t maxMembers = 4;
+        Visibility visibility = Visibility::Public;
+        core::Variant data;
+    };
+
+    struct Member {
+        std::string id;
+        std::string name;
+    };
+
+    // What happened to the lobby: the member that joined, left or owns the lobby now, the name of a member that joined, and the sentence of a failure or the reason of a close.
+    struct Event {
+        EventKind kind = EventKind::Entered;
+        std::string member;
+        std::string name;
+        std::string message;
+    };
+
+    // Asks the matchmaker for a new lobby that the player owns. Throws `core::ContractError` when the matchmaker refuses the options.
+    [[nodiscard]] static std::shared_ptr<Lobby> host(MatchmakerClient matchmaker, const Options& options);
+
+    // Asks the matchmaker to join a lobby by its ID or its invite code. Throws `core::ContractError` when the matchmaker refuses the lobby.
+    [[nodiscard]] static std::shared_ptr<Lobby> join(MatchmakerClient matchmaker, std::string_view lobby);
+
+    ~Lobby();
+
+    Lobby(const Lobby&) = delete;
+    Lobby& operator=(const Lobby&) = delete;
+
+    [[nodiscard]] State getState() const noexcept {
+        return state;
+    }
+
+    [[nodiscard]] const std::string& getId() const noexcept {
+        return id;
+    }
+
+    [[nodiscard]] const std::string& getCode() const noexcept {
+        return code;
+    }
+
+    [[nodiscard]] const std::string& getOwner() const noexcept {
+        return owner;
+    }
+
+    [[nodiscard]] const std::string& getLocalMember() const noexcept {
+        return localMember;
+    }
+
+    [[nodiscard]] std::uint32_t getMaxMembers() const noexcept {
+        return maxMembers;
+    }
+
+    [[nodiscard]] const core::Variant& getData() const noexcept {
+        return data;
+    }
+
+    [[nodiscard]] std::span<const Member> getMembers() const noexcept {
+        return members;
+    }
+
+    // The sentence of the failure or the reason of the close, and an empty text before either.
+    [[nodiscard]] const std::string& getMessage() const noexcept {
+        return message;
+    }
+
+    [[nodiscard]] bool hasEvents() const noexcept {
+        return !events.empty();
+    }
+
+    // Replaces the data of the lobby, which only its owner changes, and every member hears `dataChanged` once the matchmaker took it. Throws `std::logic_error` for a lobby that the player is not in, and `core::ContractError` when the matchmaker refuses the data.
+    void setData(const core::Variant& value) const;
+
+    // Hands every event that arrived since the last call to the visitor, in the order they arrived.
+    void receive(core::FunctionRef<void(const Event&)> visitor);
+
+    // Leaves the lobby without hearing anything more of it.
+    void close() noexcept;
+
+  private:
+    // The factories make the lobby before they ask the matchmaker, which may report to it at once.
+    Lobby() = default;
+
+    [[nodiscard]] static HaylenCallback makeEvents(const std::shared_ptr<Lobby>& lobby);
+
+    void apply(const LobbyClient::Event& event);
+
+    LobbyClient client;
+    State state = State::Entering;
+    std::string id;
+    std::string code;
+    std::string owner;
+    std::string localMember;
+    std::uint32_t maxMembers = 0;
+    core::Variant data;
+    std::vector<Member> members;
+    std::string message;
+    std::vector<Event> events;
+    std::vector<Event> reading;
+};
+
+} // namespace haylen::net
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::net::Lobby::State> : EnumTable<haylen::net::Lobby::State> {
+    static constexpr std::array<Entry, 4> kNames{{{"entering", Value::Entering}, {"entered", Value::Entered}, {"failed", Value::Failed}, {"closed", Value::Closed}}};
+};
+
+} // namespace haylen::core

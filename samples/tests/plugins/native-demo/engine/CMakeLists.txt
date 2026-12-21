@@ -4,7 +4,7 @@ project(native-demo-engine LANGUAGES CXX)
 
 find_package(haylen CONFIG REQUIRED)
 
-add_library(haylen-plugin-native-demo NativeDemoEngine.cpp)
+add_library(haylen-plugin-native-demo NativeDemoEngine.cpp Contract.cpp HeldCallback.cpp LobbyData.cpp LoopbackPeer.cpp LoopbackTransport.cpp MemoryLobby.cpp MemoryMatchmaker.cpp)
 target_link_libraries(haylen-plugin-native-demo PRIVATE haylen::native)
 target_compile_features(haylen-plugin-native-demo PRIVATE cxx_std_20)
 set_target_properties(haylen-plugin-native-demo PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)

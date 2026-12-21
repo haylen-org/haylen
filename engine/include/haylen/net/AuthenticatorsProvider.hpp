@@ -1,0 +1,65 @@
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1a59a8a89e03b50f82ffb4b08c77cd2acf1f710d5bb5d5877c93f2e8507b6065`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/net/AuthenticatorClient.hpp"
+#include "haylen/net/AuthenticatorsClient.hpp"
+
+namespace haylen::net {
+
+// The base of an implementation of `haylen.net.Authenticators`, whose object fills the table of the contract with the functions of the class.
+class AuthenticatorsProvider {
+  public:
+    virtual ~AuthenticatorsProvider() = default;
+
+    AuthenticatorsProvider(const AuthenticatorsProvider&) = delete;
+    AuthenticatorsProvider& operator=(const AuthenticatorsProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] AuthenticatorsClient getClient() noexcept {
+        return AuthenticatorsClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(std::string_view name, AuthenticatorClient authenticator, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle authenticator) = 0;
+    [[nodiscard]] virtual AuthenticatorClient find(std::string_view name) = 0;
+
+  protected:
+    AuthenticatorsProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenString name, HaylenObject authenticator, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AuthenticatorsClient::kName, "add", {}}, [&] { *result = static_cast<AuthenticatorsProvider*>(self)->add(core::ContractValues::fromC(name), AuthenticatorClient(authenticator), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle authenticator, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AuthenticatorsClient::kName, "remove", {}}, [&] { static_cast<AuthenticatorsProvider*>(self)->remove(authenticator); });
+    }
+
+    static HaylenResult findEntry(void* self, HaylenString name, HaylenObject* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AuthenticatorsClient::kName, "find", {}}, [&] { *result = static_cast<AuthenticatorsProvider*>(self)->find(core::ContractValues::fromC(name)).getObject(); });
+    }
+
+    [[nodiscard]] static const HaylenNetAuthenticatorsTable& getTable() noexcept {
+        static constexpr HaylenNetAuthenticatorsTable table{.add = &AuthenticatorsProvider::addEntry, .remove = &AuthenticatorsProvider::removeEntry, .find = &AuthenticatorsProvider::findEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::net

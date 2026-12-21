@@ -1,0 +1,156 @@
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `275dd0602c9edd029747c467e99c86ef60f90d277884406e20ac7f818a8c9476`.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenNet.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/net/LobbyClient.hpp"
+
+namespace haylen::net {
+
+// The client of the interface `haylen.net.Matchmaker`, which calls the table of its provider. A service where players meet before a match, which a plugin adds to `Matchmakers` under a name, such as the lobbies of a store or of a cloud service. A player hosts a lobby, finds lobbies or joins one by its ID or its invite code, and the members of a lobby then reach each other through a transport.
+class MatchmakerClient final {
+  public:
+    // Who finds a lobby.
+    enum class Visibility : std::uint32_t {
+        Public,
+        Friends,
+        Private,
+    };
+
+    // The lobby that a player hosts.
+    struct LobbyOptions {
+        std::uint32_t maxMembers{};
+        MatchmakerClient::Visibility visibility{};
+        core::Variant data{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetMatchmakerLobbyOptions toC(const LobbyOptions& value) {
+            HaylenNetMatchmakerLobbyOptions result{};
+            result.header.type = HAYLEN_NET_MATCHMAKER_LOBBY_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.maxMembers = value.maxMembers;
+            result.visibility = static_cast<std::uint32_t>(value.visibility);
+            result.data = core::ContractValues::toC(value.data);
+            return result;
+        }
+        [[nodiscard]] static LobbyOptions fromC(const HaylenNetMatchmakerLobbyOptions& value) {
+            LobbyOptions result;
+            result.maxMembers = value.maxMembers;
+            result.visibility = static_cast<MatchmakerClient::Visibility>(value.visibility);
+            result.data = core::ContractValues::fromC(value.data);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A lobby that a search found.
+    struct LobbyInfo {
+        std::string_view lobby{};
+        std::uint32_t members{};
+        std::uint32_t maxMembers{};
+        core::Variant data{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetMatchmakerLobbyInfo toC(const LobbyInfo& value) {
+            HaylenNetMatchmakerLobbyInfo result{};
+            result.header.type = HAYLEN_NET_MATCHMAKER_LOBBY_INFO_TYPE;
+            result.header.next = value.next;
+            result.lobby = core::ContractValues::toC(value.lobby);
+            result.members = value.members;
+            result.maxMembers = value.maxMembers;
+            result.data = core::ContractValues::toC(value.data);
+            return result;
+        }
+        [[nodiscard]] static LobbyInfo fromC(const HaylenNetMatchmakerLobbyInfo& value) {
+            LobbyInfo result;
+            result.lobby = core::ContractValues::fromC(value.lobby);
+            result.members = value.members;
+            result.maxMembers = value.maxMembers;
+            result.data = core::ContractValues::fromC(value.data);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The answer of a search for lobbies, which stays valid while the callback runs.
+    struct Found {
+        std::span<const HaylenNetMatchmakerLobbyInfo> lobbies{};
+        std::string_view message{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetMatchmakerFound toC(const Found& value) noexcept {
+            HaylenNetMatchmakerFound result{};
+            result.header.type = HAYLEN_NET_MATCHMAKER_FOUND_TYPE;
+            result.header.next = value.next;
+            result.lobbies = value.lobbies.data();
+            result.lobbiesCount = value.lobbies.size();
+            result.message = core::ContractValues::toC(value.message);
+            return result;
+        }
+        [[nodiscard]] static Found fromC(const HaylenNetMatchmakerFound& value) noexcept {
+            Found result;
+            result.lobbies = value.lobbiesCount == 0 ? std::span<const HaylenNetMatchmakerLobbyInfo>() : std::span<const HaylenNetMatchmakerLobbyInfo>(value.lobbies, value.lobbiesCount);
+            result.message = core::ContractValues::fromC(value.message);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.net.Matchmaker";
+
+    MatchmakerClient() = default;
+    explicit MatchmakerClient(HaylenObject object) noexcept : table(static_cast<const HaylenNetMatchmakerTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    [[nodiscard]] LobbyClient hostLobby(HaylenCallback events, const MatchmakerClient::LobbyOptions& options) const {
+        const HaylenNetMatchmakerLobbyOptions optionsValue = MatchmakerClient::LobbyOptions::toC(options);
+        HaylenObject result{};
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->hostLobby(self, events, &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "hostLobby");
+        return LobbyClient(result);
+    }
+
+    [[nodiscard]] LobbyClient joinLobby(std::string_view lobby, HaylenCallback events) const {
+        HaylenObject result{};
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->joinLobby(self, core::ContractValues::toC(lobby), events, &result, failure.getError());
+        failure.check(code, kName, "joinLobby");
+        return LobbyClient(result);
+    }
+
+    void findLobbies(const core::Variant& filter, HaylenCallback done) const {
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->findLobbies(self, core::ContractValues::toC(filter), done, failure.getError());
+        failure.check(code, kName, "findLobbies");
+    }
+
+  private:
+    const HaylenNetMatchmakerTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::net
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::net::MatchmakerClient::Visibility> : EnumTable<haylen::net::MatchmakerClient::Visibility> {
+    static constexpr std::array<Entry, 3> kNames{{{"public", Value::Public}, {"friends", Value::Friends}, {"private", Value::Private}}};
+};
+
+} // namespace haylen::core

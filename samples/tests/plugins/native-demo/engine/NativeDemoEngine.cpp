@@ -1,7 +1,10 @@
 #include "NativeDemoEngine.hpp"
 
 #include <cstdint>
-#include <cstring>
+
+#include <haylen/contract/c/HaylenNet.h>
+
+#include "Contract.hpp"
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_demo(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
@@ -15,44 +18,66 @@ NativeDemoEngine NativeDemoEngine::instance;
 const HaylenCoreTypeAccessorsTable NativeDemoEngine::kAccessors{nullptr, nullptr, nullptr, &NativeDemoEngine::isValid};
 
 HaylenResult NativeDemoEngine::define(HaylenPluginDefinition* definition) {
-    instance.requirement = {};
-    instance.requirement.service = text(HAYLEN_CORE_TYPES_SERVICE);
-    instance.requirement.resolved = &instance.types;
+    instance.requirements = {};
+    instance.requirements[0].service = Contract::text(HAYLEN_CORE_TYPES_SERVICE);
+    instance.requirements[0].resolved = &instance.types;
+    instance.requirements[1].service = Contract::text(HAYLEN_NET_TRANSPORTS_SERVICE);
+    instance.requirements[1].resolved = &instance.transports;
+    instance.requirements[2].service = Contract::text(HAYLEN_NET_MATCHMAKERS_SERVICE);
+    instance.requirements[2].resolved = &instance.matchmakers;
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
     definition->scope = HAYLEN_PLUGIN_SCOPE_ENGINE;
-    definition->id = text("native-demo");
-    definition->name = text("Native Demo");
-    definition->version = text("1.0.0");
-    definition->requirements = &instance.requirement;
-    definition->requirementCount = 1;
+    definition->id = Contract::text("native-demo");
+    definition->name = Contract::text("Native Demo");
+    definition->version = Contract::text("1.0.0");
+    definition->requirements = instance.requirements.data();
+    definition->requirementCount = instance.requirements.size();
     definition->self = &instance;
     definition->start = &NativeDemoEngine::start;
     return HAYLEN_RESULT_OK;
 }
 
-HaylenString NativeDemoEngine::text(const char* value) {
-    return {value, std::strlen(value)};
-}
-
 HaylenResult NativeDemoEngine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
     static_cast<void>(kernel);
-    const auto* plugin = static_cast<const NativeDemoEngine*>(self);
-    const auto* types = static_cast<const HaylenCoreTypesTable*>(plugin->types.table);
-    HaylenCoreTypesDefinition type{};
-    type.header.type = HAYLEN_CORE_TYPES_DEFINITION_TYPE;
-    type.name = text("native-demo.Engine");
-    type.category = HAYLEN_CORE_TYPES_CATEGORY_OBJECT;
-    const HaylenObject accessors{&kAccessors, nullptr};
-    std::uint32_t id = 0;
-    return types->add(plugin->types.self, &type, accessors, &id, error);
+    auto* plugin = static_cast<NativeDemoEngine*>(self);
+    const HaylenResult typed = plugin->addType(error);
+    if (typed != HAYLEN_RESULT_OK) {
+        return typed;
+    }
+
+    return plugin->addNetwork(error);
 }
 
 bool NativeDemoEngine::isValid(void* self, HaylenInstance target) {
     static_cast<void>(self);
     static_cast<void>(target);
     return true;
+}
+
+HaylenResult NativeDemoEngine::addType(HaylenError* error) const {
+    const auto* table = static_cast<const HaylenCoreTypesTable*>(types.table);
+    HaylenCoreTypesDefinition type{};
+    type.header.type = HAYLEN_CORE_TYPES_DEFINITION_TYPE;
+    type.name = Contract::text("native-demo.Engine");
+    type.category = HAYLEN_CORE_TYPES_CATEGORY_OBJECT;
+    const HaylenObject accessors{&kAccessors, nullptr};
+    std::uint32_t id = 0;
+    return table->add(types.self, &type, accessors, &id, error);
+}
+
+// Both take no owner, so they stay until the network of the engine stops.
+HaylenResult NativeDemoEngine::addNetwork(HaylenError* error) {
+    HaylenHandle handle = 0;
+    const auto* transportTable = static_cast<const HaylenNetTransportsTable*>(transports.table);
+    const HaylenResult transported = transportTable->add(transports.self, Contract::text("native-demo.Loopback"), loopback.getObject(), 0, &handle, error);
+    if (transported != HAYLEN_RESULT_OK) {
+        return transported;
+    }
+
+    const auto* matchmakerTable = static_cast<const HaylenNetMatchmakersTable*>(matchmakers.table);
+    return matchmakerTable->add(matchmakers.self, Contract::text("native-demo.Lobbies"), lobbies.getObject(), 0, &handle, error);
 }
 
 } // namespace native_demo

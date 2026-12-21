@@ -5,19 +5,33 @@
 #include <string>
 #include <utility>
 
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypesClient.hpp"
+#include "haylen/net/AuthenticatorsClient.hpp"
+#include "haylen/net/MatchmakersClient.hpp"
+#include "haylen/net/TransportsClient.hpp"
+#include "net/NamedRegistry.hpp"
 
 namespace haylen::net {
+
+NetPlugin::NetPlugin() : transports(std::make_unique<NamedRegistry<TransportsProvider, TransportClient>>("transport", "store-network.Relay", TransportsClient::kName)), matchmakers(std::make_unique<NamedRegistry<MatchmakersProvider, MatchmakerClient>>("matchmaker", "store-network.Lobbies", MatchmakersClient::kName)), authenticators(std::make_unique<NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>>("authenticator", "store-network.Account", AuthenticatorsClient::kName)) {}
+
+NetPlugin::~NetPlugin() = default;
 
 void NetPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.net");
     definition.setName("Network");
     definition.provide(*this);
     definition.provide(SocketsClient::kName, getObject());
+    definition.provide(TransportsClient::kName, transports->getObject());
+    definition.provide(MatchmakersClient::kName, matchmakers->getObject());
+    definition.provide(AuthenticatorsClient::kName, authenticators->getObject());
+    definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(core::TypesClient::kName, typesObject);
     definition.require(core::EventsClient::kName, eventsObject);
     definition.require(platform::NetworkClient::kName, networkObject, core::PluginDefinition::Need::Optional);
@@ -40,6 +54,40 @@ void NetPlugin::start(core::Engine& engine) {
     webSockets = platform::WebSocketsClient(webSocketsObject);
     peerConnections = platform::PeerConnectionsClient(peerConnectionsObject);
     webTransports = platform::WebTransportsClient(webTransportsObject);
+    const core::LifetimesClient lifetimes(lifetimesObject);
+    transports->start(lifetimes);
+    matchmakers->start(lifetimes);
+    authenticators->start(lifetimes);
+}
+
+Peer NetPlugin::openPeer(std::string_view transport, Peer::Role role, const core::Variant& options) {
+    return Peer(transports->find(transport).open(role, options));
+}
+
+std::shared_ptr<Lobby> NetPlugin::hostLobby(std::string_view matchmaker, const Lobby::Options& options) {
+    std::shared_ptr<Lobby> lobby = Lobby::host(matchmakers->find(matchmaker), options);
+    lobbies.push_back(lobby);
+    return lobby;
+}
+
+std::shared_ptr<Lobby> NetPlugin::joinLobby(std::string_view matchmaker, std::string_view lobby) {
+    std::shared_ptr<Lobby> joined = Lobby::join(matchmakers->find(matchmaker), lobby);
+    lobbies.push_back(joined);
+    return joined;
+}
+
+void NetPlugin::findLobbies(std::string_view matchmaker, const core::Variant& filter, core::Lifetime owner, std::function<void(const MatchmakerClient::Found&)> done) {
+    const MatchmakerClient client = matchmakers->find(matchmaker);
+    client.findLobbies(filter, core::ContractCallback::make(owner.guard(std::move(done))));
+}
+
+void NetPlugin::signIn(std::string_view authenticator, const core::Variant& options, core::Lifetime owner, std::function<void(const AuthenticatorClient::SignIn&)> done) {
+    const AuthenticatorClient client = authenticators->find(authenticator);
+    client.signIn(options, core::ContractCallback::make(owner.guard(std::move(done))));
+}
+
+void NetPlugin::signOut(std::string_view authenticator) {
+    authenticators->find(authenticator).signOut();
 }
 
 std::shared_ptr<WebSocket> NetPlugin::connectWebSocket(std::string url, WebSocket::Options options) {
@@ -168,6 +216,9 @@ void NetPlugin::stop(core::Engine&) {
         }
     }
 
+    transports->stop();
+    matchmakers->stop();
+    authenticators->stop();
     sockets.clear();
     tcpSockets.clear();
     udpSockets.clear();
@@ -176,6 +227,7 @@ void NetPlugin::stop(core::Engine&) {
     webSocketServers.clear();
     webTransportServers.clear();
     udpSessions.clear();
+    lobbies.clear();
 }
 
 // Listeners run during the pump, so the sockets are pumped from a copy, and sockets they open wait for the next frame. The copy keeps its memory from frame to frame. The UDP sessions run no code of the app while they update, since their events wait for the reader of their peer.
@@ -255,6 +307,7 @@ bool NetPlugin::hasSessionEvents() {
     std::erase_if(webSocketServers, [](const std::weak_ptr<WebSocketServer>& server) { return server.expired(); });
     std::erase_if(webTransportServers, [](const std::weak_ptr<WebTransportServer>& server) { return server.expired(); });
     std::erase_if(udpSessions, [](const std::weak_ptr<UdpSession>& session) { return session.expired(); });
+    std::erase_if(lobbies, [](const std::weak_ptr<Lobby>& lobby) { return lobby.expired(); });
     // clang-format off
     const bool webRtc = std::ranges::any_of(webRtcSessions, [](const std::weak_ptr<WebRtcSession>& session) {
         const std::shared_ptr<WebRtcSession> held = session.lock();
@@ -276,8 +329,12 @@ bool NetPlugin::hasSessionEvents() {
         const std::shared_ptr<UdpSession> held = session.lock();
         return held && held->hasEvents();
     });
+    const bool lobbyEvents = std::ranges::any_of(lobbies, [](const std::weak_ptr<Lobby>& lobby) {
+        const std::shared_ptr<Lobby> held = lobby.lock();
+        return held && held->hasEvents();
+    });
     // clang-format on
-    return webRtc || webTransport || servers || transportServers || udp;
+    return webRtc || webTransport || servers || transportServers || udp || lobbyEvents;
 }
 
 bool NetPlugin::isMoving() const {

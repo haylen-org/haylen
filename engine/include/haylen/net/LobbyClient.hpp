@@ -1,0 +1,107 @@
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9259ae09debf6df014a3bd937aa3fc74b647c6a373f96bfec2f6b05e55780eda`.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenNet.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Variant.hpp"
+
+namespace haylen::net {
+
+// The client of the interface `haylen.net.Lobby`, which calls the table of its provider. The place of one player in a lobby of a matchmaker, where players meet before a match, which reports what happens to the lobby through the callback that `hostLobby` or `joinLobby` of its matchmaker took, on the frame thread. Once it entered, a lobby reports `ownerChanged` with its owner and `joined` with every member, its own player among them, before anything else. The one who opened it lets it go once with `release`, which leaves the lobby without reporting anything more, and no call reaches it after that.
+class LobbyClient final {
+  public:
+    // What happened to the lobby.
+    enum class EventKind : std::uint32_t {
+        Entered,
+        Failed,
+        Joined,
+        Left,
+        DataChanged,
+        OwnerChanged,
+        Closed,
+    };
+
+    // What happened to the lobby, with what it carries, which stays valid while the callback runs.
+    struct Event {
+        LobbyClient::EventKind kind{};
+        std::string_view lobby{};
+        std::string_view code{};
+        std::string_view member{};
+        std::string_view name{};
+        std::uint32_t maxMembers{};
+        core::Variant data{};
+        std::string_view message{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetLobbyEvent toC(const Event& value) {
+            HaylenNetLobbyEvent result{};
+            result.header.type = HAYLEN_NET_LOBBY_EVENT_TYPE;
+            result.header.next = value.next;
+            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.lobby = core::ContractValues::toC(value.lobby);
+            result.code = core::ContractValues::toC(value.code);
+            result.member = core::ContractValues::toC(value.member);
+            result.name = core::ContractValues::toC(value.name);
+            result.maxMembers = value.maxMembers;
+            result.data = core::ContractValues::toC(value.data);
+            result.message = core::ContractValues::toC(value.message);
+            return result;
+        }
+        [[nodiscard]] static Event fromC(const HaylenNetLobbyEvent& value) {
+            Event result;
+            result.kind = static_cast<LobbyClient::EventKind>(value.kind);
+            result.lobby = core::ContractValues::fromC(value.lobby);
+            result.code = core::ContractValues::fromC(value.code);
+            result.member = core::ContractValues::fromC(value.member);
+            result.name = core::ContractValues::fromC(value.name);
+            result.maxMembers = value.maxMembers;
+            result.data = core::ContractValues::fromC(value.data);
+            result.message = core::ContractValues::fromC(value.message);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.net.Lobby";
+
+    LobbyClient() = default;
+    explicit LobbyClient(HaylenObject object) noexcept : table(static_cast<const HaylenNetLobbyTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    void setData(const core::Variant& data) const {
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setData(self, core::ContractValues::toC(data), failure.getError());
+        failure.check(code, kName, "setData");
+    }
+
+    void release() const noexcept {
+        table->release(self);
+    }
+
+  private:
+    const HaylenNetLobbyTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::net
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::net::LobbyClient::EventKind> : EnumTable<haylen::net::LobbyClient::EventKind> {
+    static constexpr std::array<Entry, 7> kNames{{{"entered", Value::Entered}, {"failed", Value::Failed}, {"joined", Value::Joined}, {"left", Value::Left}, {"dataChanged", Value::DataChanged}, {"ownerChanged", Value::OwnerChanged}, {"closed", Value::Closed}}};
+};
+
+} // namespace haylen::core
