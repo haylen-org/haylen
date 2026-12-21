@@ -176,6 +176,7 @@ class Device final {
     std::shared_ptr<Connection> opening;
     std::shared_ptr<Connection> connection;
     std::optional<ChannelLayout> reported;
+    std::uint32_t routeChanges = 0;
     float waited = 0.0F;
     bool warnRefusal = false;
     bool warnedWaiting = false;

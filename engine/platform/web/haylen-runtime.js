@@ -925,7 +925,11 @@ class HaylenMixer {
     }
 
     getRouteChannels() {
-        return this.runtime.page.audio.getRouteChannels();
+        return this.runtime.page.audio.getRoute().channels;
+    }
+
+    getRouteChanges() {
+        return this.runtime.page.audio.getRoute().changes;
     }
 
     open(device, channels, sampleRate, blockFrames, bufferedFrames) {
@@ -1578,7 +1582,11 @@ class HaylenPageAudioLink {
     }
 
     getRouteChannels() {
-        return this.link.state.audioChannels;
+        return this.link.state.audioRoute.channels;
+    }
+
+    getRouteChanges() {
+        return this.link.state.audioRoute.changes;
     }
 }
 

@@ -14,9 +14,15 @@
 namespace haylen::audio {
 
 Device::Device(const Mixer::Setup& value) : setup(value), channelLimit(getChannelLimit(value)) {
-    if (setup.device) {
-        connect(true);
+    if (!setup.device) {
+        return;
     }
+
+    if (setup.output.isPresent()) {
+        routeChanges = setup.output.getRouteChanges();
+    }
+
+    connect(true);
 }
 
 Device::~Device() {
@@ -126,13 +132,22 @@ void Device::checkFailure() {
     disconnect();
 }
 
-// The audio output of a host tells the channels of its route, which it may learn only after it opened, such as a page that reads its speakers from the audio context that its first output made, so the device opens again once they leave the mix with other channels. The system output reports the changes of its route itself.
+// The audio output of a host tells the channels of its route, which it may learn only after it opened, such as a page that reads its speakers from the audio context that its first output made, and counts the moves of its route, such as to headphones that the person plugs in. A move reaches the app as a route change, as those of the system output do, whose handling opens the output again where the mix plays other channels on the new speakers, while the first speakers that the output learns open it again without one, since the app heard no route before them. The system output reports the changes of its route itself.
 void Device::checkRoute() {
-    if (connection == nullptr || !connection->hosted || !hasOtherRoute()) {
+    if (!setup.device || !setup.output.isPresent()) {
         return;
     }
 
-    restart();
+    const std::uint32_t changes = setup.output.getRouteChanges();
+    if (changes != routeChanges) {
+        routeChanges = changes;
+        report(Mixer::DeviceEvent::RouteChanged);
+        return;
+    }
+
+    if (connection != nullptr && hasOtherRoute()) {
+        restart();
+    }
 }
 
 std::uint32_t Device::getRouteChannels() const noexcept {

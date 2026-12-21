@@ -2048,6 +2048,14 @@
           "errors": [],
           "parameters": [],
           "returns": {"type": "u32", "documentation": "The channels of the route, 1, 2, 4, 6 or 8."}
+        },
+        {
+          "name": "getRouteChanges",
+          "documentation": "Returns how many times the route of the output moved, such as to headphones that the person plugs in or to other speakers that the person picks, which the mixer reads once per frame on the frame thread and publishes as a route change of the output whenever the count grows, as the system outputs report theirs. The first speakers that the output learns, such as those that a page reads once its first output made its audio context, are no change, since the app heard no route before them.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The changes of the route since the output began to follow it."}
         }
       ]
     },

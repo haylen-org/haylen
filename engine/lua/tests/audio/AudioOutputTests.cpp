@@ -84,6 +84,10 @@ class AudioOutputTest : public haylen::audio::MixerFixture {
         [[nodiscard]] std::uint32_t getRouteChannels() noexcept override {
             return 2;
         }
+
+        [[nodiscard]] std::uint32_t getRouteChanges() noexcept override {
+            return 0;
+        }
     };
 
     // The output outlives every test, since an opening that a hang abandons ends on a worker of the job system after its mixer.

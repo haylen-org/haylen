@@ -536,13 +536,14 @@ The steps run on WebGPU, whose views stack under overlays of their own, and on W
 
 A page learns its speakers from the destination of its audio context, which exists only once the app opened its output, so only a browser shows that the mix of an app takes the speakers of the page. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-audio-route` and serves it. The app keeps the layout of its mix following the output, as the default `auto` of `audio.channels` does, and logs the layout of its mix whenever it changes.
+1. It builds the release site of the app `engine/tests/data/web-audio-route` and serves it. The app keeps the layout of its mix following the output, as the default `auto` of `audio.channels` does, and logs the layout of its mix whenever it changes and every `audioRouteChanged` that it hears.
 2. The driver `engine/tests/web/audio-route-check.mjs` opens the page in a headless Chrome whose audio contexts have a destination with the speakers that the driver names, six at first, since the fake audio device of the browser has two channels.
-3. The mix must take the layout `surround51`, and the page must hand the destination of its context the six channels of the output.
-4. The driver gives the page eight speakers and tells it that the devices changed, as a browser does when the person plugs in speakers, and the mix must take the layout `surround71`.
-5. The driver gives the page three speakers, and the mix must take the layout `stereo`, the largest layout of the mixer that three speakers play.
+3. The mix must take the layout `surround51`, and the page must hand the destination of its context the six channels of the output. The app must hear no route change, since these are the first speakers that the page learns.
+4. The driver gives the page eight speakers and tells it that the devices changed, as a browser does when the person plugs in speakers, and the app must hear a route change and the mix must take the layout `surround71`.
+5. The driver gives the page three speakers, and the app must hear a route change and the mix must take the layout `stereo`, the largest layout of the mixer that three speakers play.
+6. The driver gives the page two speakers, as headphones do, and the app must hear a route change while the mix keeps the layout `stereo`.
 
-The steps run on the page and in the Worker mode, whose page keeps the audio contexts and tells the worker its speakers.
+The steps run on the page and in the Worker mode, whose page keeps the audio contexts and tells the worker its route.
 
 ## The start check of an app on the web
 

@@ -14,6 +14,10 @@ std::uint32_t TestPortAudioOutput::getRouteChannels() noexcept {
     return kChannels;
 }
 
+std::uint32_t TestPortAudioOutput::getRouteChanges() noexcept {
+    return 0;
+}
+
 void TestPortAudioOutput::play() {
     if (playing == nullptr) {
         return;

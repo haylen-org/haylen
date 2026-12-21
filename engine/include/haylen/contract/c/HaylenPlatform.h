@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7c576847984524d74b34e870f7ce7efa0f27a9ac5c56da31dd99fff2bac08401`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `35a9f2b6ec30e2ab6fefda7a255d4878d97896359b889749d86ee8ceda9380d9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1394,6 +1394,8 @@ typedef struct HaylenPlatformAudioOutputTable {
     HaylenResult (*open)(void* self, const HaylenPlatformAudioOutputRequest* request, HaylenObject mix, HaylenObject* result, HaylenError* error);
     // Returns the channels that a playback opened now for a request of 0 channels would play, which follow the speakers of the route of the output, such as the speakers of the page that a browser reports. The mixer reads them before it opens a playback and once per frame on the frame thread, and opens the output again once the mix would play other channels on them than on those it opened with.
     uint32_t (*getRouteChannels)(void* self);
+    // Returns how many times the route of the output moved, such as to headphones that the person plugs in or to other speakers that the person picks, which the mixer reads once per frame on the frame thread and publishes as a route change of the output whenever the count grows, as the system outputs report theirs. The first speakers that the output learns, such as those that a page reads once its first output made its audio context, are no change, since the app heard no route before them.
+    uint32_t (*getRouteChanges)(void* self);
 } HaylenPlatformAudioOutputTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAudioRouteTable`.

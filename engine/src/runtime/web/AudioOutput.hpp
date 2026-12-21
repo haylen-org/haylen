@@ -20,6 +20,9 @@ class AudioOutput final : public platform::AudioOutputProvider {
     // The speakers of the page, which the destination of its audio context reports, rounded down to the channels of a layout of the mixer, and two until the page made its first audio context.
     [[nodiscard]] std::uint32_t getRouteChannels() noexcept override;
 
+    // The moves of the route of the page that the browser reported after the page learned its first speakers: a new output of its audio context, a change of the media devices of the system and other speakers that its destination reports.
+    [[nodiscard]] std::uint32_t getRouteChanges() noexcept override;
+
     // Mixes the next frames of a playback into interleaved samples, as the mixer of the page asks.
     static void render(void* playback, float* samples, std::uint32_t frames) noexcept;
 

@@ -1,4 +1,4 @@
-// Opens the page of the audio route check in a headless browser over its debugging protocol, gives the audio contexts of the page the speakers that the driver names, changes them the way a browser reports speakers that the person plugs in, and follows the log of the page, then prints what happened as JSON. The mix of the app must take the layout of the speakers of the page, rounded down to a layout of the mixer, and the page must hand the destination of its context the channels of the output.
+// Opens the page of the audio route check in a headless browser over its debugging protocol, gives the audio contexts of the page the speakers that the driver names, changes them the way a browser reports speakers that the person plugs in, and follows the log of the page, then prints what happened as JSON. The mix of the app must take the layout of the speakers of the page, rounded down to a layout of the mixer, the page must hand the destination of its context the channels of the output, and the app must hear a route change at every change of the devices, even one that leaves the same speakers, and none for the first speakers that the page learns.
 // Run it with Node: `node audio-route-check.mjs <debugging port> <page address>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
@@ -18,10 +18,13 @@ class AudioRouteCheck {
         check();
     })`;
 
-    // The steps after the first layout, each a change of the speakers of the page and the layout that the mix takes for them.
+    static kRouteChanged = "The audio route check heard a route change.";
+
+    // The steps after the first layout, each a change of the devices of the page with the speakers that it leaves and the layout that the mix takes for them, or none when the mix keeps its layout.
     static kSteps = [
         ["follows speakers that the person plugs in", 8, "surround71"],
         ["rounds the speakers down to a layout of the mixer", 3, "stereo"],
+        ["tells headphones of the same speakers", 2, null],
     ];
 
     static async run([port, url]) {
@@ -38,10 +41,15 @@ class AudioRouteCheck {
         }
 
         session.step("hands the destination the channels of the output", (await session.evaluate(AudioRouteCheck.kDestinationChannels, { awaitPromise: true, seconds: 10 })) === 6);
+        session.step("tells no route change for the first speakers", !session.log.some((line) => line.includes(AudioRouteCheck.kRouteChanged)));
         for (const [name, speakers, kind] of AudioRouteCheck.kSteps) {
             const since = session.log.length;
             await session.evaluate(`window.haylenSpeakers = ${speakers}; navigator.mediaDevices.dispatchEvent(new Event("devicechange"));`);
-            if (!(await session.stepOnLine(name, `The audio route check plays in ${kind}.`, { since }))) {
+            if (!(await session.stepOnLine(name, AudioRouteCheck.kRouteChanged, { since }))) {
+                break;
+            }
+
+            if (kind !== null && !(await session.stepOnLine(`${name} in its layout`, `The audio route check plays in ${kind}.`, { since }))) {
                 break;
             }
         }

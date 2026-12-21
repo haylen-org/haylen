@@ -2660,7 +2660,7 @@ class HaylenPageInput {
 
 // The audio outputs of the engine, one per audio device, and their contexts. The engine side mixes blocks of interleaved samples, on the page or in the worker of the Worker mode, and posts them through a `MessagePort` to an `AudioWorkletNode`, whose processor in `haylen-audio-worklet.js` plays them from a ring buffer. The page owns the context and the node and hands the processor one end of a `MessageChannel` and the mixer the other, so in the Worker mode the blocks travel from the worker to the processor without passing through the page.
 // The contexts of the outputs, one for each sample rate, stay from the first output on. So an app that runs again plays on the context that the person already unlocked, its processors load once, and no context closes while the next one opens, which some browsers refuse. A context whose outputs all stopped waits suspended, so a stopped app holds no audio hardware, and `dispose` closes every context for good.
-// The speakers of the page are the channels that the destination of a context takes, which the page learns once its first context exists and again whenever the devices or the output of the context change, and which it rounds down to the channels of a layout of the mixer. Until then they are two, so the first output of the app plays stereo and the engine opens it again with every speaker once the page knows them.
+// The speakers of the page are the channels that the destination of a context takes, which the page learns once its first context exists and again whenever the devices or the output of the context change, and which it rounds down to the channels of a layout of the mixer. Until then they are two, so the first output of the app plays stereo and the engine opens it again with every speaker once the page knows them. The route of the page moves at every later change: a new output of a context, a change of the media devices of the system, which browsers report without saying which device came or went, and other speakers of a destination. The page counts the moves, which the engine tells the app as route changes, while the first speakers that it learns are no move, since the app heard no route before them.
 class HaylenPageAudio {
     static kLayoutChannels = [8, 6, 4, 2, 1];
 
@@ -2668,7 +2668,8 @@ class HaylenPageAudio {
         this.page = page;
         this.outputs = new Map();
         this.contexts = new Map();
-        this.routeChannels = 2;
+        this.route = { channels: 2, changes: 0 };
+        this.measured = false;
     }
 
     // Browsers offer AudioWorklet only to pages served over https or from localhost, and some keep the `AudioWorkletNode` constructor elsewhere while their contexts have no `audioWorklet`. Such pages run without sound, and the engine logs why.
@@ -2689,33 +2690,45 @@ class HaylenPageAudio {
             shared.ran = shared.ran || context.state === "running";
             this.reportLocks();
         };
-        context.onsinkchange = () => this.measureRoute(context);
+        context.onsinkchange = () => this.moveRoute(shared);
         this.contexts.set(sampleRate, shared);
         this.measureRoute(context);
         return shared;
     }
 
-    getRouteChannels() {
-        return this.routeChannels;
+    getRoute() {
+        return this.route;
     }
 
-    // In the Worker mode the worker reads the speakers of the page from its state.
-    measureRoute(context) {
+    static readChannels(context) {
         const available = context.destination.maxChannelCount;
-        const channels = HaylenPageAudio.kLayoutChannels.find((count) => count <= available) ?? 1;
-        if (channels === this.routeChannels) {
+        return HaylenPageAudio.kLayoutChannels.find((count) => count <= available) ?? 1;
+    }
+
+    // A context made after the first one reads the same speakers, unless they changed meanwhile without telling the page.
+    measureRoute(context) {
+        const channels = HaylenPageAudio.readChannels(context);
+        const first = !this.measured;
+        this.measured = true;
+        this.setRoute(channels, !first && channels !== this.route.channels);
+    }
+
+    // The contexts play on the output of the browser, so the first of them reads the speakers that a move of the media devices leaves.
+    moveRoute(shared) {
+        if (shared !== undefined) {
+            this.setRoute(HaylenPageAudio.readChannels(shared.context), true);
+        }
+    }
+
+    // In the Worker mode the worker reads the route of the page from its state.
+    setRoute(channels, moved) {
+        if (channels === this.route.channels && !moved) {
             return;
         }
 
-        this.routeChannels = channels;
+        this.route = { channels, changes: this.route.changes + (moved ? 1 : 0) };
         if (this.page.worker !== null) {
-            this.page.worker.setState({ audioChannels: channels });
-        }
-    }
-
-    measureRoutes() {
-        for (const shared of this.contexts.values()) {
-            this.measureRoute(shared.context);
+            this.page.worker.setState({ audioRoute: this.route });
         }
     }
 
@@ -2894,7 +2907,7 @@ class HaylenPageAudio {
         }
 
         if (navigator.mediaDevices) {
-            navigator.mediaDevices.addEventListener("devicechange", () => this.measureRoutes());
+            navigator.mediaDevices.addEventListener("devicechange", () => this.moveRoute(this.contexts.values().next().value));
         }
     }
 }
@@ -4829,7 +4842,7 @@ class HaylenWorkerBridge {
             release: options.release ? { ...options.release, address: new URL(options.release.address, document.baseURI).href } : undefined,
         };
         const moved = [launch.packageData, launch.wasmBinary].map(HaylenWorkerBridge.bytesOf).filter((bytes) => bytes !== null);
-        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), languages: page.device.languages(), audioSupported: page.audio.isSupported(), audioLocks: [], audioChannels: page.audio.getRouteChannels(), gamepads: { revision: 0, pads: [] } };
+        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), languages: page.device.languages(), audioSupported: page.audio.isSupported(), audioLocks: [], audioRoute: page.audio.getRoute(), gamepads: { revision: 0, pads: [] } };
         this.heartbeat = performance.now();
         this.thread = new Worker(new URL("haylen-worker.js", script));
         this.thread.onmessage = (event) => this.receive(event.data);

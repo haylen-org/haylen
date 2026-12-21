@@ -69,6 +69,10 @@ class FormattedOutputTest : public MixerFixture {
             return 1;
         }
 
+        [[nodiscard]] std::uint32_t getRouteChanges() noexcept override {
+            return 0;
+        }
+
         FormattedPlayback* playback = nullptr;
     };
 

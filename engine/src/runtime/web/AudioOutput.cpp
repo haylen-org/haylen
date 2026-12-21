@@ -18,6 +18,10 @@ EM_JS(int, haylen_js_audio_route_channels, (), {
     return Module.haylenRuntime.mixer.getRouteChannels();
 });
 
+EM_JS(int, haylen_js_audio_route_changes, (), {
+    return Module.haylenRuntime.mixer.getRouteChanges();
+});
+
 EM_JS(void, haylen_js_audio_open, (void* device, int channels, int sampleRate, int blockFrames, int bufferedFrames), {
     Module.haylenRuntime.mixer.open(device, channels, sampleRate, blockFrames, bufferedFrames);
 });
@@ -56,6 +60,10 @@ platform::AudioPlaybackClient AudioOutput::open(const platform::AudioOutputClien
 
 std::uint32_t AudioOutput::getRouteChannels() noexcept {
     return static_cast<std::uint32_t>(haylen_js_audio_route_channels());
+}
+
+std::uint32_t AudioOutput::getRouteChanges() noexcept {
+    return static_cast<std::uint32_t>(haylen_js_audio_route_changes());
 }
 
 void AudioOutput::render(void* playback, float* samples, std::uint32_t frames) noexcept {

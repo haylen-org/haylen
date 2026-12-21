@@ -18,6 +18,7 @@
 #include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Filter.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/platform/AudioMixClient.hpp"
 #include "haylen/platform/AudioOutputProvider.hpp"
@@ -25,7 +26,7 @@
 
 namespace haylen::audio {
 
-// Mixes to the speakers of surround layouts, with mixers of a layout of their own and mixers that follow an output whose route has six channels until a test moves it to other speakers.
+// Mixes to the speakers of surround layouts, with mixers of a layout of their own and mixers that follow an output whose route has six channels until a test moves it to other speakers, which the output counts as a change of its route or, for the first speakers it learns, does not.
 class SurroundTest : public MixerFixture {
   protected:
     // A playback that plays the channels of the route of its output, or fewer when the mix asks for fewer, and never reads the mix.
@@ -71,7 +72,12 @@ class SurroundTest : public MixerFixture {
             return route.load();
         }
 
+        [[nodiscard]] std::uint32_t getRouteChanges() noexcept override {
+            return changes.load();
+        }
+
         std::atomic<std::uint32_t> route = kOutputChannels;
+        std::atomic<std::uint32_t> changes = 0;
         std::atomic<int> openings = 0;
     };
 
@@ -182,23 +188,54 @@ TEST_F(SurroundTest, FollowsTheLayoutThatTheOutputReportsWithTheVoicesItPlays) {
     EXPECT_FALSE(tap->isOpen());
 }
 
-TEST_F(SurroundTest, OpensTheOutputAgainOnceItsRouteMovesToOtherSpeakers) {
+TEST_F(SurroundTest, OpensTheOutputAgainWithoutARouteChangeOnceItLearnsItsFirstSpeakers) {
+    SpeakerOutput output;
+    output.route = 2;
+    Mixer following({.device = true, .sampleRate = kRate, .layout = std::nullopt, .output = output.getClient()}, jobs);
+    std::vector<Mixer::DeviceEvent> received;
+    const core::ScopedConnection connection(following.deviceEventReceived.connect([&received](Mixer::DeviceEvent event) { received.push_back(event); }));
+    settle(following);
+    ASSERT_EQ(following.getChannels(), 2U);
+
+    output.route = kOutputChannels;
+    following.update(0.0F);
+    settle(following);
+    EXPECT_EQ(following.getChannels(), kOutputChannels);
+    EXPECT_EQ(output.openings.load(), 2);
+    EXPECT_TRUE(received.empty());
+}
+
+TEST_F(SurroundTest, TellsEveryMoveOfTheRouteAndOpensTheOutputAgainOnOtherSpeakers) {
     SpeakerOutput output;
     Mixer following({.device = true, .sampleRate = kRate, .layout = std::nullopt, .output = output.getClient()}, jobs);
+    std::vector<Mixer::DeviceEvent> received;
+    const core::ScopedConnection connection(following.deviceEventReceived.connect([&received](Mixer::DeviceEvent event) { received.push_back(event); }));
     settle(following);
     ASSERT_EQ(following.getChannels(), kOutputChannels);
 
     output.route = 8;
+    output.changes = 1;
     following.update(0.0F);
     settle(following);
     EXPECT_EQ(following.getLayout().getKind(), ChannelLayout::Kind::Surround71);
     EXPECT_EQ(output.openings.load(), 2);
+    EXPECT_EQ(received, std::vector<Mixer::DeviceEvent>{Mixer::DeviceEvent::RouteChanged});
+
+    // Headphones of as many channels as the speakers before them move the route without other channels to play.
+    output.changes = 2;
+    following.update(0.0F);
+    settle(following);
+    EXPECT_EQ(following.getLayout().getKind(), ChannelLayout::Kind::Surround71);
+    EXPECT_EQ(output.openings.load(), 2);
+    EXPECT_EQ(received.size(), 2U);
 
     output.route = 4;
+    output.changes = 3;
     following.update(0.0F);
     settle(following);
     EXPECT_EQ(following.getLayout().getKind(), ChannelLayout::Kind::Quad);
     EXPECT_EQ(output.openings.load(), 3);
+    EXPECT_EQ(received.size(), 3U);
 }
 
 TEST_F(SurroundTest, KeepsTheOutputOfAStereoMixWhileItsRouteGainsSpeakers) {

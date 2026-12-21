@@ -139,8 +139,12 @@ class WebChecks:
         "ready",
         "plays the speakers of the page",
         "hands the destination the channels of the output",
+        "tells no route change for the first speakers",
         "follows speakers that the person plugs in",
+        "follows speakers that the person plugs in in its layout",
         "rounds the speakers down to a layout of the mixer",
+        "rounds the speakers down to a layout of the mixer in its layout",
+        "tells headphones of the same speakers",
     ]
     # The clipboard check: a browser that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, on the page and in the Worker mode.
     CLIPBOARD_STEPS: ClassVar[dict[str, list[str]]] = {
@@ -551,7 +555,7 @@ class WebChecks:
                 report = self.drive("audio-route-check.mjs", (), "the audio route check of the web", served.page(query))
                 WebChecks.check_steps(report, WebChecks.AUDIO_ROUTE_STEPS, f"The page of the audio route check{place}")
         self.context.terminal.success(
-            "The mix of the app took the layout of the speakers of the page, rounded down to a layout of the mixer, and followed the speakers that the person plugged in, while the page handed the destination of its context the channels of the output, on the page and in the Worker mode."
+            "The mix of the app took the layout of the speakers of the page, rounded down to a layout of the mixer, and followed the speakers that the person plugged in, the app heard a route change at every change of the devices and none for the first speakers, and the page handed the destination of its context the channels of the output, on the page and in the Worker mode."
         )
 
     def clipboard(self, api: str | None) -> None:

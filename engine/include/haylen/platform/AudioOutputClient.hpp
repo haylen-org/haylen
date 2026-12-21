@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3093585db0fe2ddd63eaa773337ffa8392532c1b1bada866da9179bfa16e2a64`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `51ed76c600633660d2fcf884290f667fcdd1e3f74b196498680cd3769a438cc8`.
 #pragma once
 
 #include <array>
@@ -82,6 +82,13 @@ class AudioOutputClient final {
             return {};
         }
         return table->getRouteChannels(self);
+    }
+
+    [[nodiscard]] std::uint32_t getRouteChanges() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return table->getRouteChanges(self);
     }
 
   private:

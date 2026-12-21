@@ -107,6 +107,10 @@ class AudioTapTest : public MixerFixture {
             return 2;
         }
 
+        [[nodiscard]] std::uint32_t getRouteChanges() noexcept override {
+            return 0;
+        }
+
       private:
         std::vector<float>& played;
         std::mutex& mutex;

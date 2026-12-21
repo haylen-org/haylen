@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6bbda992e3780111dd65d463062882e69eb8c0fe705cfd3a6ff004980aa1a565`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `12a9eb54719991ee0af399754da1416b082246571f96c0c64efcd88bfa4657e0`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,7 @@ class AudioOutputProvider {
 
     [[nodiscard]] virtual AudioPlaybackClient open(const AudioOutputClient::Request& request, AudioMixClient mix) = 0;
     [[nodiscard]] virtual std::uint32_t getRouteChannels() noexcept = 0;
+    [[nodiscard]] virtual std::uint32_t getRouteChanges() noexcept = 0;
 
   protected:
     AudioOutputProvider() = default;
@@ -56,8 +57,12 @@ class AudioOutputProvider {
         return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<AudioOutputProvider*>(self)->getRouteChannels(); });
     }
 
+    static uint32_t getRouteChangesEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<AudioOutputProvider*>(self)->getRouteChanges(); });
+    }
+
     [[nodiscard]] static const HaylenPlatformAudioOutputTable& getTable() noexcept {
-        static constexpr HaylenPlatformAudioOutputTable table{.open = &AudioOutputProvider::openEntry, .getRouteChannels = &AudioOutputProvider::getRouteChannelsEntry};
+        static constexpr HaylenPlatformAudioOutputTable table{.open = &AudioOutputProvider::openEntry, .getRouteChannels = &AudioOutputProvider::getRouteChannelsEntry, .getRouteChanges = &AudioOutputProvider::getRouteChangesEntry};
         return table;
     }
 };

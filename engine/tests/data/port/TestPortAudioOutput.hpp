@@ -19,6 +19,7 @@ class TestPortAudioOutput final : public AudioOutputProvider {
 
     [[nodiscard]] AudioPlaybackClient open(const AudioOutputClient::Request& request, AudioMixClient mix) override;
     [[nodiscard]] std::uint32_t getRouteChannels() noexcept override;
+    [[nodiscard]] std::uint32_t getRouteChanges() noexcept override;
 
     // Reads one period of the mix of the playback that plays, on the frame thread.
     void play();

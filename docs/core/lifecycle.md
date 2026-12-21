@@ -588,7 +588,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `keyboardShown`, `keyboardHidden` | The `visualViewport` of the page while a text field edits on a phone or a tablet. |
 | `networkOnline`, `networkOffline` | The `online` and `offline` events of the browser. |
 | `audioInterrupted`, `audioResumed` | Never, because browsers suspend the audio of the page without telling it why. The runtime resumes it at the next tap, click or key, as the [audio guide](../audio/audio.md#sessions-and-interruptions) describes. |
-| `audioRouteChanged` | Never, because the audio output of the page follows the output of the browser without telling the page. |
+| `audioRouteChanged` | A new output of the audio context of the page through `sinkchange`, a change of the media devices of the system through `devicechange`, which browsers report without saying which device came or went, so a microphone that comes or goes counts too, and other speakers of the destination of the context. The first speakers that the page learns, once the first output of the app made its audio context, are no change. |
 | `audioUnlocked` | The first tap, click or key on the page, after which the browser lets the audio play, as the [audio guide](../audio/audio.md#the-browser) describes. |
 | `systemThemeChanged`, `batteryChanged` | The `prefers-color-scheme` media query and the Battery Status API, as [`haylen.system`](../lua-api/system.md#platforms) describes. |
 | `powerSavingChanged` | Never, because browsers tell pages nothing about the power saving mode of the system. |

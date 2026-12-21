@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 112 of the contract.
+The engine follows version 113 of the contract.
 
 ## The context content
 
@@ -3059,6 +3059,7 @@ In Lua: the module `haylen.audio` reaches it.
 | --- | --- | --- | --- | --- |
 | `open(request: struct<Request>, mix: object<AudioMix>)` | `object<AudioPlayback>` | `any` | `failed`, `unsupported` | Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers. |
 | `getRouteChannels()` | `u32` | `any` | None | Returns the channels that a playback opened now for a request of 0 channels would play, which follow the speakers of the route of the output, such as the speakers of the page that a browser reports. The mixer reads them before it opens a playback and once per frame on the frame thread, and opens the output again once the mix would play other channels on them than on those it opened with. |
+| `getRouteChanges()` | `u32` | `any` | None | Returns how many times the route of the output moved, such as to headphones that the person plugs in or to other speakers that the person picks, which the mixer reads once per frame on the frame thread and publishes as a route change of the output whenever the count grows, as the system outputs report theirs. The first speakers that the output learns, such as those that a page reads once its first output made its audio context, are no change, since the app heard no route before them. |
 
 #### The enum `AudioOutput.Latency` of platform
 

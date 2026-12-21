@@ -82,6 +82,10 @@ class PulledOutputTest : public MixerFixture {
         [[nodiscard]] std::uint32_t getRouteChannels() noexcept override {
             return 2;
         }
+
+        [[nodiscard]] std::uint32_t getRouteChanges() noexcept override {
+            return 0;
+        }
     };
 
     static constexpr std::uint32_t kPeriod = 256;
