@@ -25,7 +25,8 @@ class DeviceFarmBenchmarksTest:
         files = {"vulkan/benchmark-status": "0\n", "vulkan/benchmark-results.jsonl": json.dumps(DeviceFarmBenchmarksTest.ROW) + "\n", "openGlEs/benchmark-status": "3\n"}
         DeviceFarmBenchmarksTest.keep(tmp_path / "jobs" / "google-pixel-9", files)
 
-        report = DeviceFarmBenchmarks(recorded.context).report("Google Pixel 9", tmp_path / "jobs", "nodes", ["vulkan", "openGlEs"])
+        statuses = DeviceFarmBenchmarks.android_statuses("Google Pixel 9", tmp_path / "jobs" / "google-pixel-9", ["vulkan", "openGlEs"])
+        report = DeviceFarmBenchmarks(recorded.context).report("Google Pixel 9", tmp_path / "jobs", "nodes", statuses)
 
         assert report["device"] == "Google Pixel 9"
         assert report["graphicsApis"] == ["vulkan"]
@@ -35,8 +36,21 @@ class DeviceFarmBenchmarksTest:
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path)})
         DeviceFarmBenchmarksTest.keep(tmp_path / "jobs" / "google-pixel-9", {"Default/benchmark-status": "1\n"})
 
+        statuses = DeviceFarmBenchmarks.android_statuses("Google Pixel 9", tmp_path / "jobs" / "google-pixel-9", [None])
         with pytest.raises(BuildError, match='failed with exit code 1 on "Google Pixel 9"'):
-            DeviceFarmBenchmarks(recorded.context).report("Google Pixel 9", tmp_path / "jobs", "core", [None])
+            DeviceFarmBenchmarks(recorded.context).report("Google Pixel 9", tmp_path / "jobs", "core", statuses)
+
+    def test_the_rows_of_an_iphone_come_from_the_lines_that_its_test_printed_into_its_log(self, tmp_path):
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path)})
+        log = tmp_path / "jobs" / "apple-iphone-16" / "tests" / "testbenchmark" / "xctest-log.txt"
+        log.parent.mkdir(parents=True)
+        row = json.dumps(DeviceFarmBenchmarksTest.ROW)
+        log.write_text(f"Test Case started.\n12:00:01 haylen-benchmark-row 0 {row}\n12:00:01 haylen-benchmark-status 0 0\n", encoding="utf-8")
+
+        statuses = DeviceFarmBenchmarks.ios_statuses("Apple iPhone 16", tmp_path / "jobs" / "apple-iphone-16", [None])
+        report = DeviceFarmBenchmarks(recorded.context).report("Apple iPhone 16", tmp_path / "jobs", "nodes", statuses)
+
+        assert report["results"] == [{"graphicsApi": None, "rows": [DeviceFarmBenchmarksTest.ROW]}]
 
     def test_the_specification_runs_each_api_and_keeps_its_files(self):
         specification = DeviceFarmBenchmarks.specification("nodes", "haylen-node-benchmark", ["vulkan", "openGlEs"], drawing=True)

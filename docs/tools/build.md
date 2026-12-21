@@ -478,13 +478,14 @@ haylen engine bench --suite nodes --target android --gpu
 haylen engine bench --suite core --target ios-simulator
 haylen engine bench --suite render --target ios --device <udid>
 haylen engine bench --suite physics --target android --device-farm "Google Pixel 9,Samsung Galaxy S25"
+haylen engine bench --suite lua --target ios --device-farm "Apple iPhone 16"
 ```
 
 Builds a benchmark in the Release configuration and runs it, on this machine by default. The option `--suite` picks it, `sprites` by default, and `--jobs` sets the jobs of the build. Every benchmark is a target of the engine, which `HAYLEN_BUILD_BENCHMARKS` adds. The guide of each subject shows the recorded results.
 
 The benchmarks that draw, `sprites`, `render`, `ui`, `particles`, `nodes`, `animation` and `physics`, take `--graphics-api` with a name of `core::EnumNames<gpu::Device::Api>` to draw through the device of that API, and `--gpu` to run once on every API that the build compiled, skipping the ones that cannot start on the machine. The [benchmarks guide](benchmarks.md) explains how they draw on a GPU and what their numbers mean.
 
-The option `--target` runs the benchmark on a phone instead, in a tree of its own: `android` on the device of `--device`, the only one connected or an emulator that it starts, `ios-simulator` in the simulator of `--device` or a booted one, and `ios` on the device of `--device`, signed for the team of `HAYLEN_APPLE_TEAM`. The option `--device-farm` runs it on the Android phones of AWS Device Farm that its list names. The `sprites` and `content` suites run only on a desktop, and the `lua` suite does not run on an iOS device, whose app cannot reach the package of the benchmark on this machine. Every place prints the same report, the rows of each run and the result of each graphics API, which the [benchmarks guide](benchmarks.md#phones) describes.
+The option `--target` runs the benchmark on a phone instead, in a tree of its own: `android` on the device of `--device`, the only one connected or an emulator that it starts, `ios-simulator` in the simulator of `--device` or a booted one, and `ios` on the device of `--device`, signed for the team of `HAYLEN_APPLE_TEAM`. The option `--device-farm` runs it on the Android phones, iPhones and iPads of AWS Device Farm that its list names, with `--target android` or `ios`. The `sprites` and `content` suites run only on a desktop. Every place prints the same report, the rows of each run and the result of each graphics API, which the [benchmarks guide](benchmarks.md#phones) describes.
 
 | Suite | Target | What it measures | Results |
 | --- | --- | --- | --- |

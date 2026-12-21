@@ -188,7 +188,7 @@ The run builds the app and the runner, the test APK that instruments itself on A
 
 A custom test spec runs a shell script of the test package on a host that reaches the device through `adb -s $DEVICEFARM_DEVICE_UDID`, and keeps what the script writes into `$DEVICEFARM_LOG_DIR`. The `adb` of that host refuses `logcat -v raw`, so read the log in another format. Set the secure setting `immersive_mode_confirmations` to `confirmed` before the first start of an app, or the hint of the system covers it. The GPU test app keeps its results in its own files, which `adb exec-out run-as com.haylen.app.gputests tar -c -C files gpu-test-output` copies out. The D-pad keys of `adb shell input keyevent` move the focus of the test project, and `pm clear` before each start gives the menu the focus of a first start.
 
-The benchmarks of the engine run on the Android phones of Device Farm the same way, with `haylen engine bench --target android --device-farm "Google Pixel 9"`, as the [benchmarks guide](benchmarks.md#phones) describes. A run of one benchmark on every graphics API of one phone takes a few minutes.
+The benchmarks of the engine run on the phones of Device Farm the same way, with `haylen engine bench --target android --device-farm "Google Pixel 9"` or `--target ios --device-farm "Apple iPhone 16"`, as the [benchmarks guide](benchmarks.md#phones) describes. A run of one benchmark on every graphics API of one phone takes a few minutes.
 
 ### Microsoft Azure
 

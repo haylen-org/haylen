@@ -76,15 +76,16 @@ haylen engine bench --suite core --target ios-simulator
 haylen engine bench --suite render --target ios --device <udid>
 ```
 
-On Android, a benchmark that draws runs inside the test app of the GPU tests, whose APK carries the library of the benchmark, since some devices give the Vulkan driver only to apps. The other benchmarks run as programs that adb pushes into a folder of their own on the device, which the run removes afterwards. On the iOS simulator every benchmark is a program that the simulator starts. On an iOS device every benchmark runs inside the test app, which Xcode signs for the team of `HAYLEN_APPLE_TEAM`, and the `lua` suite does not run there, since the app cannot reach the package of the benchmark on this machine. The test app writes the rows and the exit status of the benchmark into its files, and the run copies them back and uninstalls the app.
+On Android, a benchmark that draws runs inside the test app of the GPU tests, whose APK carries the library of the benchmark, since some devices give the Vulkan driver only to apps. The other benchmarks run as programs that adb pushes into a folder of their own on the device, which the run removes afterwards. On the iOS simulator every benchmark is a program that the simulator starts. On an iOS device every benchmark runs inside the test app, which Xcode signs for the team of `HAYLEN_APPLE_TEAM`, and the app of the `lua` suite carries the package of the benchmark in its resources. The test app writes the rows and the exit status of the benchmark into its files, and the run copies them back and uninstalls the app.
 
-The Android phones of AWS Device Farm run the benchmarks without a phone at hand. The option `--device-farm` names them by the names that Device Farm gives them:
+The phones of AWS Device Farm run the benchmarks without a phone at hand. The option `--device-farm` names them by the names that Device Farm gives them:
 
 ```sh
 haylen engine bench --suite physics --target android --device-farm "Google Pixel 9,Samsung Galaxy S25"
+haylen engine bench --suite lua --target ios --device-farm "Apple iPhone 16"
 ```
 
-The run creates a project of Device Farm, uploads the test app, a test package with the program of a benchmark that draws nothing and a test specification, whose commands run on the host of each phone. They start the benchmark once for each graphics API through adb and keep its rows and its exit status with the files of the job, which the run downloads into the tree and shows as one report for each phone. Whatever the run ends with, it deletes the project and checks that it is gone. The [hardware testing guide](hardware-testing.md#real-devices-on-device-farm) gives the cost and the credentials.
+The run creates a project of Device Farm and runs the benchmark once for each graphics API on every phone. On Android it uploads the test app, a test package with the program of a benchmark that draws nothing and a test specification, whose commands run on the host of each phone: they start the benchmark through adb and keep its rows and its exit status with the files of the job. The hosts of iPhones and iPads start apps only through XCTest, and they read no files of an app. So on iOS the run uploads the test app and the runner of the UI tests of apps with the test of `engine/bench/support/apple/BenchmarkTests.swift`. The test launches the app with `--show-results`, which keeps the app open once the benchmark ends and shows its exit status and its rows in its window. The test reads them through the accessibility tree and prints them into its log. The run downloads the files of every job and shows one report for each phone. Whatever the run ends with, it deletes the project and checks that it is gone. The [hardware testing guide](hardware-testing.md#real-devices-on-device-farm) gives the cost and the credentials.
 
 ## Software rasterizers
 

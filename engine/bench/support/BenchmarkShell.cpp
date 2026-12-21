@@ -20,6 +20,7 @@ int BenchmarkShell::run(int argc, char** argv) {
 
     const std::string results = (output / kResults).string();
     setenv(BenchmarkTable::kResultsVariable.data(), results.c_str(), 1);
+    std::filesystem::current_path(test::GpuTestFiles::getReferencesDirectory().parent_path());
     const int status = BenchmarkProgram::run(argc, argv);
 
     // A status that does not reach its file leaves the tooling a run that ended before it finished, which the output names.

@@ -641,7 +641,7 @@ Builds a benchmark in Release and runs it, on this machine by default. The [benc
 | `--gpu` | Runs a benchmark that draws once on every graphics API of the build. |
 | `--target` | Where the benchmark runs: this machine by default, `android`, `ios-simulator` or `ios`. |
 | `--device` | The Android device, the simulator or the iOS device, which `haylen devices` lists. |
-| `--device-farm` | The names of the Android phones of AWS Device Farm, separated by commas, with `--target android`. |
+| `--device-farm` | The names of the phones of AWS Device Farm, separated by commas, with `--target android` or `ios`. |
 
 Each run prints the rows of the benchmark with their percentiles, and the command ends with the result of every graphics API, where an API whose device cannot start there shows a hollow dot.
 

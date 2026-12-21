@@ -1785,9 +1785,9 @@ if(haylen_benchmarks)
   target_link_libraries(haylen-benchmark-gpu PUBLIC haylen::engine haylen::gpu haylen-benchmark-table ${HAYLEN_GPU_OFFSCREEN_LIBRARIES})
   haylen_enable_warnings(haylen-benchmark-gpu)
 
-  # Adds a benchmark from its source in `bench`, which defines `bench::BenchmarkProgram::run`, with the libraries it links. It is a program on a machine, on a simulator and for `adb shell`, the library of the test app of Android for a benchmark that DRAWS, since a program that adb starts reaches the Vulkan driver of some devices only from an app, and the test app of an iOS device for every benchmark, since a device starts no plain executable. Its program, library or app sits in the folder `bin` of the tree.
+  # Adds a benchmark from its source in `bench`, which defines `bench::BenchmarkProgram::run`, with the libraries it links. It is a program on a machine, on a simulator and for `adb shell`, the library of the test app of Android for a benchmark that DRAWS, since a program that adb starts reaches the Vulkan driver of some devices only from an app, and the test app of an iOS device for every benchmark, since a device starts no plain executable. The app of an iOS device carries the folder that PACKAGE names in its resources, as the package of the Lua benchmark, which a program reads from the folder of this machine. Its program, library or app sits in the folder `bin` of the tree.
   function(haylen_add_benchmark target source)
-    cmake_parse_arguments(PARSE_ARGV 2 benchmark "DRAWS" "" "LIBRARIES")
+    cmake_parse_arguments(PARSE_ARGV 2 benchmark "DRAWS" "PACKAGE" "LIBRARIES")
     set(bench_dir "${HAYLEN_ENGINE_DIR}/bench")
     set(tests_dir "${HAYLEN_ENGINE_DIR}/tests")
     if(ANDROID AND benchmark_DRAWS)
@@ -1824,6 +1824,15 @@ if(haylen_benchmarks)
         ${shaders}
       )
       set_source_files_properties(${shaders} PROPERTIES GENERATED ON MACOSX_PACKAGE_LOCATION "Resources/shaders/haylen-shaders")
+      if(benchmark_PACKAGE)
+        get_filename_component(package_name "${benchmark_PACKAGE}" NAME)
+        file(GLOB_RECURSE package_files CONFIGURE_DEPENDS RELATIVE "${benchmark_PACKAGE}" "${benchmark_PACKAGE}/*")
+        foreach(package_file IN LISTS package_files)
+          get_filename_component(package_folder "Resources/${package_name}/${package_file}" DIRECTORY)
+          target_sources(${target} PRIVATE "${benchmark_PACKAGE}/${package_file}")
+          set_source_files_properties("${benchmark_PACKAGE}/${package_file}" PROPERTIES MACOSX_PACKAGE_LOCATION "${package_folder}")
+        endforeach()
+      endif()
       set_target_properties(${target} PROPERTIES
         MACOSX_BUNDLE ON
         MACOSX_BUNDLE_INFO_PLIST "${tests_dir}/gpu/apple/Info.plist.in"
@@ -1885,7 +1894,7 @@ if(haylen_benchmarks)
   haylen_add_benchmark(haylen-animation-benchmark AnimationBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
   # The Lua benchmark runs the sprite package in bench/lua-benchmark on the headless platform, which times what Lua costs to update and draw many sprites through tables and through float buffers.
-  haylen_add_benchmark(haylen-lua-benchmark LuaBenchmark.cpp LIBRARIES haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app)
+  haylen_add_benchmark(haylen-lua-benchmark LuaBenchmark.cpp PACKAGE "${CMAKE_CURRENT_LIST_DIR}/bench/lua-benchmark" LIBRARIES haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app)
 
   # The core benchmark times the frame loop, events, owners, timers, tweens, jobs and asset loading on the headless platform.
   haylen_add_benchmark(haylen-core-benchmark CoreBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app)

@@ -73,6 +73,12 @@ class BenchmarkRuns:
         return ["--graphics-api", api] if api else []
 
     @staticmethod
+    def device_arguments(suite: str, api: str | None) -> list[str]:
+        """The arguments of a benchmark on a device, where the package of the Lua benchmark lies in the folder of the benchmark under its own name."""
+        package = [BenchmarkRuns.LUA_PACKAGE.name] if suite == "lua" else []
+        return [*package, *BenchmarkRuns.arguments(api)]
+
+    @staticmethod
     def graphics_apis(tree: EngineTree, api: str | None, every_api: bool) -> list[str | None]:
         """The APIs that a benchmark runs on: the one that `api` names, every API that the tree compiled with `every_api`, or else none, which leaves the headless benchmarks on the null device and the window of the sprite benchmark on the first API that starts."""
         if api:

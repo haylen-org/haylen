@@ -12,7 +12,7 @@ from haylen.model.graphics_api import GraphicsApi
 
 class EngineBenchCommand(Command):
     PATH = ("engine", "bench")
-    HELP = "Build a benchmark of the engine in Release and run it on this machine, on an Android device or emulator, on an iOS simulator or device, or on the Android phones of AWS Device Farm, and show the rows it measured."
+    HELP = "Build a benchmark of the engine in Release and run it on this machine, on an Android device or emulator, on an iOS simulator or device, or on the phones of AWS Device Farm, and show the rows it measured."
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
@@ -37,7 +37,7 @@ class EngineBenchCommand(Command):
             "--device",
             help='The Android device of "--target android", the only one connected or an emulator that it starts by default, the simulator of "--target ios-simulator", or the device of "--target ios". The command "haylen devices" lists them.',
         )
-        Arguments.add_device_farm(parser, "the benchmark", '"--target android"')
+        Arguments.add_device_farm(parser, "the benchmark", '"--target android" or "ios"')
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         if arguments.device_farm and arguments.device:
