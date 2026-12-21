@@ -2,8 +2,12 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
+#include <stdexcept>
 #include <utility>
 
+#include "2d/physics/BodyComponent2D.hpp"
+#include "2d/physics/TreeWorlds2D.hpp"
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/AppConfig.hpp"
@@ -14,14 +18,22 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/io/Path.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 
 namespace haylen::physics2d {
+
+Physics2DPlugin::Physics2DPlugin() : treeWorlds(std::make_shared<TreeWorlds2D>()) {}
+
+Physics2DPlugin::~Physics2DPlugin() = default;
 
 void Physics2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.physics2d");
     definition.setName("2D physics");
     definition.provide(*this);
     definition.readSection(kSection);
+    definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Physics2DPlugin::requestFrames>(core::Stages::kPlatform);
 }
@@ -35,6 +47,13 @@ void Physics2DPlugin::start(core::Engine& engine) {
         const core::JsonReader reader = core::JsonReader::fromSection(section->second, io::Path::kAppConfigFile, kSection);
         defaults.readSection(reader);
         categories.readSection(reader);
+    }
+
+    // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
+    body = std::make_shared<BodyComponent2D>(engine.getTypes(), treeWorlds, categories);
+    body->setClock(&engine.getClock());
+    if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
+        plugin->getComponentTypes().add(body);
     }
 
     drawings = debug::DrawingsClient(drawingsObject);
@@ -61,6 +80,30 @@ std::shared_ptr<World2D> Physics2DPlugin::createWorld(const WorldSettings2D& set
     std::shared_ptr<World2D> world = std::make_shared<World2D>(settings, backend, jobs);
     worlds.emplace_back(world);
     return world;
+}
+
+void Physics2DPlugin::attachTree(const std::shared_ptr<nodes2d::NodeTree2D>& tree, const std::shared_ptr<World2D>& world) {
+    treeWorlds->attach(tree, world);
+}
+
+void Physics2DPlugin::detachTree(const nodes2d::NodeTree2D& tree) {
+    treeWorlds->detach(tree);
+}
+
+std::shared_ptr<World2D> Physics2DPlugin::findTreeWorld(const nodes2d::NodeTree2D& tree) const {
+    return treeWorlds->find(tree);
+}
+
+std::shared_ptr<const nodes::ComponentType> Physics2DPlugin::getBodyType() const noexcept {
+    return body;
+}
+
+std::optional<Body2D> Physics2DPlugin::findBody(const nodes::Component& component) const {
+    if (component.getType() != body) {
+        throw std::invalid_argument("A body of a 2D node needs a component of the type \"body2d\".");
+    }
+
+    return BodyComponent2D::findBody(component);
 }
 
 void Physics2DPlugin::pruneWorlds() {

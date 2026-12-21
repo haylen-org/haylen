@@ -41,6 +41,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/particles/Particles2DBinding.cpp
   src/2d/physics/AssemblyBinding.cpp
   src/2d/physics/BodyBinding.cpp
+  src/2d/physics/BodyComponent2DBinding.cpp
   src/2d/physics/Character2DBinding.cpp
   src/2d/physics/CollisionShape2DBinding.cpp
   src/2d/physics/DestructionBinding.cpp

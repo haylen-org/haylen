@@ -321,6 +321,18 @@ Body2D::Transform World2D::getInterpolatedTransform(const Body2D& body, float bl
     return blendMotion(body, std::clamp(blend, 0.0F, 1.0F));
 }
 
+// A body that the app destroyed since the step is no longer listed.
+void World2D::collectAwakeBodies(std::vector<Body2D>& bodies) {
+    bodies.clear();
+    const Simulation2D& stepped = getSimulation();
+    stepped.readMoves(moves);
+    for (const Simulation2D::Move& move : moves) {
+        if (stepped.isBodyValid(move.body)) {
+            bodies.push_back(toBody(move.body));
+        }
+    }
+}
+
 void World2D::readContacts(Simulation2D::Event kind, std::vector<ContactEvent2D>& target) const {
     simulation->readEvents(kind, events.read);
     target.clear();

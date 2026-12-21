@@ -127,6 +127,10 @@ local sword = hero:add({name = 'sword', x = 24, components = {sprite2d = {textur
 sword:component('sprite2d'):set('flipHorizontal', true)
 ```
 
+#### body2d
+
+A rigid body of 2D physics at its node, which builds in the world that the tree is attached to and moves its node or follows it. The engine registers it with the 2D physics, and [`haylen.physics2d`](physics2d.md#the-body2d-component) lists its properties and finds the body that it built.
+
 ## NodeTree2D
 
 A `NodeTree2D` holds nodes, which `nodes2d.newTree` creates. The engine runs its components and updates it after the scenes update. Two tree values compare equal with `==` when they refer to the same tree.

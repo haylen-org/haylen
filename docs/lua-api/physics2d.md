@@ -39,6 +39,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.backends()`](#physics2dbackends) | The names of the registered backends | [Backends](#backends) |
 | [`physics2d.category(name)`](#physics2dcategoryname) | The bit of a collision category | [Categories](#categories) |
 | [`physics2d.categories()`](#physics2dcategories) | The names of the collision categories | [Categories](#categories) |
+| [`physics2d.attachTree(tree, world)`](#physics2dattachtreetree-world) | Nothing | [The body2d component](#the-body2d-component) |
+| [`physics2d.detachTree(tree)`](#physics2ddetachtreetree) | Nothing | [The body2d component](#the-body2d-component) |
+| [`physics2d.body(component)`](#physics2dbodycomponent) | A [`Body2D`](#body2d) or `nil` | [The body2d component](#the-body2d-component) |
 
 A vehicle, top-down vehicle, character, grabber, force field, terrain, fluid or tile collision owns what it adds to the world. It lives while a Lua value refers to it, and the garbage collector removes it, with its bodies, once none does. So keep it in a variable or in the table of its scene. Each one keeps its world alive.
 
@@ -85,6 +88,54 @@ local physics2d = require('haylen.physics2d')
 
 print(table.concat(physics2d.categories(), ', ')) -- ground, player, ghost
 ```
+
+### The body2d component
+
+The `body2d` component of a [2D node](nodes2d.md#body2d) gives the node a rigid body in the world that its tree is attached to with `physics2d.attachTree`. The body builds at the world position and rotation of its node, in the world units of the tree. By default a dynamic body moves its node after every update of the scene, a kinematic body moves to its node over each frame, and a static body stays where it was built. The property `sync` turns the first two the other way. The node of a dynamic body is blended between the last two steps when the world interpolates, and only the nodes of the bodies that the last step moved are placed, so a tree of resting bodies costs nothing, as the [guide](../2d/physics.md#bodies-made-of-nodes) explains. Every change of a property builds the body again where its node stands, and a body whose node is off waits until its node turns on. The scale of the node never reaches the body.
+
+```lua
+local nodes2d = require('haylen.nodes2d')
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local tree = nodes2d.newTree()
+physics2d.attachTree(tree, world)
+local ball = tree:add({x = 100, y = 0}):addComponent('body2d', {shape = 'circle', size = {24, 24}, restitution = 0.6})
+```
+
+#### physics2d.attachTree(tree, world)
+
+Attaches a [`NodeTree2D`](nodes2d.md#nodetree2d) to a world, in place of the world it had, so the `body2d` components of the tree build their bodies in that world. The attachment ends with the tree, with the world or with `physics2d.detachTree`, and the bodies of the tree leave the world it had in the next frame.
+
+#### physics2d.detachTree(tree)
+
+Ends the attachment of a tree, whose bodies leave their world in the next frame and wait until the tree is attached again.
+
+#### physics2d.body(component)
+
+Returns the [`Body2D`](#body2d) that a [`Component`](nodes.md#component) of the type `body2d` built, or `nil` while it waits for a world or for its node to turn on. A component of another type raises `A body of a 2D node needs a component of the type "body2d".`.
+
+#### Body2d component properties
+
+The properties of the `body2d` component, which `node:addComponent('body2d', options)` takes and `component:set` changes. Lengths are in the world units of the tree, in the space of the node.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | string | `'dynamic'` | `'static'`, `'kinematic'` or `'dynamic'`. |
+| `shape` | string | `'box'` | `'circle'`, `'box'`, `'capsule'`, `'segment'`, `'polygon'` or `'chain'`. |
+| `size` | Vec2 | `(32, 32)` | The size of a box, the diameter of a circle in `x`, and the diameter in `x` and the whole height in `y` of an upright capsule. |
+| `points` | list of Vec2 | `{}` | The outline of a polygon or a chain, or the two ends of a segment. |
+| `loop` | boolean | `false` | Whether a chain closes its outline. |
+| `density`, `friction`, `restitution`, `rollingResistance`, `tangentSpeed`, `oneWay` | number, or Vec2 or nil for `oneWay` | `1`, `0.6`, `0`, `0`, `0`, `nil` | The material of the body, as the options of [`world:addBody`](#worldaddbodyoptions) describe it. |
+| `category`, `mask` | list of strings or nil | the first category, every category | The names of the [categories](#categories) that the body belongs to and that it collides with. |
+| `group` | integer | `0` | The collision group, whose bodies always collide when it is positive and never when it is negative. |
+| `sensor` | boolean | `false` | Whether the body only detects what it overlaps. |
+| `contactEvents`, `hitEvents`, `sensorEvents` | boolean | `true` | The events that the body raises. |
+| `linearDamping`, `angularDamping` | number | `0`, `0` | How fast the motion and the turn of the body slow down. |
+| `gravityScale` | number | `1` | How much gravity pulls the body. |
+| `sync` | string | `'type'` | Which follows the other: `'type'` lets the type decide, `'body'` makes the node follow the body, and `'node'` makes the body move to its node through its velocities over each frame. A static body keeps `'type'`. |
+
+Another key raises `The "body2d" component has no property "<key>".`. A damping or a gravity scale that is not finite raises a sentence such as `The property "gravityScale" of the "body2d" component takes a finite number.`, and a static body with another sync raises `The property "sync" of the "body2d" component of a static body must be "type", since a static body never moves.`. A material out of its range raises the sentence of the material, a category that `haylen.json` does not name raises the sentence of [`physics2d.category`](#physics2dcategoryname), and a shape that its properties cannot make raises `The shape of the "body2d" component does not build.` with the reason, such as `A segment takes its two ends in the property "points".`. A body that the world refuses, such as a sensor of a chain, raises `The body of the node "<path>" does not build.` with the reason in the update that builds it.
 
 ### RayDebugDraw
 

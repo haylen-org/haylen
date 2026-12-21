@@ -1,10 +1,12 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
 #include "haylen/2d/physics/BackendRegistry2D.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionCategories2D.hpp"
 #include "haylen/2d/physics/WorldSettings2D.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -19,13 +21,24 @@ namespace haylen::core {
 class JobSystem;
 }
 
-namespace haylen::physics2d {
-class World2D;
+namespace haylen::nodes {
+class Component;
+class ComponentType;
+} // namespace haylen::nodes
+
+namespace haylen::nodes2d {
+class NodeTree2D;
 }
 
 namespace haylen::physics2d {
+class World2D;
+class TreeWorlds2D;
+class BodyComponent2D;
+} // namespace haylen::physics2d
 
-// Holds the backends of 2D physics, with the built-in `box2d` registered as the selected one, and makes the worlds of the app with the settings that the `physics2d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
+namespace haylen::physics2d {
+
+// Holds the backends of 2D physics, with the built-in `box2d` registered as the selected one, and makes the worlds of the app with the settings that the `physics2d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It registers the `body2d` component type of 2D nodes, which builds in the world that its tree is attached to with `attachTree`. It draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
 class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     static constexpr std::string_view kDrawing = "physics2d";
@@ -50,6 +63,11 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     static constexpr int kDefaultThreads = 4;
 
     static constexpr std::string_view kService = "haylen.physics2d.Physics2D";
+
+    Physics2DPlugin();
+    ~Physics2DPlugin() override;
+    Physics2DPlugin(const Physics2DPlugin&) = delete;
+    Physics2DPlugin& operator=(const Physics2DPlugin&) = delete;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -76,6 +94,17 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     [[nodiscard]] std::shared_ptr<World2D> createWorld(const WorldSettings2D& settings);
     [[nodiscard]] std::shared_ptr<World2D> createWorld(const WorldSettings2D& settings, Backend2D& backend);
 
+    // Attaches a tree of 2D nodes to a world, in place of the world it had, so the physics components of the tree, such as its bodies, build in that world. The attachment ends with the tree, with the world or with `detachTree`.
+    void attachTree(const std::shared_ptr<nodes2d::NodeTree2D>& tree, const std::shared_ptr<World2D>& world);
+    void detachTree(const nodes2d::NodeTree2D& tree);
+
+    // The world that the tree is attached to while it lives, or null.
+    [[nodiscard]] std::shared_ptr<World2D> findTreeWorld(const nodes2d::NodeTree2D& tree) const;
+
+    // The `body2d` component type, a rigid body whose dynamic body moves its node, and the body that a component of it built, or nothing while it waits for a world or for its node to turn on. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getBodyType() const noexcept;
+    [[nodiscard]] std::optional<Body2D> findBody(const nodes::Component& component) const;
+
   private:
     // Whether a world that its owner does not hold has awake bodies, which move at its next step.
     [[nodiscard]] bool isMoving() const;
@@ -91,6 +120,9 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     WorldSettings2D defaults;
     CollisionCategories2D categories;
     std::vector<std::weak_ptr<World2D>> worlds;
+    std::shared_ptr<TreeWorlds2D> treeWorlds;
+    std::shared_ptr<BodyComponent2D> body;
+    HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
     debug::DrawingsClient drawings;
     HaylenHandle drawer = 0;

@@ -39,6 +39,7 @@ set(HAYLEN_TEST_SOURCES
   2d/particles/Particles2DTests.cpp
   2d/physics/AssemblyTests.cpp
   2d/physics/BackendRegistry2DTests.cpp
+  2d/physics/BodyComponent2DTests.cpp
   2d/physics/BodyMotionTests.cpp
   2d/physics/BodyOccluders2DTests.cpp
   2d/physics/BodyTransferTests.cpp

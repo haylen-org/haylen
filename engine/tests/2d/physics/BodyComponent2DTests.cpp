@@ -1,0 +1,164 @@
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <vector>
+
+#include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/CollisionFilter2D.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
+#include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentType.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "support/AllocationTracker.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::physics2d {
+
+// Builds bodies from the `body2d` components of 2D nodes over a ground of a world that the tree is attached to, with y down, and checks that their nodes follow them.
+class BodyComponent2DTest : public ::testing::Test {
+  protected:
+    static constexpr double kStep = 1.0 / 60.0;
+
+    void SetUp() override {
+        world = physics().createWorld(physics().getDefaultSettings());
+        world->addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{.size = {4000.0F, 40.0F}}), .position = {0.0F, 320.0F}});
+        tree = nodes().createTree<nodes2d::NodeTree2D>();
+        physics().attachTree(tree, world);
+    }
+
+    [[nodiscard]] Physics2DPlugin& physics() {
+        return app.engine().getService<Physics2DPlugin>();
+    }
+
+    [[nodiscard]] nodes::NodesPlugin& nodes() {
+        return app.engine().getService<nodes::NodesPlugin>();
+    }
+
+    nodes::Component addBody(math::Vec2 position, const core::Json& options = core::Json::object()) {
+        return tree->add({.position = position}).addComponent(physics().getBodyType(), options);
+    }
+
+    // Steps the world and plays a frame after each step, so the late phase places the nodes as the scenes of an app see them.
+    void run(int steps) {
+        for (int step = 0; step < steps; ++step) {
+            world->step(static_cast<float>(kStep));
+            app.frames(1, kStep);
+        }
+    }
+
+    test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "physics2d": {"categories": ["ground", "player", "coin"]}})"}}};
+    std::shared_ptr<World2D> world;
+    std::shared_ptr<nodes2d::NodeTree2D> tree;
+};
+
+// A dynamic body falls from its node onto the ground and takes its node with it, and a kinematic body follows its node.
+TEST_F(BodyComponent2DTest, MovesTheNodesOfItsBodies) {
+    const nodes::Component crate = addBody({0.0F, 100.0F}, {{"shape", "box"}, {"size", {32.0F, 32.0F}}});
+    const nodes::Component lift = addBody({200.0F, 200.0F}, {{"type", "kinematic"}, {"shape", "circle"}});
+    EXPECT_FALSE(physics().findBody(crate).has_value());
+
+    run(180);
+    const nodes2d::Node2D crateNode = nodes2d::Node2D::from(crate.getNode());
+    EXPECT_NEAR(crateNode.getWorldPosition().y, 284.0F, 1.0F);
+    const std::optional<Body2D> body = physics().findBody(crate);
+    ASSERT_TRUE(body.has_value());
+    EXPECT_NEAR(body->getPosition().y, crateNode.getWorldPosition().y, 1e-3F);
+
+    nodes2d::Node2D liftNode = nodes2d::Node2D::from(lift.getNode());
+    liftNode.setPosition({200.0F, 150.0F});
+    run(3);
+    const std::optional<Body2D> liftBody = physics().findBody(lift);
+    ASSERT_TRUE(liftBody.has_value());
+    EXPECT_NEAR(liftBody->getPosition().y, 150.0F, 0.1F);
+    EXPECT_THROW((void)physics().findBody(tree->add({}).addComponent(nodes().getComponentTypes().find("sprite2d"))), std::invalid_argument);
+}
+
+// Once every body sleeps, a run places no node and allocates nothing however many bodies the tree holds, and a change of the properties builds the body again.
+TEST_F(BodyComponent2DTest, LeavesTheNodesOfSleepingBodiesAlone) {
+    std::vector<nodes::Component> crates;
+    for (int column = 0; column < 100; ++column) {
+        crates.push_back(addBody({static_cast<float>(column) * 40.0F - 1980.0F, 284.0F}));
+    }
+
+    run(240);
+    std::vector<Body2D> awake;
+    world->collectAwakeBodies(awake);
+    ASSERT_TRUE(awake.empty());
+
+    nodes2d::Node2D first = nodes2d::Node2D::from(crates.front().getNode());
+    first.setPosition({first.getPosition().x, 100.0F});
+    {
+        const test::AllocationTracker tracker;
+        tree->getComponents().run(nodes::ComponentType::Phase::LateUpdate, static_cast<float>(kStep));
+        EXPECT_EQ(tracker.getTotal(), 0U);
+    }
+    EXPECT_EQ(first.getWorldPosition().y, 100.0F);
+
+    nodes::Component moved = crates.front();
+    moved.set("size", core::Variant::fromVec2({64.0F, 64.0F}));
+    run(1);
+    const std::optional<Body2D> rebuilt = physics().findBody(moved);
+    ASSERT_TRUE(rebuilt.has_value());
+    EXPECT_NEAR(rebuilt->getPosition().y, 100.0F, 1.0F);
+    EXPECT_THROW(moved.set("friction", core::Variant::fromNumber(std::nan(""))), std::invalid_argument);
+    EXPECT_THROW(moved.set("shape", core::Variant::fromString("compound")), std::invalid_argument);
+    EXPECT_THROW(moved.set("shape", core::Variant::fromString("segment")), std::invalid_argument);
+}
+
+// A kinematic body that syncs its node carries the node as its velocity moves it, a dynamic body that syncs to its node follows the node through its velocities, and a static body keeps the sync of its type.
+TEST_F(BodyComponent2DTest, SyncsTheWayItsPropertyChooses) {
+    const nodes::Component cart = addBody({0.0F, 100.0F}, {{"type", "kinematic"}, {"sync", "body"}});
+    const nodes::Component held = addBody({300.0F, 100.0F}, {{"sync", "node"}, {"gravityScale", 0.0F}});
+    run(1);
+
+    const std::optional<Body2D> cartBody = physics().findBody(cart);
+    ASSERT_TRUE(cartBody.has_value());
+    Body2D moving = *cartBody;
+    moving.setLinearVelocity({60.0F, 0.0F});
+    run(60);
+    EXPECT_NEAR(nodes2d::Node2D::from(cart.getNode()).getWorldPosition().x, 60.0F, 2.0F);
+
+    nodes2d::Node2D hand = nodes2d::Node2D::from(held.getNode());
+    hand.setPosition({300.0F, 50.0F});
+    run(3);
+    const std::optional<Body2D> heldBody = physics().findBody(held);
+    ASSERT_TRUE(heldBody.has_value());
+    EXPECT_NEAR(heldBody->getPosition().y, 50.0F, 1.0F);
+    EXPECT_EQ(hand.getWorldPosition().y, 50.0F);
+
+    nodes::Component ground = addBody({0.0F, -500.0F}, {{"type", "static"}});
+    EXPECT_THROW(ground.set("sync", core::Variant::fromString("node")), std::invalid_argument);
+}
+
+// The shape, the material, the filter by the names of the categories of the app, the sensor flag and the events reach the body, and a category that the app does not name is refused.
+TEST_F(BodyComponent2DTest, BuildsTheBodyThatItsPropertiesDescribe) {
+    const nodes::Component coin = addBody({0.0F, 0.0F}, {{"type", "static"}, {"shape", "polygon"}, {"points", {{-8.0F, 8.0F}, {8.0F, 8.0F}, {0.0F, -8.0F}}}, {"category", core::Json::array({"coin"})}, {"mask", core::Json::array({"player"})}, {"sensor", true}, {"friction", 0.1F}, {"hitEvents", false}});
+    run(1);
+
+    const std::optional<Body2D> body = physics().findBody(coin);
+    ASSERT_TRUE(body.has_value());
+    const std::shared_ptr<const CollisionShape2D> shape = body->getShape();
+    ASSERT_NE(shape, nullptr);
+    EXPECT_EQ(shape->getKind(), CollisionShape2D::Kind::Polygon);
+    const CollisionFilter2D filter = body->getFilter();
+    EXPECT_EQ(filter.category, std::uint32_t{4});
+    EXPECT_EQ(filter.mask, std::uint32_t{2});
+    EXPECT_TRUE(body->isSensor());
+    EXPECT_FLOAT_EQ(body->getMaterial().friction, 0.1F);
+    EXPECT_FALSE(body->getEvents().hit);
+    EXPECT_THROW(addBody({0.0F, 0.0F}, {{"category", core::Json::array({"enemy"})}}), std::invalid_argument);
+}
+
+} // namespace haylen::physics2d

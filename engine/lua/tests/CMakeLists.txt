@@ -24,6 +24,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   2d/navigation/NavigationLuaTests.cpp
   2d/nodes/NodeTree2DTests.cpp
   2d/particles/Particles2DLuaTests.cpp
+  2d/physics/BodyComponent2DTests.cpp
   2d/physics/CollisionShape2DTests.cpp
   2d/physics/Physics2DTests.cpp
   2d/physics/PhysicsFeaturesLuaTests.cpp

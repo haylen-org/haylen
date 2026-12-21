@@ -124,6 +124,44 @@ local shot = planet:addBody({x = 0, y = 0, vx = 300, shape = physics2d.newCircle
 shot = shot:moveToWorld(moon)
 ```
 
+### Bodies made of nodes
+
+A game built of [2D nodes](nodes.md) gives a node a body with the `body2d` component, so no code copies the place of each body to its sprites every frame. Attach the tree to a world with `physics2d.attachTree(tree, world)`. Each component then builds a body where its node stands, from the shape, material, filter, sensor flag and events of its properties. The shape is a circle, a box, a capsule, a segment, a polygon or a chain in the space of the node, and the filter names the categories of `haylen.json`.
+
+The type of the body decides who leads. A dynamic body moves its node after the scenes updated, such as a crate that falls with the sprites under its node. A kinematic body moves to its node over each frame, so a platform that a tween slides by its node pushes and carries what stands on it. A static body stays where it was built. The property `sync` turns the first two around: `'body'` lets a kinematic body that the app drives by its velocity carry its node, and `'node'` lets a dynamic body follow a node that a hand drags while it still pushes what it meets.
+
+Only the nodes of the bodies that the last step moved are placed, once more when a body falls asleep, so a level of resting crates costs nothing to keep in place and allocates nothing. In a world that interpolates, the node of a dynamic body takes the blended place between the last two steps. A change of a property builds the body again where its node stands, and [`physics2d.body(component)`](../lua-api/physics2d.md#physics2dbodycomponent) returns the body that a component built, or `nil` while it waits:
+
+```lua
+local input = require('haylen.input')
+local nodes2d = require('haylen.nodes2d')
+local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.world = physics2d.newWorld({interpolate = true})
+        self.world:addBody({type = 'static', shape = physics2d.newBox({1600, 40}), y = 320})
+        self.tree = nodes2d.newTree()
+        physics2d.attachTree(self.tree, self.world)
+        local crate = self.tree:add({name = 'crate', y = 0})
+        self.crate = crate:addComponent('body2d', {size = {48, 48}, density = 2})
+    end,
+    fixedUpdate = function(self, step)
+        self.world:step(step)
+    end,
+    update = function(self)
+        local body = physics2d.body(self.crate)
+        if body and input.pressed('jump') then
+            body:applyImpulse(0, -body.mass * 600)
+        end
+    end,
+    render = function(self)
+        self.tree:draw()
+    end,
+})
+```
+
 ## Units and scale
 
 Positions, sizes and velocities are in world units. These are the units of the camera and of sprites, with y pointing down. Angles are in radians.
@@ -980,7 +1018,8 @@ The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 - A query throws `std::invalid_argument` with a sentence that names what to change for a point that is not finite or lies past the hundred kilometers that a world holds, for a ray whose direction is not of length one and for bodies to ignore that are not live bodies of the world.
 - `Rope2D`, `Ragdoll2D`, `Vehicle2D`, `TopDownVehicle2D`, `Character2D`, `Grabber2D`, `ForceField2D`, `Fluid2D`, `Terrain2D`, `Explosion2D`, `Fracture2D`, `PathPredictor2D` and `RayBatch2D` are the helpers that the Lua module wraps, with the same options and errors.
 - Code that acts on a world in every step adds a function with `World2D::addStepHook(World2D::StepPhase::Before, hook)`, which runs before the simulation advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
-- `World2D::getInterpolatedTransform` blends one body, `World2D::computeStateHash` hashes every body and joint of the world and `World2D::getStats` returns a `WorldStats2D` with the counts and times of the last step.
+- `World2D::getInterpolatedTransform` blends one body, `World2D::collectAwakeBodies` fills a list with the bodies that the last step moved, `World2D::computeStateHash` hashes every body and joint of the world and `World2D::getStats` returns a `WorldStats2D` with the counts and times of the last step.
+- `Physics2DPlugin::attachTree` attaches a `nodes2d::NodeTree2D` to a world, `Physics2DPlugin::getBodyType` names the `body2d` component type and `Physics2DPlugin::findBody` returns the `Body2D` that a component built.
 
 ### Contact listeners
 

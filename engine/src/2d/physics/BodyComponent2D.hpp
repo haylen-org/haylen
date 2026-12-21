@@ -1,0 +1,177 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+#include "2d/physics/TreeWorlds2D.hpp"
+#include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/CollisionCategories2D.hpp"
+#include "haylen/2d/physics/CollisionFilter2D.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
+#include "haylen/2d/physics/Material2D.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/FrameClock.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentType.hpp"
+
+namespace haylen::physics2d {
+
+// The `body2d` component type of 2D nodes: a rigid body that builds in the world of its tree at the place of its node, in the world units of the tree. By default a dynamic body moves its node, a kinematic body follows its node and a static body stays where it was built, and the sync of a body turns either of the first two the other way. The pool places only the nodes of the bodies that the world reports awake, so a tree at rest costs nothing however many bodies it holds. It runs in the late phase, after the scenes stepped their worlds.
+class BodyComponent2D final : public nodes::ComponentType {
+  public:
+    // Which of a body and its node follows the other: the type of the body decides, so a dynamic body moves its node and a kinematic body follows its node, the node follows the body, such as a kinematic body that the app moves through its velocity, or the body follows the node, such as a dynamic body that a hand holds and that still pushes what it meets.
+    enum class Sync : std::uint8_t {
+        Type,
+        Body,
+        Node,
+    };
+
+    // A body as its properties set it, in the space of its node. The size is the size of a box, the diameter of a circle in `x`, and the diameter in `x` and the whole height in `y` of an upright capsule. The points are the outline of a polygon or a chain and the two ends of a segment, and a chain whose `loop` is on closes its outline. The categories and the mask name categories of `physics2d.categories` in `haylen.json`, the first category without names and every category without a mask.
+    struct Settings {
+        Body2D::Type type = Body2D::Type::Dynamic;
+        CollisionShape2D::Kind shape = CollisionShape2D::Kind::Box;
+        math::Vec2 size{32.0F, 32.0F};
+        std::vector<math::Vec2> points{};
+        bool loop = false;
+        Material2D material{};
+        std::optional<std::vector<std::string>> category{};
+        std::optional<std::vector<std::string>> mask{};
+        int group = 0;
+        bool sensor = false;
+        Body2D::Events events{};
+        float linearDamping = 0.0F;
+        float angularDamping = 0.0F;
+        float gravityScale = 1.0F;
+        Sync sync = Sync::Type;
+
+        static void describe(core::TypeBuilder<Settings>& type);
+    };
+
+    // One body: its node, its settings, which are the values of its component, the shape and the filter that the settings give, the world it built in and the body it built, whether it builds again in the next run, and the run that last placed its node.
+    struct Entry {
+        nodes2d::Node2D node{};
+        Settings settings{};
+        std::shared_ptr<const CollisionShape2D> shape{};
+        CollisionFilter2D filter{};
+        std::shared_ptr<World2D> world{};
+        std::optional<Body2D> body{};
+        bool pending = true;
+        std::uint64_t placedRun = 0;
+    };
+
+    class Pool final : public nodes::ComponentPool {
+      public:
+        Pool(const BodyComponent2D& bodyType, nodes2d::NodeTree2D& owner) noexcept;
+        ~Pool() override;
+        Pool(const Pool&) = delete;
+        Pool& operator=(const Pool&) = delete;
+
+        [[nodiscard]] std::size_t size() const noexcept override {
+            return entries.size();
+        }
+        void add(const nodes::Node& node) override;
+        void remove(std::size_t index) override;
+        [[nodiscard]] void* getValues(std::size_t index) noexcept override {
+            return &entries[index].settings;
+        }
+        [[nodiscard]] const void* getValues(std::size_t index) const noexcept override {
+            return &entries[index].settings;
+        }
+
+        // Makes the shape and the filter of the settings and builds the body again in the next run. Throws `std::invalid_argument` for a number that is not finite, a material that `Material2D::validate` refuses, a shape that does not make, a category that the app does not name and a static body whose sync is not `type`.
+        void apply(std::size_t index) override;
+        void run(Phase phase, const Batch& batch) override;
+
+        [[nodiscard]] const Entry& at(std::size_t index) const noexcept {
+            return entries[index];
+        }
+
+      private:
+        // Lets go of every body when the tree changes its world, so each builds again in the new one.
+        void releaseAll();
+        void release(Entry& entry);
+        void build(std::size_t index, const std::shared_ptr<World2D>& world);
+        void buildPending(const std::shared_ptr<World2D>& world, const Batch& batch);
+        // Moves the bodies that follow their nodes toward them over the time of the frame.
+        void follow(const Batch& batch);
+        // Places the nodes of the awake bodies that move their nodes, and once more the nodes placed in the run before whose bodies fell asleep since, at the place they rest.
+        void placeAwake(World2D& world, const Batch& batch);
+        void place(Entry& entry, bool blend) const;
+        void forget(std::size_t index);
+
+        [[nodiscard]] CollisionFilter2D readFilter(const Settings& settings) const;
+        [[nodiscard]] std::uint32_t readBits(const std::vector<std::string>& names) const;
+        [[nodiscard]] static CollisionShape2D::Geometry readGeometry(const Settings& settings);
+        static void requireFinite(std::string_view property, float value);
+        [[nodiscard]] static bool followsNode(const Settings& settings) noexcept;
+        [[nodiscard]] static bool movesNode(const Settings& settings) noexcept;
+
+        std::shared_ptr<const TreeWorlds2D> worlds;
+        const CollisionCategories2D& categories;
+        const core::FrameClock* clock = nullptr;
+        nodes2d::NodeTree2D& tree;
+        std::vector<Entry> entries;
+        std::shared_ptr<World2D> attached;
+        std::unordered_map<std::uint64_t, std::size_t> byBody;
+        std::vector<std::size_t> pending;
+        std::vector<std::size_t> building;
+        std::vector<std::uint64_t> following;
+        std::vector<Body2D> awake;
+        std::vector<std::uint64_t> placed;
+        std::vector<std::uint64_t> placing;
+        std::uint64_t runCount = 0;
+    };
+
+    // Registers the values of a body in the types of the engine, and names categories through the categories of the app, which outlive the type.
+    BodyComponent2D(core::TypeRegistry& types, std::shared_ptr<const TreeWorlds2D> attachments, const CollisionCategories2D& names);
+
+    // The body that the component built, or nothing before its tree has a world or while it waits to build. Throws as `nodes::ComponentStore::locate` does.
+    [[nodiscard]] static std::optional<Body2D> findBody(const nodes::Component& component);
+
+    // The clock whose interpolation blends the bodies of a world that interpolates, which the plugin sets as it starts.
+    void setClock(const core::FrameClock* value) noexcept {
+        clock = value;
+    }
+
+    [[nodiscard]] std::string_view getName() const noexcept override {
+        return "body2d";
+    }
+    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+        return kPhases;
+    }
+    [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
+        return kDimensions;
+    }
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
+
+  private:
+    static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};
+    static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
+
+    std::shared_ptr<const TreeWorlds2D> worlds;
+    const CollisionCategories2D& categories;
+    const core::FrameClock* clock = nullptr;
+};
+
+} // namespace haylen::physics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics2d::BodyComponent2D::Sync> : EnumTable<haylen::physics2d::BodyComponent2D::Sync> {
+    static constexpr std::array<Entry, 3> kNames{{{"type", Value::Type}, {"body", Value::Body}, {"node", Value::Node}}};
+};
+
+} // namespace haylen::core

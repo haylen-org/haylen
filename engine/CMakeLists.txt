@@ -170,6 +170,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/particles/Trail.cpp
   src/2d/physics/BackendRegistry2D.cpp
   src/2d/physics/Body2D.cpp
+  src/2d/physics/BodyComponent2D.cpp
   src/2d/physics/BodyOccluders2D.cpp
   src/2d/physics/Character2D.cpp
   src/2d/physics/CollisionCategories2D.cpp
@@ -198,6 +199,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/TileCollision2D.cpp
   src/2d/physics/TileLayerCollision2D.cpp
   src/2d/physics/TopDownVehicle2D.cpp
+  src/2d/physics/TreeWorlds2D.cpp
   src/2d/physics/ValueValidator2D.cpp
   src/2d/physics/Vehicle2D.cpp
   src/2d/physics/World2D.cpp

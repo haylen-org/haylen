@@ -53,7 +53,7 @@ template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Joint2
 
 namespace haylen::lua::physics2d {
 
-// Installs `haylen.physics2d` with the `World2D`, `Body2D`, `CollisionShape2D` and `Joint2D` classes, and the ropes, ragdolls, vehicles, movers, grabbers, force fields, terrains, explosions, fractures and fluids built on them.
+// Installs `haylen.physics2d` with the `World2D`, `Body2D`, `CollisionShape2D` and `Joint2D` classes, the ropes, ragdolls, vehicles, movers, grabbers, force fields, terrains, explosions, fractures and fluids built on them, and the bodies of the `body2d` components of 2D nodes.
 class Physics2DBinding final {
   public:
     static void install(lua_State* L);

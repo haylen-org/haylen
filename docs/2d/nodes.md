@@ -95,6 +95,19 @@ local tree = nodes2d.newTree()
 local hero = tree:add({name = 'hero', x = 200, y = 300, components = {listener2d = {}}})
 ```
 
+The component `body2d` gives a node a rigid body of 2D physics. Attach the tree to a world with `physics2d.attachTree(tree, world)`, and each body builds where its node stands. A falling crate then carries its node and the sprites under it, while a kinematic platform follows the node that a tween moves, as [Bodies made of nodes](physics.md#bodies-made-of-nodes) explains.
+
+```lua
+local nodes2d = require('haylen.nodes2d')
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local tree = nodes2d.newTree()
+physics2d.attachTree(tree, world)
+local crate = tree:add({name = 'crate', x = 0, y = 0, components = {body2d = {size = {48, 48}, density = 2}}})
+crate:add({name = 'art', components = {sprite2d = {texture = 'props/crate.png', size = {48, 48}}}})
+```
+
 The registry of component types, the component handles and the saves of components are those of every dimension, as the [3D nodes guide](../3d/nodes.md#components) explains, and [`haylen.nodes`](../lua-api/nodes.md) lists the types that the app has.
 
 ## Updating and drawing

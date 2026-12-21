@@ -105,6 +105,9 @@ class World2D final {
     // Returns the transform of a body between the last two steps, which draws it smoothly when frames and fixed steps do not line up. Bodies the world did not see move, including those a teleport placed, keep their current transform. Throws `std::logic_error` unless the world interpolates.
     [[nodiscard]] Body2D::Transform getInterpolatedTransform(const Body2D& body, float blend) const;
 
+    // Fills the list with the bodies that are awake, the dynamic and kinematic bodies that the last step moved with those that fell asleep in it, which costs only as much as the bodies that are awake, so a world at rest lists none. It clears the list first and allocates nothing once the list grew. Throws `std::logic_error` once the world is destroyed.
+    void collectAwakeBodies(std::vector<Body2D>& bodies);
+
     // Changing gravity wakes every body, so sleeping piles react.
     void setGravity(math::Vec2 value);
     [[nodiscard]] math::Vec2 getGravity() const noexcept {

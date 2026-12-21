@@ -1,0 +1,340 @@
+#include "2d/physics/BodyComponent2D.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+
+namespace haylen::physics2d {
+
+BodyComponent2D::BodyComponent2D(core::TypeRegistry& types, std::shared_ptr<const TreeWorlds2D> attachments, const CollisionCategories2D& names) : ComponentType(types.add<Settings>()), worlds(std::move(attachments)), categories(names) {}
+
+void BodyComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
+    const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
+    type.name("BodyComponent2D");
+    type.field<&Settings::type>("type", {.flags = saved});
+    type.field<&Settings::shape>("shape", {.flags = saved});
+    type.field<&Settings::size>("size", {.flags = saved});
+    type.field<&Settings::points>("points", {.flags = saved});
+    type.field<&Settings::loop>("loop", {.flags = saved});
+    type.nested<&Settings::material, &Material2D::density>("density", {.flags = saved, .unit = "kilograms per square meter"});
+    type.nested<&Settings::material, &Material2D::friction>("friction", {.flags = saved});
+    type.nested<&Settings::material, &Material2D::restitution>("restitution", {.flags = saved});
+    type.nested<&Settings::material, &Material2D::rollingResistance>("rollingResistance", {.flags = saved});
+    type.nested<&Settings::material, &Material2D::tangentSpeed>("tangentSpeed", {.flags = saved});
+    type.nested<&Settings::material, &Material2D::oneWay>("oneWay", {.flags = saved});
+    type.field<&Settings::category>("category", {.flags = saved});
+    type.field<&Settings::mask>("mask", {.flags = saved});
+    type.field<&Settings::group>("group", {.flags = saved});
+    type.field<&Settings::sensor>("sensor", {.flags = saved});
+    type.nested<&Settings::events, &Body2D::Events::contact>("contactEvents", {.flags = saved});
+    type.nested<&Settings::events, &Body2D::Events::hit>("hitEvents", {.flags = saved});
+    type.nested<&Settings::events, &Body2D::Events::sensor>("sensorEvents", {.flags = saved});
+    type.field<&Settings::linearDamping>("linearDamping", {.flags = saved});
+    type.field<&Settings::angularDamping>("angularDamping", {.flags = saved});
+    type.field<&Settings::gravityScale>("gravityScale", {.flags = saved});
+    type.field<&Settings::sync>("sync", {.flags = saved});
+}
+
+std::optional<Body2D> BodyComponent2D::findBody(const nodes::Component& component) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    const Entry& entry = static_cast<const Pool&>(place.pool).at(place.index);
+    if (!entry.body || !entry.body->isValid()) {
+        return std::nullopt;
+    }
+
+    return entry.body;
+}
+
+// The store makes pools only for the trees of the dimensions that the type supports, which is 2D alone.
+std::unique_ptr<nodes::ComponentPool> BodyComponent2D::createPool(nodes::NodeTree& tree) const {
+    return std::make_unique<Pool>(*this, static_cast<nodes2d::NodeTree2D&>(tree));
+}
+
+BodyComponent2D::Pool::Pool(const BodyComponent2D& bodyType, nodes2d::NodeTree2D& owner) noexcept : ComponentPool(bodyType), worlds(bodyType.worlds), categories(bodyType.categories), clock(bodyType.clock), tree(owner) {}
+
+BodyComponent2D::Pool::~Pool() {
+    for (Entry& entry : entries) {
+        release(entry);
+    }
+}
+
+void BodyComponent2D::Pool::add(const nodes::Node& node) {
+    entries.push_back({.node = nodes2d::Node2D::from(node)});
+    pending.push_back(entries.size() - 1);
+}
+
+// The last entry moves into the place that frees, so every list that names it by its place follows it there.
+void BodyComponent2D::Pool::remove(std::size_t index) {
+    forget(index);
+    release(entries[index]);
+    const std::size_t last = entries.size() - 1;
+    std::erase(pending, index);
+    if (index != last) {
+        entries[index] = std::move(entries[last]);
+        std::ranges::replace(pending, last, index);
+        if (entries[index].body) {
+            byBody[entries[index].body->getId()] = index;
+        }
+    }
+
+    entries.pop_back();
+}
+
+// The shape and the filter come from the settings at once, so a write that they refuse goes back before the body builds.
+void BodyComponent2D::Pool::apply(std::size_t index) {
+    Entry& entry = entries[index];
+    const Settings& settings = entry.settings;
+    requireFinite("linearDamping", settings.linearDamping);
+    requireFinite("angularDamping", settings.angularDamping);
+    requireFinite("gravityScale", settings.gravityScale);
+    if (settings.type == Body2D::Type::Static && settings.sync != Sync::Type) {
+        throw std::invalid_argument("The property \"sync\" of the \"body2d\" component of a static body must be \"type\", since a static body never moves.");
+    }
+
+    settings.material.validate();
+    entry.filter = readFilter(settings);
+    try {
+        entry.shape = CollisionShape2D::make(readGeometry(settings));
+    } catch (const std::invalid_argument& error) {
+        throw std::invalid_argument("The shape of the \"body2d\" component does not build. " + std::string(error.what()));
+    }
+
+    if (!entry.pending) {
+        entry.pending = true;
+        pending.push_back(index);
+    }
+}
+
+// A tree that changes its world lets go of every body first. The run then builds what waits, moves the bodies that follow their nodes toward them and places the nodes of the bodies that move them.
+void BodyComponent2D::Pool::run(Phase, const Batch& batch) {
+    const std::shared_ptr<World2D> world = worlds->find(tree);
+    if (world != attached) {
+        releaseAll();
+        attached = world;
+    }
+
+    if (!world) {
+        return;
+    }
+
+    ++runCount;
+    buildPending(world, batch);
+    follow(batch);
+    placeAwake(*world, batch);
+}
+
+void BodyComponent2D::Pool::releaseAll() {
+    pending.clear();
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        release(entries[index]);
+        entries[index].pending = true;
+        pending.push_back(index);
+    }
+
+    byBody.clear();
+    following.clear();
+    placed.clear();
+}
+
+// A body of a world that is gone is gone with it, so only a live body is destroyed.
+void BodyComponent2D::Pool::release(Entry& entry) {
+    if (entry.body && entry.body->isValid()) {
+        entry.body->destroy();
+    }
+
+    entry.body.reset();
+    entry.world.reset();
+}
+
+void BodyComponent2D::Pool::forget(std::size_t index) {
+    const Entry& entry = entries[index];
+    if (!entry.body) {
+        return;
+    }
+
+    const std::uint64_t id = entry.body->getId();
+    byBody.erase(id);
+    std::erase(following, id);
+}
+
+// A body whose node is off waits for its node to turn on. A body that does not build waits for a change of its properties, while the bodies after it keep their turn for the next run.
+void BodyComponent2D::Pool::buildPending(const std::shared_ptr<World2D>& world, const Batch& batch) {
+    std::swap(building, pending);
+    pending.clear();
+    for (std::size_t place = 0; place < building.size(); ++place) {
+        const std::size_t index = building[place];
+        if (batch.active[index] == 0) {
+            pending.push_back(index);
+            continue;
+        }
+
+        entries[index].pending = false;
+        try {
+            build(index, world);
+        } catch (const std::invalid_argument&) {
+            pending.insert(pending.end(), building.begin() + static_cast<std::ptrdiff_t>(place) + 1, building.end());
+            building.clear();
+            throw;
+        }
+    }
+
+    building.clear();
+}
+
+void BodyComponent2D::Pool::build(std::size_t index, const std::shared_ptr<World2D>& world) {
+    forget(index);
+    Entry& entry = entries[index];
+    release(entry);
+
+    const Settings& settings = entry.settings;
+    try {
+        const Body2D::Options options{.type = settings.type, .shape = entry.shape, .material = settings.material, .filter = entry.filter, .sensor = settings.sensor, .events = settings.events, .position = entry.node.getWorldPosition(), .rotation = entry.node.getWorldRotation(), .linearDamping = settings.linearDamping, .angularDamping = settings.angularDamping, .gravityScale = settings.gravityScale};
+        entry.body = world->addBody(options);
+    } catch (const std::invalid_argument& error) {
+        throw std::invalid_argument("The body of the node \"" + entry.node.getPath() + "\" does not build. " + error.what());
+    }
+
+    entry.world = world;
+    const std::uint64_t id = entry.body->getId();
+    byBody[id] = index;
+    if (followsNode(settings)) {
+        following.push_back(id);
+    }
+}
+
+// A body moves to its node through its velocities over the time of the frame, so it pushes and carries what it meets in the next step.
+void BodyComponent2D::Pool::follow(const Batch& batch) {
+    if (batch.deltaSeconds <= 0.0F) {
+        return;
+    }
+
+    for (const std::uint64_t id : following) {
+        const std::size_t index = byBody.at(id);
+        Entry& entry = entries[index];
+        if (batch.active[index] != 0) {
+            entry.body->moveTo(entry.node.getWorldPosition(), entry.node.getWorldRotation(), batch.deltaSeconds);
+        }
+    }
+}
+
+void BodyComponent2D::Pool::placeAwake(World2D& world, const Batch& batch) {
+    world.collectAwakeBodies(awake);
+    placing.clear();
+    for (const Body2D& body : awake) {
+        const auto found = byBody.find(body.getId());
+        if (found == byBody.end()) {
+            continue;
+        }
+
+        Entry& entry = entries[found->second];
+        if (!movesNode(entry.settings) || batch.active[found->second] == 0) {
+            continue;
+        }
+
+        place(entry, true);
+        entry.placedRun = runCount;
+        placing.push_back(body.getId());
+    }
+
+    for (const std::uint64_t id : placed) {
+        const auto found = byBody.find(id);
+        if (found == byBody.end()) {
+            continue;
+        }
+
+        Entry& entry = entries[found->second];
+        if (entry.placedRun != runCount && entry.body->isValid()) {
+            place(entry, false);
+        }
+    }
+
+    std::swap(placed, placing);
+}
+
+// A world that interpolates blends a body that moves between its last two steps, and a body that rests stands where it is.
+void BodyComponent2D::Pool::place(Entry& entry, bool blend) const {
+    const Body2D& body = *entry.body;
+    const bool interpolate = blend && entry.world->isInterpolating() && clock != nullptr;
+    const Body2D::Transform shown = interpolate ? entry.world->getInterpolatedTransform(body, static_cast<float>(clock->getInterpolation())) : Body2D::Transform{.position = body.getPosition(), .rotation = body.getRotation()};
+    entry.node.setWorldPosition(shown.position);
+    entry.node.setWorldRotation(shown.rotation);
+}
+
+// A body without category names takes the first category, and a body without a mask collides with every category.
+CollisionFilter2D BodyComponent2D::Pool::readFilter(const Settings& settings) const {
+    CollisionFilter2D filter{.group = settings.group};
+    if (settings.category) {
+        filter.category = readBits(*settings.category);
+    }
+
+    if (settings.mask) {
+        filter.mask = readBits(*settings.mask);
+    }
+
+    return filter;
+}
+
+std::uint32_t BodyComponent2D::Pool::readBits(const std::vector<std::string>& names) const {
+    std::uint32_t bits = 0;
+    for (const std::string& name : names) {
+        bits |= categories.getBit(name);
+    }
+
+    return bits;
+}
+
+// A capsule stands upright with its round ends inside its height, so a height no taller than its width makes a circle.
+CollisionShape2D::Geometry BodyComponent2D::Pool::readGeometry(const Settings& settings) {
+    switch (settings.shape) {
+    case CollisionShape2D::Kind::Circle:
+        return CollisionShape2D::Circle{.radius = settings.size.x * 0.5F};
+    case CollisionShape2D::Kind::Box:
+        return CollisionShape2D::Box{.size = settings.size};
+    case CollisionShape2D::Kind::Capsule: {
+        const float radius = settings.size.x * 0.5F;
+        const float reach = std::max(settings.size.y * 0.5F - radius, 0.0F);
+        return CollisionShape2D::Capsule{.first = {0.0F, -reach}, .second = {0.0F, reach}, .radius = radius};
+    }
+    case CollisionShape2D::Kind::Segment:
+        if (settings.points.size() != 2) {
+            throw std::invalid_argument("A segment takes its two ends in the property \"points\".");
+        }
+
+        return CollisionShape2D::Segment{.first = settings.points[0], .second = settings.points[1]};
+    case CollisionShape2D::Kind::Polygon:
+        return CollisionShape2D::Polygon{.points = settings.points};
+    case CollisionShape2D::Kind::Chain:
+        return CollisionShape2D::Chain{.points = settings.points, .loop = settings.loop};
+    case CollisionShape2D::Kind::Compound:
+        break;
+    }
+
+    throw std::invalid_argument("The component describes one shape, so its property \"shape\" takes \"circle\", \"box\", \"capsule\", \"segment\", \"polygon\" or \"chain\".");
+}
+
+void BodyComponent2D::Pool::requireFinite(std::string_view property, float value) {
+    if (!std::isfinite(value)) {
+        throw std::invalid_argument("The property \"" + std::string(property) + "\" of the \"body2d\" component takes a finite number.");
+    }
+}
+
+bool BodyComponent2D::Pool::followsNode(const Settings& settings) noexcept {
+    return settings.sync == Sync::Node || (settings.sync == Sync::Type && settings.type == Body2D::Type::Kinematic);
+}
+
+bool BodyComponent2D::Pool::movesNode(const Settings& settings) noexcept {
+    return settings.sync == Sync::Body || (settings.sync == Sync::Type && settings.type == Body2D::Type::Dynamic);
+}
+
+} // namespace haylen::physics2d
