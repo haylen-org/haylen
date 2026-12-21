@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `afe4ffdf31cff5dac2ec8ccd7b1166da098eaf525e5f19722cfaf658b21e8573`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac5c98830a1787287f6c55a7d557aa70c364a163ce9ca190204dbf8e785987bd`.
 #pragma once
 
 #include <lua.hpp>
@@ -6,7 +6,7 @@
 #include <exception>
 #include <string_view>
 
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/platform/DisplaysProvider.hpp"
@@ -14,9 +14,9 @@
 namespace haylen::lua::platform {
 
 // The provider of `haylen.platform.Displays` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them.
-class ScriptedDisplays final : public haylen::platform::DisplaysProvider, public haylen::lua::ScriptedService {
+class ScriptedDisplays final : public haylen::platform::DisplaysProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedDisplays() noexcept : ScriptedService(kService) {}
+    ScriptedDisplays() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.platform.Displays";
 

@@ -1,19 +1,19 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6089ebe689496e73d91d301ffc3335410844bc9d8f6baa5b0b02c6b9b3b9d0e3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d686e133be9fa790c6a7bc2684aa80ccae4b093bbb31dbaca47618ec9707a8fe`.
 #pragma once
 
 #include <exception>
 #include <string_view>
 
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/net/SocketsProvider.hpp"
 
 namespace haylen::lua::net {
 
 // The provider of `haylen.net.Sockets` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The sockets of one engine, which the plugin keeps alive until they close and closes when the app stops.
-class ScriptedSockets final : public haylen::net::SocketsProvider, public haylen::lua::ScriptedService {
+class ScriptedSockets final : public haylen::net::SocketsProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedSockets() noexcept : ScriptedService(kService) {}
+    ScriptedSockets() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.net.Sockets";
 

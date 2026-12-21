@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e5cd164fc2af20beaaf4d600f9cb9ceceac349394fd7fa307988a4220828c011`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `720f72b43e5b1468aec48881cd6bec415752324f9aa07d9f3a37050b8b98181d`.
 #pragma once
 
 #include <lua.hpp>
@@ -9,15 +9,15 @@
 #include <string_view>
 
 #include "haylen/core/PluginsProvider.hpp"
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 
 namespace haylen::lua::core {
 
 // The provider of `haylen.core.Plugins` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The plugins of the plugin set of the process and of the engine, in the order they start.
-class ScriptedPlugins final : public haylen::core::PluginsProvider, public haylen::lua::ScriptedService {
+class ScriptedPlugins final : public haylen::core::PluginsProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedPlugins() noexcept : ScriptedService(kService) {}
+    ScriptedPlugins() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.core.Plugins";
 

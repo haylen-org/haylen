@@ -8,7 +8,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 
 
 class LuaProviderWriter:
-    """Writes the providers of the Lua layer, through which the Lua part of a plugin gives a service of the contract from the table of its plugin file: for each service whose functions all run on the frame thread and take and return only values that Lua carries, a class `lua::<context>::Scripted<Service>` that derives from the provider of the service and from `lua::ScriptedService` and calls the method of the table with the name of each function, and the class `lua::ScriptedServices`, which makes the provider of a service by its name or tells why Lua cannot provide it."""
+    """Writes the providers of the Lua layer, through which the Lua part of a plugin gives a service of the contract from the table of its plugin file: for each service whose functions all run on the frame thread and take and return only values that Lua carries, a class `lua::<context>::Scripted<Service>` that derives from the provider of the service and from `lua::ScriptedProvider` and calls the method of the table with the name of each function, and the class `lua::ScriptedServices`, which makes the provider of a service by its name or tells why Lua cannot provide it."""
 
     FOLDER = "haylen/lua"
     INDEX = "haylen/lua/ScriptedServices.hpp"
@@ -132,7 +132,7 @@ class LuaProviderWriter:
         functions = service.get("functions", [])
         uses = {
             "<string_view>",
-            '"haylen/lua/ScriptedService.hpp"',
+            '"haylen/lua/ScriptedProvider.hpp"',
             '"haylen/lua/Stack.hpp"',
             f'"haylen/{context}/{ContractNames.provider(name)}.hpp"',
         }
@@ -158,9 +158,9 @@ class LuaProviderWriter:
             f"namespace haylen::lua::{context} {{",
             "",
             f"// The provider of `{ContractNames.qualified(context, None, name)}` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. {service['documentation']}",
-            f"class Scripted{name} final : public {provider}, public haylen::lua::ScriptedService {{",
+            f"class Scripted{name} final : public {provider}, public haylen::lua::ScriptedProvider {{",
             "  public:",
-            f"    Scripted{name}() noexcept : ScriptedService(kService) {{}}",
+            f"    Scripted{name}() noexcept : ScriptedProvider(kService) {{}}",
             "",
             f'    static constexpr std::string_view kService = "{ContractNames.qualified(context, None, name)}";',
             "",
@@ -328,7 +328,7 @@ class LuaProviderWriter:
         return False
 
     def index(self, provided: list[tuple[str, str, str]], refused: list[tuple[str, str]]) -> str:
-        uses = {"<array>", "<memory>", "<string_view>", "<utility>", '"haylen/lua/ScriptedService.hpp"'}
+        uses = {"<array>", "<memory>", "<string_view>", "<utility>", '"haylen/lua/ScriptedProvider.hpp"'}
         uses |= {f'"{LuaProviderWriter.FOLDER}/{context}/Scripted{name}.hpp"' for _, context, name in provided}
         lines = [
             "#pragma once",
@@ -341,7 +341,7 @@ class LuaProviderWriter:
             "class ScriptedServices final {",
             "  public:",
             "    // Makes the provider of a service, or null when Lua cannot provide it or the contract describes no service of the name.",
-            "    [[nodiscard]] static std::unique_ptr<ScriptedService> create(std::string_view service) {",
+            "    [[nodiscard]] static std::unique_ptr<ScriptedProvider> create(std::string_view service) {",
         ]
         for qualified, context, name in provided:
             lines += [f'        if (service == "{qualified}") {{', f"            return std::make_unique<haylen::lua::{context}::Scripted{name}>();", "        }"]

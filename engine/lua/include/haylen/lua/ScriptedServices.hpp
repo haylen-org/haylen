@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0d71779c69272c9a203ad09b0e8930e13cd1aa33a8394ca22984ba8b3b552c24`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a1b782f629204feeb548929ff442fd3494457e967b4d50f3e41d9dff9ffced79`.
 #pragma once
 
 #include <array>
@@ -6,7 +6,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/core/ScriptedPlugins.hpp"
 #include "haylen/lua/core/ScriptedStartHolds.hpp"
 #include "haylen/lua/debug/ScriptedConsole.hpp"
@@ -36,7 +36,7 @@ namespace haylen::lua {
 class ScriptedServices final {
   public:
     // Makes the provider of a service, or null when Lua cannot provide it or the contract describes no service of the name.
-    [[nodiscard]] static std::unique_ptr<ScriptedService> create(std::string_view service) {
+    [[nodiscard]] static std::unique_ptr<ScriptedProvider> create(std::string_view service) {
         if (service == "haylen.core.Plugins") {
             return std::make_unique<haylen::lua::core::ScriptedPlugins>();
         }

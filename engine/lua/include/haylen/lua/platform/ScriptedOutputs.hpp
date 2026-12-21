@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3f72efbc6f8c50fa7963a2e7a60ea2dce7c083657de14ae904ef0cd9ada25fd4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2e0c974b1fd946605d9cd2da382b69eead84f27c614fc1a38f4d0db274a9ca44`.
 #pragma once
 
 #include <lua.hpp>
@@ -8,7 +8,7 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/platform/OutputsProvider.hpp"
@@ -16,9 +16,9 @@
 namespace haylen::lua::platform {
 
 // The provider of `haylen.platform.Outputs` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The outputs of the app on the displays that do not show its window, such as a monitor, a TV or a projector, each a surface that the GPU device of the app draws into. The runtime posts `outputChanged` to `haylen.platform.EventQueue` for an output whenever its report changes: once it shows with its surface, when the surface resizes, goes away or comes back, and once it ends. The runtime of a platform provides it where the platform shows an app on other displays.
-class ScriptedOutputs final : public haylen::platform::OutputsProvider, public haylen::lua::ScriptedService {
+class ScriptedOutputs final : public haylen::platform::OutputsProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedOutputs() noexcept : ScriptedService(kService) {}
+    ScriptedOutputs() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.platform.Outputs";
 

@@ -167,10 +167,10 @@ class Memory final : public haylen::core::MemoryProvider {
 };
 ```
 
-The Lua layer gets a provider of each service whose functions all run on the frame thread and take and return only values that Lua carries, `lua::<context>::Scripted<Service>` in `engine/lua/include/haylen/lua/<context>/`, such as `lua::storage::ScriptedPreferences`. It derives from the provider of the service and from `lua::ScriptedService` and calls the method of the same name of a Lua table, which the [plugin file](../platform/plugins.md#services-of-the-contract-in-lua) of a plugin gives. The class `lua::ScriptedServices` makes the provider of a service by its name, and tells for every other service the function and the reason that keep Lua from providing it, such as a function that any thread may call or a value that is a list, a callback or an object of an interface.
+The Lua layer gets a provider of each service whose functions all run on the frame thread and take and return only values that Lua carries, `lua::<context>::Scripted<Service>` in `engine/lua/include/haylen/lua/<context>/`, such as `lua::storage::ScriptedPreferences`. It derives from the provider of the service and from `lua::ScriptedProvider` and calls the method of the same name of a Lua table, which the [plugin file](../platform/plugins.md#services-of-the-contract-in-lua) of a plugin gives. The class `lua::ScriptedServices` makes the provider of a service by its name, and tells for every other service the function and the reason that keep Lua from providing it, such as a function that any thread may call or a value that is a list, a callback or an object of an interface.
 
 ```cpp
-std::unique_ptr<haylen::lua::ScriptedService> provider = haylen::lua::ScriptedServices::create("haylen.storage.Preferences");
+std::unique_ptr<haylen::lua::ScriptedProvider> provider = haylen::lua::ScriptedServices::create("haylen.storage.Preferences");
 ```
 
 ## Events

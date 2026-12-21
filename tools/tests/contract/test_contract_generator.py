@@ -334,7 +334,7 @@ class ContractGeneratorTest:
         files = LuaProviderWriter(description).files()
         provider = files["haylen/lua/test/ScriptedRulers.hpp"]
         index = files[LuaProviderWriter.INDEX]
-        assert "class ScriptedRulers final : public haylen::test::RulersProvider, public haylen::lua::ScriptedService {" in provider
+        assert "class ScriptedRulers final : public haylen::test::RulersProvider, public haylen::lua::ScriptedProvider {" in provider
         assert 'runMethod("measure", [&](lua_State* L) {' in provider
         assert "reportFailure(failure);" in provider
         assert 'if (service == "haylen.test.Rulers") {' in index

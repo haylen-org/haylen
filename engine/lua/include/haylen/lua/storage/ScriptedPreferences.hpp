@@ -1,19 +1,19 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9e6ef2c344e23605f563b67436a95ca45cc90dbb139a4b209f11497ff74c0e0a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `924153b73ec4703ee6a86d146127e41d338a764ff6d7a05a4518a10127811064`.
 #pragma once
 
 #include <string>
 #include <string_view>
 
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/storage/PreferencesProvider.hpp"
 
 namespace haylen::lua::storage {
 
 // The provider of `haylen.storage.Preferences` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The preferences of the app, one JSON object whose keys are dotted paths into nested objects, such as `audio.volume.music`. Changes reach the disk when the app goes to the background and when it stops, on the I/O pool.
-class ScriptedPreferences final : public haylen::storage::PreferencesProvider, public haylen::lua::ScriptedService {
+class ScriptedPreferences final : public haylen::storage::PreferencesProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedPreferences() noexcept : ScriptedService(kService) {}
+    ScriptedPreferences() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.storage.Preferences";
 

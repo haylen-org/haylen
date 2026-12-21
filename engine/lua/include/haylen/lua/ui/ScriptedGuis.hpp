@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d39b47d5d3b0ecc93775afced2af0b7ba24298f2194176ea9d8a39dcdd9e481a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `77148b706b50de39aae5bb6378039305e791fc4171c201eaa9dba2497ec1ebf6`.
 #pragma once
 
 #include <lua.hpp>
@@ -7,7 +7,7 @@
 #include <string_view>
 
 #include "haylen/core/Variant.hpp"
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/VariantConverter.hpp"
@@ -16,9 +16,9 @@
 namespace haylen::lua::ui {
 
 // The provider of `haylen.ui.Guis` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The GUIs of the app, each a tree of nodes that the UI lays out, draws and hands the input of the player.
-class ScriptedGuis final : public haylen::ui::GuisProvider, public haylen::lua::ScriptedService {
+class ScriptedGuis final : public haylen::ui::GuisProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedGuis() noexcept : ScriptedService(kService) {}
+    ScriptedGuis() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.ui.Guis";
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2f281343e1a967d819b528f914f77573ba359b4d2f8c47e7d471bd5a22c2ab54`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b695affe4599bf89a270834f61c057252acdc8e8aa3a2b5c3cd6451838d90dd5`.
 #pragma once
 
 #include <lua.hpp>
@@ -9,15 +9,15 @@
 #include <string_view>
 
 #include "haylen/debug/ConsoleProvider.hpp"
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 
 namespace haylen::lua::debug {
 
 // The provider of `haylen.debug.Console` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The developer console, which runs the commands of the engine, the plugins and the app from a line of text, such as `gold 50` or `say "Hello there"`, for the terminal of the development server, the web page and the app.
-class ScriptedConsole final : public haylen::debug::ConsoleProvider, public haylen::lua::ScriptedService {
+class ScriptedConsole final : public haylen::debug::ConsoleProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedConsole() noexcept : ScriptedService(kService) {}
+    ScriptedConsole() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.debug.Console";
 

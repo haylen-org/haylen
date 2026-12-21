@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ef4003b4d0012846fe90a5d88b97a6178b71b83cbc575c7539830dae5edc01ad`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dfa0589a9d9e915d17d9026800e27d02f3e5e892950af8fee1e8b75973a811de`.
 #pragma once
 
 #include <lua.hpp>
@@ -7,15 +7,15 @@
 #include <string_view>
 
 #include "haylen/input/UsersProvider.hpp"
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 
 namespace haylen::lua::input {
 
 // The provider of `haylen.input.Users` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The players of a local multiplayer app, each paired with the devices that only that player uses: the keyboard, the mouse and one gamepad, which no other user holds, and the virtual controls under a prefix of its own. Each user reads its devices through an action map of its own, which follows its pairing. A user whose gamepad disconnects is lost until a gamepad connects at the same place again. Users and gamepads count from 1.
-class ScriptedUsers final : public haylen::input::UsersProvider, public haylen::lua::ScriptedService {
+class ScriptedUsers final : public haylen::input::UsersProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedUsers() noexcept : ScriptedService(kService) {}
+    ScriptedUsers() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.input.Users";
 

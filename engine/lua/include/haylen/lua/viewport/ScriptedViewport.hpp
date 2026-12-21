@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6a61403ebf9722fcc232d6f09dc6817e621dbcdf58dfe17532eb9d2ec73d6a41`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `260ed8e0332bab0d9095df34ac87cd319970cb954e5f5257b6c1859ae30f6374`.
 #pragma once
 
 #include <lua.hpp>
@@ -6,7 +6,7 @@
 #include <exception>
 #include <string_view>
 
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/viewport/ViewportProvider.hpp"
@@ -14,9 +14,9 @@
 namespace haylen::lua::viewport {
 
 // The provider of `haylen.viewport.Viewport` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. Maps the design space of the app onto the framebuffer of its window, again at the start of every frame and whenever the scaling, the design size or the safe area changes.
-class ScriptedViewport final : public haylen::viewport::ViewportProvider, public haylen::lua::ScriptedService {
+class ScriptedViewport final : public haylen::viewport::ViewportProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedViewport() noexcept : ScriptedService(kService) {}
+    ScriptedViewport() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.viewport.Viewport";
 

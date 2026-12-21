@@ -9,7 +9,7 @@
 
 #include "haylen/core/Plugin.hpp"
 #include "haylen/lua/Reference.hpp"
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 
 struct lua_State;
 
@@ -47,7 +47,7 @@ class ScriptedPlugin final : public haylen::core::Plugin {
     // A service of the contract that the plugin provides, with the provider that calls the methods of its table.
     struct Provided {
         std::string name;
-        std::unique_ptr<ScriptedService> provider;
+        std::unique_ptr<ScriptedProvider> provider;
         bool bound = false;
     };
 

@@ -12,12 +12,12 @@ struct lua_State;
 namespace haylen::lua {
 
 // The base of the providers of the services of the plugin contract that the Lua part of a plugin gives, which `haylen engine contract` generates for every service whose functions all run on the frame thread. Each function of the service calls the method of the same name of the table that the plugin file provides under the name of the service, with the arguments of the call as Lua values and its result read back from the value that the method returns.
-class ScriptedService {
+class ScriptedProvider {
   public:
-    virtual ~ScriptedService() = default;
+    virtual ~ScriptedProvider() = default;
 
-    ScriptedService(const ScriptedService&) = delete;
-    ScriptedService& operator=(const ScriptedService&) = delete;
+    ScriptedProvider(const ScriptedProvider&) = delete;
+    ScriptedProvider& operator=(const ScriptedProvider&) = delete;
 
     // The object of the provider, which the plugin set hands to the plugins that require the service.
     [[nodiscard]] virtual HaylenObject getProvidedObject() noexcept = 0;
@@ -27,7 +27,7 @@ class ScriptedService {
     void unbindTable() noexcept;
 
   protected:
-    explicit ScriptedService(std::string_view service) noexcept : name(service) {}
+    explicit ScriptedProvider(std::string_view service) noexcept : name(service) {}
 
     // Calls the method `function` of the table in a protected call on the main thread of its state, where `body` pushes the arguments, calls `callMethod` and reads the result, so a failure of the method or of the reading of its result throws `core::AppError` with its stack.
     template <typename Body> void runMethod(const char* function, Body&& body) const {

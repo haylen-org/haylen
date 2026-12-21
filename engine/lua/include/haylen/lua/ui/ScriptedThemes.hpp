@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d55810257c7f6191f5b924aca6bb04acb4896b9839eb9161023949d874916ab7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2df060b23e24e11873b0130a6600fb5dc692389d2fa1372d8791e24e273f66fd`.
 #pragma once
 
 #include <lua.hpp>
@@ -7,16 +7,16 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/ui/ThemesProvider.hpp"
 
 namespace haylen::lua::ui {
 
 // The provider of `haylen.ui.Themes` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The themes that the GUIs draw with, among which the app picks the theme on screen by name.
-class ScriptedThemes final : public haylen::ui::ThemesProvider, public haylen::lua::ScriptedService {
+class ScriptedThemes final : public haylen::ui::ThemesProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedThemes() noexcept : ScriptedService(kService) {}
+    ScriptedThemes() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.ui.Themes";
 

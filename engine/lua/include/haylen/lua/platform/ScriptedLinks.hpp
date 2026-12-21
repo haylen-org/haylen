@@ -1,19 +1,19 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `88a7d13df4dc709cc2e4cac94446ec6824b8eb3d76b34270accfe2c63693bf73`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `be6e72300e0ba71526f3261801dd892ac35a30fa1e8b8f43e36d637ad7250a09`.
 #pragma once
 
 #include <exception>
 #include <string_view>
 
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/platform/LinksProvider.hpp"
 
 namespace haylen::lua::platform {
 
 // The provider of `haylen.platform.Links` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The links of a platform that starts a new process of the app for every link, as Windows and Linux do, whose new process hands its link to the instance of the app that runs.
-class ScriptedLinks final : public haylen::platform::LinksProvider, public haylen::lua::ScriptedService {
+class ScriptedLinks final : public haylen::platform::LinksProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedLinks() noexcept : ScriptedService(kService) {}
+    ScriptedLinks() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.platform.Links";
 

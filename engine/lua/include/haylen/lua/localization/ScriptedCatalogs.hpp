@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `035bdb697543f11403d27d469591be63bc2b9aef61421721945442cba874a8b5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5dd38899b1d8981f516c2f339d1dceb30cf18ff91b2fd132aa2e5fb476ab702d`.
 #pragma once
 
 #include <exception>
@@ -7,16 +7,16 @@
 
 #include "haylen/core/Variant.hpp"
 #include "haylen/localization/CatalogsProvider.hpp"
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 
 namespace haylen::lua::localization {
 
 // The provider of `haylen.localization.Catalogs` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The catalog of one engine, whose texts the interface of the app and the scripts read in the current language. Keys missing from the current language come from the fallback language, and keys missing from both come back unchanged so the gap shows on screen.
-class ScriptedCatalogs final : public haylen::localization::CatalogsProvider, public haylen::lua::ScriptedService {
+class ScriptedCatalogs final : public haylen::localization::CatalogsProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedCatalogs() noexcept : ScriptedService(kService) {}
+    ScriptedCatalogs() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.localization.Catalogs";
 

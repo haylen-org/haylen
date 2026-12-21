@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a8cabe8b6f787e9b5843e0083365f5962aaa373a20ae7cedb6ca6350aa32f295`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0a55082863f923b8a515161823d958bfc4baa0a52281fcc215c2b481678cffa3`.
 #pragma once
 
 #include <exception>
@@ -6,15 +6,15 @@
 #include <string_view>
 
 #include "haylen/debug/InspectorProvider.hpp"
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 
 namespace haylen::lua::debug {
 
 // The provider of `haylen.debug.Inspector` that the Lua part of a plugin gives through the table that its plugin file provides under the name of the service, calling the method of the table with the name of each function. The inspector, which lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects of the app by path, such as `scenes.1`, and shows them in its window, in development runs and wherever the setting `debug.console` of `haylen.json` turns it on.
-class ScriptedInspector final : public haylen::debug::InspectorProvider, public haylen::lua::ScriptedService {
+class ScriptedInspector final : public haylen::debug::InspectorProvider, public haylen::lua::ScriptedProvider {
   public:
-    ScriptedInspector() noexcept : ScriptedService(kService) {}
+    ScriptedInspector() noexcept : ScriptedProvider(kService) {}
 
     static constexpr std::string_view kService = "haylen.debug.Inspector";
 
