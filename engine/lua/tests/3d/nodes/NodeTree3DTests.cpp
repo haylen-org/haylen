@@ -3,7 +3,7 @@
 #include <memory>
 
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/Nodes3DPlugin.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/SpinnerComponent3D.hpp"
 
@@ -106,7 +106,7 @@ TEST(Nodes3DLuaTest, TweensNodesNatively) {
 
 TEST(Nodes3DLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
     test::LuaFixture fixture;
-    fixture.engine().getService<haylen::plugins::Nodes3DPlugin>().getComponentTypes().add(std::make_shared<test::SpinnerComponent3D>(fixture.engine().getTypes()));
+    fixture.engine().getService<haylen::nodes::NodesPlugin>().getComponentTypes().add(std::make_shared<test::SpinnerComponent3D>(fixture.engine().getTypes()));
     // clang-format off
     fixture.runLua(R"(
         m = require('haylen.math')
@@ -130,7 +130,7 @@ TEST(Nodes3DLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
     EXPECT_EQ(fixture.lua("local copy = wheel:clone() return #copy:components() .. ' ' .. copy:component('spinner'):get('speed') .. ' ' .. tree.componentCount"), "1 6.0 2");
     EXPECT_EQ(fixture.lua("local saved = wheel:saveComponents() local other = tree:add({}) other:loadComponents(saved) return other:component('spinner'):get('speed') .. ' ' .. saved.spinner.axis[2]"), "6.0 1.0");
     EXPECT_EQ(fixture.lua("spin:set('speed', 2) wheel:removeComponent('spinner') return tostring(spin.valid) .. ' ' .. tostring(wheel:component('spinner'))"), "false nil");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(wheel.addComponent, wheel, 'rocket') return message:match('No component.*')"), "No component type is named \"rocket\". Register it in the component types of the 3D nodes plugin.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(wheel.addComponent, wheel, 'rocket') return message:match('No component.*')"), "No component type is named \"rocket\". Register it in the component types of the nodes plugin.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(wheel.addComponent, wheel, 'spinner', {speed = 'fast'}) return message:match('A spinner.*')"), "A spinner takes a number \"speed\" and a vector \"axis\".");
 }
 

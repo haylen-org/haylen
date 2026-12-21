@@ -23,9 +23,12 @@ A plugin enters through one function of C named after its id, whose dashes and d
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 ```
 
-## A plugin of C++
+    ##A plugin of C++
 
-A plugin of C++ derives from `haylen::core::Plugin` of `haylen/core/Plugin.hpp` and fills its definition in `define` through a `core::PluginDefinition`, which keeps every text and list that the definition points to. The face of C++ fills the lifecycle with its own virtual functions, `start`, `stop`, `startProcess` and `stopProcess`, and hooks member functions to stages with `hook`, which receive the engine and the context of the stage.
+    A plugin of C++ derives from `haylen::core::Plugin` of `haylen /
+    core / Plugin.hpp` and fills its definition in `define ` through a `core::PluginDefinition`,
+    which keeps every text and list that the definition points to.The face of C++ fills the lifecycle with its own virtual functions, `start`, `stop`, `startProcess` and `stopProcess`, and hooks member functions to stages with `hook`,
+    which receive the engine and the context of the stage.
 
 ```cpp
 #include <string_view>
@@ -34,32 +37,32 @@ A plugin of C++ derives from `haylen::core::Plugin` of `haylen/core/Plugin.hpp` 
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 
-namespace app {
+    namespace app {
 
-// Counts the frames that the app played, which other parts of the app read through the service of the class.
-class FrameCounter final : public haylen::core::Plugin {
-  public:
-    static constexpr std::string_view kService = "app.frames.FrameCounter";
+    // Counts the frames that the app played, which other parts of the app read through the service of the class.
+    class FrameCounter final : public haylen::core::Plugin {
+      public:
+        static constexpr std::string_view kService = "app.frames.FrameCounter";
 
-    void define(haylen::core::PluginDefinition& definition) override {
-        definition.setId("app.frames");
-        definition.setName("Frame counter");
-        definition.setVersion("1.0.0");
-        definition.provide(*this);
-        definition.hook<&FrameCounter::update>(haylen::core::Stages::kUpdate);
-    }
+        void define(haylen::core::PluginDefinition& definition) override {
+            definition.setId("app.frames");
+            definition.setName("Frame counter");
+            definition.setVersion("1.0.0");
+            definition.provide(*this);
+            definition.hook<&FrameCounter::update>(haylen::core::Stages::kUpdate);
+        }
 
-    void update(haylen::core::Engine&, const StageContext& stage) {
-        frames = stage.frame;
-    }
+        void update(haylen::core::Engine&, const StageContext& stage) {
+            frames = stage.frame;
+        }
 
-    [[nodiscard]] std::uint64_t getFrames() const noexcept {
-        return frames;
-    }
+        [[nodiscard]] std::uint64_t getFrames() const noexcept {
+            return frames;
+        }
 
-  private:
-    std::uint64_t frames = 0;
-};
+      private:
+        std::uint64_t frames = 0;
+    };
 
 } // namespace app
 ```
@@ -125,14 +128,17 @@ The hooks of one stage run in the order of the plugin set, which puts the built-
 
 ```cpp
 // The physics of the app steps its world before the built-in nodes of 3D read the transforms in the same frame.
-definition.hook<&Physics::step>(haylen::core::Stages::kUpdate, {.before = {"haylen.nodes3d"}, .after = {}});
+definition.hook<&Physics::step>(haylen::core::Stages::kUpdate, {.before = {"haylen.nodes"}, .after = {}});
 ```
 
-A plugin adds a stage of its own with `addStage`, which runs as one step inside a stage of the frame or inside another added stage, in the place that its `before` and `after` give it among the hooks of its parent. Other plugins hook it by its name, as they hook the stages of the frame. The check of the set fails on a stage that two plugins add, on a parent that does not exist and on a hook of a stage that no plugin adds.
+    A plugin adds a stage of its own with `addStage`,
+    which runs as one step inside a stage of the frame or inside another added stage, in the place that its `before` and `after` give it among the hooks of its parent.Other plugins hook it by its name, as they hook the stages of the frame.The check of the set fails on a stage that two plugins add,
+    on a parent that does not exist and on a hook of a stage that no plugin
+                                            adds.
 
 ```cpp
-// Steps the world inside the fixed update, after the hooks of the nodes, and lets other plugins hook the step.
-definition.addStage("app.physics.step", haylen::core::Stages::kFixedUpdate, {.before = {}, .after = {"haylen.nodes3d"}});
+                                                // Steps the world inside the fixed update, after the hooks of the nodes, and lets other plugins hook the step.
+                                                definition.addStage("app.physics.step", haylen::core::Stages::kFixedUpdate, {.before = {}, .after = {"haylen.nodes"}});
 definition.hook<&Physics::step>("app.physics.step");
 ```
 
@@ -183,23 +189,27 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* ke
 }
 ```
 
-An app adds it to its plugin set by its id and its entry, as [the plugin set](#the-plugin-set) shows.
+    An app adds it to its plugin set by its id and its entry,
+    as[the plugin set](#the - plugin - set) shows.
 
-## Ids
+    ##Ids
 
-A plugin id is words of lowercase letters, digits and dashes that start with a letter, joined by dots, such as `camera-scanner` or `my-studio.leaderboards`. The plugins of the engine take the prefix `haylen.` with their context, such as `haylen.audio` or `haylen.development`, and the name of a second plugin of a context after it, such as `haylen.platform.return-hold` and `haylen.lua.execution-budget`. Only the engine takes that prefix: `plugins::BuiltInPlugins` and the Lua layer add their plugins with `PluginSet::addBuiltIn`, and `PluginSet::add` refuses an id with the prefix, of a plugin of C++ or of an entry of C, with the problem `Reserved`. A plugin that replaces a part of the engine still provides or wraps the `haylen.` service of that part under an id of its own, as [replacing a built-in](#replacing-a-built-in) shows. The [API policy](../tools/api-policy.md#ids-and-names) lists the grammar of every other name of the contract.
+    A plugin id is words of lowercase letters,
+    digits and dashes that start with a letter, joined by dots, such as `camera - scanner` or `my - studio.leaderboards`.The plugins of the engine take the prefix `haylen.` with their context, such as `haylen.audio` or `haylen.development`, and the name of a second plugin of a context after it, such as `haylen.platform.return -hold` and `haylen.lua.execution - budget`.Only the engine takes that prefix : `plugins::BuiltInPlugins` and the Lua layer add their plugins with `PluginSet::addBuiltIn`, and `PluginSet::add` refuses an id with the prefix, of a plugin of C++ or of an entry of C, with the problem `Reserved`.A plugin that replaces a part of the engine still provides or wraps the `haylen.` service of that part under an id of its own,
+    as[replacing a built - in](#replacing - a - built - in) shows.The[API policy](../ tools / api - policy.md #ids - and-names) lists the grammar of every other name of the contract
+        .
 
-```cpp
-set.add(std::make_unique<Leaderboards>()); // An id such as "my-studio.leaderboards" joins the set.
-set.add(std::make_unique<Audio>());        // An id such as "haylen.audio" throws "PluginSet::Error" with the problem "Reserved".
+```cpp set.add(std::make_unique<Leaderboards>()); // An id such as "my-studio.leaderboards" joins the set.
+set.add(std::make_unique<Audio>());                // An id such as "haylen.audio" throws "PluginSet::Error" with the problem "Reserved".
 ```
 
-## The plugin set
+    ##The plugin set
 
-The plugins of an engine form one `core::PluginSet`, which `Engine::createPlugins` builds before any plugin starts: the built-in plugins of the engine first, in the order that `plugins::BuiltInPlugins` adds them, then the [plugins of the app](#plugins-of-the-app) through their entries, then the plugins that the application adds in `Application::configurePlugins`, and then the removals and choices of the `engine` section of `haylen.json`. There the application adds plugins, removes built-ins and chooses the provider of a service that several plugins provide.
+        The plugins of an engine form one `core::PluginSet`,
+    which `Engine::createPlugins` builds before any plugin starts : the built - in plugins of the engine first, in the order that `plugins::BuiltInPlugins` adds them, then the[plugins of the app](#plugins - of - the - app) through their entries, then the plugins that the application adds in `Application::configurePlugins`, and then the removals and choices of the `engine` section of `haylen.json`.There the application adds plugins,
+    removes built - ins and chooses the provider of a service that several plugins provide.
 
-```cpp
-class App final : public haylen::core::Application {
+```cpp class App final : public haylen::core::Application {
   public:
     void configurePlugins(haylen::core::PluginSet& set) override {
         set.add(std::make_unique<FrameCounter>());
@@ -238,7 +248,9 @@ An app removes plugins of the engine and chooses providers in the `engine` secti
 
 ```json
 {
-  "engine": {"remove": ["haylen.physics3d", "haylen.video"], "choose": {"my-studio.Telemetry": "my-studio.cloud-telemetry"}}
+    "engine" : {
+        "remove" : [ "haylen.physics3d", "haylen.video" ], "choose" : {"my-studio.Telemetry" : "my-studio.cloud-telemetry"}
+    }
 }
 ```
 
@@ -249,8 +261,8 @@ A removal of a plugin that neither the engine nor the app adds stops the app wit
 A plugin of the app brings a plugin of the contract through the [`engine` part](../reference/plugin-json.md#parts) of its `plugin.json`, `{"cmake": "engine", "entry": "haylen_plugin_<id>"}`, whose CMake project in the folder `engine/` of the plugin builds it with its entry `haylen_plugin_<id>`. Every app links these parts in statically and lists them in `core::AppPlugins`, whose `getEntries` the executable defines once, as it defines `Application::create`, and every engine of the app adds them with `PluginSet::add` after the built-ins and before `Application::configurePlugins`. So the `remove` and `choose` of the `engine` section apply to them as to every plugin. The generated project of an app defines `getEntries` in its `HaylenAppPlugins.cpp` from the engine parts of its plugins, and a C++ project that builds its app itself defines it next to `create`:
 
 ```cpp
-#include "haylen/core/AppPlugins.hpp"
 #include "CounterPlugin.h"
+#include "haylen/core/AppPlugins.hpp"
 
 std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {
     static constexpr std::array<Entry, 1> kEntries{Entry{.id = "c-counter", .entry = &haylen_plugin_c_counter}};
@@ -261,7 +273,9 @@ std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEn
 The players of the SDK, `haylen` and `haylen-headless`, link no plugin of an app, so their `getEntries` lists none. On the desktops they load the engine parts of the plugins of the app as shared libraries instead, from the file that `--plugins` names, which [`haylen app run`](../reference/commands.md#app-run) writes into the build folder of the app and [`haylen app build`](../reference/commands.md#app-build) reports with the target `player`:
 
 ```json
-{"plugins": [{"id": "c-counter", "library": "libraries/libplugin-test.dylib", "entry": "haylen_plugin_c_counter"}]}
+{
+    "plugins" : [ {"id" : "c-counter", "library" : "libraries/libplugin-test.dylib", "entry" : "haylen_plugin_c_counter"} ]
+}
 ```
 
 A `library` without a folder of its own is relative to the folder of the list. The player loads each library when it starts, keeps it loaded for the rest of the process and adds the plugin of its entry to every engine after the plugins that the executable links in. A library that does not load, or that lacks its entry, stops the player with a sentence that names the plugin and the file. A release build links its plugins in and ignores `--plugins` with a warning.
@@ -379,13 +393,17 @@ class LogCounter final : public haylen::core::Plugin, public haylen::core::LogPr
 };
 ```
 
-## Replacing a built-in
+    ##Replacing a built -
+    in
 
-An app replaces a built-in part with a plugin of its own that provides the same service: it removes the built-in by its id and adds its plugin, or keeps both and chooses the provider of the service. The built-in plugins of C++ provide the source-only service of their class, so a replacement derives from the class of the built-in.
+        An app replaces a built -
+    in part with a plugin of its own that provides the same service : it removes the built - in by its id and adds its plugin,
+    or keeps both and chooses the provider of the service.The built - in plugins of C++ provide the source - only service of their class,
+    so a replacement derives from the class of the built - in.
 
 ```cpp
-// The network of the app, which provides the service of the built-in network under an id of its own.
-class StudioNetwork final : public haylen::net::NetPlugin {
+                                                           // The network of the app, which provides the service of the built-in network under an id of its own.
+                                                           class StudioNetwork final : public haylen::net::NetPlugin {
   public:
     void define(haylen::core::PluginDefinition& definition) override {
         NetPlugin::define(definition);

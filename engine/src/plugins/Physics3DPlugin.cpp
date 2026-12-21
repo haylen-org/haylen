@@ -24,7 +24,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
-#include "haylen/plugins/Nodes3DPlugin.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 
 namespace haylen::plugins {
 
@@ -59,7 +59,7 @@ void Physics3DPlugin::start(core::Engine& engine) {
     vehicle->setClock(&engine.getClock());
     body = std::make_shared<physics3d::BodyComponent3D>(registry, treeWorlds);
     body->setClock(&engine.getClock());
-    nodes::ComponentTypes& types = engine.getService<Nodes3DPlugin>().getComponentTypes();
+    nodes::ComponentTypes& types = engine.getService<nodes::NodesPlugin>().getComponentTypes();
     types.add(body);
     types.add(vehicle);
     types.add(vehicleWheel);

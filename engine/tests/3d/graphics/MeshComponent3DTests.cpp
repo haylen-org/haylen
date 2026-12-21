@@ -13,8 +13,8 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
-#include "haylen/plugins/Nodes3DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -29,7 +29,7 @@ class MeshComponent3DTest : public ::testing::Test {
         data.indices = {0, 1, 2};
         mesh = Mesh3D::create(app.engine().getGraphics(), data);
         material = Material3D::create();
-        tree = app.engine().getService<plugins::Nodes3DPlugin>().createTree();
+        tree = app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
         graphics().attachTree(tree, world);
     }
 

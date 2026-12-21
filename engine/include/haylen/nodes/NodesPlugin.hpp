@@ -3,19 +3,19 @@
 #include <memory>
 #include <string_view>
 
-#include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/NodeTree.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
 
-namespace haylen::plugins {
+namespace haylen::nodes {
 
-// Holds the registry of the component types of 3D nodes, where built-in types and the types of plugins register, and runs the trees that it follows: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree, and then the update of each tree on the job system, so the world state of every node is current before anything draws.
-class Nodes3DPlugin final : public core::Plugin {
+// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, and runs the trees that it follows: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree, and then the update of each tree on the job system, so the world state of every node is current before anything draws.
+class NodesPlugin final : public core::Plugin {
   public:
-    static constexpr std::string_view kService = "haylen.nodes3d.Nodes3D";
+    static constexpr std::string_view kService = "haylen.nodes.Nodes";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -27,23 +27,27 @@ class Nodes3DPlugin final : public core::Plugin {
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    [[nodiscard]] nodes::ComponentTypes& getComponentTypes() noexcept {
+    [[nodiscard]] ComponentTypes& getComponentTypes() noexcept {
         return types;
     }
 
-    // Makes a tree that the plugin follows while something else holds it.
-    [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> createTree();
+    // Makes a tree of a dimension, such as `nodes3d::NodeTree3D`, that the plugin follows while something else holds it.
+    template <typename Tree> [[nodiscard]] std::shared_ptr<Tree> createTree() {
+        std::shared_ptr<Tree> tree = Tree::create();
+        trees.add(tree);
+        return tree;
+    }
 
   private:
     // Whether a component of a tree that runs moves by itself, so an app that redraws on change draws while an animator plays.
     [[nodiscard]] bool isMoving() const;
 
-    void run(nodes::ComponentType::Phase phase, float seconds);
+    void run(ComponentType::Phase phase, float seconds);
 
     // The clock of the engine, whose pause decides which trees run.
     const core::FrameClock* clock = nullptr;
-    nodes::ComponentTypes types;
-    LiveObjects<nodes3d::NodeTree3D> trees;
+    ComponentTypes types;
+    plugins::LiveObjects<NodeTree> trees;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::nodes

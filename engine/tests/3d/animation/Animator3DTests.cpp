@@ -17,8 +17,8 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
-#include "haylen/plugins/Nodes3DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/SpinnerComponent3D.hpp"
@@ -68,7 +68,7 @@ class Animator3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> createTree() {
-        return app.engine().getService<plugins::Nodes3DPlugin>().createTree();
+        return app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
     }
 
     test::EngineFixture app;
@@ -174,7 +174,7 @@ TEST_F(Animator3DTest, SavesTheNameOfItsClipAndTheWayItPlays) {
     // A loaded animator gets its clips from the app again and starts at the saved time.
     const nodes3d::Node3D copy = tree->add({.name = "Copy"});
     const nodes3d::Node3D hinge = copy.add({.name = "Hinge"});
-    tree->getComponents().load(copy, saved, app.engine().getService<plugins::Nodes3DPlugin>().getComponentTypes());
+    tree->getComponents().load(copy, saved, app.engine().getService<nodes::NodesPlugin>().getComponentTypes());
     Animator3D loaded(copy.findComponent(plugin().getAnimatorType()));
     EXPECT_FALSE(loaded.isPlaying());
     loaded.addClip(rise());

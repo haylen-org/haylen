@@ -19,9 +19,9 @@ void ScenesPlugin::define(core::PluginDefinition& definition) {
     definition.provide(ScenesClient::kName, scenesService.getObject());
     definition.provide(SceneTypesClient::kName, typesService.getObject());
     definition.hook<&ScenesPlugin::followChange>(core::Stages::kPlatform);
-    definition.hook<&ScenesPlugin::stepScenes>(core::Stages::kFixedUpdate, {.before = {"haylen.tweens", "haylen.nodes3d", "haylen.lua"}, .after = {}});
+    definition.hook<&ScenesPlugin::stepScenes>(core::Stages::kFixedUpdate, {.before = {"haylen.tweens", "haylen.nodes", "haylen.lua"}, .after = {}});
     definition.hook<&ScenesPlugin::updateScenes>(core::Stages::kUpdate, {.before = {}, .after = {"haylen.lua"}});
-    definition.hook<&ScenesPlugin::lateUpdateScenes>(core::Stages::kLateUpdate, {.before = {"haylen.nodes3d", "haylen.lua"}, .after = {}});
+    definition.hook<&ScenesPlugin::lateUpdateScenes>(core::Stages::kLateUpdate, {.before = {"haylen.nodes", "haylen.lua"}, .after = {}});
     definition.hook<&ScenesPlugin::prepareViews>(core::Stages::kPrepareRender);
     definition.hook<&ScenesPlugin::renderScenes>(core::Stages::kRender, {.before = {"haylen.ui", "haylen.lua"}, .after = {}});
     definition.hook<&ScenesPlugin::renderInterfaces>(core::Stages::kUi, {.before = {"haylen.ui", "haylen.debug", "haylen.lua"}, .after = {}});

@@ -22,7 +22,7 @@
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
-#include "haylen/plugins/Nodes3DPlugin.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/SpinnerComponent3D.hpp"
 #include "support/TestApplication.hpp"
@@ -221,10 +221,10 @@ TEST_F(Component3DTest, CopiesTheStateThatATypeKeepsBesideItsOptionsToAClone) {
 TEST_F(Component3DTest, RunsInThePhasesOfThePluginByTheProcessModeOfTheTree) {
     // clang-format off
     test::EngineFixture app{{}, std::make_unique<test::TestApplication>([](core::Engine& engine) {
-        engine.getService<plugins::Nodes3DPlugin>().getComponentTypes().add(std::make_shared<test::SpinnerComponent3D>(engine.getTypes()));
+        engine.getService<nodes::NodesPlugin>().getComponentTypes().add(std::make_shared<test::SpinnerComponent3D>(engine.getTypes()));
     })};
     // clang-format on
-    plugins::Nodes3DPlugin& plugin = app.engine().getService<plugins::Nodes3DPlugin>();
+    nodes::NodesPlugin& plugin = app.engine().getService<nodes::NodesPlugin>();
     const std::shared_ptr<NodeTree3D> tree = plugin.createTree();
     const Node3D node = tree->add({.name = "wheel"});
     const Node3D child = node.add({.position = {1.0F, 0.0F, 0.0F}});

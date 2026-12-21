@@ -7,7 +7,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Stages.hpp"
-#include "haylen/plugins/Nodes3DPlugin.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 
 namespace haylen::plugins {
 
@@ -26,7 +26,7 @@ Animation3DPlugin::~Animation3DPlugin() = default;
 void Animation3DPlugin::start(core::Engine& engine) {
     animator = std::make_shared<animation3d::AnimatorComponent3D>(engine.getTypes());
     boneAttachment = std::make_shared<animation3d::BoneAttachmentComponent3D>(engine.getTypes(), animator);
-    nodes::ComponentTypes& types = engine.getService<Nodes3DPlugin>().getComponentTypes();
+    nodes::ComponentTypes& types = engine.getService<nodes::NodesPlugin>().getComponentTypes();
     types.add(animator);
     types.add(boneAttachment);
 }

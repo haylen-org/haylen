@@ -298,7 +298,7 @@ Destroys the node and its descendants, deepest first, and calls their listeners.
 
 Adds a component of the registered type named `type` to the node, from the optional table `options` of its properties, and returns its [`Component3D`](#component3d). A `Vec3` or a `Quat` passes as itself.
 
-- A type that no plugin registered raises `No component type is named "<type>". Register it in the component types of the 3D nodes plugin.`.
+- A type that no plugin registered raises `No component type is named "<type>". Register it in the component types of the nodes plugin.`.
 - A node that holds a component of the type raises `The node "<path>" holds a "<type>" component already.`.
 - A property that the type lacks or a value of the wrong kind raises the sentence of the type.
 
@@ -365,7 +365,7 @@ scene.push({
 
 ## Component3D
 
-A `Component3D` is a handle to the component of one type that a node holds, which `node:addComponent`, `node:component` and `node:components` return. The types come from the registry of the 3D nodes plugin, where the engine and the plugins of the app register them, as the [3D nodes guide](../3d/nodes.md#components) explains. Two component values compare equal with `==` when they name the component of one type of the same node.
+A `Component3D` is a handle to the component of one type that a node holds, which `node:addComponent`, `node:component` and `node:components` return. The types come from the registry of the nodes plugin, where the engine and the plugins of the app register them, as the [3D nodes guide](../3d/nodes.md#components) explains. Two component values compare equal with `==` when they name the component of one type of the same node.
 
 ### nodes3d.componentTypes()
 

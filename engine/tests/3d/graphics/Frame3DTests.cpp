@@ -41,9 +41,9 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/ComponentType.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
-#include "haylen/plugins/Nodes3DPlugin.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -97,7 +97,7 @@ class Frame3DTest : public ::testing::Test {
 
     void build() {
         const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
-        tree = fixture.engine().getService<plugins::Nodes3DPlugin>().createTree();
+        tree = fixture.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
         addBoxes();
         addCharacter(gltf::Reader::read(*files, "character.glb"));
         addFace(gltf::Reader::read(*files, "morph.glb"));

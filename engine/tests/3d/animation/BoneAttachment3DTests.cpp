@@ -15,8 +15,8 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
-#include "haylen/plugins/Nodes3DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::animation3d {
@@ -51,7 +51,7 @@ class BoneAttachment3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> createTree() {
-        return app.engine().getService<plugins::Nodes3DPlugin>().createTree();
+        return app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
     }
 
     static void expectNear(math::Vec3 actual, math::Vec3 expected) {

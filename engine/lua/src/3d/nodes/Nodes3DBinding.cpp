@@ -25,8 +25,8 @@
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/PropertyJson.hpp"
-#include "haylen/plugins/Nodes3DPlugin.hpp"
 
 namespace haylen::lua::nodes3d {
 
@@ -232,7 +232,7 @@ void Nodes3DBinding::callListener(const lua::Owners::Function& function, lua_Sta
 
 // The tree keeps the data tables of its nodes in its user value, forgets the table of a node as it goes and gives the copy of a node a copy of its table.
 int Nodes3DBinding::newTree(lua_State* L) {
-    std::shared_ptr<NodeTree3D> tree = lua::Runtime::getEngine(L).getService<haylen::plugins::Nodes3DPlugin>().createTree();
+    std::shared_ptr<NodeTree3D> tree = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().createTree<NodeTree3D>();
     const NodeTree3D* raw = tree.get();
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
@@ -497,9 +497,9 @@ int Nodes3DBinding::nodeOn(lua_State* L) {
 
 std::shared_ptr<const nodes::ComponentType> Nodes3DBinding::checkType(lua_State* L, int index) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, index);
-    std::shared_ptr<const nodes::ComponentType> type = lua::Runtime::getEngine(L).getService<haylen::plugins::Nodes3DPlugin>().getComponentTypes().find(name);
+    std::shared_ptr<const nodes::ComponentType> type = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes().find(name);
     if (!type) {
-        luaL_error(L, "No component type is named \"%s\". Register it in the component types of the 3D nodes plugin.", std::string(name).c_str());
+        luaL_error(L, "No component type is named \"%s\". Register it in the component types of the nodes plugin.", std::string(name).c_str());
     }
 
     return type;
@@ -564,7 +564,7 @@ int Nodes3DBinding::treeSetProcessMode(lua_State* L) {
 
 // Lists every registered type as `{name, phases, properties}`, each property as `{name, kind, unit, saved}`.
 int Nodes3DBinding::componentTypes(lua_State* L) {
-    const auto& types = lua::Runtime::getEngine(L).getService<haylen::plugins::Nodes3DPlugin>().getComponentTypes().getTypes();
+    const auto& types = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes().getTypes();
     lua_createtable(L, static_cast<int>(types.size()), 0);
     for (std::size_t index = 0; index < types.size(); ++index) {
         const nodes::ComponentType& type = *types[index];
@@ -638,7 +638,7 @@ int Nodes3DBinding::nodeSaveComponents(lua_State* L) {
 int Nodes3DBinding::nodeLoadComponents(lua_State* L) {
     const Node3D& node = checkNode(L, 1);
     const haylen::core::Json components = lua::JsonConverter::read(L, 2);
-    node.getTree().getComponents().load(node, components.is_array() && components.empty() ? haylen::core::Json::object() : components, lua::Runtime::getEngine(L).getService<haylen::plugins::Nodes3DPlugin>().getComponentTypes());
+    node.getTree().getComponents().load(node, components.is_array() && components.empty() ? haylen::core::Json::object() : components, lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes());
     return 0;
 }
 

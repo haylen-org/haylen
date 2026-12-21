@@ -18,9 +18,9 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Window.hpp"
-#include "haylen/plugins/Nodes3DPlugin.hpp"
 
 namespace haylen::plugins {
 
@@ -28,7 +28,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics3d");
     definition.setName("3D graphics");
     definition.provide(*this);
-    definition.require(Nodes3DPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
+    definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Graphics3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.text", "haylen.video"}, .after = {}});
     definition.hook<&Graphics3DPlugin::syncMeshes>(core::Stages::kPrepareRender);
@@ -53,10 +53,10 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         // clang-format on
     }
 
-    // An app that leaves out the 3D nodes has no trees, so the type joins no registry of component types.
+    // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
     mesh = std::make_shared<graphics3d::MeshComponent3D>(engine.getTypes());
-    if (Nodes3DPlugin* nodes = engine.findService<Nodes3DPlugin>()) {
-        nodes->getComponentTypes().add(mesh);
+    if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
+        plugin->getComponentTypes().add(mesh);
     }
 }
 

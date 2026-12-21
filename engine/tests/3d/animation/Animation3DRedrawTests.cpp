@@ -16,8 +16,8 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
-#include "haylen/plugins/Nodes3DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::animation3d {
@@ -53,7 +53,7 @@ class Animation3DRedrawTest : public ::testing::Test {
 };
 
 TEST_F(Animation3DRedrawTest, DrawsWhileAnAnimatorPlays) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = app.engine().getService<plugins::Nodes3DPlugin>().createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
     const nodes3d::Node3D arm = tree->add({.name = "Arm"});
     const nodes3d::Node3D hand = arm.add({.name = "Hand"});
     Animator3D animator(arm.addComponent(app.engine().getService<plugins::Animation3DPlugin>().getAnimatorType(), {{"clip", "raise"}}));

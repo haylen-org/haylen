@@ -18,7 +18,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
-#include "haylen/plugins/Nodes3DPlugin.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -31,7 +31,7 @@ class VehicleComponent3DTest : public ::testing::Test {
     void SetUp() override {
         world = physics().createWorld(physics().getDefaultSettings());
         world->addBody({.type = Body::Type::Static, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {400.0F, 1.0F, 400.0F}}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 1.0F});
-        tree = app.engine().getService<plugins::Nodes3DPlugin>().createTree();
+        tree = app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
     }
 
     [[nodiscard]] plugins::Physics3DPlugin& physics() {

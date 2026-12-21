@@ -64,7 +64,7 @@ This table names the main classes of each folder. The headers of a folder list a
 | `2d/navigation` | `Grid` with `GridSearch` and `HierarchicalPathfinder`, `Graph` with `GraphSearch`, `DijkstraMap`, `FlowField`, `NavMesh`, `SteeringAgent`, `Wanderer` and `Crowd`. |
 | `2d/spatial` | The spatial structures `HashGrid`, `QuadTree`, `AabbTree`, `KdTree` and `OverlapWorld`, and the grid algorithms `CellGrid`, `GridRay`, `Bresenham`, `FieldOfView`, `VisibilityPolygon`, `FloodFill`, `ConnectedComponents` and `UnionFind`. |
 | `2d/procedural` | `Scatter` over a `Region`, `CellularAutomaton`, `DrunkardWalk`, `Dungeon`, `Maze`, `WaveFunctionCollapse` and `Autotile`. |
-| `3d/animation` | `Track3D` with its keys and interpolations, `Clip3D` with its events and edits, and `ClipPlayer3D`. `Skeleton3D`, `Pose3D`, `PoseSampler3D`, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and `FaceExpression3D`. `Animator3D` is the handle of the `animator` component of 3D nodes, whose private type `AnimatorComponent3D` keeps the animators of a tree in one pool, and `plugins::Animation3DPlugin` registers it with the 3D nodes plugin, next to the private `BoneAttachmentComponent3D` of the `boneAttachment` component, which places a node at a bone of the pose of the animator above it. The private `GltfClip3DReader` makes the clips of a glTF document, and `GltfNodeNames3D` names its nodes for clips and skeletons alike. |
+| `3d/animation` | `Track3D` with its keys and interpolations, `Clip3D` with its events and edits, and `ClipPlayer3D`. `Skeleton3D`, `Pose3D`, `PoseSampler3D`, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and `FaceExpression3D`. `Animator3D` is the handle of the `animator` component of 3D nodes, whose private type `AnimatorComponent3D` keeps the animators of a tree in one pool, and `plugins::Animation3DPlugin` registers it with the nodes plugin, next to the private `BoneAttachmentComponent3D` of the `boneAttachment` component, which places a node at a bone of the pose of the animator above it. The private `GltfClip3DReader` makes the clips of a glTF document, and `GltfNodeNames3D` names its nodes for clips and skeletons alike. |
 | `3d/graphics` | `Camera3D` with `DepthConvention3D`, `MeshData3D` with its checks, normals and MikkTSpace tangents, `Mesh3D` on the GPU, `Material3D`, `RenderWorld3D` with its `MeshInstance3D` and `LightInstance3D` handles, and `Renderer3D`, a source of the frame composer that `plugins::Graphics3DPlugin` owns, which culls, lights, sorts and draws the views of render worlds. |
 | `3d/navigation` | `SourceGeometry`, `BuildSettings`, `NavMesh` with its queries, obstacles, links and rebuilds of tiles, `QueryFilter`, `Obstacle`, `Link` and `Crowd`, on Recast and Detour, whose headers only the private parts of the folder include: `TileBaker`, `TileAssembler`, `TileGrid`, `TileIndex`, `NavMeshFile` of the `.navmesh` format, `LayerCodec`, `RandomPoints` and `AreaFilter`. |
 | `3d/nodes` | The retained tree of 3D nodes: `NodeTree3D` with its contiguous arrays of transforms, its updates of the changed subtrees on the job system, the `Node3D` handles that watch it, `NodeProperties3D` and `Inheritance3D`, the parts of its parent that a node takes. |
@@ -593,20 +593,25 @@ The body of a function with C linkage is one call of its class through the guard
 ```cpp
 extern "C" {
 
-EMSCRIPTEN_KEEPALIVE void haylen_web_theme(int dark) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setTheme(dark != 0); });
-}
+    EMSCRIPTEN_KEEPALIVE void haylen_web_theme(int dark) {
+        haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setTheme(dark != 0); });
+    }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeBack(JNIEnv*, jclass) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidKeys::receiveBack(); });
-}
+    JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeBack(JNIEnv*, jclass) {
+        haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidKeys::receiveBack(); });
+    }
 }
 ```
 
-A callback is a static member function of its class, never a lambda, and its whole body runs through the guard, so every way out of it is guarded. The callbacks of a realtime thread, such as those of the audio device and of the sounds and effects it mixes, run through `BoundaryGuard::runRealtime`, which neither allocates nor locks: it keeps the first failure in a fixed record and counts the ones that follow, and the engine logs them at the start of the next frame with `BoundaryGuard::reportRealtime`. A handler of a fatal signal is the one callback without the guard, since it runs only what a signal handler may run, and so are the hooks that libraries of C++ call, such as Dear ImGui and Jolt Physics, which carry exceptions themselves.
+    A callback is a static member function of its class,
+    never a lambda, and its whole body runs through the guard, so every way out of it is guarded.The callbacks of a realtime thread, such as those of the audio device and of the sounds and effects it mixes, run through `BoundaryGuard::runRealtime`, which neither allocates nor locks : it keeps the first failure in a fixed record and counts the ones that follow,
+                                                                                                                                                                                                                                                                                             and the engine logs them at the start of the next frame with `BoundaryGuard::reportRealtime`.A handler of a fatal signal is the one callback without the guard,
+                                                                                                                                                                                                                                                                                             since it runs only what a signal handler may run,
+                                                                                                                                                                                                                                                                                             and so are the hooks that libraries of C++ call,
+                                                                                                                                                                                                                                                                                             such as Dear ImGui and Jolt Physics,
+                                                                                                                                                                                                                                                                                             which carry exceptions themselves.
 
-```cpp
-ma_result StreamSource::getCursor(ma_data_source* source, ma_uint64* cursor) {
+```cpp ma_result StreamSource::getCursor(ma_data_source* source, ma_uint64* cursor) {
     return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
         *cursor = static_cast<StreamSource*>(source)->framesRead.load(std::memory_order_relaxed);
         return MA_SUCCESS;
@@ -684,16 +689,20 @@ void buildLevel(haylen::core::Engine& engine, std::vector<float>& heights, std::
 }
 ```
 
-An exception never escapes a task. The job system hands it to the frame thread, where it becomes an engine error, and the task ends as failed.
+    An exception never escapes a task.The job system hands it to the frame thread,
+    where it becomes an engine error,
+    and the task ends as failed.
 
-A `core::SerialQueue` runs work on one pool one at a time, in the order it was posted, from any thread, so operations on the same files never overlap and reach the disk in order. Each work it posts is a task that runs after the one posted before it. A work that fails does not stop the ones after it, and its failure reaches the frame thread as an engine error. Its `drain` returns once everything posted finished, running on the calling thread the work that no worker started, and hands back a failure that the frame thread did not report yet. The user storage runs every asynchronous operation of the storage, of C++ and of `haylen.storage` alike, on a serial queue of the I/O pool, and the storage plugin drains it when it stops, so a save started just before the app quits still reaches the disk.
+        A `core::SerialQueue` runs work on one pool one at a time,
+    in the order it was posted, from any thread, so operations on the same files never overlap and reach the disk in order.Each work it posts is a task that runs after the one posted before it.A work that fails does not stop the ones after it, and its failure reaches the frame thread as an engine error.Its `drain` returns once everything posted finished, running on the calling thread the work that no worker started, and hands back a failure that the frame thread did not report yet.The user storage runs every asynchronous operation of the storage, of C++ and of `haylen.storage` alike, on a serial queue of the I / O pool, and the storage plugin drains it when it stops,
+    so a save started just before the app quits still reaches the disk.
 
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
-void saveTwice(haylen::core::Engine& engine, haylen::core::SerialQueue& saves) {
+    void saveTwice(haylen::core::Engine& engine, haylen::core::SerialQueue& saves) {
     haylen::storage::UserStorage& storage = engine.getStorage();
     saves.post([&storage] { storage.writeText("progress.txt", "Level 1"); });
 

@@ -13,7 +13,7 @@ class Nodes3DModule final : public Module {
         return "haylen.nodes3d";
     }
     [[nodiscard]] std::string_view getPlugin() const noexcept override {
-        return "haylen.nodes3d";
+        return "haylen.nodes";
     }
     void install(haylen::core::Engine& engine, lua_State* L) override;
 };
