@@ -109,7 +109,8 @@ void AppleServices::provide(RuntimePlugin& runtime) {
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &ApplePasteboard::read});
 #endif
     runtime.provide(port::Provision::of(clipboard));
-    runtime.provide(port::Provision::of(std::make_shared<TextInputService>(&AppleTextInput::getShared)));
+    const auto appleTextInput = std::make_shared<AppleTextInput>();
+    runtime.provide(port::Provision::of(std::make_shared<TextInputService>([appleTextInput]() -> TextInput& { return *appleTextInput; })));
     runtime.provide(port::Provision::of(deviceScreen));
     runtime.provide(port::Provision::of(system));
     runtime.provide(port::Provision::of(userData));

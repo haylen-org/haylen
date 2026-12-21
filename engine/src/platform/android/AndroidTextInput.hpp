@@ -10,12 +10,9 @@
 
 namespace haylen::platform {
 
-// Text input of Android. The `HaylenTextInput` of the activity edits the focused field through a hidden `HaylenEditText` over its place on screen, which brings the software keyboard, the composing text of input methods, suggestions and keyboard actions, shows the fields on the screen to the autofill service of the system through `HaylenAutofill` and shows the floating edit menu of the system through `HaylenEditMenu`. Its UI thread reports back through JNI.
+// Text input of Android. The `HaylenTextInput` of the activity edits the focused field through a hidden `HaylenEditText` over its place on screen, which brings the software keyboard, the composing text of input methods, suggestions and keyboard actions, shows the fields on the screen to the autofill service of the system through `HaylenAutofill` and shows the floating edit menu of the system through `HaylenEditMenu`. The text input service and the runtime hold it for the process, and its UI thread reports back through JNI.
 class AndroidTextInput final : public TextInput {
   public:
-    // The text input of the process, which lives as long as it, since the system may still report edits while the process exits.
-    [[nodiscard]] static TextInput& getShared();
-
     [[nodiscard]] bool isNative() const noexcept override {
         return true;
     }
@@ -27,7 +24,7 @@ class AndroidTextInput final : public TextInput {
     void hideEditMenu() override;
 
     // Whether the hidden field edits a text field of the UI, which then takes the keys of hardware keyboards itself.
-    [[nodiscard]] static bool isEditing() noexcept {
+    [[nodiscard]] bool isEditing() const noexcept {
         return edited != kKeyboardField;
     }
 
@@ -43,7 +40,7 @@ class AndroidTextInput final : public TextInput {
     [[nodiscard]] static core::Json toJson(const Field& value);
 
     // The text field of the UI that the hidden field edits, or the field of the plain keyboard while none does.
-    static std::uint64_t edited;
+    std::uint64_t edited = kKeyboardField;
 };
 
 } // namespace haylen::platform

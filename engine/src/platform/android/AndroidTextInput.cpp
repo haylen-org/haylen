@@ -12,13 +12,6 @@
 
 namespace haylen::platform {
 
-std::uint64_t AndroidTextInput::edited = kKeyboardField;
-
-TextInput& AndroidTextInput::getShared() {
-    static AndroidTextInput& input = *new AndroidTextInput();
-    return input;
-}
-
 void AndroidTextInput::edit(const Field& value) {
     JavaBridge::editText(toJson(value).dump(-1, ' ', false, core::Json::error_handler_t::replace));
     edited = value.id;

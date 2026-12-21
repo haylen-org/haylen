@@ -63,7 +63,9 @@ void AndroidServices::provide(RuntimePlugin& runtime) {
     const auto deviceScreen = std::make_shared<DeviceScreenService>(DeviceScreenService::Functions{.safeArea = &AndroidServices::getSafeAreaInsets, .orientation = &AndroidServices::getOrientation, .lockOrientation = &AndroidServices::lockOrientation, .statusBar = &AndroidServices::setStatusBar, .statusBarHeight = &AndroidServices::getStatusBarHeight, .systemGestures = &AndroidServices::setSystemGestures, .fold = &AndroidServices::getFold, .cutouts = &AndroidServices::getCutouts});
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &AndroidServices::writeClipboard, .text = &JavaBridge::getClipboard, .read = &AndroidServices::readClipboard});
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AndroidGamepads::poll, .motion = &AndroidServices::setGamepadMotion, .rumble = &AndroidGamepads::rumble});
-    const auto textInput = std::make_shared<TextInputService>(&AndroidTextInput::getShared);
+    const auto androidTextInput = std::make_shared<AndroidTextInput>();
+    AndroidRuntime::get().setTextInput(androidTextInput);
+    const auto textInput = std::make_shared<TextInputService>([androidTextInput]() -> TextInput& { return *androidTextInput; });
     const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &AndroidServices::openOutput, .close = &AndroidOutputs::close, .report = &AndroidServices::getOutputReport, .prepare = &AndroidServices::prepareOutput, .release = &AndroidOutputs::releaseProvided});
     runtime.provide(port::Provision::of(std::make_shared<AndroidWindowService>()));
     runtime.provide(port::Provision::of(deviceScreen));

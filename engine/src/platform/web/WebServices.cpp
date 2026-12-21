@@ -169,7 +169,8 @@ void WebServices::provide(RuntimePlugin& runtime, port::Provision window) {
     const auto deviceScreen = std::make_shared<DeviceScreenService>(DeviceScreenService::Functions{.safeArea = &WebServices::getSafeAreaInsets, .orientation = &WebServices::getOrientation, .lockOrientation = &WebServices::lockOrientation, .statusBar = &WebServices::setStatusBar, .statusBarHeight = &WebServices::getStatusBarHeight, .systemGestures = &WebServices::setSystemGestures, .fold = &WebServices::getFold, .cutouts = &WebServices::getCutouts});
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &WebPage::setClipboard, .text = &WebPage::getClipboard, .read = &WebPage::readClipboard});
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &WebServices::pollGamepads, .motion = &WebServices::setGamepadMotion, .rumble = &WebServices::rumbleGamepad});
-    const auto textInput = std::make_shared<TextInputService>(&WebTextInput::getShared);
+    const auto webTextInput = std::make_shared<WebTextInput>();
+    const auto textInput = std::make_shared<TextInputService>([webTextInput]() -> TextInput& { return *webTextInput; });
     const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &WebServices::openOutput, .close = &WebOutputs::close, .report = &WebOutputs::getReport});
     runtime.provide(std::move(window));
     runtime.provide(port::Provision::of(deviceScreen));

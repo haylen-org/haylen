@@ -12,9 +12,6 @@ namespace haylen::platform {
 // Text input of the web runtime. A hidden textarea lies over the focused field next to the canvas and edits it, or an input for a password and for a single line with a content type, whose `autocomplete` the autofill of the browser reads. It brings the software keyboard of phones, the input methods of every browser and native paste, copy and undo. A page has no edit menu that a script opens, so the UI shows its own. The `HaylenForms` of the page keep the fields of each form in a hidden `<form>`, which the autofill of the browser and its password manager read. The `HaylenTextFields` of `platform/web/haylen-page.js` hold the fields of the page.
 class WebTextInput final : public TextInput {
   public:
-    // The text input of the process, which lives as long as it, since the system may still report edits while the process exits.
-    [[nodiscard]] static TextInput& getShared();
-
     [[nodiscard]] bool isNative() const noexcept override {
         return true;
     }

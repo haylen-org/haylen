@@ -8,9 +8,11 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 
 #include "haylen/platform/Event.hpp"
 #include "platform/FrameRateGate.hpp"
@@ -21,6 +23,8 @@
 #include "platform/android/AndroidWindow.hpp"
 
 namespace haylen::platform {
+
+class AndroidTextInput;
 
 // Plays the app of the process. Its frame thread runs while a `GameActivity` shows the app or a hold of the engine lasts: it creates the player as it starts, starts the app when the first activity first shows its window or at once for a hold, draws a frame for each refresh of the display while the activity is resumed and has a window or a display of a plugin shows the app, ticks the app otherwise, and ends the app when it quits, or once no activity is attached and no hold lasts. An activity that is destroyed while a hold lasts detaches from the app, which runs on without a window, and the next activity attaches to the same app. The callbacks of the activity run on the UI thread and reach the frame thread through a queue, in order with the input, and a callback that ends the window or the activity returns only once the frame thread let go of it. A quit finishes the activity like the back button does, and the process lives on, so a new activity or hold starts the frame thread anew.
 class AndroidRuntime final {
@@ -66,6 +70,11 @@ class AndroidRuntime final {
 
     // Hands the frame thread an event of another thread whose position and keyboard frame are in pixels of the window, which it turns into framebuffer pixels at the scale that the window has as the event arrives, from any thread.
     void postWindowEvent(Event event);
+
+    // Follows the text input of the process, whose editing keeps back with the app.
+    void setTextInput(std::shared_ptr<const AndroidTextInput> value) noexcept {
+        textInput = std::move(value);
+    }
 
     void waitHandled(std::uint64_t sequence) {
         messages.waitHandled(sequence);
@@ -159,6 +168,8 @@ class AndroidRuntime final {
     bool stopping = false;
     bool quitRequested = false;
     bool quitOrdered = false;
+
+    std::shared_ptr<const AndroidTextInput> textInput;
 
     // Whether the activity last heard that the app takes the back button. Each activity starts with its back callback enabled, and every app that starts holds back until its first frame.
     bool backReported = true;

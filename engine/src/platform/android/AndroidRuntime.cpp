@@ -589,7 +589,7 @@ void AndroidRuntime::finishFrame() {
 
 // Back reaches the app only through the back callback of the activity, which is enabled only while the app takes back, plays as a launched app, still starts or edits a text field, so the predictive back animation of the system plays only when back leaves the app.
 void AndroidRuntime::reportBack() {
-    const bool captured = !Player::isBackToSystem() || AndroidTextInput::isEditing();
+    const bool captured = !Player::isBackToSystem() || textInput->isEditing();
     if (captured == backReported) {
         return;
     }
