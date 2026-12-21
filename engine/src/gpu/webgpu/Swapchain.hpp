@@ -16,7 +16,7 @@ class Swapchain final {
   public:
     static constexpr Device::PixelFormat kDepthFormat = Device::PixelFormat::Depth24Stencil8;
 
-    // The canvas of the surface draws in the format and with the samples of the swapchain pipelines of the device.
+    // The canvas of the surface draws in the format and with the samples of the swapchain pipelines of the device. A canvas of half floats asks the browser for the extended tone mapping, which shows the light above the white of standard content on a display of high dynamic range, and configures itself at once, so the device knows whether the browser took it.
     Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& target, Device::PixelFormat canvasFormat, int samples);
     Swapchain(const Swapchain&) = delete;
     Swapchain& operator=(const Swapchain&) = delete;
@@ -46,6 +46,11 @@ class Swapchain final {
     [[nodiscard]] Device::PixelFormat getFormat() const noexcept;
     [[nodiscard]] int getSampleCount() const noexcept;
 
+    // Whether the browser shows the canvas in extended range, which it tells once the canvas is configured.
+    [[nodiscard]] bool isExtended() const noexcept {
+        return extended;
+    }
+
     // The size of the drawable that the attachments of the frame have, which a new size of the surface changes only from the next frame.
     [[nodiscard]] int getWidth() const noexcept;
     [[nodiscard]] int getHeight() const noexcept;
@@ -66,6 +71,7 @@ class Swapchain final {
     Surface::Size configuredSize;
     bool configured = false;
     bool stale = true;
+    bool extended = false;
     WGPUTexture frameTexture = nullptr;
     WGPUTextureView frameView = nullptr;
     WGPUTexture multisampled = nullptr;

@@ -53,13 +53,14 @@ Instance::Instance(bool validation) {
 #if defined(VK_USE_PLATFORM_ANDROID_KHR)
                              VK_KHR_ANDROID_SURFACE_EXTENSION_NAME,
 #endif
-                             VK_EXT_DEBUG_UTILS_EXTENSION_NAME}) {
+                             VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME, VK_EXT_DEBUG_UTILS_EXTENSION_NAME}) {
         if (hasExtension(available, name)) {
             extensions.push_back(name);
         }
     }
 
     debugUtils = hasExtension(available, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+    swapchainColorSpaces = hasExtension(available, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
 
     // The validation layers report only through the messenger of the debug utils, which turns their messages into errors of the engine log.
     const bool validating = validation && debugUtils && hasLayer(kValidationLayer);

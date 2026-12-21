@@ -22,15 +22,15 @@ std::uintptr_t Device::lastGeneration = 0;
 std::uintptr_t Device::countedGeneration = 0;
 std::uint64_t Device::finishedFrames = 0;
 
-std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surface, const DeviceOptions&) {
-    return std::make_unique<Device>(Connection::take(), surface);
+std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surface, const DeviceOptions& options) {
+    return std::make_unique<Device>(Connection::take(), surface, options.extendedRange);
 }
 
 bool Device::prepare(const DeviceOptions& options) {
     return Connection::request(options) != Connection::Status::Pending;
 }
 
-Device::Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface) : connection(std::move(owned)), device(connection->getDevice()), queue(connection->getQueue()), capabilities(describeCapabilities(*connection)), uniformRing(device, WGPUBufferUsage_Uniform, connection->getLimits().minUniformBufferOffsetAlignment, "haylen-uniforms"), uploads(device, WGPUBufferUsage_CopySrc, kCopyAlignment, "haylen-uploads"), mipmaps(device, connection->getLimits().minUniformBufferOffsetAlignment) {
+Device::Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface, bool extended) : connection(std::move(owned)), device(connection->getDevice()), queue(connection->getQueue()), capabilities(describeCapabilities(*connection)), extendedRange(extended), swapchainFormat(extended ? PixelFormat::Rgba16Float : Swapchain::getPreferredFormat()), uniformRing(device, WGPUBufferUsage_Uniform, connection->getLimits().minUniformBufferOffsetAlignment, "haylen-uniforms"), uploads(device, WGPUBufferUsage_CopySrc, kCopyAlignment, "haylen-uploads"), mipmaps(device, connection->getLimits().minUniformBufferOffsetAlignment) {
     if (connection->hasFeature(WGPUFeatureName_TimestampQuery)) {
         timer = std::make_unique<GpuTimer>(device);
     }
@@ -1586,7 +1586,15 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
 }
 
 gpu::Device::DynamicRange Device::getDynamicRange() const {
-    return {.missing = "The WebGPU device makes no swapchain of extended range, so its windows show standard range."};
+    if (swapchain && swapchain->isExtended()) {
+        return {.extended = true};
+    }
+
+    if (!extendedRange) {
+        return {};
+    }
+
+    return {.missing = "This browser shows the canvas of the WebGPU device in standard range, since it takes no extended tone mapping of canvases."};
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {

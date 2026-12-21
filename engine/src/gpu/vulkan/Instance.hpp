@@ -30,6 +30,11 @@ class Instance final {
         return debugUtils;
     }
 
+    // Whether the loader offers the color spaces of swapchains beyond standard sRGB, such as extended sRGB.
+    [[nodiscard]] bool hasSwapchainColorSpaces() const noexcept {
+        return swapchainColorSpaces;
+    }
+
     // Makes the Vulkan surface of the window, which the caller destroys with `vkDestroySurfaceKHR`.
     [[nodiscard]] VkSurfaceKHR createSurface(const Surface& surface) const;
 
@@ -49,6 +54,7 @@ class Instance final {
     VkDebugUtilsMessengerEXT messenger = VK_NULL_HANDLE;
     std::uint32_t apiVersion = VK_API_VERSION_1_1;
     bool debugUtils = false;
+    bool swapchainColorSpaces = false;
 };
 
 } // namespace haylen::gpu::vulkan

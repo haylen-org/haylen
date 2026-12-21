@@ -33,7 +33,7 @@
 namespace haylen::gpu::vulkan {
 
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surface, const DeviceOptions& options) {
-    return std::make_unique<Device>(surface, Settings{.validation = options.validation, .software = options.software, .lowPower = options.lowPower});
+    return std::make_unique<Device>(surface, Settings{.validation = options.validation, .software = options.software, .lowPower = options.lowPower, .extendedRange = options.extendedRange});
 }
 
 Device::Device(const std::optional<Surface>& surface, const Settings& settings) : instance(std::make_unique<Instance>(settings.validation)), chains(makeChains(*instance, surface)), context(std::make_unique<Context>(*instance, chains.front()->swapchain ? chains.front()->swapchain->getSurface() : VK_NULL_HANDLE, Context::Preference{.software = settings.software, .lowPower = settings.lowPower})), layouts(*context), descriptors(*context, releases), renderPasses(*context, releases), stagingMemory(*context, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "haylen-staging"), uniformMemory(*context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, "haylen-uniforms"), staging(stagingMemory, kStagingChunkSize, kFramesInFlight), uniforms(uniformMemory, kUniformChunkSize, kFramesInFlight), readbacks(*context), prepared(std::make_shared<PreparedModules>(*context)), vk(context->getFunctions()), dynamicRendering(settings.dynamicRendering && context->hasDynamicRendering()) {
@@ -52,10 +52,12 @@ Device::Device(const std::optional<Surface>& surface, const Settings& settings) 
         fillCapabilities();
         readDriverIssues();
         swapchainTarget.depth = context->getDepthStencilFormat();
+        extendedRange = settings.extendedRange;
+        colorSpace = extendedRange && instance->hasSwapchainColorSpaces() ? VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT : VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
 
         if (surface) {
             SurfaceChain& window = *chains.front();
-            window.swapchain->attach(*context, frames.size(), VK_FORMAT_UNDEFINED);
+            window.swapchain->attach(*context, frames.size(), VK_FORMAT_UNDEFINED, colorSpace);
             window.settings = {.size = surface->size, .sampleCount = surface->sampleCount, .vsync = surface->vsync, .transparent = surface->transparent};
             window.swapchain->configure(window.settings);
             updateSwapchainTarget();
@@ -731,7 +733,7 @@ void Device::attachSurface(const Surface& surface) {
     rules.requireNoPass();
     detachSurface();
     auto made = std::make_unique<Swapchain>(instance->getHandle(), instance->createSurface(surface));
-    made->attach(*context, frames.size(), getDrawnFormat());
+    made->attach(*context, frames.size(), getDrawnFormat(), colorSpace);
     SurfaceChain& window = *chains.front();
     window.swapchain = std::move(made);
     window.settings = {.size = surface.size, .sampleCount = surface.sampleCount, .vsync = surface.vsync, .transparent = surface.transparent};
@@ -745,7 +747,7 @@ int Device::addSurface(const Surface& surface) {
     const VkFormat drawn = getDrawnFormat();
     auto chain = std::make_unique<SurfaceChain>();
     chain->swapchain = std::make_unique<Swapchain>(instance->getHandle(), instance->createSurface(surface));
-    chain->swapchain->attach(*context, frames.size(), drawn);
+    chain->swapchain->attach(*context, frames.size(), drawn, colorSpace);
 
     if (drawn != VK_FORMAT_UNDEFINED && chain->swapchain->getFormat() != drawn) {
         throw std::runtime_error("The surface takes another color format than the other surfaces of the app, whose pipelines the Vulkan device draws every surface with.");
@@ -2552,8 +2554,22 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
     return capture.getSupport();
 }
 
+// The window tells the range of every swapchain, since the swapchains beyond it take its color format.
 gpu::Device::DynamicRange Device::getDynamicRange() const {
-    return {.missing = "The Vulkan device makes no swapchain of extended range, so its windows show standard range."};
+    const std::unique_ptr<Swapchain>& window = chains.front()->swapchain;
+    if (window && window->getColorSpace() == VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT) {
+        return {.extended = true};
+    }
+
+    if (!extendedRange) {
+        return {};
+    }
+
+    if (!instance->hasSwapchainColorSpaces()) {
+        return {.missing = "The Vulkan loader of this system offers no color space of swapchains beyond standard sRGB, so the windows of the Vulkan device show standard range."};
+    }
+
+    return {.missing = "The Vulkan driver offers the window no swapchain of half floats in the extended sRGB color space, so it shows standard range."};
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {

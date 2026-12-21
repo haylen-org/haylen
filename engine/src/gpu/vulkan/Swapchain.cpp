@@ -14,7 +14,7 @@
 
 namespace haylen::gpu::vulkan {
 
-void Swapchain::attach(const Context& owner, std::size_t frames, VkFormat drawn) {
+void Swapchain::attach(const Context& owner, std::size_t frames, VkFormat drawn, VkColorSpaceKHR space) {
     if (!owner.hasSwapchain() || !owner.canPresent(surface)) {
         throw std::runtime_error("The queue of the Vulkan device cannot present to the surface.");
     }
@@ -36,7 +36,7 @@ void Swapchain::attach(const Context& owner, std::size_t frames, VkFormat drawn)
         throw std::runtime_error("The surface of the window offers the Vulkan device no color format.");
     }
 
-    const VkSurfaceFormatKHR chosen = chooseFormat(std::span(formats.data(), count), drawn);
+    const VkSurfaceFormatKHR chosen = chooseFormat(std::span(formats.data(), count), drawn, space);
     format = chosen.format;
     colorSpace = chosen.colorSpace;
 }
@@ -55,7 +55,16 @@ Swapchain::~Swapchain() {
     vkDestroySurfaceKHR(instance, surface, nullptr);
 }
 
-VkSurfaceFormatKHR Swapchain::chooseFormat(std::span<const VkSurfaceFormatKHR> formats, VkFormat drawn) noexcept {
+VkSurfaceFormatKHR Swapchain::chooseFormat(std::span<const VkSurfaceFormatKHR> formats, VkFormat drawn, VkColorSpaceKHR space) noexcept {
+    if (space == VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT) {
+        for (const VkFormat preferred : {drawn, VK_FORMAT_R16G16B16A16_SFLOAT}) {
+            const auto found = std::ranges::find_if(formats, [preferred](const VkSurfaceFormatKHR& offered) { return offered.format == preferred && offered.colorSpace == VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT; });
+            if (preferred != VK_FORMAT_UNDEFINED && found != formats.end()) {
+                return *found;
+            }
+        }
+    }
+
     for (const VkFormat preferred : {drawn, VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM}) {
         if (preferred == VK_FORMAT_UNDEFINED) {
             continue;

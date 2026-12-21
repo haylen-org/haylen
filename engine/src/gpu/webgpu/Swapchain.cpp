@@ -15,6 +15,15 @@ EM_JS(int, haylen_js_prefers_rgba_canvas, (), {
 });
 // clang-format on
 
+// The configuration that the canvas reports holds the tone mapping only where the browser takes it, so a browser that ignores it keeps the canvas in standard range.
+// clang-format off
+EM_JS(int, haylen_js_shows_extended_canvas, (WGPUSurface surface), {
+    const context = WebGPU.getJsObject(surface);
+    const configuration = typeof context.getConfiguration === "function" ? context.getConfiguration() : null;
+    return configuration && configuration.toneMapping && configuration.toneMapping.mode === "extended" ? 1 : 0;
+});
+// clang-format on
+
 namespace haylen::gpu::webgpu {
 
 Swapchain::Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& target, Device::PixelFormat canvasFormat, int samples) : device(owner), canvas(target.canvas), format(canvasFormat), sampleCount(samples), size(target.size) {
@@ -37,6 +46,9 @@ Swapchain::Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& tar
     }
 
     alphaMode = target.transparent ? WGPUCompositeAlphaMode_Premultiplied : WGPUCompositeAlphaMode_Opaque;
+    if (format == Device::PixelFormat::Rgba16Float) {
+        configure();
+    }
 }
 
 Swapchain::~Swapchain() {
@@ -101,8 +113,16 @@ void Swapchain::configure() {
     configuration.height = static_cast<std::uint32_t>(size.windowHeight);
     configuration.alphaMode = alphaMode;
     configuration.presentMode = WGPUPresentMode_Fifo;
+    WGPUSurfaceColorManagement management = WGPU_SURFACE_COLOR_MANAGEMENT_INIT;
+    if (format == Device::PixelFormat::Rgba16Float) {
+        management.colorSpace = WGPUPredefinedColorSpace_SRGB;
+        management.toneMappingMode = WGPUToneMappingMode_Extended;
+        configuration.nextInChain = &management.chain;
+    }
+
     wgpuSurfaceConfigure(surface, &configuration);
     configured = true;
+    extended = format == Device::PixelFormat::Rgba16Float && haylen_js_shows_extended_canvas(surface) == 1;
 
     depth = makeAttachment(Conversions::toTextureFormat(kDepthFormat), "haylen-swapchain-depth");
     depthView = wgpuTextureCreateView(depth, nullptr);

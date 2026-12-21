@@ -312,7 +312,9 @@ A device made with `extendedRange` in its `gpu::DeviceOptions` makes swapchains 
 | Device | Extended range |
 | --- | --- |
 | Metal | Yes. The `CAMetalLayer` takes `MTLPixelFormatRGBA16Float`, the color space `kCGColorSpaceExtendedSRGB` and `wantsExtendedDynamicRangeContent`, so the system shows the light above 1 on every display that has the headroom for it. |
-| Direct3D 12, Direct3D 11, Vulkan and WebGPU | No. The device makes no swapchain of extended range, so its windows show standard range and `missing` says so. |
+| Vulkan | Where the loader offers the extension `VK_EXT_swapchain_colorspace` and the surface offers half floats of `VK_FORMAT_R16G16B16A16_SFLOAT` in `VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT`, as Android does on displays of high dynamic range. Otherwise the swapchains take the standard format and `missing` says which of the two the system lacks. |
+| WebGPU | Where the browser takes the extended tone mapping of canvases. The canvas takes `rgba16float` with the tone mapping `extended` in the color space `srgb`, and the device reads the configuration of the canvas back, so a browser that ignores the tone mapping shows standard range and `missing` says so. |
+| Direct3D 12 and Direct3D 11 | No. Windows shows light above white only from swapchains of linear light, so the device makes no swapchain of extended range, its windows show standard range and `missing` says so. |
 | OpenGL, OpenGL ES and WebGL2 | No. These APIs offer no swapchain of extended range that every driver takes. |
 | Null | Yes. The null device takes the range that its options ask for, since it shows nothing. |
 

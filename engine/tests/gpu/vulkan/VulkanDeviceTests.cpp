@@ -217,14 +217,23 @@ TEST_F(VulkanDeviceTest, ClearsANativeSurfaceOfAPluginWithoutAWindow) {
     device->commit();
 }
 
-// A swapchain takes the color format that the other swapchains of the device take where its surface offers it, so every surface draws through the same pipelines, and eight bits a channel otherwise.
+// A swapchain takes the color format that the other swapchains of the device take where its surface offers it, so every surface draws through the same pipelines, and eight bits a channel otherwise. A swapchain of extended range takes half floats in extended sRGB where the surface offers them, and the standard format otherwise.
 TEST(VulkanSwapchainTest, TakesTheColorFormatThatTheDeviceDrawsWith) {
-    const std::array<VkSurfaceFormatKHR, 2> both{{{VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR}, {VK_FORMAT_R8G8B8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR}}};
-    const std::array<VkSurfaceFormatKHR, 1> rgba{{{VK_FORMAT_R8G8B8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR}}};
+    constexpr VkColorSpaceKHR kStandard = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+    constexpr VkColorSpaceKHR kExtended = VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT;
+    const std::array<VkSurfaceFormatKHR, 2> both{{{VK_FORMAT_B8G8R8A8_UNORM, kStandard}, {VK_FORMAT_R8G8B8A8_UNORM, kStandard}}};
+    const std::array<VkSurfaceFormatKHR, 1> rgba{{{VK_FORMAT_R8G8B8A8_UNORM, kStandard}}};
+    const std::array<VkSurfaceFormatKHR, 3> bright{{{VK_FORMAT_B8G8R8A8_UNORM, kStandard}, {VK_FORMAT_R16G16B16A16_SFLOAT, kStandard}, {VK_FORMAT_R16G16B16A16_SFLOAT, kExtended}}};
 
-    EXPECT_EQ(Swapchain::chooseFormat(both, VK_FORMAT_UNDEFINED).format, VK_FORMAT_B8G8R8A8_UNORM);
-    EXPECT_EQ(Swapchain::chooseFormat(both, VK_FORMAT_R8G8B8A8_UNORM).format, VK_FORMAT_R8G8B8A8_UNORM);
-    EXPECT_EQ(Swapchain::chooseFormat(rgba, VK_FORMAT_B8G8R8A8_UNORM).format, VK_FORMAT_R8G8B8A8_UNORM);
+    EXPECT_EQ(Swapchain::chooseFormat(both, VK_FORMAT_UNDEFINED, kStandard).format, VK_FORMAT_B8G8R8A8_UNORM);
+    EXPECT_EQ(Swapchain::chooseFormat(both, VK_FORMAT_R8G8B8A8_UNORM, kStandard).format, VK_FORMAT_R8G8B8A8_UNORM);
+    EXPECT_EQ(Swapchain::chooseFormat(rgba, VK_FORMAT_B8G8R8A8_UNORM, kStandard).format, VK_FORMAT_R8G8B8A8_UNORM);
+
+    const VkSurfaceFormatKHR extended = Swapchain::chooseFormat(bright, VK_FORMAT_UNDEFINED, kExtended);
+    EXPECT_EQ(extended.format, VK_FORMAT_R16G16B16A16_SFLOAT);
+    EXPECT_EQ(extended.colorSpace, kExtended);
+    EXPECT_EQ(Swapchain::chooseFormat(both, VK_FORMAT_UNDEFINED, kExtended).colorSpace, kStandard);
+    EXPECT_EQ(Swapchain::chooseFormat(bright, VK_FORMAT_UNDEFINED, kStandard).format, VK_FORMAT_B8G8R8A8_UNORM);
 }
 
 // FIFO is the one mode that every surface offers, so a surface without the others presents the frames at the pace of the display, which the swapchain reports.
