@@ -13,5 +13,6 @@ return {
         {code = 'AUD-008', dimension = '2d', title = 'Voice limits', description = 'A hundred coins with and without the limit of their sound, a line whose priority outlasts bursts that fill every voice, and a tone that stops and resumes quickly without clicks.', module = 'voice-limits'},
         {code = 'AUD-009', dimension = '2d', title = 'Loudness and output', description = 'Thirty explosions with the limiter of the master bus on and off, its threshold and the gain it takes away, and the state and latency of the output with the unlock of a browser.', module = 'output'},
         {code = 'AUD-011', dimension = '2d', title = 'Seeking a long track', description = 'A streamed Ogg Vorbis track of two and a half minutes that jumps to its end, back to its start, ten seconds either way and anywhere at once, with the time each jump took until the sound played on.', module = 'seeking'},
+        {code = 'AUD-013', dimension = '2d', title = 'Spectrum and waveform', description = 'The spectrum of the music or of the whole output as bars on a scale of octaves and its newest samples as a waveform, from an analyzer effect with its size and smoothing.', module = 'analyzer'},
     },
 }
