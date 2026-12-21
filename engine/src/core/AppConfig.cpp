@@ -1,10 +1,8 @@
 #include "haylen/core/AppConfig.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <format>
-#include <limits>
 #include <map>
 #include <optional>
 #include <stdexcept>
@@ -16,7 +14,7 @@
 #include "core/AppIdentifier.hpp"
 #include "haylen/assets/GroupManifest.hpp"
 #include "haylen/core/JsonNumber.hpp"
-#include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/localization/LanguageTag.hpp"
@@ -65,15 +63,59 @@ bool AppConfig::isServerAddress(std::string_view url) noexcept {
     return false;
 }
 
-// A tag that `haylen.json` leaves out stays empty, and any other comes back in its canonical form.
-std::string AppConfig::readLanguageTag(const Json& section, const char* key) {
-    std::string tag;
-    readValue(section, "localization", key, tag);
-
-    if (!section.contains(key)) {
-        return tag;
+template <typename Value> void AppConfig::readPositive(const JsonReader& section, std::string_view key, Value& target) {
+    const std::optional<JsonReader> found = section.find(key);
+    if (!found) {
+        return;
     }
 
+    const Value value = found->read<Value>();
+    if (value <= Value{0}) {
+        found->fail(std::is_integral_v<Value> ? "a whole number of at least 1" : "a number above 0");
+    }
+
+    target = value;
+}
+
+void AppConfig::readNonNegative(const JsonReader& section, std::string_view key, float& target) {
+    const std::optional<JsonReader> found = section.find(key);
+    if (!found) {
+        return;
+    }
+
+    const float value = found->readFloat();
+    if (value < 0.0F) {
+        found->fail("a number of at least 0");
+    }
+
+    target = value;
+}
+
+std::vector<std::string> AppConfig::readNames(const JsonReader& list, std::string_view needs) {
+    list.requireList();
+
+    std::vector<std::string> names;
+    for (std::size_t index = 0; index < list.size(); ++index) {
+        const JsonReader entry = list.item(index);
+        std::string name = entry.readText();
+        if (name.empty()) {
+            entry.fail(needs);
+        }
+
+        names.push_back(std::move(name));
+    }
+
+    return names;
+}
+
+// A tag that `haylen.json` leaves out stays empty, and any other comes back in its canonical form.
+std::string AppConfig::readLanguageTag(const JsonReader& section, std::string_view key) {
+    const std::optional<JsonReader> found = section.find(key);
+    if (!found) {
+        return {};
+    }
+
+    const std::string tag = found->readText();
     std::optional<std::string> canonical = localization::LanguageTag::parse(tag);
     if (!canonical) {
         throw std::invalid_argument("The \"localization." + std::string(key) + "\" value \"" + tag + "\" in \"haylen.json\" is no language tag. Write a language such as \"en\", \"pt-BR\" or \"pt_BR\".");
@@ -83,13 +125,11 @@ std::string AppConfig::readLanguageTag(const Json& section, const char* key) {
 }
 
 // The fallback names a file of the folder, which the localization plugin checks once it loaded the folder.
-void AppConfig::readLocalization(const Json& section, AppConfig& config) {
-    JsonValidator::requireKnownKeys(section, {"folder", "fallback", "language"}, "the \"localization\" section of \"haylen.json\"");
+void AppConfig::readLocalization(const JsonReader& section, AppConfig& config) {
+    section.requireObject({"folder", "fallback", "language"});
     Localization& localization = config.localization;
-    readValue(section, "localization", "folder", localization.folder);
-
-    if (section.contains("folder")) {
-        localization.folder = io::Path::normalize(localization.folder);
+    if (const std::optional<JsonReader> folder = section.find("folder")) {
+        localization.folder = io::Path::normalize(folder->readText());
     }
 
     localization.fallback = readLanguageTag(section, "fallback");
@@ -100,12 +140,12 @@ void AppConfig::readLocalization(const Json& section, AppConfig& config) {
     }
 }
 
-AppConfig::Content::Updates AppConfig::readUpdates(const Json& section) {
-    JsonValidator::requireKnownKeys(section, {"baseUrl", "channel", "enabled"}, "the \"content.updates\" section of \"haylen.json\"");
+AppConfig::Content::Updates AppConfig::readUpdates(const JsonReader& section) {
+    section.requireObject({"baseUrl", "channel", "enabled"});
     Content::Updates updates;
-    readValue(section, "content.updates", "baseUrl", updates.baseUrl);
-    readValue(section, "content.updates", "channel", updates.channel);
-    readValue(section, "content.updates", "enabled", updates.enabled);
+    section.readInto("baseUrl", updates.baseUrl);
+    section.readInto("channel", updates.channel);
+    section.readInto("enabled", updates.enabled);
 
     if (!isServerAddress(updates.baseUrl)) {
         throw std::invalid_argument("The \"content.updates.baseUrl\" in \"haylen.json\" must be an \"https\" address that ends with a slash, such as \"https://cdn.example.com/my-game/\", or an \"http\" address of this machine, not \"" + updates.baseUrl + "\".");
@@ -118,163 +158,88 @@ AppConfig::Content::Updates AppConfig::readUpdates(const Json& section) {
     return updates;
 }
 
-AppConfig::Content::Rule AppConfig::readDeliveryRule(const Json& section, std::string_view groups) {
-    JsonValidator::requireKnownKeys(section, {"match", "group", "mode", "pack"}, "a rule of \"content.delivery\" in \"haylen.json\"");
+AppConfig::Content::Rule AppConfig::readDeliveryRule(const JsonReader& section, std::string_view groups) {
+    section.requireObject({"match", "group", "mode", "pack"});
     Content::Rule rule;
-    std::string mode = "required";
-    readValue(section, "content.delivery", "match", rule.match);
-    readValue(section, "content.delivery", "group", rule.group);
-    readValue(section, "content.delivery", "mode", mode);
-    readValue(section, "content.delivery", "pack", rule.pack);
+    section.readInto("match", rule.match);
+    section.readInto("group", rule.group);
+    section.readInto("mode", rule.mode);
+    section.readInto("pack", rule.pack);
 
-    if (section.contains("match") == section.contains("group")) {
+    const bool matches = section.find("match").has_value();
+    const bool grouped = section.find("group").has_value();
+    if (matches == grouped) {
         throw std::invalid_argument("A rule of \"content.delivery\" in \"haylen.json\" needs either a \"match\" pattern or the name of a preload \"group\".");
     }
 
-    if (section.contains("group") && groups.empty()) {
+    if (grouped && groups.empty()) {
         throw std::invalid_argument("A rule of \"content.delivery\" in \"haylen.json\" names the group \"" + rule.group + "\", so \"content.groups\" must name the group manifest that defines it.");
     }
 
-    if (section.contains("mode") == section.contains("pack")) {
+    const bool packed = section.find("pack").has_value();
+    if (section.find("mode").has_value() == packed) {
         throw std::invalid_argument("A rule of \"content.delivery\" in \"haylen.json\" needs either a \"mode\" or a \"pack\", since a store delivers a pack on its own.");
     }
 
-    if (section.contains("pack") && !content::Manifest::isValidName(rule.pack)) {
+    if (packed && !content::Manifest::isValidName(rule.pack)) {
         throw std::invalid_argument("The \"pack\" of a rule of \"content.delivery\" in \"haylen.json\" must have at most 64 lowercase letters, digits, dashes and dots, not \"" + rule.pack + "\".");
     }
 
-    if (section.contains("match") && !isContentPattern(rule.match)) {
+    if (matches && !isContentPattern(rule.match)) {
         throw std::invalid_argument("A rule of \"content.delivery\" in \"haylen.json\" must match paths relative to the \"content\" folder, such as \"world/asia/**\", not \"" + rule.match + "\".");
     }
 
-    const std::optional<content::Delivery> delivery = core::EnumNames<content::Delivery>::fromName(mode);
-    if (!delivery) {
-        throw std::invalid_argument("The \"mode\" of a rule of \"content.delivery\" in \"haylen.json\" must be \"required\", \"prefetch\" or \"onDemand\", not \"" + mode + "\".");
-    }
-
-    rule.mode = *delivery;
     return rule;
 }
 
-void AppConfig::readContent(const Json& section, AppConfig& config) {
-    JsonValidator::requireKnownKeys(section, {"updates", "delivery", "groups"}, "the \"content\" section of \"haylen.json\"");
-    readValue(section, "content", "groups", config.content.groups);
-
-    if (section.contains("groups") && !isContentPattern(config.content.groups)) {
-        throw std::invalid_argument("The \"content.groups\" in \"haylen.json\" must name a file relative to the \"content\" folder, such as \"groups.json\", not \"" + config.content.groups + "\".");
-    }
-
-    if (section.contains("updates")) {
-        config.content.updates = readUpdates(section.at("updates"));
-    }
-
-    if (!section.contains("delivery")) {
-        return;
-    }
-
-    const Json& rules = section.at("delivery");
-    if (!rules.is_array()) {
-        throw std::invalid_argument("The \"content.delivery\" section of \"haylen.json\" must be a list of rules with \"match\" or \"group\" and a \"mode\" or a \"pack\".");
-    }
-
-    for (const Json& rule : rules) {
-        config.content.delivery.push_back(readDeliveryRule(rule, config.content.groups));
-    }
-}
-
-// A number reaches a field only when the field holds it as it is, so a fraction never truncates into a whole number and no number falls outside its type.
-template <typename T> void AppConfig::readValue(const Json& object, std::string_view section, const char* key, T& target) {
-    if (!object.contains(key)) {
-        return;
-    }
-
-    const std::string name = section.empty() ? std::string(key) : std::format("{}.{}", section, key);
-    const Json& value = object.at(key);
-    if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool>) {
-        const bool fits = value.is_number_unsigned() ? std::in_range<T>(value.get<std::uint64_t>()) : value.is_number_integer() && std::in_range<T>(value.get<std::int64_t>());
-        if (!fits) {
-            throw std::invalid_argument(std::format("The value of \"{}\" in \"haylen.json\" must be a whole number from {} to {}.", name, std::numeric_limits<T>::min(), std::numeric_limits<T>::max()));
+void AppConfig::readContent(const JsonReader& section, AppConfig& config) {
+    section.requireObject({"updates", "delivery", "groups"});
+    if (const std::optional<JsonReader> groups = section.find("groups")) {
+        config.content.groups = groups->readText();
+        if (!isContentPattern(config.content.groups)) {
+            throw std::invalid_argument("The \"content.groups\" in \"haylen.json\" must name a file relative to the \"content\" folder, such as \"groups.json\", not \"" + config.content.groups + "\".");
         }
     }
 
-    if constexpr (std::is_floating_point_v<T>) {
-        const bool fits = value.is_number() && std::isfinite(value.get<double>()) && std::abs(value.get<double>()) <= std::numeric_limits<T>::max();
-        if (!fits) {
-            throw std::invalid_argument(std::format("The value of \"{}\" in \"haylen.json\" must be a number from {:g} to {:g}.", name, std::numeric_limits<T>::lowest(), std::numeric_limits<T>::max()));
-        }
+    if (const std::optional<JsonReader> updates = section.find("updates")) {
+        config.content.updates = readUpdates(*updates);
     }
 
-    try {
-        target = value.get<T>();
-    } catch (const Json::exception&) {
-        throw std::invalid_argument("The value of \"" + name + "\" in \"haylen.json\" has the wrong type.");
+    const std::optional<JsonReader> rules = section.find("delivery");
+    if (!rules) {
+        return;
+    }
+
+    rules->requireList();
+    for (std::size_t index = 0; index < rules->size(); ++index) {
+        config.content.delivery.push_back(readDeliveryRule(rules->item(index), config.content.groups));
     }
 }
 
-std::string AppConfig::readName(const Json& document) {
-    const auto found = document.find("name");
-    if (found == document.end() || found->is_null()) {
+// An app without a name, with an empty one or with null takes the default name.
+std::string AppConfig::readName(const JsonReader& file) {
+    const std::optional<JsonReader> found = file.find("name");
+    if (!found || found->getValue().is_null()) {
         return std::string(kDefaultName);
     }
 
-    std::string name;
-    readValue(document, "", "name", name);
+    std::string name = found->readText();
     return name.empty() ? std::string(kDefaultName) : name;
 }
 
-std::uint32_t AppConfig::readBuild(const Json& document) {
-    if (!document.contains("build")) {
+std::uint32_t AppConfig::readBuild(const JsonReader& file) {
+    const std::optional<JsonReader> found = file.find("build");
+    if (!found) {
         return 1;
     }
 
-    const Json& value = document.at("build");
+    const Json& value = found->getValue();
     const std::int64_t number = value.is_number_integer() ? value.get<std::int64_t>() : 0;
     if (number < 1 || number > kMaxBuild) {
         throw std::invalid_argument("The \"build\" value " + value.dump() + " in \"haylen.json\" is not a build number. It is a whole number from 1 to " + std::to_string(kMaxBuild) + " that grows with every upload of the app.");
     }
 
     return static_cast<std::uint32_t>(number);
-}
-
-void AppConfig::requirePositive(double value, const char* key) {
-    if (value <= 0.0) {
-        throw std::invalid_argument(std::string("The value of \"") + key + "\" in \"haylen.json\" must be positive.");
-    }
-}
-
-void AppConfig::requireNonNegative(double value, const char* key) {
-    if (!(value >= 0.0) || !std::isfinite(value)) {
-        throw std::invalid_argument(std::string("The value of \"") + key + "\" in \"haylen.json\" must be a number of at least 0.");
-    }
-}
-
-math::Color AppConfig::readColor(const Json& object, std::string_view section, const char* key) {
-    std::string text;
-    readValue(object, section, key, text);
-    const auto color = math::Color::parse(text);
-    if (!color) {
-        throw std::invalid_argument(std::string("The \"") + std::string(section) + "." + key + "\" value \"" + text + "\" in \"haylen.json\" is not a color such as \"#RRGGBB\" or \"#AARRGGBB\".");
-    }
-
-    return *color;
-}
-
-platform::Orientation AppConfig::orientationFromName(const std::string& text) {
-    const std::optional<platform::Orientation> orientation = core::EnumNames<platform::Orientation>::fromName(text);
-    if (!orientation) {
-        throw std::invalid_argument("The orientation \"" + text + "\" in \"haylen.json\" is unknown. It is \"landscape\", \"portrait\" or \"any\".");
-    }
-
-    return *orientation;
-}
-
-audio::Session::Category AppConfig::sessionCategoryFromName(const std::string& text) {
-    const std::optional<audio::Session::Category> category = core::EnumNames<audio::Session::Category>::fromName(text);
-    if (!category) {
-        throw std::invalid_argument("The \"audio.iosSession\" value \"" + text + "\" in \"haylen.json\" is unknown. It is \"ambient\", \"soloAmbient\" or \"playback\".");
-    }
-
-    return *category;
 }
 
 // Plugin ids are `dash-case`, like the folders of the plugins: lowercase words of letters and digits joined by single dashes, starting with a letter.
@@ -297,155 +262,128 @@ bool AppConfig::isPluginId(std::string_view text) noexcept {
 }
 
 // The names are the ones of `EnumNames<gpu::Device::Api>`, each once, and the name that means none draws nothing.
-std::vector<gpu::Device::Api> AppConfig::readGraphicsApis(const Json& value) {
-    if (!value.is_array()) {
-        throw std::invalid_argument("The \"window.graphicsApis\" of \"haylen.json\" is not an array of graphics API names, such as [\"vulkan\", \"openGl\"].");
-    }
+std::vector<gpu::Device::Api> AppConfig::readGraphicsApis(const JsonReader& list) {
+    list.requireList();
 
     std::vector<gpu::Device::Api> apis;
-    for (const Json& entry : value) {
-        const std::string name = entry.is_string() ? entry.get<std::string>() : entry.dump();
-        const std::optional<gpu::Device::Api> found = EnumNames<gpu::Device::Api>::fromName(name);
-        if (!found || *found == gpu::Device::Api::None) {
-            throw std::invalid_argument("The \"window.graphicsApis\" value \"" + name + "\" in \"haylen.json\" is not a graphics API. It is \"metal\", \"direct3D12\", \"direct3D11\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGpu\", \"webGl2\" or \"port\".");
+    for (std::size_t index = 0; index < list.size(); ++index) {
+        const JsonReader entry = list.item(index);
+        const gpu::Device::Api api = entry.readName<gpu::Device::Api>();
+        if (api == gpu::Device::Api::None) {
+            entry.fail("a graphics API that draws, such as \"metal\" or \"vulkan\"");
         }
 
-        if (std::ranges::find(apis, *found) != apis.end()) {
-            throw std::invalid_argument("The \"window.graphicsApis\" of \"haylen.json\" names \"" + name + "\" twice.");
+        if (std::ranges::find(apis, api) != apis.end()) {
+            throw std::invalid_argument("The \"window.graphicsApis\" of \"haylen.json\" names \"" + std::string(EnumNames<gpu::Device::Api>::name(api)) + "\" twice.");
         }
 
-        apis.push_back(*found);
+        apis.push_back(api);
     }
 
     return apis;
 }
 
-void AppConfig::readPlugins(const Json& section, AppConfig& config) {
-    if (!section.is_object()) {
-        throw std::invalid_argument("The \"plugins\" section of \"haylen.json\" must be an object of plugins by id.");
-    }
-
-    for (const auto& [id, entry] : section.items()) {
+void AppConfig::readPlugins(const JsonReader& section, AppConfig& config) {
+    section.requireObject();
+    for (const auto& [id, entry] : section.getValue().items()) {
         if (!isPluginId(id)) {
             throw std::invalid_argument("The plugin id \"" + id + "\" in \"haylen.json\" is not in \"dash-case\", such as \"cloud-analytics\".");
         }
 
-        config.plugins[id] = readPlugin(id, entry);
+        config.plugins[id] = readPlugin(section.at(id), id);
     }
 }
 
-AppConfig::EnginePlugins AppConfig::readEngine(const Json& section) {
-    if (!section.is_object()) {
-        throw std::invalid_argument("The \"engine\" section of \"haylen.json\" must be an object with the optional keys \"remove\" and \"choose\".");
-    }
-
-    JsonValidator::requireKnownKeys(section, {"remove", "choose"}, "the \"engine\" section of \"haylen.json\"");
+AppConfig::EnginePlugins AppConfig::readEngine(const JsonReader& section) {
+    section.requireObject({"remove", "choose"});
 
     EnginePlugins engine;
-    if (const auto remove = section.find("remove"); remove != section.end()) {
-        const bool texts = remove->is_array() && std::ranges::all_of(*remove, [](const Json& id) { return id.is_string() && !id.get_ref<const std::string&>().empty(); });
-        if (!texts) {
-            throw std::invalid_argument("The \"engine.remove\" list of \"haylen.json\" must be a list of plugin ids, such as [\"haylen.video\"].");
-        }
-
-        for (const Json& id : *remove) {
-            const std::string& removed = id.get_ref<const std::string&>();
+    if (const std::optional<JsonReader> remove = section.find("remove")) {
+        for (std::string& removed : readNames(*remove, "the id of a plugin of the engine, such as \"haylen.video\"")) {
             if (std::ranges::find(engine.remove, removed) != engine.remove.end()) {
                 throw std::invalid_argument("The \"engine.remove\" list of \"haylen.json\" names the plugin \"" + removed + "\" twice. Name it once.");
             }
 
-            engine.remove.push_back(removed);
+            engine.remove.push_back(std::move(removed));
         }
     }
 
-    const auto choose = section.find("choose");
-    if (choose == section.end()) {
+    const std::optional<JsonReader> choose = section.find("choose");
+    if (!choose) {
         return engine;
     }
 
-    const bool texts = choose->is_object() && std::ranges::all_of(choose->items(), [](const auto& item) { return item.value().is_string() && !item.value().template get_ref<const std::string&>().empty(); });
-    if (!texts) {
-        throw std::invalid_argument("The \"engine.choose\" section of \"haylen.json\" must name a plugin for each service, such as {\"haylen.physics2d.Backends\": \"my-physics\"}.");
-    }
+    choose->requireObject();
+    for (const auto& [service, id] : choose->getValue().items()) {
+        const JsonReader plugin = choose->at(service);
+        std::string chosen = plugin.readText();
+        if (chosen.empty()) {
+            plugin.fail("the id of the plugin that provides the service");
+        }
 
-    for (const auto& [service, id] : choose->items()) {
-        engine.choose.emplace(service, id.get<std::string>());
+        engine.choose.emplace(service, std::move(chosen));
     }
 
     return engine;
 }
 
-AppConfig::Plugin AppConfig::readPlugin(const std::string& id, const Json& entry) {
-    if (!entry.is_object()) {
-        throw std::invalid_argument("The plugin \"" + id + "\" in \"haylen.json\" must be an object with the optional keys \"path\", \"git\", \"ref\" and \"parameters\".");
-    }
-
-    JsonValidator::requireKnownKeys(entry, {"path", "git", "ref", "parameters"}, "the plugin \"" + id + "\" of \"haylen.json\"");
+AppConfig::Plugin AppConfig::readPlugin(const JsonReader& entry, const std::string& id) {
+    entry.requireObject({"path", "git", "ref", "parameters"});
 
     Plugin plugin;
-    readPluginText(entry, id, "path", plugin.path);
-    readPluginText(entry, id, "git", plugin.git);
-    readPluginText(entry, id, "ref", plugin.ref);
+    readPluginText(entry, "path", plugin.path);
+    readPluginText(entry, "git", plugin.git);
+    readPluginText(entry, "ref", plugin.ref);
 
     if (!plugin.ref.empty() && plugin.git.empty()) {
         throw std::invalid_argument("The \"ref\" of the plugin \"" + id + "\" in \"haylen.json\" picks a branch, tag or commit of a git repository, so it needs \"git\".");
     }
 
-    const auto parameters = entry.find("parameters");
-    if (parameters == entry.end()) {
-        return plugin;
+    if (const std::optional<JsonReader> parameters = entry.find("parameters")) {
+        plugin.parameters = parameters->requireObject().getValue();
     }
 
-    if (!parameters->is_object()) {
-        throw std::invalid_argument("The \"parameters\" of the plugin \"" + id + "\" in \"haylen.json\" must be an object of parameter values.");
-    }
-
-    plugin.parameters = *parameters;
     return plugin;
 }
 
 // The tooling builds the app from `category`, `kind`, `cpp` and `platforms`, so the engine checks only their values and types.
-void AppConfig::requireToolingSections(const Json& document) {
-    const auto category = document.find("category");
-    if (category != document.end() && (!category->is_string() || !core::EnumNames<Category>::fromName(category->get_ref<const std::string&>()))) {
-        throw std::invalid_argument("The \"category\" of \"haylen.json\" must be \"game\", \"entertainment\", \"education\", \"productivity\", \"utility\", \"graphics\", \"music\", \"video\", \"social\" or \"developer\", not " + category->dump() + ".");
+void AppConfig::requireToolingSections(const JsonReader& file) {
+    if (const std::optional<JsonReader> category = file.find("category")) {
+        (void)category->readName<Category>();
     }
 
-    const auto kind = document.find("kind");
-    if (kind != document.end() && *kind != "lua" && *kind != "cpp") {
-        throw std::invalid_argument("The \"kind\" of \"haylen.json\" must be \"lua\" or \"cpp\", not " + kind->dump() + ".");
+    const std::optional<JsonReader> kind = file.find("kind");
+    if (kind && kind->getValue() != "lua" && kind->getValue() != "cpp") {
+        kind->fail("\"lua\" or \"cpp\"");
     }
 
-    const auto cpp = document.find("cpp");
-    if (cpp != document.end() && !cpp->is_object()) {
-        throw std::invalid_argument("The \"cpp\" section of \"haylen.json\" must be an object with the \"sources\" of the C++ app.");
+    if (const std::optional<JsonReader> cpp = file.find("cpp")) {
+        cpp->requireObject();
     }
 
-    const auto platforms = document.find("platforms");
-    if (platforms == document.end()) {
+    const std::optional<JsonReader> platforms = file.find("platforms");
+    if (!platforms) {
         return;
     }
-    if (!platforms->is_object()) {
-        throw std::invalid_argument("The \"platforms\" section of \"haylen.json\" must be an object of platform sections by name, such as \"ios\" or \"android\".");
-    }
-    for (const auto& [name, section] : platforms->items()) {
-        if (!section.is_object()) {
-            throw std::invalid_argument("The section \"" + name + "\" of \"platforms\" in \"haylen.json\" must be an object.");
-        }
+
+    platforms->requireObject();
+    for (const auto& [name, section] : platforms->getValue().items()) {
+        platforms->at(name).requireObject();
     }
 }
 
-void AppConfig::readPluginText(const Json& entry, const std::string& id, const char* key, std::string& target) {
-    const auto found = entry.find(key);
-    if (found == entry.end()) {
+void AppConfig::readPluginText(const JsonReader& entry, std::string_view key, std::string& target) {
+    const std::optional<JsonReader> found = entry.find(key);
+    if (!found) {
         return;
     }
 
-    if (!found->is_string() || found->get_ref<const std::string&>().empty()) {
-        throw std::invalid_argument("The \"" + std::string(key) + "\" of the plugin \"" + id + "\" in \"haylen.json\" must be a text.");
+    std::string text = found->readText();
+    if (text.empty()) {
+        found->fail("a text that is not empty");
     }
 
-    target = found->get<std::string>();
+    target = std::move(text);
 }
 
 bool AppConfig::isContentPattern(std::string_view pattern) noexcept {
@@ -467,7 +405,7 @@ void AppConfig::Content::expandGroups(const io::Package& package) {
         throw std::invalid_argument("The group manifest \"" + manifest + "\" that \"content.groups\" in \"haylen.json\" names is not in the package.");
     }
 
-    const std::map<std::string, std::vector<assets::GroupManifest::Entry>> defined = assets::GroupManifest::read(JsonValidator::parse(package.readText(manifest), manifest));
+    const std::map<std::string, std::vector<assets::GroupManifest::Entry>> defined = assets::GroupManifest::read(JsonReader::parse(package.readText(manifest), manifest));
     std::vector<Rule> expanded;
     for (Rule& rule : delivery) {
         if (rule.group.empty() || !rule.match.empty()) {
@@ -493,7 +431,7 @@ void AppConfig::Content::expandGroups(const io::Package& package) {
 }
 
 AppConfig AppConfig::fromPackage(const io::Package& package, std::span<const std::string_view> applicationSections) {
-    const Json document = JsonValidator::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    const Json document = JsonReader::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
     AppConfig config = fromJson(document, applicationSections);
 
     // A package without an identifier takes the one of its location, which the tooling gives the same folder too, so no two apps share an identifier or their storage however they run.
@@ -511,10 +449,11 @@ AppConfig AppConfig::fromPackage(const io::Package& package, std::span<const std
 }
 
 std::map<std::string, AppConfig::Plugin> AppConfig::readPlugins(const io::Package& package) {
-    const Json document = JsonValidator::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    const Json document = JsonReader::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    const JsonReader file(document, io::Path::kAppConfigFile);
     AppConfig config;
-    if (document.contains("plugins")) {
-        readPlugins(document.at("plugins"), config);
+    if (const std::optional<JsonReader> plugins = file.requireObject().find("plugins")) {
+        readPlugins(*plugins, config);
     }
 
     requirePluginManifests(package, config);
@@ -522,28 +461,26 @@ std::map<std::string, AppConfig::Plugin> AppConfig::readPlugins(const io::Packag
 }
 
 AppConfig::EnginePlugins AppConfig::readEnginePlugins(const io::Package& package) {
-    const Json document = JsonValidator::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
-    if (!document.is_object() || !document.contains("engine")) {
-        return {};
+    const Json document = JsonReader::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    const JsonReader file(document, io::Path::kAppConfigFile);
+    if (const std::optional<JsonReader> engine = file.requireObject().find("engine")) {
+        return readEngine(*engine);
     }
 
-    return readEngine(document.at("engine"));
+    return {};
 }
 
 // The sections that the application reads itself stay as `haylen.json` wrote them, and every other key is one that the engine reads.
-void AppConfig::readKeys(const Json& document, std::span<const std::string_view> applicationSections, AppConfig& config) {
-    if (!document.is_object()) {
-        throw std::invalid_argument("Expected \"haylen.json\" to be a JSON object.");
-    }
-
-    for (const auto& [key, value] : document.items()) {
+void AppConfig::readKeys(const JsonReader& file, std::span<const std::string_view> applicationSections, AppConfig& config) {
+    file.requireObject();
+    for (const auto& [key, value] : file.getValue().items()) {
         if (std::ranges::find(applicationSections, key) != applicationSections.end()) {
             config.sections.emplace(key, value);
             continue;
         }
 
         if (std::ranges::find(kKeys, key) == kKeys.end()) {
-            throw std::invalid_argument("Unknown key \"" + key + "\" in \"haylen.json\".");
+            file.failUnknownKey(key);
         }
     }
 }
@@ -564,371 +501,243 @@ void AppConfig::requirePluginManifests(const io::Package& package, const AppConf
     }
 }
 
-void AppConfig::readWindow(const Json& section, AppConfig& config) {
-    JsonValidator::requireKnownKeys(section, {"title", "width", "height", "fullscreen", "maxPixelDensity", "resizable", "vsync", "frameRate", "sampleCount", "decorated", "transparent", "alwaysOnTop", "showInTaskbar", "focusable", "mousePassthrough", "keepScreenOn", "position", "statusBar", "statusBarColor", "systemGestures", "redraw", "externalDisplays", "graphicsApis", "lowPowerGpu"}, "the \"window\" section of \"haylen.json\"");
-    readValue(section, "window", "title", config.window.title);
-    readValue(section, "window", "width", config.window.width);
-    readValue(section, "window", "height", config.window.height);
-    readValue(section, "window", "fullscreen", config.window.fullscreen);
-    readValue(section, "window", "maxPixelDensity", config.window.maxPixelDensity);
-    readValue(section, "window", "resizable", config.window.resizable);
-    readValue(section, "window", "vsync", config.window.vsync);
-    readValue(section, "window", "frameRate", config.window.frameRate);
-    readValue(section, "window", "sampleCount", config.window.sampleCount);
-    readValue(section, "window", "decorated", config.window.decorated);
-    readValue(section, "window", "transparent", config.window.transparent);
-    readValue(section, "window", "alwaysOnTop", config.window.alwaysOnTop);
-    readValue(section, "window", "showInTaskbar", config.window.showInTaskbar);
-    readValue(section, "window", "focusable", config.window.focusable);
-    readValue(section, "window", "mousePassthrough", config.window.mousePassthrough);
-    readValue(section, "window", "keepScreenOn", config.window.keepScreenOn);
-    readValue(section, "window", "externalDisplays", config.window.externalDisplays);
-    readValue(section, "window", "lowPowerGpu", config.window.lowPowerGpu);
-    requirePositive(config.window.width, "window.width");
-    requirePositive(config.window.height, "window.height");
-    requirePositive(config.window.sampleCount, "window.sampleCount");
+void AppConfig::readWindow(const JsonReader& section, AppConfig& config) {
+    section.requireObject({"title", "width", "height", "fullscreen", "maxPixelDensity", "resizable", "vsync", "frameRate", "sampleCount", "decorated", "transparent", "alwaysOnTop", "showInTaskbar", "focusable", "mousePassthrough", "keepScreenOn", "position", "statusBar", "statusBarColor", "systemGestures", "redraw", "externalDisplays", "graphicsApis", "lowPowerGpu"});
+    section.readInto("title", config.window.title);
+    readPositive(section, "width", config.window.width);
+    readPositive(section, "height", config.window.height);
+    section.readInto("fullscreen", config.window.fullscreen);
+    readNonNegative(section, "maxPixelDensity", config.window.maxPixelDensity);
+    section.readInto("resizable", config.window.resizable);
+    section.readInto("vsync", config.window.vsync);
+    readPositive(section, "sampleCount", config.window.sampleCount);
+    section.readInto("decorated", config.window.decorated);
+    section.readInto("transparent", config.window.transparent);
+    section.readInto("alwaysOnTop", config.window.alwaysOnTop);
+    section.readInto("showInTaskbar", config.window.showInTaskbar);
+    section.readInto("focusable", config.window.focusable);
+    section.readInto("mousePassthrough", config.window.mousePassthrough);
+    section.readInto("keepScreenOn", config.window.keepScreenOn);
+    section.readInto("statusBar", config.window.statusBar);
+    section.readInto("systemGestures", config.window.systemGestures);
+    section.readInto("redraw", config.window.redraw);
+    section.readInto("externalDisplays", config.window.externalDisplays);
+    section.readInto("lowPowerGpu", config.window.lowPowerGpu);
 
-    if (!std::isfinite(config.window.maxPixelDensity) || config.window.maxPixelDensity < 0.0F) {
-        throw std::invalid_argument("The \"window.maxPixelDensity\" value in \"haylen.json\" is out of range. It is 0 for every pixel of the display, or a positive number of framebuffer pixels in each point.");
-    }
-
-    if (config.window.frameRate < 0 || config.window.frameRate > platform::Window::kMaxFrameRate) {
-        throw std::invalid_argument("The \"window.frameRate\" value " + std::to_string(config.window.frameRate) + " in \"haylen.json\" is out of range. It is 0 for every refresh of the display, or from 1 to " + std::to_string(platform::Window::kMaxFrameRate) + " frames per second.");
-    }
-
-    std::string statusBarText;
-    readValue(section, "window", "statusBar", statusBarText);
-
-    if (section.contains("statusBar")) {
-        const std::optional<platform::Window::StatusBar> statusBar = core::EnumNames<platform::Window::StatusBar>::fromName(statusBarText);
-        if (!statusBar) {
-            throw std::invalid_argument("The \"window.statusBar\" value \"" + statusBarText + "\" in \"haylen.json\" is unknown. It is \"hidden\", \"auto\", \"light\" or \"dark\".");
-        }
-
-        config.window.statusBar = *statusBar;
-    }
-
-    if (section.contains("systemGestures")) {
-        std::string systemGesturesText;
-        readValue(section, "window", "systemGestures", systemGesturesText);
-        const std::optional<platform::Window::SystemGestures> systemGestures = core::EnumNames<platform::Window::SystemGestures>::fromName(systemGesturesText);
-        if (!systemGestures) {
-            throw std::invalid_argument("The \"window.systemGestures\" value \"" + systemGesturesText + "\" in \"haylen.json\" is unknown. It is \"system\", \"deferred\" or \"autoHideIndicator\".");
-        }
-
-        config.window.systemGestures = *systemGestures;
-    }
-
-    if (section.contains("redraw")) {
-        std::string redrawText;
-        readValue(section, "window", "redraw", redrawText);
-        const std::optional<platform::Window::Redraw> redraw = core::EnumNames<platform::Window::Redraw>::fromName(redrawText);
-        if (!redraw) {
-            throw std::invalid_argument("The \"window.redraw\" value \"" + redrawText + "\" in \"haylen.json\" is unknown. It is \"always\" or \"onChange\".");
-        }
-
-        config.window.redraw = *redraw;
-    }
-
-    std::string statusBarColorText;
-    readValue(section, "window", "statusBarColor", statusBarColorText);
-
-    if (section.contains("statusBarColor")) {
-        config.window.statusBarColor = math::Color::parse(statusBarColorText);
-        if (!config.window.statusBarColor) {
-            throw std::invalid_argument("The \"window.statusBarColor\" value \"" + statusBarColorText + "\" in \"haylen.json\" is not a color such as \"#RRGGBB\" or \"#AARRGGBB\".");
+    if (const std::optional<JsonReader> frameRate = section.find("frameRate")) {
+        config.window.frameRate = frameRate->read<int>();
+        if (config.window.frameRate < 0 || config.window.frameRate > platform::Window::kMaxFrameRate) {
+            frameRate->fail("0 for every refresh of the display, or a whole number of frames per second from 1 to " + std::to_string(platform::Window::kMaxFrameRate));
         }
     }
 
-    if (section.contains("graphicsApis")) {
-        config.window.graphicsApis = readGraphicsApis(section.at("graphicsApis"));
+    if (const std::optional<JsonReader> color = section.find("statusBarColor")) {
+        config.window.statusBarColor = color->readColor();
     }
 
-    if (section.contains("position")) {
-        try {
-            config.window.position = platform::WindowPlacement::fromJson(section.at("position"));
-        } catch (const std::invalid_argument& error) {
-            throw std::invalid_argument(std::string("The \"window.position\" in \"haylen.json\" is invalid. ") + error.what());
+    if (const std::optional<JsonReader> apis = section.find("graphicsApis")) {
+        config.window.graphicsApis = readGraphicsApis(*apis);
+    }
+
+    if (const std::optional<JsonReader> position = section.find("position")) {
+        config.window.position = platform::WindowPlacement::fromJson(*position);
+    }
+}
+
+void AppConfig::readDesign(const JsonReader& section, AppConfig& config) {
+    section.requireObject({"width", "height", "scaling"});
+    readPositive(section, "width", config.designSize.x);
+    readPositive(section, "height", config.designSize.y);
+    section.readInto("scaling", config.scaling);
+}
+
+// The fixed steps of the frame clock, and how much time one frame may catch up.
+void AppConfig::readFrames(const JsonReader& file, AppConfig& config) {
+    readPositive(file, "fixedRate", config.fixedRate);
+    readPositive(file, "maxFrameTime", config.maxFrameTime);
+
+    if (const std::optional<JsonReader> steps = file.find("maxFixedSteps")) {
+        config.maxFixedSteps = steps->read<std::uint32_t>();
+        if (config.maxFixedSteps < 1 || config.maxFixedSteps > FrameClock::kMaxFixedSteps) {
+            steps->fail("a whole number of fixed steps in a frame from 1 to " + std::to_string(FrameClock::kMaxFixedSteps));
         }
     }
 }
 
-void AppConfig::readDesign(const Json& section, AppConfig& config) {
-    JsonValidator::requireKnownKeys(section, {"width", "height", "scaling"}, "the \"design\" section of \"haylen.json\"");
-    readValue(section, "design", "width", config.designSize.x);
-    readValue(section, "design", "height", config.designSize.y);
-    requirePositive(config.designSize.x, "design.width");
-    requirePositive(config.designSize.y, "design.height");
+void AppConfig::readSplash(const JsonReader& section, AppConfig& config) {
+    section.requireObject({"logo", "background", "darkBackground", "duration", "fadeOut"});
+    section.readInto("logo", config.splash.logo);
+    section.readInto("background", config.splash.background);
 
-    std::string scalingText;
-    readValue(section, "design", "scaling", scalingText);
-
-    if (section.contains("scaling")) {
-        const auto policy = core::EnumNames<viewport::ScalingPolicy>::fromName(scalingText);
-        if (!policy) {
-            throw std::invalid_argument("The \"design.scaling\" value \"" + scalingText + "\" in \"haylen.json\" is unknown. It is \"fit\", \"fill\", \"stretch\", \"expand\", \"pixelPerfect\", \"fitWidth\" or \"none\".");
-        }
-
-        config.scaling = *policy;
+    if (const std::optional<JsonReader> dark = section.find("darkBackground")) {
+        config.splash.darkBackground = dark->readColor();
     }
+
+    readNonNegative(section, "duration", config.splash.duration);
+    readNonNegative(section, "fadeOut", config.splash.fadeOut);
 }
 
-void AppConfig::readSplash(const Json& section, AppConfig& config) {
-    JsonValidator::requireKnownKeys(section, {"logo", "background", "darkBackground", "duration", "fadeOut"}, "the \"splash\" section of \"haylen.json\"");
-    readValue(section, "splash", "logo", config.splash.logo);
-
-    if (section.contains("background")) {
-        config.splash.background = readColor(section, "splash", "background");
-    }
-
-    if (section.contains("darkBackground")) {
-        config.splash.darkBackground = readColor(section, "splash", "darkBackground");
-    }
-
-    readValue(section, "splash", "duration", config.splash.duration);
-    requireNonNegative(config.splash.duration, "splash.duration");
-    readValue(section, "splash", "fadeOut", config.splash.fadeOut);
-    requireNonNegative(config.splash.fadeOut, "splash.fadeOut");
+void AppConfig::readLifecycle(const JsonReader& section, AppConfig& config) {
+    section.requireObject({"pauseOnBackground", "pauseOnFocusLoss", "muteOnFocusLoss"});
+    section.readInto("pauseOnBackground", config.lifecycle.pauseOnBackground);
+    section.readInto("pauseOnFocusLoss", config.lifecycle.pauseOnFocusLoss);
+    section.readInto("muteOnFocusLoss", config.lifecycle.muteOnFocusLoss);
 }
 
-void AppConfig::readLifecycle(const Json& section, AppConfig& config) {
-    JsonValidator::requireKnownKeys(section, {"pauseOnBackground", "pauseOnFocusLoss", "muteOnFocusLoss"}, "the \"lifecycle\" section of \"haylen.json\"");
-    readValue(section, "lifecycle", "pauseOnBackground", config.lifecycle.pauseOnBackground);
-    readValue(section, "lifecycle", "pauseOnFocusLoss", config.lifecycle.pauseOnFocusLoss);
-    readValue(section, "lifecycle", "muteOnFocusLoss", config.lifecycle.muteOnFocusLoss);
-}
-
-void AppConfig::readAudio(const Json& section, AppConfig& config) {
-    JsonValidator::requireKnownKeys(section, {"iosSession", "mixWithOthers", "latency", "limiter"}, "the \"audio\" section of \"haylen.json\"");
-
-    if (section.contains("latency")) {
-        std::string latency;
-        readValue(section, "audio", "latency", latency);
-        const std::optional<audio::OutputSettings::Latency> found = core::EnumNames<audio::OutputSettings::Latency>::fromName(latency);
-        if (!found) {
-            throw std::invalid_argument("The \"audio.latency\" value \"" + latency + "\" in \"haylen.json\" is unknown. It is \"low\", \"balanced\" or \"powerSaving\".");
-        }
-
-        config.audioOutput.latency = *found;
-    }
-
-    readValue(section, "audio", "limiter", config.audioOutput.limiter);
-
-    if (section.contains("iosSession")) {
-        std::string category;
-        readValue(section, "audio", "iosSession", category);
-        config.audioSession.category = sessionCategoryFromName(category);
-    }
-
-    readValue(section, "audio", "mixWithOthers", config.audioSession.mixWithOthers);
+void AppConfig::readAudio(const JsonReader& section, AppConfig& config) {
+    section.requireObject({"iosSession", "mixWithOthers", "latency", "limiter"});
+    section.readInto("latency", config.audioOutput.latency);
+    section.readInto("limiter", config.audioOutput.limiter);
+    section.readInto("iosSession", config.audioSession.category);
+    section.readInto("mixWithOthers", config.audioSession.mixWithOthers);
 
     if (config.audioSession.mixWithOthers && config.audioSession.category != audio::Session::Category::Playback) {
         throw std::invalid_argument("The \"audio.mixWithOthers\" option in \"haylen.json\" needs the \"iosSession\" value \"playback\".");
     }
 }
 
-void AppConfig::readInput(const Json& section, AppConfig& config) {
-    JsonValidator::requireKnownKeys(section, {"mouseAsTouch", "touchAsMouse", "scrollSpeed"}, "the \"input\" section of \"haylen.json\"");
-    readValue(section, "input", "mouseAsTouch", config.input.mouseAsTouch);
-    readValue(section, "input", "touchAsMouse", config.input.touchAsMouse);
-    readValue(section, "input", "scrollSpeed", config.input.scrollSpeed);
+void AppConfig::readInput(const JsonReader& section, AppConfig& config) {
+    section.requireObject({"mouseAsTouch", "touchAsMouse", "scrollSpeed"});
+    section.readInto("mouseAsTouch", config.input.mouseAsTouch);
+    section.readInto("touchAsMouse", config.input.touchAsMouse);
+    readPositive(section, "scrollSpeed", config.input.scrollSpeed);
+}
 
-    if (!(config.input.scrollSpeed > 0.0F && std::isfinite(config.input.scrollSpeed))) {
-        throw std::invalid_argument("The \"input.scrollSpeed\" value in \"haylen.json\" must be a positive number.");
+void AppConfig::readUi(const JsonReader& section, AppConfig& config) {
+    section.requireObject({"scaleMode", "scale"});
+    section.readInto("scaleMode", config.uiScaling.mode);
+
+    if (const std::optional<JsonReader> scale = section.find("scale")) {
+        config.uiScaling.factor = scale->readFloat();
+        if (config.uiScaling.factor < ui::Scaling::kMinimumFactor || config.uiScaling.factor > ui::Scaling::kMaximumFactor) {
+            scale->fail(std::format("a number from {} to {}", ui::Scaling::kMinimumFactor, ui::Scaling::kMaximumFactor));
+        }
     }
 }
 
-void AppConfig::readUi(const Json& section, AppConfig& config) {
-    JsonValidator::requireKnownKeys(section, {"scaleMode", "scale"}, "the \"ui\" section of \"haylen.json\"");
-    std::string mode;
-    readValue(section, "ui", "scaleMode", mode);
+void AppConfig::readDebug(const JsonReader& section, AppConfig& config) {
+    section.requireObject({"stats", "statsItems", "drawings", "objectEvents", "console", "safeArea", "fold", "showSafeArea"});
+    section.readInto("stats", config.debug.stats);
+    section.readInto("objectEvents", config.debug.objectEvents);
+    section.readInto("console", config.debug.console);
+    section.readInto("showSafeArea", config.debug.showSafeArea);
 
-    if (section.contains("scaleMode")) {
-        const std::optional<ui::Scaling::Mode> found = core::EnumNames<ui::Scaling::Mode>::fromName(mode);
-        if (!found) {
-            throw std::invalid_argument("The \"ui.scaleMode\" value \"" + mode + "\" in \"haylen.json\" is unknown. It is \"design\" or \"physical\".");
-        }
-
-        config.uiScaling.mode = *found;
-    }
-
-    readValue(section, "ui", "scale", config.uiScaling.factor);
-
-    if (config.uiScaling.factor < ui::Scaling::kMinimumFactor || config.uiScaling.factor > ui::Scaling::kMaximumFactor) {
-        throw std::invalid_argument("The \"ui.scale\" value in \"haylen.json\" must be from 0.25 to 4.");
-    }
-}
-
-void AppConfig::readDebug(const Json& section, AppConfig& config) {
-    JsonValidator::requireKnownKeys(section, {"stats", "statsItems", "drawings", "objectEvents", "console", "safeArea", "fold", "showSafeArea"}, "the \"debug\" section of \"haylen.json\"");
-    std::string stats;
-    readValue(section, "debug", "stats", stats);
-
-    if (section.contains("stats")) {
-        const auto mode = core::EnumNames<debug::StatsDisplay::Mode>::fromName(stats);
-        if (!mode) {
-            throw std::invalid_argument("The \"debug.stats\" value \"" + stats + "\" in \"haylen.json\" is unknown. It is \"off\", \"compact\" or \"full\".");
-        }
-
-        config.debug.stats = *mode;
-    }
-
-    if (section.contains("statsItems")) {
-        std::vector<std::string> items;
-        readValue(section, "debug", "statsItems", items);
+    if (const std::optional<JsonReader> items = section.find("statsItems")) {
+        items->requireList();
         config.debug.statsItems.clear();
-
-        for (const std::string& name : items) {
-            const std::optional<debug::StatsDisplay::Item> item = core::EnumNames<debug::StatsDisplay::Item>::fromName(name);
-            if (!item) {
-                throw std::invalid_argument("The \"debug.statsItems\" item \"" + name + "\" in \"haylen.json\" is unknown. It is \"frameRate\", \"drawCalls\", \"geometry\", \"memory\", \"counters\", \"physics2d\", \"physics3d\", \"particles2d\" or \"audio\".");
-            }
-
-            config.debug.statsItems.push_back(*item);
+        for (std::size_t index = 0; index < items->size(); ++index) {
+            config.debug.statsItems.push_back(items->item(index).readName<debug::StatsDisplay::Item>());
         }
     }
 
-    readValue(section, "debug", "drawings", config.debug.drawings);
-
-    if (std::ranges::any_of(config.debug.drawings, [](const std::string& drawing) { return drawing.empty(); })) {
-        throw std::invalid_argument("The \"debug.drawings\" list in \"haylen.json\" has an empty drawing name.");
+    if (const std::optional<JsonReader> drawings = section.find("drawings")) {
+        config.debug.drawings = readNames(*drawings, "the name of a debug drawing");
     }
 
-    readValue(section, "debug", "objectEvents", config.debug.objectEvents);
-    readValue(section, "debug", "console", config.debug.console);
-
-    if (section.contains("safeArea")) {
+    if (const std::optional<JsonReader> safeArea = section.find("safeArea")) {
         try {
-            config.debug.safeArea = platform::SafeAreaSimulation::fromJson(section.at("safeArea"));
+            config.debug.safeArea = platform::SafeAreaSimulation::fromJson(safeArea->getValue());
         } catch (const std::invalid_argument& error) {
             throw std::invalid_argument(std::string("The \"debug.safeArea\" in \"haylen.json\" is invalid. ") + error.what());
         }
     }
 
-    if (section.contains("fold")) {
+    if (const std::optional<JsonReader> fold = section.find("fold")) {
         try {
-            config.debug.fold = platform::FoldSimulation::fromJson(section.at("fold"));
+            config.debug.fold = platform::FoldSimulation::fromJson(fold->getValue());
         } catch (const std::invalid_argument& error) {
             throw std::invalid_argument(std::string("The \"debug.fold\" in \"haylen.json\" is invalid. ") + error.what());
         }
     }
-
-    readValue(section, "debug", "showSafeArea", config.debug.showSafeArea);
 }
 
 AppConfig AppConfig::fromJson(const Json& document, std::span<const std::string_view> applicationSections) {
+    const JsonReader file(document, io::Path::kAppConfigFile);
     AppConfig config;
-    readKeys(document, applicationSections, config);
-    config.name = readName(document);
-    readValue(document, "", "identifier", config.identifier);
-    readValue(document, "", "version", config.version);
-    config.build = readBuild(document);
+    readKeys(file, applicationSections, config);
+    config.name = readName(file);
+    file.readInto("identifier", config.identifier);
+    file.readInto("version", config.version);
+    config.build = readBuild(file);
 
     config.description = config.name;
     config.company = config.name;
     config.window.title = config.name;
-    readValue(document, "", "description", config.description);
-    readValue(document, "", "company", config.company);
+    file.readInto("description", config.description);
+    file.readInto("company", config.company);
     config.copyright = "Copyright \xC2\xA9 " + config.company;
-    readValue(document, "", "copyright", config.copyright);
-    readValue(document, "", "website", config.website);
+    file.readInto("copyright", config.copyright);
+    file.readInto("website", config.website);
 
-    if (document.contains("window")) {
-        readWindow(document.at("window"), config);
+    if (const std::optional<JsonReader> section = file.find("window")) {
+        readWindow(*section, config);
     }
 
-    if (document.contains("design")) {
-        readDesign(document.at("design"), config);
+    if (const std::optional<JsonReader> section = file.find("design")) {
+        readDesign(*section, config);
     }
 
-    std::string orientationText;
-    readValue(document, "", "orientation", orientationText);
-
-    if (document.contains("orientation")) {
-        config.orientation = orientationFromName(orientationText);
-    }
-
-    readValue(document, "", "fixedRate", config.fixedRate);
-    readValue(document, "", "maxFrameTime", config.maxFrameTime);
-    requirePositive(config.fixedRate, "fixedRate");
-    requirePositive(config.maxFrameTime, "maxFrameTime");
-    readValue(document, "", "maxFixedSteps", config.maxFixedSteps);
-    if (config.maxFixedSteps < 1 || config.maxFixedSteps > FrameClock::kMaxFixedSteps) {
-        throw std::invalid_argument("The \"maxFixedSteps\" value " + std::to_string(config.maxFixedSteps) + " in \"haylen.json\" is out of range. It is from 1 to " + std::to_string(FrameClock::kMaxFixedSteps) + " fixed steps in a frame.");
-    }
-
-    std::string clearColorText;
-    readValue(document, "", "clearColor", clearColorText);
+    file.readInto("orientation", config.orientation);
+    readFrames(file, config);
 
     if (config.window.transparent) {
         config.clearColor = math::Color::transparent();
     }
 
-    if (document.contains("clearColor")) {
-        const auto color = math::Color::parse(clearColorText);
-        if (!color) {
-            throw std::invalid_argument("The \"clearColor\" value \"" + clearColorText + "\" in \"haylen.json\" is not a color such as \"#RRGGBB\" or \"#AARRGGBB\".");
-        }
-
-        config.clearColor = *color;
-    }
-
+    file.readInto("clearColor", config.clearColor);
     config.splash.background = config.clearColor;
-    if (document.contains("splash")) {
-        readSplash(document.at("splash"), config);
+    if (const std::optional<JsonReader> section = file.find("splash")) {
+        readSplash(*section, config);
     }
 
-    if (document.contains("lifecycle")) {
-        readLifecycle(document.at("lifecycle"), config);
+    if (const std::optional<JsonReader> section = file.find("lifecycle")) {
+        readLifecycle(*section, config);
     }
 
-    if (document.contains("audio")) {
-        readAudio(document.at("audio"), config);
+    if (const std::optional<JsonReader> section = file.find("audio")) {
+        readAudio(*section, config);
     }
 
-    if (document.contains("input")) {
-        readInput(document.at("input"), config);
+    if (const std::optional<JsonReader> section = file.find("input")) {
+        readInput(*section, config);
     }
 
-    if (document.contains("ui")) {
-        readUi(document.at("ui"), config);
+    if (const std::optional<JsonReader> section = file.find("ui")) {
+        readUi(*section, config);
     }
 
-    if (document.contains("debug")) {
-        readDebug(document.at("debug"), config);
+    if (const std::optional<JsonReader> section = file.find("debug")) {
+        readDebug(*section, config);
     }
 
-    if (document.contains("graphics3d")) {
-        config.graphics3d = document.at("graphics3d");
+    if (const std::optional<JsonReader> section = file.find("graphics3d")) {
+        config.graphics3d = section->getValue();
     }
 
-    if (document.contains("physics3d")) {
-        config.physics3d = document.at("physics3d");
+    if (const std::optional<JsonReader> section = file.find("physics3d")) {
+        config.physics3d = section->getValue();
     }
 
-    if (document.contains("native")) {
-        if (!document.at("native").is_object()) {
-            throw std::invalid_argument("The \"native\" section of \"haylen.json\" must be an object of libraries.");
-        }
-
-        config.native = document.at("native");
+    if (const std::optional<JsonReader> section = file.find("native")) {
+        config.native = section->requireObject().getValue();
     }
 
-    if (document.contains("engine")) {
-        config.engine = readEngine(document.at("engine"));
+    if (const std::optional<JsonReader> section = file.find("engine")) {
+        config.engine = readEngine(*section);
     }
 
-    if (document.contains("plugins")) {
-        readPlugins(document.at("plugins"), config);
-    }
-    requireToolingSections(document);
-
-    if (document.contains("content")) {
-        readContent(document.at("content"), config);
+    if (const std::optional<JsonReader> section = file.find("plugins")) {
+        readPlugins(*section, config);
     }
 
-    if (document.contains("localization")) {
-        readLocalization(document.at("localization"), config);
+    requireToolingSections(file);
+
+    if (const std::optional<JsonReader> section = file.find("content")) {
+        readContent(*section, config);
+    }
+
+    if (const std::optional<JsonReader> section = file.find("localization")) {
+        readLocalization(*section, config);
     }
 
     return config;

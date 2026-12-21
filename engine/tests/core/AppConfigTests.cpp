@@ -138,7 +138,7 @@ TEST_F(AppConfigTest, KeepsTheSectionsThatTheApplicationReads) {
     ASSERT_TRUE(config.sections.contains("lua"));
     EXPECT_EQ(config.sections.at("lua"), document.at("lua"));
     EXPECT_EQ(config.toJson().at("lua"), document.at("lua"));
-    EXPECT_EQ(refusal(document.dump()), "Unknown key \"lua\" in \"haylen.json\".");
+    EXPECT_EQ(refusal(document.dump()), "The file \"haylen.json\" has the unknown key \"lua\".");
     EXPECT_FALSE(AppConfig::fromJson(Json::object(), kSections).sections.contains("lua"));
 }
 
@@ -193,21 +193,13 @@ TEST_F(AppConfigTest, RejectsInvalidValues) {
 }
 
 TEST_F(AppConfigTest, RefusesNumbersThatTheirFieldsCannotHold) {
-    for (const char* document : {R"({"window": {"width": 800.5}})", R"({"window": {"height": 1e20}})", R"({"window": {"frameRate": -1e300}})", R"({"window": {"sampleCount": 4294967300}})"}) {
-        try {
-            (void)AppConfig::fromJson(Json::parse(document));
-            ADD_FAILURE() << "A number that its field cannot hold must be refused: " << document;
-        } catch (const std::invalid_argument& error) {
-            EXPECT_TRUE(std::string_view(error.what()).ends_with("in \"haylen.json\" must be a whole number from -2147483648 to 2147483647.")) << error.what();
-        }
-    }
-
-    try {
-        (void)AppConfig::fromJson(Json::parse(R"({"splash": {"duration": 1e300}})"));
-        FAIL() << "A number beyond the range of a float must be refused.";
-    } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The value of \"splash.duration\" in \"haylen.json\" must be a number from -3.40282e+38 to 3.40282e+38.");
-    }
+    EXPECT_EQ(refusal(R"({"window": {"width": 800.5}})"), "The key \"window.width\" of \"haylen.json\" needs a whole number, not 800.5.");
+    EXPECT_EQ(refusal(R"({"window": {"height": 1e20}})"), "The key \"window.height\" of \"haylen.json\" needs a whole number, not 1e+20.");
+    EXPECT_EQ(refusal(R"({"window": {"frameRate": -1e300}})"), "The key \"window.frameRate\" of \"haylen.json\" needs a whole number, not -1e+300.");
+    EXPECT_EQ(refusal(R"({"window": {"sampleCount": 4294967300}})"), "The key \"window.sampleCount\" of \"haylen.json\" needs a whole number from -2147483648 to 2147483647, not 4294967300.");
+    EXPECT_EQ(refusal(R"({"window": {"width": 0}})"), "The key \"window.width\" of \"haylen.json\" needs a whole number of at least 1, not 0.");
+    EXPECT_EQ(refusal(R"({"splash": {"duration": 1e300}})"), "The key \"splash.duration\" of \"haylen.json\" needs a number of the range of a float, not 1e+300.");
+    EXPECT_EQ(refusal(R"({"maxFixedSteps": 0})"), "The key \"maxFixedSteps\" of \"haylen.json\" needs a whole number of fixed steps in a frame from 1 to 240, not 0.");
 }
 
 // An app asks for the GPU that uses the least power of a machine that has two, and draws on the most powerful one otherwise.
@@ -225,10 +217,10 @@ TEST_F(AppConfigTest, ReadsTheGraphicsApisTheWindowTriesFirst) {
     EXPECT_EQ(config.window.graphicsApis, (std::vector<gpu::Device::Api>{gpu::Device::Api::Vulkan, gpu::Device::Api::OpenGl}));
     EXPECT_EQ(config.toJson().at("window").at("graphicsApis"), Json::parse(R"(["vulkan", "openGl"])"));
 
-    EXPECT_EQ(refusal(R"({"window": {"graphicsApis": ["glide"]}})"), "The \"window.graphicsApis\" value \"glide\" in \"haylen.json\" is not a graphics API. It is \"metal\", \"direct3D12\", \"direct3D11\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGpu\", \"webGl2\" or \"port\".");
-    EXPECT_EQ(refusal(R"({"window": {"graphicsApis": ["none"]}})"), "The \"window.graphicsApis\" value \"none\" in \"haylen.json\" is not a graphics API. It is \"metal\", \"direct3D12\", \"direct3D11\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGpu\", \"webGl2\" or \"port\".");
+    EXPECT_EQ(refusal(R"({"window": {"graphicsApis": ["vulkan", "glide"]}})"), "The key \"window.graphicsApis[1]\" of \"haylen.json\" needs \"none\", \"metal\", \"direct3D11\", \"direct3D12\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGl2\", \"webGpu\" or \"port\", not \"glide\".");
+    EXPECT_EQ(refusal(R"({"window": {"graphicsApis": ["none"]}})"), "The key \"window.graphicsApis[0]\" of \"haylen.json\" needs a graphics API that draws, such as \"metal\" or \"vulkan\", not \"none\".");
     EXPECT_EQ(refusal(R"({"window": {"graphicsApis": ["metal", "metal"]}})"), "The \"window.graphicsApis\" of \"haylen.json\" names \"metal\" twice.");
-    EXPECT_EQ(refusal(R"({"window": {"graphicsApis": "metal"}})"), "The \"window.graphicsApis\" of \"haylen.json\" is not an array of graphics API names, such as [\"vulkan\", \"openGl\"].");
+    EXPECT_EQ(refusal(R"({"window": {"graphicsApis": "metal"}})"), "The key \"window.graphicsApis\" of \"haylen.json\" needs a list, not \"metal\".");
 }
 
 TEST_F(AppConfigTest, ReadsHowTheContentReachesTheDevice) {
@@ -290,12 +282,12 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheEngineThatTheAppRemovesAndChooses) {
     io::MemoryPackage package("app", {{"haylen.json", test::TestFiles::bytes(R"({"engine": {"remove": ["haylen.video"]}})")}}, kLocation);
     EXPECT_EQ(AppConfig::readEnginePlugins(package).remove, std::vector<std::string>{"haylen.video"});
 
-    EXPECT_EQ(refusal(R"({"engine": []})"), "The \"engine\" section of \"haylen.json\" must be an object with the optional keys \"remove\" and \"choose\".");
-    EXPECT_EQ(refusal(R"({"engine": {"keep": []}})"), "Unknown key \"keep\" in the \"engine\" section of \"haylen.json\".");
-    EXPECT_EQ(refusal(R"({"engine": {"remove": "haylen.video"}})"), "The \"engine.remove\" list of \"haylen.json\" must be a list of plugin ids, such as [\"haylen.video\"].");
-    EXPECT_EQ(refusal(R"({"engine": {"remove": [""]}})"), "The \"engine.remove\" list of \"haylen.json\" must be a list of plugin ids, such as [\"haylen.video\"].");
+    EXPECT_EQ(refusal(R"({"engine": []})"), "The key \"engine\" of \"haylen.json\" needs an object, not [].");
+    EXPECT_EQ(refusal(R"({"engine": {"keep": []}})"), "The key \"engine\" of \"haylen.json\" has the unknown key \"keep\". It takes \"remove\" or \"choose\".");
+    EXPECT_EQ(refusal(R"({"engine": {"remove": "haylen.video"}})"), "The key \"engine.remove\" of \"haylen.json\" needs a list, not \"haylen.video\".");
+    EXPECT_EQ(refusal(R"({"engine": {"remove": [""]}})"), "The key \"engine.remove[0]\" of \"haylen.json\" needs the id of a plugin of the engine, such as \"haylen.video\", not \"\".");
     EXPECT_EQ(refusal(R"({"engine": {"remove": ["haylen.video", "haylen.video"]}})"), "The \"engine.remove\" list of \"haylen.json\" names the plugin \"haylen.video\" twice. Name it once.");
-    EXPECT_EQ(refusal(R"({"engine": {"choose": {"haylen.physics2d.Backends": 3}}})"), "The \"engine.choose\" section of \"haylen.json\" must name a plugin for each service, such as {\"haylen.physics2d.Backends\": \"my-physics\"}.");
+    EXPECT_EQ(refusal(R"({"engine": {"choose": {"haylen.physics2d.Backends": 3}}})"), "The key \"engine.choose.haylen.physics2d.Backends\" of \"haylen.json\" needs a text, not 3.");
 }
 
 TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
@@ -315,12 +307,12 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
         EXPECT_THROW((void)AppConfig::fromJson(Json::parse(document)), std::invalid_argument) << document;
     }
 
-    EXPECT_EQ(refusal(R"({"plugins": {"ads": []}})"), "The plugin \"ads\" in \"haylen.json\" must be an object with the optional keys \"path\", \"git\", \"ref\" and \"parameters\".");
-    EXPECT_EQ(refusal(R"({"plugins": {"ads": {"testMode": true}}})"), "Unknown key \"testMode\" in the plugin \"ads\" of \"haylen.json\".");
-    EXPECT_EQ(refusal(R"({"plugins": {"ads": {"path": 3}}})"), "The \"path\" of the plugin \"ads\" in \"haylen.json\" must be a text.");
-    EXPECT_EQ(refusal(R"({"plugins": {"ads": {"git": ""}}})"), "The \"git\" of the plugin \"ads\" in \"haylen.json\" must be a text.");
+    EXPECT_EQ(refusal(R"({"plugins": {"ads": []}})"), "The key \"plugins.ads\" of \"haylen.json\" needs an object, not [].");
+    EXPECT_EQ(refusal(R"({"plugins": {"ads": {"testMode": true}}})"), "The key \"plugins.ads\" of \"haylen.json\" has the unknown key \"testMode\". It takes \"path\", \"git\", \"ref\" or \"parameters\".");
+    EXPECT_EQ(refusal(R"({"plugins": {"ads": {"path": 3}}})"), "The key \"plugins.ads.path\" of \"haylen.json\" needs a text, not 3.");
+    EXPECT_EQ(refusal(R"({"plugins": {"ads": {"git": ""}}})"), "The key \"plugins.ads.git\" of \"haylen.json\" needs a text that is not empty, not \"\".");
     EXPECT_EQ(refusal(R"({"plugins": {"ads": {"ref": "main"}}})"), "The \"ref\" of the plugin \"ads\" in \"haylen.json\" picks a branch, tag or commit of a git repository, so it needs \"git\".");
-    EXPECT_EQ(refusal(R"({"plugins": {"ads": {"parameters": []}}})"), "The \"parameters\" of the plugin \"ads\" in \"haylen.json\" must be an object of parameter values.");
+    EXPECT_EQ(refusal(R"({"plugins": {"ads": {"parameters": []}}})"), "The key \"plugins.ads.parameters\" of \"haylen.json\" needs an object, not [].");
 
     // A plugin of a repository may lie in a folder of it, which "path" names next to "git".
     const AppConfig nested = AppConfig::fromJson(Json::parse(R"({"plugins": {"ads": {"git": "https://example.com/plugins.git", "ref": "main", "path": "ads"}}})"));
@@ -368,13 +360,13 @@ TEST_F(AppConfigTest, TakesTheSectionsOfTheToolingAndChecksTheirTypes) {
     };
     // clang-format on
     const std::string categories = "\"game\", \"entertainment\", \"education\", \"productivity\", \"utility\", \"graphics\", \"music\", \"video\", \"social\" or \"developer\"";
-    EXPECT_EQ(failure(R"({"category": "racing"})"), "The \"category\" of \"haylen.json\" must be " + categories + ", not \"racing\".");
-    EXPECT_EQ(failure(R"({"category": 1})"), "The \"category\" of \"haylen.json\" must be " + categories + ", not 1.");
-    EXPECT_EQ(failure(R"({"kind": "rust"})"), "The \"kind\" of \"haylen.json\" must be \"lua\" or \"cpp\", not \"rust\".");
-    EXPECT_EQ(failure(R"({"kind": 1})"), "The \"kind\" of \"haylen.json\" must be \"lua\" or \"cpp\", not 1.");
-    EXPECT_EQ(failure(R"({"cpp": ["src"]})"), "The \"cpp\" section of \"haylen.json\" must be an object with the \"sources\" of the C++ app.");
-    EXPECT_EQ(failure(R"({"platforms": []})"), "The \"platforms\" section of \"haylen.json\" must be an object of platform sections by name, such as \"ios\" or \"android\".");
-    EXPECT_EQ(failure(R"({"platforms": {"ios": true}})"), "The section \"ios\" of \"platforms\" in \"haylen.json\" must be an object.");
+    EXPECT_EQ(failure(R"({"category": "racing"})"), "The key \"category\" of \"haylen.json\" needs " + categories + ", not \"racing\".");
+    EXPECT_EQ(failure(R"({"category": 1})"), "The key \"category\" of \"haylen.json\" needs a text, not 1.");
+    EXPECT_EQ(failure(R"({"kind": "rust"})"), "The key \"kind\" of \"haylen.json\" needs \"lua\" or \"cpp\", not \"rust\".");
+    EXPECT_EQ(failure(R"({"kind": 1})"), "The key \"kind\" of \"haylen.json\" needs \"lua\" or \"cpp\", not 1.");
+    EXPECT_EQ(failure(R"({"cpp": ["src"]})"), "The key \"cpp\" of \"haylen.json\" needs an object, not [\"src\"].");
+    EXPECT_EQ(failure(R"({"platforms": []})"), "The key \"platforms\" of \"haylen.json\" needs an object, not [].");
+    EXPECT_EQ(failure(R"({"platforms": {"ios": true}})"), "The key \"platforms.ios\" of \"haylen.json\" needs an object, not true.");
 }
 
 } // namespace haylen::core

@@ -11,6 +11,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Display.hpp"
@@ -44,8 +45,8 @@ class WindowPlacement final {
         Both,
     };
 
-    // Reads `"center"`, a point `{"x": 40, "y": 60}`, or an anchored placement such as `{"anchor": "bottom", "area": "work", "display": "primary", "offset": [0, -8], "fill": "width"}`, where the display is `"primary"`, a number from 1 in the order of the displays or the id of a display. Throws `std::invalid_argument` for anything else.
-    [[nodiscard]] static WindowPlacement fromJson(const core::Json& value);
+    // Reads `"center"`, a point `{"x": 40, "y": 60}`, or an anchored placement such as `{"anchor": "bottom", "area": "work", "display": "primary", "offset": [0, -8], "fill": "width"}`, where the display is `"primary"`, a number from 1 in the order of the displays or the id of a display. Throws `std::invalid_argument` that names the key of the document for anything else.
+    [[nodiscard]] static WindowPlacement fromJson(const core::JsonReader& value);
     [[nodiscard]] core::Json toJson() const;
 
     // Returns the frame of a window of the given size in desktop points. A number past the last display, or the id of a display that is not connected, places the window on the primary display.
@@ -54,8 +55,7 @@ class WindowPlacement final {
     [[nodiscard]] bool operator==(const WindowPlacement&) const = default;
 
   private:
-    template <typename T> [[nodiscard]] static T readName(const core::Json& object, const char* key, T fallback);
-    [[nodiscard]] static float readNumber(const core::Json& value, const char* key);
+    void readDisplay(const core::JsonReader& target);
     [[nodiscard]] const Display& findDisplay(std::span<const Display> displays) const;
 
     std::optional<math::Vec2> point;

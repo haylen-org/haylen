@@ -189,31 +189,11 @@ The engine checks `haylen.json` before any Lua runs. A package whose `haylen.jso
 
 | Message | Cause |
 | --- | --- |
-| `Unknown key "<key>" in "haylen.json".` | The file has a field that neither the engine nor the Lua layer reads. A field of a section names its section, such as `Unknown key "widht" in the "window" section of "haylen.json".` |
-| `The value of "<key>" in "haylen.json" has the wrong type.` | A value is not of the type that the tables above give. The key names its section, such as `window.width`. |
-| `The value of "<key>" in "haylen.json" must be a whole number from <minimum> to <maximum>.` | A whole number, such as `window.width` or `window.frameRate`, has a fraction, such as `800.5`, or lies outside the numbers it can hold, such as `1e20`. |
-| `The value of "<key>" in "haylen.json" must be a number from <minimum> to <maximum>.` | A number with a fraction, such as `splash.duration`, lies outside the numbers it can hold. |
-| `The value of "<key>" in "haylen.json" must be positive.` | One of `window.width`, `window.height`, `window.sampleCount`, `design.width`, `design.height`, `fixedRate` and `maxFrameTime` is `0` or less. |
-| `The "maxFixedSteps" value <value> in "haylen.json" is out of range. It is from 1 to 240 fixed steps in a frame.` | The most fixed steps of a frame is 0 or more than 240. |
-| `The value of "<key>" in "haylen.json" must be a number of at least 0.` | The `splash.duration` or `splash.fadeOut` is negative or not finite. |
-| `The "window.maxPixelDensity" value in "haylen.json" is out of range. It is 0 for every pixel of the display, or a positive number of framebuffer pixels in each point.` | The cap of the pixel density is negative or not finite. |
-| `The "<key>" value "<value>" in "haylen.json" is not a color such as "#RRGGBB" or "#AARRGGBB".` | The `clearColor`, `window.statusBarColor`, `splash.background` or `splash.darkBackground` is not a color. |
-| `The "window.statusBar" value "<value>" in "haylen.json" is unknown. It is "hidden", "auto", "light" or "dark".` | The status bar has another value. |
-| `The "window.graphicsApis" value "<value>" in "haylen.json" is not a graphics API. It is "metal", "direct3D12", "direct3D11", "vulkan", "openGl", "openGlEs", "webGpu", "webGl2" or "port".` | The list names something else, or `"none"`. |
+| `The file "haylen.json" has the unknown key "<key>".` | The file has a key that neither the engine nor the Lua layer reads. A key of a section names its section, such as `The key "window" of "haylen.json" has the unknown key "widht".`, and lists the keys that the section takes when they are few. |
+| `The key "<key>" of "haylen.json" needs <what>, not <value>.` | A value is not of the type or in the range that the tables above give. The key names its section and the place of an item in a list, such as `The key "window.width" of "haylen.json" needs a whole number of at least 1, not 0.` or `The key "window.graphicsApis[1]" of "haylen.json" needs "none", "metal", "direct3D11", "direct3D12", "vulkan", "openGl", "openGlEs", "webGl2", "webGpu" or "port", not "glide".`. A name lists the names that the key takes, a color needs `#RRGGBB` or `#AARRGGBB`, a whole number holds no fraction and fits its field, and a number fits a float. |
+| `The file "haylen.json" lacks the key "<key>".` | A point of `window.position` lacks its `x` or its `y`. |
 | `The "window.graphicsApis" of "haylen.json" names "<value>" twice.` | The list repeats an API. |
-| `The "window.graphicsApis" of "haylen.json" is not an array of graphics API names, such as ["vulkan", "openGl"].` | The value is not an array. |
-| `The "window.position" in "haylen.json" is invalid. <reason>` | The placement of the window is wrong, for the reason that follows. |
-| `The "design.scaling" value "<value>" in "haylen.json" is unknown. It is "fit", "fill", "stretch", "expand", "pixelPerfect", "fitWidth" or "none".` | The scaling policy has another value. |
-| `The orientation "<value>" in "haylen.json" is unknown. It is "landscape", "portrait" or "any".` | The orientation has another value. |
-| `The "audio.iosSession" value "<value>" in "haylen.json" is unknown. It is "ambient", "soloAmbient" or "playback".` | The audio session has another value. |
 | `The "audio.mixWithOthers" option in "haylen.json" needs the "iosSession" value "playback".` | The option `mixWithOthers` is `true` with another session. |
-| `The "audio.latency" value "<value>" in "haylen.json" is unknown. It is "low", "balanced" or "powerSaving".` | The latency has another value. |
-| `The "input.scrollSpeed" value in "haylen.json" must be a positive number.` | The scroll speed is not a positive finite number. |
-| `The "ui.scaleMode" value "<value>" in "haylen.json" is unknown. It is "design" or "physical".` | The scale mode has another value. |
-| `The "ui.scale" value in "haylen.json" must be from 0.25 to 4.` | The scale of the interface is out of its range. |
-| `The "debug.stats" value "<value>" in "haylen.json" is unknown. It is "off", "compact" or "full".` | The debug statistics have another value. |
-| `The "debug.statsItems" item "<item>" in "haylen.json" is unknown. It is "frameRate", "drawCalls", "geometry", "memory", "counters", "physics2d", "physics3d", "particles2d" or "audio".` | An item of the compact statistics is unknown. |
-| `The "debug.drawings" list in "haylen.json" has an empty drawing name.` | A debug drawing has an empty name. |
 | `The "debug.safeArea" in "haylen.json" is invalid. <reason>` | The simulated safe area is wrong, for the reason that follows. |
 | `The "debug.fold" in "haylen.json" is invalid. <reason>` | The simulated fold is wrong, for the reason that follows. |
 | `The "lua.reload" value "<value>" in "haylen.json" is unknown. It is "module" or "restart".` | The reload mode has another value. |
@@ -225,21 +205,12 @@ The engine checks `haylen.json` before any Lua runs. A package whose `haylen.jso
 | `The "lua.autoloads" list in "haylen.json" has an empty module name.` | An autoload has an empty name. |
 | `The "lua.executionBudget" value in "haylen.json" must be a number of seconds from 0.1 to 600.` | The execution budget is not a number of seconds in its range. |
 | `The "lua.memoryBudget" value in "haylen.json" must be a number of megabytes from 16 to 4096.` | The memory budget is not a number of megabytes in its range. |
-| `The "native" section of "haylen.json" must be an object of libraries.` | The section `native` is not an object. |
-| `The "engine" section of "haylen.json" must be an object with the optional keys "remove" and "choose".` | The section `engine` is not an object. |
-| `The "engine.remove" list of "haylen.json" must be a list of plugin ids, such as ["haylen.video"].` | The list `engine.remove` is not a list of texts. |
 | `The "engine.remove" list of "haylen.json" names the plugin "<id>" twice. Name it once.` | The list `engine.remove` repeats a plugin. |
 | `The "engine.remove" list of "haylen.json" names the plugin "<id>", which the app does not have. Name a plugin of the engine or of the app, such as "haylen.video".` | The list `engine.remove` names a plugin that neither the engine nor the app adds. |
-| `The "engine.choose" section of "haylen.json" must name a plugin for each service, such as {"haylen.physics2d.Backends": "my-physics"}.` | The section `engine.choose` is not an object of texts. |
 | `The app chooses the plugin "<id>" for the service "<service>", and the plugin set holds no plugin "<id>".` | The section `engine.choose` names a plugin that the app does not have. |
 | `The app chooses the plugin "<id>" for the service "<service>", which the plugin does not provide.` | The section `engine.choose` names a plugin that does not provide the service. |
-| `The "plugins" section of "haylen.json" must be an object of plugins by id.` | The section `plugins` is not an object. |
 | `The plugin id "<id>" in "haylen.json" is not in "dash-case", such as "cloud-analytics".` | A plugin id has other characters. |
-| `The plugin "<id>" in "haylen.json" must be an object with the optional keys "path", "git", "ref" and "parameters".` | The entry of a plugin is not an object. |
-| `Unknown key "<key>" in the plugin "<id>" of "haylen.json".` | The entry of a plugin has a key other than `path`, `git`, `ref` and `parameters`. |
-| `The "<key>" of the plugin "<id>" in "haylen.json" must be a text.` | A `path`, `git` or `ref` is empty or not a text. |
 | `The "ref" of the plugin "<id>" in "haylen.json" picks a branch, tag or commit of a git repository, so it needs "git".` | An entry has a `ref` without `git`. |
-| `The "parameters" of the plugin "<id>" in "haylen.json" must be an object of parameter values.` | The values of a plugin are not an object. |
 | `The plugin "<id>" in "haylen.json" has no "plugins/<id>/plugin.json" in the package.` | The package lacks the manifest of a plugin that `haylen.json` lists. |
 | `The plugin "<id>" in "haylen.json" comes from a "path" or a "git" repository, so the package has no "plugins/<id>/plugin.json". Run the app with "haylen app run", which places every plugin in the package wherever it comes from.` | A player runs an app folder directly, which lacks a plugin that `haylen.json` references elsewhere. |
 

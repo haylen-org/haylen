@@ -90,7 +90,7 @@ TEST(WindowConfigTest, ReadsTheSystemGesturesOfHaylenJson) {
         (void)core::AppConfig::fromJson(core::Json::parse(R"({"window": {"systemGestures": "hidden"}})"));
         FAIL();
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), R"(The "window.systemGestures" value "hidden" in "haylen.json" is unknown. It is "system", "deferred" or "autoHideIndicator".)");
+        EXPECT_STREQ(error.what(), R"(The key "window.systemGestures" of "haylen.json" needs "system", "deferred" or "autoHideIndicator", not "hidden".)");
     }
 
     for (const char* document : {R"({"window": {"systemGestures": ""}})", R"({"window": {"systemGestures": 1}})"}) {
@@ -112,7 +112,7 @@ TEST(WindowConfigTest, ReadsTheRedrawOfHaylenJson) {
         (void)core::AppConfig::fromJson(core::Json::parse(R"({"window": {"redraw": "sometimes"}})"));
         FAIL();
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), R"(The "window.redraw" value "sometimes" in "haylen.json" is unknown. It is "always" or "onChange".)");
+        EXPECT_STREQ(error.what(), R"(The key "window.redraw" of "haylen.json" needs "always" or "onChange", not "sometimes".)");
     }
 
     EXPECT_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"window": {"redraw": true}})")), std::invalid_argument);

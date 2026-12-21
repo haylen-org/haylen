@@ -35,6 +35,8 @@ class Package;
 
 namespace haylen::core {
 
+class JsonReader;
+
 // App settings read from `haylen.json` before any script runs, because the window exists before `source/main.lua`.
 struct AppConfig {
     // The category of the app in the stores and the app menus of the systems, which the tooling maps to the category of each platform.
@@ -263,38 +265,41 @@ struct AppConfig {
   private:
     static const std::array<std::string_view, 32> kKeys;
 
-    template <typename T> static void readValue(const Json& object, std::string_view section, const char* key, T& target);
-    [[nodiscard]] static std::string readName(const Json& document);
-    [[nodiscard]] static std::uint32_t readBuild(const Json& document);
-    static void requirePositive(double value, const char* key);
-    static void requireNonNegative(double value, const char* key);
-    [[nodiscard]] static math::Color readColor(const Json& object, std::string_view section, const char* key);
-    static void readKeys(const Json& document, std::span<const std::string_view> applicationSections, AppConfig& config);
-    static void readPlugins(const Json& section, AppConfig& config);
-    [[nodiscard]] static EnginePlugins readEngine(const Json& section);
+    // Reads a key that holds a number above 0, or a whole number of at least 1, into the target, which keeps its value without the key.
+    template <typename Value> static void readPositive(const JsonReader& section, std::string_view key, Value& target);
+
+    // Reads a key that holds a number of at least 0 into the target, which keeps its value without the key.
+    static void readNonNegative(const JsonReader& section, std::string_view key, float& target);
+
+    // Reads a list of texts that are not empty, each of which needs what the sentence says.
+    [[nodiscard]] static std::vector<std::string> readNames(const JsonReader& list, std::string_view needs);
+    [[nodiscard]] static std::string readName(const JsonReader& file);
+    [[nodiscard]] static std::uint32_t readBuild(const JsonReader& file);
+    static void readKeys(const JsonReader& file, std::span<const std::string_view> applicationSections, AppConfig& config);
+    static void readPlugins(const JsonReader& section, AppConfig& config);
+    [[nodiscard]] static EnginePlugins readEngine(const JsonReader& section);
     static void requirePluginManifests(const io::Package& package, const AppConfig& config);
-    [[nodiscard]] static Plugin readPlugin(const std::string& id, const Json& entry);
-    static void readPluginText(const Json& entry, const std::string& id, const char* key, std::string& target);
-    static void requireToolingSections(const Json& document);
-    [[nodiscard]] static std::vector<gpu::Device::Api> readGraphicsApis(const Json& value);
+    [[nodiscard]] static Plugin readPlugin(const JsonReader& entry, const std::string& id);
+    static void readPluginText(const JsonReader& entry, std::string_view key, std::string& target);
+    static void requireToolingSections(const JsonReader& file);
+    [[nodiscard]] static std::vector<gpu::Device::Api> readGraphicsApis(const JsonReader& list);
     [[nodiscard]] static bool isContentPattern(std::string_view pattern) noexcept;
-    static void readWindow(const Json& section, AppConfig& config);
-    static void readDesign(const Json& section, AppConfig& config);
-    static void readSplash(const Json& section, AppConfig& config);
-    static void readLifecycle(const Json& section, AppConfig& config);
-    static void readAudio(const Json& section, AppConfig& config);
-    static void readInput(const Json& section, AppConfig& config);
-    static void readUi(const Json& section, AppConfig& config);
-    static void readDebug(const Json& section, AppConfig& config);
-    [[nodiscard]] static Content::Updates readUpdates(const Json& section);
-    [[nodiscard]] static Content::Rule readDeliveryRule(const Json& section, std::string_view groups);
-    static void readContent(const Json& section, AppConfig& config);
-    [[nodiscard]] static std::string readLanguageTag(const Json& section, const char* key);
-    static void readLocalization(const Json& section, AppConfig& config);
+    static void readWindow(const JsonReader& section, AppConfig& config);
+    static void readDesign(const JsonReader& section, AppConfig& config);
+    static void readFrames(const JsonReader& file, AppConfig& config);
+    static void readSplash(const JsonReader& section, AppConfig& config);
+    static void readLifecycle(const JsonReader& section, AppConfig& config);
+    static void readAudio(const JsonReader& section, AppConfig& config);
+    static void readInput(const JsonReader& section, AppConfig& config);
+    static void readUi(const JsonReader& section, AppConfig& config);
+    static void readDebug(const JsonReader& section, AppConfig& config);
+    [[nodiscard]] static Content::Updates readUpdates(const JsonReader& section);
+    [[nodiscard]] static Content::Rule readDeliveryRule(const JsonReader& section, std::string_view groups);
+    static void readContent(const JsonReader& section, AppConfig& config);
+    [[nodiscard]] static std::string readLanguageTag(const JsonReader& section, std::string_view key);
+    static void readLocalization(const JsonReader& section, AppConfig& config);
     [[nodiscard]] static bool isServerAddress(std::string_view url) noexcept;
     [[nodiscard]] static bool isPluginId(std::string_view text) noexcept;
-    [[nodiscard]] static platform::Orientation orientationFromName(const std::string& text);
-    [[nodiscard]] static audio::Session::Category sessionCategoryFromName(const std::string& text);
 };
 
 template <> struct EnumNames<haylen::core::AppConfig::Category> : EnumTable<haylen::core::AppConfig::Category> {

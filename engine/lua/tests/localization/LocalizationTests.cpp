@@ -183,7 +183,7 @@ TEST(LocalizationPluginTest, ReadsTheLocalizationSectionOfHaylenJson) {
     // clang-format on
     EXPECT_EQ(error(R"({"localization": {"language": "Portuguese"}})"), "The \"localization.language\" value \"Portuguese\" in \"haylen.json\" is no language tag. Write a language such as \"en\", \"pt-BR\" or \"pt_BR\".");
     EXPECT_EQ(error(R"({"localization": {"fallback": "en"}})"), "The \"localization.fallback\" of \"haylen.json\" needs a \"localization.folder\" that holds its language file.");
-    EXPECT_EQ(error(R"({"localization": {"default": "en"}})"), "Unknown key \"default\" in the \"localization\" section of \"haylen.json\".");
+    EXPECT_EQ(error(R"({"localization": {"default": "en"}})"), "The key \"localization\" of \"haylen.json\" has the unknown key \"default\". It takes \"folder\", \"fallback\" or \"language\".");
 }
 
 } // namespace haylen::lua::localization

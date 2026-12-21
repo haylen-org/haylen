@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Display.hpp"
@@ -22,7 +23,8 @@ class DisplayLayout final {
     }
 
     [[nodiscard]] static math::Rect place(const char* position, const std::vector<platform::Display>& displays = twoDisplays(), math::Vec2 size = {400.0F, 100.0F}) {
-        return platform::WindowPlacement::fromJson(core::Json::parse(position)).resolve(displays, size);
+        const core::Json document = core::Json::parse(position);
+        return platform::WindowPlacement::fromJson(core::JsonReader(document, "position.json")).resolve(displays, size);
     }
 };
 

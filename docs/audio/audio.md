@@ -537,7 +537,7 @@ On iOS and tvOS, the system groups the sound of an app in an audio session. The 
 }
 ```
 
-The key `mixWithOthers` is `false` by default. Only the `'playback'` category takes `true`, because `'ambient'` always mixes and `'soloAmbient'` never does. An unknown category raises `The "audio.iosSession" value "<value>" in "haylen.json" is unknown. It is "ambient", "soloAmbient" or "playback".`, and `mixWithOthers` with another category raises `The "audio.mixWithOthers" option in "haylen.json" needs the "iosSession" value "playback".`. Closing the output leaves the iOS audio session active, so an app that restarts finds the session as it left it.
+The key `mixWithOthers` is `false` by default. Only the `'playback'` category takes `true`, because `'ambient'` always mixes and `'soloAmbient'` never does. An unknown category raises `The key "audio.iosSession" of "haylen.json" needs "ambient", "soloAmbient" or "playback", not "<value>".`, and `mixWithOthers` with another category raises `The "audio.mixWithOthers" option in "haylen.json" needs the "iosSession" value "playback".`. Closing the output leaves the iOS audio session active, so an app that restarts finds the session as it left it.
 
 ### Android
 

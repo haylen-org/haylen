@@ -2,75 +2,59 @@
 
 #include <algorithm>
 #include <cmath>
-#include <stdexcept>
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "haylen/core/JsonNumber.hpp"
-#include "haylen/core/JsonValidator.hpp"
 
 namespace haylen::platform {
 
-template <typename T> T WindowPlacement::readName(const core::Json& object, const char* key, T fallback) {
-    if (!object.contains(key)) {
-        return fallback;
-    }
-
-    const core::Json& value = object.at(key);
-    if (value.is_string()) {
-        if (const std::optional<T> found = core::EnumNames<T>::fromName(value.get<std::string>())) {
-            return *found;
+// The display is `"primary"`, a number from 1 in the order of the displays or the id of a display.
+void WindowPlacement::readDisplay(const core::JsonReader& target) {
+    static constexpr std::string_view kNeeds = "\"primary\", the number of a display from 1 or the id of a display";
+    const core::Json& value = target.getValue();
+    if (value.is_number()) {
+        const std::int64_t index = target.readInteger();
+        if (index < 1) {
+            target.fail(kNeeds);
         }
+
+        number = static_cast<std::size_t>(index);
+        return;
     }
 
-    throw std::invalid_argument(std::string("A window position has the unknown \"") + key + "\" " + value.dump() + ".");
-}
-
-float WindowPlacement::readNumber(const core::Json& value, const char* key) {
-    if (!value.is_number() || !std::isfinite(value.get<double>())) {
-        throw std::invalid_argument(std::string("A window position needs a number for \"") + key + "\".");
+    if (!value.is_string() || value.get_ref<const std::string&>().empty()) {
+        target.fail(kNeeds);
     }
 
-    return core::JsonNumber::toFloat(value);
+    display = value == "primary" ? std::string() : value.get<std::string>();
 }
 
-WindowPlacement WindowPlacement::fromJson(const core::Json& value) {
+WindowPlacement WindowPlacement::fromJson(const core::JsonReader& value) {
     WindowPlacement placement;
-    if (value == "center") {
+    if (value.getValue() == "center") {
         return placement;
     }
 
-    if (!value.is_object()) {
-        throw std::invalid_argument("A window position is \"center\", a point with \"x\" and \"y\", or an object with an \"anchor\".");
+    if (!value.isObject()) {
+        value.fail("\"center\", a point with \"x\" and \"y\" or an object with an \"anchor\"");
     }
 
-    if (value.contains("x") || value.contains("y")) {
-        core::JsonValidator::requireKnownKeys(value, {"x", "y"}, "window position");
-        placement.point = math::Vec2{readNumber(value.value("x", core::Json()), "x"), readNumber(value.value("y", core::Json()), "y")};
+    if (value.find("x") || value.find("y")) {
+        value.requireObject({"x", "y"});
+        placement.point = math::Vec2{value.at("x").readFloat(), value.at("y").readFloat()};
         return placement;
     }
 
-    core::JsonValidator::requireKnownKeys(value, {"anchor", "area", "display", "offset", "fill"}, "window position");
-    placement.anchor = readName(value, "anchor", Anchor::Center);
-    placement.area = readName(value, "area", Area::Work);
-    placement.fill = readName(value, "fill", Fill::None);
-    if (value.contains("display")) {
-        const core::Json& target = value.at("display");
-        if (target.is_number_integer() && target.get<long long>() >= 1) {
-            placement.number = target.get<std::size_t>();
-        } else if (target.is_string() && !target.get<std::string>().empty()) {
-            placement.display = target == "primary" ? std::string() : target.get<std::string>();
-        } else {
-            throw std::invalid_argument("A window position names its display with \"primary\", a number from 1 or the id of a display.");
-        }
-    }
-
-    if (value.contains("offset")) {
-        const core::Json& shift = value.at("offset");
-        if (!shift.is_array() || shift.size() != 2) {
-            throw std::invalid_argument("A window position offset is a pair of numbers.");
-        }
-
-        placement.offset = {readNumber(shift[0], "offset"), readNumber(shift[1], "offset")};
+    value.requireObject({"anchor", "area", "display", "offset", "fill"});
+    value.readInto("anchor", placement.anchor);
+    value.readInto("area", placement.area);
+    value.readInto("fill", placement.fill);
+    value.readInto("offset", placement.offset);
+    if (const std::optional<core::JsonReader> target = value.find("display")) {
+        placement.readDisplay(*target);
     }
 
     return placement;

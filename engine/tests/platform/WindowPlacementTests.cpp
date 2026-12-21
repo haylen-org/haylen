@@ -1,8 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/WindowPlacement.hpp"
 #include "support/DisplayLayout.hpp"
@@ -44,9 +47,33 @@ TEST(WindowPlacementTest, FillsAreasAndPlacesPoints) {
     EXPECT_EQ(test::DisplayLayout::place(R"("center")", test::DisplayLayout::twoDisplays(), {401.0F, 101.0F}), (math::Rect{760.0F, 470.0F, 401.0F, 101.0F}));
 
     for (const char* position : {R"("center")", R"({"x": 12, "y": 34})", R"({"anchor": "bottomRight", "area": "full", "display": 2, "offset": [-4, 6], "fill": "height"})", R"({"anchor": "left", "display": "side-id"})"}) {
-        const WindowPlacement placement = WindowPlacement::fromJson(core::Json::parse(position));
-        EXPECT_EQ(WindowPlacement::fromJson(placement.toJson()), placement) << position;
+        const core::Json document = core::Json::parse(position);
+        const WindowPlacement placement = WindowPlacement::fromJson(core::JsonReader(document, "position.json"));
+        const core::Json written = placement.toJson();
+        EXPECT_EQ(WindowPlacement::fromJson(core::JsonReader(written, "position.json")), placement) << position;
     }
+}
+
+// A wrong position names the key of the document that holds it and what the key needs.
+TEST(WindowPlacementTest, NamesTheKeyOfAWrongPosition) {
+    const core::Json document = core::Json::parse(R"({"word": "left", "anchored": {"anchor": "middle"}, "numbered": {"display": 0}, "point": {"x": 3}})");
+    const core::JsonReader file(document, "haylen.json");
+
+    // clang-format off
+    const auto refusal = [&file](const char* key) {
+        try {
+            (void)WindowPlacement::fromJson(file.at(key));
+        } catch (const std::invalid_argument& error) {
+            return std::string(error.what());
+        }
+
+        return std::string();
+    };
+    // clang-format on
+    EXPECT_EQ(refusal("word"), R"(The key "word" of "haylen.json" needs "center", a point with "x" and "y" or an object with an "anchor", not "left".)");
+    EXPECT_EQ(refusal("anchored"), R"(The key "anchored.anchor" of "haylen.json" needs "center", "top", "bottom", "left", "right", "topLeft", "topRight", "bottomLeft" or "bottomRight", not "middle".)");
+    EXPECT_EQ(refusal("numbered"), R"(The key "numbered.display" of "haylen.json" needs "primary", the number of a display from 1 or the id of a display, not 0.)");
+    EXPECT_EQ(refusal("point"), R"(The file "haylen.json" lacks the key "point.y".)");
 }
 
 } // namespace haylen::platform

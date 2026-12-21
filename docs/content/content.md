@@ -599,10 +599,10 @@ A wrong setting stops the app before any Lua runs, on the error screen, with one
 
 | Problem | Message |
 | --- | --- |
-| A key that the section does not know | `Unknown key "<key>" in the "content" section of "haylen.json".`, and the same for `content.updates` and for a rule of `content.delivery`. |
+| A key that the section does not know | `The key "content" of "haylen.json" has the unknown key "<key>". It takes "updates", "delivery" or "groups".`, and the same for `content.updates` and for a rule of `content.delivery`, such as `content.delivery[0]`. |
 | A server that is not `https` and not this machine, or one without the ending slash | `The "content.updates.baseUrl" in "haylen.json" must be an "https" address that ends with a slash, such as "https://cdn.example.com/my-game/", or an "http" address of this machine, not "<value>".` |
 | A channel with other characters or longer than 64 | `The "content.updates.channel" in "haylen.json" must have at most 64 lowercase letters, digits, dashes and dots, not "<value>".` |
-| A `delivery` that is not a list of rules | `The "content.delivery" section of "haylen.json" must be a list of rules with "match" or "group" and a "mode" or a "pack".` |
+| A `delivery` that is not a list of rules | `The key "content.delivery" of "haylen.json" needs a list, not <value>.` |
 | A rule with both or neither of `match` and `group` | `A rule of "content.delivery" in "haylen.json" needs either a "match" pattern or the name of a preload "group".` |
 | A rule that names a group without `groups` | `A rule of "content.delivery" in "haylen.json" names the group "<name>", so "content.groups" must name the group manifest that defines it.` |
 | A `groups` path that is empty, absolute or leaves `content/` | `The "content.groups" in "haylen.json" must name a file relative to the "content" folder, such as "groups.json", not "<value>".` |
@@ -611,7 +611,7 @@ A wrong setting stops the app before any Lua runs, on the error screen, with one
 | An entry of a group that leaves `content/` | `The group "<name>" of "content/<path>" has the path "<path>", which is not relative to the "content" folder.` |
 | A rule with both or neither of `mode` and `pack` | `A rule of "content.delivery" in "haylen.json" needs either a "mode" or a "pack", since a store delivers a pack on its own.` |
 | A pattern that is empty, absolute, or leaves `content/` | `A rule of "content.delivery" in "haylen.json" must match paths relative to the "content" folder, such as "world/asia/**", not "<value>".` |
-| A mode other than the three | `The "mode" of a rule of "content.delivery" in "haylen.json" must be "required", "prefetch" or "onDemand", not "<value>".` |
+| A mode other than the three | `The key "content.delivery[<index>].mode" of "haylen.json" needs "required", "prefetch" or "onDemand", not "<value>".` |
 | A pack name with other characters or longer than 64 | `The "pack" of a rule of "content.delivery" in "haylen.json" must have at most 64 lowercase letters, digits, dashes and dots, not "<value>".` |
 
 ### How a release groups its shards

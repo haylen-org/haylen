@@ -10,6 +10,8 @@
 
 #include "core/EventsBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -496,10 +498,14 @@ int WindowBinding::setFrame(lua_State* L) {
     return 0;
 }
 
-// Moves the window with `place(position)`, where the position reads like the one of `haylen.json` and keeps the size of the window unless it fills the area.
+// Moves the window with `place(position)`, where the position reads like the one of `haylen.json` and keeps the size of the window unless it fills the area. A wrong position names the key `position` of `window.place`.
 int WindowBinding::place(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const haylen::platform::WindowPlacement placement = haylen::platform::WindowPlacement::fromJson(lua::JsonConverter::read(L, 1));
+    haylen::core::Json call = haylen::core::Json::object();
+    call["position"] = lua::JsonConverter::read(L, 1);
+
+    const haylen::core::JsonReader arguments(call, "window.place");
+    const haylen::platform::WindowPlacement placement = haylen::platform::WindowPlacement::fromJson(arguments.at("position"));
     haylen::platform::Window& window = engine.getWindow();
     window.setFrame(placement.resolve(engine.getDisplays().getAll(), window.getFrame().getSize()));
     return 0;

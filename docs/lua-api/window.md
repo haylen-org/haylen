@@ -895,7 +895,7 @@ Moves the window to a position that reads like `window.position` of `haylen.json
 | `offset` | `{0, 0}` | Points added to the anchored position. |
 | `fill` | `'none'` | `'width'`, `'height'` or `'both'` stretch the window across the area. |
 
-Anchored positions land on whole points. A position that cannot be read raises an error that names the problem, such as `A window position has the unknown "anchor" "middle".`. The [errors](#errors) section lists them.
+Anchored positions land on whole points. A position that cannot be read raises an error that names the key of the position and what it needs, such as `The key "position.anchor" of "window.place" needs "center", "top", "bottom", "left", "right", "topLeft", "topRight", "bottomLeft" or "bottomRight", not "middle".`. The [errors](#errors) section lists them.
 
 ```lua
 local window = require('haylen.window')
@@ -1018,12 +1018,10 @@ These messages are raised by the functions of the module.
 | `The Wayland compositor announced no compositor of surfaces, so the window cannot let clicks through.` | The function `window.setMousePassthrough` ran in a Wayland session whose compositor lacks the surfaces that take an input region. |
 | `The library of Wayland that the window system loaded lacks the functions of the input region of a window, so the window cannot let clicks through.` | The function `window.setMousePassthrough` ran in a Wayland session whose library of Wayland lacks the functions of the input region. |
 | `The library of Wayland that the window system loaded lacks the functions that move a window, so the window cannot follow the mouse.` | The function `window.startDrag()` ran in a Wayland session whose library of Wayland lacks the functions that move a window. |
-| `A window position is "center", a point with "x" and "y", or an object with an "anchor".` | The position of `window.place` has another form. |
-| `A window position has the unknown "<key>" <value>.` | The `anchor`, `area` or `fill` of a position has a value it does not take. |
-| `A window position needs a number for "<key>".` | The `x`, `y` or an item of `offset` is not a number. |
-| `A window position names its display with "primary", a number from 1 or the id of a display.` | The `display` of a position has another value. |
-| `A window position offset is a pair of numbers.` | The `offset` of a position is not a list of two numbers. |
-| `Unknown key "<key>" in window position.` | A position has a key that it does not take. |
+| `The key "position" of "window.place" needs "center", a point with "x" and "y" or an object with an "anchor", not <value>.` | The position of `window.place` has another form. |
+| `The key "position.<key>" of "window.place" needs <what>, not <value>.` | The `anchor`, `area`, `fill`, `display`, `offset`, `x` or `y` of a position has a value it does not take, such as a `display` of `0` or an `offset` that is not a list of two numbers. |
+| `The file "window.place" lacks the key "position.<key>".` | A point names its `x` without its `y`, or its `y` without its `x`. |
+| `The key "position" of "window.place" has the unknown key "<key>". It takes <keys>.` | A position has a key that it does not take. An anchored placement takes `anchor`, `area`, `display`, `offset` and `fill`, and a point takes `x` and `y`. |
 | `A mouse passthrough region is a rectangle or a polygon, not a <type>.` | A region of `window.setMousePassthrough` is another value. |
 | `A mouse passthrough polygon needs at least three points.` | A polygon region has fewer than three points. |
 | `bad argument #2 to 'setMousePassthrough' ('design' or 'pixels' expected)` | The `units` of `window.setMousePassthrough` are another value. |
