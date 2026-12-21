@@ -1,9 +1,12 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string_view>
 #include <vector>
+
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::text {
 
@@ -70,3 +73,11 @@ class Segmenter final {
 };
 
 } // namespace haylen::text
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::text::Segmenter::Break> : EnumTable<haylen::text::Segmenter::Break> {
+    static constexpr std::array<Entry, 4> kNames{{{"never", Value::Never}, {"overflow", Value::Overflow}, {"allowed", Value::Allowed}, {"mandatory", Value::Mandatory}}};
+};
+
+} // namespace haylen::core

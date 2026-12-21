@@ -57,6 +57,15 @@ TEST_F(TextLuaTest, TurnsLigaturesOff) {
     EXPECT_EQ(lua("local rich = graphics2d.newRichText('ffi', {ligatures = false}) local before = rich.ligatures rich.ligatures = true return tostring(before) .. ' ' .. tostring(rich.ligatures)"), "false true");
 }
 
+// The functions of segmentation answer byte offsets of the UTF-8 text from 0: a letter with its accent is one grapheme, a space lets a line break after it, and Latin and Greek letters are two runs.
+TEST_F(TextLuaTest, SegmentsTextByTheRulesOfUnicode) {
+    fixture.runLua("text = require('haylen.text')");
+    EXPECT_EQ(lua("return table.concat(text.graphemes('e\\u{301}a'), ',') .. ' ' .. #text.graphemes('')"), "0,3 0");
+    EXPECT_EQ(lua("local found = text.lineBreaks('go home', {language = 'en'}) local lines = text.lineBreaks('a\\nb') return found[1].offset .. ' ' .. found[1].kind .. ' ' .. lines[1].offset .. ' ' .. lines[1].kind"), "3 allowed 2 mandatory");
+    EXPECT_EQ(lua("local runs = text.scripts('abc\\u{3B1}\\u{3B2}') return #runs .. ' ' .. runs[1].from .. ' ' .. runs[1].to .. ' ' .. runs[1].script .. ' ' .. runs[2].from .. ' ' .. runs[2].to .. ' ' .. runs[2].script"), "2 0 3 Latn 3 7 Grek");
+    EXPECT_EQ(lua("local ok, message = pcall(text.lineBreaks, 'go', {locale = 'en'}) return message:match('Unknown.*')"), "Unknown option \"locale\".");
+}
+
 // Text with the style option "code", or rich text with the option of the same name, breaks only between the tokens of its code, so a string that fits on a line stays whole.
 TEST_F(TextLuaTest, BreaksCodeBetweenTokens) {
     fixture.runLua("function widest(layout) local width = 0 for _, quad in ipairs(layout.quads) do width = math.max(width, quad.position.x + quad.size.x) end return width end");

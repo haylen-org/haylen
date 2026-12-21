@@ -319,6 +319,7 @@ set(HAYLEN_LUA_SOURCES
   src/text/LayoutBinding.cpp
   src/text/LineHeightsBinding.cpp
   src/text/RangeSetBinding.cpp
+  src/text/SegmenterBinding.cpp
   src/text/TextBinding.cpp
   src/toolkit/Application.cpp
   src/toolkit/Binding.cpp

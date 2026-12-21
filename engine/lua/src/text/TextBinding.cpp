@@ -9,12 +9,13 @@
 #include "text/LayoutBinding.hpp"
 #include "text/LineHeightsBinding.hpp"
 #include "text/RangeSetBinding.hpp"
+#include "text/SegmenterBinding.hpp"
 
 namespace haylen::lua::text {
 
 int TextBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"layout", &lua::Binding::native<&LayoutBinding::layout>}, {"newDocument", &lua::Binding::native<&DocumentBinding::newDocument>}, {"newBuffer", &lua::Binding::native<&BufferBinding::newBuffer>}, {"newHighlighter", &lua::Binding::native<&HighlighterBinding::newHighlighter>}, {"newRangeSet", &lua::Binding::native<&RangeSetBinding::newRangeSet>}, {"newLineHeights", &lua::Binding::native<&LineHeightsBinding::newLineHeights>}, {nullptr, nullptr},
+        {"layout", &lua::Binding::native<&LayoutBinding::layout>}, {"newDocument", &lua::Binding::native<&DocumentBinding::newDocument>}, {"newBuffer", &lua::Binding::native<&BufferBinding::newBuffer>}, {"newHighlighter", &lua::Binding::native<&HighlighterBinding::newHighlighter>}, {"newRangeSet", &lua::Binding::native<&RangeSetBinding::newRangeSet>}, {"newLineHeights", &lua::Binding::native<&LineHeightsBinding::newLineHeights>}, {"graphemes", &lua::Binding::native<&SegmenterBinding::graphemes>}, {"lineBreaks", &lua::Binding::native<&SegmenterBinding::lineBreaks>}, {"scripts", &lua::Binding::native<&SegmenterBinding::scripts>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -27,6 +28,7 @@ void TextBinding::install(lua_State* L) {
     HighlighterBinding::install(L);
     RangeSetBinding::install(L);
     LineHeightsBinding::install(L);
+    SegmenterBinding::install(L);
     lua::Binding::preload(L, "haylen.text", &open);
 }
 

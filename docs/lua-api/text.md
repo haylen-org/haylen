@@ -14,6 +14,9 @@ local text = require('haylen.text')
 | [`text.newHighlighter(rules, buffer)`](#textnewhighlighterrules-buffer) | A highlighter that follows a buffer | [Highlighter](#highlighter) |
 | [`text.newRangeSet()`](#textnewrangeset) | Ranges that follow edits | [RangeSet](#rangeset) |
 | [`text.newLineHeights(estimate, count)`](#textnewlineheightsestimate-count) | The heights of the lines of a view | [LineHeights](#lineheights) |
+| [`text.graphemes(text)`](#textgraphemestext) | The starts of the grapheme clusters | [Segmentation](#segmentation) |
+| [`text.lineBreaks(text, options)`](#textlinebreakstext-options) | The places where a line may start | [Segmentation](#segmentation) |
+| [`text.scripts(text)`](#textscriptstext) | The runs of the scripts | [Segmentation](#segmentation) |
 
 ## Layouts
 
@@ -356,4 +359,43 @@ local heights = text.newLineHeights(20, 10000)
 heights:set(42, 60)
 local first = heights:lineAt(1200)
 print(first, heights:top(first), heights.total)
+```
+
+## Segmentation
+
+These functions split a text by the rules of Unicode, the same way the layouts of the engine split it, so an editor, a custom text view or a tool moves, cuts and wraps text where people expect. Each one reads the text as UTF-8, where a sequence that is not UTF-8 reads as the replacement character `U+FFFD`, and answers byte offsets from 0.
+
+### text.graphemes(text)
+
+Returns the offsets where the grapheme clusters of the text start. A grapheme cluster is what a person sees as one character, such as a letter with its accents or a whole emoji sequence, so a caret that moves from one start to the next and a cut at a start never split one.
+
+```lua
+local text = require('haylen.text')
+
+local starts = text.graphemes('e\u{301}a')
+print(#starts, starts[2])
+```
+
+### text.lineBreaks(text, options)
+
+Returns the places where a line of the text may start, as a list of `{offset, kind}` tables in order, where `offset` is the byte right after the character that ends the line before. The `kind` is `'allowed'` for a place such as after a space, `'mandatory'` after a line break and `'overflow'` for a joint inside a name, such as after the slash of a path or a hyphen inside an identifier, where a line breaks only when the whole name is wider than the line. The table `options` takes `language`, a language tag such as `'ja'`, whose rules of its own tailor the places, and an unknown option raises `Unknown option "<key>".`.
+
+```lua
+local text = require('haylen.text')
+
+for _, place in ipairs(text.lineBreaks('Read docs/guide.md now', {language = 'en'})) do
+    print(place.offset, place.kind)
+end
+```
+
+### text.scripts(text)
+
+Returns the runs of the scripts of the text, as a list of `{from, to, script}` tables in order, where the run takes the bytes from `from` up to `to` and `script` is the ISO 15924 tag of its script, such as `'Latn'`, `'Arab'` or `'Hani'`. Spaces, punctuation, digits and marks take the script of the run around them, so a sentence of one script is one run.
+
+```lua
+local text = require('haylen.text')
+
+for _, run in ipairs(text.scripts('Haylen \u{645}\u{631}\u{62D}\u{628}\u{627}')) do
+    print(run.script, run.from, run.to)
+end
 ```
