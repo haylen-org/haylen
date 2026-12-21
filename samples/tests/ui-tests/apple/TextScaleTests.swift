@@ -1,7 +1,8 @@
-import UIKit
 import XCTest
 
 #if os(iOS)
+import UIKit
+
 // GUI-040: the text of the UI takes the sizes that iOS gives text of each text style at every content size, which grows each style by a table of its own, up to the largest size of accessibility. The test project measures the lines of its labels and prints the size each one draws at, and the test compares each size with the size that UIKit gives text of that size in the text style of its family.
 final class TextScaleTests: TestProjectCase {
     // A size of the line of the check: its family, the size it draws at, the size that one pixel of its line stands for and the size that iOS gives text of its size in the text style of the family.
