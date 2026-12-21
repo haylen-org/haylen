@@ -4,24 +4,24 @@ local ui = require('haylen.ui')
 
 local values = {name = '', place = '', secret = ''}
 
-local function report(id, event)
+local Form = {}
+
+function Form.report(id, event)
     values[id] = event.value
     log.info(string.format('The fields hold "%s", "%s" and "%s".', values.name, values.place, values.secret))
 end
 
-local Form = {}
-
 function Form:build()
     return ui.column{gap = 72, padding = 24,
         ui.row{gap = 0, align = 'center',
-            ui.textField{id = 'name', grow = 1, onChange = function(event) report('name', event) end},
+            ui.textField{id = 'name', grow = 1, onChange = function(event) Form.report('name', event) end},
             ui.button{id = 'next', text = 'Next', onClick = function()
                 self.gui:command('place', 'focus')
                 log.info('The app focused the second field.')
             end},
         },
-        ui.textField{id = 'place', onChange = function(event) report('place', event) end},
-        ui.secretField{id = 'secret', onChange = function(event) report('secret', event) end},
+        ui.textField{id = 'place', onChange = function(event) Form.report('place', event) end},
+        ui.secretField{id = 'secret', onChange = function(event) Form.report('secret', event) end},
     }
 end
 

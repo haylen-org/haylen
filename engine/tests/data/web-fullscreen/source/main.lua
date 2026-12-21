@@ -6,6 +6,8 @@ local log = require('haylen.log')
 local scene = require('haylen.scene')
 local window = require('haylen.window')
 
+local FullscreenCheck = {}
+
 log.info('The fullscreen check is ready.')
 
 events.on('windowFullscreenChanged', function(info)
@@ -13,7 +15,7 @@ events.on('windowFullscreenChanged', function(info)
 end)
 
 -- Logs the outcome of a promise of the window together with the mode that the window reports at that moment.
-local function report(name, promise)
+function FullscreenCheck.report(name, promise)
     async.spawn(function()
         local _, message, failure = promise:await()
         if failure then
@@ -27,12 +29,12 @@ end
 scene.push({
     update = function()
         if input.keyPressed('f') then
-            report('enter', window.setFullscreenAsync(true))
+            FullscreenCheck.report('enter', window.setFullscreenAsync(true))
         elseif input.keyPressed('l') then
-            report('leave', window.setFullscreenAsync(false))
+            FullscreenCheck.report('leave', window.setFullscreenAsync(false))
         elseif input.keyPressed('r') then
-            report('replaced', window.setFullscreenAsync(true))
-            report('replacing', window.setFullscreenAsync(false))
+            FullscreenCheck.report('replaced', window.setFullscreenAsync(true))
+            FullscreenCheck.report('replacing', window.setFullscreenAsync(false))
         end
     end,
 })

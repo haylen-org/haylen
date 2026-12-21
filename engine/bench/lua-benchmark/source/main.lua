@@ -30,7 +30,9 @@ for _, count in ipairs(counts) do
     end
 end
 
-local function setup(phase)
+local Motion = {}
+
+function Motion.setup(phase)
     math.randomseed(7)
     local random = math.random
     local state = {count = phase.count, vx = {}, vy = {}}
@@ -62,7 +64,7 @@ local function setup(phase)
 end
 
 -- Every mode runs the same motion, so only where the positions live changes.
-local function move(x, y, index, vx, vy)
+function Motion.move(x, y, index, vx, vy)
     local speedX, speedY = vx[index], vy[index] + gravity * step
     x, y = x + speedX * step, y + speedY * step
     if x < 0 or x > width then
@@ -80,7 +82,7 @@ end
 local updates = {}
 
 function updates.tables(state)
-    local sprites, vx, vy = state.sprites, state.vx, state.vy
+    local move, sprites, vx, vy = Motion.move, state.sprites, state.vx, state.vy
     for index = 1, state.count do
         local sprite = sprites[index]
         sprite.x, sprite.y = move(sprite.x, sprite.y, index, vx, vy)
@@ -88,7 +90,7 @@ function updates.tables(state)
 end
 
 function updates.buffer(state)
-    local buffer, vx, vy = state.buffer, state.vx, state.vy
+    local move, buffer, vx, vy = Motion.move, state.buffer, state.vx, state.vy
     for index = 1, state.count do
         local slot = index * 2
         buffer[slot - 1], buffer[slot] = move(buffer[slot - 1], buffer[slot], index, vx, vy)
@@ -96,7 +98,7 @@ function updates.buffer(state)
 end
 
 function updates.bulk(state)
-    local positions, vx, vy = state.positions, state.vx, state.vy
+    local move, positions, vx, vy = Motion.move, state.positions, state.vx, state.vy
     for index = 1, state.count do
         local slot = index * 2
         positions[slot - 1], positions[slot] = move(positions[slot - 1], positions[slot], index, vx, vy)
@@ -147,7 +149,7 @@ function bench:next()
     collectgarbage()
     collectgarbage()
     if self.phase then
-        self.state = setup(self.phase)
+        self.state = Motion.setup(self.phase)
         self.frames = 0
         self.totals = {update = 0, draw = 0, frame = 0}
     end
