@@ -1,10 +1,6 @@
 #include "ui/components/media/SoundView.hpp"
 
 #include <algorithm>
-#include <array>
-#include <cmath>
-#include <format>
-#include <iterator>
 #include <optional>
 #include <stdexcept>
 
@@ -19,6 +15,7 @@
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
+#include "ui/components/media/MediaControls.hpp"
 
 namespace haylen::ui {
 
@@ -99,16 +96,6 @@ SoundView::Parts SoundView::getParts(const Context& context, const math::Rect2D&
     return {.button = context.mirror(button, bounds), .wave = context.mirror(wave, bounds)};
 }
 
-double SoundView::toShare(const Context& context, const math::Rect2D& wave, float x) const noexcept {
-    const float across = wave.width > 0.0F ? std::clamp((x - wave.x) / wave.width, 0.0F, 1.0F) : 0.0F;
-    return context.isRightToLeft() ? 1.0 - static_cast<double>(across) : static_cast<double>(across);
-}
-
-float SoundView::toPoint(const Context& context, const math::Rect2D& wave, double share) const noexcept {
-    const float across = wave.width * static_cast<float>(share);
-    return context.isRightToLeft() ? wave.getRight() - across : wave.x + across;
-}
-
 double SoundView::getShare() const noexcept {
     return duration > 0.0 ? std::clamp(position / duration, 0.0, 1.0) : 0.0;
 }
@@ -122,7 +109,7 @@ bool SoundView::followSeek(Context& context, const Parts& parts) {
         return false;
     }
 
-    seekTo(context, toShare(context, parts.wave, press->position.x) * duration);
+    seekTo(context, MediaControls::toShare(context, parts.wave, press->position.x) * duration);
     return true;
 }
 
@@ -212,16 +199,9 @@ void SoundView::drawingStopped(Context& context) {
 bool SoundView::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Slider;
     element.label.assign(context.getText(text));
-    appendClock(element.value, position);
-    element.value += " / ";
-    appendClock(element.value, duration);
+    MediaControls::appendProgress(element.value, position, duration);
     element.actions = platform::AccessibilityElement::Activate | platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement;
     return true;
-}
-
-void SoundView::appendClock(std::string& value, double seconds) {
-    const auto whole = static_cast<long long>(std::floor(std::max(0.0, seconds)));
-    std::format_to(std::back_inserter(value), "{}:{:02}", whole / 60, whole % 60);
 }
 
 // The whole waveform draws in the muted color, and the highlight draws the part that played over it.
@@ -237,11 +217,11 @@ void SoundView::paintHighlight(PaintContext& paintContext, Painter& painter) {
     const double share = getShare();
     paintBars(painter, context, parts.wave, 0.0, share, context.getColor(Theme::Color::Accent));
 
-    const float playhead = toPoint(context, parts.wave, share);
+    const float playhead = MediaControls::toPoint(context, parts.wave, share);
     painter.drawShape({.bounds = {playhead - 1.0F, parts.wave.y, 2.0F, parts.wave.height}, .radii = {1.0F, 1.0F, 1.0F, 1.0F}, .color = context.getColor(Theme::Color::Text)});
 
     const bool lit = buttonState.has(InteractionState::State::Hovered) || buttonState.has(InteractionState::State::Pressed);
-    paintButton(painter, parts.button, playing, context.getColor(lit ? Theme::Color::AccentHover : Theme::Color::Accent), context.getColor(Theme::Color::OnAccent));
+    MediaControls::paintPlayButton(painter, parts.button, playing, context.getColor(lit ? Theme::Color::AccentHover : Theme::Color::Accent), context.getColor(Theme::Color::OnAccent));
 }
 
 // Each bar spans the lowest to the highest sample of its share of the sound around the middle line, and at least one unit, so silence reads as a line of dots. A waveform that is still measuring draws that line alone.
@@ -269,23 +249,6 @@ void SoundView::paintBars(Painter& painter, const Context& context, const math::
         const math::Rect2D shape{wave.x + static_cast<float>(bar) * (kBarWidth + kBarGap), top, kBarWidth, bottom - top};
         painter.drawShape({.bounds = context.mirror(shape, wave), .radii = {1.0F, 1.0F, 1.0F, 1.0F}, .color = color});
     }
-}
-
-// The button shows the action that a press takes: the triangle of play while the sound waits, and the two bars of pause while it plays.
-void SoundView::paintButton(Painter& painter, const math::Rect2D& button, bool playing, math::Color fill, math::Color icon) {
-    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = button, .color = fill});
-    const math::Vec2 center = button.getCenter();
-    const float side = button.width;
-    if (playing) {
-        const float barWidth = side * 0.12F;
-        const float barHeight = side * 0.4F;
-        painter.drawShape({.bounds = {center.x - barWidth * 1.5F, center.y - barHeight * 0.5F, barWidth, barHeight}, .color = icon});
-        painter.drawShape({.bounds = {center.x + barWidth * 0.5F, center.y - barHeight * 0.5F, barWidth, barHeight}, .color = icon});
-        return;
-    }
-
-    const std::array<math::Vec2, 3> triangle{math::Vec2{center.x - side * 0.14F, center.y - side * 0.2F}, math::Vec2{center.x + side * 0.2F, center.y}, math::Vec2{center.x - side * 0.14F, center.y + side * 0.2F}};
-    painter.drawPolygon(triangle, icon);
 }
 
 } // namespace haylen::ui

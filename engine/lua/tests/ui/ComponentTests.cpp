@@ -38,7 +38,7 @@ namespace haylen::lua::ui {
 class ComponentTest : public ::testing::Test, public test::LuaComponentFixture {
   protected:
     // A sound of a tenth of a second for the views that play one.
-    ComponentTest() : LuaComponentFixture({{"content/audio/tone.wav", test::TestFiles::toText(test::TestFiles::wav(48000, 1, std::vector<float>(4800, 0.25F)))}}) {}
+    ComponentTest() : LuaComponentFixture({{"content/audio/tone.wav", test::TestFiles::toText(test::TestFiles::wav(48000, 1, std::vector<float>(4800, 0.25F)))}, {"content/videos/clip.mp4", "not a real video"}}) {}
 };
 
 TEST_F(ComponentTest, DrawsEveryKind) {
@@ -479,6 +479,17 @@ TEST_F(ComponentTest, TakesTheSoundBusAndPositionOfASoundViewFromLua) {
 
     ASSERT_NE(getEngine().getError(), nullptr);
     EXPECT_NE(std::string_view(getEngine().getError()->what()).find("The sound view plays through the audio bus \"nowhere\", which does not exist."), std::string::npos);
+}
+
+// A video view takes its properties from Lua, and a platform without a decoder of video files tells the handler of the view why the video does not play.
+TEST_F(ComponentTest, TellsLuaWhyAVideoViewDoesNotPlay) {
+    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.videoView{id = 'clip', video = 'videos/clip.mp4', fit = 'cover', muted = true, volume = 0.5, controls = false, onFail = function(event) failed = event end}}, {placement = 'screen'})");
+    frames(2);
+    EXPECT_EQ(getLuaFixture().lua("local clip = gui:get('clip') return table.concat({clip.video, clip.bus, clip.fit, tostring(clip.muted), clip.volume, tostring(clip.controls)}, ' ')"), "videos/clip.mp4 music cover true 0.5 false");
+    EXPECT_NE(getLuaFixture().lua("gui:set('clip', {fit = 'stretch'})").find("\"fit\""), std::string::npos);
+
+    ASSERT_TRUE(getLuaFixture().frameUntil([this] { return getLuaFixture().lua("return tostring(failed ~= nil)") == "true"; }));
+    EXPECT_EQ(getLuaFixture().lua("return tostring(failed.unsupported) .. ' ' .. failed.message"), "true This platform has no decoder of video files.");
 }
 
 // A property editor of a script shows the value of its property in its cell, reads the changes of its cell back, refuses a change with a sentence and leaves when it disconnects.

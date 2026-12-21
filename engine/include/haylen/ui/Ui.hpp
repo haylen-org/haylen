@@ -67,6 +67,7 @@ class PresentationView;
 class SoundLibrary;
 class TextEditMenuView;
 class TextHandlesView;
+class VideoLibrary;
 
 // The UI of an app: the layer stack with the GUIs the app mounts in the layer of the GUIs, the layers of plugins and the debug tools on top, the input router that hands them the input of the player, the themes, the navigation and the component kinds. The built-in plugin `haylen.ui` owns it and provides it as the source-only service `haylen.ui.Ui`, which C++ code finds with `engine.getService<ui::Ui>()`, and runs it in the stages of the frame.
 class Ui final {
@@ -397,6 +398,7 @@ class Ui final {
     std::unique_ptr<ui::ImageLibrary> images;
     std::unique_ptr<ui::SoundLibrary> sounds;
     std::unique_ptr<ui::PixelReads> pixelReads;
+    std::unique_ptr<ui::VideoLibrary> videos;
 
     // The theme assets that `loadTheme` loaded, which reload in place as their files change.
     std::vector<std::shared_ptr<const ui::Theme>> themeAssets;

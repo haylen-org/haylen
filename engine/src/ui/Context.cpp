@@ -415,6 +415,14 @@ audio::Mixer& Context::getMixer() const {
     return sources.mixer();
 }
 
+std::shared_ptr<graphics::Video> Context::openVideo(std::string_view path, const graphics::Video::Options& options, core::Lifetime owner) const {
+    return sources.videos(path, options, std::move(owner));
+}
+
+void Context::closeVideo(const graphics::Video& video) const {
+    sources.closedVideos(video);
+}
+
 std::shared_ptr<text::FontFamily> Context::getFontFamily(Theme::Font role) const {
     return getFontFamily(getFontName(role));
 }

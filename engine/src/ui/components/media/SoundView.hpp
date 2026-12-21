@@ -78,9 +78,6 @@ class SoundView final : public Component {
     static constexpr double kKeyShare = 0.05;
 
     [[nodiscard]] Parts getParts(const Context& context, const math::Rect2D& bounds) const;
-    // The share of the sound from 0 to 1 at a point across the waveform, which grows toward the left in a right-to-left UI.
-    [[nodiscard]] double toShare(const Context& context, const math::Rect2D& wave, float x) const noexcept;
-    [[nodiscard]] float toPoint(const Context& context, const math::Rect2D& wave, double share) const noexcept;
     [[nodiscard]] double getShare() const noexcept;
 
     // Moves the playhead under a press on the waveform and tells whether the press holds it.
@@ -91,9 +88,6 @@ class SoundView final : public Component {
     void stopVoice(Context& context);
     // Draws the bars of the waveform whose middles lie from `from` to `to` as shares of the sound.
     void paintBars(Painter& painter, const Context& context, const math::Rect2D& wave, double from, double to, math::Color color) const;
-    // Writes seconds as minutes and seconds, such as `3:07`.
-    static void appendClock(std::string& value, double seconds);
-    static void paintButton(Painter& painter, const math::Rect2D& button, bool playing, math::Color fill, math::Color icon);
 
     std::string sound;
     std::string bus = "ui";

@@ -111,6 +111,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`touchStick`](#uitouchstickproperties) | [Touch controls](#touch-controls) | An on-screen stick that drives a virtual stick of the action map. |
 | [`tree`](#uitreeproperties) | [Lists and grids](#lists-and-grids) | Nested items that open and close. |
 | [`treeTable`](#uitreetableproperties) | [Lists and grids](#lists-and-grids) | Nested items that open and close, in rows of values under a header of columns. |
+| [`videoView`](#uivideoviewproperties) | [Media](#media) | A video file with its sound, a bar with a button that plays and pauses it and a track that moves its playhead. |
 | [`window`](#uiwindowproperties) | [Overlays](#overlays) | A floating panel that the player drags by its title bar. |
 
 ### Containers
@@ -2347,6 +2348,39 @@ gui = ui.mount(ui.column{
     end},
     ui.label{id = 'state', text = 'Paused'},
 })
+```
+
+#### ui.videoView(properties)
+
+A video view shows a video file of the package and plays it with its sound, such as a clip that a tool previews or a trailer in a menu. The picture fits the view over black, whole inside it with `fit = 'contain'` or filling it with `fit = 'cover'`, and a bar of controls lies over the bottom of the picture: a round button that plays and pauses the video and a track that shows the playhead, with the part that played in the accent color. A press on the picture plays and pauses the video too, and a press on the track moves the playhead under it and follows the pointer while it drags, as the track of a slider does. The video decodes with the decoder of the platform through [`haylen.video`](video.md), ahead of the playback on worker threads, and without a size of its own the view takes the size of the video in pixels once it is ready.
+
+The view takes the focus as a whole. Accept plays and pauses it, and left and right move the playhead by a twentieth of the video. The sound plays through the audio bus that `bus` names, and the video pauses when the view stops drawing and closes when its node goes, so a view that goes never leaves its video playing. A video that played to its end leaves the view paused on its last frame, unless `loop` repeats it, and the next play starts it from the start. A change of `video` closes the video before it, and the new one plays as soon as it is ready while `playing` stays `true`. A video that the platform cannot decode shows the reason inside the view and reports the event `fail`, while a bus that does not exist when the video opens stops the app with a sentence that names it. Screen readers read the view as a slider, with its `text` as the label and the playhead and the length as the value, such as `0:12 / 3:20`.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `video` | string | `''` | The video file, a path of the package `content/` folder. |
+| `bus` | string | `'music'` | The audio bus that the sound of the video plays through, which applies when the video opens. |
+| `playing` | boolean | `false` | Whether the video plays. The person changes it with the button or the picture, and the end of the video sets it to `false`. |
+| `position` | number from 0 | `0` | The playhead in seconds. The view moves it as the video plays, and the person moves it on the track. |
+| `loop` | boolean | `false` | Whether the video repeats from its start when it ends. |
+| `muted` | boolean | `false` | Whether the sound of the video is silent. |
+| `volume` | number from 0 | `1` | The volume of the sound of the video, which tweens animate. |
+| `controls` | boolean | `true` | Whether the bar of controls shows. Without it, a press anywhere on the picture plays and pauses the video. |
+| `fit` | string | `'contain'` | How the picture fits the view: `'contain'` shows it whole, and `'cover'` fills the view and hides what spills over. |
+| `text` | text | none | What the video is, which screen readers read. |
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `play` | `playing` | The person pressed the button or the picture, the video played to its end or the view stopped drawing. |
+| `seek` | `position` | The person moved the playhead, in seconds. |
+| `fail` | `message`, `unsupported` | The video could not play, with the sentence of the reason, and `unsupported` set when the platform has no decoder of video files, as on Linux. |
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.videoView{video = 'videos/trailer.mp4', width = 640, height = 360, text = 'Trailer', onFail = function(event)
+    print('The trailer does not play: ' .. event.message)
+end})
 ```
 
 ### Settings
@@ -6185,7 +6219,7 @@ Sends the command `name` to the node `id`. The table `arguments` is optional, an
 - The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits, and a `textEditor` through the history of its document.
 - The commands `'selectAll'`, `'addCaretAbove'`, `'addCaretBelow'`, `'goToLine'`, `'markSaved'`, `'findNext'`, `'findPrevious'`, `'selectMatches'`, `'replace'` and `'replaceAll'` edit a `textEditor`, as [its section](#uitexteditorproperties) lists.
 
-These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector`, `imageView`, `soundView` and a `richText` with links. Some of them choose an entry:
+These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector`, `imageView`, `soundView`, `videoView` and a `richText` with links. Some of them choose an entry:
 
 - A radio group, a list, a tree and a slot grid focus their selected entry. They focus their first entry that can be picked when none is selected, or when the selected one cannot take the focus, such as an item of a closed branch.
 - An accordion focuses its first header.

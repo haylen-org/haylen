@@ -105,7 +105,7 @@ scene.push({
 })
 ```
 
-To show a video inside the UI, give its texture a name with [`ui.setImage`](../lua-api/ui.md#uisetimagename-source) and use that name in an [`ui.image`](../lua-api/ui.md#uiimageproperties), the same way a minimap shows a render target. The property `aspectRatio` of a node keeps a frame of `16 / 9` whatever width the layout gives it. Remove the name with `ui.removeImage` when the screen leaves.
+A [`ui.videoView`](../lua-api/ui.md#uivideoviewproperties) shows a video file in the UI with a button that plays and pauses it and a track of its playhead, and loads, plays and closes the video by itself. To show the texture of a video that the app plays itself inside the UI, give its texture a name with [`ui.setImage`](../lua-api/ui.md#uisetimagename-source) and use that name in an [`ui.image`](../lua-api/ui.md#uiimageproperties), the same way a minimap shows a render target. The property `aspectRatio` of a node keeps a frame of `16 / 9` whatever width the layout gives it. Remove the name with `ui.removeImage` when the screen leaves.
 
 ```lua
 local ui = require('haylen.ui')

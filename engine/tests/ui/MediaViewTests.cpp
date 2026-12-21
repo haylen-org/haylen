@@ -5,7 +5,9 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/2d/graphics/Filter2D.hpp"
@@ -16,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
@@ -23,6 +26,9 @@
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "platform/NativeVideoDecoder.hpp"
+#include "support/FakeVideoDecoder.hpp"
+#include "support/TestDevice.hpp"
 #include "support/TestFiles.hpp"
 #include "support/UiFixture.hpp"
 
@@ -30,8 +36,8 @@ namespace haylen::ui {
 
 class MediaViewTest : public ::testing::Test, public test::UiFixture {
   protected:
-    // A picture of 40 by 20 pixels, which fits a view of 200 by 200 units at 5 units for each pixel, and a sound of one second whose first half is loud and whose second half is silent.
-    MediaViewTest() : UiFixture({{"content/art/wide.png", test::TestFiles::toText(test::TestFiles::pngImage(40, 20, 0xFFFFFFFFU))}, {"content/audio/half.wav", test::TestFiles::toText(makeHalfLoud())}}) {}
+    // A picture of 40 by 20 pixels, which fits a view of 200 by 200 units at 5 units for each pixel, a sound of one second whose first half is loud and whose second half is silent, and two video files, whose decoder the test sets.
+    MediaViewTest() : UiFixture({{"content/art/wide.png", test::TestFiles::toText(test::TestFiles::pngImage(40, 20, 0xFFFFFFFFU))}, {"content/audio/half.wav", test::TestFiles::toText(makeHalfLoud())}, {"content/videos/clip.mp4", "not a real video"}, {"content/videos/broken.mp4", "broken"}}) {}
 
     static std::vector<std::uint8_t> makeHalfLoud() {
         std::vector<float> samples(48000, 0.0F);
@@ -57,11 +63,26 @@ class MediaViewTest : public ::testing::Test, public test::UiFixture {
         return static_cast<std::size_t>(std::ranges::count_if(shapes, [](const graphics2d::Shape& shape) { return shape.bounds.height > 10.0F && shape.bounds.width < 3.0F; }));
     }
 
+    // Opens every video with a fake decoder of a second of 4 by 2 pixels at 10 frames a second, and the file `videos/broken.mp4` with an error.
+    void useDecoder() {
+        // clang-format off
+        getFixture().device().setVideoOpener([log = videoLog](std::shared_ptr<io::PackageReader>, std::string_view path) -> std::unique_ptr<platform::NativeVideoDecoder> {
+            if (path == "videos/broken.mp4") {
+                throw std::runtime_error("The file is no video this platform decodes.");
+            }
+
+            return std::make_unique<test::FakeVideoDecoder>(test::FakeVideoDecoder::Settings{}, log);
+        });
+        // clang-format on
+    }
+
     [[nodiscard]] static double getPosition(const Gui& gui) {
         const std::optional<core::Json> properties = gui.getProperties("view");
         EXPECT_TRUE(properties.has_value());
         return properties ? properties->at("position").get<double>() : -1.0;
     }
+
+    std::shared_ptr<test::FakeVideoDecoder::Log> videoLog = std::make_shared<test::FakeVideoDecoder::Log>();
 
     std::shared_ptr<Gui> mountView(const std::string& properties) {
         auto gui = mount(R"({"kind": "column", "children": [{"kind": "imageView", "id": "view", "image": "art/wide.png", "width": 200, "height": 200)" + properties + "}]}");
@@ -202,6 +223,39 @@ TEST_F(MediaViewTest, PlaysASoundAndSeeksAlongItsWaveform) {
     EXPECT_FALSE(findLastEvent("play").value.at("playing").get<bool>());
     EXPECT_EQ(getPosition(*gui), 0.0);
     EXPECT_EQ(getEngine().getService<audio::Audio>().getMixer().getVoiceCount(), 0U);
+}
+
+// The picture of a video fits the view above its bar of controls, a press on the picture plays it, a press on the track moves the playhead, the end of the video pauses the view, and a file that the platform cannot decode shows its reason.
+TEST_F(MediaViewTest, PlaysAVideoWithItsControlsAndShowsWhyAVideoFails) {
+    useDecoder();
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "videoView", "id": "view", "video": "videos/clip.mp4", "width": 320, "height": 180}]})");
+    ASSERT_TRUE(getFixture().frameUntil([this] { return !inspect(getUi()).images.empty(); }));
+
+    const math::Rect2D view = getBounds(*gui, "view");
+    const std::vector<DrawList::Image> images = inspect(getUi()).images;
+    ASSERT_EQ(images.size(), 1U);
+    EXPECT_EQ(images.front().area, math::Rect2D(view.x, view.y + 10.0F, 320.0F, 160.0F));
+
+    click({view.getCenter().x, view.y + 40.0F});
+    EXPECT_TRUE(findLastEvent("play").value.at("playing").get<bool>());
+    EXPECT_TRUE(getFixture().frameUntil([&gui] { return getPosition(*gui) > 0.1; }));
+
+    const float spacing = getMetric(Theme::Metric::ItemSpacing);
+    const float bar = getMetric(Theme::Metric::ControlHeight);
+    const float trackStart = view.x + spacing * 0.5F + (bar - spacing) + spacing;
+    const float trackWidth = view.getRight() - spacing - trackStart;
+    click({trackStart + trackWidth * 0.75F, view.getBottom() - bar * 0.5F});
+    EXPECT_NEAR(findLastEvent("seek").value.at("position").get<double>(), 0.75, 0.01);
+
+    ASSERT_TRUE(getFixture().frameUntil([this] { return !findLastEvent("play").value.at("playing").get<bool>(); }));
+    EXPECT_NEAR(getPosition(*gui), 1.0, 0.01);
+
+    gui->set("view", {{"video", "videos/broken.mp4"}});
+    ASSERT_TRUE(getFixture().frameUntil([this] { return std::ranges::count(getEventNames(), "fail") > 0; }));
+
+    const test::RecordedEvent& failed = findLastEvent("fail");
+    EXPECT_NE(failed.value.at("message").get<std::string>().find("no video this platform decodes"), std::string::npos);
+    EXPECT_FALSE(failed.value.at("unsupported").get<bool>());
 }
 
 } // namespace haylen::ui

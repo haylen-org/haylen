@@ -1,6 +1,6 @@
 # 🧰 Tools
 
-This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, the timeline, which lays clips and keys along tracks of time under a playhead, the chart, which plots series of numbers that the person reads, zooms and pans, the command palette, which finds a command by a few of its letters and runs it from the keyboard, the inspector, which edits the properties of an object in the editor of each type with undo and redo, and the media views, which show an image to look at closely or play a sound along its waveform. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
+This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, the timeline, which lays clips and keys along tracks of time under a playhead, the chart, which plots series of numbers that the person reads, zooms and pans, the command palette, which finds a command by a few of its letters and runs it from the keyboard, the inspector, which edits the properties of an object in the editor of each type with undo and redo, and the media views, which show an image to look at closely, play a sound along its waveform or play a video with its controls. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
 
 ## Data grids
 
@@ -296,6 +296,16 @@ local ui = require('haylen.ui')
 ui.mount(ui.soundView{sound = 'audio/rain.ogg', bus = 'ambience', loop = true, onSeek = function(event)
     print('The playhead moved to ' .. event.position .. ' seconds.')
 end})
+```
+
+### Video views
+
+A [`videoView`](../lua-api/ui.md#uivideoviewproperties) shows a video file of the package and plays it with its sound, as a file browser previews a clip or a menu plays a trailer. It plays through [`haylen.video`](../lua-api/video.md), so the decoder of the platform decodes the file ahead of the playback on worker threads and the frame only shows the picture of the current time. The bar along the bottom holds the button and the track of the playhead, and `controls = false` leaves the picture alone, which a press plays and pauses. A file that the platform cannot decode shows its reason inside the view and reports the event `fail`, so a preview on Linux, which has no decoder of video files, tells the person why instead of stopping the app. The video pauses when the view stops drawing and closes with its node.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.videoView{video = 'videos/intro.mp4', fit = 'cover', loop = true, playing = true, muted = true, controls = false, aspectRatio = 16 / 9})
 ```
 
 ## Kinds of your own

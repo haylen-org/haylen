@@ -21,6 +21,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/Video.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
@@ -199,7 +200,13 @@ class Context final {
     // Returns the mixer of the app, which the voices of the views play through.
     using MixerSource = std::function<audio::Mixer&()>;
 
-    // The sources a context reads images, fonts, the providers of languages, themes and the textures of styles from, the player of the sounds of the UI, and the sound files and the voices of the views that play them.
+    // Opens a video of the package for a node, which the video plugin keeps current until the node lets it go or ends.
+    using VideoOpener = std::function<std::shared_ptr<graphics::Video>(std::string_view path, const graphics::Video::Options& options, core::Lifetime owner)>;
+
+    // Lets go of a video that a node opened.
+    using VideoCloser = std::function<void(const graphics::Video& video)>;
+
+    // The sources a context reads images, fonts, the providers of languages, themes and the textures of styles from, the player of the sounds of the UI, and the sound files, the voices and the videos of the views that play them.
     struct Sources {
         ImageSource images;
         ImageSizeSource imageSizes;
@@ -213,6 +220,8 @@ class Context final {
         SoundFileSource soundViews;
         VoiceSource voices;
         MixerSource mixer;
+        VideoOpener videos;
+        VideoCloser closedVideos;
     };
 
     Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, const localization::Catalog& textCatalog, const input::Input& devices, core::JobSystem& jobSystem, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
@@ -403,6 +412,10 @@ class Context final {
     // Plays a sound for a node through the mixer, whose voice stops once the owner ends, so a view that goes never leaves its sound playing.
     audio::Mixer::VoiceId playVoice(const audio::Sound& sound, const audio::Mixer::PlayOptions& options, core::Lifetime owner) const;
     [[nodiscard]] audio::Mixer& getMixer() const;
+
+    // Opens a video of a path of the package `content/` folder for a node, which loads in the background and plays until the node closes it or ends, so a view that goes never leaves its video playing.
+    [[nodiscard]] std::shared_ptr<graphics::Video> openVideo(std::string_view path, const graphics::Video::Options& options, core::Lifetime owner) const;
+    void closeVideo(const graphics::Video& video) const;
 
     // Returns the family of a theme font role, or of a UI font name, which throws for a name the UI does not know.
     [[nodiscard]] std::shared_ptr<text::FontFamily> getFontFamily(Theme::Font role) const;
