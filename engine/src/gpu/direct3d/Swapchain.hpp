@@ -11,11 +11,12 @@
 #include <optional>
 #include <type_traits>
 
+#include "gpu/windows/AdvancedColorChanges.hpp"
 #include "haylen/gpu/Surface.hpp"
 
 namespace haylen::gpu::direct3d {
 
-// The flip model swapchain of a window of Windows, which a device of Direct3D 11 makes on its device and a device of Direct3D 12 on its command queue. A transparent window takes its frames through DirectComposition, which composites them with their premultiplied alpha over what lies behind the window, since only a swapchain for composition keeps the alpha. A swapchain without vertical sync presents with tearing where the display allows it, so frames reach the screen without waiting for its refresh. Its buffers take the size of the drawable, which DXGI stretches over the window and DirectComposition scales to it, so a drawable smaller than its window fills the window. The swapchain paces the frames through its frame latency waitable object, which lets one frame wait to be shown at a time, so a frame starts, and reads its input, only once the display can take it. A swapchain of extended range holds half floats of linear light in the color space of `ExtendedRange`, and follows the SDR white of the monitor that shows its window.
+// The flip model swapchain of a window of Windows, which a device of Direct3D 11 makes on its device and a device of Direct3D 12 on its command queue. A transparent window takes its frames through DirectComposition, which composites them with their premultiplied alpha over what lies behind the window, since only a swapchain for composition keeps the alpha. A swapchain without vertical sync presents with tearing where the display allows it, so frames reach the screen without waiting for its refresh. Its buffers take the size of the drawable, which DXGI stretches over the window and DirectComposition scales to it, so a drawable smaller than its window fills the window. The swapchain paces the frames through its frame latency waitable object, which lets one frame wait to be shown at a time, so a frame starts, and reads its input, only once the display can take it. A swapchain of extended range holds half floats of linear light in the color space of `ExtendedRange`, and follows the SDR white of the monitor that shows its window, which it reads again when the window moves to another monitor or the advanced color of the monitor changes.
 class Swapchain final {
   public:
     static constexpr UINT kBufferCount = 3;
@@ -61,7 +62,7 @@ class Swapchain final {
         return size;
     }
 
-    // Reads the SDR white of the monitor that shows the window again when the window moved to another monitor, which the device calls before it shows a frame of extended range.
+    // Reads the SDR white of the monitor that shows the window again when the window moved to another monitor or the advanced color of its monitor changed, which the device calls before it shows a frame of extended range.
     void followMonitor();
 
     // The scale from the values of extended sRGB to the linear light of the swapchain: the SDR white of the monitor over `DisplayHeadroom::kLinearWhite`, or 1 where Windows tells no SDR white.
@@ -103,6 +104,7 @@ class Swapchain final {
     Microsoft::WRL::Wrappers::Event frameReady;
     HWND window = nullptr;
     HMONITOR monitor = nullptr;
+    std::unique_ptr<AdvancedColorChanges> colorChanges;
     float whiteScale = 1.0F;
     UINT flags = 0;
     bool vsync = true;

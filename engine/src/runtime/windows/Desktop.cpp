@@ -12,6 +12,7 @@
 
 #include "core/WideText.hpp"
 #include "gpu/windows/DisplayHeadroom.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -228,6 +229,14 @@ void Desktop::watch() {
     const HWND window = getWindow();
     SetPropW(window, kProperty, this);
     sdlProcedure = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&windowProcedure)));
+
+    // Windows tells no message when the brightness or the SDR white of a monitor changes, only the event of the display information of the window.
+    colorChanges = std::make_unique<gpu::AdvancedColorChanges>(window, [] { Player::postEvent({.type = Event::Type::DisplaysChanged}); });
+    if (!queue.getMissing().empty()) {
+        core::Log::info("{} The headroom of a display follows only the changes of its monitor.", queue.getMissing());
+    } else if (!colorChanges->getMissing().empty()) {
+        core::Log::info("{}", colorChanges->getMissing());
+    }
 }
 
 void Desktop::update() {
@@ -273,10 +282,10 @@ void Desktop::followPointer(math::Vec2 pixel, bool inside) {
 }
 
 LRESULT CALLBACK Desktop::windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    return BoundaryGuard::run(__func__, 0, [&] { return static_cast<const Desktop*>(GetPropW(window, kProperty))->handle(window, message, wParam, lParam); });
+    return BoundaryGuard::run(__func__, 0, [&] { return static_cast<Desktop*>(GetPropW(window, kProperty))->handle(window, message, wParam, lParam); });
 }
 
-LRESULT Desktop::handle(HWND window, UINT message, WPARAM wParam, LPARAM lParam) const {
+LRESULT Desktop::handle(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
     case kStartDragMessage: {
         if (GetAsyncKeyState(VK_LBUTTON) >= 0) {
@@ -314,6 +323,7 @@ LRESULT Desktop::handle(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
         break;
     case WM_DESTROY:
         accessibility->release();
+        colorChanges.reset();
         break;
     case WM_NCDESTROY:
         RemovePropW(window, kProperty);

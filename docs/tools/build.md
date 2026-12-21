@@ -308,6 +308,7 @@ The Android SDK keeps the list `HAYLEN_ANDROID_LIBRARIES` of the same file. The 
 | `dwrite` | Windows | The fonts of the system. |
 | `mfplat`, `mfreadwrite`, `mfuuid` | Windows | The decoding of videos through Media Foundation. |
 | `uiautomationcore` | Windows | The accessibility of the UI for screen readers. |
+| `runtimeobject`, `CoreMessaging` | Windows | The display information of the Windows Runtime, which tells the changes of the brightness and the SDR white of a monitor, and the dispatcher queue of the thread of the window that its events reach. |
 | `android`, `log` | Android | The native activity, the window, the assets and the log. |
 | `EGL` | Android | The context of OpenGL ES. |
 | `jnigraphics` | Android | The pixels of the bitmaps of the video streams of plugins. |

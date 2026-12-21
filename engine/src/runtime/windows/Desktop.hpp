@@ -8,6 +8,8 @@
 #include <string_view>
 #include <vector>
 
+#include "gpu/windows/AdvancedColorChanges.hpp"
+#include "gpu/windows/ThreadQueue.hpp"
 #include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -19,7 +21,7 @@ namespace haylen::platform::windows {
 
 class Accessibility;
 
-// The desktop window of Windows, which the desktop service holds for the process. Desktop points are pixels divided by the scale of the primary display, which sizes the window of `haylen.json` too. Only a layered window lets clicks through, so passthrough follows the mouse every frame and makes the window transparent to clicks outside the regions, while the app keeps hearing the mouse move. The window procedure of SDL gets a procedure in front of it that reports moves and display changes, answers the screen readers through `Accessibility` and starts drags between frames, while the changes of the system reach the observers through `Messages`.
+// The desktop window of Windows, which the desktop service holds for the process. Desktop points are pixels divided by the scale of the primary display, which sizes the window of `haylen.json` too. Only a layered window lets clicks through, so passthrough follows the mouse every frame and makes the window transparent to clicks outside the regions, while the app keeps hearing the mouse move. The window procedure of SDL gets a procedure in front of it that reports moves and display changes, answers the screen readers through `Accessibility` and starts drags between frames, while the changes of the system reach the observers through `Messages`. The desktop holds the dispatcher queue of the thread of the window, which the changes of the advanced color of its monitor reach, so the headroom of the displays follows the brightness and the SDR white while the app runs.
 class Desktop final {
   public:
     explicit Desktop(std::shared_ptr<Accessibility> value);
@@ -64,9 +66,11 @@ class Desktop final {
     [[nodiscard]] bool isOverRegion(math::Vec2 pixel) const;
     void setClickThrough(bool value);
     void followPointer(math::Vec2 pixel, bool inside);
-    [[nodiscard]] LRESULT handle(HWND window, UINT message, WPARAM wParam, LPARAM lParam) const;
+    [[nodiscard]] LRESULT handle(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 
     std::shared_ptr<Accessibility> accessibility;
+    gpu::ThreadQueue queue;
+    std::unique_ptr<gpu::AdvancedColorChanges> colorChanges;
     WNDPROC sdlProcedure = nullptr;
     Window::Passthrough passthrough = Window::Passthrough::Off;
     std::vector<math::Polygon2D::Outline> regions;

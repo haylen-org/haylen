@@ -99,6 +99,7 @@ void Swapchain::showExtendedRange() {
     }
 
     HResult::check(swapchain->SetColorSpace1(ExtendedRange::kColorSpace), "set the color space of extended range");
+    colorChanges = std::make_unique<AdvancedColorChanges>(window, [this] { monitor = nullptr; });
     followMonitor();
 }
 
