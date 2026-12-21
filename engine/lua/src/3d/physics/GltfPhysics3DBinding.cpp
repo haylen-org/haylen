@@ -7,6 +7,7 @@
 #include "3d/physics/JointBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/WorldBinding.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -15,7 +16,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Physics3DPlugin.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -48,7 +48,7 @@ int GltfPhysics3DBinding::addGltf(lua_State* L) {
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
     const haylen::gltf::Document& document = *lua::Userdata::checkShared<haylen::gltf::Document>(L, 2);
     Physics::Options options;
-    options.categories = &lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getCategories();
+    options.categories = &lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getCategories();
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         lua::Table::checkFields(L, 3, {kOptionFields});

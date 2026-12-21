@@ -870,7 +870,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/Graphics3DPlugin.cpp
   src/plugins/Navigation3DPlugin.cpp
   src/plugins/Nodes2DPlugin.cpp
-  src/plugins/Physics3DPlugin.cpp
+  src/3d/physics/Physics3DPlugin.cpp
   src/scenes/PluginScene.cpp
   src/scenes/SceneTypesService.cpp
   src/scenes/ScenesPlugin.cpp

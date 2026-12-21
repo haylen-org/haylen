@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/Vehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
@@ -19,7 +20,6 @@
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "haylen/plugins/Physics3DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::physics3d {
@@ -34,8 +34,8 @@ class VehicleComponent3DTest : public ::testing::Test {
         tree = app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
     }
 
-    [[nodiscard]] plugins::Physics3DPlugin& physics() {
-        return app.engine().getService<plugins::Physics3DPlugin>();
+    [[nodiscard]] physics3d::Physics3DPlugin& physics() {
+        return app.engine().getService<physics3d::Physics3DPlugin>();
     }
 
     // Adds a wheel node with a model under it to the vehicle.

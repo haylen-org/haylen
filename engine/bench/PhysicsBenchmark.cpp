@@ -38,7 +38,7 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
-#include "haylen/plugins/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -79,7 +79,7 @@ class PhysicsBenchmark final {
             measureFluid(jobs, particles);
         }
 
-        plugins::Physics3DPlugin& physics3d = engine.getService<plugins::Physics3DPlugin>();
+        physics3d::Physics3DPlugin& physics3d = engine.getService<physics3d::Physics3DPlugin>();
         for (const int threads : {1, 4}) {
             measurePile3D(physics3d, threads);
         }
@@ -176,7 +176,7 @@ class PhysicsBenchmark final {
     }
 
     // Drops boxes of half a meter into a pit of 30 meters, in a grid of columns.
-    static std::vector<physics3d::Body> addPile3D(plugins::Physics3DPlugin& physics3d, physics3d::World& world, int count) {
+    static std::vector<physics3d::Body> addPile3D(physics3d::Physics3DPlugin& physics3d, physics3d::World& world, int count) {
         const std::shared_ptr<const physics3d::CollisionShape3D> floor = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {30.0F, 1.0F, 30.0F}}});
         const std::shared_ptr<const physics3d::CollisionShape3D> wall = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {1.0F, 20.0F, 30.0F}}});
         const std::shared_ptr<const physics3d::CollisionShape3D> crate = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {0.5F, 0.5F, 0.5F}}});
@@ -193,7 +193,7 @@ class PhysicsBenchmark final {
         return bodies;
     }
 
-    static void measurePile3D(plugins::Physics3DPlugin& physics3d, int threads) {
+    static void measurePile3D(physics3d::Physics3DPlugin& physics3d, int threads) {
         physics3d::WorldSettings settings = physics3d.getDefaultSettings();
         settings.threads = threads;
         const std::shared_ptr<physics3d::World> world = physics3d.createWorld(settings);
@@ -202,7 +202,7 @@ class PhysicsBenchmark final {
     }
 
     // The same pile in a world with room for 65536 contacts, as a bin of thousands of toys asks for, whose steps lay out a contact of the largest kind for each of them.
-    static void measureRoomyPile3D(plugins::Physics3DPlugin& physics3d) {
+    static void measureRoomyPile3D(physics3d::Physics3DPlugin& physics3d) {
         physics3d::WorldSettings settings = physics3d.getDefaultSettings();
         settings.threads = 1;
         settings.maxBodyPairs = 131072;
@@ -213,7 +213,7 @@ class PhysicsBenchmark final {
     }
 
     // A chain of 100 links on point joints that hangs from the world and swings.
-    static void measureChain3D(plugins::Physics3DPlugin& physics3d) {
+    static void measureChain3D(physics3d::Physics3DPlugin& physics3d) {
         const std::shared_ptr<physics3d::World> world = physics3d.createWorld(physics3d.getDefaultSettings());
         const std::shared_ptr<const physics3d::CollisionShape3D> link = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Capsule{.height = 0.6F, .radius = 0.1F}});
         std::optional<physics3d::Body> previous;
@@ -227,7 +227,7 @@ class PhysicsBenchmark final {
         measureSteps3D("3D chain of 100 links on point joints", *world, 0, 240);
     }
 
-    static void measureSync3D(plugins::Physics3DPlugin& physics3d) {
+    static void measureSync3D(physics3d::Physics3DPlugin& physics3d) {
         for (const bool blended : {false, true}) {
             physics3d::WorldSettings settings = physics3d.getDefaultSettings();
             settings.interpolate = blended;
@@ -247,7 +247,7 @@ class PhysicsBenchmark final {
     }
 
     // A thousand guards stand in a grid among a hundred players and look with sights of 12 meters, and listen to a noise of each player, which the world steps with and without the senses.
-    static void measureSenses3D(plugins::Physics3DPlugin& physics3d) {
+    static void measureSenses3D(physics3d::Physics3DPlugin& physics3d) {
         for (const bool sensing : {false, true}) {
             const std::shared_ptr<physics3d::World> world = physics3d.createWorld(physics3d.getDefaultSettings());
             const std::shared_ptr<const physics3d::CollisionShape3D> guardShape = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {0.6F, 1.8F, 0.6F}}});
@@ -283,7 +283,7 @@ class PhysicsBenchmark final {
     }
 
     // Rays, spheres, moving shapes and a batch on the workers meet a settled pile of 2000 crates, from the same random points.
-    static void measureQueries3D(plugins::Physics3DPlugin& physics3d) {
+    static void measureQueries3D(physics3d::Physics3DPlugin& physics3d) {
         const std::shared_ptr<physics3d::World> world = physics3d.createWorld(physics3d.getDefaultSettings());
         static_cast<void>(addPile3D(physics3d, *world, 2000));
         for (int step = 0; step < 300; ++step) {
@@ -329,7 +329,7 @@ class PhysicsBenchmark final {
     }
 
     // The pile of crates steps with the events of every contact reported, then inside a wind field that acts on every crate before each step.
-    static void measureEvents3D(plugins::Physics3DPlugin& physics3d) {
+    static void measureEvents3D(physics3d::Physics3DPlugin& physics3d) {
         physics3d::WorldSettings settings = physics3d.getDefaultSettings();
         settings.sleepEnabled = false;
         const std::shared_ptr<physics3d::World> world = physics3d.createWorld(settings);

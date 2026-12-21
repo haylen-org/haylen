@@ -9,6 +9,7 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -23,7 +24,6 @@
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/TypeInspector.hpp"
 #include "haylen/math/Vec3.hpp"
-#include "haylen/plugins/Physics3DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::physics3d {
@@ -38,8 +38,8 @@ class PhysicsTypes3DTest : public ::testing::Test {
         crate = world->addBody({.type = Body::Type::Dynamic, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}})});
     }
 
-    [[nodiscard]] plugins::Physics3DPlugin& physics() {
-        return app.engine().getService<plugins::Physics3DPlugin>();
+    [[nodiscard]] physics3d::Physics3DPlugin& physics() {
+        return app.engine().getService<physics3d::Physics3DPlugin>();
     }
 
     [[nodiscard]] const core::TypeDescriptor& bodyType() {

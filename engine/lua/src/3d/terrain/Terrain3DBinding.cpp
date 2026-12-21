@@ -18,6 +18,7 @@
 #include "3d/terrain/TerrainTiles3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/terrain/TerrainScatter3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
@@ -28,7 +29,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Physics3DPlugin.hpp"
 
 namespace haylen::lua::terrain3d {
 
@@ -350,7 +350,7 @@ int Terrain3DBinding::newChunkMesh(lua_State* L) {
 int Terrain3DBinding::newCollisionShape(lua_State* L) {
     const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
     const haylen::physics3d::CollisionShape3D::Settings settings{.geometry = terrain.toHeightField()};
-    lua::physics3d::CollisionShape3DBinding::push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().createShape(settings));
+    lua::physics3d::CollisionShape3DBinding::push(L, lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().createShape(settings));
     return 1;
 }
 

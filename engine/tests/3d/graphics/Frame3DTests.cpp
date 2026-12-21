@@ -32,6 +32,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
@@ -44,7 +45,6 @@
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "haylen/plugins/Physics3DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -114,7 +114,7 @@ class Frame3DTest : public ::testing::Test {
 
     // A floor without friction, and boxes that spin on it without end, each moving its node from its body.
     void addBoxes() {
-        plugins::Physics3DPlugin& physics = fixture.engine().getService<plugins::Physics3DPlugin>();
+        physics3d::Physics3DPlugin& physics = fixture.engine().getService<physics3d::Physics3DPlugin>();
         physicsWorld = physics.createWorld(physics.getDefaultSettings());
         const math::Vec3 floorSize{20.0F, 1.0F, 20.0F};
         const std::shared_ptr<const physics3d::CollisionShape3D> floorShape = physics.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = floorSize}});

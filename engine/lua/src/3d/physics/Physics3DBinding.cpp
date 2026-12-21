@@ -25,6 +25,7 @@
 #include "3d/physics/WheeledVehicle3DBinding.hpp"
 #include "3d/physics/World3DQueryBinding.hpp"
 #include "3d/physics/WorldBinding.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -32,14 +33,13 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Physics3DPlugin.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::physics3d {
 
 // Creates a world with `newWorld({gravity, collisionSteps, velocitySteps, positionSteps, sleepEnabled, timeBeforeSleep, sleepVelocity, speculativeContactDistance, penetrationSlop, restitutionThreshold, hitThreshold, maxBodies, maxBodyPairs, maxContactConstraints, threads, interpolate, enhancedInternalEdgeRemoval, owner})`, whose settings start from the `physics3d` section of `haylen.json`. The world ends with its owner.
 int Physics3DBinding::newWorld(lua_State* L) {
-    haylen::plugins::Physics3DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>();
+    haylen::physics3d::Physics3DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>();
     haylen::physics3d::WorldSettings settings = plugin.getDefaultSettings();
     int owner = 0;
     if (!lua_isnoneornil(L, 1)) {
@@ -76,7 +76,7 @@ int Physics3DBinding::newWorld(lua_State* L) {
 
     const std::shared_ptr<haylen::physics3d::World> world = plugin.createWorld(settings);
     if (owner != 0) {
-        lua::Owners::add(L, owner, std::make_shared<haylen::plugins::Physics3DPlugin::OwnedWorld>(world));
+        lua::Owners::add(L, owner, std::make_shared<haylen::physics3d::Physics3DPlugin::OwnedWorld>(world));
         lua_remove(L, owner);
     }
 
@@ -94,20 +94,20 @@ void Physics3DBinding::pushBody(lua_State* L, int worldIndex, const haylen::phys
 
 // Returns the bit of a category of `physics3d.categories` in `haylen.json` with `category(name)`.
 int Physics3DBinding::getCategory(lua_State* L) {
-    const std::uint32_t bit = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getCategories().getBit(luaL_checkstring(L, 1));
+    const std::uint32_t bit = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getCategories().getBit(luaL_checkstring(L, 1));
     lua_pushinteger(L, static_cast<lua_Integer>(bit));
     return 1;
 }
 
 // Returns the names of the categories with `categories()`, in the order of their bits.
 int Physics3DBinding::getCategories(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getCategories().getNames());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getCategories().getNames());
     return 1;
 }
 
 // Returns the names of the registered backends with `backends()`, in the order of their names.
 int Physics3DBinding::getBackends(lua_State* L) {
-    const std::vector<std::string> names = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getBackends().getNames();
+    const std::vector<std::string> names = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().getNames();
     lua::Stack::push(L, names);
     return 1;
 }

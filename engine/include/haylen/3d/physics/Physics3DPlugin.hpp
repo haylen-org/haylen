@@ -34,7 +34,7 @@ class VehicleComponent3D;
 class VehicleWheelComponent3D;
 } // namespace haylen::physics3d
 
-namespace haylen::plugins {
+namespace haylen::physics3d {
 
 // Holds the backends of 3D physics, with the built-in `jolt` registered as the selected one, and the settings that the `physics3d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It registers the `body`, `vehicle` and `vehicleWheel` component types of 3D nodes, which build in the world that their tree is attached to with `attachTree`.
 class Physics3DPlugin final : public core::Plugin {
@@ -42,7 +42,7 @@ class Physics3DPlugin final : public core::Plugin {
     // The world of an owner, which ends with its owner, such as the scene that made it. Blocking it changes nothing, since the app decides when a world steps.
     class OwnedWorld final : public core::Connection::Link {
       public:
-        explicit OwnedWorld(const std::shared_ptr<physics3d::World>& owned);
+        explicit OwnedWorld(const std::shared_ptr<World>& owned);
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override;
@@ -50,7 +50,7 @@ class Physics3DPlugin final : public core::Plugin {
         [[nodiscard]] bool isBlocked() const noexcept override;
 
       private:
-        std::weak_ptr<physics3d::World> world;
+        std::weak_ptr<World> world;
         bool blocked = false;
     };
 
@@ -71,63 +71,63 @@ class Physics3DPlugin final : public core::Plugin {
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    [[nodiscard]] physics3d::BackendRegistry& getBackends() noexcept {
+    [[nodiscard]] BackendRegistry& getBackends() noexcept {
         return backends;
     }
 
     // The settings of `haylen.json` that every world starts from, with as many threads as the workers of the engine, up to `kDefaultThreads`.
-    [[nodiscard]] const physics3d::WorldSettings& getDefaultSettings() const noexcept {
+    [[nodiscard]] const WorldSettings& getDefaultSettings() const noexcept {
         return defaults;
     }
 
     // The names of the collision categories of `physics3d.categories` in `haylen.json`.
-    [[nodiscard]] const physics3d::CollisionCategories& getCategories() const noexcept {
+    [[nodiscard]] const CollisionCategories& getCategories() const noexcept {
         return categories;
     }
 
-    // Makes a world with the selected backend on the job system of the engine, which the plugin follows while it lives. Throws as `physics3d::World` does.
-    [[nodiscard]] std::shared_ptr<physics3d::World> createWorld(const physics3d::WorldSettings& settings);
+    // Makes a world with the selected backend on the job system of the engine, which the plugin follows while it lives. Throws as `World` does.
+    [[nodiscard]] std::shared_ptr<World> createWorld(const WorldSettings& settings);
 
-    // Makes a shape with the selected backend. Throws as `physics3d::Backend::createShape` does.
-    [[nodiscard]] std::shared_ptr<const physics3d::CollisionShape3D> createShape(const physics3d::CollisionShape3D::Settings& settings) const;
+    // Makes a shape with the selected backend. Throws as `Backend::createShape` does.
+    [[nodiscard]] std::shared_ptr<const CollisionShape3D> createShape(const CollisionShape3D::Settings& settings) const;
 
     // Makes a shape with the selected backend on the task pool, which suits meshes, hulls and heightfields, and hands the shape or the sentence of its failure to the completion on the frame thread.
-    using ShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const physics3d::CollisionShape3D>>)>;
-    void createShapeAsync(physics3d::CollisionShape3D::Settings settings, ShapeCompletion completion) const;
+    using ShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const CollisionShape3D>>)>;
+    void createShapeAsync(CollisionShape3D::Settings settings, ShapeCompletion completion) const;
 
-    // Makes a template of soft bodies with the selected backend, at once or on the task pool, which suits a large cloth, and hands the template or the sentence of its failure to the completion on the frame thread. Throws as `physics3d::Backend::createSoftBodyShape` does.
-    [[nodiscard]] std::shared_ptr<const physics3d::SoftBodyShape3D> createSoftBodyShape(const physics3d::SoftBodyShape3D::Settings& settings) const;
-    using SoftBodyShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const physics3d::SoftBodyShape3D>>)>;
-    void createSoftBodyShapeAsync(physics3d::SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion) const;
+    // Makes a template of soft bodies with the selected backend, at once or on the task pool, which suits a large cloth, and hands the template or the sentence of its failure to the completion on the frame thread. Throws as `Backend::createSoftBodyShape` does.
+    [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> createSoftBodyShape(const SoftBodyShape3D::Settings& settings) const;
+    using SoftBodyShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const SoftBodyShape3D>>)>;
+    void createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion) const;
 
     // Attaches a tree of 3D nodes to a world, in place of the world it had, so the physics components of the tree, such as its vehicles, build in that world. The attachment ends with the tree, with the world or with `detachTree`.
-    void attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<physics3d::World>& world);
+    void attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<World>& world);
     void detachTree(const nodes3d::NodeTree3D& tree);
 
     // The world that the tree is attached to while it lives, or null.
-    [[nodiscard]] std::shared_ptr<physics3d::World> findTreeWorld(const nodes3d::NodeTree3D& tree) const;
+    [[nodiscard]] std::shared_ptr<World> findTreeWorld(const nodes3d::NodeTree3D& tree) const;
 
-    // The `vehicle` component type, whose handle is `physics3d::Vehicle3D`, and the `vehicleWheel` type of its wheels.
+    // The `vehicle` component type, whose handle is `Vehicle3D`, and the `vehicleWheel` type of its wheels.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getVehicleType() const noexcept;
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getVehicleWheelType() const noexcept;
 
     // The `body` component type, a rigid body whose dynamic body moves its node, and the body that a component of it built, or nothing while it waits for a world or for its node to turn on. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getBodyType() const noexcept;
-    [[nodiscard]] std::optional<physics3d::Body> findBody(const nodes::Component& component) const;
+    [[nodiscard]] std::optional<Body> findBody(const nodes::Component& component) const;
 
   private:
     // Whether a world has awake bodies, which move at its next step.
     [[nodiscard]] bool isMoving() const;
 
     core::Engine* running = nullptr;
-    physics3d::BackendRegistry backends;
-    physics3d::WorldSettings defaults;
-    physics3d::CollisionCategories categories;
-    LiveObjects<physics3d::World> worlds;
-    std::shared_ptr<physics3d::TreeWorlds3D> treeWorlds;
-    std::shared_ptr<physics3d::BodyComponent3D> body;
-    std::shared_ptr<physics3d::VehicleWheelComponent3D> vehicleWheel;
-    std::shared_ptr<physics3d::VehicleComponent3D> vehicle;
+    BackendRegistry backends;
+    WorldSettings defaults;
+    CollisionCategories categories;
+    plugins::LiveObjects<World> worlds;
+    std::shared_ptr<TreeWorlds3D> treeWorlds;
+    std::shared_ptr<BodyComponent3D> body;
+    std::shared_ptr<VehicleWheelComponent3D> vehicleWheel;
+    std::shared_ptr<VehicleComponent3D> vehicle;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::physics3d

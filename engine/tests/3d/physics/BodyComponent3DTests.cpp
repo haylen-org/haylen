@@ -10,6 +10,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Variant.hpp"
@@ -17,7 +18,6 @@
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "haylen/plugins/Physics3DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -35,8 +35,8 @@ class BodyComponent3DTest : public ::testing::Test {
         physics().attachTree(tree, world);
     }
 
-    [[nodiscard]] plugins::Physics3DPlugin& physics() {
-        return app.engine().getService<plugins::Physics3DPlugin>();
+    [[nodiscard]] physics3d::Physics3DPlugin& physics() {
+        return app.engine().getService<physics3d::Physics3DPlugin>();
     }
 
     nodes::Component addBody(math::Vec3 position, const core::Json& options = core::Json::object()) {

@@ -8,6 +8,7 @@
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -16,7 +17,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Physics3DPlugin.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -107,7 +107,7 @@ int Fracture3DBinding::cutShape(lua_State* L) {
         seed = readSeed(L, 3, seed);
     }
 
-    const haylen::physics3d::Backend& backend = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getBackends().getSelected();
+    const haylen::physics3d::Backend& backend = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().getSelected();
     pushPieces(L, Fracture3D::cut(backend, *shape, point, cuts, seed, minPieceSize));
     return 1;
 }
@@ -126,7 +126,7 @@ int Fracture3DBinding::splitVoronoi(lua_State* L) {
         seed = readSeed(L, 3, seed);
     }
 
-    const haylen::physics3d::Backend& backend = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getBackends().getSelected();
+    const haylen::physics3d::Backend& backend = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().getSelected();
     pushPieces(L, Fracture3D::splitVoronoi(backend, *shape, static_cast<std::size_t>(count), seed, minPieceSize));
     return 1;
 }
@@ -135,7 +135,7 @@ int Fracture3DBinding::splitVoronoi(lua_State* L) {
 int Fracture3DBinding::piecesFromGltf(lua_State* L) {
     const haylen::gltf::Document& document = lua::Userdata::check<haylen::gltf::Document>(L, 1);
     const std::size_t node = lua::gltf::GltfBinding::checkObject(L, 2, "nodes", document.nodes.size());
-    const haylen::physics3d::Backend& backend = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getBackends().getSelected();
+    const haylen::physics3d::Backend& backend = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().getSelected();
     pushPieces(L, Fracture3D::piecesFromGltf(backend, document, node));
     return 1;
 }

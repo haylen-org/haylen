@@ -12,6 +12,7 @@
 #include "3d/physics/VehicleParts3DBinding.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/World.hpp"
@@ -22,7 +23,6 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/nodes/Component.hpp"
-#include "haylen/plugins/Physics3DPlugin.hpp"
 #include "nodes/ComponentBinding.hpp"
 
 namespace haylen::lua::physics3d {
@@ -55,7 +55,7 @@ void Vehicle3DBinding::addFunctions(lua_State* L) {
 int Vehicle3DBinding::attachTree(lua_State* L) {
     const std::shared_ptr<haylen::nodes3d::NodeTree3D>& tree = lua::Userdata::checkShared<haylen::nodes3d::NodeTree3D>(L, 1);
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 2);
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().attachTree(tree, world);
+    lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().attachTree(tree, world);
     lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
     lua_pushvalue(L, 2);
     lua_rawsetp(L, -2, world.get());
@@ -65,7 +65,7 @@ int Vehicle3DBinding::attachTree(lua_State* L) {
 
 int Vehicle3DBinding::detachTree(lua_State* L) {
     const haylen::nodes3d::NodeTree3D& tree = lua::Userdata::check<haylen::nodes3d::NodeTree3D>(L, 1);
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().detachTree(tree);
+    lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().detachTree(tree);
     return 0;
 }
 
@@ -88,7 +88,7 @@ void Vehicle3DBinding::pushWorld(lua_State* L, const Vehicle3D& vehicle) {
 }
 
 void Vehicle3DBinding::pushTreeWorld(lua_State* L, const haylen::nodes::Node& node) {
-    const std::shared_ptr<haylen::physics3d::World> world = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().findTreeWorld(haylen::nodes3d::Node3D::from(node).getTree());
+    const std::shared_ptr<haylen::physics3d::World> world = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().findTreeWorld(haylen::nodes3d::Node3D::from(node).getTree());
     lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
     if (world == nullptr) {
         lua_pop(L, 1);
@@ -103,7 +103,7 @@ void Vehicle3DBinding::pushTreeWorld(lua_State* L, const haylen::nodes::Node& no
 // Returns the body of a body component with `body(component)`, or nil while the body waits for a world or for its node to turn on, or while Lua holds no object of its world.
 int Vehicle3DBinding::componentBody(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
-    const std::optional<haylen::physics3d::Body> built = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().findBody(component);
+    const std::optional<haylen::physics3d::Body> built = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().findBody(component);
     if (!built) {
         lua_pushnil(L);
         return 1;

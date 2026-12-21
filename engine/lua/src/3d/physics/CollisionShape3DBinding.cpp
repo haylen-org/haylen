@@ -17,6 +17,7 @@
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/spatial/MeshBvhBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -27,7 +28,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Physics3DPlugin.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -60,7 +60,7 @@ template <typename Geometry> CollisionShape3D::Settings CollisionShape3DBinding:
 }
 
 int CollisionShape3DBinding::make(lua_State* L, const CollisionShape3D::Settings& settings) {
-    push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().createShape(settings));
+    push(L, lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().createShape(settings));
     return 1;
 }
 
@@ -69,7 +69,7 @@ int CollisionShape3DBinding::makeAsync(lua_State* L, CollisionShape3D::Settings 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getService<haylen::plugins::Physics3DPlugin>().createShapeAsync(std::move(settings), [promise](haylen::core::JobSystem::Result<std::shared_ptr<const CollisionShape3D>> result) {
+    engine.getService<haylen::physics3d::Physics3DPlugin>().createShapeAsync(std::move(settings), [promise](haylen::core::JobSystem::Result<std::shared_ptr<const CollisionShape3D>> result) {
         promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<const CollisionShape3D>& shape) { push(state, shape); });
     });
     // clang-format on

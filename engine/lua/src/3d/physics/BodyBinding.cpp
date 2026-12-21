@@ -8,6 +8,7 @@
 
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -15,7 +16,6 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Physics3DPlugin.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -124,7 +124,7 @@ Body::Options BodyBinding::readOptions(lua_State* L, int index) {
 
 std::uint32_t BodyBinding::readBits(lua_State* L, int index, std::string_view subject, std::string_view option) {
     if (lua_type(L, index) == LUA_TSTRING) {
-        return lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getCategories().getBit(lua_tostring(L, index));
+        return lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getCategories().getBit(lua_tostring(L, index));
     }
 
     int whole = 0;
