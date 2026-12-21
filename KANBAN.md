@@ -15681,7 +15681,7 @@ Etapa: multijogador. Os jogadores concordam no relógio da partida e no número 
 - **Priority:** high
 - **Complexity:** 9
 - **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
-- **Progress:** A base está no `main`: `core::Snapshots` (`haylen.snapshots`), `net::CommandHistory` e a retenção dos sons enquanto passos rodam de novo, com o contrato na versão 94. Faltam as partes de cada contexto: os timers e os tweens (linha do núcleo), a física 2D com foto, volta e um hash igual em todas as plataformas e as partículas 2D (linha de renderização), e a física 3D, os nós, as animações e as partículas 3D (linha 3D).
+- **Progress:** No `main`: `core::Snapshots` (`haylen.snapshots`), `net::CommandHistory`, a retenção dos sons enquanto passos rodam de novo, os timers e os tweens de passo (`timer.newScheduler` e `tween.newScheduler`, com as curvas e a trigonometria determinísticas em toda plataforma) e os animadores do 2D e do 3D como partes das fotos. Faltam a física 2D com foto, volta e um hash igual em todas as plataformas e as partículas 2D (linha de renderização), e a física 3D, os nós e as partículas 3D (linha 3D).
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
