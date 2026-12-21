@@ -166,6 +166,35 @@ TEST_F(NullDeviceTest, ChecksDrawsAndRecordsTheFramesWithoutAllocatingOnceSteady
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
+// A device lost in the middle of a pass, as a reset of the GPU leaves it, ends that frame without an exception, makes inert objects that every destroy ignores, draws nothing and fails its reads with the sentence of a copy that the GPU never finished.
+TEST_F(NullDeviceTest, ActsTheSameWayOnEveryCallOnceLost) {
+    NullDevice device;
+    const Device::Program program = device.makeProgram({.label = "empty"});
+    const std::array<Device::ColorTarget, 1> colors{{{.writeMask = Device::ColorMask::Rgb}}};
+    const Device::Pipeline pipeline = device.makePipeline({.program = program, .colors = colors, .swapchain = true, .label = "swapchain"});
+    device.beginPass({});
+    device.pushDebugGroup("lost");
+
+    device.lose();
+    EXPECT_NO_THROW(device.applyPipeline(pipeline));
+    EXPECT_NO_THROW(device.draw(0, 3, 1));
+    EXPECT_NO_THROW(device.endPass());
+    EXPECT_NO_THROW(device.commit());
+
+    const Device::Image image = device.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "target"});
+    EXPECT_FALSE(image.isValid());
+    EXPECT_NO_THROW(drawFrame(device, {}));
+    EXPECT_NO_THROW(device.destroy(image));
+
+    const std::unique_ptr<Device::Readback> read = device.readImage(image, 2, 2, Device::ReadbackLayout::Rgba8);
+    try {
+        static_cast<void>(read->poll());
+        ADD_FAILURE() << "A read of a lost device delivered pixels.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_EQ(std::string(error.what()), "The GPU could not hand over the pixels of a render target, as when its device is lost. Read again once the app has its new graphics device.");
+    }
+}
+
 // Images fit their type, layers, mip levels and sample count, textures bring the pixels of every layer of every level, and depth formats belong to depth stencil images alone.
 TEST_F(NullDeviceTest, ChecksTheShapeLevelsAndFormatOfImages) {
     NullDevice device;

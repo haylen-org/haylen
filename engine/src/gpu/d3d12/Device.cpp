@@ -488,6 +488,10 @@ void Device::setListState(BufferRecord& record, D3D12_RESOURCE_STATES state) con
 
 // A buffer that copies or the list of the passes write, a copy source, which the readbacks of the transfer list read, and storage, which stages read as shader resources, take resources of their own, whose states no other buffer shares.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
     const BufferUsage& usage = description.usage;
     const bool own = isWrittenBetweenPasses(description) || usage.copySource || usage.storage;
@@ -625,6 +629,10 @@ void Device::stagePixels(const ImageRecord& image, std::span<const std::span<con
 
 // A dynamic image of more than one mip level of a format whose mip levels the device generates takes the render target flag, since `MipmapGenerator` draws its smaller levels. Cubes and cube arrays are arrays of faces that views read as cubes, and depth images are typeless resources that depth stencil views write and shader resource views sample.
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
     const bool depth = ImageInfo::isDepth(desc.format);
     const bool generates = desc.kind == ImageKind::Dynamic && desc.mipLevels > 1 && capabilities.getFormat(desc.format).mipmaps;
@@ -659,6 +667,10 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 
 // The view shares the resource of its image and rests in its state, and the image keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     ImageRecord& image = images.get(desc.image.id);
     const ImageRules::Description description = ImageRules::checkView(image.description, desc, capabilities);
     RetireQueue<Garbage>::Hold room = garbage.hold();
@@ -673,6 +685,10 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 }
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
     const D3D12_SAMPLER_DESC made = StateDescriptions::makeSampler(desc);
     RetireQueue<Garbage>::Hold room = garbage.hold();
@@ -684,6 +700,10 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
 }
 
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ProgramSlots::Description slots = direct3d::ShaderRegisters::check(desc, capabilities);
     ProgramRecord record{.layout = rootSignatures->make(desc), .slots = slots};
     record.vertexCode = compiler->compile(desc.vertex, desc.label);
@@ -692,6 +712,10 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 }
 
 void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
+    if (isLost()) {
+        return;
+    }
+
     compiler->prepare(desc);
 }
 
@@ -701,6 +725,10 @@ int Device::getSwapchainSampleCount() const noexcept {
 }
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ProgramRecord& program = programs.get(desc.program.id);
     PipelineRecord record{.layout = program.layout, .description = PipelineRules::check(desc, program.slots, capabilities), .topology = StateDescriptions::toTopology(desc.primitive), .indexFormat = Formats::getIndexFormat(desc.indexType), .swapchain = desc.swapchain, .vertexCode = program.vertexCode, .fragmentCode = program.fragmentCode};
     for (std::size_t index = 0; index < desc.buffers.size(); ++index) {
@@ -835,6 +863,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
 
 // A stream buffer takes the bytes in the transfer list, before the passes of the frame that read them, and the other buffers take them in the list of the passes at the place of the write.
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
@@ -855,6 +887,10 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
 
 // A copy promotes its source from the state that the list gave it, as a draw does, and a source that a write of the list left in its read states reads as it is.
 void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferRecord& from = buffers.get(source.id);
     BufferRecord& to = buffers.get(destination.id);
@@ -880,6 +916,10 @@ void Device::copyIntoBuffer(BufferRecord& record, std::size_t offset, ID3D12Reso
 }
 
 void Device::writeImages(std::span<const ImageWrite> writes) {
+    if (isLost()) {
+        return;
+    }
+
     rules.writeImages();
     for (const ImageWrite& write : writes) {
         ImageRules::checkWrite(images.get(write.image.id).description, write);
@@ -972,6 +1012,10 @@ D3D12_GPU_DESCRIPTOR_HANDLE Device::writeTextureTable(D3D12_CPU_DESCRIPTOR_HANDL
 
 // Each smaller level moves alone into the state of a render target while the level above it rests in the state that shaders read, and returns once its draws end, so the next level reads what they wrote. The draws set their own pipeline, root signature and tables, which the next draws of the frame set again.
 void Device::generateMipmaps(Image image) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::Mipmaps);
     ImageRecord& record = images.get(image.id);
     const ImageRules::Description& description = record.description;
@@ -1121,6 +1165,10 @@ void Device::setViewportAndScissor(int width, int height) {
 
 // The rules check the pass before the device records anything, and a pass whose recording fails closes again, so it leaves no pass open. The surfaces beyond the window draw with the samples of the window.
 void Device::beginPass(const PassDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
     const std::optional<int> samples = findChain(desc.surface) != nullptr ? std::optional<int>(pipelineSampleCount) : std::nullopt;
     const PassRules::Extent extent = rules.beginPass(desc, capabilities, samples, [this](Image image) { return findImage(image); });
     try {
@@ -1343,6 +1391,10 @@ D3D12_CPU_DESCRIPTOR_HANDLE Device::getAttachment(ImageRecord& image, int mipLev
 }
 
 void Device::applyViewport(const math::Rect& pixels) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyRectangle(pixels);
     if (skipping) {
         return;
@@ -1353,6 +1405,10 @@ void Device::applyViewport(const math::Rect& pixels) {
 }
 
 void Device::applyScissor(const math::Rect& pixels) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyRectangle(pixels);
     if (skipping) {
         return;
@@ -1364,6 +1420,10 @@ void Device::applyScissor(const math::Rect& pixels) {
 
 // A new root signature drops every root argument, so the tables are set again for the next draw.
 void Device::applyPipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     const PipelineRecord& record = pipelines.get(pipeline.id);
     rules.applyPipeline(pipeline, record.description);
@@ -1393,6 +1453,10 @@ void Device::applyPipeline(Pipeline pipeline) {
 }
 
 void Device::applyBindings(const Bindings& bindings) {
+    if (isLost()) {
+        return;
+    }
+
     // clang-format off
     const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
         const BufferRecord* record = buffers.find(buffer.id);
@@ -1548,6 +1612,10 @@ bool Device::applyTable(std::size_t table, int parameter, std::span<const D3D12_
 }
 
 void Device::applyUniforms(int slot, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyUniforms(slot, data.size());
     if (skipping) {
         return;
@@ -1561,6 +1629,10 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     stencilReference = value;
     if (frameOpen) {
@@ -1569,6 +1641,10 @@ void Device::applyStencilReference(std::uint8_t value) {
 }
 
 void Device::applyBlendColor(math::Color value) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     blendColor = {value.r, value.g, value.b, value.a};
     if (frameOpen) {
@@ -1577,6 +1653,10 @@ void Device::applyBlendColor(math::Color value) {
 }
 
 void Device::draw(int first, int count, int instances) {
+    if (isLost()) {
+        return;
+    }
+
     rules.draw(first, count, instances);
     if (skipping || count == 0 || instances == 0) {
         return;
@@ -1593,6 +1673,10 @@ void Device::draw(int first, int count, int instances) {
 }
 
 void Device::endPass() {
+    if (isLost()) {
+        return;
+    }
+
     rules.endPass();
     if (pass.labeled) {
         endMarker();
@@ -1614,11 +1698,19 @@ void Device::endPass() {
 }
 
 void Device::pushDebugGroup(std::string_view name) {
+    if (isLost()) {
+        return;
+    }
+
     rules.pushDebugGroup(name);
     beginMarker(name);
 }
 
 void Device::popDebugGroup() {
+    if (isLost()) {
+        return;
+    }
+
     rules.popDebugGroup();
     endMarker();
 }
@@ -1637,7 +1729,13 @@ void Device::endMarker() {
     }
 }
 
+// A lost device ends its frame wherever it stood and records nothing.
 void Device::commit() {
+    if (isLost()) {
+        rules.abandonFrame();
+        return;
+    }
+
     rules.commit();
 
     openFrame();
@@ -1817,6 +1915,10 @@ void Device::attachSurface(const Surface& target) {
 }
 
 std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
+    if (isLost()) {
+        return MappedReadback::lostImage();
+    }
+
     rules.readImage();
     const ImageRecord& record = images.get(image.id);
     const ImageRules::Description& description = record.description;
@@ -1844,6 +1946,10 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
 // The copy runs in the transfer list of the frame that the next commit submits, before its passes, so it reads what the committed frames left in the buffer, and the device keeps the copy until that frame finished, as it does for the copy of an image.
 std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
+    if (isLost()) {
+        return MappedReadback::lostBuffer();
+    }
+
     rules.readBuffer();
 
     const BufferRecord& record = buffers.get(buffer.id);

@@ -246,6 +246,10 @@ UINT Device::getByteWidth(const BufferRules::Description& description) noexcept 
 
 // The CPU maps a stream buffer, which hands the GPU a fresh copy every frame, and an immutable buffer keeps its data, while the other buffers, the destinations of copies, storage and the buffers that only serve as the source of copies, which Direct3D 11 neither maps nor makes immutable without a bind flag, keep their bytes in GPU memory and take new ones through copies.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
     const BufferUsage& usage = description.usage;
     const bool mapped = description.update == BufferUpdate::Stream && !usage.storage;
@@ -359,6 +363,10 @@ UINT Device::getSubresource(const ImageRules::Description& description, int mipL
 
 // A dynamic image or a render target of more than one mip level, of a format whose mip levels the driver generates, takes the binds that `GenerateMips` draws through. Cubes and cube arrays are arrays of faces that views read as cubes, and depth images are typeless resources that depth stencil views write and shader resource views sample.
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
     const bool generates = (desc.kind == ImageKind::Dynamic || desc.kind == ImageKind::RenderTarget) && desc.mipLevels > 1 && capabilities.getFormat(desc.format).mipmaps;
 
@@ -410,6 +418,10 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 
 // The view shares the resource of its image, which keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     ImageRecord& image = images.get(desc.image.id);
     const ImageRules::Description description = ImageRules::checkView(image.description, desc, capabilities);
     image.views.reserve(image.views.size() + 1);
@@ -422,6 +434,10 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 }
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
     ComPtr<ID3D11SamplerState> sampler = StateObjects::makeSampler(*device.Get(), desc);
     setName(*sampler.Get(), desc.label);
@@ -465,6 +481,10 @@ std::vector<Device::Register> Device::readRegisters(std::span<const SamplerBindi
 }
 
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     ProgramRecord record{.slots = direct3d::ShaderRegisters::check(desc, capabilities)};
     for (const BlockBinding& block : desc.blocks) {
         if (block.binding >= D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT) {
@@ -488,10 +508,18 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 }
 
 void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
+    if (isLost()) {
+        return;
+    }
+
     compiler->prepare(desc);
 }
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ProgramRecord& program = programs.get(desc.program.id);
     const PipelineRules::Description description = PipelineRules::check(desc, program.slots, capabilities);
 
@@ -562,6 +590,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
 }
 
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
@@ -613,6 +645,10 @@ void Device::writeCopied(const BufferRecord& record, std::size_t offset, std::sp
 
 // The context orders the copy with the passes, writes and copies around it.
 void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& from = buffers.get(source.id);
     const BufferRecord& to = buffers.get(destination.id);
@@ -626,6 +662,10 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
 
 // Direct3D 11 copies no buffer into a texture, so the driver stages the pixels of the box in the subresource of the mip level and layer, or in the slice of a volume, and a write of the whole of an image of one subresource lets it hand the GPU a fresh copy instead of waiting for the frames that read the old one.
 void Device::writeImages(std::span<const ImageWrite> writes) {
+    if (isLost()) {
+        return;
+    }
+
     rules.writeImages();
     for (const ImageWrite& write : writes) {
         ImageRules::checkWrite(images.get(write.image.id).description, write);
@@ -651,6 +691,10 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
 
 // The driver fills the smaller mip levels from the first one through the view of the whole image, at this point of the commands of the context.
 void Device::generateMipmaps(Image image) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::Mipmaps);
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkMipmaps(record.description, capabilities);
@@ -807,6 +851,10 @@ void Device::setViewportAndScissor(int width, int height) {
 
 // The rules check the pass before the device records anything, and a pass whose recording fails closes again, so it leaves no pass open. The surfaces beyond the window draw with the samples of the window.
 void Device::beginPass(const PassDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
     const std::optional<int> samples = findChain(desc.surface) != nullptr ? std::optional<int>(swapchainSampleCount) : std::nullopt;
     const PassRules::Extent extent = rules.beginPass(desc, capabilities, samples, [this](Image image) { return findImage(image); });
     try {
@@ -973,6 +1021,10 @@ Device::Attachment& Device::getAttachment(ImageRecord& image, int mipLevel, int 
 }
 
 void Device::applyViewport(const math::Rect& pixels) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyRectangle(pixels);
     if (skipping) {
         return;
@@ -983,6 +1035,10 @@ void Device::applyViewport(const math::Rect& pixels) {
 }
 
 void Device::applyScissor(const math::Rect& pixels) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyRectangle(pixels);
     if (skipping) {
         return;
@@ -993,6 +1049,10 @@ void Device::applyScissor(const math::Rect& pixels) {
 }
 
 void Device::applyPipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     const PipelineRecord& record = pipelines.get(pipeline.id);
     rules.applyPipeline(pipeline, record.description);
@@ -1042,6 +1102,10 @@ void Device::applyPipeline(Pipeline pipeline) {
 }
 
 void Device::applyBindings(const Bindings& bindings) {
+    if (isLost()) {
+        return;
+    }
+
     // clang-format off
     const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
         const BufferRecord* record = buffers.find(buffer.id);
@@ -1160,6 +1224,10 @@ void Device::applySamplers(const PipelineRecord& pipeline, const Bindings& bindi
 
 // Each draw reads its uniforms from its own window of the ring.
 void Device::applyUniforms(int slot, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyUniforms(slot, data.size());
     if (skipping) {
         return;
@@ -1212,6 +1280,10 @@ void Device::rewriteBlocks(const PipelineRecord& pipeline, std::size_t written) 
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     stencilReference = value;
     if (!skipping && bound.depthStencil != nullptr) {
@@ -1220,6 +1292,10 @@ void Device::applyStencilReference(std::uint8_t value) {
 }
 
 void Device::applyBlendColor(math::Color value) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     blendColor = {value.r, value.g, value.b, value.a};
     if (!skipping && bound.blend != nullptr) {
@@ -1228,6 +1304,10 @@ void Device::applyBlendColor(math::Color value) {
 }
 
 void Device::draw(int first, int count, int instances) {
+    if (isLost()) {
+        return;
+    }
+
     rules.draw(first, count, instances);
     if (skipping || count == 0 || instances == 0) {
         return;
@@ -1243,6 +1323,10 @@ void Device::draw(int first, int count, int instances) {
 
 // Resolving reads the multisampled attachment, so the discards that tile GPUs skip writing back come after it.
 void Device::endPass() {
+    if (isLost()) {
+        return;
+    }
+
     rules.endPass();
     if (!skipping) {
         for (UINT index = 0; index < pass.colorCount; ++index) {
@@ -1269,6 +1353,10 @@ void Device::endPass() {
 }
 
 void Device::pushDebugGroup(std::string_view name) {
+    if (isLost()) {
+        return;
+    }
+
     rules.pushDebugGroup(name);
     if (annotation != nullptr) {
         annotation->BeginEvent(markerText.convert(name));
@@ -1276,13 +1364,23 @@ void Device::pushDebugGroup(std::string_view name) {
 }
 
 void Device::popDebugGroup() {
+    if (isLost()) {
+        return;
+    }
+
     rules.popDebugGroup();
     if (annotation != nullptr) {
         annotation->EndEvent();
     }
 }
 
+// A lost device ends its frame wherever it stood and records nothing.
 void Device::commit() {
+    if (isLost()) {
+        rules.abandonFrame();
+        return;
+    }
+
     rules.commit();
     openFrame();
 
@@ -1433,6 +1531,10 @@ void Device::attachSurface(const Surface& target) {
 
 // A copy keeps the dimension of its source, so the first slice of a volume reaches a staging volume of one slice.
 std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
+    if (isLost()) {
+        return MappedReadback::lostImage();
+    }
+
     rules.readImage();
     const ImageRecord& record = images.get(image.id);
     const ImageRules::Description& description = record.description;
@@ -1475,6 +1577,10 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
 // The copy follows the commands that the context holds, which hold the frames committed before it.
 std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
+    if (isLost()) {
+        return MappedReadback::lostBuffer();
+    }
+
     rules.readBuffer();
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkRead(record.description, offset, size);

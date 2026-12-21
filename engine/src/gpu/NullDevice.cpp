@@ -96,12 +96,20 @@ bool NullDevice::isLost() const noexcept {
 }
 
 Device::Buffer NullDevice::makeBuffer(const BufferDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const BufferRules::Description description = BufferRules::check(desc, features);
     requireRoom(buffers.size(), kBufferPoolSize, "The graphics device has no room for another buffer. At most {} baked sprite batches and draw buffers can exist at once.");
     return {buffers.add(BufferState{.description = description})};
 }
 
 Device::Image NullDevice::makeImage(const ImageDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ImageRules::Description description = ImageRules::check(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     return {images.add(ImageState{.description = description, .views = {}})};
@@ -109,6 +117,10 @@ Device::Image NullDevice::makeImage(const ImageDesc& desc) {
 
 // The image keeps the id of the view, and holds room for it before the view exists, so a view that the table holds always joins its image.
 Device::Image NullDevice::makeView(const ViewDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ImageRules::Description description = ImageRules::checkView(getImage(desc.image), desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     ImageState& image = images.get(desc.image.id);
@@ -119,6 +131,10 @@ Device::Image NullDevice::makeView(const ViewDesc& desc) {
 }
 
 Device::Sampler NullDevice::makeSampler(const SamplerDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const SamplerRules::Description description = SamplerRules::check(desc, features);
     requireRoom(samplers.size(), kSamplerPoolSize, "The graphics device has no room for another sampler. At most {} samplers can exist at once.");
     SamplerState state{.desc = desc, .description = description};
@@ -127,6 +143,10 @@ Device::Sampler NullDevice::makeSampler(const SamplerDesc& desc) {
 }
 
 Device::Program NullDevice::makeProgram(const ProgramDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ProgramSlots::Description slots = ProgramSlots::check(desc, features);
     ProgramRecord program{.blocks = {desc.blocks.begin(), desc.blocks.end()}, .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .vertexBytes = desc.vertex.bytecode.size(), .fragmentBytes = desc.fragment.bytecode.size(), .slots = slots};
 
@@ -148,6 +168,10 @@ Device::Program NullDevice::makeProgram(const ProgramDesc& desc) {
 }
 
 Device::Pipeline NullDevice::makePipeline(const PipelineDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ProgramRecord& program = programs.get(desc.program.id);
     PipelineState state{.description = PipelineRules::check(desc, program.slots, features), .firstMask = desc.colors.empty() ? ColorMask::None : desc.colors.front().writeMask};
 
@@ -156,6 +180,10 @@ Device::Pipeline NullDevice::makePipeline(const PipelineDesc& desc) {
 }
 
 void NullDevice::prepareProgram(const ProgramDesc&, core::SerialQueue&) {
+    if (isLost()) {
+        return;
+    }
+
     ++preparedPrograms;
 }
 
@@ -228,6 +256,10 @@ const ImageRules::Description& NullDevice::getImage(Image image) const {
 }
 
 void NullDevice::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferState& state = getBuffer(buffer);
     BufferRules::checkWrite(state.description, offset, data.size());
@@ -263,6 +295,10 @@ void NullDevice::writeStream(BufferState& state, std::size_t offset, std::size_t
 }
 
 void NullDevice::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferRules::checkCopy(source, getBuffer(source).description, sourceOffset, destination, getBuffer(destination).description, destinationOffset, size);
     rules.copyBuffer();
@@ -270,6 +306,10 @@ void NullDevice::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer dest
 }
 
 void NullDevice::writeImages(std::span<const ImageWrite> writes) {
+    if (isLost()) {
+        return;
+    }
+
     rules.writeImages();
 
     std::size_t bytes = 0;
@@ -297,6 +337,10 @@ void NullDevice::writeImages(std::span<const ImageWrite> writes) {
 }
 
 void NullDevice::generateMipmaps(Image image) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::Mipmaps);
     ImageRules::checkMipmaps(getImage(image), features);
     rules.generateMipmaps();
@@ -320,6 +364,10 @@ void NullDevice::recordPass(bool swapchain, int surface, Load load, math::Color 
 }
 
 void NullDevice::beginPass(const PassDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
     const bool added = desc.surface == 0 || addedSurfaces.contains(desc.surface);
     const std::optional<int> samples = added ? std::optional<int>(surfaceSamples) : std::nullopt;
     (void)rules.beginPass(desc, features, samples, [this](Image image) { return findImage(image); });
@@ -331,15 +379,27 @@ void NullDevice::beginPass(const PassDesc& desc) {
 }
 
 void NullDevice::applyViewport(const math::Rect& pixels) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyRectangle(pixels);
 }
 
 void NullDevice::applyScissor(const math::Rect& pixels) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyRectangle(pixels);
     appliedScissor = pixels;
 }
 
 void NullDevice::applyPipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     const PipelineState& state = pipelines.get(pipeline.id);
     rules.applyPipeline(pipeline, state.description);
@@ -348,6 +408,10 @@ void NullDevice::applyPipeline(Pipeline pipeline) {
 
 // A buffer that the bindings bind counts as bound in the frame, which no write of a stream buffer may follow.
 void NullDevice::applyBindings(const Bindings& bindings) {
+    if (isLost()) {
+        return;
+    }
+
     const auto bindBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
         BufferState* state = buffers.find(buffer.id);
         if (state == nullptr) {
@@ -365,6 +429,10 @@ void NullDevice::applyBindings(const Bindings& bindings) {
 }
 
 void NullDevice::applyUniforms(int slot, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyUniforms(slot, data.size());
     if (!recordingDraws) {
         return;
@@ -379,14 +447,26 @@ void NullDevice::applyUniforms(int slot, std::span<const std::byte> data) {
 }
 
 void NullDevice::applyStencilReference(std::uint8_t) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
 }
 
 void NullDevice::applyBlendColor(math::Color) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
 }
 
 void NullDevice::draw(int first, int count, int instances) {
+    if (isLost()) {
+        return;
+    }
+
     rules.draw(first, count, instances);
     PassRecord& record = currentFrame.passes[recordedPasses - 1];
     ++record.draws;
@@ -398,18 +478,35 @@ void NullDevice::draw(int first, int count, int instances) {
 }
 
 void NullDevice::endPass() {
+    if (isLost()) {
+        return;
+    }
+
     rules.endPass();
 }
 
 void NullDevice::pushDebugGroup(std::string_view name) {
+    if (isLost()) {
+        return;
+    }
+
     rules.pushDebugGroup(name);
 }
 
 void NullDevice::popDebugGroup() {
+    if (isLost()) {
+        return;
+    }
+
     rules.popDebugGroup();
 }
 
 void NullDevice::commit() {
+    if (isLost()) {
+        rules.abandonFrame();
+        return;
+    }
+
     rules.commit();
 
     // The records of both frames keep their storage, so a frame that repeats the one before it allocates nothing.
@@ -540,6 +637,10 @@ void NullDevice::removeSurface(int surface) {
 }
 
 std::unique_ptr<Device::Readback> NullDevice::readImage(Image image, int width, int height, ReadbackLayout layout) {
+    if (isLost()) {
+        return MappedReadback::lostImage();
+    }
+
     rules.readImage();
     const ImageRules::Description& description = getImage(image);
     ImageRules::checkReadback(description, width, height);
@@ -549,6 +650,10 @@ std::unique_ptr<Device::Readback> NullDevice::readImage(Image image, int width, 
 }
 
 std::unique_ptr<Device::Readback> NullDevice::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
+    if (isLost()) {
+        return MappedReadback::lostBuffer();
+    }
+
     rules.readBuffer();
     BufferRules::checkRead(getBuffer(buffer).description, offset, size);
     return std::make_unique<MappedReadback>(std::make_unique<Staging>(size, size), size);

@@ -743,6 +743,10 @@ bool Device::isLost() const noexcept {
 
 // Stream buffers hold a region for each frame in flight in shared memory, which the CPU writes while the GPU reads the regions of the frames before. Dynamic buffers live in the memory of the GPU, where the blits of the frames write them. Immutable buffers live in shared memory on GPUs that share the memory of the CPU, and in the memory of the GPU elsewhere. A Metal buffer serves every usage, so the usages only decide what the contract lets the buffer do.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const BufferRules::Description description = BufferRules::check(desc, native->capabilities);
     const std::size_t size = description.size;
 
@@ -780,6 +784,10 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
 }
 
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     Native::ImageEntry entry{.texture = nil, .description = ImageRules::check(desc, native->capabilities), .views = {}};
     @autoreleasepool {
         entry.texture = [native->device newTextureWithDescriptor:native->describeImage(desc)];
@@ -835,6 +843,10 @@ void Device::uploadLevels(Image image, std::span<const std::span<const std::byte
 
 // A view is a texture view of Metal of the same pixel format, which changes the type of a cube or a cube array to a 2D array of its faces without a usage of its own. Metal counts the faces of cubes as slices, as the contract counts layers, and a volume as one slice.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     Native::ImageEntry& image = native->requireImage(desc.image);
     Native::ImageEntry entry{.texture = nil, .description = ImageRules::checkView(image.description, desc, native->capabilities), .views = {}};
     const NSRange levels = NSMakeRange(static_cast<NSUInteger>(desc.baseMipLevel), static_cast<NSUInteger>(desc.mipLevels));
@@ -861,6 +873,10 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 }
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const SamplerRules::Description description = SamplerRules::check(desc, native->capabilities);
     id<MTLSamplerState> sampler = nil;
     @autoreleasepool {
@@ -898,6 +914,10 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
 
 // The stages come from the library cache, where a program that `prepareProgram` announced finds its libraries made or in the making on the queue of preparations. The bytecode of a stage is the Metal library that its package holds next to its source.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ProgramSlots::Description slots = ProgramSlots::check(desc, native->capabilities);
 
     if (desc.vertex.source.empty() || desc.fragment.source.empty()) {
@@ -979,6 +999,10 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 }
 
 void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
+    if (isLost()) {
+        return;
+    }
+
     if (!desc.vertex.source.empty()) {
         native->libraries.prepare(desc.vertex.source, desc.vertex.bytecode, preparations);
     }
@@ -989,6 +1013,10 @@ void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparat
 }
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const Native::ProgramEntry& program = native->requireProgram(desc.program);
     const PipelineRules::Description description = PipelineRules::check(desc, program.slots, native->capabilities);
 
@@ -1113,6 +1141,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
 
 // A stream buffer takes the bytes in the region of the frame at once. A dynamic buffer takes them through the upload arena of the frame and a blit between the passes around the write.
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.requireNoPass(ContractError::Rule::BufferWrite);
     const Native::BufferEntry& entry = native->requireBuffer(buffer);
     BufferRules::checkWrite(entry.description, offset, data.size());
@@ -1135,6 +1167,10 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
 }
 
 void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.requireNoPass(ContractError::Rule::BufferWrite);
     const Native::BufferEntry& from = native->requireBuffer(source);
     const Native::BufferEntry& to = native->requireBuffer(destination);
@@ -1151,6 +1187,10 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
 
 // Every image goes into the upload arena of the frame before the blit copies any of them, and the blit runs before the first pass and the first mip generation of the frame. A layer of a volume is a slice of Metal at the depth of its origin, and every other layer a slice of the texture.
 void Device::writeImages(std::span<const ImageWrite> writes) {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.writeImages();
     openFrame();
 
@@ -1190,6 +1230,10 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
 
 // A blit fills every smaller level of every slice from the first level, after the passes and copies before it and before the passes after it.
 void Device::generateMipmaps(Image image) {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.requireNoPass(ContractError::Rule::Mipmaps);
     const Native::ImageEntry& entry = native->requireImage(image);
     ImageRules::checkMipmaps(entry.description, native->capabilities);
@@ -1205,6 +1249,10 @@ void Device::generateMipmaps(Image image) {
 
 // The pass passes its rules before the swapchain pass that waits ends, so a refused pass leaves the device as it was.
 void Device::beginPass(const PassDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
     const Swapchain* chain = native->findSwapchain(desc.surface);
     const std::optional<int> samples = chain != nullptr ? std::optional<int>(chain->getSampleCount()) : std::nullopt;
     const PassRules::Extent extent = native->rules.beginPass(desc, native->capabilities, samples, [this](Image image) { return native->findImage(image); });
@@ -1360,6 +1408,10 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
 }
 
 void Device::applyViewport(const math::Rect& pixels) {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.applyRectangle(pixels);
 
     if (native->encoder.get() != nil) {
@@ -1368,6 +1420,10 @@ void Device::applyViewport(const math::Rect& pixels) {
 }
 
 void Device::applyScissor(const math::Rect& pixels) {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.applyRectangle(pixels);
 
     if (native->encoder.get() != nil) {
@@ -1376,6 +1432,10 @@ void Device::applyScissor(const math::Rect& pixels) {
 }
 
 void Device::applyPipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.requirePass();
     const Native::PipelineEntry* entry = native->pipelines.find(pipeline.id);
     if (entry == nullptr) {
@@ -1396,6 +1456,10 @@ void Device::applyPipeline(Pipeline pipeline) {
 
 // Bindings equal to the ones the pass applied last with the same pipeline change nothing, and the others reach Metal only where they differ from what the encoder holds.
 void Device::applyBindings(const Bindings& bindings) {
+    if (isLost()) {
+        return;
+    }
+
     const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
         const Native::BufferEntry* entry = native->buffers.find(buffer.id);
         return entry == nullptr ? nullptr : &entry->description;
@@ -1441,6 +1505,10 @@ void Device::applyBindings(const Bindings& bindings) {
 }
 
 void Device::applyUniforms(int slot, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.applyUniforms(slot, data.size());
     if (native->encoder.get() == nil) {
         return;
@@ -1459,6 +1527,10 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.requirePass();
 
     if (native->encoder.get() != nil) {
@@ -1467,6 +1539,10 @@ void Device::applyStencilReference(std::uint8_t value) {
 }
 
 void Device::applyBlendColor(math::Color value) {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.requirePass();
 
     if (native->encoder.get() != nil) {
@@ -1475,6 +1551,10 @@ void Device::applyBlendColor(math::Color value) {
 }
 
 void Device::draw(int first, int count, int instances) {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.draw(first, count, instances);
 
     const id<MTLRenderCommandEncoder> encoder = native->encoder.get();
@@ -1492,6 +1572,10 @@ void Device::draw(int first, int count, int instances) {
 }
 
 void Device::endPass() {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.endPass();
     if (native->encoder.get() == nil) {
         return;
@@ -1506,6 +1590,10 @@ void Device::endPass() {
 }
 
 void Device::pushDebugGroup(std::string_view name) {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.pushDebugGroup(name);
     if (!native->labels) {
         return;
@@ -1531,6 +1619,10 @@ void Device::pushDebugGroup(std::string_view name) {
 
 // The rules close every group in the pass or between the passes it was pushed in, and a group of a pass that records nothing pops nothing.
 void Device::popDebugGroup() {
+    if (isLost()) {
+        return;
+    }
+
     native->rules.popDebugGroup();
     if (!native->labels) {
         return;
@@ -1615,7 +1707,13 @@ void Device::reportErrors() {
 }
 
 // The copies of objects made with contents run before the frame, which presents its drawable once the GPU drew it.
+// A lost device ends its frame wherever it stood and records nothing.
 void Device::commit() {
+    if (isLost()) {
+        native->rules.abandonFrame();
+        return;
+    }
+
     native->rules.commit();
 
     submitTransfers();
@@ -1769,6 +1867,10 @@ void Device::removeSurface(int surface) {
 }
 
 std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
+    if (isLost()) {
+        return MappedReadback::lostImage();
+    }
+
     native->rules.readImage();
     const Native::ImageEntry& entry = native->requireImage(image);
     ImageRules::checkReadback(entry.description, width, height);
@@ -1783,6 +1885,10 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
 // A stream buffer is never a copy source, so the buffer holds its bytes from its start.
 std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
+    if (isLost()) {
+        return MappedReadback::lostBuffer();
+    }
+
     native->rules.readBuffer();
     const Native::BufferEntry& entry = native->requireBuffer(buffer);
     BufferRules::checkRead(entry.description, offset, size);

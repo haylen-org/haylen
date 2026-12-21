@@ -433,13 +433,15 @@ void Device::waitIdle() {
     }
 }
 
+// A lost device ends its frame wherever it stood and records nothing.
 void Device::commit() {
-    rules.commit();
-
     if (lost) {
+        rules.abandonFrame();
         abandonFrame();
         return;
     }
+
+    rules.commit();
 
     if (!frameOpen) {
         pollFrames();
@@ -929,8 +931,8 @@ VkFormat Device::resolveFormat(PixelFormat format) const noexcept {
 
 // A stream buffer stays mapped with one copy for each frame in flight. An immutable or dynamic one lives where the GPU reads fastest, and takes its first data directly when the CPU sees that memory and through the staging arena otherwise, while the writes into a dynamic buffer copy from the staging arena among the passes of the frame.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
-    if (lost) {
-        throw std::runtime_error("The Vulkan device stopped working, so it makes no buffer.");
+    if (isLost()) {
+        return {};
     }
 
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
@@ -978,8 +980,9 @@ void Device::uploadBuffer(const BufferRecord& record, std::span<const std::byte>
         return;
     }
 
+    // A buffer that a device lost while it made it stays inert, since no frame of that device draws again.
     if (!ensureFrame()) {
-        throw std::runtime_error("The Vulkan device stopped working, so it uploads no data.");
+        return;
     }
 
     const UploadMemory::Arena::Allocation source = staging.allocate(data.size(), 16);
@@ -1000,8 +1003,8 @@ void Device::checkImageLimits(const ImageDesc& desc, const VkImageCreateInfo& in
 }
 
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
-    if (lost) {
-        throw std::runtime_error("The Vulkan device stopped working, so it makes no image.");
+    if (isLost()) {
+        return {};
     }
 
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
@@ -1081,13 +1084,9 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
             viewRoom.keep();
         }
 
-        // A transient image holds nothing between passes, so it stays undefined until a pass clears it or draws into it from undefined contents.
-        if (desc.transient) {
+        // A transient image holds nothing between passes, so it stays undefined until a pass clears it or draws into it from undefined contents. An image that a device lost while it made it stays inert, since no frame of that device draws again.
+        if (desc.transient || !ensureFrame()) {
             return {images.add(std::move(record))};
-        }
-
-        if (!ensureFrame()) {
-            throw std::runtime_error("The Vulkan device stopped working, so it makes no image.");
         }
 
         if (desc.kind == ImageKind::Texture && !desc.levels.empty()) {
@@ -1105,8 +1104,8 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 
 // A view samples its range of the image as an image of its own type. Array views of the faces of cubes need nothing of their image, and cube views of the cubes of a cube array need the cube compatible image that `makeImage` makes of every cube array.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
-    if (lost) {
-        throw std::runtime_error("The Vulkan device stopped working, so it makes no view.");
+    if (isLost()) {
+        return {};
     }
 
     ImageRecord& image = images.get(desc.image.id);
@@ -1211,8 +1210,8 @@ void Device::clearImage(const ImageRecord& record) {
 }
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
-    if (lost) {
-        throw std::runtime_error("The Vulkan device stopped working, so it makes no sampler.");
+    if (isLost()) {
+        return {};
     }
 
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
@@ -1253,8 +1252,8 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
 
 // The blocks of a program take one set of dynamic uniform buffers, and its storage buffers, textures and samplers another, at the sets and bindings of the SPIR-V of its package. The layouts that a program skips are empty.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
-    if (lost) {
-        throw std::runtime_error("The Vulkan device stopped working, so it makes no program.");
+    if (isLost()) {
+        return {};
     }
 
     const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities);
@@ -1386,6 +1385,10 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
 // Vulkan compiles the stages when a pipeline is made, so the queue of preparations makes only their modules ahead.
 void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
+    if (isLost()) {
+        return;
+    }
+
     // clang-format off
     const auto copyWords = [](std::span<const std::byte> bytecode) {
         std::vector<std::uint32_t> words(bytecode.size() / 4);
@@ -1400,8 +1403,8 @@ void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparat
 }
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
-    if (lost) {
-        throw std::runtime_error("The Vulkan device stopped working, so it makes no pipeline.");
+    if (isLost()) {
+        return {};
     }
 
     ProgramRecord* program = programs.find(desc.program.id);
@@ -1666,6 +1669,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
 
 // A dynamic buffer takes the bytes through the staging arena, in a copy among the passes of the frame.
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
@@ -1697,6 +1704,10 @@ void Device::writeStream(BufferRecord& record, std::size_t offset, std::span<con
 }
 
 void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& from = buffers.get(source.id);
     const BufferRecord& to = buffers.get(destination.id);
@@ -1726,6 +1737,10 @@ void Device::recordBufferCopy(VkBuffer source, VkDeviceSize sourceOffset, VkBuff
 
 // The pixels of every write go into the staging arena first, and the copies wait for the frames in flight that sample the images. A write keeps the pixels outside its region, so the mip level and the layer it reaches leave their resting layout with their contents, and the writes into slices of one mip level of a volume share the barrier of that level.
 void Device::writeImages(std::span<const ImageWrite> writes) {
+    if (isLost()) {
+        return;
+    }
+
     rules.writeImages();
     for (const ImageWrite& write : writes) {
         ImageRules::checkWrite(images.get(write.image.id).description, write);
@@ -1777,6 +1792,10 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
 
 // Each smaller level is a linear blit of the whole level above it, which averages the two texels of each axis that halves, a box filter, and the sRGB formats blit through linear values. The first level leaves its resting layout with its contents as the source of the second, the smaller levels leave it without theirs, and each one becomes the source of the next once its blit wrote it. The blits run outside rendering among the passes of the frame, so they end the rendering that a swapchain pass left open.
 void Device::generateMipmaps(Image image) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::Mipmaps);
     const ImageRecord& record = images.get(image.id);
     const ImageRules::Description& description = record.description;
@@ -1823,6 +1842,10 @@ void Device::generateMipmaps(Image image) {
 
 // The rules check the pass before the device records anything, and a pass whose recording fails closes again, so it leaves no pass open.
 void Device::beginPass(const PassDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
     const SurfaceChain* chain = findChain(desc.surface);
     const std::optional<int> samples = chain != nullptr ? std::optional<int>(chain->settings.sampleCount) : std::nullopt;
     const PassRules::Extent extent = rules.beginPass(desc, capabilities, samples, [this](Image image) { return findImage(image); });
@@ -2094,6 +2117,10 @@ void Device::beginRendering(const PassTarget& target) {
 // The attachments go back to their resting layouts, where later passes sample them and readbacks copy them.
 // The rendering of a swapchain pass stays open until another pass, a debug group outside passes or the commit, so a swapchain pass that keeps it goes on in it.
 void Device::endPass() {
+    if (isLost()) {
+        return;
+    }
+
     rules.endPass();
     if (pass.skipped) {
         return;
@@ -2142,6 +2169,10 @@ void Device::endSwapchainRendering() {
 }
 
 void Device::applyViewport(const math::Rect& window) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyRectangle(window);
     if (pass.skipped) {
         return;
@@ -2154,6 +2185,10 @@ void Device::applyViewport(const math::Rect& window) {
 
 // Vulkan takes a scissor inside the attachments with a positive origin, so the rectangle is rounded to pixels and clipped to them.
 void Device::applyScissor(const math::Rect& window) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyRectangle(window);
     if (pass.skipped) {
         return;
@@ -2177,6 +2212,10 @@ math::Rect Device::getPassPixels(const math::Rect& window) const noexcept {
 }
 
 void Device::applyPipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     PipelineRecord* record = pipelines.find(pipeline.id);
     if (record == nullptr) {
@@ -2217,6 +2256,10 @@ void Device::applyPipeline(Pipeline pipeline) {
 }
 
 void Device::applyBindings(const Bindings& bindings) {
+    if (isLost()) {
+        return;
+    }
+
     // clang-format off
     const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
         const BufferRecord* record = buffers.find(buffer.id);
@@ -2266,6 +2309,10 @@ void Device::feedUniformBlocks(const Bindings& bindings) {
 }
 
 void Device::applyUniforms(int slot, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyUniforms(slot, data.size());
     if (pass.skipped) {
         return;
@@ -2303,6 +2350,10 @@ void Device::setUniformBlock(std::size_t index, VkBuffer buffer, VkDeviceSize of
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     if (pass.skipped) {
         return;
@@ -2312,6 +2363,10 @@ void Device::applyStencilReference(std::uint8_t value) {
 }
 
 void Device::applyBlendColor(math::Color value) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     if (pass.skipped) {
         return;
@@ -2322,6 +2377,10 @@ void Device::applyBlendColor(math::Color value) {
 }
 
 void Device::draw(int first, int count, int instances) {
+    if (isLost()) {
+        return;
+    }
+
     rules.draw(first, count, instances);
     if (pass.skipped || count == 0 || instances == 0) {
         return;
@@ -2487,6 +2546,10 @@ void Device::bindUniforms() {
 }
 
 void Device::pushDebugGroup(std::string_view name) {
+    if (isLost()) {
+        return;
+    }
+
     rules.pushDebugGroup(name);
     if (!labels || !ensureFrame()) {
         return;
@@ -2502,6 +2565,10 @@ void Device::pushDebugGroup(std::string_view name) {
 }
 
 void Device::popDebugGroup() {
+    if (isLost()) {
+        return;
+    }
+
     rules.popDebugGroup();
     if (!labels || !frameOpen) {
         return;
@@ -2515,11 +2582,11 @@ void Device::popDebugGroup() {
 }
 
 std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
-    rules.readImage();
-    if (lost) {
-        throw std::runtime_error("The Vulkan device stopped working, so it reads back no image.");
+    if (isLost()) {
+        return MappedReadback::lostImage();
     }
 
+    rules.readImage();
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkReadback(record.description, width, height);
     const PixelFormat format = record.description.format;
@@ -2529,11 +2596,11 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
 // The copy goes to the queue after the frames that the device committed, so it reads what they left in the buffer.
 std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
-    rules.readBuffer();
-
-    if (lost) {
-        throw std::runtime_error("The Vulkan device stopped working, so it reads back no buffer.");
+    if (isLost()) {
+        return MappedReadback::lostBuffer();
     }
+
+    rules.readBuffer();
 
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkRead(record.description, offset, size);
