@@ -32,7 +32,7 @@ class WebBackendTest:
 
     def app(self, fixture: DesktopFixture, document: dict | None = None) -> Path:
         app = fixture.app({"plugins": {"banner": {"parameters": {"color": "#1D3557"}}}, **(document or {})}, "garden")
-        module = "export default function load(context) {\n    context.registerScreen('banner', () => {});\n}\n"
+        module = "export default class BannerPlugin {\n    start(context) {\n        context.addScreen('banner', () => {});\n    }\n}\n"
         files = {"web/banner.js": module, "web/style.js": "export const style = 1;\n", "android/Banner.kt": "class Banner\n"}
         parameters = {"color": {"type": "string", "default": "#000000", "description": "The color."}}
         fixture.plugin(app, "banner", ["web"], [], files, parameters, {"web": {"module": "web/banner.js"}})
@@ -157,7 +157,7 @@ class WebBackendTest:
             {"type": "web.script", "platforms": ["web"], "file": "web/vendor/local.js"},
             {"type": "web.policy", "platforms": ["web"], "values": {"contentSecurityPolicy": {"frame-src": ["https://ads.example.com"]}}},
         ]
-        files = {"web/ads.js": "export default function load(context) {}\n", "web/vendor/local.js": "var local = 1;\n"}
+        files = {"web/ads.js": "export default class AdsPlugin {\n    start(context) {}\n}\n", "web/vendor/local.js": "var local = 1;\n"}
         fixture.plugin(app, "ads", ["web"], contributions, files, None, {"web": {"module": "web/ads.js", "userActivation": ["show"]}})
         document = json.loads((app / "haylen.json").read_text(encoding="utf-8"))
         document["plugins"]["ads"] = {}
@@ -186,7 +186,7 @@ class WebBackendTest:
         app = self.app(fixture)
         for plugin, integrity in (("first", "sha384-aaa"), ("second", "sha384-bbb")):
             contribution = {"type": "web.script", "platforms": ["web"], "src": "https://sdk.example.com/sdk.js", "integrity": integrity}
-            fixture.plugin(app, plugin, ["web"], [contribution], {"web/main.js": "export default function load() {}\n"}, None, {"web": {"module": "web/main.js"}})
+            fixture.plugin(app, plugin, ["web"], [contribution], {"web/main.js": "export default class MainPlugin {\n    start(context) {}\n}\n"}, None, {"web": {"module": "web/main.js"}})
         document = json.loads((app / "haylen.json").read_text(encoding="utf-8"))
         document["plugins"] |= {"first": {}, "second": {}}
         (app / "haylen.json").write_text(json.dumps(document), encoding="utf-8")
@@ -208,7 +208,7 @@ class WebBackendTest:
             "push",
             ["web"],
             contributions,
-            {"web/push.js": "export default function load() {}\n", "web/push-worker.js": "self.addEventListener('push', () => {});\n"},
+            {"web/push.js": "export default class PushPlugin {\n    start(context) {}\n}\n", "web/push-worker.js": "self.addEventListener('push', () => {});\n"},
             parameters,
             {"web": {"module": "web/push.js"}},
         )

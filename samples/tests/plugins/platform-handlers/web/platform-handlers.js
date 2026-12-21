@@ -1,18 +1,18 @@
 // Native part of the plugin `platform-handlers` on the web: a greeting, a typed refusal, a handler that throws and a slow call that reports its cancellation.
-export class PlatformHandlers {
+export default class PlatformHandlers {
     static failure(message, code, data) {
         return Object.assign(new Error(message), { code, data });
     }
 
-    static load(context) {
-        context.register("greet", (params) => PlatformHandlers.greet(params));
-        context.register("refuse", () => {
+    start(context) {
+        context.addHandler("greet", (params) => PlatformHandlers.greet(params));
+        context.addHandler("refuse", () => {
             throw PlatformHandlers.failure("JavaScript refused on purpose.", "refused", { reason: "requested" });
         });
-        context.register("explode", () => {
+        context.addHandler("explode", () => {
             throw new TypeError("JavaScript threw on purpose.");
         });
-        context.register("slow", (params, call) => PlatformHandlers.slow(context, call));
+        context.addHandler("slow", (params, call) => PlatformHandlers.slow(context, call));
     }
 
     static greet(params) {
@@ -27,8 +27,4 @@ export class PlatformHandlers {
             });
         });
     }
-}
-
-export default function load(context) {
-    return PlatformHandlers.load(context);
 }

@@ -5,12 +5,12 @@ from pathlib import Path
 
 
 class ScriptScope:
-    """Reads the statements that a JavaScript source makes at its top level and names the ones that the code rules forbid there. A script holds classes, its imports and the one entry that the platform dictates, which forwards to a class: a call of a method of a class, such as `HaylenRuntime.install(Module)`, the `self.onmessage` of a worker, the `registerProcessor` of an audio worklet, the global `Module` that Emscripten reads, or the `load(context)` that the web module of a plugin exports."""
+    """Reads the statements that a JavaScript source makes at its top level and names the ones that the code rules forbid there. A script holds classes, its imports and the one entry that the platform dictates, which forwards to a class: a call of a method of a class, such as `HaylenRuntime.install(Module)`, the `self.onmessage` of a worker, the `registerProcessor` of an audio worklet, or the global `Module` that Emscripten reads. The web module of a plugin exports the class of the plugin with `export default class`."""
 
     WHITESPACE = re.compile(r"\s+")
     # A slash starts a regular expression literal after these characters, and a division anywhere else.
     REGEX_STARTS = frozenset("(,=:[!&|?{};+-*%<>~^")
-    DECLARATION = re.compile(r"^(?:export )?class [A-Z]\w*\b")
+    DECLARATION = re.compile(r"^(?:export (?:default )?)?class [A-Z]\w*\b")
     # The statements that end with the brace of their block, without a semicolon.
     BLOCK = re.compile(r"^(?:export (?:default )?)?(?:class|(?:async )?function)\b")
     IMPORT = re.compile(r"^import\b")
@@ -20,7 +20,6 @@ class ScriptScope:
         re.compile(r"^self\.onmessage = \(event\) => [A-Z]\w*\.\w+\(event\)$"),
         re.compile(r'^registerProcessor\("[\w-]*", [A-Z]\w*\)$'),
         re.compile(r"^var Module = "),
-        re.compile(r"^export default function load\(context\) \{ return [A-Z]\w*\.load\(context\); \}$"),
     )
     SCRIPT_TAG = re.compile(r"<script(?P<attributes>[^>]*)>(?P<code>.*?)</script>", re.DOTALL)
     # The module that an import or an export of a module names, a file next to it or the module of a plugin that the import map of the page resolves.

@@ -77,6 +77,7 @@ class ScriptScopeTest:
                 static load(context) { return { text: "}" }; }
             }
             export class Shared {}
+            export default class SharedPlugin { start(context) {} }
             export default function load(context) { return Plugin.load(context); }
             HaylenRuntime.install(Module);
             await Check.run(process.argv.slice(2));
@@ -92,4 +93,5 @@ class ScriptScopeTest:
             "(function () {})()",
             "export const describe =",
             "export function load(context) {}",
+            "export default function load(context)",
         ]

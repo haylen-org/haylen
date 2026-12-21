@@ -1,5 +1,5 @@
 // Stands in for the test library of the engine in the browser, which loads no native libraries: the page answers the functions of the library, its handlers and its events as methods and events of this plugin, and the Lua checks run against these answers.
-export class NativeTest {
+export default class NativeTest {
     // The report and the ready event come later, the way a thread of the library calls back.
     static kLaterMilliseconds = 10;
 
@@ -11,21 +11,21 @@ export class NativeTest {
         setTimeout(work, NativeTest.kLaterMilliseconds);
     }
 
-    static load(context) {
-        context.register("add", (params) => params.a + params.b);
-        context.register("scale", (params) => params.value * params.factor);
-        context.register("origin", () => "javascript");
-        context.register("pointAdd", (params) => ({ x: params.a.x + params.b.x, y: params.a.y + params.b.y }));
-        context.register("rectGrow", (params) => NativeTest.rectGrow(params));
-        context.register("fill", (params) => Array.from({ length: params.size }, (_, index) => (params.seed + index) % 256));
-        context.register("checksum", (params) => params.bytes.reduce((hash, byte) => Math.imul(hash ^ byte, 16777619) >>> 0, 2166136261));
-        context.register("reportLater", (params) => NativeTest.reportLater(context, params));
-        context.register("init", () => NativeTest.init(context));
-        context.register("echo", (params) => new Promise((resolve) => NativeTest.later(() => resolve({ echo: params, thread: true }))));
-        context.register("fail", () => {
+    start(context) {
+        context.addHandler("add", (params) => params.a + params.b);
+        context.addHandler("scale", (params) => params.value * params.factor);
+        context.addHandler("origin", () => "javascript");
+        context.addHandler("pointAdd", (params) => ({ x: params.a.x + params.b.x, y: params.a.y + params.b.y }));
+        context.addHandler("rectGrow", (params) => NativeTest.rectGrow(params));
+        context.addHandler("fill", (params) => Array.from({ length: params.size }, (_, index) => (params.seed + index) % 256));
+        context.addHandler("checksum", (params) => params.bytes.reduce((hash, byte) => Math.imul(hash ^ byte, 16777619) >>> 0, 2166136261));
+        context.addHandler("reportLater", (params) => NativeTest.reportLater(context, params));
+        context.addHandler("init", () => NativeTest.init(context));
+        context.addHandler("echo", (params) => new Promise((resolve) => NativeTest.later(() => resolve({ echo: params, thread: true }))));
+        context.addHandler("fail", () => {
             throw NativeTest.failure("The native test failed on purpose.", "native_test_failure", { reason: "requested" });
         });
-        context.register("wait", (params, call) => NativeTest.wait(context, call));
+        context.addHandler("wait", (params, call) => NativeTest.wait(context, call));
     }
 
     static rectGrow(params) {
@@ -51,8 +51,4 @@ export class NativeTest {
             });
         });
     }
-}
-
-export default function load(context) {
-    return NativeTest.load(context);
 }

@@ -42,7 +42,7 @@ class WebProject:
     # The token in the head of "index.html" where the tooling puts the policy, the manifest and the import map of the page.
     HEAD = "{{HEAD}}"
     # A screen of a plugin opens a popup, which cross-origin isolation cuts off from the page that opened it, and a module adds its screens by name.
-    SCREEN_CALL = "registerScreen("
+    SCREEN_CALL = "addScreen("
     # The keys of the web app manifest that "haylen.json" owns, which no plugin changes.
     MANIFEST_FIXED = ("name", "short_name", "lang")
     # The token of the language of the page in "index.html", which a page that "files" gives may leave out.

@@ -27,7 +27,7 @@ class GeneratedProjectTest:
         contributions = [
             {"type": "urlScheme", "platforms": ["windows", "linux"], "scheme": "garden"},
         ]
-        files = {"web/garden.js": "export default function load(context) {}\n", "web/shared.js": "export const shared = 1;\n"}
+        files = {"web/garden.js": "export default class GardenPlugin {\n    start(context) {}\n}\n", "web/shared.js": "export const shared = 1;\n"}
         fixture.plugin(app, "garden", ["windows", "linux", "web"], contributions, files, parts={"web": {"module": "web/garden.js"}})
 
     @pytest.mark.parametrize("target", TARGETS)

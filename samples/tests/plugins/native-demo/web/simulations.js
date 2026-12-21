@@ -47,7 +47,7 @@ export class NativeDemoSimulations {
 
     constructor(context) {
         this.context = context;
-        this.camera = { stream: context.videoStream("camera"), media: null, video: null, timer: null };
+        this.camera = { stream: context.openVideoStream("camera"), media: null, video: null, timer: null };
         this.microphone = { stream: null, media: null, audio: null, squares: 0, measured: 0 };
         this.map = null;
     }
@@ -210,43 +210,43 @@ export class NativeDemoSimulations {
         this.removeMap();
     }
 
-    register() {
+    addHandlers() {
         const context = this.context;
         const language = NativeDemoShared.kLanguage;
-        context.register("startCamera", (params) => this.startCamera(params));
-        context.register("stopCamera", () => {
+        context.addHandler("startCamera", (params) => this.startCamera(params));
+        context.addHandler("stopCamera", () => {
             this.stopCamera();
             return null;
         });
-        context.register("takePhoto", () => this.takePhoto());
-        context.register("startMicrophone", () => this.startMicrophone());
-        context.register("stopMicrophone", () => {
+        context.addHandler("takePhoto", () => this.takePhoto());
+        context.addHandler("startMicrophone", () => this.startMicrophone());
+        context.addHandler("stopMicrophone", () => {
             this.stopMicrophone();
             return null;
         });
-        context.register("location", () => this.locate());
-        context.register("showMap", (params) => this.showMap(params));
-        context.register("removeMap", () => {
+        context.addHandler("location", () => this.locate());
+        context.addHandler("showMap", (params) => this.showMap(params));
+        context.addHandler("removeMap", () => {
             this.removeMap();
             return null;
         });
-        context.register("share", (params) => this.share(params));
-        context.register("openApp", (params) => NativeDemoSimulations.openApp(params));
-        context.register("products", () => NativeDemoSimulations.kProducts);
-        context.register("restorePurchases", () => this.restorePurchases());
-        context.register("currentUser", () => NativeDemoSaved.get(NativeDemoSimulations.kAccountKey));
-        context.register("signOut", () => {
+        context.addHandler("share", (params) => this.share(params));
+        context.addHandler("openApp", (params) => NativeDemoSimulations.openApp(params));
+        context.addHandler("products", () => NativeDemoSimulations.kProducts);
+        context.addHandler("restorePurchases", () => this.restorePurchases());
+        context.addHandler("currentUser", () => NativeDemoSaved.get(NativeDemoSimulations.kAccountKey));
+        context.addHandler("signOut", () => {
             NativeDemoSaved.set(NativeDemoSimulations.kAccountKey, null);
             context.emit("userChanged", null);
             return null;
         });
-        context.registerScreen("purchase", (params, screen) => this.purchase(params, screen));
-        context.registerScreen("interstitial", async (params, screen) => {
+        context.addScreen("purchase", (params, screen) => this.purchase(params, screen));
+        context.addScreen("interstitial", async (params, screen) => {
             await NativeDemoSimulations.ask(screen, "Demo ad", "A fake full-screen ad of the demo plugin, which covers the app until it closes.", ["Continue to the app"], "Close");
             screen.resolve({ closed: true, language });
         });
-        context.registerScreen("rewarded", (params, screen) => this.rewarded(screen));
-        context.registerScreen("signIn", (params, screen) => this.signIn(screen));
+        context.addScreen("rewarded", (params, screen) => this.rewarded(screen));
+        context.addScreen("signIn", (params, screen) => this.signIn(screen));
     }
 
     // The camera plays in a video element of its own, which a timer copies into the stream 30 times per second. A facing asks the browser for exactly that camera, so a device without one fails instead of showing another camera, and the answer tells the facing that the browser reports for the camera that opened.
@@ -291,7 +291,7 @@ export class NativeDemoSimulations {
         microphone.media = await NativeDemoSimulations.openMedia({ audio: true }, "the microphone", "This device has no microphone.", { message: "The microphone did not start: ", code: "microphoneFailed" });
         microphone.audio = new AudioContext();
         const sampleRate = microphone.audio.sampleRate;
-        microphone.stream = this.context.audioStream("microphone", { sampleRate, channels: 1 });
+        microphone.stream = this.context.openAudioStream("microphone", { sampleRate, channels: 1 });
         await microphone.audio.audioWorklet.addModule(URL.createObjectURL(new Blob([NativeDemoSimulations.kMicrophoneProcessor], { type: "text/javascript" })));
         const node = new AudioWorkletNode(microphone.audio, "native-demo-microphone");
         microphone.squares = 0;

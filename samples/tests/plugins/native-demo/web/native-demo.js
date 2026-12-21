@@ -1,5 +1,5 @@
 // Web part of the Native Demo plugin, built on the DOM alone, with the simulations of SDKs in `simulations.js` and what both share in `demo-shared.js`. The page imports this module before the runtime starts and calls its `load` function with the context of the plugin, which hands it to the class of the plugin.
-import { NativeBase } from "haylen-plugin:native-base";
+import NativeBase from "haylen-plugin:native-base";
 import { NativeDemoShared } from "./demo-shared.js";
 import { NativeDemoSimulations } from "./simulations.js";
 
@@ -216,15 +216,10 @@ export class NativeDemo {
     static kToneRate = 44100;
     static kLargestImage = 2048;
 
-    static load(context) {
-        new NativeDemo(context).register();
-        NativeDemoViews.add(context);
-    }
-
     constructor(context) {
         this.context = context;
-        this.video = { stream: context.videoStream("island"), canvas: null, timer: null, frame: 0 };
-        this.tone = { stream: context.audioStream("tone", { sampleRate: NativeDemo.kToneRate, channels: 1 }), timer: null };
+        this.video = { stream: context.openVideoStream("island"), canvas: null, timer: null, frame: 0 };
+        this.tone = { stream: context.openAudioStream("tone", { sampleRate: NativeDemo.kToneRate, channels: 1 }), timer: null };
         this.bursts = null;
         this.ticker = null;
         this.ticks = 0;
@@ -404,60 +399,60 @@ export class NativeDemo {
         this.bursts = null;
     }
 
-    register() {
+    addHandlers() {
         const context = this.context;
         const language = NativeDemoShared.kLanguage;
-        context.register("echo", (params) => ({ echo: params.value === undefined ? null : params.value, thread: "main", language }));
-        context.register("echoBytes", (params) => NativeDemo.echoBytes(params));
-        context.register("generatedImage", (params) => NativeDemo.generatedImage(params.width, params.height));
-        context.register("captureFrame", (params) => this.captureFrame(params));
-        context.register("checksumView", (params) => this.checksumView(params));
-        context.register("startVideo", () => this.startVideo());
-        context.register("stopVideo", () => {
+        context.addHandler("echo", (params) => ({ echo: params.value === undefined ? null : params.value, thread: "main", language }));
+        context.addHandler("echoBytes", (params) => NativeDemo.echoBytes(params));
+        context.addHandler("generatedImage", (params) => NativeDemo.generatedImage(params.width, params.height));
+        context.addHandler("captureFrame", (params) => this.captureFrame(params));
+        context.addHandler("checksumView", (params) => this.checksumView(params));
+        context.addHandler("startVideo", () => this.startVideo());
+        context.addHandler("stopVideo", () => {
             this.stopVideo();
             return null;
         });
         // The virtual controller of GameController exists only on iPhones and iPads, while a page reads the gamepads of the browser.
         for (const method of ["showVirtualController", "hideVirtualController"]) {
-            context.register(method, () => {
+            context.addHandler(method, () => {
                 throw NativeDemoShared.failure("Only iPhones and iPads with iOS 17 or later connect the virtual controller of GameController.", "unsupported");
             });
         }
 
-        context.register("startTone", (params) => this.startTone(params));
-        context.register("stopTone", () => {
+        context.addHandler("startTone", (params) => this.startTone(params));
+        context.addHandler("stopTone", () => {
             this.stopTone();
             return null;
         });
-        context.register("burst", (params) => this.burst(params));
-        context.register("compute", async (params) => ({ primes: await NativeDemo.countPrimes(params.limit), thread: "main", detail: "slices on the main thread that yield to the page between them", language }));
-        context.register("fail", () => {
+        context.addHandler("burst", (params) => this.burst(params));
+        context.addHandler("compute", async (params) => ({ primes: await NativeDemo.countPrimes(params.limit), thread: "main", detail: "slices on the main thread that yield to the page between them", language }));
+        context.addHandler("fail", () => {
             throw NativeDemoShared.failure("The native demo failed on purpose.", "demoFailure", { reason: "requested", language });
         });
-        context.register("wait", (params, { signal }) => this.wait(params, signal));
-        context.register("parameters", () => context.parameters);
-        context.register("start", () => this.start());
-        context.register("ticks", (params) => this.setTicks(params));
-        context.register("showBanner", (params) => this.showBanner(params));
-        context.register("setBannerVisible", (params) => this.setBannerVisible(params));
-        context.register("removeBanner", () => {
+        context.addHandler("wait", (params, { signal }) => this.wait(params, signal));
+        context.addHandler("parameters", () => context.parameters);
+        context.addHandler("start", () => this.start());
+        context.addHandler("ticks", (params) => this.setTicks(params));
+        context.addHandler("showBanner", (params) => this.showBanner(params));
+        context.addHandler("setBannerVisible", (params) => this.setBannerVisible(params));
+        context.addHandler("removeBanner", () => {
             this.removeBanner();
             return null;
         });
-        context.register("showScreen", (params) => this.showModal(params));
-        context.register("pickFile", () => NativeDemo.pickFile());
-        context.register("notify", (params) => this.notify(params));
+        context.addHandler("showScreen", (params) => this.showModal(params));
+        context.addHandler("pickFile", () => NativeDemo.pickFile());
+        context.addHandler("notify", (params) => this.notify(params));
         // The plugin needs the Contact Picker API, which only browsers on phones offer, so the call shows how a requirement that the page lacks fails with the code `unsupported` and lists what is missing in `data.missing`. A browser that offers the API in a secure context gets the answer.
-        context.register("requirementCheck", () => {
+        context.addHandler("requirementCheck", () => {
             context.require({ secureContext: true, api: "navigator.contacts" });
             return { met: true, language };
         });
         // The plugin depends on the plugin `native-base`, whose module the page maps to `haylen-plugin:native-base`, so this module imports its class directly.
-        context.register("dependency", (params) => ({ text: NativeBase.describe(params.text), language }));
-        context.registerScreen("confirm", (params, screen) => NativeDemo.confirm(params, screen));
+        context.addHandler("dependency", (params) => ({ text: NativeBase.describe(params.text), language }));
+        context.addScreen("confirm", (params, screen) => NativeDemo.confirm(params, screen));
         // The redirect screen leaves this page for the confirm page, which comes back with the answer in the address, so the page loads again and the answer reaches the new app as `screenRestored`.
-        context.registerScreen("redirect", (params, screen) => screen.redirect(NativeDemo.screenPage("redirect", params, screen, { back: location.href })));
-        this.simulations.register();
+        context.addScreen("redirect", (params, screen) => screen.redirect(NativeDemo.screenPage("redirect", params, screen, { back: location.href })));
+        this.simulations.addHandlers();
 
         if (context.restoredScreen) {
             NativeDemo.finishRedirect(context.restoredScreen);
@@ -704,6 +699,10 @@ export class NativeDemo {
     }
 }
 
-export default function load(context) {
-    return NativeDemo.load(context);
+// The plugin class that the page starts with the context of the plugin.
+export default class NativeDemoPlugin {
+    start(context) {
+        new NativeDemo(context).addHandlers();
+        NativeDemoViews.add(context);
+    }
 }

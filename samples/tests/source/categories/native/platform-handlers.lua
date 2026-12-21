@@ -24,7 +24,7 @@ PlatformHandlers.registrations = {
     ios = 'The Apple class of the plugin registers its async Swift handlers with "register" of its context.',
     tvos = 'The Apple class of the plugin registers its async Swift handlers with "register" of its context.',
     macos = 'The Apple class of the plugin registers its async Swift handlers with "register" of its context.',
-    web = 'The web module of the plugin registers its handlers with "context.register".',
+    web = 'The web module of the plugin adds its handlers with "context.addHandler".',
     desktop = 'The desktop player runs no native part of the plugin, so its handlers answer only in the apps of the other platforms.',
 }
 

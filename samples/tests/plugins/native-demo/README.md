@@ -271,7 +271,7 @@ demo.burstAsync(100, 30)
 
 ### demo.startVideoAsync(), demo.stopVideoAsync(), demo.videoStream()
 
-The method `startVideo` opens the video stream `island` and draws the picture into it 30 times per second with its waves moving and its sun floating, and answers with `{width, height, fps, format, language}`: BGRA frames of 320 by 180 pixels from a thread of the library on the desktops, BGRA `CVPixelBuffer`s of 320 by 180 pixels drawn with CoreGraphics on a dispatch queue on Apple platforms, RGBA `Bitmap`s of 320 by 180 pixels drawn with a `Canvas` on a `HandlerThread` on Android, and a `<canvas>` of 320 by 180 pixels that `context.videoStream` copies on the web. The method `stopVideo` stops the frames. The function `videoStream()` returns the [external texture](../../../../docs/lua-api/graphics.md#externaltexture) of the video stream, or `nil` until the native part opened it.
+The method `startVideo` opens the video stream `island` and draws the picture into it 30 times per second with its waves moving and its sun floating, and answers with `{width, height, fps, format, language}`: BGRA frames of 320 by 180 pixels from a thread of the library on the desktops, BGRA `CVPixelBuffer`s of 320 by 180 pixels drawn with CoreGraphics on a dispatch queue on Apple platforms, RGBA `Bitmap`s of 320 by 180 pixels drawn with a `Canvas` on a `HandlerThread` on Android, and a `<canvas>` of 320 by 180 pixels that the video stream of `context.openVideoStream` copies on the web. The method `stopVideo` stops the frames. The function `videoStream()` returns the [external texture](../../../../docs/lua-api/graphics.md#externaltexture) of the video stream, or `nil` until the native part opened it.
 
 ```lua
 local async = require('async')

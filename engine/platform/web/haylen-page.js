@@ -272,12 +272,17 @@ class HaylenBridge {
         this.appStarted = false;
     }
 
-    // Registers an async handler for a platform method. It receives the parsed params and a context with the id of the call and a signal that aborts when the app cancels the call or its timeout passes, and it returns any JSON value. A thrown error fails the call with its message and its code and data, or with the code `exception` when it has no code.
-    register(method, handler) {
+    // Adds or replaces the async handler of a platform method, until the connection that it returns ends or a later handler of the method replaces it. The handler receives the parsed params and a context with the id of the call and a signal that aborts when the app cancels the call or its timeout passes, and it returns any JSON value. A thrown error fails the call with its message and its code and data, or with the code `exception` when it has no code.
+    addHandler(method, handler) {
         this.handlers.set(method, handler);
+        return new HaylenConnection(() => {
+            if (this.handlers.get(method) === handler) {
+                this.handlers.delete(method);
+            }
+        });
     }
 
-    unregister(method) {
+    removeHandler(method) {
         this.handlers.delete(method);
     }
 
@@ -401,6 +406,16 @@ class HaylenPluginScreens {
 
     static failure(message, code) {
         return Object.assign(new Error(message), { code });
+    }
+
+    // Adds the opener of the screen `<plugin>.<name>`, until the connection that it returns ends or a later opener of the screen replaces it.
+    add(key, open) {
+        this.openers.set(key, open);
+        return new HaylenConnection(() => {
+            if (this.openers.get(key) === open) {
+                this.openers.delete(key);
+            }
+        });
     }
 
     follow() {
@@ -690,10 +705,10 @@ class HaylenPlugins {
         );
     }
 
-    // Holds the start of the app until the modules imported and their `load` ran, in the order of the list, which puts every plugin after the plugins it requires. A list that cannot be read, a module that fails to import or a `load` that fails keeps the app from starting and reports why.
+    // Holds the start of the app until the modules imported and their plugins started, in the order of the list, which puts every plugin after the plugins it requires. A list that cannot be read, a module that fails to import or a `start` that fails keeps the app from starting and reports why.
     holdStart() {
         Module.addRunDependency("haylen-plugins");
-        this.load().then(
+        this.start().then(
             () => Module.removeRunDependency("haylen-plugins"),
             (error) => this.page.reportError({ message: error.message, file: "", line: 0, traceback: "" }),
         );
@@ -734,22 +749,24 @@ class HaylenPlugins {
         return loaded;
     }
 
-    async load() {
+    // Makes the class of every plugin once and starts it with the context of the plugin, awaiting the promise that `start` may return.
+    async start() {
         const { modules, error } = await this.imported;
         if (error) {
             throw error;
         }
 
-        for (const { plugin, load } of modules) {
+        for (const { plugin, PluginClass } of modules) {
             try {
-                await load(this.createContext(plugin.id, plugin.parameters, plugin.userActivation));
+                const instance = new PluginClass();
+                await instance.start(this.createContext(plugin.id, plugin.parameters, plugin.userActivation));
             } catch (error) {
-                throw new Error("The plugin \"" + plugin.id + "\" could not be loaded: " + (error.message || error));
+                throw new Error("The plugin \"" + plugin.id + "\" could not be started: " + (error.message || error));
             }
         }
     }
 
-    // Imports the module of a plugin, whose path the list gives next to itself, and which exports its load function as its default export.
+    // Imports the module of a plugin, whose path the list gives next to itself, and which exports the class of the plugin as its default export.
     static async importModule(plugin, address) {
         const url = new URL(plugin.module, address).href;
         let module;
@@ -759,11 +776,12 @@ class HaylenPlugins {
             throw new Error("The plugin \"" + plugin.id + "\" could not be imported from \"" + url + "\": " + (error.message || error));
         }
 
-        if (typeof module.default !== "function") {
-            throw new Error("The plugin \"" + plugin.id + "\" does not export \"load(context)\" as the default export of \"" + url + "\".");
+        const PluginClass = module.default;
+        if (typeof PluginClass !== "function" || typeof PluginClass.prototype?.start !== "function") {
+            throw new Error("The plugin \"" + plugin.id + "\" does not export its class with \"start(context)\" as the default export of \"" + url + "\". Write \"export default class\" with a \"start\" method.");
         }
 
-        return { plugin, load: module.default };
+        return { plugin, PluginClass };
     }
 
     ids() {
@@ -795,7 +813,7 @@ class HaylenPlugins {
         return plugin !== undefined && plugin.userActivation.includes(method.slice(separator + 1));
     }
 
-    // Makes the context that the web module of a plugin receives in `load(context)`, with the values of the parameters of the plugin and the methods that the browser runs only shortly after an input of the person. Methods and events take the id of the plugin in front of their names, as the Lua handle of the plugin expects. The page makes one for every plugin of its list before the runtime starts, and an editor makes one for a module of its own.
+    // Makes the context that the web module of a plugin receives in `start(context)`. The page makes one for every plugin of its list before the runtime starts, and an editor makes one for a module of its own.
     createContext(id, parameters, userActivation) {
         if (this.plugins.has(id)) {
             throw new Error("The plugin \"" + id + "\" already has a context.");
@@ -803,32 +821,86 @@ class HaylenPlugins {
 
         const plugin = { errorListeners: [], userActivation: userActivation || [] };
         this.plugins.set(id, plugin);
-        const page = this.page;
-
-        if (page.worker !== null) {
-            page.worker.setState({ nativePlugins: this.ids() });
+        if (this.page.worker !== null) {
+            this.page.worker.setState({ nativePlugins: this.ids() });
         }
 
-        return {
-            id,
-            parameters: parameters || {},
-            register: (method, handler) => page.bridge.register(id + "." + method, handler),
-            registerScreen: (name, open) => page.pluginScreens.openers.set(id + "." + name, open),
-            restoredScreen: page.pluginScreens.takeRestored(id),
-            emit: (event, payload, options) => page.bridge.emit(id + "." + event, payload, options),
-            openLink: (url) => page.bridge.openLink(url),
-            videoStream: (name) => page.streams.openVideo(id, name),
-            audioStream: (name, options) => page.streams.openAudio(id, name, options),
-            // The class of the data views of Varn, which share memory of the heap with the app, so a plugin makes views with "VarnDataView.allocate" once the runtime started.
-            VarnDataView: page.payloads.viewClass,
-            overlay: { add: (element, placement) => page.overlays.add(id, element, placement) },
-            views: { add: (name, factory) => page.nativeViews.add(id, name, factory) },
-            coverApp: () => this.coverApp(),
-            uncoverApp: () => this.uncoverApp(),
-            onAppError: (listener) => plugin.errorListeners.push(listener),
-            require: (needs) => page.requirements.require(id, needs),
-            serviceWorker: () => page.serviceWorker.ready(),
-        };
+        return new HaylenPluginContext(this, id, parameters || {}, plugin.errorListeners);
+    }
+}
+
+// What the web module of a plugin receives in `start(context)`: the values of the parameters of the plugin and the methods that reach the app and the page. Methods, events, screens and streams take the id of the plugin in front of their names, as the Lua handle of the plugin expects.
+class HaylenPluginContext {
+    constructor(plugins, id, parameters, errorListeners) {
+        this.plugins = plugins;
+        this.page = plugins.page;
+        this.errorListeners = errorListeners;
+        this.id = id;
+        this.parameters = parameters;
+        this.restoredScreen = this.page.pluginScreens.takeRestored(id);
+        // The class of the data views of Varn, which share memory of the heap with the app, so a plugin makes views with "VarnDataView.allocate" once the runtime started.
+        this.VarnDataView = this.page.payloads.viewClass;
+        this.overlay = { add: (element, placement) => this.page.overlays.add(id, element, placement) };
+        this.views = { add: (name, factory) => this.page.nativeViews.add(id, name, factory) };
+    }
+
+    addHandler(method, handler) {
+        return this.page.bridge.addHandler(this.id + "." + method, handler);
+    }
+
+    addScreen(name, open) {
+        return this.page.pluginScreens.add(this.id + "." + name, open);
+    }
+
+    emit(event, payload, options) {
+        this.page.bridge.emit(this.id + "." + event, payload, options);
+    }
+
+    openLink(url) {
+        this.page.bridge.openLink(url);
+    }
+
+    openVideoStream(name) {
+        return this.page.streams.openVideo(this.id, name);
+    }
+
+    openAudioStream(name, options) {
+        return this.page.streams.openAudio(this.id, name, options);
+    }
+
+    coverApp() {
+        this.plugins.coverApp();
+    }
+
+    uncoverApp() {
+        this.plugins.uncoverApp();
+    }
+
+    onAppError(listener) {
+        this.errorListeners.push(listener);
+    }
+
+    require(needs) {
+        return this.page.requirements.require(this.id, needs);
+    }
+
+    serviceWorker() {
+        return this.page.serviceWorker.ready();
+    }
+}
+
+// The end of a registration that a plugin made, such as a handler or a screen, which `disconnect` ends once.
+class HaylenConnection {
+    constructor(end) {
+        this.end = end;
+    }
+
+    disconnect() {
+        const end = this.end;
+        this.end = null;
+        if (end !== null) {
+            end();
+        }
     }
 }
 
@@ -4949,8 +5021,10 @@ class HaylenPage {
 
     // The API of the runtime that the page and the web modules of plugins use.
     installApi(haylen) {
-        haylen.register = (method, handler) => this.bridge.register(method, handler);
-        haylen.unregister = (method) => this.bridge.unregister(method);
+        haylen.register = (method, handler) => {
+            this.bridge.addHandler(method, handler);
+        };
+        haylen.unregister = (method) => this.bridge.removeHandler(method);
         haylen.emit = (event, payload, options) => this.bridge.emit(event, payload, options);
         haylen.openLink = (url) => this.bridge.openLink(url);
         haylen.createPluginContext = (id, parameters, userActivation) => this.plugins.createContext(id, parameters, userActivation);

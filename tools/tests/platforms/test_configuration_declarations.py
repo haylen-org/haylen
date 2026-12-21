@@ -98,7 +98,9 @@ class ConfigurationDeclarationsTest:
         monkeypatch.setattr(ReleaseTool, "of", staticmethod(lambda context, product: content.releases))
         app = fixture.app({"plugins": {"garden": {}}}, "garden")
         contributions = [{"type": "urlScheme", "platforms": ["windows", "linux"], "scheme": "garden"}]
-        fixture.plugin(app, "garden", ["windows", "linux", "web"], contributions, {"web/garden.js": "export default function load(context) {}\n"}, parts={"web": {"module": "web/garden.js"}})
+        fixture.plugin(
+            app, "garden", ["windows", "linux", "web"], contributions, {"web/garden.js": "export default class GardenPlugin {\n    start(context) {}\n}\n"}, parts={"web": {"module": "web/garden.js"}}
+        )
         prepare = functools.partial(ConfigurationDeclarationsTest.prepare_desktop, fixture, app, target, files, backend_type, tmp_path)
         debug, release = ConfigurationDeclarationsTest.prepare_both(prepare)
         assert debug

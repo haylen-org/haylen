@@ -1,8 +1,8 @@
 // Web part of the plugin of the native views check, which adds the view `panel`: an element of the page with two buttons, one over the other, that sends the event `pressed` with the name of the button that a click pressed and the event `focused` with the name of the button that took the focus of the keyboard.
-export class ViewKit {
+export default class ViewKit {
     static kButtons = ["Inside one", "Inside two"];
 
-    static load(context) {
+    start(context) {
         context.views.add("panel", (request) => ViewKit.panel(request));
     }
 
@@ -20,8 +20,4 @@ export class ViewKit {
 
         return { element };
     }
-}
-
-export default function load(context) {
-    return ViewKit.load(context);
 }

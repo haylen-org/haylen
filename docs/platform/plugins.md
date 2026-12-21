@@ -256,7 +256,7 @@ The manifest of every module merges into the app, with its permissions and its o
 
 The web backend copies the folder of the module that the web part of every plugin names to `plugins/<id>/` of the site. It lists `{id, version, parameters, module}` in `haylen-plugins.json` at the root of the site, in load order, where `parameters` holds the values of the parameters of the plugin with the defaults applied and `module` is the path of its module in the site, with `scripts`, the scripts of its SDKs with their hashes, and `userActivation`, the methods that need an input of the person, when it has them. The page downloads the list together with `config.json`. The other contributions of the plugins make the policy, the web app manifest, the service worker and the `.well-known` files of the site, as [the site of a plugin](#the-site-of-a-plugin) describes.
 
-The loader names the list as `Module.haylen.pluginList`, and the page side of the runtime reads it as soon as its script runs, while the module still downloads and compiles. The import map that the tooling writes into the head of the page maps `haylen-plugin:<id>` to the module of every plugin, so the module of a plugin imports the module of a plugin it depends on by that name. The page loads the scripts of the SDKs and imports every module at once, and before the app starts it calls the default export of each, `load(context)`, in load order, with the context that `Module.haylen.createPluginContext(id, parameters, userActivation)` makes with the `parameters` of the plugin, which the module reads as `context.parameters`, and it waits for the promise that `load` may return. A list that cannot be read, a script that does not load, a module that fails to import or a `load` that fails keeps the app from starting and shows the error on the loading page. A site isolated across origins cuts the popups of screens off from the app, so the preparation of a site whose policy sets `crossOriginIsolated` while plugin modules register screens stops and names them.
+The loader names the list as `Module.haylen.pluginList`, and the page side of the runtime reads it as soon as its script runs, while the module still downloads and compiles. The import map that the tooling writes into the head of the page maps `haylen-plugin:<id>` to the module of every plugin, so the module of a plugin imports the module of a plugin it depends on by that name. The page loads the scripts of the SDKs and imports every module at once, and before the app starts it makes the class that each module exports as its default export and calls its `start(context)`, in load order, with the context that `Module.haylen.createPluginContext(id, parameters, userActivation)` makes with the `parameters` of the plugin, which the module reads as `context.parameters`, and it waits for the promise that `start` may return. A list that cannot be read, a script that does not load, a module that fails to import or a `start` that fails keeps the app from starting and shows the error on the loading page. A site isolated across origins cuts the popups of screens off from the app, so the preparation of a site whose policy sets `crossOriginIsolated` while plugin modules register screens stops and names them.
 
 #### Native libraries
 
@@ -600,7 +600,7 @@ A plugin that produces video or audio without pause, such as a camera, a video d
 | Native part | Video | Audio |
 | --- | --- | --- |
 | Native library, C | `openVideoStream(plugin, name, format, width, height)` and `pushVideoFrame(stream, pixels, width, height, stride, timestamp)` of `HaylenNativeApi`. | `openAudioStream(plugin, name, sampleRate, channels, format, capacityFrames)` and `pushAudioFrames(stream, samples, frames)`. |
-| Web | `context.videoStream(name)`, whose `push(source, timestamp)` takes an `ImageBitmap`, a `VideoFrame`, a `<video>`, an `<img>` or a `<canvas>`. The engine side draws the source into a canvas of its size and copies its RGBA pixels into wasm memory, and in the Worker mode the page transfers a `VideoFrame` of the source to the worker, which draws it there, so the page never reads pixels back. The timestamp defaults to the one of a `VideoFrame`, the current time of a video or the time of the push. | `context.audioStream(name, {sampleRate, channels, capacity})`, whose `push(samples)` copies an interleaved `Float32Array` into the ring and returns how many frames fit. The capacity defaults to one second of frames. |
+| Web | `context.openVideoStream(name)`, whose `push(source, timestamp)` takes an `ImageBitmap`, a `VideoFrame`, a `<video>`, an `<img>` or a `<canvas>`. The engine side draws the source into a canvas of its size and copies its RGBA pixels into wasm memory, and in the Worker mode the page transfers a `VideoFrame` of the source to the worker, which draws it there, so the page never reads pixels back. The timestamp defaults to the one of a `VideoFrame`, the current time of a video or the time of the push. | `context.openAudioStream(name, {sampleRate, channels, capacity})`, whose `push(samples)` copies an interleaved `Float32Array` into the ring and returns how many frames fit. The capacity defaults to one second of frames. |
 | C++, inside the engine | `engine.getService<platform::PlatformPlugin>().getStreams().openVideo(plugin, name, format, width, height)` and `VideoStream::push(pixels, width, height, stride, timestamp)`. The function `VideoStream::getExternalTexture` returns the `graphics::ExternalTexture` that the stream feeds. | `getStreams().openAudio(plugin, name, sampleRate, channels, format, capacityFrames)` and `AudioStream::push(samples)`, with a span of floats or 16-bit integers. |
 | Apple, Objective-C and Swift | `openVideoStream:options:` of the context, `openVideoStream(_:options:)` in Swift, with a `HaylenVideoStreamOptions` of the format and the first size, `HaylenVideoStream.Options(format: .BGRA8)` in Swift, returns a `HaylenVideoStream`. Its `pushPixels:width:height:stride:timestamp:` takes a pointer. Its `pushPixelBuffer:timestamp:`, `push(_:timestamp:)` in Swift, takes a `CVPixelBuffer` of `kCVPixelFormatType_32BGRA` or `kCVPixelFormatType_32RGBA`, such as a frame of the camera. | `openAudioStream:options:`, `openAudioStream(_:options:)` in Swift, with a `HaylenAudioStreamOptions` of the sample rate, the channels, the format and the capacity, returns a `HaylenAudioStream`. Its `pushSamples:frames:`, `push(_:frames:)` in Swift, writes interleaved floats or 16-bit integers and returns how many frames fit. |
 | Android | `openVideoStream(name, options)` of the context, with a `HaylenVideoStream.Options` of the format `HaylenVideoStream.Format.RGBA8` or `BGRA8` and the first size, `new HaylenVideoStream.Options(format, width, height)`, returns a `HaylenVideoStream`. Its `push(pixels, width, height, stride, timestamp)` takes a `ByteBuffer`, a direct one without a copy in Java. Its `push(bitmap, timestamp)` takes a `Bitmap` of `Bitmap.Config.ARGB_8888`, which Android keeps as RGBA bytes, for a stream of the format `RGBA8`, and locks its pixels instead of copying them in Java. | `openAudioStream(name, options)` of the context, with a `HaylenAudioStream.Options` of the sample rate, the channels, the format `HaylenAudioStream.Format.FLOAT32` or `INT16` and the capacity, returns a `HaylenAudioStream`. Its `push(samples, frames)` writes the first `frames` interleaved frames of a `float[]` or a `short[]`, without a copy in Java, and returns how many frames fit. |
@@ -713,7 +713,7 @@ Native libraries come first, as with their handlers. A screen that a library reg
 
 ### Web screens
 
-The function `context.registerScreen(name, open)` of the web module of a plugin registers the screen `<id>.<name>`. The runtime calls `open(params, screen)` while it opens the screen, in the frame after the app asked for it. The parameters arrive with the bytes of the app as `Uint8Array` values. The screen has these members:
+The function `context.addScreen(name, open)` of the web module of a plugin adds the screen `<id>.<name>` and returns a connection whose `disconnect()` removes it. The runtime calls `open(params, screen)` while it opens the screen, in the frame after the app asked for it. The parameters arrive with the bytes of the app as `Uint8Array` values. The screen has these members:
 
 | Member | Meaning |
 | --- | --- |
@@ -730,9 +730,9 @@ The function `open` may be an async function. An error that it throws, or a prom
 
 ```js
 // plugins/checkout/web/checkout.js
-export class Checkout {
-    static load(context) {
-        context.registerScreen("pay", (params, screen) => Checkout.pay(params, screen));
+export default class Checkout {
+    start(context) {
+        context.addScreen("pay", (params, screen) => Checkout.pay(params, screen));
     }
 
     // The popup opens at once, inside the activation of the tap, and the provider returns to callback.html of this site with the answer.
@@ -742,10 +742,6 @@ export class Checkout {
         const answer = await screen.popup("https://pay.example.com/checkout?cart=" + params.cart + "&return=" + encodeURIComponent(callback.href), { width: 480, height: 700 });
         screen.resolve({ paid: answer.paid, receipt: answer.receipt });
     }
-}
-
-export default function load(context) {
-    return Checkout.load(context);
 }
 ```
 
@@ -769,12 +765,12 @@ export default function load(context) {
 </script>
 ```
 
-**Redirects.** Providers that only redirect, and phones that open popups as tabs, suit `screen.redirect(url)`. The runtime keeps `{id, plugin, screen, token, state}` in the session storage of the page and leaves for the address, which stops the app. The provider returns to the page of the app with the answer in the address, and the page loads again. The runtime hands the kept screen to the context of its plugin as `context.restoredScreen`, with `id`, `name`, `token`, `resolve(value)` and `reject(error)`, or `null` without one. The module reads the answer from the address in `load`, ends the screen and cleans the address with `history.replaceState`. The runtime delivers the end to the app that starts as `screenRestored`, with the state that the earlier app gave. A module that finds no answer in the address rejects the screen with the code `cancelled`, so the app learns that the flow ended. A page that the browser brings back from its cache after the redirect, with the app still in it, ends the pending screen as `cancelled` too.
+**Redirects.** Providers that only redirect, and phones that open popups as tabs, suit `screen.redirect(url)`. The runtime keeps `{id, plugin, screen, token, state}` in the session storage of the page and leaves for the address, which stops the app. The provider returns to the page of the app with the answer in the address, and the page loads again. The runtime hands the kept screen to the context of its plugin as `context.restoredScreen`, with `id`, `name`, `token`, `resolve(value)` and `reject(error)`, or `null` without one. The plugin reads the answer from the address in `start`, ends the screen and cleans the address with `history.replaceState`. The runtime delivers the end to the app that starts as `screenRestored`, with the state that the earlier app gave. A module that finds no answer in the address rejects the screen with the code `cancelled`, so the app learns that the flow ended. A page that the browser brings back from its cache after the redirect, with the app still in it, ends the pending screen as `cancelled` too.
 
 ```js
-export class SignIn {
-    static load(context) {
-        context.registerScreen("signIn", (params, screen) => {
+export default class SignIn {
+    start(context) {
+        context.addScreen("signIn", (params, screen) => {
             screen.redirect("https://accounts.example.com/authorize?client_id=" + context.parameters.clientId + "&state=" + screen.token + "&redirect_uri=" + encodeURIComponent(location.href));
         });
 
@@ -795,10 +791,6 @@ export class SignIn {
         address.search = "";
         history.replaceState(history.state, "", address.href);
     }
-}
-
-export default function load(context) {
-    return SignIn.load(context);
 }
 ```
 
@@ -1054,7 +1046,7 @@ The function `context.require(needs)` of the web module of a plugin checks what 
 | `permissionsPolicy` | A feature or a list of features | The permissions policy of the page does not allow the feature, such as `camera`. A page in a frame, as in a web editor, gets the policy from the `allow` attribute of its frame. A page on its own gets it from the `Permissions-Policy` header it comes with. Browsers that do not tell the policy, such as Firefox and Safari, count every feature as allowed, and so does a policy that does not govern the feature, which then allows it nowhere, so the error of the API tells instead. | `permissionsPolicy` and the feature, with the snippet `allow="camera"` for a page in a frame and `Permissions-Policy: camera=(self)` for a page on its own. |
 
 ```js
-context.register("pick", async () => {
+context.addHandler("pick", async () => {
     context.require({ secureContext: true, api: "navigator.contacts" });
     const [contact] = await navigator.contacts.select(["name"]);
     return { name: contact ? contact.name[0] : null };
@@ -1077,17 +1069,13 @@ A plugin lists the plugins it builds on in `dependencies` of its `plugin.json`, 
 | Windows, Linux and the desktop player | A [native library](#native-libraries) is a program of its own that Lua loads, so it reaches another plugin through the Lua modules of the plugins. |
 
 ```javascript
-// The web module of a plugin that depends on the plugin "native-base", whose module exports the class "NativeBase".
-import { NativeBase } from "haylen-plugin:native-base";
+// The web module of a plugin that depends on the plugin "native-base", whose module exports the class "NativeBase" as its default export.
+import NativeBase from "haylen-plugin:native-base";
 
-export class NativeDemo {
-    static load(context) {
-        context.register("dependency", ({ text }) => NativeBase.describe(text));
+export default class NativeDemo {
+    start(context) {
+        context.addHandler("dependency", ({ text }) => NativeBase.describe(text));
     }
-}
-
-export default function load(context) {
-    return NativeDemo.load(context);
 }
 ```
 
@@ -1720,20 +1708,20 @@ The consumer rules of the engine library keep every class that extends `HaylenPl
 
 ### Web modules
 
-The web module of a plugin exports the class of the plugin and `default function load(context)`, which hands the context to that class, so the module keeps its functions and its state in the class and nothing else at its top level. The page side of the runtime calls `load` before the app starts, and awaits its promise. The function `Module.haylen.createPluginContext(id, parameters, userActivation)` of the runtime makes the context, once per plugin.
+The web module of a plugin exports the class of the plugin with `export default class`, so the module keeps its functions and its state in the class and nothing else at its top level. The page side of the runtime makes one instance of the class with no arguments and calls its `start(context)` before the app starts, and awaits its promise. The context is a `HaylenPluginContext`, which `Module.haylen.createPluginContext(id, parameters, userActivation)` of the runtime makes once per plugin. A page cannot tell that it closes in time to run code, so a web plugin has no `stop`.
 
 | Member | Meaning |
 | --- | --- |
 | `context.id` | The id of the plugin. |
 | `context.parameters` | The parameter values of `haylen.json`, with the defaults of `plugin.json` applied. |
-| `context.register(method, handler)` | Answers `<id>.<method>`, like `Module.haylen.register` in the [platform bridge guide](platform-bridge.md#web). |
-| `context.registerScreen(name, open)` | Opens the screen `<id>.<name>` with `open(params, screen)`, in a popup, with a redirect or with UI of the page, as [web screens](#web-screens) describes. |
+| `context.addHandler(method, handler)` | Answers `<id>.<method>`, like `Module.haylen.register` in the [platform bridge guide](platform-bridge.md#web), and returns a connection whose `disconnect()` removes the handler. |
+| `context.addScreen(name, open)` | Opens the screen `<id>.<name>` with `open(params, screen)`, in a popup, with a redirect or with UI of the page, as [web screens](#web-screens) describes, and returns a connection whose `disconnect()` removes the screen. |
 | `context.restoredScreen` | The screen of the plugin that a redirect left before the page loaded again, with `id`, `name`, `token`, `resolve(value)` and `reject(error)`, or `null`, as [web screens](#web-screens) describes. |
 | `context.emit(event, payload, options)` | Sends `<id>.<event>`, retained when `options.retain` is `true` and batched when `options.batched` is `true`, with `ArrayBuffer` and `Uint8Array` values as bytes. |
 | `context.openLink(url)` | Hands the app a link that opened the page, like `Module.haylen.openLink` in the [build guide](../tools/build.md), which the app hears as `linkOpened`. |
 | `context.VarnDataView` | The class of the data views of Varn, which share memory of the heap with the app, so a plugin makes views with `VarnDataView.allocate` once the runtime started. It is `null` in the Worker mode, where the heap lives in the worker. |
-| `context.videoStream(name)` | Opens the [video stream](#streams) `name` of the plugin once the runtime is ready, and returns `{push(source, timestamp)}`. Its `push` returns `false` while it drops a frame, before the runtime is ready or while a video has no frame yet. |
-| `context.audioStream(name, options)` | Opens the [audio stream](#streams) `name` of the plugin, with `options.sampleRate`, `options.channels` and `options.capacity` in frames, once the runtime is ready, and returns `{push(samples)}`. |
+| `context.openVideoStream(name)` | Opens the [video stream](#streams) `name` of the plugin once the runtime is ready, and returns `{push(source, timestamp)}`. Its `push` returns `false` while it drops a frame, before the runtime is ready or while a video has no frame yet. |
+| `context.openAudioStream(name, options)` | Opens the [audio stream](#streams) `name` of the plugin, with `options.sampleRate`, `options.channels` and `options.capacity` in frames, once the runtime is ready, and returns `{push(samples)}`. |
 | `context.overlay.add(element, placement)` | Places an HTML element over the canvas and returns `{update(placement), setVisible(visible), remove()}`, as [web overlays](#web-overlays) describes. |
 | `context.views.add(name, factory)` | Adds the native view `name` of the plugin, which a `nativeView` node of a GUI shows, and returns `{remove()}`, as [web native views](#web-native-views) describes. |
 | `context.coverApp()`, `context.uncoverApp()` | Cover the app while native UI shows, and end the cover. |
@@ -1741,22 +1729,18 @@ The web module of a plugin exports the class of the plugin and `default function
 | `context.require(needs)` | Throws an error with the code `unsupported` and `data.missing` when the page lacks a secure context, an API or a feature of the permissions policy that `needs` names, as [web requirements](#web-requirements) describes. |
 | `context.serviceWorker()` | A promise of the registration of the one service worker of the site once it is active, which fails with the code `unsupported` on a site whose plugins add no script to it or on a page that cannot hold one, as [the site of a plugin](#the-site-of-a-plugin) describes. |
 
-A module may register, emit, cover and place elements from `load` already. The runtime keeps the events until the first app starts, up to 32 of each name with the oldest dropped first, and the covers and reservations until the WebAssembly runtime is ready.
+A plugin may add handlers and screens, emit, cover and place elements from `start` already. The runtime keeps the events until the first app starts, up to 32 of each name with the oldest dropped first, and the covers and reservations until the WebAssembly runtime is ready.
 
 ```js
 // plugins/banner-kit/web/banner-kit.js
-export class BannerKit {
-    static load(context) {
-        const kit = new BannerKit(context);
-        context.register("showBanner", (params) => kit.showBanner(params));
-        context.register("hideBanner", () => kit.hideBanner());
-        context.register("showInterstitial", () => kit.showInterstitial());
-        context.onAppError((error) => console.warn("The app failed: " + error.message));
-    }
-
-    constructor(context) {
+export default class BannerKit {
+    start(context) {
         this.context = context;
         this.banner = null;
+        context.addHandler("showBanner", (params) => this.showBanner(params));
+        context.addHandler("hideBanner", () => this.hideBanner());
+        context.addHandler("showInterstitial", () => this.showInterstitial());
+        context.onAppError((error) => console.warn("The app failed: " + error.message));
     }
 
     showBanner(params) {
@@ -1786,10 +1770,6 @@ export class BannerKit {
         return { completed: true };
     }
 }
-
-export default function load(context) {
-    return BannerKit.load(context);
-}
 ```
 
 ### The site of a plugin
@@ -1798,7 +1778,7 @@ The web part of a plugin has two sides. The web module runs on the page, with th
 
 | Contribution | What the site gains |
 | --- | --- |
-| `web.script` | A classic script of an SDK, from an https address in `src` with the hash of its content in `integrity`, or from the plugin folder in `file`, whose hash the tooling writes. The page loads each address once, in the order the plugins name them, before it calls `load` of any module, and a script whose content does not match its hash does not run and keeps the app from starting. Two plugins that name one address with different hashes stop the preparation with both names. |
+| `web.script` | A classic script of an SDK, from an https address in `src` with the hash of its content in `integrity`, or from the plugin folder in `file`, whose hash the tooling writes. The page loads each address once, in the order the plugins name them, before it starts any plugin, and a script whose content does not match its hash does not run and keeps the app from starting. Two plugins that name one address with different hashes stop the preparation with both names. |
 | `web.policy` | The sources that each directive of the Content Security Policy adds in `contentSecurityPolicy`, the origins of each feature of the Permissions-Policy in `permissionsPolicy` and the need of cross-origin isolation in `crossOriginIsolated`. A value that two owners give differently stops the preparation with both names. |
 | `web.serviceWorker` | A classic script of the plugin folder in `file`, which the one service worker of the site, `haylen-service-worker.js`, imports, for push messages, clicks on notifications, background sync and caches. |
 | `web.manifest` | Keys of the web app manifest of the site, `manifest.webmanifest`, such as `icons`. Installing the page to the home screen needs the manifest, and web push on iPhones and iPads works only for an installed page. |
@@ -1822,15 +1802,11 @@ Browsers allow some calls, such as fullscreen, a share sheet or a popup, only sh
 
 ```js
 // plugins/pay-kit/web/pay-kit.js
-export class PayKit {
-    static async load(context) {
-        const kit = new PayKit(context);
-        context.register("checkout", (params) => kit.checkout(params));
-        context.register("subscribe", () => kit.subscribe());
-    }
-
-    constructor(context) {
+export default class PayKit {
+    start(context) {
         this.context = context;
+        context.addHandler("checkout", (params) => this.checkout(params));
+        context.addHandler("subscribe", () => this.subscribe());
     }
 
     // The runtime answers "denied" before this runs once the moment of the input passed.
@@ -1843,10 +1819,6 @@ export class PayKit {
         const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.context.parameters.pushKey });
         return subscription.toJSON();
     }
-}
-
-export default function load(context) {
-    return PayKit.load(context);
 }
 ```
 
@@ -1895,8 +1867,8 @@ The view is an object with these members, where only `element` is required, and 
 
 ```js
 // plugins/frame-kit/web/frame-kit.js
-export class FrameKit {
-    static load(context) {
+export default class FrameKit {
+    start(context) {
         context.views.add("page", (request) => {
             const frame = document.createElement("iframe");
             frame.src = request.params.url;
@@ -1910,10 +1882,6 @@ export class FrameKit {
             };
         });
     }
-}
-
-export default function load(context) {
-    FrameKit.load(context);
 }
 ```
 
@@ -2092,7 +2060,7 @@ The module then sends `start`. Every native part answers it by ending what an ea
 
 The event `burst` shows [batched events](platform-bridge.md#batched-events). The call `burst(count, ticks)` sends `count` events 30 times per second for `ticks` ticks, each marked batched, and then `burstDone`. So the Lua listener receives one list of the events of each frame. The events come from a `Timer` on Apple platforms, the main `Handler` on Android, `setInterval` on the web and a thread of the library on the desktops.
 
-The event `tick` comes from a `Timer` on the main run loop on Apple platforms, a `Runnable` posted to the main `Handler` on Android, `setInterval` on the web and a thread of the library on the desktops. Each part sends it with `context.emit`, `HaylenNativeApi.emit` or their equivalent, from its thread. The event `loaded` goes out retained from `start(with:)`, `start(context)`, `load(context)` and the init function, before any app listens. It waits for the first listener of the process, which the sample connects only when its Events test opens.
+The event `tick` comes from a `Timer` on the main run loop on Apple platforms, a `Runnable` posted to the main `Handler` on Android, `setInterval` on the web and a thread of the library on the desktops. Each part sends it with `context.emit`, `HaylenNativeApi.emit` or their equivalent, from its thread. The event `loaded` goes out retained from `start(with:)`, `start(context)` on Android and the web and the init function, before any app listens. It waits for the first listener of the process, which the sample connects only when its Events test opens.
 
 ### Streams
 
@@ -2100,7 +2068,7 @@ The method `startVideo` opens the video stream `island`. It draws the picture of
 
 - The C++ library draws BGRA frames of 320 by 180 pixels and 16-bit mono samples at 44100 Hz, on threads of its own. The engine turns the frames into RGBA and resamples the samples to the mixer.
 - The Swift part draws the picture with CoreGraphics into `CVPixelBuffer`s of a pool, and pushes them with `push(_:timestamp:)`. It pushes mono floats at 44100 Hz. Each stream has a dispatch queue of its own.
-- The web module animates a `<canvas>` that it pushes into `context.videoStream('island')`. It pushes `Float32Array` blocks into `context.audioStream('tone', {sampleRate = 44100, channels = 1})`, from timers of the page.
+- The web module animates a `<canvas>` that it pushes into `context.openVideoStream('island')`. It pushes `Float32Array` blocks into `context.openAudioStream('tone', {sampleRate = 44100, channels = 1})`, from timers of the page.
 - The Kotlin part draws the picture with a `Canvas` into an RGBA `Bitmap`, and pushes it with `push(bitmap, timestamp)`. It pushes mono floats at 44100 Hz with `push(samples, frames)`. Each stream has a `HandlerThread` of its own.
 
 The Lua API returns the streams with `videoStream()` and `audioStream()`. The sample draws the texture of the video, plays the voice of the tone and shows a level meter from `read`.
