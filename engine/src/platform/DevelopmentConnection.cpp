@@ -20,7 +20,7 @@
 namespace haylen::platform {
 
 // The job system keeps one worker in each pool, which starts only for work that needs it, such as the lookup of the host of the server that a connect runs on the I/O pool.
-DevelopmentConnection::DevelopmentConnection(std::string url, DevelopmentSession& owner, WebSocketsClient platformWebSockets) : session(owner), address(std::move(url)), webSockets(platformWebSockets), jobs(std::make_unique<core::JobSystem>(&DevelopmentConnection::reportFailure, core::JobSystem::Workers::One)) {}
+DevelopmentConnection::DevelopmentConnection(std::string url, DevelopmentSession& owner, ConsoleRelay& console, WebSocketsClient platformWebSockets) : session(owner), consoleRelay(console), address(std::move(url)), webSockets(platformWebSockets), jobs(std::make_unique<core::JobSystem>(&DevelopmentConnection::reportFailure, core::JobSystem::Workers::One)) {}
 
 void DevelopmentConnection::reportFailure(const std::string& message) {
     core::Log::error("The connection to the development server failed: {}", message);
@@ -28,7 +28,7 @@ void DevelopmentConnection::reportFailure(const std::string& message) {
 
 // The lines that the server sent and no frame ran yet would answer into the socket that goes away here.
 DevelopmentConnection::~DevelopmentConnection() {
-    ConsoleRelay::withdraw(this);
+    consoleRelay.withdraw(this);
 }
 
 void DevelopmentConnection::pump() {
@@ -165,7 +165,7 @@ void DevelopmentConnection::submitLine(const core::JsonReader& message) {
     const std::optional<core::JsonReader> found = message.find("id");
     core::Json id = found ? found->getValue() : core::Json();
     // clang-format off
-    ConsoleRelay::submit(message.readText("line", ""), [this, id = std::move(id)](const debug::Console::Result& result) {
+    consoleRelay.submit(message.readText("line", ""), [this, id = std::move(id)](const debug::Console::Result& result) {
         if (socket->getState() == net::WebSocket::State::Open) {
             socket->send(core::Json{{"type", "consoleResult"}, {"id", id}, {"ok", result.ok}, {"output", result.output}}.dump(-1, ' ', false, core::Json::error_handler_t::replace));
         }
@@ -176,7 +176,7 @@ void DevelopmentConnection::submitLine(const core::JsonReader& message) {
 // The terminal completes the lines the developer types from the commands of the app, which it asks for as its console opens and after every line.
 void DevelopmentConnection::listCommands() {
     // clang-format off
-    ConsoleRelay::requestCommands([this](const core::Json& commands) {
+    consoleRelay.requestCommands([this](const core::Json& commands) {
         if (socket->getState() == net::WebSocket::State::Open) {
             socket->send(core::Json{{"type", "consoleCommands"}, {"commands", commands}}.dump(-1, ' ', false, core::Json::error_handler_t::replace));
         }

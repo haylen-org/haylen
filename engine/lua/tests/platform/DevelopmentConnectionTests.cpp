@@ -15,6 +15,7 @@
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "platform/ConsoleRelay.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
 #include "platform/headless/HeadlessPlayer.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/EventLoop.hpp"
@@ -189,11 +190,12 @@ TEST(DevelopmentConnectionTest, PlaysALaunchedAppInDevelopmentWithTheServerItNam
 TEST(DevelopmentConnectionTest, WithdrawsTheConsoleLinesOfASessionThatEnds) {
     PushingServer server;
     test::EngineFixture fixture;
-    (void)haylen::platform::ConsoleRelay::take();
-    (void)haylen::platform::ConsoleRelay::takeCommandRequests();
+    haylen::platform::ConsoleRelay& relay = haylen::platform::Process::getCurrent().getConsoleRelay();
+    (void)relay.take();
+    (void)relay.takeCommandRequests();
 
     // The batch of files follows the messages of the console, so its changes tell that they arrived.
-    auto session = std::make_unique<haylen::platform::DevelopmentSession>(haylen::platform::Player::getKernel(), false, std::nullopt, server.getUrl());
+    auto session = std::make_unique<haylen::platform::DevelopmentSession>(haylen::platform::Player::getKernel(), relay, false, std::nullopt, server.getUrl());
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     bool arrived = false;
     while (!arrived && std::chrono::steady_clock::now() < deadline) {
@@ -205,8 +207,8 @@ TEST(DevelopmentConnectionTest, WithdrawsTheConsoleLinesOfASessionThatEnds) {
     ASSERT_TRUE(arrived);
 
     session.reset();
-    EXPECT_TRUE(haylen::platform::ConsoleRelay::take().empty());
-    EXPECT_TRUE(haylen::platform::ConsoleRelay::takeCommandRequests().empty());
+    EXPECT_TRUE(relay.take().empty());
+    EXPECT_TRUE(relay.takeCommandRequests().empty());
 }
 
 } // namespace haylen::lua::platform

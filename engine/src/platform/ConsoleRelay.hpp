@@ -10,7 +10,7 @@
 
 namespace haylen::platform {
 
-// Carries what arrives from outside the app for the console of the running engine, from the development server or the web page: lines to run, requests for the list of commands and requests to inspect the values of the app, and their answers back. Requests may arrive from any thread and while no app runs, so they wait in the relay until the debug plugin of the next frame takes them, and each answer runs on the frame thread. A request names the owner that its answer reaches, which withdraws the requests that still wait once it ends, such as a development connection that ends with the app that launched it.
+// Carries what arrives from outside the app for the console of the running engine, from the development server or the web page: lines to run, requests for the list of commands and requests to inspect the values of the app, and their answers back. Requests may arrive from any thread and while no app runs, so they wait in the relay of the process until the debug plugin of the next frame takes them, and each answer runs on the frame thread. A request names the owner that its answer reaches, which withdraws the requests that still wait once it ends, such as a development connection that ends with the app that launched it.
 class ConsoleRelay final {
   public:
     using Reply = std::function<void(const debug::Console::Result& result)>;
@@ -32,16 +32,16 @@ class ConsoleRelay final {
     };
 
     // The web page, which lasts as long as the process, submits without an owner.
-    static void submit(std::string line, Reply reply, const void* owner = nullptr);
-    static void requestCommands(ListReply reply, const void* owner = nullptr);
-    static void requestInspection(std::vector<std::string> path, InspectionReply reply);
+    void submit(std::string line, Reply reply, const void* owner = nullptr);
+    void requestCommands(ListReply reply, const void* owner = nullptr);
+    void requestInspection(std::vector<std::string> path, InspectionReply reply);
 
     // Drops the requests of the owner that no frame took yet, so their answers never reach it.
-    static void withdraw(const void* owner);
+    void withdraw(const void* owner);
 
-    [[nodiscard]] static std::vector<Request> take();
-    [[nodiscard]] static std::vector<ListReply> takeCommandRequests();
-    [[nodiscard]] static std::vector<Inspection> takeInspections();
+    [[nodiscard]] std::vector<Request> take();
+    [[nodiscard]] std::vector<ListReply> takeCommandRequests();
+    [[nodiscard]] std::vector<Inspection> takeInspections();
 
   private:
     struct PendingLine {
@@ -54,10 +54,10 @@ class ConsoleRelay final {
         const void* owner = nullptr;
     };
 
-    static std::mutex& mutex;
-    static std::vector<PendingLine>& pending;
-    static std::vector<PendingListing>& listings;
-    static std::vector<Inspection>& inspections;
+    std::mutex mutex;
+    std::vector<PendingLine> pending;
+    std::vector<PendingListing> listings;
+    std::vector<Inspection> inspections;
 };
 
 } // namespace haylen::platform

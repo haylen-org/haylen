@@ -47,8 +47,9 @@
 #include "haylen/platform/Event.hpp"
 
 namespace haylen::platform {
+class ConsoleRelay;
 class DevelopmentSession;
-}
+} // namespace haylen::platform
 
 namespace haylen::ui {
 class Gui;
@@ -113,7 +114,8 @@ class DebugPlugin final : public core::Plugin {
     using Drawer = std::function<void(const debug::DebugDrawClient& target)>;
 
     // A development run, which has the development session of the process, turns the console on whatever `haylen.json` says, offers the command `lua` and reports its GPU captures to the development server.
-    explicit DebugPlugin(platform::DevelopmentSession* developmentSession);
+    // Runs the lines and inspections that reach the console relay of the process.
+    DebugPlugin(platform::DevelopmentSession* developmentSession, platform::ConsoleRelay& consoleRelay);
     ~DebugPlugin() override;
 
     DebugPlugin(const DebugPlugin&) = delete;
@@ -382,6 +384,7 @@ class DebugPlugin final : public core::Plugin {
     std::set<std::string, std::less<>> drawings;
     core::Engine* owner = nullptr;
     platform::DevelopmentSession* session = nullptr;
+    platform::ConsoleRelay& relay;
     HaylenObject crashReportsObject{};
     platform::CrashReportsClient crashReports;
     debug::Counters lastRendering;

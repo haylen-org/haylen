@@ -12,6 +12,7 @@
 #include "haylen/platform/ReturnOverlayStyle.hpp"
 #include "platform/LaunchStack.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::platform {
@@ -19,7 +20,7 @@ namespace haylen::platform {
 class LaunchStackTest : public ::testing::Test {
   protected:
     [[nodiscard]] std::unique_ptr<DevelopmentSession> makeSession() {
-        return std::make_unique<DevelopmentSession>(Player::getKernel(), false);
+        return std::make_unique<DevelopmentSession>(Player::getKernel(), Process::getCurrent().getConsoleRelay(), false);
     }
 
     [[nodiscard]] static core::Engine::Launch makeLaunch(bool nativeAccess, math::Color panel) {

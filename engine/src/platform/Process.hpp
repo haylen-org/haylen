@@ -15,6 +15,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/platform/Event.hpp"
+#include "platform/ConsoleRelay.hpp"
 #include "platform/EmbeddingService.hpp"
 #include "platform/EventQueueService.hpp"
 #include "platform/NativeRepliesService.hpp"
@@ -115,6 +116,11 @@ class Process final {
     }
 
     // What the native parts of plugins answer, which the plugin of the runtime provides as `haylen.platform.NativeReplies`.
+    // The console requests of the development server and the web page, which wait for the engine that runs.
+    [[nodiscard]] ConsoleRelay& getConsoleRelay() noexcept {
+        return consoleRelay;
+    }
+
     [[nodiscard]] NativeRepliesService& getNativeReplies() noexcept {
         return nativeReplies;
     }
@@ -185,6 +191,7 @@ class Process final {
     EventQueueService eventQueue;
     EmbeddingService embedding;
     NativeRepliesService nativeReplies;
+    ConsoleRelay consoleRelay;
     NativeViews nativeViews;
     core::Kernel kernel;
     std::unique_ptr<core::Plugin> runtimePlugin;

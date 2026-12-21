@@ -12,14 +12,14 @@
 
 namespace haylen::platform {
 
-DevelopmentSession::DevelopmentSession(core::Kernel& kernel, bool framesHalt, std::optional<std::filesystem::path> folder, std::string server) : window(RuntimeServices::require<WindowClient>(kernel)), haltable(framesHalt) {
+DevelopmentSession::DevelopmentSession(core::Kernel& kernel, ConsoleRelay& console, bool framesHalt, std::optional<std::filesystem::path> folder, std::string server) : window(RuntimeServices::require<WindowClient>(kernel)), haltable(framesHalt) {
     if (folder) {
         watcher = std::make_unique<io::PackageWatcher>(*folder);
         core::Log::info("Watching \"{}\" for changes.", folder->generic_string());
     }
 
     if (!server.empty()) {
-        connection = std::make_unique<DevelopmentConnection>(std::move(server), *this, RuntimeServices::find<WebSocketsClient>(kernel));
+        connection = std::make_unique<DevelopmentConnection>(std::move(server), *this, console, RuntimeServices::find<WebSocketsClient>(kernel));
         addReporter([target = connection.get()](const core::Json& value) { target->report(value); });
     }
 }

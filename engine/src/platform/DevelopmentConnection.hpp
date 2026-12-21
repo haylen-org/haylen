@@ -16,13 +16,14 @@
 
 namespace haylen::platform {
 
+class ConsoleRelay;
 class DevelopmentSession;
 
 // The connection of an app in development to the development server of `haylen app run` or `haylen app serve`, which pushes the files saved on the machine of the developer, such as to a browser tab. Every batch arrives as a JSON text message with the paths, followed by one binary message with the bytes of each file. The connection writes them into the overlay of the package that plays, queues their paths in the session and answers with the report of what the batch did. It also runs the lines of the developer console that the server sends and answers with their results, and carries the messages of the Lua debugger and its client, which keep arriving while the debugger halts the app, when everything else waits for the halt to end. Losing the server lets the debugger forget its client. It reconnects on its own, so it outlives restarts of the app and of the server, and it only ever accepts files of the package. It connects at its first pump, once the plugins of the process started.
 // The socket runs on an event loop of its own, which only the pumps of the connection poll: the frames of every app and the gaps between them, and the debugger while it halts the app. The debugger halts inside code that the event loop of the engine runs, such as a timer or a promise continuation, and an event loop is never polled from inside one of its own callbacks, so only a loop of its own keeps the connection going while nothing of the app runs. A platform that provides `haylen.platform.WebSockets`, such as the browser, carries the socket instead.
 class DevelopmentConnection final {
   public:
-    DevelopmentConnection(std::string url, DevelopmentSession& owner, WebSocketsClient platformWebSockets);
+    DevelopmentConnection(std::string url, DevelopmentSession& owner, ConsoleRelay& console, WebSocketsClient platformWebSockets);
     ~DevelopmentConnection();
 
     // Polls the event loop of the connection and delivers what arrived since the last call. It runs on the frame thread.
@@ -53,6 +54,7 @@ class DevelopmentConnection final {
     void apply();
 
     DevelopmentSession& session;
+    ConsoleRelay& consoleRelay;
     std::string address;
     WebSocketsClient webSockets;
 

@@ -26,6 +26,7 @@ class OverlayPackage;
 
 namespace haylen::platform {
 
+class ConsoleRelay;
 class DevelopmentConnection;
 
 // The development state of a process that plays apps while they are being made: the queue of changed package paths, the scanner of the package folder, the connection to the development server with the overlay of the package it writes into, the listeners of what each batch of changes did, and the extension that the runtime of the scripts of the app brings, such as the debugger and the execution budget of Lua, whose client reaches it through the development server. The runtime owns it, so the changes, the snapshot of the folder, the connection and the breakpoints outlive every app that restarts under it, and only a process in development has one.
@@ -66,7 +67,7 @@ class DevelopmentSession final {
     };
 
     // A session reaches the window and the network through the services of the platform in the kernel, and halts the frames of the app only where the player lets the frame thread halt. A session for a package folder takes the snapshot that changes count from at once, so nothing saved while the app starts is lost, and a session with the address of a development server connects to it. A server outside the device waits for the person to grant the local network where the platform asks for it, and a refusal says why the app never connects.
-    DevelopmentSession(core::Kernel& kernel, bool framesHalt, std::optional<std::filesystem::path> folder = std::nullopt, std::string server = {});
+    DevelopmentSession(core::Kernel& kernel, ConsoleRelay& console, bool framesHalt, std::optional<std::filesystem::path> folder = std::nullopt, std::string server = {});
     ~DevelopmentSession();
 
     DevelopmentSession(const DevelopmentSession&) = delete;

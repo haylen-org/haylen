@@ -64,7 +64,7 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&DebugPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
-DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession) : session(developmentSession), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), debugWindowsService(std::make_unique<DebugWindowsService>(*this)), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
+DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession, platform::ConsoleRelay& consoleRelay) : session(developmentSession), relay(consoleRelay), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), debugWindowsService(std::make_unique<DebugWindowsService>(*this)), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
 
 DebugPlugin::~DebugPlugin() = default;
 
@@ -586,7 +586,7 @@ bool DebugPlugin::isMoving() const {
 
 // The lines of the console and the inspections may change what the app shows, which an app that redraws on change draws in the next frame.
 void DebugPlugin::runRelayedLines(core::Engine& engine) {
-    std::vector<platform::ConsoleRelay::Request> requests = platform::ConsoleRelay::take();
+    std::vector<platform::ConsoleRelay::Request> requests = relay.take();
     if (!requests.empty()) {
         engine.requestRedraw();
     }
@@ -600,11 +600,11 @@ void DebugPlugin::runRelayedLines(core::Engine& engine) {
         request.reply(console.run(request.line));
     }
 
-    for (const platform::ConsoleRelay::ListReply& reply : platform::ConsoleRelay::takeCommandRequests()) {
+    for (const platform::ConsoleRelay::ListReply& reply : relay.takeCommandRequests()) {
         reply(consoleEnabled ? describeCommands() : core::Json::array());
     }
 
-    for (const platform::ConsoleRelay::Inspection& inspection : platform::ConsoleRelay::takeInspections()) {
+    for (const platform::ConsoleRelay::Inspection& inspection : relay.takeInspections()) {
         answerInspection(inspection.path, inspection.reply);
     }
 }

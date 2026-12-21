@@ -4,11 +4,6 @@
 
 namespace haylen::platform {
 
-std::mutex& ConsoleRelay::mutex = *new std::mutex;
-std::vector<ConsoleRelay::PendingLine>& ConsoleRelay::pending = *new std::vector<ConsoleRelay::PendingLine>;
-std::vector<ConsoleRelay::PendingListing>& ConsoleRelay::listings = *new std::vector<ConsoleRelay::PendingListing>;
-std::vector<ConsoleRelay::Inspection>& ConsoleRelay::inspections = *new std::vector<ConsoleRelay::Inspection>;
-
 void ConsoleRelay::submit(std::string line, Reply reply, const void* owner) {
     const std::scoped_lock lock(mutex);
     pending.push_back({.request = {.line = std::move(line), .reply = std::move(reply)}, .owner = owner});

@@ -398,7 +398,7 @@ int WebEditor::stopApp() {
 
 void WebEditor::inspect(double request, const char* path) {
     // clang-format off
-    ConsoleRelay::requestInspection(debug::Inspector::splitPath(path), [request](bool ok, const core::Json& result) {
+    Process::getCurrent().getConsoleRelay().requestInspection(debug::Inspector::splitPath(path), [request](bool ok, const core::Json& result) {
         completeRequest(request, ok, result);
     });
     // clang-format on
@@ -410,7 +410,7 @@ void WebEditor::reportReloaded(const core::Json& report) {
 }
 
 void WebEditor::runConsoleLine(double id, const char* line) {
-    ConsoleRelay::submit(line, [id](const debug::Console::Result& result) { completeRequest(id, true, {{"ok", result.ok}, {"output", result.output}}); });
+    Process::getCurrent().getConsoleRelay().submit(line, [id](const debug::Console::Result& result) { completeRequest(id, true, {{"ok", result.ok}, {"output", result.output}}); });
 }
 
 core::Json WebEditor::getFrameStatistics(core::Engine& engine) {
