@@ -78,7 +78,7 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
     config = std::make_unique<const Config>(Config::fromConfig(engine.getConfig()));
     owner = &engine;
     session = engine.getDevelopmentSession();
-    runtime = std::make_unique<varn::runtime::Runtime>(engine.getJobs().getScheduler(), std::vector<std::string>{"haylen", std::string(engine.getPackage().getName())}, 1);
+    runtime = std::make_unique<varn::runtime::Runtime>(engine.getJobs().getScheduler(), std::vector<std::string>{"haylen", std::string(engine.getPackage().getName())}, 1, varn::runtime::Runtime::Options{.seed = config->hashSeed});
 
     // The events of the Lua layer register before any script listens to an event by its name.
     haylen::core::TypeRegistry& types = engine.getTypes();

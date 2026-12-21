@@ -119,7 +119,7 @@ These options start the values of [`haylen.lifecycle()`](../lua-api/haylen.md#ha
 
 ## Lua
 
-The Lua layer of the engine reads these fields, which load before any Lua runs. In `haylen.config` the section `lua` holds every one of them with its default.
+The Lua layer of the engine reads these fields, which load before any Lua runs. In `haylen.config` the section `lua` holds every one of them with its default, and `hashSeed` only when the app sets it.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -127,6 +127,7 @@ The Lua layer of the engine reads these fields, which load before any Lua runs. 
 | `lua.reload` | string | `"module"` | How a changed Lua module applies while the app runs in development. `"module"` reloads it in place with the state of the app, and `"restart"` restarts the app, as [hot reload](../core/lua.md#hot-reload) describes. |
 | `lua.executionBudget` | number | `5` | The seconds that the code of an app in development may run each time the platform enters the engine, such as for one frame, before the engine stops the app, from 0.1 to 600, as [the execution budget](../core/lua.md#the-execution-budget) describes. |
 | `lua.memoryBudget` | number | `1024` | The megabytes that the Lua state of an app in development may hold before the engine stops the app, from 16 to 4096, as [the execution budget](../core/lua.md#the-execution-budget) describes. |
+| `lua.hashSeed` | whole number | none | The seed of the hashes of strings, from 0 to 4294967295, which sets the order that `pairs` visits string keys in, so every machine visits them in the same order, as [deterministic Lua](../network/architecture.md#deterministic-lua) describes. Without it, each Lua state takes a seed of its own. |
 
 ## Localization
 
@@ -215,6 +216,7 @@ The engine checks `haylen.json` before any Lua runs. A package whose `haylen.jso
 | `The "lua.autoloads" list in "haylen.json" has an empty module name.` | An autoload has an empty name. |
 | `The "lua.executionBudget" value in "haylen.json" must be a number of seconds from 0.1 to 600.` | The execution budget is not a number of seconds in its range. |
 | `The "lua.memoryBudget" value in "haylen.json" must be a number of megabytes from 16 to 4096.` | The memory budget is not a number of megabytes in its range. |
+| `The "lua.hashSeed" value in "haylen.json" must be a whole number from 0 to 4294967295.` | The seed of the hashes of strings is not a whole number in its range. |
 | `The "engine.remove" list of "haylen.json" names the plugin "<id>" twice. Name it once.` | The list `engine.remove` repeats a plugin. |
 | `The "engine.remove" list of "haylen.json" names the plugin "<id>", which the app does not have. Name a plugin of the engine or of the app, such as "haylen.video".` | The list `engine.remove` names a plugin that neither the engine nor the app adds. |
 | `The app chooses the plugin "<id>" for the service "<service>", and the plugin set holds no plugin "<id>".` | The section `engine.choose` names a plugin that the app does not have. |

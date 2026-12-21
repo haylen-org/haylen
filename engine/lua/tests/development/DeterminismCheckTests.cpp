@@ -13,7 +13,7 @@
 
 namespace haylen::lua::development {
 
-// Runs a step of a simulation that reads the clock, the random generator of the Lua state and the order of keys that follow addresses, next to code outside the step that reads the same.
+// Runs a step of a simulation that reads the clock, the random generator of the Lua state, the order of string keys and the order of keys that follow addresses, next to code outside the step that reads the same.
 class DeterminismCheckTest : public ::testing::Test {
   protected:
     static constexpr const char* kMain = "local snapshots = require('haylen.snapshots')\n"
@@ -33,9 +33,10 @@ class DeterminismCheckTest : public ::testing::Test {
                                          "    return os.clock() >= 0 and math.random() >= 0\n"
                                          "end\n";
 
-    // The warnings of the check while the app runs a step twice and the code outside the step once.
-    [[nodiscard]] static std::vector<std::string> runSteps(bool development) {
-        test::LuaFixture fixture({{"source/main.lua", kMain}}, nullptr, test::LuaFixture::Options{.development = development});
+    // The warnings of the check while the app runs a step twice and the code outside the step once, with the `lua` section of `haylen.json` that the app names.
+    [[nodiscard]] static std::vector<std::string> runSteps(bool development, const std::string& lua = "{}") {
+        const std::string manifest = R"({"name": "Determinism", "identifier": "com.haylen.app.tests", "lua": )" + lua + "}";
+        test::LuaFixture fixture({{"haylen.json", manifest}, {"source/main.lua", kMain}}, nullptr, test::LuaFixture::Options{.development = development});
         std::vector<std::string> warnings;
         // clang-format off
         test::LogListener listener([&warnings](haylen::core::Log::Level, std::string_view line) {
@@ -58,10 +59,17 @@ class DeterminismCheckTest : public ::testing::Test {
 
 TEST_F(DeterminismCheckTest, WarnsOnceForEachPlaceOfAStepThatReadsWhatDiffersBetweenMachines) {
     const std::vector<std::string> warnings = runSteps(true);
-    ASSERT_EQ(warnings.size(), 3U) << ::testing::PrintToString(warnings);
+    ASSERT_EQ(warnings.size(), 4U) << ::testing::PrintToString(warnings);
     EXPECT_TRUE(hasWarning(warnings, "at \"source/main.lua:5\" calls \"os.time\"")) << ::testing::PrintToString(warnings);
     EXPECT_TRUE(hasWarning(warnings, "at \"source/main.lua:6\" calls \"math.random\"")) << ::testing::PrintToString(warnings);
-    EXPECT_TRUE(hasWarning(warnings, "at \"source/main.lua:10\" iterates with \"pairs\"")) << ::testing::PrintToString(warnings);
+    EXPECT_TRUE(hasWarning(warnings, "at \"source/main.lua:8\" iterates with \"pairs\" over string keys")) << ::testing::PrintToString(warnings);
+    EXPECT_TRUE(hasWarning(warnings, "at \"source/main.lua:10\" iterates with \"pairs\" over a table whose keys include tables")) << ::testing::PrintToString(warnings);
+}
+
+TEST_F(DeterminismCheckTest, LetsStringKeysThroughOnceTheAppSetsTheSeedOfTheirHashes) {
+    const std::vector<std::string> warnings = runSteps(true, R"({"hashSeed": 1234})");
+    ASSERT_EQ(warnings.size(), 3U) << ::testing::PrintToString(warnings);
+    EXPECT_FALSE(hasWarning(warnings, "source/main.lua:8")) << ::testing::PrintToString(warnings);
 }
 
 TEST_F(DeterminismCheckTest, ChecksNothingOutsideDevelopment) {

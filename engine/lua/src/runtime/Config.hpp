@@ -19,7 +19,7 @@ struct AppConfig;
 
 namespace haylen::lua {
 
-// The settings of the Lua of an app, from the `lua` section of `haylen.json`, which the core keeps as it is for the Lua application to read: the autoloads, how a changed module applies in development and the execution budget of development.
+// The settings of the Lua of an app, from the `lua` section of `haylen.json`, which the core keeps as it is for the Lua application to read: the autoloads, how a changed module applies in development, the execution budget of development and the seed of the hashes of strings.
 struct Config {
     // A changed module reloads in place with the state of the app, or restarts the app. Changes that cannot apply in place restart it either way.
     enum class Reload : std::uint8_t {
@@ -37,6 +37,9 @@ struct Config {
 
     // The bytes that the Lua state of an app in development may hold before the engine cancels the app.
     std::size_t memoryBudget = std::size_t{1024} * 1024 * 1024;
+
+    // The seed of the hashes of strings, which sets the order that `pairs` visits string keys in, so every Lua state with the same seed visits them in the same order on every machine. Without one, each Lua state takes a seed of its own.
+    std::optional<std::uint32_t> hashSeed;
 
     // The section of `haylen.json` that holds the settings.
     static constexpr std::string_view kSection = "lua";
