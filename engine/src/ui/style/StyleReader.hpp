@@ -29,6 +29,10 @@ class StyleReader final {
     // Parses a color of the style grammar: a color such as `#FF2E7D32`, `#F80` or `oklch(0.7 0.15 250)`, a table `{r, g, b, a}` from 0 to 1, the name of a theme color role or a color of the palette, and answers nothing for any other value.
     [[nodiscard]] static std::optional<Style::Color> parseColor(const core::Json& value);
 
+    // The word of a transition of no motion and of a border without sides, and the backdrop of the plain glass.
+    static constexpr std::string_view kNone = "none";
+    static constexpr std::string_view kGlass = "glass";
+
     // The keys of a style table that hold values, in the order the docs list them.
     static constexpr std::array<std::string_view, 31> kValueKeys{
         "background", "border", "borderAlign", "radius", "cornerShape", "shadows", "elevation", "outline", "padding", "margin", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "color", "font", "size", "bold", "italic", "opacity", "tint", "transform", "transition", "transitions", "filter", "backdrop", "blendMode", "mask", "clip",

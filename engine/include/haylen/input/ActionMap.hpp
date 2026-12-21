@@ -48,6 +48,25 @@ class ActionMap final {
             Control,
         };
 
+        // The word before the colon of a binding, which names the kind of input it reads.
+        enum class Prefix : std::uint8_t {
+            Key,
+            Mouse,
+            Button,
+            Axis,
+            Stick,
+            Tilt,
+            Virtual,
+            VirtualStick,
+        };
+
+        // The stick of a `stick:` binding: one of the two sticks of a gamepad or the tilt of a gamepad as a whole stick.
+        enum class Stick : std::uint8_t {
+            Left,
+            Right,
+            Tilt,
+        };
+
         Source source = Source::Key;
         Key key = Key::Unknown;
         MouseButton mouseButton = MouseButton::Left;
@@ -75,6 +94,9 @@ class ActionMap final {
         [[nodiscard]] float modify(float value) const noexcept;
         [[nodiscard]] math::Vec2 modify(math::Vec2 value) const noexcept;
         [[nodiscard]] bool operator==(const Binding&) const = default;
+
+      private:
+        [[nodiscard]] static std::string write(Prefix prefix, std::string_view value);
     };
 
     // What turns the bindings of a button action into its presses, such as `{"type": "hold", "seconds": 0.5}`. A press goes down with its bindings, a release presses the action for one frame as its bindings let go, a hold once its bindings stayed down for the seconds, a tap for one frame as its bindings let go within the seconds, a double tap at the second press within the seconds of the first, and a chord while its bindings and every action it names are down. A sequence has no bindings and presses its action for one fixed step, the step whose presses complete the actions it names in order, the first and the last of them within the seconds of steps and no other action that a sequence names pressed between them. Of the sequences that complete on one step, the one of the highest priority presses, the first one on a tie, and it takes the buffered presses of the actions it names.
@@ -377,6 +399,23 @@ class ActionMap final {
 } // namespace haylen::input
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::input::ActionMap::Binding::Prefix> : EnumTable<haylen::input::ActionMap::Binding::Prefix> {
+    static constexpr std::array<Entry, 8> kNames{{
+        {"key", Value::Key},
+        {"mouse", Value::Mouse},
+        {"button", Value::Button},
+        {"axis", Value::Axis},
+        {"stick", Value::Stick},
+        {"tilt", Value::Tilt},
+        {"virtual", Value::Virtual},
+        {"virtualStick", Value::VirtualStick},
+    }};
+};
+
+template <> struct EnumNames<haylen::input::ActionMap::Binding::Stick> : EnumTable<haylen::input::ActionMap::Binding::Stick> {
+    static constexpr std::array<Entry, 3> kNames{{{"left", Value::Left}, {"right", Value::Right}, {"tilt", Value::Tilt}}};
+};
 
 template <> struct EnumNames<haylen::input::ActionMap::Trigger::Type> : EnumTable<haylen::input::ActionMap::Trigger::Type> {
     static constexpr std::array<Entry, 7> kNames{{{"press", Value::Press}, {"release", Value::Release}, {"hold", Value::Hold}, {"tap", Value::Tap}, {"doubleTap", Value::DoubleTap}, {"chord", Value::Chord}, {"sequence", Value::Sequence}}};

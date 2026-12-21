@@ -203,7 +203,7 @@ StateGraph StateGraph::parse(const core::Json& description) {
         } else if (value.is_boolean()) {
             parameter.kind = Kind::Boolean;
             parameter.value[0] = value.get<bool>() ? 1.0F : 0.0F;
-        } else if (value.is_string() && value.get<std::string>() == "trigger") {
+        } else if (value.is_string() && core::EnumNames<Kind>::fromName(value.get_ref<const std::string&>()) == Kind::Trigger) {
             parameter.kind = Kind::Trigger;
         } else if (value.is_array() && value.size() == 2 && value[0].is_number() && value[1].is_number()) {
             parameter.kind = Kind::Vector;
@@ -223,6 +223,9 @@ StateGraph StateGraph::parse(const core::Json& description) {
 
     for (const auto& [name, value] : stateList.get<std::map<std::string, core::Json>>()) {
         State state{.name = name};
+        if (name == kAnyState) {
+            throw std::invalid_argument("No state takes the name \"any\", since a transition from \"any\" leaves every other state.");
+        }
 
         if (!value.is_object()) {
             throw std::invalid_argument("The state \"" + name + "\" must be an object with a \"clip\" or the \"points\" of a blend space.");
@@ -293,8 +296,8 @@ StateGraph StateGraph::parse(const core::Json& description) {
         }
 
         Transition transition;
-        const std::string from = entry.value("from", std::string("any"));
-        if (from != "any") {
+        const std::string from = entry.value("from", std::string(kAnyState));
+        if (from != kAnyState) {
             transition.from = graph.findState(from);
             if (!transition.from) {
                 throw std::invalid_argument("The transition " + std::to_string(number) + " starts from the unknown state \"" + from + "\".");

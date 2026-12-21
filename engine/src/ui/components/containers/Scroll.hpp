@@ -27,6 +27,11 @@ namespace haylen::ui {
 // Shows one child in an area that scrolls up and down or sideways. The wheel, a finger dragging the content and the scroll bar that the app asks for scroll it, with the motion of a `Scroller`, the focus scrolls to the focused control, the command `scrollTo` scrolls to an offset or to a node inside it, which every scroll around it brings into view too, and with snapping it settles on the start of the nearest item of its child. While the child is longer than the area, a bar that the app asks for takes a lane of its own beside it, and a scroll that fills stretches a shorter child to the length of the area.
 class Scroll final : public Component {
   public:
+    enum class Axis : std::uint8_t {
+        Vertical,
+        Horizontal,
+    };
+
     enum class Align : std::uint8_t {
         Nearest,
         Start,
@@ -75,8 +80,9 @@ class Scroll final : public Component {
     static constexpr float kSnapDelay = 0.12F;
     static constexpr double kSettleDistance = 0.5;
 
-    void readAxis(PropertyReader& reader, std::string_view name, Invalidation what);
-    [[nodiscard]] core::Json writeAxis(std::string_view name) const;
+    [[nodiscard]] bool isHorizontal() const noexcept {
+        return axis == Axis::Horizontal;
+    }
     [[nodiscard]] math::Rect2D place(Context& context, Component& child, math::Vec2 size, const math::Rect2D& view) const;
 
     void followReveal(const Context& context);
@@ -90,7 +96,7 @@ class Scroll final : public Component {
     [[nodiscard]] std::optional<double> findTarget(const Request& value, math::Vec2 origin, double view) const;
 
     bool scrollbarShown = false;
-    bool horizontal = false;
+    Axis axis = Axis::Vertical;
 
     // Whether the bar takes its lane, and the box the lane leaves for the content, in the coordinates of the layout, where the child lies at the start of its content.
     bool overflowing = false;
@@ -114,6 +120,10 @@ class Scroll final : public Component {
 } // namespace haylen::ui
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Scroll::Axis> : EnumTable<haylen::ui::Scroll::Axis> {
+    static constexpr std::array<Entry, 2> kNames{{{"vertical", Value::Vertical}, {"horizontal", Value::Horizontal}}};
+};
 
 template <> struct EnumNames<haylen::ui::Scroll::Align> : EnumTable<haylen::ui::Scroll::Align> {
     static constexpr std::array<Entry, 4> kNames{{

@@ -54,6 +54,12 @@ struct AppConfig {
         Developer,
     };
 
+    // Whether the app runs Lua or is a C++ app, which the tooling builds from.
+    enum class Kind : std::uint8_t {
+        Lua,
+        Cpp,
+    };
+
     // A transparent window opens able to let the desktop show through its transparent pixels, which it keeps for the whole run, and clears to transparent unless `clearColor` says otherwise. The desktop options change at run time through the window, and `position` places the window when it opens. The status bar of phones and tablets launches as `statusBar` says, and the engine paints `statusBarColor` behind it while it shows. The system gestures at the edges of phones and tablets follow `systemGestures`.
     struct Window {
         std::string title = "Haylen";
@@ -340,6 +346,10 @@ struct AppConfig {
 
 template <> struct EnumNames<haylen::core::AppConfig::Lifecycle::Halt> : EnumTable<haylen::core::AppConfig::Lifecycle::Halt> {
     static constexpr std::array<Entry, 3> kNames{{{"never", Value::Never}, {"background", Value::Background}, {"inactive", Value::Inactive}}};
+};
+
+template <> struct EnumNames<haylen::core::AppConfig::Kind> : EnumTable<haylen::core::AppConfig::Kind> {
+    static constexpr std::array<Entry, 2> kNames{{{"lua", Value::Lua}, {"cpp", Value::Cpp}}};
 };
 
 template <> struct EnumNames<haylen::core::AppConfig::Category> : EnumTable<haylen::core::AppConfig::Category> {

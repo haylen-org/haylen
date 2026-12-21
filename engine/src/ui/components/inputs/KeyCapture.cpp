@@ -19,7 +19,7 @@ namespace haylen::ui {
 
 std::string KeyCapture::describeBinding(std::string_view binding, input::GamepadLabels labels) {
     const std::size_t separator = binding.find(':');
-    const std::string_view kind = binding.substr(0, separator);
+    const std::optional<Prefix> prefix = core::EnumNames<Prefix>::fromName(binding.substr(0, separator));
     std::string name(separator == std::string_view::npos ? std::string_view{} : binding.substr(separator + 1));
     std::string sign;
     if (!name.empty() && (name.back() == '+' || name.back() == '-')) {
@@ -28,7 +28,7 @@ std::string KeyCapture::describeBinding(std::string_view binding, input::Gamepad
     }
 
     // A digit key reads as the number on its key. Otherwise a word starts at each capital letter and at a number after a word, and the name reads in the case of a sentence, so `leftShift` reads Left shift, `keypad0` reads Keypad 0, `f12` stays F12, a word of one letter keeps its capital, such as Left X, and the buttons of the directional pad read D-pad, such as D-pad up.
-    if (constexpr std::string_view digit = "digit"; kind == "key" && name.starts_with(digit)) {
+    if (constexpr std::string_view digit = "digit"; prefix == Prefix::Key && name.starts_with(digit)) {
         return name.substr(digit.size());
     }
 
@@ -43,19 +43,19 @@ std::string KeyCapture::describeBinding(std::string_view binding, input::Gamepad
         label += static_cast<char>(index == 0 ? std::toupper(letter) : letter);
     }
 
-    if (kind == "mouse") {
+    if (prefix == Prefix::Mouse) {
         return toInnerWords("Mouse " + label);
     }
 
-    if (constexpr std::string_view dpad = "Dpad "; kind == "button" && label.starts_with(dpad)) {
+    if (constexpr std::string_view dpad = "Dpad "; prefix == Prefix::Button && label.starts_with(dpad)) {
         return toInnerWords("D-pad " + label.substr(dpad.size()));
     }
 
-    if (kind == "button") {
+    if (prefix == Prefix::Button) {
         return toInnerWords("Button " + getFaceLabel(name, labels).value_or(label));
     }
 
-    if (kind == "stick") {
+    if (prefix == Prefix::Stick) {
         return toInnerWords(label + " stick");
     }
 
@@ -123,18 +123,30 @@ void KeyCapture::readSources(PropertyReader& reader, std::string_view name, Inva
         return;
     }
 
-    if (!PropertyReader::isList(*listed) || !std::ranges::all_of(*listed, [](const core::Json& entry) { return entry.is_string() && Sources::fromName(entry.get<std::string>()).has_value(); })) {
+    if (!PropertyReader::isList(*listed)) {
         reader.fail(name, "must list \"key\", \"mouse\", \"button\" or \"axis\"");
     }
 
-    sources.clear();
+    std::vector<Prefix> listedSources;
     for (const core::Json& entry : *listed) {
-        sources.push_back(entry.get<std::string>());
+        const std::optional<Prefix> prefix = entry.is_string() ? core::EnumNames<Prefix>::fromName(entry.get_ref<const std::string&>()) : std::nullopt;
+        if (!prefix || std::ranges::find(kCaptured, *prefix) == kCaptured.end()) {
+            reader.fail(name, "must list \"key\", \"mouse\", \"button\" or \"axis\"");
+        }
+
+        listedSources.push_back(*prefix);
     }
+
+    sources = std::move(listedSources);
 }
 
 core::Json KeyCapture::writeSources(std::string_view) const {
-    return core::Json(sources);
+    core::Json listed = core::Json::array();
+    for (const Prefix prefix : sources) {
+        listed.push_back(core::EnumNames<Prefix>::name(prefix));
+    }
+
+    return listed;
 }
 
 void KeyCapture::readCancelWith(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -229,8 +241,9 @@ void KeyCapture::drawingStopped(Context&) {
     invalidatePaint();
 }
 
-bool KeyCapture::accepts(Source source) const {
-    return sources.empty() || std::ranges::find(sources, Sources::name(source)) != sources.end();
+bool KeyCapture::accepts(Prefix prefix) const {
+    const bool captured = std::ranges::find(kCaptured, prefix) != kCaptured.end();
+    return captured && (sources.empty() || std::ranges::find(sources, prefix) != sources.end());
 }
 
 void KeyCapture::start(const input::Input& devices, std::uint64_t frame) {
@@ -284,9 +297,8 @@ void KeyCapture::finish(Context& context, const std::string& binding) {
         return;
     }
 
-    const std::string_view kind = std::string_view(binding).substr(0, binding.find(':'));
-    const std::optional<Source> source = Sources::fromName(kind);
-    if (!source || !accepts(*source)) {
+    const std::optional<Prefix> prefix = core::EnumNames<Prefix>::fromName(std::string_view(binding).substr(0, binding.find(':')));
+    if (!prefix || !accepts(*prefix)) {
         return;
     }
 

@@ -52,6 +52,9 @@ class CellTemplate final {
     static constexpr std::size_t kNoParent = std::numeric_limits<std::size_t>::max();
     static constexpr int kMaxSpan = 64;
 
+    // The `span` of a type whose items take every lane of a grid.
+    static constexpr std::string_view kFullSpan = "full";
+
     // Throws `std::invalid_argument` with a message that names the type for every problem of the definition and its template.
     CellTemplate(const ComponentRegistry& components, std::string typeName, const core::Json& definition);
 

@@ -9,6 +9,7 @@
 #include <variant>
 
 #include "haylen/2d/graphics/Glass.hpp"
+#include "ui/style/StyleReader.hpp"
 
 namespace haylen::ui {
 
@@ -354,7 +355,7 @@ core::Json StyleWriter::writeOutline(const BoxStyle::Outline& outline) {
 // A transition of no motion reads as `none`, a spring as the spring of the theme it names or its numbers, and a curve as its duration, its easing and its delay, each the motion token it names or its numbers.
 core::Json StyleWriter::writeTransition(const Transition& transition) {
     if (transition == Transition{}) {
-        return "none";
+        return StyleReader::kNone;
     }
 
     core::Json out = core::Json::object();
@@ -421,7 +422,7 @@ core::Json StyleWriter::writeBackdrop(const Effects::Backdrop& backdrop) {
 
     const graphics2d::Glass& glass = *backdrop.glass;
     if (glass == graphics2d::Glass{} && !backdrop.tint) {
-        return "glass";
+        return StyleReader::kGlass;
     }
 
     core::Json out = {{"blur", glass.blur}, {"saturation", glass.saturation}, {"brightness", glass.brightness}, {"rim", glass.rim}, {"rimWidth", glass.rimWidth}, {"refraction", glass.refraction}};

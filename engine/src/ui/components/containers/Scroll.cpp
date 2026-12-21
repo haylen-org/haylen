@@ -28,25 +28,11 @@ void Scroll::describe(KindBuilder<Scroll>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     builder.name("Scroll").parts({"scrollbar"});
     builder.property<&Scroll::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.custom<&Scroll::readAxis, &Scroll::writeAxis>("axis", {.invalidation = Invalidation::kLayout});
+    builder.choice<&Scroll::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Scroll::snap>("snap", {.flags = inspected});
     builder.choice<&Scroll::physics>("scrollPhysics", {.flags = inspected});
     builder.property<&Scroll::penScrolls>("penScrolls", {.flags = inspected});
     builder.property<&Scroll::fill>("fill", {.invalidation = Invalidation::kLayout, .flags = inspected});
-}
-
-void Scroll::readAxis(PropertyReader& reader, std::string_view name, Invalidation what) {
-    std::string axis = horizontal ? "horizontal" : "vertical";
-    reader.read(name, what, axis);
-    if (axis != "vertical" && axis != "horizontal") {
-        reader.fail(name, "must be \"vertical\" or \"horizontal\"");
-    }
-
-    horizontal = axis == "horizontal";
-}
-
-core::Json Scroll::writeAxis(std::string_view) const {
-    return horizontal ? "horizontal" : "vertical";
 }
 
 bool Scroll::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
@@ -134,8 +120,8 @@ math::Vec2 Scroll::measureContent(LayoutContext& layout, const Constraints& cons
     }
 
     const float availableWidth = constraints.getAvailableWidth();
-    const math::Vec2 size = visible.front()->measure(layout, Constraints::forWidth(horizontal ? Constraints::kUnbounded : availableWidth));
-    const float lane = horizontal && scrollbarShown && size.x > availableWidth ? Scrollbar::getLane(layout.getContext(), true) : 0.0F;
+    const math::Vec2 size = visible.front()->measure(layout, Constraints::forWidth(isHorizontal() ? Constraints::kUnbounded : availableWidth));
+    const float lane = isHorizontal() && scrollbarShown && size.x > availableWidth ? Scrollbar::getLane(layout.getContext(), true) : 0.0F;
     return {std::min(size.x, availableWidth), size.y + lane};
 }
 
@@ -144,14 +130,14 @@ void Scroll::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
     auto visible = getLayoutChildren();
     Component* child = visible.empty() ? nullptr : visible.front();
-    math::Vec2 size = child != nullptr ? child->measure(layout, Constraints::forWidth(horizontal ? Constraints::kUnbounded : bounds.width)) : math::Vec2{};
-    overflowing = scrollbarShown && (horizontal ? size.x > bounds.width : size.y > bounds.height);
-    contentBox = overflowing ? Scrollbar::getContentBox(context, bounds, bounds, horizontal) : bounds;
+    math::Vec2 size = child != nullptr ? child->measure(layout, Constraints::forWidth(isHorizontal() ? Constraints::kUnbounded : bounds.width)) : math::Vec2{};
+    overflowing = scrollbarShown && (isHorizontal() ? size.x > bounds.width : size.y > bounds.height);
+    contentBox = overflowing ? Scrollbar::getContentBox(context, bounds, bounds, isHorizontal()) : bounds;
     if (child == nullptr) {
         return;
     }
 
-    if (overflowing && !horizontal) {
+    if (overflowing && !isHorizontal()) {
         size = child->measure(layout, Constraints::forWidth(contentBox.width));
     }
 
@@ -160,7 +146,7 @@ void Scroll::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
 
 GestureInterest Scroll::getGestureInterest(const PointerEvent&) const {
     const bool scrolls = scroller.getMaximum() > 0.0;
-    return {.scrollsHorizontally = horizontal && scrolls, .scrollsVertically = !horizontal && scrolls, .gliding = scroller.isGliding(), .penScrolls = penScrolls};
+    return {.scrollsHorizontally = isHorizontal() && scrolls, .scrollsVertically = !isHorizontal() && scrolls, .gliding = scroller.isGliding(), .penScrolls = penScrolls};
 }
 
 // The scroll is an area of the display list of its GUI: its content draws inside its clip, moved by its offset, and the focus that lands on a control inside it brings the control into view as the content drew.
@@ -173,13 +159,13 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
     Component* child = visible.empty() ? nullptr : visible.front();
     const math::Rect2D box = contentBox.translated(getBounds().getMin() - getLayoutBounds().getMin());
     const math::Rect2D arranged = child != nullptr ? child->getArrangedRect() : math::Rect2D{};
-    const float view = horizontal ? box.width : box.height;
+    const float view = isHorizontal() ? box.width : box.height;
     const ItemStack::Id area = context.getId("##scroll");
 
     // The part of the area that the on-screen keyboard covers joins the end of the content, so what lies under the keyboard scrolls above it.
-    const float cover = horizontal ? 0.0F : context.getBackend().getKeyboardCover(box);
+    const float cover = isHorizontal() ? 0.0F : context.getBackend().getKeyboardCover(box);
     scroller.setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap, true);
-    scroller.setRange(std::max(0.0F, (horizontal ? arranged.width : arranged.height + cover) - view), view);
+    scroller.setRange(std::max(0.0F, (isHorizontal() ? arranged.width : arranged.height + cover) - view), view);
     if (restoredOffset) {
         scroller.jumpTo(*std::exchange(restoredOffset, std::nullopt));
     }
@@ -188,7 +174,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
 
     // The wheel, the finger and an item dragged near an end move the content along the axis, and the bar takes the pointer in its lane before the content does.
     const bool underPointer = getPointerState().isOver();
-    const Context::WheelScroll wheel = context.takeWheel(area, bounds, horizontal, scroller.getOffset(), scroller.getMaximum(), underPointer);
+    const Context::WheelScroll wheel = context.takeWheel(area, bounds, isHorizontal(), scroller.getOffset(), scroller.getMaximum(), underPointer);
     const bool wheeled = wheel.motion != Context::WheelScroll::Motion::None;
     scroller.follow(wheel, -1.0, context.getDeltaSeconds());
 
@@ -196,17 +182,17 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
         request.reset();
     }
 
-    if (const float edge = context.takeEdgeScroll(area, bounds, horizontal, scroller.getOffset(), scroller.getMaximum()); edge != 0.0F) {
+    if (const float edge = context.takeEdgeScroll(area, bounds, isHorizontal(), scroller.getOffset(), scroller.getMaximum()); edge != 0.0F) {
         scroller.jumpTo(scroller.getOffset() + static_cast<double>(edge));
         request.reset();
     }
 
-    if (finger.follow(context, scroller, area, bounds, horizontal, underPointer)) {
+    if (finger.follow(context, scroller, area, bounds, isHorizontal(), underPointer)) {
         request.reset();
     }
 
     if (overflowing) {
-        if (const std::optional<double> offset = scrollbar.interact(context, bounds, horizontal, false, scroller.getOffset(), scroller.getMaximum(), view)) {
+        if (const std::optional<double> offset = scrollbar.interact(context, bounds, isHorizontal(), false, scroller.getOffset(), scroller.getMaximum(), view)) {
             scroller.jumpTo(*offset);
             request.reset();
         }
@@ -219,8 +205,8 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
     // The content draws moved back by the offset on the pixels of the screen, so it moves smoothly and goes past an end or stretches there.
     const double offset = ScrollStretch::getShownOffset(scroller);
     const LayoutContext layout(context);
-    const float applied = horizontal ? layout.roundX(static_cast<float>(offset)) : layout.roundY(static_cast<float>(offset));
-    const math::Vec2 translation = horizontal ? math::Vec2{-applied, 0.0F} : math::Vec2{0.0F, -applied};
+    const float applied = isHorizontal() ? layout.roundX(static_cast<float>(offset)) : layout.roundY(static_cast<float>(offset));
+    const math::Vec2 translation = isHorizontal() ? math::Vec2{-applied, 0.0F} : math::Vec2{0.0F, -applied};
     const math::Vec2 origin = box.getMin() + translation;
 
     // The child draws only inside the box the lane leaves, faded along the edges it continues past.
@@ -231,8 +217,8 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
         const double shownOffset = std::clamp(offset, 0.0, scroller.getMaximum());
         context.pushClip(box);
         context.getAccessibility().clipChildren(context, -translation);
-        const bool faded = ScrollFade::begin(context, box, horizontal, shownOffset, scroller.getMaximum() - shownOffset);
-        const bool stretched = ScrollStretch::begin(context, scroller, box, horizontal, false);
+        const bool faded = ScrollFade::begin(context, box, isHorizontal(), shownOffset, scroller.getMaximum() - shownOffset);
+        const bool stretched = ScrollStretch::begin(context, scroller, box, isHorizontal(), false);
         context.pushTranslation(translation);
         child->draw(context);
         context.popTranslation();
@@ -251,12 +237,12 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
         for (const auto& item : child->getChildren()) {
             const math::Rect2D& placed = item->getLayoutBounds();
             if (item->getCommon().visible && !placed.isEmpty()) {
-                points.push_back(horizontal ? placed.x - contentBox.x : placed.y - contentBox.y);
+                points.push_back(isHorizontal() ? placed.x - contentBox.x : placed.y - contentBox.y);
             }
         }
     }
 
-    if (const std::optional<double> revealed = focus.revealIn(firstTarget, box, horizontal, scroller.getOffset(), scroller.getMaximum())) {
+    if (const std::optional<double> revealed = focus.revealIn(firstTarget, box, isHorizontal(), scroller.getOffset(), scroller.getMaximum())) {
         scroller.jumpTo(*revealed);
         request.reset();
     }
@@ -306,7 +292,7 @@ void Scroll::paintHighlight(PaintContext& paintContext, Painter& painter) {
 // The child spans the scrolling axis at its measured length, or at least the length of the area when the scroll fills, and stretches across the other axis within its size bounds, or sits there at the alignment it sets.
 math::Rect2D Scroll::place(Context& context, Component& child, math::Vec2 size, const math::Rect2D& view) const {
     const Alignment alignment = child.getCommon().align.value_or(Alignment::Stretch);
-    if (horizontal) {
+    if (isHorizontal()) {
         const float height = alignment == Alignment::Stretch ? std::min(child.clampHeight(view.height), view.height) : std::min(size.y, view.height);
         return {view.x, std::floor(align(alignment, view.y, view.height, height)), fill ? std::max(size.x, view.width) : size.x, height};
     }
@@ -327,8 +313,8 @@ std::optional<double> Scroll::findTarget(const Request& value, math::Vec2 origin
     }
 
     const math::Rect2D area = node->getBounds();
-    const double position = horizontal ? area.x - origin.x : area.y - origin.y;
-    const double length = horizontal ? area.width : area.height;
+    const double position = isHorizontal() ? area.x - origin.x : area.y - origin.y;
+    const double length = isHorizontal() ? area.width : area.height;
     const double current = scroller.getOffset();
     double target = current;
     switch (value.align) {

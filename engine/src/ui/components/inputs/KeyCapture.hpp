@@ -7,8 +7,8 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/input/ActionMap.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/Input.hpp"
@@ -78,18 +78,10 @@ class KeyCapture final : public Component {
     }
 
   private:
-    enum class Source : std::uint8_t {
-        Key,
-        Mouse,
-        Button,
-        Axis,
-    };
+    using Prefix = input::ActionMap::Binding::Prefix;
 
-    // The sources of a binding by the prefixes that bindings write, such as `key` in `key:space`.
-    class Sources final : public core::EnumTable<Source, Sources> {
-      public:
-        static constexpr std::array<Entry, 4> kNames{{{"key", Value::Key}, {"mouse", Value::Mouse}, {"button", Value::Button}, {"axis", Value::Axis}}};
-    };
+    // The kinds of bindings that the field listens for, by the prefix of each binding, such as `key` in `key:space`.
+    static constexpr std::array<Prefix, 4> kCaptured{Prefix::Key, Prefix::Mouse, Prefix::Button, Prefix::Axis};
 
     static constexpr std::array<std::string_view, 4> kFacePlaces{"south", "east", "west", "north"};
     static constexpr std::array<std::string_view, 4> kLetters{"A", "B", "X", "Y"};
@@ -106,7 +98,7 @@ class KeyCapture final : public Component {
     void readCancelWith(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeCancelWith(std::string_view name) const;
     [[nodiscard]] std::optional<std::string> listen(const input::Input& devices) const;
-    [[nodiscard]] bool accepts(Source source) const;
+    [[nodiscard]] bool accepts(Prefix prefix) const;
     void start(const input::Input& devices, std::uint64_t frame);
     void finish(Context& context, const std::string& binding);
 
@@ -116,7 +108,7 @@ class KeyCapture final : public Component {
     std::string value;
     TextValue placeholder;
     TextValue prompt;
-    std::vector<std::string> sources;
+    std::vector<Prefix> sources;
     std::vector<std::string> cancelWith{"key:escape"};
     std::array<std::array<float, input::Controls::kGamepadAxisCount>, input::Input::kMaxGamepads> resting{};
     std::uint64_t startedFrame = 0;

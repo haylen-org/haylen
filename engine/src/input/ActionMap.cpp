@@ -43,11 +43,15 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
         return std::nullopt;
     }
 
-    const std::string_view kind = text.substr(0, separator);
+    const std::optional<Prefix> prefix = core::EnumNames<Prefix>::fromName(text.substr(0, separator));
     std::string_view value = text.substr(separator + 1);
-    Binding binding;
+    if (!prefix) {
+        return std::nullopt;
+    }
 
-    if (kind == "key") {
+    Binding binding;
+    switch (*prefix) {
+    case Prefix::Key: {
         const std::optional<Key> found = core::EnumNames<input::Key>::fromName(value);
         if (!found) {
             return std::nullopt;
@@ -57,8 +61,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
         binding.key = *found;
         return binding;
     }
-
-    if (kind == "mouse") {
+    case Prefix::Mouse: {
         const std::optional<MouseButton> found = core::EnumNames<input::MouseButton>::fromName(value);
         if (!found) {
             return std::nullopt;
@@ -68,8 +71,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
         binding.mouseButton = *found;
         return binding;
     }
-
-    if (kind == "button") {
+    case Prefix::Button: {
         const std::optional<GamepadButton> found = core::EnumNames<input::GamepadButton>::fromName(value);
         if (!found) {
             return std::nullopt;
@@ -79,8 +81,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
         binding.gamepadButton = *found;
         return binding;
     }
-
-    if (kind == "axis") {
+    case Prefix::Axis: {
         if (value.empty() || (value.back() != '+' && value.back() != '-')) {
             return std::nullopt;
         }
@@ -96,23 +97,17 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
         binding.gamepadAxis = *found;
         return binding;
     }
-
-    if (kind == "stick") {
-        if (value == "tilt") {
-            binding.source = Source::TiltStick;
-            return binding;
-        }
-
-        if (value != "left" && value != "right") {
+    case Prefix::Stick: {
+        const std::optional<Stick> stick = core::EnumNames<Stick>::fromName(value);
+        if (!stick) {
             return std::nullopt;
         }
 
-        binding.source = Source::GamepadStick;
-        binding.rightStick = value == "right";
+        binding.source = *stick == Stick::Tilt ? Source::TiltStick : Source::GamepadStick;
+        binding.rightStick = *stick == Stick::Right;
         return binding;
     }
-
-    if (kind == "tilt") {
+    case Prefix::Tilt:
         if (value.size() != 2 || (value[0] != 'x' && value[0] != 'y') || (value[1] != '+' && value[1] != '-')) {
             return std::nullopt;
         }
@@ -121,10 +116,13 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
         binding.tiltY = value[0] == 'y';
         binding.direction = value[1] == '+' ? 1.0F : -1.0F;
         return binding;
-    }
+    case Prefix::Virtual:
+    case Prefix::VirtualStick:
+        if (value.empty()) {
+            return std::nullopt;
+        }
 
-    if ((kind == "virtual" || kind == "virtualStick") && !value.empty()) {
-        binding.source = kind == "virtual" ? Source::VirtualButton : Source::VirtualStick;
+        binding.source = *prefix == Prefix::Virtual ? Source::VirtualButton : Source::VirtualStick;
         binding.name = std::string(value);
         return binding;
     }
@@ -144,23 +142,23 @@ ActionMap::Binding ActionMap::Binding::require(std::string_view text) {
 std::string ActionMap::Binding::toString() const {
     switch (source) {
     case Source::Key:
-        return "key:" + std::string(core::EnumNames<input::Key>::name(key));
+        return write(Prefix::Key, core::EnumNames<input::Key>::name(key));
     case Source::MouseButton:
-        return "mouse:" + std::string(core::EnumNames<input::MouseButton>::name(mouseButton));
+        return write(Prefix::Mouse, core::EnumNames<input::MouseButton>::name(mouseButton));
     case Source::GamepadButton:
-        return "button:" + std::string(core::EnumNames<input::GamepadButton>::name(gamepadButton));
+        return write(Prefix::Button, core::EnumNames<input::GamepadButton>::name(gamepadButton));
     case Source::GamepadAxis:
-        return "axis:" + std::string(core::EnumNames<input::GamepadAxis>::name(gamepadAxis)) + (direction > 0.0F ? "+" : "-");
+        return write(Prefix::Axis, core::EnumNames<input::GamepadAxis>::name(gamepadAxis)) + (direction > 0.0F ? "+" : "-");
     case Source::GamepadStick:
-        return rightStick ? "stick:right" : "stick:left";
+        return write(Prefix::Stick, core::EnumNames<Stick>::name(rightStick ? Stick::Right : Stick::Left));
     case Source::Tilt:
-        return std::string("tilt:") + (tiltY ? "y" : "x") + (direction > 0.0F ? "+" : "-");
+        return write(Prefix::Tilt, tiltY ? "y" : "x") + (direction > 0.0F ? "+" : "-");
     case Source::TiltStick:
-        return "stick:tilt";
+        return write(Prefix::Stick, core::EnumNames<Stick>::name(Stick::Tilt));
     case Source::VirtualButton:
-        return "virtual:" + name;
+        return write(Prefix::Virtual, name);
     case Source::VirtualStick:
-        return "virtualStick:" + name;
+        return write(Prefix::VirtualStick, name);
     case Source::Control:
         if (!directed) {
             return name;
@@ -170,6 +168,10 @@ std::string ActionMap::Binding::toString() const {
     }
 
     return {};
+}
+
+std::string ActionMap::Binding::write(Prefix prefix, std::string_view value) {
+    return std::string(core::EnumNames<Prefix>::name(prefix)) + ":" + std::string(value);
 }
 
 bool ActionMap::Binding::isStick() const noexcept {

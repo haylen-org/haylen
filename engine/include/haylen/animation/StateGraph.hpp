@@ -18,6 +18,9 @@ namespace haylen::animation {
 // The states of an animated character and the rules that move between them, checked once, which the animators of 2D and of 3D share: parameters (numbers, booleans, triggers and vectors), states that play a clip or a blend space, which places clips at the directions of a vector parameter, and transitions with a condition, an exit time and a fade, from a state or from any state. Conditions compare parameters with numbers and join them with `and`, `or` and `not`, parsed once, so a player evaluates them in C++, while a condition that they cannot express reads a parameter that a source of the player sets on `StateGraphPlayer::updating`.
 class StateGraph final {
   public:
+    // The `from` of a transition that leaves every other state, which is why no state takes this name.
+    static constexpr std::string_view kAnyState = "any";
+
     enum class Kind : std::uint8_t {
         Number,
         Boolean,

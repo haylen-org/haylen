@@ -68,7 +68,7 @@ A state graph description is a table, or a JSON file with the same keys, that [`
 | Key | Meaning |
 | --- | --- |
 | `parameters` | Parameters by name with their starting value: a number, a boolean, `'trigger'`, or a vector such as `{0, 1}`. |
-| `states` | States by name. Each has `clip`, the clip it plays, or the `points` of a blend space, a list of two points or more that each have `clip` and `at`, a vector that points away from zero, with `by`, the vector parameter whose direction picks the point. |
+| `states` | States by name, where no state takes the name `'any'`. Each has `clip`, the clip it plays, or the `points` of a blend space, a list of two points or more that each have `clip` and `at`, a vector that points away from zero, with `by`, the vector parameter whose direction picks the point. |
 | `initial` | The state a player starts in, or the first state by name without one. |
 | `transitions` | A list of transitions, tried in order. Each has `to`, the state it enters, `from`, a state or `'any'` (the default) for every other state, `when`, a condition, `exitTime`, the share of one pass of the clip of the state that must have played (`0` by default), `atEnd = true`, which is an exit time of 1, and `fade`, the seconds a target that blends clips crossfades. |
 
@@ -79,6 +79,7 @@ A description with a mistake raises one of these errors, where `<n>` is the numb
 - `A state graph description must be an object with "parameters", "states" and "transitions".` and `Unknown option "<key>".`
 - `The parameter "<name>" must start as a number, a boolean, "trigger" or a vector of two numbers.`
 - `A state graph needs at least one state.`
+- `No state takes the name "any", since a transition from "any" leaves every other state.`
 - `The state "<name>" must be an object with a "clip" or the "points" of a blend space.`, `The state "<name>" has the unknown key "<key>".` and `The state "<name>" plays a "clip" or the "points" of a blend space, one of the two.`
 - `The blend space of the state "<name>" needs "by", the name of a vector parameter.` and `The blend space of the state "<name>" needs a list of two points or more in "points".`
 - `The point <n> of the state "<name>" needs a "clip" and "at", a vector of two numbers that points away from zero, since a blend space picks its points by their directions.`
@@ -246,6 +247,7 @@ scene.push({
 | `Unknown option "<key>".` | Raised by [State graph descriptions](#state-graph-descriptions), as its section explains. |
 | `The parameter "<name>" must start as a number, a boolean, "trigger" or a vector of two numbers.` | Raised by [State graph descriptions](#state-graph-descriptions), as its section explains. |
 | `A state graph needs at least one state.` | Raised by [State graph descriptions](#state-graph-descriptions), as its section explains. |
+| `No state takes the name "any", since a transition from "any" leaves every other state.` | Raised by [State graph descriptions](#state-graph-descriptions), as its section explains. |
 | `The state "<name>" must be an object with a "clip" or the "points" of a blend space.` | Raised by [State graph descriptions](#state-graph-descriptions), as its section explains. |
 | `The state "<name>" has the unknown key "<key>".` | Raised by [State graph descriptions](#state-graph-descriptions), as its section explains. |
 | `The state "<name>" plays a "clip" or the "points" of a blend space, one of the two.` | Raised by [State graph descriptions](#state-graph-descriptions), as its section explains. |

@@ -135,8 +135,9 @@ std::string ErrorScreen::buildReport() const {
 }
 
 bool ErrorScreen::isTouchDevice() const {
-    const std::string_view platform = engine.getPlatformName();
-    return platform == "android" || platform == "ios" || engine.getService<input::Input>().getLastDevice() == input::InputDevice::Touch;
+    const platform::SystemInfo::DeviceKind kind = engine.getSystem().getInfo().deviceKind;
+    const bool handheld = kind == platform::SystemInfo::DeviceKind::Phone || kind == platform::SystemInfo::DeviceKind::Tablet;
+    return handheld || engine.getService<input::Input>().getLastDevice() == input::InputDevice::Touch;
 }
 
 // A gamepad drives the screen once it was the last device, and on TVs, which have no pointer, from the start.

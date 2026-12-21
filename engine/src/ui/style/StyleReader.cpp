@@ -339,7 +339,7 @@ Effects::FilterFunction StyleReader::readFilterFunction(const PropertyReader& re
 Effects::Backdrop StyleReader::readBackdrop(const PropertyReader& reader, const core::Json& value) {
     constexpr std::string_view kProblem = "must be \"glass\", a table of glass with \"blur\", \"saturation\", \"brightness\", \"tint\", \"rim\", \"rimWidth\" and \"refraction\", or a list of filter functions";
     Effects::Backdrop backdrop;
-    if (value.is_string() && value.get_ref<const std::string&>() == "glass") {
+    if (value.is_string() && value.get_ref<const std::string&>() == kGlass) {
         backdrop.glass.emplace();
         return backdrop;
     }
@@ -545,7 +545,7 @@ Transition StyleReader::readTransition(const PropertyReader& reader, std::string
 }
 
 Transition StyleReader::readTransitionText(const PropertyReader& reader, std::string_view key, const std::string& text) {
-    if (text == "none") {
+    if (text == kNone) {
         return {};
     }
 
@@ -938,7 +938,7 @@ void StyleReader::readBorder(const PropertyReader& reader, std::string_view key,
 
     if (value.contains("style")) {
         const core::Json& style = value.at("style");
-        if (style.is_string() && style.get_ref<const std::string&>() == "none") {
+        if (style.is_string() && style.get_ref<const std::string&>() == kNone) {
             for (std::optional<BorderSide>* side : {&border.top, &border.end, &border.bottom, &border.start}) {
                 *side = BorderSide{.width = 0.0F, .color = (*side) ? (*side)->color : Paint()};
             }

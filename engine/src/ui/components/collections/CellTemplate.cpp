@@ -41,7 +41,7 @@ void CellTemplate::readDefinition(const core::Json& definition) {
     }
 
     if (const auto lanes = definition.find("span"); lanes != definition.end()) {
-        const bool full = lanes->is_string() && lanes->get_ref<const std::string&>() == "full";
+        const bool full = lanes->is_string() && lanes->get_ref<const std::string&>() == kFullSpan;
         if (!full && (!lanes->is_number_integer() || lanes->get<int>() < 1 || lanes->get<int>() > kMaxSpan)) {
             throw std::invalid_argument("The \"span\" of the type \"" + name + "\" must be a whole number from 1 to 64 or \"full\".");
         }

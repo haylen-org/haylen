@@ -111,6 +111,7 @@ TEST_F(StateGraphPlayerTest, ExplainsBadGraphsAndTargets) {
     };
     // clang-format on
     EXPECT_EQ(error(R"({"states": {"walk": {"clip": "walk", "points": []}}})"), "The state \"walk\" plays a \"clip\" or the \"points\" of a blend space, one of the two.");
+    EXPECT_EQ(error(R"({"states": {"any": {"clip": "idle"}}})"), "No state takes the name \"any\", since a transition from \"any\" leaves every other state.");
     EXPECT_EQ(error(R"({"parameters": {"speed": 0}, "states": {"walk": {"by": "speed", "points": []}}})"), "The blend space of the state \"walk\" needs \"by\", the name of a vector parameter.");
     EXPECT_EQ(error(R"({"parameters": {"move": [0, 0]}, "states": {"walk": {"by": "move", "points": [{"clip": "a", "at": [1, 0]}]}}})"), "The blend space of the state \"walk\" needs a list of two points or more in \"points\".");
     EXPECT_EQ(error(R"({"parameters": {"move": [0, 0]}, "states": {"walk": {"by": "move", "points": [{"clip": "a", "at": [1, 0]}, {"clip": "b", "at": [0, 0]}]}}})"), "The point 2 of the state \"walk\" needs a \"clip\" and \"at\", a vector of two numbers that points away from zero, since a blend space picks its points by their directions.");

@@ -352,9 +352,8 @@ void AppConfig::requireToolingSections(const JsonReader& file) {
         (void)category->readName<Category>();
     }
 
-    const std::optional<JsonReader> kind = file.find("kind");
-    if (kind && kind->getValue() != "lua" && kind->getValue() != "cpp") {
-        kind->fail("\"lua\" or \"cpp\"");
+    if (const std::optional<JsonReader> kind = file.find("kind")) {
+        (void)kind->readName<Kind>();
     }
 
     for (const std::string_view key : {"cpp", "textures", "models", "xr"}) {

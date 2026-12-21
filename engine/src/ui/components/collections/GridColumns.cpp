@@ -121,11 +121,12 @@ GridColumns::Column GridColumns::readColumn(const PropertyReader& reader, std::s
     }
 
     if (const auto pin = entry.find("pin"); pin != entry.end()) {
-        if (!pin->is_string() || (*pin != "start" && *pin != "none")) {
+        const std::optional<Pin> found = pin->is_string() ? core::EnumNames<Pin>::fromName(pin->get_ref<const std::string&>()) : std::nullopt;
+        if (!found) {
             reader.fail(name, "has a \"pin\" other than \"start\" or \"none\"");
         }
 
-        column.pinned = *pin == "start";
+        column.pinned = *found == Pin::Start;
     }
 
     if (column.pinned && !column.width) {
@@ -156,7 +157,7 @@ GridColumns::Column GridColumns::readColumn(const PropertyReader& reader, std::s
 core::Json GridColumns::write() const {
     core::Json list = core::Json::array();
     for (const Column& column : columns) {
-        core::Json entry{{"key", column.key}, {"text", PropertyWriter::toJson(column.text)}, {"minWidth", PropertyWriter::toJson(column.minWidth)}, {"align", PropertyWriter::toChoice(column.align)}, {"resizable", column.resizable}, {"movable", column.movable}, {"pin", column.pinned ? "start" : "none"}, {"filterable", column.filterable}};
+        core::Json entry{{"key", column.key}, {"text", PropertyWriter::toJson(column.text)}, {"minWidth", PropertyWriter::toJson(column.minWidth)}, {"align", PropertyWriter::toChoice(column.align)}, {"resizable", column.resizable}, {"movable", column.movable}, {"pin", PropertyWriter::toChoice(column.pinned ? Pin::Start : Pin::None)}, {"filterable", column.filterable}};
         if (column.width) {
             entry["width"] = PropertyWriter::toJson(*column.width);
         }

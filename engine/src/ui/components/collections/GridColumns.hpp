@@ -35,6 +35,12 @@ class GridColumns final {
         Choice,
     };
 
+    // The names of the `pin` of a column, which keeps it in place at the start of the rows or lets it lie in the body that scrolls.
+    enum class Pin : std::uint8_t {
+        None,
+        Start,
+    };
+
     struct Column {
         std::string key;
         TextValue text;
@@ -147,6 +153,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::ui::GridColumns::Type> : EnumTable<haylen::ui::GridColumns::Type> {
     static constexpr std::array<Entry, 4> kNames{{{"text", Value::Text}, {"number", Value::Number}, {"check", Value::Check}, {"choice", Value::Choice}}};
+};
+
+template <> struct EnumNames<haylen::ui::GridColumns::Pin> : EnumTable<haylen::ui::GridColumns::Pin> {
+    static constexpr std::array<Entry, 2> kNames{{{"none", Value::None}, {"start", Value::Start}}};
 };
 
 } // namespace haylen::core
