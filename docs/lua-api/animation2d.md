@@ -660,6 +660,20 @@ Returns the number of sprites.
 
 Returns the names of the animations of the batch.
 
+### batch:addAnimation(name, animation)
+
+Adds an animation to the batch under `name`, or replaces the animation of that name, and the sprites that play a replaced animation show the frame of their time among its new frames. An empty name or an animation without frames raises `An animation of an animated batch needs a name and at least one frame.`, and an animation that counts ticks in a batch whose animations count seconds, or the other way round, raises `The animations of an animated batch all count seconds or all count ticks.`.
+
+```lua
+local animation2d = require('haylen.animation2d')
+local assets = require('haylen.assets')
+
+local atlas = assets.load('units.json', 'spriteAtlas2d')
+local crowd = animation2d.newAnimatedBatch(atlas.texture, {walk = atlas:animation('walk')})
+crowd:addAnimation('cheer', atlas:animation('cheer'))
+local fan = crowd:add({x = 40, y = 60, animation = 'cheer'})
+```
+
 ### batch:writeFields(buffer, fields, first)
 
 Moves the fields of many sprites from a float buffer into the batch in one call, as [`batch:writeFields`](graphics2d.md#batchwritefieldsbuffer-fields-first) of a sprite batch does. A `first` below 1 raises an argument error that says `sprites are numbered from one`.
@@ -963,6 +977,25 @@ Returns the name of the animation of a track, or `nil`.
 ### skeleton:trackTime(track)
 
 Returns the time of a track in seconds.
+
+### skeleton:trackWeight(track)
+
+Returns the weight from 0 to 1 that a track mixes in by, 1 for a track that never had a weight set.
+
+### skeleton:seekTrack(track, seconds)
+
+Moves the animation of a track to a time in seconds without the events it skips, such as a scrubber that shows one moment of an animation. A track without an animation stays as it is.
+
+```lua
+local animation2d = require('haylen.animation2d')
+local assets = require('haylen.assets')
+
+local puppet = animation2d.newSkeleton(assets.load('animation/puppet.skeleton'))
+puppet:play('wave', {track = 2})
+puppet:setTrackWeight(2, 0.5)
+puppet:seekTrack(2, 0.25)
+print(puppet:trackWeight(2), puppet:trackTime(2))
+```
 
 ### skeleton:setAttachment(slot, name)
 

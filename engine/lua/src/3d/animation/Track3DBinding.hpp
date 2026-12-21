@@ -58,6 +58,14 @@ class Track3DBinding final {
     static int handles(lua_State* L);
     static int strings(lua_State* L);
     static int sample(lua_State* L);
+
+    // Each returns a new track made from this one, as the clips do for all their tracks: `shifted(seconds)`, `trimmed(start, end)`, `appended(next, offset)`, `resampled(framesPerSecond, start, end)`, `optimized(tolerance)` and `quantized()`.
+    static int shifted(lua_State* L);
+    static int trimmed(lua_State* L);
+    static int appended(lua_State* L);
+    static int resampled(lua_State* L);
+    static int optimized(lua_State* L);
+    static int quantized(lua_State* L);
 };
 
 } // namespace haylen::lua::animation3d

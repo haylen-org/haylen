@@ -806,6 +806,7 @@ print(rock.world == space, rock.data.name)
 | `lockX`, `lockY` | boolean | read and write | Keeps the body from moving along the x or the y axis of the world. |
 | `lockRotation` | boolean | read and write | Keeps the body from rotating. |
 | `bullet` | boolean | read and write | Sweeps the body against dynamic and kinematic bodies too. |
+| `droppingThrough` | boolean | read | Whether the body passes through one-way platforms now for the time that `body:dropThrough` gave it. |
 | `continuousThreshold` | number | read and write | How far the body may move in one step before continuous collision sweeps it, as a share of the distance at which it could pass through a surface. |
 | `data` | any | read and write | Any Lua value attached to the body, such as the entity it belongs to. |
 

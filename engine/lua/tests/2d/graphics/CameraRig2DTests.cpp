@@ -91,6 +91,25 @@ TEST_F(CameraRig2DLuaTest, HoldsTheZonesAndTheRailOfItsKind) {
     EXPECT_NE(lua("zones:frame({{0, 0}}, 0, 1)").find("Only a camera rig of the kind \"follow\" frames points."), std::string::npos);
 }
 
+TEST_F(CameraRig2DLuaTest, ReadsAndChangesItsOptionsAndZones) {
+    // clang-format off
+    fixture.runLua(R"(
+        rig = graphics2d.newCameraRig('zones', camera, {limits = {0, 0, 3000, 1000}, zoom = 2, zones = {{name = 'cave', area = {0, 0, 500, 400}, zoom = 3}}})
+        rig:setOptions({blendTime = 0.25, deadZone = {10, 20}, zones = {{name = 'peak', area = {0, 0, 10, 10}}, {name = 'shore', area = {0, 0, 20, 20}, priority = 2}}})
+        local options = rig.options
+        first = options.blendTime .. ' ' .. options.zoom.x .. ' ' .. options.limits.width .. ' ' .. options.deadZone.y .. ' ' .. #options.zones .. ' ' .. options.zones[1].name
+        copy = graphics2d.newCameraRig('zones', graphics2d.newCamera(), rig.options)
+        second = copy.zoneCount .. ' ' .. copy.zones[2].name .. ' ' .. tostring(copy.zones[2].limits) .. ' ' .. copy.zones[2].priority .. ' ' .. tostring(copy.zones[2].zoom)
+        rail = graphics2d.newCameraRig('rail', graphics2d.newCamera(), {rail = {0, 500, 3000, 500}})
+        third = table.concat(rail.options.rail, ',') .. ' ' .. tostring(graphics2d.newCameraRig('follow', camera).options.zones)
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return first .. ' | ' .. second .. ' | ' .. third"), "0.25 2.0 3000.0 20.0 2 peak | 2 shore nil 2 nil | 0.0,500.0,3000.0,500.0 nil");
+    EXPECT_NE(lua("rail:setOptions({zones = {}})").find("Unknown option \"zones\"."), std::string::npos);
+    EXPECT_NE(lua("rig:setOptions({deadZone = {-1, 0}})").find("The dead zone of a camera rig cannot be negative."), std::string::npos);
+    EXPECT_EQ(lua("return rig.deadZone.x"), "10.0");
+}
+
 // The rig keeps its camera alive while the app holds only the rig.
 TEST_F(CameraRig2DLuaTest, KeepsItsCameraAlive) {
     lua("rig = graphics2d.newCameraRig('follow', graphics2d.newCamera()) collectgarbage() collectgarbage()");

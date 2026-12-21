@@ -144,9 +144,33 @@ local level = navigation3d.newGeometry()
 level:addLink({4, 3, 0}, {6, 0, 0}, {kind = 'jump', bidirectional = false})
 ```
 
-### geometry.areas, geometry.bounds and geometry.triangleCount
+### geometry.areas, geometry.bounds, geometry.triangleCount and geometry.vertexCount
 
-The names of the areas from area 1 on, where `'ground'` comes first, the `Box` around every triangle, or `nil` without triangles, and the count of triangles.
+The names of the areas from area 1 on, where `'ground'` comes first, the `Box` around every triangle, or `nil` without triangles, the count of triangles and the count of vertices.
+
+### Reading the geometry
+
+These methods read back what the geometry holds, such as for a tool that draws the world the mesh bakes from:
+
+| Method | Returns |
+| --- | --- |
+| `geometry:readVertices(buffer, first)` | Nothing. It copies the vertices into the `FloatBuffer` `buffer`, three floats for each vertex, from the position `first`, 1 unless the call names another. A buffer without room for them raises `The vertices of the geometry take <count> floats, three for each vertex, and the values hold <count>.`. |
+| `geometry:triangles()` | A new list with the three vertices of each triangle, counted from 1, one triangle after the other. |
+| `geometry:triangleAreas()` | A new list with the name of the area of each triangle, `'none'` for a triangle that agents never walk. |
+| `geometry:volumes()` | A new list of the volumes, each `{outline, bottom, top, area}`, whose outline holds its points at its bottom. |
+| `geometry:links()` | A new list of the links, each `{start, end, radius, bidirectional, kind, area}`. |
+
+```lua
+local collections = require('haylen.collections')
+local m = require('haylen.math')
+local navigation3d = require('haylen.navigation3d')
+
+local level = navigation3d.newGeometry()
+level:addBox(m.obb({0, 0, 0}, nil, {5, 0.5, 5}))
+local positions = collections.newFloatBuffer(level.vertexCount * 3)
+level:readVertices(positions)
+print(#level:triangles() / 3, level:triangleAreas()[1])
+```
 
 ## Links
 
@@ -487,6 +511,15 @@ local mesh = assets.load('levels/harbor.navmesh')
 local crowd = navigation3d.newCrowd(mesh, {maxAgents = 64, maxAgentRadius = 0.5})
 local guard = crowd:addAgent({position = {0, 0, 0}, radius = 0.5, maxSpeed = 2.5, linkTraversal = 'manual'})
 crowd:setTarget(guard, {20, 0, 10})
+```
+
+### crowd:setFilter(filter, replacement)
+
+Gives every agent that walks with the [`QueryFilter`](#queryfilter) `filter` the filter `replacement` at once, such as when a bridge burns and every agent that crossed it must keep off its area. A `filter` of `nil` names the filter of the agents that named none. A filter that no agent walks with raises `No agent of the crowd walks with this filter. Name a filter that "addAgent" or "setFilter" gave the agents.`.
+
+```lua
+local careful = mesh:newFilter({excluded = {'bridge'}})
+crowd:setFilter(nil, careful)
 ```
 
 ### crowd:removeAgent(id) and crowd:hasAgent(id)

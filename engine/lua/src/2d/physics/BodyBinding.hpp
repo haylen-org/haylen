@@ -92,6 +92,7 @@ class BodyBinding final {
     static int velocityAt(lua_State* L);
     static int resetMass(lua_State* L);
     static int dropThrough(lua_State* L);
+    static int isDroppingThrough(lua_State* L);
     static int contacts(lua_State* L);
     static int renderTransform(lua_State* L);
     static int addBox(lua_State* L);

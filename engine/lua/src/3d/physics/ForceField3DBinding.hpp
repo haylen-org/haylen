@@ -53,6 +53,7 @@ class ForceField3DBinding final {
     static int getTime(lua_State* L);
     static int setTime(lua_State* L);
     static int getSurface(lua_State* L);
+    static int contains(lua_State* L);
     static int getExclusionBoxes(lua_State* L);
     static int getMask(lua_State* L);
     static int setMask(lua_State* L);

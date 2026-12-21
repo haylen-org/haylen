@@ -51,6 +51,13 @@ class GeometryBinding final {
     static int areas(lua_State* L);
     static int bounds(lua_State* L);
     static int triangleCount(lua_State* L);
+    static int vertexCount(lua_State* L);
+    static int readVertices(lua_State* L);
+    static int triangles(lua_State* L);
+    static int triangleAreas(lua_State* L);
+    static int volumes(lua_State* L);
+    static int links(lua_State* L);
+    static void pushArea(lua_State* L, const haylen::navigation3d::SourceGeometry& self, std::uint8_t area);
 };
 
 } // namespace haylen::lua::navigation3d

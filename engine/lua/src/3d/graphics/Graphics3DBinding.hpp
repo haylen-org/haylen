@@ -81,6 +81,17 @@ class Graphics3DBinding final {
 
     // Returns the format that the views of cameras without a color format draw their light into on this device with `colorFormat()`, `rgba16Float`, or `rgba8Srgb` where the device draws, blends or filters no half floats.
     static int colorFormat(lua_State* L);
+
+    // Returns the format of the depth images of the views on this device with `depthFormat()`, and their range and direction of depth with `depthConvention()` as `{depthRange, reversed}`.
+    static int depthFormat(lua_State* L);
+    static int depthConvention(lua_State* L);
+
+    // Returns the samples of each pixel of the views of cameras that name none with `defaultSamples()`.
+    static int defaultSamples(lua_State* L);
+
+    // Returns with `capturing()` whether a capture of 3D waits or runs, and with `settling()` whether a view of the last frame still adapts its exposure or runs an effect whose images change while it holds still.
+    static int capturing(lua_State* L);
+    static int settling(lua_State* L);
 };
 
 } // namespace haylen::lua::graphics3d

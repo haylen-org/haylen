@@ -72,6 +72,8 @@ class SkeletonBinding final {
     static int setTrackWeight(lua_State* L);
     static int trackAnimation(lua_State* L);
     static int trackTime(lua_State* L);
+    static int trackWeight(lua_State* L);
+    static int seekTrack(lua_State* L);
     static int getSkin(lua_State* L);
     static int setSkin(lua_State* L);
     static int setAttachment(lua_State* L);

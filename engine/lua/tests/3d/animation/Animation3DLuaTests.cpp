@@ -50,6 +50,13 @@ TEST_F(Animation3DLuaTest, TracksSampleIntoTheTypesOfTheirValues) {
     EXPECT_EQ(lua("local t = animation3d.newTrack({property = 'height', interpolation = 'bezier', times = {0, 2}, values = {0, 10}, handles = {0, 0, 0.6, 0, -0.6, 0, 0, 0}}) return string.format('%.3f', t:sample(1))"), "5.000");
 }
 
+// A track makes new tracks from its keys one track at a time, as clips do for all their tracks.
+TEST_F(Animation3DLuaTest, EditsOneTrackIntoNewTracks) {
+    EXPECT_EQ(lua("local t = walk.tracks[2] return t:shifted(1).startTime .. ' ' .. t:trimmed(0.25, 0.75).endTime .. ' ' .. t:appended(t, 1.5).keyCount .. ' ' .. t:resampled(10).keyCount .. ' ' .. t:resampled(4, 0, 0.5).keyCount"), "1.0 0.5 6 11 3");
+    EXPECT_EQ(lua("local t = walk.tracks[1] return t:optimized(0.01).keyCount .. ' ' .. t:quantized().storage .. ' ' .. walk.tracks[2].keyCount"), "2 quantized 3");
+    EXPECT_NE(lua("walk.tracks[1]:appended(walk.tracks[2], 1)").find("joins only a track of the same target, property, type, interpolation and number of components"), std::string::npos);
+}
+
 // Tracks and clips refuse unknown options, unknown names of enums and keys that break the rules, with sentences.
 TEST_F(Animation3DLuaTest, RefusesWrongDescriptions) {
     EXPECT_NE(lua("animation3d.newTrack({property = 'x', times = {0}, values = {0}, speed = 2})").find("Unknown option \"speed\"."), std::string::npos);

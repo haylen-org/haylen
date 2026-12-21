@@ -35,6 +35,7 @@ class CrowdBinding final {
     [[nodiscard]] static haylen::navigation3d::Crowd::AgentOptions readAgent(lua_State* L, ScriptedCrowd3D& self, int index);
 
     static int addAgent(lua_State* L);
+    static int setFilter(lua_State* L);
     static int removeAgent(lua_State* L);
     static int hasAgent(lua_State* L);
     static int setTarget(lua_State* L);

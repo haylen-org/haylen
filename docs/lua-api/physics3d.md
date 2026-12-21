@@ -246,6 +246,7 @@ world:restoreState(saved)
 | `enhancedInternalEdgeRemoval` | boolean | read and write | The option `enhancedInternalEdgeRemoval`, which the bodies made from then on take. |
 | `hitThreshold` | number | read and write | The option `hitThreshold`. |
 | `backend` | string | read | The name of the backend that simulates the world. |
+| `lastStep` | number | read | The seconds of the last step of the world, 0 before its first step. |
 | `bodyCount` | integer | read | The bodies of the world. |
 | `activeBodyCount` | integer | read | The bodies that are awake. |
 | `destroyed` | boolean | read | Whether the world was destroyed. |
@@ -693,6 +694,16 @@ Returns the point of the surface of the water above or below `point`, with its w
 ```lua
 local surface, normal = sea:surface(camera.position)
 local underwater = camera.position.y < surface.y
+```
+
+### field:contains(point)
+
+Returns `true` when `point` lies in the area of the field, which for water is under its surface with its waves at the time of the field, such as for a sound that plays only while the camera is under the water.
+
+```lua
+if sea:contains(camera.position) then
+    print('The camera is under the water.')
+end
 ```
 
 ### field:exclusionBoxes()
@@ -1564,6 +1575,18 @@ Makes a soft body of a template. An unknown key raises `Unknown option "<key>".`
 
 ```lua
 local flag = world:addSoftBody({shape = physics3d.newCloth({pin = 'leftEdge'}), position = {0, 3, 0}})
+```
+
+### world:querySoftBodies(box, options)
+
+Returns a new list of the soft bodies whose bounds overlap the [`Box`](math.md#box), such as for a wind that blows only on the cloth near the camera. The table `options` takes `mask`, the categories that the query takes, as the other queries take it, and every soft body without it.
+
+```lua
+local m = require('haylen.math')
+
+for _, cloth in ipairs(world:querySoftBodies(m.box({-5, 0, -5}, {5, 4, 5}))) do
+    print(cloth.vertexCount)
+end
 ```
 
 ### softBody:readPositions(buffer, first)

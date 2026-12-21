@@ -108,7 +108,7 @@ void ScriptPlugin::install(Module& module) {
 }
 
 bool ScriptPlugin::holdsPlugin(std::string_view id) const {
-    const haylen::core::PluginsClient plugins(pluginsObject);
+    const haylen::core::PluginsClient plugins = getPlugins();
     const std::uint32_t count = plugins.getCount();
     for (std::uint32_t index = 0; index < count; ++index) {
         if (plugins.describe(index).id == id) {
@@ -240,6 +240,10 @@ Autoloads& ScriptPlugin::getAutoloads() noexcept {
 
 Jobs& ScriptPlugin::getJobs() noexcept {
     return *jobs;
+}
+
+haylen::core::PluginsClient ScriptPlugin::getPlugins() const noexcept {
+    return haylen::core::PluginsClient(pluginsObject);
 }
 
 } // namespace haylen::lua

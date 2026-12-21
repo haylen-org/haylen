@@ -296,6 +296,24 @@ TEST_F(Graphics2DLuaTest, SortsMasksOffsetsAndCapturesCanvases) {
     EXPECT_NE(render("graphics2d.beginScreen({order = 'first'})").find("The option \"order\""), std::string::npos);
 }
 
+TEST_F(Graphics2DLuaTest, ReadsTheKindAndOptionsOfTheOpenCanvas) {
+    // clang-format off
+    const std::string body = R"(
+        target = graphics.newRenderTarget(16, 16)
+        graphics2d.beginTarget(target, graphics2d.newCamera(), {sort = 'y', order = 2, visibilityMask = 5, clear = '#FF0000'})
+        local options = graphics2d.canvasOptions()
+        first = string.format('%s %s %d %d %.1f %s %s', graphics2d.canvasKind(), options.sort, options.order, options.visibilityMask, options.clear.r, tostring(options.ambientLight), tostring(options.postProcess))
+        graphics2d.beginScreen({debugDrawings = false, postProcess = {saturation = 0.5, colorVision = 'protanopia'}})
+        local screen = graphics2d.canvasOptions()
+        second = string.format('%s %s %.1f %s %d %s', graphics2d.canvasKind(), tostring(screen.debugDrawings), screen.postProcess.saturation, screen.postProcess.colorVision, #screen.postProcess.materials, tostring(screen.postProcess.colorLut))
+    )";
+    // clang-format on
+    EXPECT_EQ(render(body), "nil");
+    EXPECT_EQ(lua("return first"), "target y 2 5 1.0 nil nil");
+    EXPECT_EQ(lua("return second"), "screen false 0.5 protanopia 0 nil");
+    EXPECT_NE(lua("local ok, message = pcall(graphics2d.canvasKind) return message").find("No canvas is active"), std::string::npos);
+}
+
 TEST_F(Graphics2DLuaTest, DrawsParallaxLayers) {
     lua("layer = graphics2d.newParallax(hero, {scrollScale = {0.5, 1}, repeatX = true, autoscroll = {10, 0}, color = '#80FFFFFF'}) camera = graphics2d.newCamera() camera.position = {200, 0}");
     EXPECT_EQ(lua("local x, y = layer:offset(camera) return x .. ',' .. y .. ' ' .. tostring(layer.repeatX) .. ' ' .. tostring(layer.repeatY) .. ' ' .. layer.scrollScale.x"), "100.0,0.0 true false 0.5");

@@ -84,6 +84,26 @@ print('Halts in the background: ' .. tostring(config.lifecycle.pauseOnBackground
 
 The [reference of `haylen.json`](../reference/haylen-json.md) lists every key with its type, its default and its meaning, and the messages of every value that the engine refuses.
 
+### haylen.plugins()
+
+Returns a new list of the plugins of the engine of the app, in the order of the [plugin set](../core/plugins.md). The plugins that the `engine.remove` of `haylen.json` leaves out are not in it. Each entry is a table with these fields.
+
+| Field | Meaning |
+| --- | --- |
+| `id` | The id of the plugin, such as `'haylen.audio'`. |
+| `name` | The name that the plugin gives itself. |
+| `version` | The version of the plugin. |
+| `scope` | The value `'engine'` for a plugin of the engine of the app, or `'process'` for a plugin that outlives every engine of the process. |
+| `started` | Whether the plugin started. |
+
+```lua
+local haylen = require('haylen')
+
+for _, plugin in ipairs(haylen.plugins()) do
+    print(plugin.id .. ' ' .. plugin.version)
+end
+```
+
 ## Time
 
 ### haylen.elapsed()

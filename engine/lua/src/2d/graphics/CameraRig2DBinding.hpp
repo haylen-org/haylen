@@ -44,9 +44,16 @@ class CameraRig2DBinding final {
     [[nodiscard]] static haylen::graphics2d::CameraRig2D& check(lua_State* L);
     [[nodiscard]] static haylen::math::Vec2 readZoom(lua_State* L, int index);
     [[nodiscard]] static haylen::graphics2d::CameraRig2D::Zone readZone(lua_State* L, int index);
+    static void readOptions(lua_State* L, int index, haylen::graphics2d::CameraRig2D& rig);
     static void readFollowing(lua_State* L, int index, haylen::graphics2d::CameraRig2D& rig);
     static void readZones(lua_State* L, int index, haylen::graphics2d::CameraRig2D& rig);
     static void readRail(lua_State* L, int index, haylen::graphics2d::CameraRig2D& rig);
+    static void pushZone(lua_State* L, const haylen::graphics2d::CameraRig2D::Zone& zone);
+    static void pushZones(lua_State* L, const haylen::graphics2d::CameraRig2D& rig);
+    static void pushRail(lua_State* L, const haylen::graphics2d::CameraRig2D& rig);
+    static int setOptions(lua_State* L);
+    static int options(lua_State* L);
+    static int zones(lua_State* L);
     static int update(lua_State* L);
     static int frame(lua_State* L);
     static int snapTo(lua_State* L);

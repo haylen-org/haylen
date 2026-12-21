@@ -6,6 +6,7 @@
 
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginsClient.hpp"
 #include "haylen/lua/Modules.hpp"
 
 struct lua_State;
@@ -70,6 +71,9 @@ class ScriptPlugin final : public haylen::core::Plugin {
     [[nodiscard]] const Config& getConfig() const noexcept;
     [[nodiscard]] Autoloads& getAutoloads() noexcept;
     [[nodiscard]] Jobs& getJobs() noexcept;
+
+    // The plugins of the engine of the app, in the order of the plugin set.
+    [[nodiscard]] haylen::core::PluginsClient getPlugins() const noexcept;
 
   private:
     // Whether jobs wait for the next frame to go on.

@@ -58,6 +58,7 @@ class AnimatedBatchBinding final {
     static int reserve(lua_State* L);
     static int size(lua_State* L);
     static int animationNames(lua_State* L);
+    static int addAnimation(lua_State* L);
     static int writeFields(lua_State* L);
     static int readFields(lua_State* L);
     static int update(lua_State* L);

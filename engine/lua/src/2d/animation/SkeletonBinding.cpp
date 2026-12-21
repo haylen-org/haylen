@@ -198,6 +198,16 @@ int SkeletonBinding::trackTime(lua_State* L) {
     return 1;
 }
 
+int SkeletonBinding::trackWeight(lua_State* L) {
+    lua::Stack::push(L, check(L).getTrackWeight(readTrack(L, 2)));
+    return 1;
+}
+
+int SkeletonBinding::seekTrack(lua_State* L) {
+    check(L).seekTrack(readTrack(L, 2), lua::Stack::read<float>(L, 3));
+    return 0;
+}
+
 int SkeletonBinding::getSkin(lua_State* L) {
     lua::Stack::push(L, check(L).getSkin());
     return 1;
@@ -365,7 +375,7 @@ int SkeletonBinding::on(lua_State* L) {
 void SkeletonBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::animation2d::SkeletonData>(L).property("bones", &lua::Binding::native<&dataBones>).property("slots", &lua::Binding::native<&dataSlots>).property("skins", &lua::Binding::native<&dataSkins>).property("animations", &lua::Binding::native<&dataAnimations>).property("events", &lua::Binding::native<&dataEvents>).function("duration", &lua::Binding::native<&dataDuration>).meta("__eq", &lua::Userdata::equal<haylen::animation2d::SkeletonData>).install();
 
-    lua::ClassBuilder<haylen::animation2d::Skeleton>(L).nestedField<&haylen::animation2d::Skeleton::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::animation2d::Skeleton::position, &haylen::math::Vec2::y>("y").field<&haylen::animation2d::Skeleton::rotation>("rotation").nestedField<&haylen::animation2d::Skeleton::scale, &haylen::math::Vec2::x>("scaleX").nestedField<&haylen::animation2d::Skeleton::scale, &haylen::math::Vec2::y>("scaleY").field<&haylen::animation2d::Skeleton::color>("color").property("skin", &lua::Binding::native<&getSkin>, &lua::Binding::native<&setSkin>).property("data", &lua::Binding::native<&data>).function("play", &lua::Binding::native<&play>).function("crossFade", &lua::Binding::native<&crossFade>).function("stop", &lua::Binding::native<&stop>).function("setTrackWeight", &lua::Binding::native<&setTrackWeight>).function("trackAnimation", &lua::Binding::native<&trackAnimation>).function("trackTime", &lua::Binding::native<&trackTime>).function("setAttachment", &lua::Binding::native<&setAttachment>).function("bone", &lua::Binding::native<&bone>).function("setIkTarget", &lua::Binding::native<&setIkTarget>).function("clearIkTarget", &lua::Binding::native<&clearIkTarget>).function("setIkMix", &lua::Binding::native<&setIkMix>).function("update", &lua::Binding::native<&update>).function("pose", &lua::Binding::native<&pose>).function("point", &lua::Binding::native<&point>).function("bounds", &lua::Binding::native<&bounds>).function("draw", &lua::Binding::native<&draw>).function("on", &lua::Binding::native<&on>).install();
+    lua::ClassBuilder<haylen::animation2d::Skeleton>(L).nestedField<&haylen::animation2d::Skeleton::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::animation2d::Skeleton::position, &haylen::math::Vec2::y>("y").field<&haylen::animation2d::Skeleton::rotation>("rotation").nestedField<&haylen::animation2d::Skeleton::scale, &haylen::math::Vec2::x>("scaleX").nestedField<&haylen::animation2d::Skeleton::scale, &haylen::math::Vec2::y>("scaleY").field<&haylen::animation2d::Skeleton::color>("color").property("skin", &lua::Binding::native<&getSkin>, &lua::Binding::native<&setSkin>).property("data", &lua::Binding::native<&data>).function("play", &lua::Binding::native<&play>).function("crossFade", &lua::Binding::native<&crossFade>).function("stop", &lua::Binding::native<&stop>).function("setTrackWeight", &lua::Binding::native<&setTrackWeight>).function("trackAnimation", &lua::Binding::native<&trackAnimation>).function("trackTime", &lua::Binding::native<&trackTime>).function("trackWeight", &lua::Binding::native<&trackWeight>).function("seekTrack", &lua::Binding::native<&seekTrack>).function("setAttachment", &lua::Binding::native<&setAttachment>).function("bone", &lua::Binding::native<&bone>).function("setIkTarget", &lua::Binding::native<&setIkTarget>).function("clearIkTarget", &lua::Binding::native<&clearIkTarget>).function("setIkMix", &lua::Binding::native<&setIkMix>).function("update", &lua::Binding::native<&update>).function("pose", &lua::Binding::native<&pose>).function("point", &lua::Binding::native<&point>).function("bounds", &lua::Binding::native<&bounds>).function("draw", &lua::Binding::native<&draw>).function("on", &lua::Binding::native<&on>).install();
 }
 
 } // namespace haylen::lua::animation2d

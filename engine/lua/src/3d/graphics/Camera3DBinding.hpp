@@ -78,6 +78,9 @@ class Camera3DBinding final {
     static int getSamples(lua_State* L);
     static int setSamples(lua_State* L);
     static int getColorFormat(lua_State* L);
+
+    // Returns the exposure value at ISO 100 of the physical camera with `ev100()`, or nil for a camera without one.
+    static int ev100(lua_State* L);
     static int setColorFormat(lua_State* L);
     static int lookAt(lua_State* L);
     static int projectionMatrix(lua_State* L);

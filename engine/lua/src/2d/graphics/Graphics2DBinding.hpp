@@ -174,6 +174,9 @@ class Graphics2DBinding final {
     static int canvasBounds(lua_State* L);
     static int canvasUnitSize(lua_State* L);
     static int canvasLit(lua_State* L);
+    static int canvasKind(lua_State* L);
+    static int canvasOptions(lua_State* L);
+    static void pushPostProcess(lua_State* L, const haylen::graphics2d::PostProcess& process);
     static int lightTexture(lua_State* L);
     static int hdrLighting(lua_State* L);
     static int defaultFont(lua_State* L);

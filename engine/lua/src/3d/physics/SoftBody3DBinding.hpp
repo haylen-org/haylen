@@ -41,6 +41,9 @@ class SoftBody3DBinding final {
     // Adds a soft body with `world:addSoftBody(options)`.
     static int addSoftBody(lua_State* L);
 
+    // Returns the soft bodies whose bounds overlap a `Box` with `world:querySoftBodies(box[, {mask}])`.
+    static int querySoftBodies(lua_State* L);
+
   private:
     static constexpr std::array<std::string_view, 8> kTemplateFields{"mass", "stretchCompliance", "shearCompliance", "bend", "bendCompliance", "volumeCompliance", "tether", "tetherStretch"};
     static constexpr std::array<std::string_view, 5> kClothFields{"width", "height", "columns", "rows", "pin"};
@@ -51,8 +54,10 @@ class SoftBody3DBinding final {
     static constexpr std::array<std::string_view, 6> kSkinnedFields{"vertex", "joints", "weights", "maxDistance", "backStopDistance", "backStopRadius"};
     static constexpr std::array<std::string_view, 16> kOptionFields{"shape", "position", "rotation", "iterations", "pressure", "linearDamping", "maxLinearSpeed", "gravityScale", "friction", "restitution", "vertexRadius", "sleepEnabled", "doubleSided", "category", "mask", "group"};
     static constexpr std::array<std::string_view, 1> kWindFields{"acceleration"};
+    static constexpr std::array<std::string_view, 1> kQueryFields{"mask"};
 
     static void pushShape(lua_State* L, std::shared_ptr<const haylen::physics3d::SoftBodyShape3D> shape);
+    static void pushSoftBody(lua_State* L, int worldIndex, const haylen::physics3d::SoftBody3D& softBody);
     [[nodiscard]] static const std::shared_ptr<const haylen::physics3d::SoftBodyShape3D>& checkShape(lua_State* L, int index);
     [[nodiscard]] static ScriptedSoftBody3D& checkScripted(lua_State* L, int index);
     [[nodiscard]] static haylen::physics3d::SoftBody3D& check(lua_State* L, int index);

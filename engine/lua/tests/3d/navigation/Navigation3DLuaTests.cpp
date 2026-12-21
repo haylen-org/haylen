@@ -58,6 +58,13 @@ TEST_F(Navigation3DLuaTest, BakesAGeometryAndFindsThePathThroughTheDoor) {
     EXPECT_EQ(lua("return #mesh:triangles() % 9"), "0");
 }
 
+TEST_F(Navigation3DLuaTest, ReadsBackWhatItsGeometryHolds) {
+    fixture.runLua("shape = navigation3d.newGeometry() floor(shape, 4, 'grass') shape:addVolume({{0, 5, 0}, {1, 5, 0}, {0, 5, 1}}, -1, 2, {area = 'none'}) shape:addLink({0, 0, 0}, {1, 1, 0}, {kind = 'ladder'})");
+
+    EXPECT_EQ(lua("local volume = shape:volumes()[1] return shape.vertexCount .. ' ' .. #shape:triangles() .. ' ' .. table.concat(shape:triangleAreas(), ',') .. ' ' .. #volume.outline .. ' ' .. volume.outline[2].y .. ' ' .. volume.area .. ' ' .. shape:links()[1].kind"), "4 6 grass,grass 3 -1.0 none ladder");
+    EXPECT_NE(lua("shape:readVertices(require('haylen.collections').newFloatBuffer(3))").find("The vertices of the geometry take 12 floats, three for each vertex, and the values hold 3."), std::string::npos);
+}
+
 TEST_F(Navigation3DLuaTest, AnswersWithClearSentencesForWrongOptionsAndAreas) {
     fixture.runLua("mesh = navigation3d.build(room, settings)");
 
@@ -83,6 +90,10 @@ TEST_F(Navigation3DLuaTest, WeighsAndSkipsAreasByTheirNames) {
 
     EXPECT_EQ(lua("return table.concat(field.areas, ' ') .. ' ' .. mesh:area('road') .. ' ' .. slow:cost('grass') .. ' ' .. tostring(noRoad:excluded('road'))"), "ground grass road 3 10.0 true");
     EXPECT_EQ(lua("return tostring(mesh:findPath({-12, 0, 0}, {12, 0, 0}, {filter = slow}).length > 28)"), "true");
+
+    // A crowd gives every agent that walks with a filter another one at once.
+    fixture.runLua("crowd = navigation3d.newCrowd(mesh, {maxAgents = 2}) walker = crowd:addAgent({position = {-10, 0, 0}, filter = slow}) crowd:setFilter(slow, noRoad) crowd:setFilter(nil, slow)");
+    EXPECT_NE(lua("crowd:setFilter(nil, noRoad)").find("No agent of the crowd walks with this filter."), std::string::npos);
     EXPECT_EQ(lua("return tostring(mesh:findNearest({0, 0, 7.5}, {filter = noRoad, searchExtents = {0.5, 1, 0.5}}))"), "nil");
 }
 

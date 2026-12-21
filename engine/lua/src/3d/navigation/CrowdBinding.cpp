@@ -3,7 +3,9 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <optional>
+#include <stdexcept>
 
 #include "3d/navigation/NavMeshBinding.hpp"
 #include "3d/navigation/NavigationOptions.hpp"
@@ -74,6 +76,21 @@ haylen::navigation3d::Crowd::AgentOptions CrowdBinding::readAgent(lua_State* L, 
     }
     lua_pop(L, 1);
     return options;
+}
+
+// Gives every agent that walks with a filter another one with `setFilter(filter, replacement)`, where a nil filter is the one of the agents that named none.
+int CrowdBinding::setFilter(lua_State* L) {
+    ScriptedCrowd3D& self = checkSelf(L);
+    const haylen::navigation3d::QueryFilter current = lua_isnoneornil(L, 2) ? haylen::navigation3d::QueryFilter{} : lua::Userdata::check<ScriptedQueryFilter3D>(L, 2).filter;
+    const haylen::navigation3d::QueryFilter& replacement = lua::Userdata::check<ScriptedQueryFilter3D>(L, 3).filter;
+    const auto found = std::ranges::find(self.filters, current);
+    if (found == self.filters.end()) {
+        throw std::invalid_argument("No agent of the crowd walks with this filter. Name a filter that \"addAgent\" or \"setFilter\" gave the agents.");
+    }
+
+    self.crowd->setFilter(static_cast<std::size_t>(found - self.filters.begin()), replacement);
+    *found = replacement;
+    return 0;
 }
 
 int CrowdBinding::addAgent(lua_State* L) {
@@ -214,7 +231,7 @@ int CrowdBinding::count(lua_State* L) {
 }
 
 void CrowdBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedCrowd3D>(L).function("addAgent", &lua::Binding::native<&addAgent>).function("removeAgent", &lua::Binding::native<&removeAgent>).function("hasAgent", &lua::Binding::native<&hasAgent>).function("setTarget", &lua::Binding::native<&setTarget>).function("setTargets", &lua::Binding::native<&setTargets>).function("setVelocity", &lua::Binding::native<&setVelocity>).function("clearTarget", &lua::Binding::native<&clearTarget>).function("setPosition", &lua::Binding::native<&setPosition>).function("completeLink", &lua::Binding::native<&completeLink>).function("step", &lua::Binding::native<&step>).function("position", &lua::Binding::native<&position>).function("velocity", &lua::Binding::native<&velocity>).function("state", &lua::Binding::native<&state>).function("partial", &lua::Binding::native<&partial>).function("target", &lua::Binding::native<&target>).function("readPositions", &lua::Binding::native<&readPositions>).function("readVelocities", &lua::Binding::native<&readVelocities>).function("linkEntries", &lua::Binding::native<&linkEntries>).property("agents", &lua::Binding::native<&agents>).property("count", &lua::Binding::native<&count>).install();
+    lua::ClassBuilder<ScriptedCrowd3D>(L).function("addAgent", &lua::Binding::native<&addAgent>).function("setFilter", &lua::Binding::native<&setFilter>).function("removeAgent", &lua::Binding::native<&removeAgent>).function("hasAgent", &lua::Binding::native<&hasAgent>).function("setTarget", &lua::Binding::native<&setTarget>).function("setTargets", &lua::Binding::native<&setTargets>).function("setVelocity", &lua::Binding::native<&setVelocity>).function("clearTarget", &lua::Binding::native<&clearTarget>).function("setPosition", &lua::Binding::native<&setPosition>).function("completeLink", &lua::Binding::native<&completeLink>).function("step", &lua::Binding::native<&step>).function("position", &lua::Binding::native<&position>).function("velocity", &lua::Binding::native<&velocity>).function("state", &lua::Binding::native<&state>).function("partial", &lua::Binding::native<&partial>).function("target", &lua::Binding::native<&target>).function("readPositions", &lua::Binding::native<&readPositions>).function("readVelocities", &lua::Binding::native<&readVelocities>).function("linkEntries", &lua::Binding::native<&linkEntries>).property("agents", &lua::Binding::native<&agents>).property("count", &lua::Binding::native<&count>).install();
 }
 
 } // namespace haylen::lua::navigation3d

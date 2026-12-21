@@ -33,6 +33,7 @@ TEST(Water3DLuaTest, FloatsBodiesOnWavesCurrentsAndExclusions) {
     EXPECT_EQ(fixture.lua("local height = sea.waves:sample({3, -2}, sea.time) return string.format('%.3f %.3f %.2f', math.abs(point.y - height), sea.time, sea.waves.maxHeight)"), "0.000 4.000 0.60");
     EXPECT_EQ(fixture.lua("return string.format('%s %s', tostring(crate.x > 0.5), tostring(sunk < -2))"), "true true");
     EXPECT_EQ(fixture.lua("sea.time = 0 sea.waves = {} local point = sea:surface({0, 3, 0}) return string.format('%.2f %.2f', sea.time, point.y)"), "0.00 0.00");
+    EXPECT_EQ(fixture.lua("return tostring(sea:contains({0, -1, 0})) .. ' ' .. tostring(sea:contains({0, 1, 0})) .. ' ' .. tostring(sea:contains({100, -1, 0}))"), "true false false");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addForceField, world, {kind = 'buoyancy', size = {1, 1, 1}, flowMap = {1, 0, 1}}) return message:match('The flow.*')"), "The flow map of a 3D force field takes two numbers for each place, the velocity along \"x\" and \"z\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addForceField, world, {kind = 'buoyancy', size = {1, 1, 1}, exclusions = {{depth = 1}}}) return message:match('Unknown.*')"), "Unknown option \"depth\".");
 }

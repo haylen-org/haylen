@@ -329,7 +329,7 @@ TEST_F(PhysicsFeaturesLuaTest, ChangesBodiesShapesAndJointsWhileRunning) {
     // A platform moved to targets moves by velocity, and the velocity of a point includes the spin.
     EXPECT_EQ(lua("platform:moveTo(510, -6, 0, 1 / 60) return string.format('%.0f %.0f', platform.velocity.x, platform.velocity.y)"), "600 -360");
     EXPECT_EQ(lua("platform.angularVelocity = 2 platform.velocity = {0, 0} local v = platform:velocityAt(500, 50) return string.format('%.0f %.0f', v.x, v.y)"), "-100 0");
-    EXPECT_EQ(lua("box:dropThrough() box:dropThrough(0.5) return tostring(box.awake)"), "true");
+    EXPECT_EQ(lua("local before = box.droppingThrough box:dropThrough() box:dropThrough(0.5) return tostring(box.awake) .. ' ' .. tostring(before) .. ' ' .. tostring(box.droppingThrough)"), "true false true");
 
     // Joints read and change every setting they have, and the members of other joint types raise errors that name the types.
     // clang-format off

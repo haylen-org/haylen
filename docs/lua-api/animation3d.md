@@ -91,6 +91,27 @@ Return the times, the values and the handles of the keys as new `FloatBuffer` va
 
 Returns the list of the strings of a string track.
 
+### Editing a track
+
+A track never changes once made, and each of these methods returns a new track made from its keys, the way the methods of a clip do for every track of the clip, so an app edits one track and builds a clip from the result with `animation3d.newClip`.
+
+| Method | Returns |
+| --- | --- |
+| `track:shifted(seconds)` | The keys `seconds` later. A key that would come before zero raises an error that says so. |
+| `track:trimmed(start, finish)` | The part from `start` to `finish`, moved to start at zero, with keys of the exact values at both ends. |
+| `track:appended(next, offset)` | The keys of the track followed by the keys of the track `next`, `offset` seconds later. A track of another target, property, type, interpolation or count of components raises an error that says so. |
+| `track:resampled(framesPerSecond, start, finish)` | Keys at a fixed rate from `start` to `finish`, the whole track unless the call names them, with linear interpolation, or steps for a track of steps. |
+| `track:optimized(tolerance)` | The fewest keys that bring back every key within `tolerance`, in the units of the track and in radians for rotations. |
+| `track:quantized()` | The values in 16-bit steps. A boolean, string or Bezier track raises an error that says so. |
+
+```lua
+local animation3d = require('haylen.animation3d')
+
+local wave = clip:track('Hand', 'rotation')
+local slower = wave:resampled(30):shifted(0.5)
+local edited = animation3d.newClip({name = 'wave', tracks = {slower, clip:track('Arm', 'rotation')}})
+```
+
 ## Clip3D
 
 A `Clip3D` holds the tracks and events of one animation. It never changes once made, and every edit returns a new clip.

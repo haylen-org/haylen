@@ -47,6 +47,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.canvasBounds()`](#graphics2dcanvasbounds) | The area that the open canvas shows | [Canvases](#canvases) |
 | [`graphics2d.canvasUnitSize()`](#graphics2dcanvasunitsize) | The length of a unit of the destination | [Canvases](#canvases) |
 | [`graphics2d.canvasLit()`](#graphics2dcanvaslit) | Whether the open canvas is lit | [Canvases](#canvases) |
+| [`graphics2d.canvasKind()`](#graphics2dcanvaskind) | The kind of the open canvas | [Canvases](#canvases) |
+| [`graphics2d.canvasOptions()`](#graphics2dcanvasoptions) | The options the open canvas began with | [Canvases](#canvases) |
 | [`graphics2d.pushTransform(transform)`](#graphics2dpushtransformtransform) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.popTransform()`](#graphics2dpoptransform) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.pushTint(color)`](#graphics2dpushtintcolor) | Nothing | [Canvases](#canvases) |
@@ -372,6 +374,41 @@ scene.push({
         graphics2d.drawCircle(0, 0, 40, '#FFFFA040')
         if graphics2d.canvasLit() then
             graphics2d.drawLight({x = 0, y = 0, radius = 200, color = '#FFFFB060'})
+        end
+    end,
+})
+```
+
+### graphics2d.canvasKind()
+
+Returns the kind of the open canvas: `world` for `graphics2d.beginWorld`, `screen` for `graphics2d.beginScreen` and `target` for `graphics2d.beginTarget`. A shared drawing, such as an overlay of `graphics2d.addCanvasOverlay`, uses it to draw only where it belongs. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local function drawBadge(text)
+    if graphics2d.canvasKind() == 'screen' then
+        graphics2d.drawText(nil, text, 16, 16)
+    end
+end
+```
+
+### graphics2d.canvasOptions()
+
+Returns a new table with the options the open canvas began with: `sort`, `order`, `visibilityMask` and `debugDrawings` always, `ambientLight` and `clear` when the canvas set them, and `postProcess` with every field of its effects when the canvas has them, where `colorLut` is present only when the effects name one. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera, {postProcess = {saturation = 0.4}})
+        local options = graphics2d.canvasOptions()
+        if options.postProcess and options.postProcess.saturation < 1 then
+            graphics2d.drawText(nil, 'Muted', 0, 0)
         end
     end,
 })
@@ -1148,6 +1185,8 @@ Besides the options of following, a rig has these properties:
 | `camera` | Camera | read | The camera the rig moves. |
 | `zone` | string or nil | read | The name of the zone the target is in, always `nil` for a rig without zones. |
 | `zoneCount` | integer | read | The number of zones, always 0 for a rig without zones. |
+| `zones` | list | read | A new list of the zones, each a table with `name`, `area`, `limits`, `zoom`, `offset` and `priority` as `rig:addZone` takes it, empty for a rig without zones. |
+| `options` | table | read | A new table with every option of the rig, as `graphics2d.newCameraRig` and `rig:setOptions` take them: the options of following, with `limits`, `zoom`, `blendTime` and `zones` on a rig of the kind `'zones'` and `rail` on a rig of the kind `'rail'` that has one. |
 | `blendTime` | number | read and write | The seconds the camera takes to ease into a zone. Setting it on a rig of another kind raises `Only a camera rig of the kind "zones" has zones.`. |
 
 ```lua
@@ -1158,6 +1197,24 @@ local rig = graphics2d.newCameraRig('zones', camera, {zones = {{name = 'cave', a
 rig.blendTime = 0.8
 rig.positionSmoothing = true
 print(rig.kind, rig.camera == camera, rig.zone, rig.zoneCount, rig.blendTime)
+```
+
+### rig:setOptions(options)
+
+Changes the options that the table `options` names and keeps the others. It takes what `graphics2d.newCameraRig` takes for the kind of the rig and raises the same errors, and a list of `zones` takes the place of every zone the rig has. A dead zone or drag margins that fail leave the rig as it was.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local camera = graphics2d.newCamera()
+local rig = graphics2d.newCameraRig('zones', camera, {zones = {{name = 'cave', area = {0, 0, 900, 600}}}})
+local saved = rig.options
+
+rig:setOptions({blendTime = 0.2, zones = {{name = 'boss', area = {0, 0, 1200, 600}, zoom = 0.8}}})
+print(rig.zones[1].name)
+
+rig:setOptions(saved)
+print(rig.zones[1].name)
 ```
 
 ### rig:update(x, y, dt)

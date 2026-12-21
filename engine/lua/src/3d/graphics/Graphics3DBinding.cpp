@@ -41,6 +41,7 @@
 #include "3d/graphics/ViewEffect3DBinding.hpp"
 #include "3d/graphics/ViewGizmo3DBinding.hpp"
 #include "graphics/ImageBinding.hpp"
+#include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Impostor3D.hpp"
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
@@ -78,6 +79,36 @@ haylen::graphics3d::Renderer3D::ViewOptions Graphics3DBinding::readViewOptions(l
 
 int Graphics3DBinding::colorFormat(lua_State* L) {
     lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getColorFormat());
+    return 1;
+}
+
+int Graphics3DBinding::depthFormat(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getDepthFormat());
+    return 1;
+}
+
+int Graphics3DBinding::depthConvention(lua_State* L) {
+    const haylen::graphics3d::DepthConvention3D& convention = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getDepthConvention();
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, convention.depthRange);
+    lua_setfield(L, -2, "depthRange");
+    lua::Stack::push(L, convention.reversedDepth);
+    lua_setfield(L, -2, "reversed");
+    return 1;
+}
+
+int Graphics3DBinding::defaultSamples(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getDefaultSamples());
+    return 1;
+}
+
+int Graphics3DBinding::capturing(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().isCapturing());
+    return 1;
+}
+
+int Graphics3DBinding::settling(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().isSettling());
     return 1;
 }
 
@@ -369,7 +400,7 @@ int Graphics3DBinding::open(lua_State* L) {
         plugin->getShaders().preload();
     }
 
-    const luaL_Reg functions[] = {{"addAntialiasing", &lua::Binding::native<&addAntialiasing>}, {"captureAsync", &lua::Binding::native<&capture>}, {"capturePanoramaAsync", &lua::Binding::native<&capturePanorama>}, {"addEffect", &lua::Binding::native<&addEffect>}, {"addPostEffect", &lua::Binding::native<&addPostEffect>}, {"addToneMapping", &lua::Binding::native<&addToneMapping>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"features", &lua::Binding::native<&features>}, {"framing", &lua::Binding::native<&CameraControl3DBinding::framing>}, {"framingDistance", &lua::Binding::native<&CameraControl3DBinding::framingDistance>}, {"getShader", &lua::Binding::native<&getShader>}, {"newImpostorMesh", &lua::Binding::native<&newImpostorMesh>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newAnchor", &lua::Binding::native<&Anchor3DBinding::create>}, {"newBloom", &lua::Binding::native<&Bloom3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newCameraShake", &lua::Binding::native<&CameraControl3DBinding::createShake>}, {"newCameraTransition", &lua::Binding::native<&CameraControl3DBinding::createTransition>}, {"newContactShadows", &lua::Binding::native<&ContactShadows3DBinding::create>}, {"newDepthOfField", &lua::Binding::native<&CameraEffects3DBinding::createDepthOfField>}, {"newFlyControl", &lua::Binding::native<&CameraControl3DBinding::createFly>}, {"newFollowControl", &lua::Binding::native<&CameraControl3DBinding::createFollow>}, {"newFxaa", &lua::Binding::native<&Fxaa3DBinding::create>}, {"newGizmo", &lua::Binding::native<&Gizmo3DBinding::create>}, {"newLens", &lua::Binding::native<&CameraEffects3DBinding::createLens>}, {"newLensFlares", &lua::Binding::native<&LensFlares3DBinding::create>}, {"newLightShafts", &lua::Binding::native<&LightShafts3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newMeshAsync", &lua::Binding::native<&Mesh3DBinding::createAsync>}, {"setMesh", &lua::Binding::native<&MeshComponent3DBinding::setMesh>}, {"attachTree", &lua::Binding::native<&MeshComponent3DBinding::attachTree>}, {"detachTree", &lua::Binding::native<&MeshComponent3DBinding::detachTree>}, {"newMeshData", &lua::Binding::native<&MeshData3DBinding::create>}, {"newMotionBlur", &lua::Binding::native<&CameraEffects3DBinding::createMotionBlur>}, {"newOrbitControl", &lua::Binding::native<&CameraControl3DBinding::createOrbit>}, {"newPostMaterial", &lua::Binding::native<&PostMaterial3DBinding::create>}, {"newRadialBlur", &lua::Binding::native<&CameraEffects3DBinding::createRadialBlur>}, {"newRailControl", &lua::Binding::native<&CameraControl3DBinding::createRail>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"newScreenGlobalIllumination", &lua::Binding::native<&ScreenGlobalIllumination3DBinding::create>}, {"newScreenReflections", &lua::Binding::native<&ScreenReflections3DBinding::create>}, {"newSmaa", &lua::Binding::native<&Smaa3DBinding::create>}, {"newTemporalAntialiasing", &lua::Binding::native<&TemporalAntialiasing3DBinding::create>}, {"newViewGizmo", &lua::Binding::native<&ViewGizmo3DBinding::create>}, {"reflect", &lua::Binding::native<&PlanarCamera3DBinding::reflect>}, {"refract", &lua::Binding::native<&PlanarCamera3DBinding::refract>}, {"render", &lua::Binding::native<&render>}, {"setWaterExclusions", &lua::Binding::native<&setWaterExclusions>}, {"setWaves", &lua::Binding::native<&setWaves>}, {"setWind", &lua::Binding::native<&setWind>}, {"renderGroup", &lua::Binding::native<&renderGroup>}, {"throughPortal", &lua::Binding::native<&PlanarCamera3DBinding::throughPortal>}, {"tier", &lua::Binding::native<&tier>}, {nullptr, nullptr}};
+    const luaL_Reg functions[] = {{"addAntialiasing", &lua::Binding::native<&addAntialiasing>}, {"captureAsync", &lua::Binding::native<&capture>}, {"capturePanoramaAsync", &lua::Binding::native<&capturePanorama>}, {"addEffect", &lua::Binding::native<&addEffect>}, {"addPostEffect", &lua::Binding::native<&addPostEffect>}, {"addToneMapping", &lua::Binding::native<&addToneMapping>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"depthFormat", &lua::Binding::native<&depthFormat>}, {"depthConvention", &lua::Binding::native<&depthConvention>}, {"defaultSamples", &lua::Binding::native<&defaultSamples>}, {"capturing", &lua::Binding::native<&capturing>}, {"settling", &lua::Binding::native<&settling>}, {"features", &lua::Binding::native<&features>}, {"framing", &lua::Binding::native<&CameraControl3DBinding::framing>}, {"framingDistance", &lua::Binding::native<&CameraControl3DBinding::framingDistance>}, {"getShader", &lua::Binding::native<&getShader>}, {"newImpostorMesh", &lua::Binding::native<&newImpostorMesh>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newAnchor", &lua::Binding::native<&Anchor3DBinding::create>}, {"newBloom", &lua::Binding::native<&Bloom3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newCameraShake", &lua::Binding::native<&CameraControl3DBinding::createShake>}, {"newCameraTransition", &lua::Binding::native<&CameraControl3DBinding::createTransition>}, {"newContactShadows", &lua::Binding::native<&ContactShadows3DBinding::create>}, {"newDepthOfField", &lua::Binding::native<&CameraEffects3DBinding::createDepthOfField>}, {"newFlyControl", &lua::Binding::native<&CameraControl3DBinding::createFly>}, {"newFollowControl", &lua::Binding::native<&CameraControl3DBinding::createFollow>}, {"newFxaa", &lua::Binding::native<&Fxaa3DBinding::create>}, {"newGizmo", &lua::Binding::native<&Gizmo3DBinding::create>}, {"newLens", &lua::Binding::native<&CameraEffects3DBinding::createLens>}, {"newLensFlares", &lua::Binding::native<&LensFlares3DBinding::create>}, {"newLightShafts", &lua::Binding::native<&LightShafts3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newMeshAsync", &lua::Binding::native<&Mesh3DBinding::createAsync>}, {"setMesh", &lua::Binding::native<&MeshComponent3DBinding::setMesh>}, {"attachTree", &lua::Binding::native<&MeshComponent3DBinding::attachTree>}, {"detachTree", &lua::Binding::native<&MeshComponent3DBinding::detachTree>}, {"newMeshData", &lua::Binding::native<&MeshData3DBinding::create>}, {"newMotionBlur", &lua::Binding::native<&CameraEffects3DBinding::createMotionBlur>}, {"newOrbitControl", &lua::Binding::native<&CameraControl3DBinding::createOrbit>}, {"newPostMaterial", &lua::Binding::native<&PostMaterial3DBinding::create>}, {"newRadialBlur", &lua::Binding::native<&CameraEffects3DBinding::createRadialBlur>}, {"newRailControl", &lua::Binding::native<&CameraControl3DBinding::createRail>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"newScreenGlobalIllumination", &lua::Binding::native<&ScreenGlobalIllumination3DBinding::create>}, {"newScreenReflections", &lua::Binding::native<&ScreenReflections3DBinding::create>}, {"newSmaa", &lua::Binding::native<&Smaa3DBinding::create>}, {"newTemporalAntialiasing", &lua::Binding::native<&TemporalAntialiasing3DBinding::create>}, {"newViewGizmo", &lua::Binding::native<&ViewGizmo3DBinding::create>}, {"reflect", &lua::Binding::native<&PlanarCamera3DBinding::reflect>}, {"refract", &lua::Binding::native<&PlanarCamera3DBinding::refract>}, {"render", &lua::Binding::native<&render>}, {"setWaterExclusions", &lua::Binding::native<&setWaterExclusions>}, {"setWaves", &lua::Binding::native<&setWaves>}, {"setWind", &lua::Binding::native<&setWind>}, {"renderGroup", &lua::Binding::native<&renderGroup>}, {"throughPortal", &lua::Binding::native<&PlanarCamera3DBinding::throughPortal>}, {"tier", &lua::Binding::native<&tier>}, {nullptr, nullptr}};
     lua::Binding::newModule(L, functions);
     Primitives3DBinding::push(L);
     lua_setfield(L, -2, "primitives");

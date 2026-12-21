@@ -42,6 +42,11 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
 | [`graphics3d.renderGroup(world, group, subcameras, options)`](#graphics3drendergroupworld-group-subcameras-options) | Nothing | [Views](#views) |
 | [`graphics3d.colorFormat()`](#graphics3dcolorformat) | A string | [Views](#views) |
+| [`graphics3d.depthFormat()`](#graphics3ddepthformat) | A string | [Views](#views) |
+| [`graphics3d.depthConvention()`](#graphics3ddepthconvention) | A table | [Views](#views) |
+| [`graphics3d.defaultSamples()`](#graphics3ddefaultsamples) | An integer | [Views](#views) |
+| [`graphics3d.capturing()`](#graphics3dcapturing) | A boolean | [Views](#views) |
+| [`graphics3d.settling()`](#graphics3dsettling) | A boolean | [Views](#views) |
 | [`graphics3d.features()`](#graphics3dfeatures) | A list of strings or `nil` | [Views](#views) |
 | [`graphics3d.captureAsync(world, camera, options)`](#graphics3dcaptureasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.capturePanoramaAsync(world, camera, options)`](#graphics3dcapturepanoramaasyncworld-camera-options) | A promise of a table | [Views](#views) |
@@ -307,6 +312,18 @@ local graphics3d = require('haylen.graphics3d')
 local camera = graphics3d.newCamera()
 camera.physical = {}
 print(camera:appliedExposure())
+```
+
+### camera:ev100()
+
+Returns the exposure value at ISO 100 of the physical camera, from its aperture, shutter time and sensitivity, or `nil` for a camera without one. A scene under the sun reads about 15, and a room lit by lamps about 7, so an app compares the light of the camera with the light of its scene.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera()
+camera.physical = {aperture = 2.8, shutterTime = 1 / 60, iso = 800}
+print(camera:ev100())
 ```
 
 ### camera:audioListener()
@@ -1918,6 +1935,61 @@ local graphics3d = require('haylen.graphics3d')
 
 if graphics3d.colorFormat() == 'rgba8Srgb' then
     print('This device draws no light above white.')
+end
+```
+
+### graphics3d.depthFormat()
+
+Returns the format of the depth images that the views draw on this device: `'depth32Float'` where the device draws floats of depth, and `'depth24Stencil8'` elsewhere.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+print(graphics3d.depthFormat())
+```
+
+### graphics3d.depthConvention()
+
+Returns a new table with the range and direction of depth that the views draw with on this device: `depthRange`, `'zeroToOne'` or `'negativeOneToOne'`, the range of depth in clip space, and `reversed`, `true` where depth runs from the far plane to the near plane, which keeps far surfaces apart. A shader of the app that reads the depth of a view, or a projection that an app builds for one, follows it, as the [coordinates guide](../3d/coordinates.md) explains.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local convention = graphics3d.depthConvention()
+print(convention.depthRange, convention.reversed)
+```
+
+### graphics3d.defaultSamples()
+
+Returns the samples of each pixel of the views of cameras that name no `samples`: 4 where the device draws 4 samples of the formats of the views, and otherwise the most it draws below 4.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+print(graphics3d.defaultSamples())
+```
+
+### graphics3d.capturing()
+
+Returns `true` while a capture of [`graphics3d.captureAsync`](#graphics3dcaptureasyncworld-camera-options) or [`graphics3d.capturePanoramaAsync`](#graphics3dcapturepanoramaasyncworld-camera-options) waits or runs, which keeps an app whose `window.redraw` is `onChange` drawing.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+if graphics3d.capturing() then
+    print('A capture runs.')
+end
+```
+
+### graphics3d.settling()
+
+Returns `true` when a view of the last frame still adapts its exposure or runs an effect whose images change while the view holds still, such as a temporal antialiasing, so the picture keeps changing for a few frames after the scene stopped.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+if not graphics3d.settling() then
+    print('The picture is still.')
 end
 ```
 

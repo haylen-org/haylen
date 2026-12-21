@@ -2,14 +2,17 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <span>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
+#include "3d/physics/WorldBinding.hpp"
 #include "3d/spatial/MeshBvhBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
@@ -23,6 +26,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Box.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -388,12 +392,43 @@ SoftBody3D::Options SoftBody3DBinding::readOptions(lua_State* L, int index) {
     return options;
 }
 
+// A soft body keeps its world alive, and its user value is the Lua world object.
+void SoftBody3DBinding::pushSoftBody(lua_State* L, int worldIndex, const SoftBody3D& softBody) {
+    const int world = lua_absindex(L, worldIndex);
+    lua::Userdata::emplace<ScriptedSoftBody3D>(L, ScriptedSoftBody3D{.world = lua::Userdata::checkShared<haylen::physics3d::World>(L, world), .softBody = softBody});
+    lua_pushvalue(L, world);
+    lua_setiuservalue(L, -2, 1);
+}
+
 int SoftBody3DBinding::addSoftBody(lua_State* L) {
     haylen::physics3d::World& world = *lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
     const SoftBody3D softBody = world.addSoftBody(readOptions(L, 2));
-    lua::Userdata::emplace<ScriptedSoftBody3D>(L, ScriptedSoftBody3D{.world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1), .softBody = softBody});
-    lua_pushvalue(L, 1);
-    lua_setiuservalue(L, -2, 1);
+    pushSoftBody(L, 1, softBody);
+    return 1;
+}
+
+int SoftBody3DBinding::querySoftBodies(lua_State* L) {
+    haylen::physics3d::World& world = WorldBinding::check(L);
+    const auto& box = lua::Userdata::check<haylen::math::Box>(L, 2);
+    std::uint32_t mask = ~std::uint32_t{0};
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua::Table::checkFields(L, 3, {kQueryFields});
+        if (lua_getfield(L, 3, "mask") != LUA_TNIL) {
+            mask = BodyBinding::readCategories(L, -1, "a 3D physics query", "mask");
+        }
+
+        lua_pop(L, 1);
+    }
+
+    std::vector<SoftBody3D> found;
+    world.querySoftBodies(box, found, mask);
+    lua_createtable(L, static_cast<int>(found.size()), 0);
+    for (std::size_t place = 0; place < found.size(); ++place) {
+        pushSoftBody(L, 1, found[place]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(place + 1));
+    }
+
     return 1;
 }
 

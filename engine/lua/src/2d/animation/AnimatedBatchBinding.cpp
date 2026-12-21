@@ -167,6 +167,11 @@ int AnimatedBatchBinding::animationNames(lua_State* L) {
     return 1;
 }
 
+int AnimatedBatchBinding::addAnimation(lua_State* L) {
+    check(L).addAnimation(lua::Stack::read<std::string>(L, 2), lua::Stack::read<haylen::animation2d::Animation>(L, 3));
+    return 0;
+}
+
 int AnimatedBatchBinding::writeFields(lua_State* L) {
     haylen::graphics2d::AnimatedBatch2D& batch = check(L);
     const haylen::core::FloatBuffer& buffer = lua::Userdata::check<haylen::core::FloatBuffer>(L, 2);
@@ -283,7 +288,7 @@ int AnimatedBatchBinding::on(lua_State* L) {
 }
 
 void AnimatedBatchBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::graphics2d::AnimatedBatch2D>(L).function("add", &lua::Binding::native<&add>).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("play", &lua::Binding::native<&play>).function("seek", &lua::Binding::native<&seek>).function("animation", &lua::Binding::native<&animationOf>).function("frame", &lua::Binding::native<&frameOf>).function("remove", &lua::Binding::native<&remove>).function("clear", &clear).function("reserve", &lua::Binding::native<&reserve>).function("size", &size).function("animationNames", &lua::Binding::native<&animationNames>).function("writeFields", &lua::Binding::native<&writeFields>).function("readFields", &lua::Binding::native<&readFields>).function("update", &lua::Binding::native<&update>).function("step", &lua::Binding::native<&step>).function("finished", &lua::Binding::native<&finished>).function("draw", &lua::Binding::native<&draw>).function("on", &lua::Binding::native<&on>).property("texture", &texture).install();
+    lua::ClassBuilder<haylen::graphics2d::AnimatedBatch2D>(L).function("add", &lua::Binding::native<&add>).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("play", &lua::Binding::native<&play>).function("seek", &lua::Binding::native<&seek>).function("animation", &lua::Binding::native<&animationOf>).function("frame", &lua::Binding::native<&frameOf>).function("remove", &lua::Binding::native<&remove>).function("clear", &clear).function("reserve", &lua::Binding::native<&reserve>).function("size", &size).function("animationNames", &lua::Binding::native<&animationNames>).function("addAnimation", &lua::Binding::native<&addAnimation>).function("writeFields", &lua::Binding::native<&writeFields>).function("readFields", &lua::Binding::native<&readFields>).function("update", &lua::Binding::native<&update>).function("step", &lua::Binding::native<&step>).function("finished", &lua::Binding::native<&finished>).function("draw", &lua::Binding::native<&draw>).function("on", &lua::Binding::native<&on>).property("texture", &texture).install();
 }
 
 } // namespace haylen::lua::animation2d
