@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `b2a4c7ffdd451a3c99c0997d9d9220a693ec33149a5368444caa0291f7bf9551`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `ce1d35bf73c5536ab02cf1e51e224dd1283223cb81c25ee8eb41f24f6516057e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -50,6 +50,10 @@ typedef struct HaylenStorageSettingsSectionsTable {
     HaylenResult (*add)(void* self, HaylenString key, HaylenObject section, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a section, whose key the preferences keep with what it last captured.
     HaylenResult (*remove)(void* self, HaylenHandle section, HaylenError* error);
+    // Stores the state of every section in the preferences under its key, which reach the disk on their next save. Every key is checked before any section runs, so a key that holds no object leaves the preferences as they were.
+    HaylenResult (*capture)(void* self, HaylenError* error);
+    // Hands every section what the preferences hold under its key, with the same check as `capture`.
+    HaylenResult (*apply)(void* self, HaylenError* error);
 } HaylenStorageSettingsSectionsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenStorageResumeStoreTable`.

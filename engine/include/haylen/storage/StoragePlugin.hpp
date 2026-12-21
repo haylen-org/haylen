@@ -16,7 +16,6 @@
 #include "haylen/platform/BackgroundHoldsClient.hpp"
 #include "haylen/storage/Preferences.hpp"
 #include "haylen/storage/SaveSlots.hpp"
-#include "haylen/storage/SettingsStore.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
 namespace haylen::storage {
@@ -42,9 +41,6 @@ class StoragePlugin final : public core::Plugin {
 
     [[nodiscard]] SaveSlots& getSaveSlots();
     [[nodiscard]] Preferences& getPreferences();
-    [[nodiscard]] SettingsStore& getSettings() noexcept {
-        return settings;
-    }
 
   private:
     // The writes that the app queued when it went to the background or stopped, under a hold of the time in the background. The hold ends once the writes finished, or when the system ends that time first, which logs the writes that had not finished.
@@ -83,7 +79,6 @@ class StoragePlugin final : public core::Plugin {
     void keepAway(core::Engine& engine);
     void comeBack();
 
-    SettingsStore settings;
     std::unique_ptr<PreferencesService> preferencesService;
     std::unique_ptr<SettingsSectionsService> sections;
     std::unique_ptr<ResumeStoreService> resume;

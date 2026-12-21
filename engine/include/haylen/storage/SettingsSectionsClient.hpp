@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `b95b49abb5152c95644c8dc58d0fb7862bced7bb64bbaff7fc2bc39b1f41239f`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `759267600b2e77b2aa97a5e56d8dc19b5ac8f7004c32239874c6cf87b0190ede`.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +39,18 @@ class SettingsSectionsClient final {
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, section, failure.getError());
         failure.check(code, kName, "remove");
+    }
+
+    void capture() const {
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->capture(self, failure.getError());
+        failure.check(code, kName, "capture");
+    }
+
+    void apply() const {
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->apply(self, failure.getError());
+        failure.check(code, kName, "apply");
     }
 
   private:

@@ -1,54 +1,98 @@
 #include "storage/SettingsSectionsService.hpp"
 
+#include <algorithm>
 #include <format>
 #include <stdexcept>
-#include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "storage/ContractRefusal.hpp"
 
 namespace haylen::storage {
 
-// A section that a plugin adds runs as a section of the settings store, whose owner is the lifetime of the owner of the plugin, so the store drops it when that owner ends.
+void SettingsSectionsService::start(core::LifetimesClient lifetimes, Preferences& values) {
+    registry = std::make_unique<core::ContractRegistry<SettingsSectionClient>>(kService, lifetimes);
+    preferences = &values;
+}
+
+void SettingsSectionsService::stop() noexcept {
+    registry.reset();
+    keys.clear();
+    running.clear();
+    preferences = nullptr;
+}
+
 HaylenHandle SettingsSectionsService::add(std::string_view key, SettingsSectionClient section, HaylenOwner owner) {
-    if (lifetimes == nullptr) {
-        throw std::logic_error("The storage plugin has not started.");
+    core::ContractRegistry<SettingsSectionClient>& sections = require();
+    if (key.empty() || key.find('.') != std::string_view::npos) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The settings section \"{}\" needs a key of the preferences without dots, such as \"audio\".", key));
     }
 
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
-    // clang-format off
-    SettingsStore::Section wrapped{
-        .capture = [section, name = std::string(key)](core::Json stored) { return readCaptured(section.capture(stored.dump()), name); },
-        .apply = [section](const core::Json& stored) { section.apply(stored.dump()); },
-    };
-    // clang-format on
+    takeSnapshot();
+    if (std::ranges::any_of(running, [key](const Running& entry) { return entry.key == key; })) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The settings section \"{}\" already exists. Each key of the preferences has one section.", key));
+    }
 
-    core::Connection connection = ContractRefusal::run([this, key, &wrapped, &lifetime] { return settings.add(std::string(key), std::move(wrapped), lifetime); });
-    std::erase_if(added, [](const auto& entry) { return !entry.second.isConnected(); });
-    const HaylenHandle handle = next++;
-    added.emplace(handle, std::move(connection));
+    running.clear();
+    const HaylenHandle handle = sections.add(section, owner);
+    keys.emplace(handle, std::string(key));
     return handle;
 }
 
 void SettingsSectionsService::remove(HaylenHandle section) {
-    const auto found = added.find(section);
-    if (found == added.end() || !found->second.isConnected()) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The settings section {} was removed or its owner ended.", section));
-    }
-
-    found->second.disconnect();
-    added.erase(found);
+    require().remove(section);
+    keys.erase(section);
 }
 
-void SettingsSectionsService::clear() {
-    for (auto& [handle, connection] : added) {
-        connection.disconnect();
+void SettingsSectionsService::capture() {
+    takeSnapshot();
+    ContractRefusal::run([this] { requireObjects(); });
+    for (const Running& entry : running) {
+        const std::string stored = preferences->get(entry.key, core::Json::object()).dump();
+        core::Json captured = ContractRefusal::run([&entry, &stored] { return readCaptured(entry.section.capture(stored), entry.key); });
+        preferences->set(entry.key, std::move(captured));
     }
 
-    added.clear();
+    running.clear();
+}
+
+void SettingsSectionsService::apply() {
+    takeSnapshot();
+    ContractRefusal::run([this] { requireObjects(); });
+    for (const Running& entry : running) {
+        if (preferences->has(entry.key)) {
+            entry.section.apply(preferences->get(entry.key).dump());
+        }
+    }
+
+    running.clear();
+}
+
+core::ContractRegistry<SettingsSectionClient>& SettingsSectionsService::require() const {
+    if (!registry) {
+        throw std::logic_error("The storage plugin has not started.");
+    }
+
+    return *registry;
+}
+
+void SettingsSectionsService::takeSnapshot() {
+    running.clear();
+    // clang-format off
+    require().forEach([this](HaylenHandle handle, const SettingsSectionClient& section) {
+        running.push_back({.handle = handle, .key = keys.at(handle), .section = section});
+    });
+    // clang-format on
+    std::erase_if(keys, [this](const auto& entry) { return std::ranges::none_of(running, [&entry](const Running& live) { return live.handle == entry.first; }); });
+}
+
+void SettingsSectionsService::requireObjects() const {
+    for (const Running& entry : running) {
+        if (preferences->has(entry.key) && !preferences->get(entry.key).is_object()) {
+            throw std::invalid_argument(std::format("The preference \"{}\" has a value of the wrong type. It holds settings of the engine, which are an object.", entry.key));
+        }
+    }
 }
 
 core::Json SettingsSectionsService::readCaptured(std::string_view captured, std::string_view key) {

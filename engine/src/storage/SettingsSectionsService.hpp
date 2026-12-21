@@ -1,44 +1,60 @@
 #pragma once
 
 #include <map>
+#include <memory>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/Connection.hpp"
+#include "haylen/core/ContractRegistry.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/storage/Preferences.hpp"
 #include "haylen/storage/SettingsSectionClient.hpp"
 #include "haylen/storage/SettingsSectionsProvider.hpp"
-#include "haylen/storage/SettingsStore.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::storage {
 
-// The provider of `haylen.storage.SettingsSections`, which adds the sections of plugins of every language to the settings store, as the subsystems of the engine add theirs, and hands each one its object as JSON text.
+// The built-in provider of `haylen.storage.SettingsSections`, which keeps the settings that the person changes, such as the volumes of the audio buses, the fullscreen of the window and the bindings of the actions, in the preferences, one section under one key for each subsystem or plugin. Each section turns its state into JSON and back itself, so the storage knows none of them, and every section is a JSON object, which keeps the keys of the app that share its prefix.
 class SettingsSectionsService final : public SettingsSectionsProvider {
   public:
-    explicit SettingsSectionsService(SettingsStore& store) noexcept : settings(store) {}
+    // Takes the owners of the kernel and the preferences once the engine starts the plugin.
+    void start(core::LifetimesClient lifetimes, Preferences& values);
 
-    // Takes the owners of the kernel once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
-    }
+    // Removes every section, which the stop of the plugin needs.
+    void stop() noexcept;
 
     [[nodiscard]] HaylenHandle add(std::string_view key, SettingsSectionClient section, HaylenOwner owner) override;
     void remove(HaylenHandle section) override;
-
-    // Removes every section, which the stop of the plugin needs.
-    void clear();
+    void capture() override;
+    void apply() override;
 
   private:
+    // A section that a capture or an apply runs.
+    struct Running {
+        HaylenHandle handle = 0;
+        std::string key;
+        SettingsSectionClient section;
+    };
+
+    static constexpr std::string_view kService = "haylen.storage.SettingsSections";
+
+    [[nodiscard]] core::ContractRegistry<SettingsSectionClient>& require() const;
+
+    // Copies the sections into `running` and lets go of the keys of the sections whose owners ended, so a section that adds or removes another one never changes the list that a capture or an apply runs through.
+    void takeSnapshot();
+
+    // Every stored section is checked before any runs, so a wrong value leaves the engine and the preferences as they were.
+    void requireObjects() const;
+
     // Reads the object that a section captured, which must stay an object of the preferences.
     [[nodiscard]] static core::Json readCaptured(std::string_view captured, std::string_view key);
 
-    SettingsStore& settings;
-    core::LifetimesService* lifetimes = nullptr;
-    std::map<HaylenHandle, core::Connection> added;
-    HaylenHandle next = 1;
+    std::unique_ptr<core::ContractRegistry<SettingsSectionClient>> registry;
+    std::map<HaylenHandle, std::string> keys;
+    std::vector<Running> running;
+    Preferences* preferences = nullptr;
 };
 
 } // namespace haylen::storage

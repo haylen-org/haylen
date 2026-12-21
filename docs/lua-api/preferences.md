@@ -152,7 +152,7 @@ Some choices of the player live in the engine itself: the volumes of the audio b
 
 ### preferences.capture()
 
-Stores the engine preferences under the keys of the table above. Buses that the app has not created keep the values stored for them, and the keys that the app stores in a section, such as `audio.ambience`, stay. It does not write the file, so call `preferences.save` after it. A stored `audio`, `window` or `input` that is not a table, and a stored `audio.volume` or `audio.muted` that is not a table, raise `The preference "<key>" has a value of the wrong type.`, the first ones with the sentence `It holds settings of the engine, which are an object.` after it.
+Stores the engine preferences under the keys of the table above, and the settings of the sections that plugins add through `haylen.storage.SettingsSections`. Buses that the app has not created keep the values stored for them, and the keys that the app stores in a section, such as `audio.ambience`, stay. It does not write the file, so call `preferences.save` after it. A stored `audio`, `window` or `input` that is not a table, and a stored `audio.volume` or `audio.muted` that is not a table, raise `The preference "<key>" has a value of the wrong type.`, the first ones with the sentence `It holds settings of the engine, which are an object.` after it.
 
 ```lua
 local audio = require('haylen.audio')
@@ -168,7 +168,7 @@ preferences.save()
 
 ### preferences.apply()
 
-Applies the engine preferences that are stored under the keys of the table above. Call it at startup, after you create your own buses and load the default action map, so the stored choices override the defaults.
+Applies the engine preferences that are stored under the keys of the table above, and hands the sections that plugins add what the preferences hold under their keys. Call it at startup, after you create your own buses and load the default action map, so the stored choices override the defaults.
 
 - A missing key leaves the current state alone.
 - Buses that the app has not created yet are skipped.

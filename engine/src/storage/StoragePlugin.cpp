@@ -13,7 +13,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/storage/PreferencesClient.hpp"
@@ -26,7 +25,7 @@
 
 namespace haylen::storage {
 
-StoragePlugin::StoragePlugin() : preferencesService(std::make_unique<PreferencesService>()), sections(std::make_unique<SettingsSectionsService>(settings)), resume(std::make_unique<ResumeStoreService>()) {}
+StoragePlugin::StoragePlugin() : preferencesService(std::make_unique<PreferencesService>()), sections(std::make_unique<SettingsSectionsService>()), resume(std::make_unique<ResumeStoreService>()) {}
 
 StoragePlugin::~StoragePlugin() = default;
 
@@ -34,7 +33,6 @@ void StoragePlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.storage");
     definition.setName("Storage");
     definition.provide(*this);
-    definition.provide(settings);
     definition.provide(PreferencesClient::kName, preferencesService->getObject());
     definition.provide(SettingsSectionsClient::kName, sections->getObject());
     definition.provide(ResumeStoreClient::kName, resume->getObject());
@@ -44,9 +42,9 @@ void StoragePlugin::define(core::PluginDefinition& definition) {
 
 void StoragePlugin::start(core::Engine& engine) {
     owner = core::LifetimesClient(lifetimesObject).create({});
-    sections->start(engine.getKernel().getLifetimes());
     saveSlots = std::make_unique<SaveSlots>(engine.getStorage());
     preferences = std::make_unique<Preferences>(engine.getStorage());
+    sections->start(core::LifetimesClient(lifetimesObject), *preferences);
     preferencesService->start(*preferences);
     resume->start(engine.getStorage());
     available = engine.getStorage().isAvailable();
@@ -119,7 +117,7 @@ void StoragePlugin::comeBack() {
 // The user storage ends with the engine, so the stop waits for every operation that the app queued and for the last writes, and then ends their hold, since the job system may drop the task that would end it, and the owner of the holds. The resume state outlives a restart, such as one after a change of the code, and a normal stop drops it.
 void StoragePlugin::stop(core::Engine& engine) {
     listeners.clear();
-    sections->clear();
+    sections->stop();
     std::shared_ptr<AwayWrites> writes;
     if (preferences && available) {
         writes = writeAway(engine, engine.isRestartRequested());

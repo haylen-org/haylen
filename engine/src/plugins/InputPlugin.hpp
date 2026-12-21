@@ -20,6 +20,7 @@
 #include "haylen/input/PointerEmulation.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/storage/JsonSettingsSection.hpp"
 #include "plugins/DevicesService.hpp"
 #include "plugins/FiltersService.hpp"
 #include "plugins/GlyphSetsService.hpp"
@@ -75,6 +76,8 @@ class InputPlugin final : public core::Plugin {
     input::AppTextField appTextField;
     input::GamepadMotion gamepadMotion;
     HaylenObject gamepadsObject{};
+    HaylenObject sectionsObject{};
+    std::optional<storage::JsonSettingsSection> settings;
     DevicesService devices{input};
     FiltersService filters{input.getFilters()};
     RecognizersService recognizers{input.getRecognizers()};

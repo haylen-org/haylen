@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <exception>
-#include <tuple>
 #include <utility>
 
 #include "core/kernel/LifetimesService.hpp"
@@ -24,7 +23,7 @@
 #include "haylen/input/RecognizersClient.hpp"
 #include "haylen/input/UsersClient.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
-#include "haylen/storage/SettingsStore.hpp"
+#include "haylen/storage/SettingsSectionsClient.hpp"
 #include "platform/ContractGamepads.hpp"
 
 namespace haylen::plugins {
@@ -46,6 +45,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
     definition.provide(input::GlyphSetsClient::kName, glyphSets.getObject());
     definition.provide(input::UsersClient::kName, users.getObject());
     definition.require(platform::GamepadsClient::kName, gamepadsObject, core::PluginDefinition::Need::Optional);
+    definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&InputPlugin::takeInput>(core::Stages::kInput);
     definition.hook<&InputPlugin::beginStep>(core::Stages::kFixedUpdate);
 }
@@ -73,9 +73,10 @@ void InputPlugin::start(core::Engine& owner) {
     events.on<core::Engine::AppInactive>([this](const core::Engine::AppInactive&, core::EventBus::Event&) { releaseHeld(); }, first);
     events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { releaseHeld(); }, first);
 
-    if (storage::SettingsStore* settings = owner.findService<storage::SettingsStore>()) {
-        storage::SettingsStore::Section section{.capture = [this](core::Json stored) { return captureActions(std::move(stored)); }, .apply = [this](const core::Json& stored) { applyActions(stored); }};
-        std::ignore = settings->add("input", std::move(section), getLifetime());
+    const storage::SettingsSectionsClient sections(sectionsObject);
+    if (sections.isPresent()) {
+        settings.emplace("input", [this](core::Json stored) { return captureActions(std::move(stored)); }, [this](const core::Json& stored) { applyActions(stored); });
+        settings->add(sections);
     }
 }
 
@@ -86,7 +87,7 @@ core::Json InputPlugin::captureActions(core::Json stored) const {
 
 // A stored action map replaces the current one.
 void InputPlugin::applyActions(const core::Json& stored) {
-    const core::Json map = storage::SettingsStore::readField(stored, "input", "actions", core::Json::value_t::object);
+    const core::Json map = storage::JsonSettingsSection::readField(stored, "input", "actions", core::Json::value_t::object);
     if (!map.is_null()) {
         actions.getDefault()->load(map);
     }
@@ -96,6 +97,10 @@ void InputPlugin::applyActions(const core::Json& stored) {
 void InputPlugin::stop(core::Engine&) {
     input.removeListeners();
     gamepadMotion.clear();
+    if (settings) {
+        settings->remove();
+        settings.reset();
+    }
 }
 
 // The scroll speed of the app scales every scroll.

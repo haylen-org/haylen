@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `441df9cee50a6a001b0cb2bb4411e2debf1cd8a5f64d00f257508d0980538ae9`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `8245e79ff6883329b33610364fad7998608b359bddfd3fa31e0a66673edb76f6`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,8 @@ class SettingsSectionsProvider {
 
     [[nodiscard]] virtual HaylenHandle add(std::string_view key, SettingsSectionClient section, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle section) = 0;
+    virtual void capture() = 0;
+    virtual void apply() = 0;
 
   protected:
     SettingsSectionsProvider() = default;
@@ -51,8 +53,16 @@ class SettingsSectionsProvider {
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "remove", {}}, [&] { static_cast<SettingsSectionsProvider*>(self)->remove(section); });
     }
 
+    static HaylenResult captureEntry(void* self, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "capture", {}}, [&] { static_cast<SettingsSectionsProvider*>(self)->capture(); });
+    }
+
+    static HaylenResult applyEntry(void* self, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "apply", {}}, [&] { static_cast<SettingsSectionsProvider*>(self)->apply(); });
+    }
+
     [[nodiscard]] static const HaylenStorageSettingsSectionsTable& getTable() noexcept {
-        static constexpr HaylenStorageSettingsSectionsTable table{.add = &SettingsSectionsProvider::addEntry, .remove = &SettingsSectionsProvider::removeEntry};
+        static constexpr HaylenStorageSettingsSectionsTable table{.add = &SettingsSectionsProvider::addEntry, .remove = &SettingsSectionsProvider::removeEntry, .capture = &SettingsSectionsProvider::captureEntry, .apply = &SettingsSectionsProvider::applyEntry};
         return table;
     }
 };

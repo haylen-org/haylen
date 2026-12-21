@@ -1,13 +1,16 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/platform/VideoStream.hpp"
+#include "haylen/storage/JsonSettingsSection.hpp"
 
 namespace haylen::platform {
 class Window;
@@ -38,6 +41,8 @@ class PlatformPlugin final : public core::Plugin {
     };
 
     std::vector<Watched> watched;
+    HaylenObject sectionsObject{};
+    std::optional<storage::JsonSettingsSection> settings;
 };
 
 } // namespace haylen::plugins

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 60 of the contract.
+The engine follows version 61 of the contract.
 
 ## The context core
 
@@ -2579,6 +2579,8 @@ A registry service. The sections of the settings that subsystems and plugins kee
 | --- | --- | --- | --- | --- |
 | `add(key: string, section: object<SettingsSection>, owner: owner)` | `handle<SettingsSection>` | `frame` | `invalid`, `stale` | Adds a section under a key of the preferences while its owner lasts. |
 | `remove(section: handle<SettingsSection>)` | Nothing | `frame` | `stale` | Removes a section, whose key the preferences keep with what it last captured. |
+| `capture()` | Nothing | `frame` | `invalid`, `failed` | Stores the state of every section in the preferences under its key, which reach the disk on their next save. Every key is checked before any section runs, so a key that holds no object leaves the preferences as they were. |
+| `apply()` | Nothing | `frame` | `invalid`, `failed` | Hands every section what the preferences hold under its key, with the same check as `capture`. |
 
 ### `haylen.storage.ResumeStore`
 
