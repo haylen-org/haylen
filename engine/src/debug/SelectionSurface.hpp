@@ -17,7 +17,7 @@
 
 namespace haylen::debug {
 
-// The node of the GUI of the pick on the screen that covers the safe area under the windows of the debug tools: it claims every pointer that goes down on it through the gesture arena, so the press reaches the selection instead of the app, and paints the outline and the gizmo of the selection that `SelectionOverlay` hands it, in UI coordinates.
+// The node of the GUI of the pick on the screen that covers the safe area under the windows of the debug tools: it claims every pointer that goes down on it through the gesture arena, so the press reaches the selection instead of the app, and paints the outline and the gizmo of the selection that `SelectionOverlay` hands it, in UI coordinates. It is a play area of the focus navigation, which the focus reaches from the controls like the play area of a game, so while it holds the focus the keys, the gamepad and the remote aim, pick and steer the gizmo instead of moving the focus.
 class SelectionSurface final : public ui::Component {
   public:
     // The kind that the debug plugin registers in the UI of a development run, which the GUI of the pick names.
@@ -74,16 +74,26 @@ class SelectionSurface final : public ui::Component {
     [[nodiscard]] ui::GestureInterest getGestureInterest(const ui::PointerEvent&) const override {
         return {.claim = true};
     }
+    [[nodiscard]] bool describeAccessibility(ui::Context& context, platform::AccessibilityElement& element) const override;
+
+    // Whether the surface held the focus when it last drew.
+    [[nodiscard]] bool hasFocus() const noexcept {
+        return focused;
+    }
 
   protected:
     [[nodiscard]] math::Vec2 measureContent(ui::LayoutContext&, const ui::Constraints&) override {
         return {};
     }
-    void render(ui::Context&, const math::Rect2D&) override {}
+    [[nodiscard]] bool isFocusable() const noexcept override {
+        return true;
+    }
+    void render(ui::Context& context, const math::Rect2D& bounds) override;
     void paint(ui::PaintContext& paintContext, ui::Painter& painter) override;
 
   private:
     Marks shown;
+    bool focused = false;
 
     // The points of the marks in the coordinates of the layout, which keep their storage from one recording to the next.
     std::vector<math::Vec2> placed;

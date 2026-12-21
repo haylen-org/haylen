@@ -7,6 +7,9 @@
 #include <iterator>
 
 #include "debug/InspectorWindow.hpp"
+#include "haylen/input/GamepadButton.hpp"
+#include "haylen/input/Input.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Math.hpp"
@@ -30,14 +33,14 @@ namespace haylen::debug {
 // The selection lies on a plane, so the gizmo moves it along `x` and `y` and on their plane, turns it around `z` and scales it along `x` and `y`.
 SelectionOverlay::SelectionOverlay() : gizmo(graphics::Gizmo::Options{.moveAxes = {.x = true, .y = true, .z = false}, .rotateAxes = {.x = false, .y = false, .z = true}, .scaleAxes = {.x = true, .y = true, .z = false}, .viewRotate = false, .size = kGizmoSize, .hitRadius = kHitRadius, .touchHitRadius = kTouchHitRadius}) {}
 
-void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::UiPlugin& ui, const input::Input& devices) {
+void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::UiPlugin& ui, const input::Input& devices, float deltaTime) {
     if (!gui) {
         create(ui);
     }
 
     hearBar();
 
-    // The gizmo follows the selection while nothing drags it, and the keys switch its mode and its space.
+    // The gizmo follows the selection while nothing drags or steers it, and the keys switch its mode and its space.
     ui::Backend& backend = ui.getBackend();
     const std::optional<Picking::Placement>& placement = picking.getPlacement();
     const std::optional<Picking::Placement3D>& placement3D = picking.getPlacement3D();
@@ -55,12 +58,13 @@ void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::Ui
         gizmo.release();
         dragging = false;
     }
-    if (view && !dragging) {
+    if (view && !dragging && !gizmo.isSteering()) {
         setUp(placement.has_value(), backend);
         gizmo.setTransform(*transform);
     }
-    if (!dragging && !backend.isEditingText()) {
-        const graphics::Gizmo::Input keys = graphics::Gizmo::readInput(devices, {});
+    const bool typing = backend.isEditingText();
+    const graphics::Gizmo::Input keys = graphics::Gizmo::readInput(devices, {});
+    if (!dragging && !typing && !gizmo.isSteering()) {
         if (keys.mode) {
             gizmo.setMode(*keys.mode);
         }
@@ -69,7 +73,14 @@ void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::Ui
         }
     }
 
-    if (follow(picking, view ? &*view : nullptr, backend)) {
+    bool changed = follow(picking, view ? &*view : nullptr, backend);
+    if (surface->hasFocus() && !typing && !dragging) {
+        changed = steer(picking, view ? &*view : nullptr, keys, isAccept(devices), backend, deltaTime) || changed;
+    } else {
+        leaveKeys();
+    }
+
+    if (changed) {
         if (placement) {
             apply(inspector);
         } else {
@@ -82,6 +93,9 @@ void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::Ui
         mark(*placement, *view, backend);
     } else if (view) {
         mark(*placement3D, *view, backend);
+    }
+    if (aim && !steeringHandles) {
+        markAim(backend);
     }
 
     surface->show(marks);
@@ -158,8 +172,7 @@ std::optional<math::Transform3D> SelectionOverlay::getTransform(const Picking::P
 
 // A selection of 2D lies on a plane, so the gizmo moves it along `x` and `y` and on their plane, turns it around `z` and scales it along `x` and `y`, while a selection of 3D takes every axis and the turn around the view. The size and the reach of the gizmo stay the same in points of the UI.
 void SelectionOverlay::setUp(bool plane, ui::Backend& backend) {
-    const math::Vec2 middle = backend.getSafeRect().getCenter();
-    const float designPerPoint = (backend.toDesign(middle + math::Vec2{1.0F, 0.0F}) - backend.toDesign(middle)).getLength();
+    const float designPerPoint = getDesignPerPoint(backend);
     const float size = kGizmoSize * designPerPoint;
     if (plane == flat && size == gizmo.getOptions().size) {
         return;
@@ -211,6 +224,71 @@ bool SelectionOverlay::follow(Picking& picking, const graphics::GizmoView* view,
     }
 
     return false;
+}
+
+// The aim starts at the middle of the safe area and stays inside it. A handle that the keys pick takes the directions until accept goes back to the aim, and a selection that goes away gives them back to the aim too.
+bool SelectionOverlay::steer(Picking& picking, const graphics::GizmoView* view, const graphics::Gizmo::Input& keys, bool accept, ui::Backend& backend, float deltaTime) {
+    const math::Rect2D safe = backend.getSafeRect();
+    const math::Vec2 safeMin = backend.toDesign(safe.getMin());
+    const math::Vec2 safeMax = backend.toDesign(safe.getMax());
+    if (!aim) {
+        aim = backend.toDesign(safe.getCenter());
+    }
+
+    if (view == nullptr) {
+        if (gizmo.isSteering()) {
+            gizmo.release();
+        }
+        steeringHandles = false;
+    } else if (keys.nextHandle) {
+        steeringHandles = true;
+        gizmo.focusNext(*view, 1);
+    }
+
+    if (steeringHandles) {
+        if (accept) {
+            leaveKeys();
+            aim = backend.toDesign(safe.getCenter());
+            return false;
+        }
+
+        const math::Vec2 travel = keys.steer * (gizmo.getOptions().steerSpeed * deltaTime);
+        if (!travel.isZero()) {
+            return gizmo.steer(*view, travel);
+        }
+        if (gizmo.isSteering()) {
+            gizmo.release();
+        }
+
+        return false;
+    }
+
+    const math::Vec2 moved = *aim + keys.steer * (kAimSpeed * getDesignPerPoint(backend) * deltaTime);
+    aim = math::Vec2{std::clamp(moved.x, safeMin.x, safeMax.x), std::clamp(moved.y, safeMin.y, safeMax.y)};
+    if (accept) {
+        picking.request(*aim);
+    }
+
+    return false;
+}
+
+void SelectionOverlay::leaveKeys() {
+    if (gizmo.isSteering()) {
+        gizmo.release();
+    }
+
+    steeringHandles = false;
+    aim.reset();
+}
+
+// Accept takes the keys and the button of the built-in binding of the action that presses a control, which the play area keeps from the UI while it holds the focus.
+bool SelectionOverlay::isAccept(const input::Input& devices) noexcept {
+    return devices.isKeyPressed(input::Key::Enter) || devices.isKeyPressed(input::Key::KeypadEnter) || devices.isKeyPressed(input::Key::Space) || devices.isGamepadPressed(0, input::GamepadButton::South);
+}
+
+float SelectionOverlay::getDesignPerPoint(ui::Backend& backend) {
+    const math::Vec2 middle = backend.getSafeRect().getCenter();
+    return (backend.toDesign(middle + math::Vec2{1.0F, 0.0F}) - backend.toDesign(middle)).getLength();
 }
 
 // A move sets the position, a turn the rotation and a scale the scale on both axes, so a drag never rewrites what it does not change.
@@ -307,6 +385,19 @@ void SelectionOverlay::mark(const Picking::Placement3D& placement, const graphic
     }
 
     markGizmo(view, backend);
+}
+
+// The aim shows as a ring with a dot in its middle.
+void SelectionOverlay::markAim(ui::Backend& backend) {
+    const math::Vec2 center = backend.toUi(*aim);
+    std::array<math::Vec2, kRingSegments> ring{};
+    for (int segment = 0; segment < kRingSegments; ++segment) {
+        const float turn = math::Math::kTau * static_cast<float>(segment) / static_cast<float>(kRingSegments);
+        ring[static_cast<std::size_t>(segment)] = center + math::Vec2{std::cos(turn), std::sin(turn)} * kAimRadius;
+    }
+
+    marks.addLine(ring, kLineWidth, kAccentColor, true);
+    marks.addDisc(center, kLineWidth, kAccentColor);
 }
 
 void SelectionOverlay::markGizmo(const graphics::GizmoView& view, ui::Backend& backend) {

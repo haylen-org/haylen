@@ -471,11 +471,11 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContex
 
     ui::UiPlugin& uiPlugin = engine.getService<ui::UiPlugin>();
     if (surface) {
-        selectionOverlay->show(picker, *inspectorWindow, uiPlugin, engine.getService<input::Input>());
+        selectionOverlay->show(picker, *inspectorWindow, uiPlugin, engine.getService<input::Input>(), static_cast<float>(engine.getClock().getUnscaledDelta()));
     }
 
     // The windows follow the real time of the frames, which the time scale and the pause leave alone.
-    showWindows(uiPlugin, engine.getClock().getUnscaledDelta());
+    showWindows(uiPlugin, static_cast<float>(engine.getClock().getUnscaledDelta()));
 }
 
 void DebugPlugin::showWindows(ui::UiPlugin& ui, double seconds) {

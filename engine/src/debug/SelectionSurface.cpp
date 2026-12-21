@@ -1,9 +1,14 @@
 #include "debug/SelectionSurface.hpp"
 
 #include <array>
+#include <optional>
 
+#include "haylen/ui/Context.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "ui/Widgets.hpp"
 
 namespace haylen::debug {
 
@@ -38,6 +43,29 @@ void SelectionSurface::show(const Marks& next) {
     shown.points.assign(next.points.begin(), next.points.end());
     shown.marks.assign(next.marks.begin(), next.marks.end());
     invalidatePaint();
+}
+
+// A press on the surface or a move of the focus gives it the focus, as the play area of a game takes it.
+void SelectionSurface::render(ui::Context& context, const math::Rect2D&) {
+    const math::Rect2D& area = getBounds();
+    const ui::ItemStack::Id item = context.getId("##selection");
+    ui::FocusNavigator& focus = context.getFocus();
+    focus.addPlayArea(item, area);
+
+    const std::optional<ui::PointerState::Press>& press = getPointerState().getPress();
+    if (takeFocusRequest() || (press && press->began)) {
+        ui::Widgets::focusItem(context, item, area);
+    }
+
+    focused = focus.getFocusedTarget() == item;
+    ui::Widgets::showFocusRing(context, area, item, 0.0F);
+}
+
+bool SelectionSurface::describeAccessibility(ui::Context&, platform::AccessibilityElement& element) const {
+    element.role = platform::AccessibilityElement::Role::PlayArea;
+    element.label = "Pick on the screen";
+    element.actions = platform::AccessibilityElement::Activate;
+    return true;
 }
 
 // The marks hold UI coordinates, which the paint moves into the coordinates of the layout of the node, in a list that keeps its storage for the next recording.

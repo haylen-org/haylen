@@ -9,12 +9,14 @@
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/TypeInspector.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/GamepadButton.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/LuaUiFixture.hpp"
 
 namespace haylen::lua::debug {
 
-// Runs an app in development whose scene draws a render world through a camera that looks at its origin from 6 meters, with a pickable triangle that a mesh instance and the mesh of a node show, the inspector open and the pick on the screen on, and presses and drags on the screen with a finger.
+// Runs an app in development whose scene draws a render world through a camera that looks at its origin from 6 meters, with a pickable triangle that a mesh instance and the mesh of a node show, the inspector open and the pick on the screen on, and presses and drags on the screen with a finger and drives it with the keys and the gamepad.
 class Picking3DTest : public ::testing::Test, public test::LuaUiFixture {
   protected:
     Picking3DTest() : test::LuaUiFixture({{"haylen.json", R"({"name": "Picking 3D", "identifier": "com.haylen.app.picking3d"})"}}, {.development = true}) {}
@@ -121,6 +123,34 @@ TEST_F(Picking3DTest, PicksTheNearestInstanceAndClearsOnEmptySpace) {
 
     tap({4.0F, 4.0F});
     EXPECT_EQ(getFixture().lua("return tostring(debug.selected())"), "nil");
+}
+
+// A press on empty space gives the screen the focus, accept picks under the aim at the middle, the west button picks a handle of the gizmo and the stick steers it, and accept goes back to the aim.
+TEST_F(Picking3DTest, PicksAndSteersWithTheKeysAndTheGamepad) {
+    getFixture().runLua("instance = world:add({mesh = triangle, materials = {material}})");
+    frames();
+    tap({4.0F, 4.0F});
+    ASSERT_EQ(getFixture().lua("return tostring(debug.selected())"), "nil");
+
+    key(haylen::input::Key::Enter);
+    frames();
+    ASSERT_EQ(getFixture().lua("return tostring(debug.selected() == instance)"), "true");
+
+    button(haylen::input::GamepadButton::West);
+    stick({0.0F, -1.0F});
+    frames(10);
+    stick({0.0F, 0.0F});
+    frames(2);
+    const double raised = number("instance.transform:column(4).y");
+    EXPECT_GT(raised, 0.1);
+    EXPECT_NEAR(number("instance.transform:column(4).x"), 0.0, 0.01);
+
+    button(haylen::input::GamepadButton::South);
+    stick({0.0F, -1.0F});
+    frames(4);
+    stick({0.0F, 0.0F});
+    frames(2);
+    EXPECT_NEAR(number("instance.transform:column(4).y"), raised, 0.001);
 }
 
 // The inspector edits a transform of 3D and a matrix as their numbers apart by commas, and refuses a text that holds another count of numbers.
