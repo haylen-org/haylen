@@ -1,11 +1,13 @@
 #include "haylen/nodes/ComponentStore.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "haylen/core/VariantHash.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 #include "haylen/nodes/PropertyJson.hpp"
 
@@ -156,14 +158,7 @@ core::Json ComponentStore::save(const Node& node, const ComponentType& type) con
     const void* object = pool.components->getValues(place(pool, node));
     const core::TypeDescriptor& values = type.getValues();
     core::Json saved = core::Json::object();
-    for (const core::TypeDescriptor* owner = &values; owner != nullptr; owner = owner->getBase()) {
-        for (const core::TypeDescriptor::Property& property : owner->getProperties()) {
-            if (property.getFlags().serialize) {
-                saved[property.getName()] = PropertyJson::write(property, values.read(object, property));
-            }
-        }
-    }
-
+    visitOptions(values, [&](const core::TypeDescriptor::Property& property) { saved[property.getName()] = PropertyJson::write(property, values.read(object, property)); });
     return saved;
 }
 
@@ -309,6 +304,150 @@ void ComponentStore::writeOptions(Pool& pool, std::size_t index, const core::Jso
         }
 
         values.write(object, *property, PropertyJson::read(type.getName(), *property, value));
+    }
+}
+
+void ComponentStore::saveState(State& state) const {
+    state.pools.resize(pools.size());
+    state.members.clear();
+    state.values.clear();
+    for (std::size_t place = 0; place < pools.size(); ++place) {
+        const Pool& pool = pools[place];
+        State::Pool& saved = state.pools[place];
+        if (saved.type != pool.type) {
+            saved.type = pool.type;
+        }
+
+        const core::TypeDescriptor& values = pool.type->getValues();
+        for (std::size_t member = 0; member < pool.nodes.size(); ++member) {
+            state.members.push_back(pool.nodes[member].getIndex());
+            const void* object = pool.components->getValues(member);
+            visitOptions(values, [&](const core::TypeDescriptor::Property& property) { state.values.push_back(values.read(object, property)); });
+        }
+
+        saved.membersEnd = state.members.size();
+        saved.valuesEnd = state.values.size();
+    }
+}
+
+// The pools take the types and the order of the step, so the pools run their components in the same order as on a machine that never went back. The tree restored its nodes before, so every node of the step holds its slot and the components of the nodes that went went with them.
+void ComponentStore::restoreState(const State& state) {
+    for (std::size_t place = pools.size(); place-- > 0;) {
+        Pool& pool = pools[place];
+        if (std::ranges::any_of(state.pools, [&pool](const State::Pool& saved) { return saved.type == pool.type; })) {
+            continue;
+        }
+
+        while (!pool.nodes.empty()) {
+            removeAt(pool, pool.nodes.size() - 1);
+        }
+
+        pools.erase(pools.begin() + static_cast<std::ptrdiff_t>(place));
+    }
+
+    for (std::size_t place = 0; place < state.pools.size(); ++place) {
+        const std::shared_ptr<const ComponentType>& type = state.pools[place].type;
+        const auto first = pools.begin() + static_cast<std::ptrdiff_t>(place);
+        const auto found = std::find_if(first, pools.end(), [&type](const Pool& pool) { return pool.type == type; });
+        if (found == pools.end()) {
+            pools.insert(first, Pool{.type = type, .components = type->createPool(tree)});
+        } else if (found != first) {
+            std::rotate(first, found, found + 1);
+        }
+    }
+
+    const std::span<const std::uint32_t> members = state.members;
+    const std::span<const core::Variant> values = state.values;
+    std::size_t firstMember = 0;
+    std::size_t firstValue = 0;
+    for (std::size_t place = 0; place < state.pools.size(); ++place) {
+        const State::Pool& saved = state.pools[place];
+        restorePool(pools[place], members.subspan(firstMember, saved.membersEnd - firstMember), values.subspan(firstValue, saved.valuesEnd - firstValue));
+        firstMember = saved.membersEnd;
+        firstValue = saved.valuesEnd;
+    }
+
+    for (Pool& pool : pools) {
+        for (std::size_t member = 0; member < pool.nodes.size(); ++member) {
+            pool.active[member] = tree.isEnabledAt(static_cast<std::int32_t>(pool.nodes[member].getIndex())) ? 1 : 0;
+        }
+    }
+}
+
+// The components that match the step from the start of the pool stay, and the pool adds the others again in the order of the step, each from the defaults of its type. A component takes its values again only where they differ, and takes them through `apply` then.
+void ComponentStore::restorePool(Pool& pool, std::span<const std::uint32_t> members, std::span<const core::Variant> saved) {
+    std::size_t kept = 0;
+    while (kept < pool.nodes.size() && kept < members.size() && pool.nodes[kept].getIndex() == members[kept]) {
+        ++kept;
+    }
+
+    while (pool.nodes.size() > kept) {
+        removeAt(pool, pool.nodes.size() - 1);
+    }
+
+    for (std::size_t member = kept; member < members.size(); ++member) {
+        const Node node = tree.handle(static_cast<std::int32_t>(members[member]));
+        pool.components->add(node);
+        track(pool, node);
+    }
+
+    const core::TypeDescriptor& values = pool.type->getValues();
+    std::size_t next = 0;
+    for (std::size_t member = 0; member < members.size(); ++member) {
+        void* object = pool.components->getValues(member);
+        bool changed = member >= kept;
+        // clang-format off
+        visitOptions(values, [&](const core::TypeDescriptor::Property& property) {
+            const core::Variant& value = saved[next];
+            ++next;
+            if (values.read(object, property) != value) {
+                values.write(object, property, value);
+                changed = true;
+            }
+        });
+        // clang-format on
+
+        if (changed) {
+            pool.components->apply(member);
+        }
+    }
+}
+
+bool ComponentStore::isWhole(const State& state) {
+    std::size_t firstMember = 0;
+    std::size_t firstValue = 0;
+    for (const State::Pool& saved : state.pools) {
+        if (!saved.type || saved.membersEnd < firstMember || saved.valuesEnd < firstValue || saved.membersEnd > state.members.size() || saved.valuesEnd > state.values.size()) {
+            return false;
+        }
+
+        std::size_t options = 0;
+        visitOptions(saved.type->getValues(), [&options](const core::TypeDescriptor::Property&) { ++options; });
+        if (saved.valuesEnd - firstValue != (saved.membersEnd - firstMember) * options) {
+            return false;
+        }
+
+        firstMember = saved.membersEnd;
+        firstValue = saved.valuesEnd;
+    }
+
+    return firstMember == state.members.size() && firstValue == state.values.size();
+}
+
+void ComponentStore::mixState(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(static_cast<std::uint64_t>(pools.size()));
+    for (const Pool& pool : pools) {
+        const std::string_view name = pool.type->getName();
+        hash.mix(static_cast<std::uint64_t>(name.size()));
+        hash.mix(name);
+        hash.mix(static_cast<std::uint64_t>(pool.nodes.size()));
+
+        const core::TypeDescriptor& values = pool.type->getValues();
+        for (std::size_t member = 0; member < pool.nodes.size(); ++member) {
+            hash.mix(static_cast<std::uint64_t>(pool.nodes[member].getIndex()));
+            const void* object = pool.components->getValues(member);
+            visitOptions(values, [&](const core::TypeDescriptor::Property& property) { core::VariantHash::mix(hash, values.read(object, property)); });
+        }
     }
 }
 

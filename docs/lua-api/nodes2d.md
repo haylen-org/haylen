@@ -133,7 +133,7 @@ A rigid body of 2D physics at its node, which builds in the world that the tree 
 
 ## NodeTree2D
 
-A `NodeTree2D` holds nodes, which `nodes2d.newTree` creates. The engine runs its components and updates it after the scenes update. Two tree values compare equal with `==` when they refer to the same tree.
+A `NodeTree2D` holds nodes, which `nodes2d.newTree` creates. The engine runs its components and updates it after the scenes update. Two tree values compare equal with `==` when they refer to the same tree. A tree is a part of [`snapshots.add`](snapshots.md#snapshotsaddname-part-options), as [rolling a tree back](../2d/nodes.md#rolling-a-tree-back) explains.
 
 ### nodes2d.newTree()
 

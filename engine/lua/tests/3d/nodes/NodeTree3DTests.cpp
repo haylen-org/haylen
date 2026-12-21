@@ -102,4 +102,31 @@ TEST(Nodes3DLuaTest, TweensNodesNatively) {
     EXPECT_EQ(fixture.lua("local r = node.worldRotation return string.format('%.1f %.3f %.3f', node.x, r.y, r.w)"), "100.0 0.707 0.707");
 }
 
+// A tree joins the snapshots as a part, so a restore brings back the nodes that went with their keys, tags and components and takes away the nodes that came, whose keys the steps that play again give out once more.
+TEST(Nodes3DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsNodes) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        m = require('haylen.math')
+        nodes = require('haylen.nodes')
+        nodes3d = require('haylen.nodes3d')
+        snapshots = require('haylen.snapshots')
+        nodes.addComponentType({name = 'drift', dimensions = {3}, phases = {'update'}, properties = {speed = 1}, run = function() end})
+        tree = nodes3d.newTree()
+        base = tree:add({name = 'base'})
+        crate = tree:add({name = 'crate', tags = {'loot'}})
+        crate:addComponent('drift', {speed = 4})
+        snapshots.add('nodes', tree)
+        saved = snapshots.save(0)
+        made = base:add({name = 'made'})
+        madeKey = made.key
+        crate:destroy()
+        base.position = m.vec3(1, 2, 3)
+        snapshots.restore(0)
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return tostring(crate.valid) .. ' ' .. tostring(made.valid) .. ' ' .. base.position.x .. ' ' .. crate:component('drift'):get('speed') .. ' ' .. tostring(crate:hasTag('loot')) .. ' ' .. tostring(snapshots.save(0) == saved)"), "true false 0.0 4.0 true true");
+    EXPECT_EQ(fixture.lua("local again = base:add({name = 'made'}) return tostring(again.key == madeKey) .. ' ' .. tree.size"), "true 3");
+}
+
 } // namespace haylen::lua::nodes3d

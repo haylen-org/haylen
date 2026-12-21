@@ -74,9 +74,18 @@ class NodeTree2D final : public nodes::NodeTree {
     void checkLocal(const core::Json& description, std::string_view path) const override;
     void readLocal(std::uint32_t index, const core::Json& description) override;
     void writeLocal(std::uint32_t index, core::Json& description) const override;
+    [[nodiscard]] std::size_t getLocalStateSize() const noexcept override {
+        return kLocalWords;
+    }
+    void saveLocal(std::uint32_t index, std::span<std::uint32_t> words) const noexcept override;
+    bool restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) noexcept override;
 
   private:
     friend class Node2D;
+
+    // The words of the local state of one node in a saved state: the position, the rotation, the scale, the color, the layer, the depth, the sort offset and whether it is visible.
+    static constexpr std::size_t kLocalWords = 13;
+    static_assert(kLocalWords <= kMaxLocalWords);
 
     static constexpr std::array<std::string_view, 10> kLocalKeys{"x", "y", "rotation", "scaleX", "scaleY", "color", "visible", "layer", "depth", "sortOffset"};
 

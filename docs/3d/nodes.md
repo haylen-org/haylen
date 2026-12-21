@@ -239,6 +239,30 @@ local saved = tree:find('crate2'):save()
 print(saved.position[1], saved.children[1].name)
 ```
 
+## Rolling a tree back
+
+A tree joins the [snapshots](../lua-api/snapshots.md) of a simulation as a part, so a network model takes the whole tree back to a step and plays the steps from there again. The tree saves every node with its key, its parent, its place among its siblings, whether it is on, its name, tags and data, its local transform and visibility, and the properties marked `serialize` of every component. A restore takes away the nodes that came after the step, through the `destroyed` events of their going, brings back the nodes that went with their keys, and gives every other node its state without events. The tree also takes back the slots it hands out, so the nodes that the steps add again take the same keys as before, on every machine.
+
+- A component that went, or that moved in the list of its type, comes back from the defaults of its type with the saved values of its properties. The state that a component keeps beyond its properties joins the snapshots through a part of its own, such as an animator, and the state that a component of Lua keeps in tables joins through `snapshots.addTable`.
+- The `data` tables of Lua of the nodes that come back start empty, so the state of the game lives in tables of `snapshots.addTable`.
+- A tree whose nodes and components stay the same saves and restores without allocating, once its states grew.
+
+```lua
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+local snapshots = require('haylen.snapshots')
+
+local tree = nodes3d.newTree()
+local crate = tree:add({name = 'crate'})
+snapshots.add('nodes', tree)
+snapshots.save(0)
+
+local spark = tree:add({name = 'spark'})
+crate.position = m.vec3(0, 2, 0)
+snapshots.restore(0)
+print(spark.valid, crate.position.y)
+```
+
 ## Moving many nodes at once
 
 Some apps simulate many objects themselves, such as a flock of birds. They can move all the nodes in one call. Write the position and the rotation of each node into a [float buffer](../lua-api/collections.md#float-buffers), seven values per node, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of the rotation, and call `tree:writeTransforms(nodes, buffer)`. To read where they ended up, `tree:readTransforms(nodes, buffer)` fills a buffer with the world positions and rotations in the same layout. The layout is the one of [`world:readTransforms`](../lua-api/physics3d.md#worldreadtransformsbodies-buffer-first-interpolated) of 3D physics, so one buffer carries bodies to nodes.
@@ -298,6 +322,7 @@ The same tree is `haylen::nodes3d::NodeTree3D` in `haylen/3d/nodes/NodeTree3D.hp
 - The method `update(jobs)` brings the tree up to date on a job system, and every world read of a `Node3D` brings it up to date on the calling thread.
 - The method `on(node, event, slot)` and `Node3D::on` call a slot for the `nodes::NodeEvent` of one node. The signals `destroyed`, `parentChanged` and `enabledChanged` of the tree tell of every node.
 - The signal `cloned` tells of every node that a clone copied, with its copy, so a system that keeps state for nodes copies its own.
+- The methods `save(State&)`, `restore(const State&)` and `computeStateHash()` of `nodes::NodeTree` copy and take back the whole tree, so a tree of either dimension joins the snapshots through `core::StatePart<nodes3d::NodeTree3D>`, as [the network architecture](../network/architecture.md#the-pieces-of-a-network-model) shows.
 - The methods `writeTransforms` and `readTransforms` move and read many nodes from spans of floats.
 - The classes `nodes::NodeSerializer` and `nodes::Prefab` of `haylen/nodes/` read and write the descriptions of nodes of both dimensions, and `NodesPlugin` loads `.prefab` files as the asset type `prefab`.
 - A component type derives from `nodes::ComponentType`: it names its phases and the dimensions of the nodes it goes on, and hands its constructor the `core::TypeDescriptor` of the struct of the values of one component, which it registers in `Engine::getTypes()` with a static `describe` next to the struct. The properties of that struct marked `serialize` are the options and the saves of the component, and those marked `inspect` show in the inspector. For each tree the type makes a `nodes::ComponentPool`, which keeps the components of the tree in arrays by index, hands the store the values of each one through `getValues`, checks and takes in new values in `apply` and runs the components in one call per phase with a `nodes::ComponentPool::Batch` of their nodes and of whether each node is on. A plugin creates its types in its `start`, once the engine holds its type registry, and registers them in `nodes::NodesPlugin::getComponentTypes()`, and `nodes::NodesPlugin::createTree<nodes3d::NodeTree3D>()` makes a tree that the plugin runs. A type that leaves while the app runs, such as one whose plugin reloads, registers through `nodes::NodesPlugin::addComponentType` with an owner instead, whose `core::Connection` takes the type out of the registry and its components out of every tree. A type whose work spans every tree overrides `nodes::ComponentType::finishPhase`, which the plugin calls once after every tree ran a phase of the type, as the types of Lua do to call their script once. A clone calls `nodes::ComponentPool::copy` once every node of the copy is in the tree, parents first. Its default adds a component and copies every property that can be written, and a pool overrides it to copy state that the values do not carry. A pool whose components move by themselves, such as animators that play, answers `nodes::ComponentPool::isAnimating`, so an app that redraws on change keeps drawing while one of them moves. `nodes::ComponentStore::locate` returns the pool and the index of the component of a node, which is how a typed handle of a type reaches the state of its component. A type of a group, such as `drawable2d` for what a 2D node shows, names the group in `nodes::ComponentType::getGroup`, and a node holds at most one component of each group. `nodes::ComponentStore::getColumn` hands a part that walks the nodes of a tree, such as a drawer, the pool of each type with the index of the component of each node. `Node3D::addComponent` returns a `nodes::Component` handle, and `NodeTree3D::getComponents()` returns the `nodes::ComponentStore` of the tree.

@@ -1,7 +1,12 @@
 #include "haylen/nodes/NodeTree.hpp"
 
 #include <algorithm>
+#include <array>
+#include <bit>
+#include <cstddef>
+#include <span>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
@@ -172,18 +177,22 @@ Node NodeTree::handle(std::int32_t index) const {
     return {std::const_pointer_cast<NodeTree>(shared_from_this()), slot, links[slot].generation};
 }
 
+// A node that needs a new slot takes the first slot that the tree never used, which a restore may have left in the arrays.
 std::int32_t NodeTree::allocate() {
     std::int32_t index = 0;
     if (!freeSlots.empty()) {
         index = freeSlots.back();
         freeSlots.pop_back();
     } else {
-        index = static_cast<std::int32_t>(links.size());
-        links.emplace_back();
-        details.emplace_back();
-        parents.push_back(kNone);
-        enabled.push_back(1);
-        changed.push_back(0);
+        index = static_cast<std::int32_t>(slotCount);
+        ++slotCount;
+        if (slotCount > links.size()) {
+            links.emplace_back();
+            details.emplace_back();
+            parents.push_back(kNone);
+            enabled.push_back(1);
+            changed.push_back(0);
+        }
     }
 
     const auto slot = static_cast<std::uint32_t>(index);
@@ -398,7 +407,10 @@ void NodeTree::addTag(std::uint32_t index, std::string_view tag) {
         tagMembers.emplace_back();
     }
 
-    const std::uint32_t id = found->second;
+    addTagId(index, found->second);
+}
+
+void NodeTree::addTagId(std::uint32_t index, std::uint32_t id) {
     Detail& detail = details[index];
     if (std::ranges::find(detail.tags, id, &std::pair<std::uint32_t, std::uint32_t>::first) != detail.tags.end()) {
         return;
@@ -407,6 +419,20 @@ void NodeTree::addTag(std::uint32_t index, std::string_view tag) {
     std::vector<std::uint32_t>& members = tagMembers[id];
     detail.tags.emplace_back(id, static_cast<std::uint32_t>(members.size()));
     members.push_back(index);
+}
+
+// The tags of a node are a set, so a node whose tags are those of the state keeps them in its order.
+void NodeTree::restoreTags(std::uint32_t index, std::span<const std::uint32_t> ids) {
+    const std::vector<std::pair<std::uint32_t, std::uint32_t>>& tags = details[index].tags;
+    const bool same = tags.size() == ids.size() && std::ranges::all_of(ids, [&tags](std::uint32_t id) { return std::ranges::find(tags, id, &std::pair<std::uint32_t, std::uint32_t>::first) != tags.end(); });
+    if (same) {
+        return;
+    }
+
+    dropTags(index);
+    for (const std::uint32_t id : ids) {
+        addTagId(index, id);
+    }
 }
 
 void NodeTree::removeTag(std::uint32_t index, std::string_view tag) {
@@ -648,6 +674,283 @@ void NodeTree::markChanged(std::uint32_t index) {
 
     changed[index] = 1;
     dirty.push_back(index);
+}
+
+void NodeTree::save(State& state) const {
+    const std::size_t words = getLocalStateSize();
+    state.nodes.resize(count);
+    state.local.resize(count * words);
+    const std::span<std::uint32_t> local = state.local;
+    std::size_t place = 0;
+    for (std::int32_t node = firstRoot; node != kNone; node = walkAfter(node)) {
+        const auto slot = static_cast<std::uint32_t>(node);
+        const Detail& detail = details[slot];
+        State::Entry& entry = state.nodes[place];
+        entry.index = slot;
+        entry.generation = links[slot].generation;
+        entry.parent = parents[slot];
+        entry.enabled = enabled[slot] != 0;
+        entry.name = detail.name;
+        if (entry.data != detail.data) {
+            entry.data = detail.data;
+        }
+
+        entry.tags.clear();
+        for (const auto& [tag, member] : detail.tags) {
+            entry.tags.push_back(tag);
+        }
+
+        saveLocal(slot, local.subspan(place * words, words));
+        ++place;
+    }
+
+    components.saveState(state.components);
+    state.generations.resize(slotCount);
+    for (std::size_t slot = 0; slot < slotCount; ++slot) {
+        state.generations[slot] = links[slot].generation;
+    }
+
+    state.freeSlots = freeSlots;
+    state.slots = slotCount;
+}
+
+void NodeTree::restore(const State& state) {
+    prepareRestore(state);
+    restoreNodes(state);
+
+    const std::size_t words = getLocalStateSize();
+    const std::span<const std::uint32_t> local = state.local;
+    for (std::size_t place = 0; place < state.nodes.size(); ++place) {
+        const State::Entry& entry = state.nodes[place];
+        const std::uint32_t slot = entry.index;
+        Detail& detail = details[slot];
+        if (detail.name != entry.name) {
+            detail.name = entry.name;
+        }
+
+        if (detail.data != entry.data) {
+            detail.data = entry.data;
+        }
+
+        restoreTags(slot, entry.tags);
+        if ((enabled[slot] != 0) != entry.enabled) {
+            enabled[slot] = entry.enabled ? 1 : 0;
+            markChanged(slot);
+        }
+
+        if (restoreLocal(slot, local.subspan(place * words, words))) {
+            markChanged(slot);
+        }
+    }
+
+    components.restoreState(state.components);
+}
+
+// A state that `save` wrote names every node once, below the slots it counts, with the generation that it keeps for the slot, after its parent.
+void NodeTree::prepareRestore(const State& state) {
+    const std::size_t words = getLocalStateSize();
+    bool fits = state.slots <= links.size() && state.generations.size() == state.slots && state.nodes.size() <= state.slots && state.local.size() == state.nodes.size() * words;
+    fits = fits && std::ranges::all_of(state.freeSlots, [&state](std::int32_t slot) { return slot >= 0 && static_cast<std::size_t>(slot) < state.slots; });
+    fits = fits && ComponentStore::isWhole(state.components) && std::ranges::all_of(state.components.members, [&state](std::uint32_t slot) { return slot < state.slots; });
+
+    restoring.assign(links.size(), kAbsent);
+    for (std::size_t place = 0; fits && place < state.nodes.size(); ++place) {
+        const State::Entry& entry = state.nodes[place];
+        const bool placed = entry.index < state.slots && restoring[entry.index] == kAbsent && entry.generation == state.generations[entry.index];
+        const bool parented = entry.parent == kNone || (entry.parent >= 0 && static_cast<std::size_t>(entry.parent) < state.slots && restoring[static_cast<std::size_t>(entry.parent)] != kAbsent);
+        const bool tagged = std::ranges::all_of(entry.tags, [this](std::uint32_t tag) { return tag < tagNames.size(); });
+        fits = placed && parented && tagged;
+        if (fits) {
+            restoring[entry.index] = static_cast<std::uint32_t>(place);
+        }
+    }
+
+    fits = fits && std::ranges::all_of(state.components.members, [this](std::uint32_t slot) { return restoring[slot] != kAbsent; });
+    if (!fits) {
+        throw std::invalid_argument("The state of the node tree was saved from another tree.");
+    }
+}
+
+// The nodes of the step under nodes that go move to the roots first, so they stay when those nodes go. The nodes that go hear it through their listeners, and a listener that adds nodes meanwhile sees them go too. The slots then take the generations of the step, the slots that the tree used since are new again, and the nodes of the step that went come back in their slots.
+void NodeTree::restoreNodes(const State& state) {
+    for (std::size_t slot = 0; slot < links.size(); ++slot) {
+        const std::int32_t parent = parents[slot];
+        if (isRestored(state, slot) && parent != kNone && !isRestored(state, static_cast<std::size_t>(parent))) {
+            relink(static_cast<std::uint32_t>(slot), kNone);
+        }
+    }
+
+    for (bool going = true; going;) {
+        going = false;
+        for (std::size_t slot = 0; slot < links.size(); ++slot) {
+            const std::int32_t parent = parents[slot];
+            if (!links[slot].alive || isRestored(state, slot) || (parent != kNone && !isRestored(state, static_cast<std::size_t>(parent)))) {
+                continue;
+            }
+
+            release(static_cast<std::int32_t>(slot));
+            going = true;
+        }
+    }
+
+    for (std::size_t slot = 0; slot < links.size(); ++slot) {
+        if (links[slot].alive) {
+            continue;
+        }
+
+        if (slot < state.slots) {
+            links[slot].generation = state.generations[slot];
+        } else {
+            links[slot] = Link{};
+        }
+    }
+
+    freeSlots = state.freeSlots;
+    slotCount = state.slots;
+
+    // Every node of the step takes its parent and its place among its siblings, in the order of the walk of the state, which puts parents before their children.
+    firstRoot = kNone;
+    lastRoot = kNone;
+    for (const State::Entry& entry : state.nodes) {
+        Link& held = links[entry.index];
+        if (!held.alive) {
+            held.alive = true;
+            changed[entry.index] = 0;
+            resetSlot(entry.index);
+            markChanged(entry.index);
+            ++count;
+        }
+
+        held.firstChild = kNone;
+        held.lastChild = kNone;
+        held.next = kNone;
+        held.previous = kNone;
+    }
+
+    for (const State::Entry& entry : state.nodes) {
+        if (parents[entry.index] != entry.parent) {
+            markChanged(entry.index);
+        }
+
+        link(static_cast<std::int32_t>(entry.index), entry.parent);
+    }
+
+    orderChanged = true;
+}
+
+bool NodeTree::isRestored(const State& state, std::size_t slot) const noexcept {
+    if (slot >= restoring.size() || restoring[slot] == kAbsent || !links[slot].alive) {
+        return false;
+    }
+
+    return links[slot].generation == state.nodes[restoring[slot]].generation;
+}
+
+std::uint64_t NodeTree::computeStateHash() const {
+    core::Fnv1a<std::uint64_t> hash;
+    hash.mix(static_cast<std::uint64_t>(count));
+    std::array<std::uint32_t, kMaxLocalWords> words{};
+    const std::span<std::uint32_t> local = std::span(words).first(getLocalStateSize());
+    for (std::int32_t node = firstRoot; node != kNone; node = walkAfter(node)) {
+        const auto slot = static_cast<std::uint32_t>(node);
+        const Detail& detail = details[slot];
+        hash.mix(slot);
+        hash.mix(links[slot].generation);
+        hash.mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(parents[slot])));
+        hash.mix(enabled[slot] != 0 ? 1U : 0U);
+        hash.mix(static_cast<std::uint64_t>(detail.name.size()));
+        hash.mix(detail.name);
+
+        // The tags of a node are a set, so each name hashes alone and the hashes add up in any order.
+        std::uint64_t tags = 0;
+        for (const auto& [tag, member] : detail.tags) {
+            core::Fnv1a<std::uint64_t> name;
+            name.mix(tagNames[tag]);
+            tags += name.getValue();
+        }
+
+        hash.mix(static_cast<std::uint64_t>(detail.tags.size()));
+        hash.mix(tags);
+        mixData(hash, detail.data);
+        saveLocal(slot, local);
+        for (const std::uint32_t word : local) {
+            hash.mix(word);
+        }
+    }
+
+    components.mixState(hash);
+    hash.mix(static_cast<std::uint64_t>(slotCount));
+    for (const std::int32_t slot : freeSlots) {
+        hash.mix(static_cast<std::uint64_t>(slot));
+    }
+
+    return hash.getValue();
+}
+
+void NodeTree::mixData(core::Fnv1a<std::uint64_t>& hash, const core::Json& value) {
+    hash.mix(static_cast<std::uint64_t>(value.type()));
+    switch (value.type()) {
+    case core::Json::value_t::null:
+    case core::Json::value_t::discarded:
+        break;
+    case core::Json::value_t::boolean:
+        hash.mix(value.get<bool>() ? 1U : 0U);
+        break;
+    case core::Json::value_t::number_integer:
+        hash.mix(static_cast<std::uint64_t>(value.get<std::int64_t>()));
+        break;
+    case core::Json::value_t::number_unsigned:
+        hash.mix(value.get<std::uint64_t>());
+        break;
+    case core::Json::value_t::number_float:
+        hash.mix(std::bit_cast<std::uint64_t>(value.get<double>()));
+        break;
+    case core::Json::value_t::string: {
+        const std::string& text = value.get_ref<const std::string&>();
+        hash.mix(static_cast<std::uint64_t>(text.size()));
+        hash.mix(text);
+        break;
+    }
+    case core::Json::value_t::binary:
+        hash.mix(static_cast<std::uint64_t>(value.get_binary().size()));
+        for (const std::uint8_t byte : value.get_binary()) {
+            hash.mix(byte);
+        }
+
+        break;
+    case core::Json::value_t::array:
+        hash.mix(static_cast<std::uint64_t>(value.size()));
+        for (const core::Json& item : value) {
+            mixData(hash, item);
+        }
+
+        break;
+    case core::Json::value_t::object:
+        hash.mix(static_cast<std::uint64_t>(value.size()));
+        for (auto item = value.begin(); item != value.end(); ++item) {
+            hash.mix(static_cast<std::uint64_t>(item.key().size()));
+            hash.mix(item.key());
+            mixData(hash, item.value());
+        }
+
+        break;
+    }
+}
+
+std::int32_t NodeTree::walkAfter(std::int32_t index) const noexcept {
+    const std::int32_t child = links[static_cast<std::size_t>(index)].firstChild;
+    if (child != kNone) {
+        return child;
+    }
+
+    for (std::int32_t node = index; node != kNone; node = parents[static_cast<std::size_t>(node)]) {
+        const std::int32_t next = links[static_cast<std::size_t>(node)].next;
+        if (next != kNone) {
+            return next;
+        }
+    }
+
+    return kNone;
 }
 
 void NodeTree::setTrackingMoves(bool value) {

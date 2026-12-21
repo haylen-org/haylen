@@ -1,5 +1,8 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 
+#include <algorithm>
+#include <array>
+#include <bit>
 #include <cstddef>
 #include <stdexcept>
 #include <string>
@@ -154,6 +157,53 @@ void NodeTree3D::readTransforms(std::span<const Node3D> nodes, std::span<float> 
         node[5] = slot.worldRotation.z;
         node[6] = slot.worldRotation.w;
     }
+}
+
+void NodeTree3D::saveLocal(std::uint32_t index, std::span<std::uint32_t> words) const noexcept {
+    const Slot& slot = slots[index];
+    words[0] = std::bit_cast<std::uint32_t>(slot.position.x);
+    words[1] = std::bit_cast<std::uint32_t>(slot.position.y);
+    words[2] = std::bit_cast<std::uint32_t>(slot.position.z);
+    words[3] = std::bit_cast<std::uint32_t>(slot.rotation.x);
+    words[4] = std::bit_cast<std::uint32_t>(slot.rotation.y);
+    words[5] = std::bit_cast<std::uint32_t>(slot.rotation.z);
+    words[6] = std::bit_cast<std::uint32_t>(slot.rotation.w);
+    words[7] = std::bit_cast<std::uint32_t>(slot.scale.x);
+    words[8] = std::bit_cast<std::uint32_t>(slot.scale.y);
+    words[9] = std::bit_cast<std::uint32_t>(slot.scale.z);
+    words[10] = slot.layers;
+    words[11] = std::bit_cast<std::uint32_t>(slot.renderOrder);
+
+    std::uint32_t flags = 0;
+    flags |= slot.visible ? kVisibleFlag : 0U;
+    flags |= slot.isStatic ? kStaticFlag : 0U;
+    flags |= slot.frustumCulling ? kFrustumCullingFlag : 0U;
+    flags |= slot.inheritance.position ? kInheritPositionFlag : 0U;
+    flags |= slot.inheritance.rotation ? kInheritRotationFlag : 0U;
+    flags |= slot.inheritance.scale ? kInheritScaleFlag : 0U;
+    words[12] = flags;
+}
+
+bool NodeTree3D::restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) noexcept {
+    std::array<std::uint32_t, kLocalWords> current{};
+    saveLocal(index, current);
+    if (std::ranges::equal(current, words)) {
+        return false;
+    }
+
+    Slot& slot = slots[index];
+    slot.position = {std::bit_cast<float>(words[0]), std::bit_cast<float>(words[1]), std::bit_cast<float>(words[2])};
+    slot.rotation = math::Quat{std::bit_cast<float>(words[3]), std::bit_cast<float>(words[4]), std::bit_cast<float>(words[5]), std::bit_cast<float>(words[6])};
+    slot.scale = {std::bit_cast<float>(words[7]), std::bit_cast<float>(words[8]), std::bit_cast<float>(words[9])};
+    slot.layers = words[10];
+    slot.renderOrder = std::bit_cast<int>(words[11]);
+
+    const std::uint32_t flags = words[12];
+    slot.visible = (flags & kVisibleFlag) != 0;
+    slot.isStatic = (flags & kStaticFlag) != 0;
+    slot.frustumCulling = (flags & kFrustumCullingFlag) != 0;
+    slot.inheritance = {.position = (flags & kInheritPositionFlag) != 0, .rotation = (flags & kInheritRotationFlag) != 0, .scale = (flags & kInheritScaleFlag) != 0};
+    return true;
 }
 
 void NodeTree3D::resetSlot(std::uint32_t index) {

@@ -18,7 +18,7 @@ The descriptions, prefabs and components that trees of both dimensions share bel
 
 ## NodeTree3D
 
-A `NodeTree3D` holds nodes, which `nodes3d.newTree` creates. Two tree values compare equal with `==` when they refer to the same tree.
+A `NodeTree3D` holds nodes, which `nodes3d.newTree` creates. Two tree values compare equal with `==` when they refer to the same tree. A tree is a part of [`snapshots.add`](snapshots.md#snapshotsaddname-part-options), as [rolling a tree back](../3d/nodes.md#rolling-a-tree-back) explains.
 
 ### nodes3d.newTree()
 

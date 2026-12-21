@@ -8,7 +8,9 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
@@ -35,6 +37,19 @@ class ComponentStore final {
     struct Column {
         ComponentPool& pool;
         std::span<const std::uint32_t> indices;
+    };
+
+    // The components of the tree in one step, which `NodeTree::save` copies and `NodeTree::restore` takes back: the type of each pool in the order of the pools, the slot of the node of each component in the order of its pool, and the values of its properties marked `serialize`, of its type and then of its bases.
+    struct State {
+        struct Pool {
+            std::shared_ptr<const ComponentType> type{};
+            std::size_t membersEnd = 0;
+            std::size_t valuesEnd = 0;
+        };
+
+        std::vector<Pool> pools{};
+        std::vector<std::uint32_t> members{};
+        std::vector<core::Variant> values{};
     };
 
     explicit ComponentStore(NodeTree& owner) noexcept : tree(owner) {}
@@ -110,6 +125,28 @@ class ComponentStore final {
 
     // Writes the options into the values of the component at the index of the pool.
     static void writeOptions(Pool& pool, std::size_t index, const core::Json& options);
+
+    // Calls the visitor with every property marked `serialize` of the values of a type and then of its bases, in a fixed order.
+    template <typename Visitor> static void visitOptions(const core::TypeDescriptor& values, Visitor&& visitor) {
+        for (const core::TypeDescriptor* owner = &values; owner != nullptr; owner = owner->getBase()) {
+            for (const core::TypeDescriptor::Property& property : owner->getProperties()) {
+                if (property.getFlags().serialize) {
+                    visitor(property);
+                }
+            }
+        }
+    }
+
+    // The tree calls these to save its components in the state of a step, to take them back and to mix them into its hash.
+    void saveState(State& state) const;
+    void restoreState(const State& state);
+    void mixState(core::Fnv1a<std::uint64_t>& hash) const;
+
+    // Whether the pools of a state end in order within its lists, each with the values of every property marked `serialize` of its type for each of its components.
+    [[nodiscard]] static bool isWhole(const State& state);
+
+    // Gives the pool the components of the nodes of the step in their order, and the values of the step where they differ.
+    void restorePool(Pool& pool, std::span<const std::uint32_t> members, std::span<const core::Variant> saved);
 
     // The tree calls these as its nodes go, are copied and turn on or off.
     void removeNode(const Node& node);

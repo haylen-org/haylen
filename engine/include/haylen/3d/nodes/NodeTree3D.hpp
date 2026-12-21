@@ -68,9 +68,25 @@ class NodeTree3D final : public nodes::NodeTree {
     void checkLocal(const core::Json& description, std::string_view path) const override;
     void readLocal(std::uint32_t index, const core::Json& description) override;
     void writeLocal(std::uint32_t index, core::Json& description) const override;
+    [[nodiscard]] std::size_t getLocalStateSize() const noexcept override {
+        return kLocalWords;
+    }
+    void saveLocal(std::uint32_t index, std::span<std::uint32_t> words) const noexcept override;
+    bool restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) noexcept override;
 
   private:
     friend class Node3D;
+
+    // The words of the local state of one node in a saved state: the position, the rotation, the scale, the layers, the render order and the flags of `kVisibleFlag` and the rest.
+    static constexpr std::size_t kLocalWords = 13;
+    static_assert(kLocalWords <= kMaxLocalWords);
+
+    static constexpr std::uint32_t kVisibleFlag = 1U;
+    static constexpr std::uint32_t kStaticFlag = 2U;
+    static constexpr std::uint32_t kFrustumCullingFlag = 4U;
+    static constexpr std::uint32_t kInheritPositionFlag = 8U;
+    static constexpr std::uint32_t kInheritRotationFlag = 16U;
+    static constexpr std::uint32_t kInheritScaleFlag = 32U;
 
     static constexpr std::array<std::string_view, 11> kLocalKeys{"position", "rotation", "scale", "visible", "layers", "static", "frustumCulling", "renderOrder", "inheritPosition", "inheritRotation", "inheritScale"};
 

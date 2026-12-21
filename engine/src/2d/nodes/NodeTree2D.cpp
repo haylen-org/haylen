@@ -1,5 +1,10 @@
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cstdint>
+#include <span>
 #include <stdexcept>
 #include <string>
 
@@ -146,6 +151,42 @@ void NodeTree2D::readTransforms(std::span<const Node2D> nodes, std::span<float> 
         node[1] = placement.position.y;
         node[2] = placement.rotation;
     }
+}
+
+void NodeTree2D::saveLocal(std::uint32_t index, std::span<std::uint32_t> words) const noexcept {
+    const Slot& slot = slots[index];
+    words[0] = std::bit_cast<std::uint32_t>(slot.position.x);
+    words[1] = std::bit_cast<std::uint32_t>(slot.position.y);
+    words[2] = std::bit_cast<std::uint32_t>(slot.rotation);
+    words[3] = std::bit_cast<std::uint32_t>(slot.scale.x);
+    words[4] = std::bit_cast<std::uint32_t>(slot.scale.y);
+    words[5] = std::bit_cast<std::uint32_t>(slot.color.r);
+    words[6] = std::bit_cast<std::uint32_t>(slot.color.g);
+    words[7] = std::bit_cast<std::uint32_t>(slot.color.b);
+    words[8] = std::bit_cast<std::uint32_t>(slot.color.a);
+    words[9] = std::bit_cast<std::uint32_t>(slot.layer);
+    words[10] = std::bit_cast<std::uint32_t>(slot.depth);
+    words[11] = std::bit_cast<std::uint32_t>(slot.sortOffset);
+    words[12] = slot.visible ? 1U : 0U;
+}
+
+bool NodeTree2D::restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) noexcept {
+    std::array<std::uint32_t, kLocalWords> current{};
+    saveLocal(index, current);
+    if (std::ranges::equal(current, words)) {
+        return false;
+    }
+
+    Slot& slot = slots[index];
+    slot.position = {std::bit_cast<float>(words[0]), std::bit_cast<float>(words[1])};
+    slot.rotation = std::bit_cast<float>(words[2]);
+    slot.scale = {std::bit_cast<float>(words[3]), std::bit_cast<float>(words[4])};
+    slot.color = {.r = std::bit_cast<float>(words[5]), .g = std::bit_cast<float>(words[6]), .b = std::bit_cast<float>(words[7]), .a = std::bit_cast<float>(words[8])};
+    slot.layer = std::bit_cast<int>(words[9]);
+    slot.depth = std::bit_cast<float>(words[10]);
+    slot.sortOffset = std::bit_cast<float>(words[11]);
+    slot.visible = words[12] != 0;
+    return true;
 }
 
 void NodeTree2D::resetSlot(std::uint32_t index) {

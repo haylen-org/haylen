@@ -2,21 +2,28 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/StatePart.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 #include "support/AllocationTracker.hpp"
+#include "support/SpinnerComponent3D.hpp"
 
 namespace haylen::nodes3d {
 
@@ -65,7 +72,53 @@ class NodeTree3DTest : public ::testing::Test {
         tree.update();
     }
 
+    // A tree that plays the steps of a simulation, for the tests of its snapshots: a base with an arm that spins, and a crate. The command of step 3 moves the arm when it arrives in time, step 4 adds a node that spins under the base, and step 6 destroys the crate, moves the arm to the roots and turns the base off.
+    class Simulation final {
+      public:
+        static constexpr float kStep = 1.0F / 60.0F;
+
+        explicit Simulation(std::shared_ptr<const nodes::ComponentType> spinnerType) : spinner(std::move(spinnerType)) {
+            base = tree->add({.name = "base", .tags = {"ground"}});
+            arm = base.add({.name = "arm", .position = {0.0F, 1.0F, 0.0F}});
+            (void)arm.addComponent(spinner, {{"speed", 2.0}});
+            crate = tree->add({.name = "crate", .data = {{"coins", 3}}});
+            (void)crate.addComponent(spinner, {{"speed", 0.5}});
+        }
+
+        void play(std::uint64_t step, bool command) {
+            if (step == 3 && command) {
+                arm.setPosition({1.0F, 1.0F, 0.0F});
+            }
+
+            if (step == 4) {
+                const Node3D node = base.add({.name = "made", .tags = {"spawned"}});
+                (void)node.addComponent(spinner, {{"speed", 3.0}});
+                made = node.getKey();
+            }
+
+            if (step == 6) {
+                crate.destroy();
+                arm.setParent({});
+                base.setEnabled(false);
+            }
+
+            tree->getComponents().run(nodes::ComponentType::Phase::Update, kStep);
+            tree->update();
+        }
+
+        std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
+        Node3D base;
+        Node3D arm;
+        Node3D crate;
+        std::uint64_t made = 0;
+
+      private:
+        std::shared_ptr<const nodes::ComponentType> spinner;
+    };
+
     core::JobSystem jobs{[](const std::string& error) { FAIL() << error; }};
+    core::TypeRegistry types;
+    std::shared_ptr<const nodes::ComponentType> spinner = std::make_shared<test::SpinnerComponent3D>(types);
 };
 
 TEST_F(NodeTree3DTest, ComposesNestedTransformsLikeTheProductOfTheirMatrices) {
@@ -465,6 +518,66 @@ TEST_F(NodeTree3DTest, PassesVisibilityAndTheEnabledStateToDescendants) {
     EXPECT_FALSE(child.isWorldVisible());
     EXPECT_FALSE(child.isWorldEnabled());
     EXPECT_TRUE(child.isEnabled());
+}
+
+// A command that arrives late rolls the tree back to its step, which brings back the crate that went with its key, data and component and takes away the node that came, and the steps that play again reach the hash and the keys of a tree that had the command in time.
+TEST_F(NodeTree3DTest, ReplaysALateCommandFromTheSnapshotsToTheHashAndKeysOfATreeThatHadItInTime) {
+    Simulation onTime(spinner);
+    for (std::uint64_t step = 0; step < 10; ++step) {
+        onTime.play(step, true);
+    }
+
+    Simulation late(spinner);
+    core::StatePart<NodeTree3D> part(*late.tree);
+    for (std::uint64_t step = 0; step < 10; ++step) {
+        (void)part.save(step);
+        late.play(step, false);
+    }
+
+    const std::uint64_t made = late.made;
+    const std::uint64_t crate = late.crate.getKey();
+    EXPECT_NE(late.tree->computeStateHash(), onTime.tree->computeStateHash());
+
+    part.restore(3);
+    ASSERT_TRUE(late.crate.isValid());
+    EXPECT_EQ(late.crate.getKey(), crate);
+    EXPECT_EQ(late.crate.getData().at("coins"), 3);
+    EXPECT_TRUE(late.crate.findComponent(spinner).isValid());
+    EXPECT_FALSE(late.tree->findByKey(made).isValid());
+    EXPECT_EQ(late.arm.getParent(), late.base);
+    EXPECT_TRUE(late.base.isEnabled());
+    EXPECT_EQ(late.tree->size(), 3U);
+
+    std::array<std::uint64_t, 10> hashes{};
+    for (std::uint64_t step = 3; step < 10; ++step) {
+        hashes[step] = part.save(step);
+        late.play(step, true);
+    }
+
+    EXPECT_EQ(late.tree->computeStateHash(), onTime.tree->computeStateHash());
+    EXPECT_EQ(late.made, made);
+    EXPECT_EQ(late.made, onTime.made);
+    expectNear(late.arm.getWorldPosition(), onTime.arm.getWorldPosition());
+    expectNear(late.arm.getRotation(), onTime.arm.getRotation());
+    EXPECT_EQ(late.tree->findTagged("spawned").size(), 1U);
+
+    // A tree whose nodes and components stay the same rolls back and saves again without allocating.
+    std::array<std::uint64_t, 10> again{};
+    const test::AllocationTracker tracker;
+    for (std::uint64_t step = 7; step < 10; ++step) {
+        part.restore(step);
+        again[step] = part.save(step);
+    }
+
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    for (std::uint64_t step = 7; step < 10; ++step) {
+        EXPECT_EQ(again[step], hashes[step]) << step;
+    }
+
+    // A state belongs to the tree that saved it.
+    nodes::NodeTree::State state;
+    onTime.tree->save(state);
+    EXPECT_THROW(NodeTree3D::create()->restore(state), std::invalid_argument);
 }
 
 } // namespace haylen::nodes3d

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -13,6 +14,7 @@
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Signal.hpp"
@@ -34,6 +36,30 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     // Updates of at least this many nodes run on the worker pool when `update` has a job system.
     static constexpr std::size_t kParallelNodes = 4096;
+
+    // The tree in one step, which `save` copies and `restore` takes back, so the snapshots of a simulation hold the tree through a `core::StatePart`: every node in the order of a walk from the roots, with its slot, its generation, the slot of its parent or -1 at the roots, whether it is on, its name, the ids of its tags, its data and the local state of its dimension, the components of the tree, and the slots that the tree gives the nodes it adds next.
+    struct State {
+        struct Entry {
+            std::uint32_t index = 0;
+            std::uint32_t generation = 0;
+            std::int32_t parent = -1;
+            bool enabled = true;
+            std::string name{};
+            core::Json data{};
+            std::vector<std::uint32_t> tags{};
+        };
+
+        std::vector<Entry> nodes{};
+
+        // The local state of the dimension of each node in the order of `nodes`, the same count of words for every node, with floats as their bits.
+        std::vector<std::uint32_t> local{};
+        ComponentStore::State components{};
+
+        // The generation of every slot that the tree used, the free slots in the order the tree takes them and the count of the slots that the tree used.
+        std::vector<std::uint32_t> generations{};
+        std::vector<std::int32_t> freeSlots{};
+        std::size_t slots = 0;
+    };
 
     virtual ~NodeTree() = default;
 
@@ -79,6 +105,15 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     [[nodiscard]] std::span<const std::uint32_t> getSubtreeEnds() const noexcept {
         return subtreeEnds;
     }
+
+    // Copies the tree into the state of a step. Once the state grew to the size of the tree, it allocates nothing for a tree whose nodes kept their names, tags and data, unless a property of a component holds text or a list.
+    void save(State& state) const;
+
+    // Takes the tree back to a state that `save` copied from it, so the steps after it play again with the same keys: the nodes that the state lacks go, deepest first, through the listeners of their going, the nodes that went since come back under their keys with their name, tags, data and the components of their types, and every node takes its parent, its place among its siblings, whether it is on and its local state, without events. Every component takes the values of its properties marked `serialize` where they differ, and a component that went, or whose place in its pool changed, comes back from the defaults of its type with those values, so a component whose state its values do not carry joins the snapshots through a part of its own. The data tables of Lua of the nodes that come back start empty. Throws `std::invalid_argument` for a state that this tree did not save, before it changes anything.
+    void restore(const State& state);
+
+    // The hash of the nodes, their components and the slots of the tree, which is the same on every platform for trees in the same state.
+    [[nodiscard]] std::uint64_t computeStateHash() const;
 
     // Starts or stops keeping the slots of the nodes whose world state an update computed again, which `takeMoved` hands out, for the one part that follows the nodes that move, such as the meshes of the nodes. A tree keeps none unless one part asks, so an update allocates nothing for them.
     void setTrackingMoves(bool value);
@@ -158,6 +193,18 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Writes the local state of the node into its description, leaving out the values that equal their defaults.
     virtual void writeLocal(std::uint32_t index, core::Json& description) const = 0;
 
+    // The most words of 32 bits that the local state of the dimension of one node takes in a saved state.
+    static constexpr std::size_t kMaxLocalWords = 16;
+
+    // The words of 32 bits that the local state of the dimension of one node takes in a saved state, at most `kMaxLocalWords`.
+    [[nodiscard]] virtual std::size_t getLocalStateSize() const noexcept = 0;
+
+    // Writes the local state of the dimension of the node into its words, with floats as their bits.
+    virtual void saveLocal(std::uint32_t index, std::span<std::uint32_t> words) const noexcept = 0;
+
+    // Gives the node the local state of its words, and returns whether it changed.
+    virtual bool restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) noexcept = 0;
+
     // Marks that the local state of the node changed, so its subtree computes its world state again.
     void markChanged(std::uint32_t index);
 
@@ -222,6 +269,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     static constexpr std::size_t kEvents = 5;
 
+    // The place of a slot that no node of a restored state holds.
+    static constexpr std::uint32_t kAbsent = std::numeric_limits<std::uint32_t>::max();
+
     // Pieces of at least this many nodes each update as one job.
     static constexpr std::size_t kParallelGrain = 1024;
 
@@ -277,6 +327,21 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
         }
     };
 
+    // Mixes the data of a node into a hash, objects in the order of their keys.
+    static void mixData(core::Fnv1a<std::uint64_t>& hash, const core::Json& value);
+
+    // Returns the node after the node in the order of a walk from the roots, or `kNone` after the last, without a stack.
+    [[nodiscard]] std::int32_t walkAfter(std::int32_t index) const noexcept;
+
+    // Whether the node at the slot is a node of the state that `restore` takes back, by the place of each slot among the nodes of the state.
+    [[nodiscard]] bool isRestored(const State& state, std::size_t slot) const noexcept;
+
+    // Finds the place of each slot among the nodes of the state, and throws `std::invalid_argument` for a state that does not fit this tree, before `restore` changes anything.
+    void prepareRestore(const State& state);
+
+    // Takes back the nodes, the slots and the hierarchy of the state, which `restore` then gives their details, local state and components.
+    void restoreNodes(const State& state);
+
     [[nodiscard]] std::int32_t allocate();
     void link(std::int32_t index, std::int32_t parent);
     void unlink(std::int32_t index) noexcept;
@@ -286,6 +351,8 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     void setParent(std::uint32_t index, std::int32_t parent, bool keepWorld);
     void setEnabled(std::uint32_t index, bool value);
     void addTag(std::uint32_t index, std::string_view tag);
+    void addTagId(std::uint32_t index, std::uint32_t id);
+    void restoreTags(std::uint32_t index, std::span<const std::uint32_t> ids);
     void removeTag(std::uint32_t index, std::string_view tag);
     void removeTagId(std::uint32_t index, std::uint32_t id) noexcept;
     void dropTags(std::uint32_t index) noexcept;
@@ -309,6 +376,12 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     std::vector<Link> links;
     std::vector<Detail> details;
     std::vector<std::int32_t> freeSlots;
+
+    // The slots that the tree used, which a restore takes back below the size of the arrays, so the next node that needs a new slot takes the one it took in the step.
+    std::size_t slotCount = 0;
+
+    // The place of each slot among the nodes of the state that a restore takes back, or `kAbsent` for a slot that no node of the state holds.
+    std::vector<std::uint32_t> restoring;
     std::vector<std::int32_t> walk;
     std::unordered_map<std::uint64_t, std::shared_ptr<Watchers>> watchers;
 
