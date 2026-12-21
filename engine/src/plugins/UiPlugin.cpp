@@ -1179,6 +1179,10 @@ void UiPlugin::add(Mounted entry) {
         entry.drawLayer = entry.screen != nullptr ? kPresentationLayer : entry.layer;
     }
 
+    if (entry.screen == nullptr) {
+        context->getHandover().give(*context, *entry.gui);
+    }
+
     // A GUI that comes or goes changes the screen, so an app that redraws on change draws the next frame.
     const std::shared_ptr<ui::Gui> gui = entry.gui;
     guis.push_back(std::move(entry));
@@ -1518,7 +1522,14 @@ std::string UiPlugin::loadTheme(core::Engine& engine, std::string_view path, std
 }
 
 // An editor may still be writing a file when it is seen, so a theme that fails to build waits for the next save.
+// The code that a hot reload runs next may mount the GUIs again, so the GUIs that show now keep what the person did to them for the GUIs that take their place.
 void UiPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths) {
+    for (const Mounted& entry : guis) {
+        if (entry.screen == nullptr) {
+            context->getHandover().keep(*entry.gui);
+        }
+    }
+
     for (const std::string& path : paths) {
         if (!io::Path::isInside(path, io::Path::kContentDirectory)) {
             continue;

@@ -214,6 +214,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   ui/CollectionLuaTests.cpp
   ui/ComponentTests.cpp
   ui/GestureLuaTests.cpp
+  ui/GuiReloadTests.cpp
   ui/ImageLibraryTests.cpp
   ui/InspectorTests.cpp
   ui/MessageTests.cpp
