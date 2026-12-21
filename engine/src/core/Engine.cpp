@@ -54,7 +54,7 @@
 #include "platform/RuntimeServices.hpp"
 #include "plugins/BuiltInPlugins.hpp"
 #include "plugins/InputPlugin.hpp"
-#include "plugins/ViewportPlugin.hpp"
+#include "viewport/ViewportPlugin.hpp"
 
 namespace haylen::core {
 
@@ -486,7 +486,7 @@ std::string_view Engine::getLaunchReason() const noexcept {
 
 void Engine::setSafeAreaSimulation(std::optional<platform::SafeAreaSimulation> value) {
     state->platform->setSafeAreaSimulation(std::move(value));
-    if (plugins::ViewportPlugin* viewport = findService<plugins::ViewportPlugin>()) {
+    if (viewport::ViewportPlugin* viewport = findService<viewport::ViewportPlugin>()) {
         viewport->remap();
     }
 }

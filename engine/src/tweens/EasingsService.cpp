@@ -1,4 +1,4 @@
-#include "plugins/EasingsService.hpp"
+#include "tweens/EasingsService.hpp"
 
 #include <format>
 #include <stdexcept>
@@ -8,9 +8,9 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/math/EasingCurve.hpp"
 
-namespace haylen::plugins {
+namespace haylen::tweens {
 
-HaylenHandle EasingsService::add(std::string_view name, tweens::EasingClient easing, HaylenOwner owner) {
+HaylenHandle EasingsService::add(std::string_view name, EasingClient easing, HaylenOwner owner) {
     const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     auto removal = std::make_unique<core::LifetimeSource>();
     const core::Lifetime removed = removal->getLifetime();
@@ -44,7 +44,7 @@ void EasingsService::remove(HaylenHandle easing) {
     added.erase(found);
 }
 
-float EasingsService::apply(const tweens::EasingClient& easing, const core::Lifetime& owner, const core::Lifetime& removal, const std::string& name, float progress) {
+float EasingsService::apply(const EasingClient& easing, const core::Lifetime& owner, const core::Lifetime& removal, const std::string& name, float progress) {
     if (owner.isEnded() || removal.isEnded()) {
         throw std::logic_error(std::format("The easing curve \"{}\" was removed while a tween still eased with it. Remove a curve once the tweens that ease with it ended.", name));
     }
@@ -52,4 +52,4 @@ float EasingsService::apply(const tweens::EasingClient& easing, const core::Life
     return easing.apply(progress);
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::tweens

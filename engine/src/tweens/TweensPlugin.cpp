@@ -1,4 +1,4 @@
-#include "plugins/TweensPlugin.hpp"
+#include "tweens/TweensPlugin.hpp"
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/Engine.hpp"
@@ -9,15 +9,15 @@
 #include "haylen/tweens/EasingsClient.hpp"
 #include "haylen/tweens/TweensClient.hpp"
 
-namespace haylen::plugins {
+namespace haylen::tweens {
 
 void TweensPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.tweens");
     definition.setName("Tweens");
     definition.provide(manager);
     definition.provide(curves);
-    definition.provide(tweens::TweensClient::kName, tweensService.getObject());
-    definition.provide(tweens::EasingsClient::kName, easingsService.getObject());
+    definition.provide(TweensClient::kName, tweensService.getObject());
+    definition.provide(EasingsClient::kName, easingsService.getObject());
     definition.hook<&TweensPlugin::followSystem>(core::Stages::kPlatform);
     definition.hook<&TweensPlugin::stepTweens>(core::Stages::kFixedUpdate);
     definition.hook<&TweensPlugin::updateTweens>(core::Stages::kUpdate);
@@ -52,4 +52,4 @@ void TweensPlugin::updateTweens(core::Engine& engine, const core::Plugin::StageC
     tweensService.forgetEnded();
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::tweens

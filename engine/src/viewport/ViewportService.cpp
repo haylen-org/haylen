@@ -1,17 +1,17 @@
-#include "plugins/ViewportService.hpp"
+#include "viewport/ViewportService.hpp"
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/Viewport.hpp"
-#include "plugins/ViewportPlugin.hpp"
+#include "viewport/ViewportPlugin.hpp"
 
-namespace haylen::plugins {
+namespace haylen::viewport {
 
-viewport::ViewportClient::Mapping ViewportService::getMapping() noexcept {
+ViewportClient::Mapping ViewportService::getMapping() noexcept {
     const graphics::Viewport& mapping = plugin.getMapping();
     return {.framebufferSize = mapping.getFramebufferSize(), .designSize = mapping.getDesignSize(), .scaling = mapping.getScaling(), .pixelRect = mapping.getPixelRect(), .visibleRect = mapping.getVisibleRect(), .safeRect = mapping.getSafeRect(), .next = nullptr};
 }
 
-void ViewportService::setScaling(viewport::ScalingPolicy scaling) noexcept {
+void ViewportService::setScaling(ScalingPolicy scaling) noexcept {
     plugin.setScaling(scaling);
 }
 
@@ -31,4 +31,4 @@ math::Vec2 ViewportService::toFramebuffer(math::Vec2 point) noexcept {
     return plugin.getMapping().toFramebuffer(point);
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::viewport

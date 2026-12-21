@@ -847,7 +847,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/DevicesService.cpp
   src/plugins/FiltersService.cpp
   src/plugins/GlyphSetsService.cpp
-  src/plugins/EasingsService.cpp
   src/plugins/GltfPlugin.cpp
   src/plugins/Graphics2DPlugin.cpp
   src/plugins/Graphics3DPlugin.cpp
@@ -861,23 +860,17 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Physics2DPlugin.cpp
   src/plugins/Physics3DPlugin.cpp
   src/plugins/PlatformPlugin.cpp
-  src/plugins/PluginScene.cpp
   src/plugins/RecognizersService.cpp
   src/plugins/ReturnHoldPlugin.cpp
-  src/plugins/SceneTypesService.cpp
-  src/plugins/ScenesPlugin.cpp
-  src/plugins/ScenesService.cpp
   src/plugins/TextPlugin.cpp
   src/plugins/TiledPlugin.cpp
-  src/plugins/TimersPlugin.cpp
-  src/plugins/TimersService.cpp
-  src/plugins/TweensPlugin.cpp
   src/plugins/UsersService.cpp
-  src/plugins/TweensService.cpp
-  src/plugins/ViewportPlugin.cpp
-  src/plugins/ViewportService.cpp
   src/plugins/UiPlugin.cpp
   src/plugins/VideoPlugin.cpp
+  src/scenes/PluginScene.cpp
+  src/scenes/SceneTypesService.cpp
+  src/scenes/ScenesPlugin.cpp
+  src/scenes/ScenesService.cpp
   src/storage/Preferences.cpp
   src/storage/JsonSettingsSection.cpp
   src/storage/PreferencesService.cpp
@@ -922,6 +915,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/SystemFonts.cpp
   src/text/TextFit.cpp
   src/text/TrueTypeFont.cpp
+  src/timers/TimersPlugin.cpp
+  src/timers/TimersService.cpp
+  src/tweens/EasingsService.cpp
+  src/tweens/TweensPlugin.cpp
+  src/tweens/TweensService.cpp
   src/ui/accessibility/AccessibilityTree.cpp
   src/ui/AlertScreen.cpp
   src/ui/Anchor.cpp
@@ -1118,6 +1116,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/tools/UndoStack.cpp
   src/ui/Typography.cpp
   src/ui/Widgets.cpp
+  src/viewport/ViewportPlugin.cpp
+  src/viewport/ViewportService.cpp
 )
 
 # The folder of the executable comes from the system interface of the build, and a system without one tells none.

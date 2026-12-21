@@ -32,7 +32,7 @@
 #include "platform/LinkRelay.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/ScreenRelay.hpp"
-#include "plugins/ViewportPlugin.hpp"
+#include "viewport/ViewportPlugin.hpp"
 
 namespace haylen::platform {
 
@@ -382,7 +382,7 @@ void EnginePlatform::refreshForegroundState() {
 void EnginePlatform::applyWindowAttachment(bool attached) {
     if (windowAttached != attached) {
         windowAttached = attached;
-        if (plugins::ViewportPlugin* viewport = engine.findService<plugins::ViewportPlugin>()) {
+        if (viewport::ViewportPlugin* viewport = engine.findService<viewport::ViewportPlugin>()) {
             viewport->remap();
         }
         engine.requestRedraw();

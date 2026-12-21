@@ -1,4 +1,4 @@
-#include "plugins/ScenesService.hpp"
+#include "scenes/ScenesService.hpp"
 
 #include <cmath>
 #include <format>
@@ -15,23 +15,23 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/TransitionEffect.hpp"
 
-namespace haylen::plugins {
+namespace haylen::scenes {
 
-HaylenHandle ScenesService::push(std::string_view type, const scenes::ScenesClient::Change& options) {
+HaylenHandle ScenesService::push(std::string_view type, const ScenesClient::Change& options) {
     core::SceneManager::Options change = toOptions(options);
     std::shared_ptr<PluginScene> scene = makeScene(type);
     stack.push(scene, std::move(change));
     return scene->getHandle();
 }
 
-HaylenHandle ScenesService::replace(std::string_view type, const scenes::ScenesClient::Change& options) {
+HaylenHandle ScenesService::replace(std::string_view type, const ScenesClient::Change& options) {
     core::SceneManager::Options change = toOptions(options);
     std::shared_ptr<PluginScene> scene = makeScene(type);
     stack.replace(scene, std::move(change));
     return scene->getHandle();
 }
 
-void ScenesService::pop(const scenes::ScenesClient::Change& options) {
+void ScenesService::pop(const ScenesClient::Change& options) {
     core::SceneManager::Options change = toOptions(options);
     stack.pop(std::move(change.transition), std::move(change.completion));
 }
@@ -59,7 +59,7 @@ void ScenesService::forgetEnded() {
 }
 
 std::shared_ptr<PluginScene> ScenesService::makeScene(std::string_view type) {
-    const std::optional<scenes::SceneTypeClient> found = types.find(type);
+    const std::optional<SceneTypeClient> found = types.find(type);
     if (!found) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("There is no type of scene named \"{}\". Add the type with \"SceneTypes.add\" first.", type));
     }
@@ -71,7 +71,7 @@ std::shared_ptr<PluginScene> ScenesService::makeScene(std::string_view type) {
 }
 
 // A transition with a duration draws the effect of its name, and a change without a name switches the scenes at once.
-core::SceneManager::Transition ScenesService::toTransition(const scenes::ScenesClient::Change& options) const {
+core::SceneManager::Transition ScenesService::toTransition(const ScenesClient::Change& options) const {
     if (!std::isfinite(options.seconds) || options.seconds < 0.0F) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The seconds of a transition must be a finite number of 0 or more.");
     }
@@ -106,7 +106,7 @@ core::SceneManager::Transition ScenesService::toTransition(const scenes::ScenesC
 }
 
 // The callback is held before anything else can fail, so a refused change releases it too, and its owner releases it when it ends before the change.
-core::SceneManager::Completion ScenesService::toCompletion(const scenes::ScenesClient::Change& options) const {
+core::SceneManager::Completion ScenesService::toCompletion(const ScenesClient::Change& options) const {
     core::ContractCallback ended(options.ended);
     if (!ended.isPresent()) {
         return {};
@@ -121,17 +121,17 @@ core::SceneManager::Completion ScenesService::toCompletion(const scenes::ScenesC
         }
 
         const std::string message = result.error ? result.error->getMessage() : std::string();
-        const HaylenScenesScenesEnded arguments = scenes::ScenesClient::Ended::toC({.outcome = result.outcome, .message = message, .next = nullptr});
+        const HaylenScenesScenesEnded arguments = ScenesClient::Ended::toC({.outcome = result.outcome, .message = message, .next = nullptr});
         callback->invoke(arguments.header);
     };
     // clang-format on
 }
 
-core::SceneManager::Options ScenesService::toOptions(const scenes::ScenesClient::Change& options) const {
+core::SceneManager::Options ScenesService::toOptions(const ScenesClient::Change& options) const {
     core::SceneManager::Completion completion = toCompletion(options);
     core::SceneManager::Options change{.transition = toTransition(options), .parameters = options.parameters};
     change.completion = std::move(completion);
     return change;
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::scenes

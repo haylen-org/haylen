@@ -1,4 +1,4 @@
-#include "plugins/ViewportPlugin.hpp"
+#include "viewport/ViewportPlugin.hpp"
 
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
@@ -12,14 +12,14 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/viewport/ViewportClient.hpp"
 
-namespace haylen::plugins {
+namespace haylen::viewport {
 
 void ViewportPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.viewport");
     definition.setName("Viewport");
     definition.provide(*this);
     definition.provide(mapping);
-    definition.provide(viewport::ViewportClient::kName, service.getObject());
+    definition.provide(ViewportClient::kName, service.getObject());
     definition.require(platform::SafeAreaClient::kName, safeAreaObject);
     definition.require(platform::TurnScreenClient::kName, turnScreenObject, core::PluginDefinition::Need::Optional);
     definition.hook<&ViewportPlugin::mapFrame>(core::Stages::kPlatform);
@@ -74,13 +74,13 @@ bool ViewportPlugin::map(math::Vec2 framebuffer) {
     const platform::EdgeInsets safeArea = platform::SafeAreaClient(safeAreaObject).getInsets();
     const math::Insets safeInsets{.left = safeArea.left, .top = safeArea.top, .right = safeArea.right, .bottom = safeArea.bottom};
     const bool otherShape = isWindowOfOtherShape(framebuffer);
-    const bool fitting = scaling == viewport::ScalingPolicy::Fit || scaling == viewport::ScalingPolicy::PixelPerfect;
-    const viewport::ScalingPolicy policy = otherShape && !fitting ? viewport::ScalingPolicy::Fit : scaling;
+    const bool fitting = scaling == ScalingPolicy::Fit || scaling == ScalingPolicy::PixelPerfect;
+    const ScalingPolicy policy = otherShape && !fitting ? ScalingPolicy::Fit : scaling;
     mapping.update(framebuffer, getOrientedDesignSize(framebuffer), policy, safeInsets, engine->getWindow().getDpiScale());
     return otherShape;
 }
 
-void ViewportPlugin::setScaling(viewport::ScalingPolicy value) {
+void ViewportPlugin::setScaling(ScalingPolicy value) {
     scaling = value;
     remap();
 }
@@ -134,4 +134,4 @@ void ViewportPlugin::showTurnScreen(bool value) {
     turnScreen.show({.orientation = turned, .background = splash.background, .darkBackground = splash.darkBackground.value_or(splash.background)});
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::viewport

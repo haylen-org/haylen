@@ -1,4 +1,4 @@
-#include "plugins/TimersService.hpp"
+#include "timers/TimersService.hpp"
 
 #include <cmath>
 #include <format>
@@ -11,16 +11,16 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 
-namespace haylen::plugins {
+namespace haylen::timers {
 
 // The callback is held before anything can fail, so a refused timer releases it too.
-HaylenHandle TimersService::after(float seconds, HaylenCallback fired, const timers::TimersClient::Options& options) {
+HaylenHandle TimersService::after(float seconds, HaylenCallback fired, const TimersClient::Options& options) {
     std::function<void()> run = makeRun(fired, next, seconds, options.owner);
     const core::TimerScheduler::Options scheduled = toScheduled(options);
     return keep(timers.after(seconds, std::move(run), scheduled));
 }
 
-HaylenHandle TimersService::every(float seconds, HaylenCallback fired, const timers::TimersClient::Options& options) {
+HaylenHandle TimersService::every(float seconds, HaylenCallback fired, const TimersClient::Options& options) {
     std::function<void()> run = makeRun(fired, next, seconds, options.owner);
     if (options.count == 0) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A repeating timer needs a positive count, or -1 to repeat until it is cancelled.");
@@ -66,13 +66,13 @@ std::function<void()> TimersService::makeRun(HaylenCallback fired, HaylenHandle 
 
     // clang-format off
     return [callback, id] {
-        const HaylenTimersTimersFired arguments = timers::TimersClient::Fired::toC({.timer = id, .next = nullptr});
+        const HaylenTimersTimersFired arguments = TimersClient::Fired::toC({.timer = id, .next = nullptr});
         callback->invoke(arguments.header);
     };
     // clang-format on
 }
 
-core::TimerScheduler::Options TimersService::toScheduled(const timers::TimersClient::Options& options) const {
+core::TimerScheduler::Options TimersService::toScheduled(const TimersClient::Options& options) const {
     return {.processMode = options.processMode, .parentMode = {}, .unscaled = options.unscaled, .owner = lifetimes->toLifetime(options.owner)};
 }
 
@@ -91,4 +91,4 @@ core::Connection& TimersService::find(HaylenHandle timer) {
     return found->second;
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::timers

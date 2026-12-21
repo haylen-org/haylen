@@ -14,21 +14,21 @@ namespace haylen::core {
 class LifetimesService;
 }
 
-namespace haylen::plugins {
+namespace haylen::scenes {
 
 // The provider of `haylen.scenes.SceneTypes`, which keeps the types of scenes that plugins add by name while their owners last and they were not removed.
-class SceneTypesService final : public scenes::SceneTypesProvider {
+class SceneTypesService final : public SceneTypesProvider {
   public:
     // Takes the owners of the kernel once the engine starts the plugin.
     void start(const core::LifetimesService& owners) noexcept {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, scenes::SceneTypeClient type, HaylenOwner owner) override;
+    [[nodiscard]] HaylenHandle add(std::string_view name, SceneTypeClient type, HaylenOwner owner) override;
     void remove(HaylenHandle type) override;
 
     // Returns the type of the name, or nothing for a name that no type holds.
-    [[nodiscard]] std::optional<scenes::SceneTypeClient> find(std::string_view name) const;
+    [[nodiscard]] std::optional<SceneTypeClient> find(std::string_view name) const;
 
     // Forgets every type, which the stop of the app needs.
     void clear() noexcept {
@@ -38,7 +38,7 @@ class SceneTypesService final : public scenes::SceneTypesProvider {
   private:
     struct Entry {
         std::string name;
-        scenes::SceneTypeClient type;
+        SceneTypeClient type;
         core::Lifetime owner;
     };
 
@@ -49,4 +49,4 @@ class SceneTypesService final : public scenes::SceneTypesProvider {
     HaylenHandle next = 1;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::scenes

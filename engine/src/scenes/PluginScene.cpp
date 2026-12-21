@@ -1,13 +1,13 @@
-#include "plugins/PluginScene.hpp"
+#include "scenes/PluginScene.hpp"
 
 #include <utility>
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/SceneLoad.hpp"
 
-namespace haylen::plugins {
+namespace haylen::scenes {
 
-PluginScene::PluginScene(std::string typeName, scenes::SceneTypeClient sceneType, HaylenHandle scene, core::LifetimesService& owners) : name(std::move(typeName)), type(sceneType), handle(scene), lifetimes(owners), owner(owners.create({.parent = 0, .next = nullptr})) {}
+PluginScene::PluginScene(std::string typeName, SceneTypeClient sceneType, HaylenHandle scene, core::LifetimesService& owners) : name(std::move(typeName)), type(sceneType), handle(scene), lifetimes(owners), owner(owners.create({.parent = 0, .next = nullptr})) {}
 
 PluginScene::~PluginScene() {
     lifetimes.end(owner);
@@ -65,4 +65,4 @@ void PluginScene::ui(core::Engine&) {
     type.ui(handle);
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::scenes

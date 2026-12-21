@@ -14,10 +14,10 @@ namespace haylen::core {
 class LifetimesService;
 }
 
-namespace haylen::plugins {
+namespace haylen::timers {
 
 // The provider of `haylen.timers.Timers`, which starts the timers of plugins on the scheduler of the timers plugin. A cancelled timer never runs again and the scheduler releases its callback on the frame thread once the update that follows ends, the end of its owner releases the callback at once, and its handle goes stale once the update that ended it is over.
-class TimersService final : public timers::TimersProvider {
+class TimersService final : public TimersProvider {
   public:
     explicit TimersService(core::TimerScheduler& scheduler) noexcept : timers(scheduler) {}
 
@@ -26,8 +26,8 @@ class TimersService final : public timers::TimersProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle after(float seconds, HaylenCallback fired, const timers::TimersClient::Options& options) override;
-    [[nodiscard]] HaylenHandle every(float seconds, HaylenCallback fired, const timers::TimersClient::Options& options) override;
+    [[nodiscard]] HaylenHandle after(float seconds, HaylenCallback fired, const TimersClient::Options& options) override;
+    [[nodiscard]] HaylenHandle every(float seconds, HaylenCallback fired, const TimersClient::Options& options) override;
     void cancel(HaylenHandle timer) override;
     void pause(HaylenHandle timer) override;
     void resume(HaylenHandle timer) override;
@@ -38,7 +38,7 @@ class TimersService final : public timers::TimersProvider {
 
   private:
     [[nodiscard]] std::function<void()> makeRun(HaylenCallback fired, HaylenHandle id, float seconds, HaylenOwner owner);
-    [[nodiscard]] core::TimerScheduler::Options toScheduled(const timers::TimersClient::Options& options) const;
+    [[nodiscard]] core::TimerScheduler::Options toScheduled(const TimersClient::Options& options) const;
     [[nodiscard]] HaylenHandle keep(core::Connection connection);
     [[nodiscard]] core::Connection& find(HaylenHandle timer);
 
@@ -48,4 +48,4 @@ class TimersService final : public timers::TimersProvider {
     HaylenHandle next = 1;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::timers

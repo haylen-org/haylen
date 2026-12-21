@@ -5,17 +5,17 @@
 #include "haylen/viewport/ViewportClient.hpp"
 #include "haylen/viewport/ViewportProvider.hpp"
 
-namespace haylen::plugins {
+namespace haylen::viewport {
 
 class ViewportPlugin;
 
 // The provider of `haylen.viewport.Viewport`, which reads and changes the mapping of the viewport plugin.
-class ViewportService final : public viewport::ViewportProvider {
+class ViewportService final : public ViewportProvider {
   public:
     explicit ViewportService(ViewportPlugin& owner) noexcept : plugin(owner) {}
 
-    [[nodiscard]] viewport::ViewportClient::Mapping getMapping() noexcept override;
-    void setScaling(viewport::ScalingPolicy scaling) noexcept override;
+    [[nodiscard]] ViewportClient::Mapping getMapping() noexcept override;
+    void setScaling(ScalingPolicy scaling) noexcept override;
     void setDesignSize(math::Vec2 size) override;
     [[nodiscard]] math::Vec2 toDesign(math::Vec2 point) noexcept override;
     [[nodiscard]] math::Vec2 toFramebuffer(math::Vec2 point) noexcept override;
@@ -24,4 +24,4 @@ class ViewportService final : public viewport::ViewportProvider {
     ViewportPlugin& plugin;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::viewport

@@ -1,4 +1,4 @@
-#include "plugins/ScenesPlugin.hpp"
+#include "scenes/ScenesPlugin.hpp"
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/Engine.hpp"
@@ -10,14 +10,14 @@
 #include "haylen/scenes/SceneTypesClient.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
 
-namespace haylen::plugins {
+namespace haylen::scenes {
 
 void ScenesPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.scenes");
     definition.setName("Scenes");
     definition.provide(manager);
-    definition.provide(scenes::ScenesClient::kName, scenesService.getObject());
-    definition.provide(scenes::SceneTypesClient::kName, typesService.getObject());
+    definition.provide(ScenesClient::kName, scenesService.getObject());
+    definition.provide(SceneTypesClient::kName, typesService.getObject());
     definition.hook<&ScenesPlugin::followChange>(core::Stages::kPlatform);
     definition.hook<&ScenesPlugin::stepScenes>(core::Stages::kFixedUpdate, {.before = {"haylen.tweens", "haylen.nodes3d", "haylen.lua"}, .after = {}});
     definition.hook<&ScenesPlugin::updateScenes>(core::Stages::kUpdate, {.before = {}, .after = {"haylen.lua"}});
@@ -91,4 +91,4 @@ void ScenesPlugin::renderInterfaces(core::Engine&, const core::Plugin::StageCont
     manager.ui(*context.view);
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::scenes

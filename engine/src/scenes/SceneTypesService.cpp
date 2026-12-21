@@ -1,4 +1,4 @@
-#include "plugins/SceneTypesService.hpp"
+#include "scenes/SceneTypesService.hpp"
 
 #include <algorithm>
 #include <format>
@@ -6,9 +6,9 @@
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 
-namespace haylen::plugins {
+namespace haylen::scenes {
 
-HaylenHandle SceneTypesService::add(std::string_view name, scenes::SceneTypeClient type, HaylenOwner owner) {
+HaylenHandle SceneTypesService::add(std::string_view name, SceneTypeClient type, HaylenOwner owner) {
     const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     const std::size_t dot = name.find('.');
     if (dot == std::string_view::npos || dot == 0 || dot + 1 == name.size()) {
@@ -34,7 +34,7 @@ void SceneTypesService::remove(HaylenHandle type) {
     added.erase(found);
 }
 
-std::optional<scenes::SceneTypeClient> SceneTypesService::find(std::string_view name) const {
+std::optional<SceneTypeClient> SceneTypesService::find(std::string_view name) const {
     const auto found = std::ranges::find_if(added, [name](const auto& entry) { return entry.second.name == name && !entry.second.owner.isEnded(); });
     if (found == added.end()) {
         return std::nullopt;
@@ -47,4 +47,4 @@ void SceneTypesService::forgetEnded() {
     std::erase_if(added, [](const auto& entry) { return entry.second.owner.isEnded(); });
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::scenes

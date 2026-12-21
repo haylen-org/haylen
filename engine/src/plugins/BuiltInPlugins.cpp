@@ -31,20 +31,20 @@
 #include "plugins/GraphicsPlugin.hpp"
 #include "plugins/InputPlugin.hpp"
 #include "plugins/ReturnHoldPlugin.hpp"
-#include "plugins/ScenesPlugin.hpp"
 #include "plugins/TiledPlugin.hpp"
-#include "plugins/TimersPlugin.hpp"
-#include "plugins/TweensPlugin.hpp"
-#include "plugins/ViewportPlugin.hpp"
+#include "scenes/ScenesPlugin.hpp"
+#include "timers/TimersPlugin.hpp"
+#include "tweens/TweensPlugin.hpp"
+#include "viewport/ViewportPlugin.hpp"
 
 namespace haylen::plugins {
 
 void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
-    set.addBuiltIn(std::make_unique<ViewportPlugin>());
+    set.addBuiltIn(std::make_unique<viewport::ViewportPlugin>());
     set.addBuiltIn(std::make_unique<storage::StoragePlugin>());
     set.addBuiltIn(std::make_unique<InputPlugin>(host.getTextInput()));
-    set.addBuiltIn(std::make_unique<TimersPlugin>());
-    set.addBuiltIn(std::make_unique<TweensPlugin>());
+    set.addBuiltIn(std::make_unique<timers::TimersPlugin>());
+    set.addBuiltIn(std::make_unique<tweens::TweensPlugin>());
     set.addBuiltIn(std::make_unique<GraphicsPlugin>());
     set.addBuiltIn(std::make_unique<Graphics2DPlugin>());
     set.addBuiltIn(std::make_unique<Graphics3DPlugin>());
@@ -71,7 +71,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<ReturnHoldPlugin>(host));
     set.addBuiltIn(std::make_unique<net::NetPlugin>());
     set.addBuiltIn(std::make_unique<PlatformPlugin>());
-    set.addBuiltIn(std::make_unique<ScenesPlugin>());
+    set.addBuiltIn(std::make_unique<scenes::ScenesPlugin>());
 }
 
 } // namespace haylen::plugins

@@ -20,10 +20,10 @@ class TypeDescriptor;
 class TypeRegistry;
 } // namespace haylen::core
 
-namespace haylen::plugins {
+namespace haylen::tweens {
 
 // The provider of `haylen.tweens.Tweens`, which plays the tweens of plugins on the manager of the tweens plugin. A tween keeps its callback until it ends, and its handle goes stale once the update that ended it is over.
-class TweensService final : public tweens::TweensProvider {
+class TweensService final : public TweensProvider {
   public:
     TweensService(core::TweenManager& manager, const core::EasingRegistry& curves) noexcept : tweens(manager), easings(curves) {}
 
@@ -33,7 +33,7 @@ class TweensService final : public tweens::TweensProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const tweens::TweensClient::Options& options) override;
+    [[nodiscard]] HaylenHandle animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const TweensClient::Options& options) override;
     void kill(HaylenHandle tween) override;
     void complete(HaylenHandle tween) override;
     void pause(HaylenHandle tween) override;
@@ -48,8 +48,8 @@ class TweensService final : public tweens::TweensProvider {
 
   private:
     [[nodiscard]] const core::TypeDescriptor& requireObject(HaylenInstance object) const;
-    [[nodiscard]] static core::TweenProperty toProperty(const tweens::TweensClient::Options& options);
-    [[nodiscard]] std::shared_ptr<core::PropertyTween> makeTween(const core::TypeDescriptor& type, void* object, std::string_view property, const tweens::TweensClient::Options& options) const;
+    [[nodiscard]] static core::TweenProperty toProperty(const TweensClient::Options& options);
+    [[nodiscard]] std::shared_ptr<core::PropertyTween> makeTween(const core::TypeDescriptor& type, void* object, std::string_view property, const TweensClient::Options& options) const;
     [[nodiscard]] std::shared_ptr<core::Tween> find(HaylenHandle tween) const;
 
     core::TweenManager& tweens;
@@ -60,4 +60,4 @@ class TweensService final : public tweens::TweensProvider {
     HaylenHandle next = 1;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::tweens

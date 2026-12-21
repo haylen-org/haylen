@@ -10,18 +10,18 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
 #include "haylen/scenes/ScenesProvider.hpp"
-#include "plugins/PluginScene.hpp"
-#include "plugins/SceneTypesService.hpp"
+#include "scenes/PluginScene.hpp"
+#include "scenes/SceneTypesService.hpp"
 
 namespace haylen::core {
 class Engine;
 class LifetimesService;
 } // namespace haylen::core
 
-namespace haylen::plugins {
+namespace haylen::scenes {
 
 // The provider of `haylen.scenes.Scenes`, which changes the stack of the scenes plugin with scenes of the types that plugins added. A change keeps its callback until it ends or its owner ends, and the handle of a scene goes stale once the scene left the stack and unloaded.
-class ScenesService final : public scenes::ScenesProvider {
+class ScenesService final : public ScenesProvider {
   public:
     ScenesService(core::SceneManager& manager, const SceneTypesService& sceneTypes) noexcept : stack(manager), types(sceneTypes) {}
 
@@ -31,9 +31,9 @@ class ScenesService final : public scenes::ScenesProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle push(std::string_view type, const scenes::ScenesClient::Change& options) override;
-    [[nodiscard]] HaylenHandle replace(std::string_view type, const scenes::ScenesClient::Change& options) override;
-    void pop(const scenes::ScenesClient::Change& options) override;
+    [[nodiscard]] HaylenHandle push(std::string_view type, const ScenesClient::Change& options) override;
+    [[nodiscard]] HaylenHandle replace(std::string_view type, const ScenesClient::Change& options) override;
+    void pop(const ScenesClient::Change& options) override;
     [[nodiscard]] HaylenOwner getOwner(HaylenHandle scene) override;
     [[nodiscard]] std::uint32_t getDepth() noexcept override;
     [[nodiscard]] bool isTransitioning() noexcept override;
@@ -43,9 +43,9 @@ class ScenesService final : public scenes::ScenesProvider {
 
   private:
     [[nodiscard]] std::shared_ptr<PluginScene> makeScene(std::string_view type);
-    [[nodiscard]] core::SceneManager::Transition toTransition(const scenes::ScenesClient::Change& options) const;
-    [[nodiscard]] core::SceneManager::Completion toCompletion(const scenes::ScenesClient::Change& options) const;
-    [[nodiscard]] core::SceneManager::Options toOptions(const scenes::ScenesClient::Change& options) const;
+    [[nodiscard]] core::SceneManager::Transition toTransition(const ScenesClient::Change& options) const;
+    [[nodiscard]] core::SceneManager::Completion toCompletion(const ScenesClient::Change& options) const;
+    [[nodiscard]] core::SceneManager::Options toOptions(const ScenesClient::Change& options) const;
 
     core::SceneManager& stack;
     const SceneTypesService& types;
@@ -56,4 +56,4 @@ class ScenesService final : public scenes::ScenesProvider {
     HaylenHandle next = 1;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::scenes

@@ -1,4 +1,4 @@
-#include "plugins/TweensService.hpp"
+#include "tweens/TweensService.hpp"
 
 #include <cmath>
 #include <format>
@@ -13,10 +13,10 @@
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 
-namespace haylen::plugins {
+namespace haylen::tweens {
 
 // The callback is held before anything can fail, so a refused tween releases it too, and the slot of the tween holds it until the tween goes, which the frame thread does.
-HaylenHandle TweensService::animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const tweens::TweensClient::Options& options) {
+HaylenHandle TweensService::animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const TweensClient::Options& options) {
     auto callback = std::make_shared<core::ContractCallback>(finished);
     const core::TypeDescriptor& type = requireObject(object);
     std::shared_ptr<core::PropertyTween> tween = makeTween(type, object.pointer, property, options);
@@ -25,7 +25,7 @@ HaylenHandle TweensService::animate(HaylenInstance object, std::string_view prop
     if (callback->isPresent()) {
         // clang-format off
         tween->finished.connect([callback, id](bool completed) {
-            const HaylenTweensTweensFinished arguments = tweens::TweensClient::Finished::toC({.tween = id, .completed = completed, .next = nullptr});
+            const HaylenTweensTweensFinished arguments = TweensClient::Finished::toC({.tween = id, .completed = completed, .next = nullptr});
             callback->invoke(arguments.header);
         });
         // clang-format on
@@ -89,7 +89,7 @@ const core::TypeDescriptor& TweensService::requireObject(HaylenInstance object) 
     return type;
 }
 
-core::TweenProperty TweensService::toProperty(const tweens::TweensClient::Options& options) {
+core::TweenProperty TweensService::toProperty(const TweensClient::Options& options) {
     const bool hasStart = !options.from.isNil();
     const bool hasEnd = !options.to.isNil();
     if (hasStart && hasEnd) {
@@ -108,7 +108,7 @@ core::TweenProperty TweensService::toProperty(const tweens::TweensClient::Option
 }
 
 // The owner of the object ends the tween before it writes into an object that is gone, so a tween without one is refused.
-std::shared_ptr<core::PropertyTween> TweensService::makeTween(const core::TypeDescriptor& type, void* object, std::string_view property, const tweens::TweensClient::Options& options) const {
+std::shared_ptr<core::PropertyTween> TweensService::makeTween(const core::TypeDescriptor& type, void* object, std::string_view property, const TweensClient::Options& options) const {
     if (options.target == 0) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A tween needs the owner of its object in \"target\", so it never writes into an object that is gone.");
     }
@@ -151,4 +151,4 @@ std::shared_ptr<core::Tween> TweensService::find(HaylenHandle tween) const {
     return playing;
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::tweens

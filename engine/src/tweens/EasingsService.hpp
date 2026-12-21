@@ -16,10 +16,10 @@ namespace haylen::core {
 class LifetimesService;
 }
 
-namespace haylen::plugins {
+namespace haylen::tweens {
 
 // The provider of `haylen.tweens.Easings`, which adds the easing curves of plugins to the easing registry of the engine under their names. A curve calls the object of its plugin while its owner lasts and it was not removed, and a tween that still eases with it after that fails with a sentence that names the curve.
-class EasingsService final : public tweens::EasingsProvider {
+class EasingsService final : public EasingsProvider {
   public:
     explicit EasingsService(core::EasingRegistry& registry) noexcept : easings(registry) {}
 
@@ -28,7 +28,7 @@ class EasingsService final : public tweens::EasingsProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, tweens::EasingClient easing, HaylenOwner owner) override;
+    [[nodiscard]] HaylenHandle add(std::string_view name, EasingClient easing, HaylenOwner owner) override;
     void remove(HaylenHandle easing) override;
 
   private:
@@ -39,7 +39,7 @@ class EasingsService final : public tweens::EasingsProvider {
         std::unique_ptr<core::LifetimeSource> removal;
     };
 
-    [[nodiscard]] static float apply(const tweens::EasingClient& easing, const core::Lifetime& owner, const core::Lifetime& removal, const std::string& name, float progress);
+    [[nodiscard]] static float apply(const EasingClient& easing, const core::Lifetime& owner, const core::Lifetime& removal, const std::string& name, float progress);
 
     core::EasingRegistry& easings;
     const core::LifetimesService* lifetimes = nullptr;
@@ -47,4 +47,4 @@ class EasingsService final : public tweens::EasingsProvider {
     HaylenHandle next = 1;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::tweens

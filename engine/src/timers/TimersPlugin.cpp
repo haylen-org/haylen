@@ -1,4 +1,4 @@
-#include "plugins/TimersPlugin.hpp"
+#include "timers/TimersPlugin.hpp"
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/Engine.hpp"
@@ -7,13 +7,13 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/timers/TimersClient.hpp"
 
-namespace haylen::plugins {
+namespace haylen::timers {
 
 void TimersPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.timers");
     definition.setName("Timers");
     definition.provide(scheduler);
-    definition.provide(timers::TimersClient::kName, service.getObject());
+    definition.provide(TimersClient::kName, service.getObject());
     definition.hook<&TimersPlugin::countTime>(core::Stages::kPlatform);
     definition.hook<&TimersPlugin::fireTimers>(core::Stages::kUpdate);
 }
@@ -42,4 +42,4 @@ void TimersPlugin::fireTimers(core::Engine& engine, const core::Plugin::StageCon
     service.forgetEnded();
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::timers
