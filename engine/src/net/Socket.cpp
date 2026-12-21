@@ -81,8 +81,9 @@ Socket::Socket(core::JobSystem& jobSystem, std::string hostName, int portNumber,
 
     varn::runtime::Scheduler& scheduler = jobSystem.getScheduler();
     std::shared_ptr<varn::socket::ConnectAttempt> attempt;
-    if (options.tls) {
-        attempt = varn::socket::SocketTransport::connectTlsAsync(scheduler, host, port, timeoutMs, options.verify, kMaxQueuedBytes, std::move(connected));
+    if (options.security != Security::Plain) {
+        const bool verify = options.security == Security::Tls;
+        attempt = varn::socket::SocketTransport::connectTlsAsync(scheduler, host, port, timeoutMs, verify, kMaxQueuedBytes, std::move(connected));
     } else {
         attempt = varn::socket::SocketTransport::connectAsync(scheduler, host, port, timeoutMs, kMaxQueuedBytes, std::move(connected));
     }

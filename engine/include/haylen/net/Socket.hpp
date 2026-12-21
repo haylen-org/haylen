@@ -27,10 +27,16 @@ class Socket final {
         Closed,
     };
 
-    // With TLS the socket checks the certificate of the server against the roots of the system and its name against the host, unless `verify` is off, which only a test against a server of its own needs. An attempt that does not open within the connect timeout, above 0 and at most 3600 seconds, fails, and the timeout bounds the lookup of the host, the connection and the TLS handshake together. Without delay the socket sends small writes at once instead of gathering them. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access.
+    // A plain connection carries the bytes as they are. With TLS the socket encrypts the connection and checks the certificate of the server against the roots of the system and its name against the host, which only a test against a server of its own skips with TLS without verification.
+    enum class Security : std::uint8_t {
+        Plain,
+        Tls,
+        TlsUnverified,
+    };
+
+    // An attempt that does not open within the connect timeout, above 0 and at most 3600 seconds, fails, and the timeout bounds the lookup of the host, the connection and the TLS handshake together. Without delay the socket sends small writes at once instead of gathering them. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access.
     struct Options {
-        bool tls = false;
-        bool verify = true;
+        Security security = Security::Plain;
         float connectTimeout = 10.0F;
         bool noDelay = false;
         std::string failureHint{};
@@ -112,6 +118,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::net::Socket::State> : EnumTable<haylen::net::Socket::State> {
     static constexpr std::array<Entry, 3> kNames{{{"connecting", Value::Connecting}, {"open", Value::Open}, {"closed", Value::Closed}}};
+};
+
+template <> struct EnumNames<haylen::net::Socket::Security> : EnumTable<haylen::net::Socket::Security> {
+    static constexpr std::array<Entry, 3> kNames{{{"plain", Value::Plain}, {"tls", Value::Tls}, {"tlsUnverified", Value::TlsUnverified}}};
 };
 
 } // namespace haylen::core

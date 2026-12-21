@@ -395,7 +395,7 @@ The function `socket.tls.connect(host, port, options)` opens a TCP connection en
 
 ### TCP from C++
 
-A C++ app opens a TCP connection through `haylen::net::Socket`, which runs on the event loop of the engine with no thread of its own, as a WebSocket does. Open it with `connectSocket(host, port, options)` of the network plugin, which keeps the socket alive until it closes, delivers its events at the start of each frame and ends it when the app stops. The option `tls` encrypts the connection and checks the certificate of the server against the roots of the system. The `connectTimeout` covers the lookup of the host name, the connection and the TLS handshake together.
+A C++ app opens a TCP connection through `haylen::net::Socket`, which runs on the event loop of the engine with no thread of its own, as a WebSocket does. Open it with `connectSocket(host, port, options)` of the network plugin, which keeps the socket alive until it closes, delivers its events at the start of each frame and ends it when the app stops. The option `security` picks how the connection travels: `Socket::Security::Plain` by default, `Tls`, which encrypts the connection and checks the certificate of the server against the roots of the system and its name against the host, and `TlsUnverified`, which encrypts without that check and serves only a test against a server of its own. The `connectTimeout` covers the lookup of the host name, the connection and the TLS handshake together.
 
 The signals of the socket fire on the frame thread: `opened`, then `received` with each piece of bytes as it arrives, `ended` when the server ends its side of the stream, `failed` with a sentence that names the address, and `closed` once at the end, after which the socket drops its listeners. The function `send(bytes)` queues bytes, which `getBufferedAmount()` counts until the connection writes them. The function `shutdownSend()` ends the side of the app once its bytes are written, while the socket goes on receiving, and the socket closes once both sides ended. The function `close()` ends the connection at once. In the browser build, which has no TCP, every socket fails with a sentence that says so.
 
@@ -409,7 +409,7 @@ class ScoreFeed final {
   public:
     explicit ScoreFeed(haylen::core::Engine& engine) {
         haylen::net::NetPlugin& net = engine.getService<haylen::net::NetPlugin>();
-        socket = net.connectSocket("scores.example.com", 7000, {.tls = true, .noDelay = true});
+        socket = net.connectSocket("scores.example.com", 7000, {.security = haylen::net::Socket::Security::Tls, .noDelay = true});
 
         socket->opened.connect([this] { socket->send(kHello); });
         // clang-format off
