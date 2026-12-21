@@ -5,6 +5,7 @@
     {
       "name": "KeyProvider",
       "documentation": "Gives the content keys that decrypt a protected release by their IDs, such as the keys that the service of an online game gives once the player signed in. Every thread asks it, the engine wipes every key once it derived its subkeys, and no key ever reaches Lua. The engine lets the provider go once with `release`, and no call reaches it after that.",
+      "lua": {"reason": "Content keys never reach Lua, so only plugins of C and C++ give them."},
       "structs": [
         {
           "name": "KeyId",
@@ -67,6 +68,7 @@
       "name": "KeyProviders",
       "kind": "registry",
       "documentation": "The providers of content keys that plugins of the process add, which every protected release of the process asks after the keys that the bootstrap of the release build compiles in, so a plugin of the process that starts before the first app gives the keys that open its release.",
+      "lua": {"reason": "Content keys never reach Lua, so only plugins of C and C++ add their providers."},
       "functions": [
         {
           "name": "add",

@@ -25,6 +25,7 @@
     {
       "name": "Painter",
       "documentation": "What a kind of node or a layer of a plugin draws with, in units of the UI, which the UI hands it for the duration of the call that paints. The UI records what it draws and replays it in the place of the node or the layer, inside the clips of the areas that scroll around it.",
+      "lua": {"reason": "Only the kinds and layers of C and C++ paint through it, while a kind that `ui.addComponent` adds builds its nodes from the other kinds."},
       "functions": [
         {
           "name": "fillRect",
@@ -210,6 +211,7 @@
     {
       "name": "ComponentKind",
       "documentation": "A kind of node that a plugin adds to the UI, such as a gauge or a waveform, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.",
+      "lua": {"module": "haylen.ui"},
       "functions": [
         {
           "name": "create",
@@ -331,6 +333,7 @@
     {
       "name": "Layer",
       "documentation": "A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.",
+      "lua": {"reason": "A layer draws through `Painter`, an object of an interface that Lua does not carry, so scripts show their interface as GUIs of `haylen.ui`, which the UI stacks in its layers."},
       "structs": [
         {
           "name": "Pointer",
@@ -655,6 +658,7 @@
     {
       "name": "AccessibilityElements",
       "documentation": "Where an accessibility provider adds the elements that screen readers read for what it draws, which the UI hands it for the duration of the call.",
+      "lua": {"reason": "A provider describes what it draws through it, while scripts describe what they show through the nodes of their GUIs of `haylen.ui`."},
       "functions": [
         {
           "name": "add",
@@ -677,6 +681,7 @@
     {
       "name": "AccessibilityProvider",
       "documentation": "What screen readers read for something that a plugin draws without nodes of the UI, such as a layer of its own or a game in a play area, and how it answers their actions.",
+      "lua": {"reason": "A provider describes what it draws through `AccessibilityElements`, an object of an interface that Lua does not carry, so scripts describe what they show through the nodes of their GUIs of `haylen.ui`."},
       "functions": [
         {
           "name": "describe",
@@ -722,6 +727,7 @@
     {
       "name": "TextInputSession",
       "documentation": "A field of text that a plugin draws itself, such as a field of a layer of its own, which edits through the text input of the platform with its input methods and its on-screen keyboard while its session lasts.",
+      "lua": {"reason": "Scripts edit text through the fields of the GUIs of `haylen.ui`, while a session serves a plugin that draws its own field with the paint of C++."},
       "functions": [
         {
           "name": "edit",
@@ -774,6 +780,7 @@
       "name": "Guis",
       "kind": "singleton",
       "documentation": "The GUIs of the app, each a tree of nodes that the UI lays out, draws and hands the input of the player.",
+      "lua": {"module": "haylen.ui"},
       "structs": [
         {
           "name": "Mount",
@@ -909,6 +916,7 @@
       "name": "Themes",
       "kind": "singleton",
       "documentation": "The themes that the GUIs draw with, among which the app picks the theme on screen by name.",
+      "lua": {"module": "haylen.ui"},
       "structs": [
         {
           "name": "Change",
@@ -973,6 +981,7 @@
       "name": "Navigation",
       "kind": "singleton",
       "documentation": "The navigation between the screens of the app: its stacks, tabs, splits, presentations and messages.",
+      "lua": {"module": "haylen.ui"},
       "functions": [
         {
           "name": "canGoBack",
@@ -1021,6 +1030,7 @@
       "name": "ComponentKinds",
       "kind": "registry",
       "documentation": "The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{\"kind\": \"gauge\", \"level\": 0.5}`.",
+      "lua": {"module": "haylen.ui"},
       "functions": [
         {
           "name": "add",
@@ -1079,6 +1089,7 @@
       "name": "Layers",
       "kind": "registry",
       "documentation": "The layers that plugins add to the layer stack of the UI.",
+      "lua": {"reason": "A layer draws through `Painter`, an object of an interface that Lua does not carry, so scripts show their interface as GUIs of `haylen.ui`, which the UI stacks in its layers."},
       "functions": [
         {
           "name": "add",
@@ -1131,6 +1142,7 @@
       "name": "AccessibilityProviders",
       "kind": "registry",
       "documentation": "The providers of what screen readers read for what plugins draw without nodes of the UI.",
+      "lua": {"reason": "A provider describes what it draws through `AccessibilityElements`, an object of an interface that Lua does not carry, so scripts describe what they show through the nodes of their GUIs of `haylen.ui`."},
       "functions": [
         {
           "name": "add",
@@ -1183,6 +1195,7 @@
       "name": "TextInputSessions",
       "kind": "registry",
       "documentation": "The fields of text that plugins draw themselves, which take the text input of the platform from the fields of the GUIs while their session lasts, one at a time.",
+      "lua": {"reason": "Scripts edit text through the fields of the GUIs of `haylen.ui`, while a session serves a plugin that draws its own field with the paint of C++."},
       "functions": [
         {
           "name": "add",

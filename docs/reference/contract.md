@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 105 of the contract.
+The engine follows version 106 of the contract.
 
 ## The context content
 
@@ -11,6 +11,8 @@ The protected releases of apps, whose content keys plugins of the process give n
 ### `haylen.content.KeyProvider`
 
 An interface. Gives the content keys that decrypt a protected release by their IDs, such as the keys that the service of an online game gives once the player signed in. Every thread asks it, the engine wipes every key once it derived its subkeys, and no key ever reaches Lua. The engine lets the provider go once with `release`, and no call reaches it after that. The C++ layer calls it through `content::KeyProviderClient` and implements it through `content::KeyProviderProvider`.
+
+In Lua: Content keys never reach Lua, so only plugins of C and C++ give them.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -39,6 +41,8 @@ The answer to a request for a key.
 
 A registry service. The providers of content keys that plugins of the process add, which every protected release of the process asks after the keys that the bootstrap of the release build compiles in, so a plugin of the process that starts before the first app gives the keys that open its release. The C++ layer calls it through `content::KeyProvidersClient` and implements it through `content::KeyProvidersProvider`.
 
+In Lua: Content keys never reach Lua, so only plugins of C and C++ add their providers.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(provider: object<KeyProvider>, owner: owner)` | `handle<KeyProvider>` | `frame` | `invalid`, `stale` | Adds a provider of content keys after the bootstrap and the providers added before it, under an owner whose end removes it. |
@@ -53,6 +57,8 @@ The Lua modules that bind the context through its clients, whose names follow th
 ### `haylen.conversation.Conversations`
 
 A singleton service. The walks through conversations, each one read from the text of a `.conversation` document and ended by `release` or the end of its owner. The C++ layer calls it through `conversation::ConversationsClient` and implements it through `conversation::ConversationsProvider`.
+
+In Lua: the module `haylen.conversation` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -143,6 +149,8 @@ How something behaves while the engine is paused. Scenes, autoloads, timers, twe
 
 An interface. The accessors of the objects of a type that a plugin registers through `Types.add`, which the engine calls with the object in `target`, such as the inspector that lists a property or a tween that animates it. A property and a method are named by their place in the definition of the type. The C++ layer calls it through `core::TypeAccessorsClient` and implements it through `core::TypeAccessorsProvider`.
 
+In Lua: the module `haylen.types` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `read(target: instance, property: u32)` | `variant` | `frame` | `invalid`, `stale` | Reads a property of the object. |
@@ -154,6 +162,8 @@ An interface. The accessors of the objects of a type that a plugin registers thr
 
 An interface. A part of the state of an app that the steps of its simulation change, such as the bodies of a physics world or the state of a game, which a plugin adds to `Snapshots` under a name. The part keeps its own states by the number of their steps, so it holds whatever it needs to come back, such as the objects that a step destroyed. The C++ layer calls it through `core::SnapshotPartClient` and implements it through `core::SnapshotPartProvider`.
 
+In Lua: the module `haylen.snapshots` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `save(step: u64)` | `u64` | `frame` | `failed` | Keeps the state of the part as the state of a step, in place of what it kept for the same step, and answers the hash of that state, which every machine that holds the same state computes alike. |
@@ -164,6 +174,8 @@ An interface. A part of the state of an app that the steps of its simulation cha
 
 An interface. A task that the system runs the app for in the background, which the plugin that scheduled it starts, and which tells the system how the app finished it. The C++ layer calls it through `core::BackgroundTaskClient` and implements it through `core::BackgroundTaskProvider`.
 
+In Lua: the module `haylen` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `finish(succeeded: bool)` | Nothing | `frame` | `failed` | Tells the system that the app finished the task, such as with `setTaskCompleted` of `BGTask` or the result of a worker of WorkManager, once the app finished it or its seconds passed. |
@@ -171,6 +183,8 @@ An interface. A task that the system runs the app for in the background, which t
 ### `haylen.core.StageHook`
 
 An interface. A hook of a stage of the frame that a plugin adds while the app runs. The C++ layer calls it through `core::StageHookClient` and implements it through `core::StageHookProvider`.
+
+In Lua: the module `haylen.stages` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -190,6 +204,8 @@ What a run of a hook receives.
 ### `haylen.core.Plugins`
 
 A singleton service. The plugins of the plugin set of the process and of the engine, in the order they start. The C++ layer calls it through `core::PluginsClient` and implements it through `core::PluginsProvider`.
+
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -220,6 +236,8 @@ What the plugin set knows of a plugin, whose texts stay valid while the plugin i
 ### `haylen.core.Log`
 
 A singleton service. The log of the engine, which writes every record to the log of the platform, the recent log of the debug tools and the sinks that plugins add. The C++ layer calls it through `core::LogClient` and implements it through `core::LogProvider`.
+
+In Lua: the module `haylen.log` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -266,6 +284,8 @@ How a sink receives the records.
 
 A singleton service. The accounting of the memory that plugins allocate themselves, which the memory budget and the statistics of the engine count. The C++ layer calls it through `core::MemoryClient` and implements it through `core::MemoryProvider`.
 
+In Lua: Plugins of C and C++ track the memory that they allocate themselves, while the Lua state counts the memory of scripts, which `debug.stats` shows.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `track(category: name, bytes: i64)` | Nothing | `any` | None | Counts bytes that a plugin allocated, or released with a negative count, under a category, such as `maps.tiles`. |
@@ -284,6 +304,8 @@ The memory of one category.
 
 A singleton service. The process that plays the apps, which outlives every engine that it makes. The C++ layer calls it through `core::ProcessClient` and implements it through `core::ProcessProvider`.
 
+In Lua: The process outlives every Lua state that its engines run, and a script ends its own app with `haylen.quit`.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `exit(status: i32, reason: string)` | Nothing | `any` | `invalid`, `unsupported` | Ends the process before its first engine starts, with the exit status and the reason that the log keeps, such as a store client that starts the app again through itself. Only the start of a plugin of the process and the hooks of the launch phases end the process, which ends once the hook that asked returns. |
@@ -292,6 +314,8 @@ A singleton service. The process that plays the apps, which outlives every engin
 ### `haylen.core.Lifetimes`
 
 A singleton service. The owners of what plugins register, each one a lifetime of the kernel. When an owner ends, every registration, listener, sink, task and hold made under it ends and its callbacks are released once, on the frame thread. An owner of 0 belongs to nothing and never ends. The C++ layer calls it through `core::LifetimesClient` and implements it through `core::LifetimesProvider`.
+
+In Lua: Scripts name owners, such as a scene or a node, each of which holds a lifetime of the kernel, so no script handles a lifetime itself.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -320,6 +344,8 @@ An owner that ended, which a callback of `addEndAction` receives.
 ### `haylen.core.Types`
 
 A registry service. The type registry of the engine, which the inspector, tweens by property, serializers and the bindings of every language read: a plugin registers its types with their properties, methods and events, and reads and writes the properties of any registered type by their names, found once. The C++ layer calls it through `core::TypesClient` and implements it through `core::TypesProvider`.
+
+In Lua: the module `haylen.types` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -424,6 +450,8 @@ Everything that a type declares when it registers.
 
 A singleton service. The event bus of the engine: plugins hear the events of the engine, of other plugins and of the app by the ids of their types, with owners and priorities, and publish the events of their own types. One listener that fails keeps no other from hearing the event. The C++ layer calls it through `core::EventsClient` and implements it through `core::EventsProvider`.
 
+In Lua: the module `haylen.events` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `listen(type: u32, listener: callback<Delivery>, options: struct<ListenOptions>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Listens to the events of a registered event type, delivered on the frame thread. |
@@ -452,6 +480,8 @@ How a listener hears an event.
 ### `haylen.core.Jobs`
 
 A singleton service. The job system of the engine, which runs the work of plugins on the task pool and the I/O pool, one job after another on serial queues and after the jobs it names, so a plugin never makes threads of its own for engine work. A job is an asynchronous operation: its completion reaches the frame thread once, and its handle cancels it. The C++ layer calls it through `core::JobsClient` and implements it through `core::JobsProvider`.
+
+In Lua: Lua never runs on the pools of the job system, so scripts spread long work over frames with the coroutines of `haylen.jobs`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -522,6 +552,8 @@ How a serial queue runs its jobs.
 
 A singleton service. The frames of the engine: the requests of frames of an app that redraws on change, the completeness of the frame that draws, and the markers of the frame, which any thread reads, such as the profiler of a GPU that names its captures by frame. The C++ layer calls it through `core::FramesClient` and implements it through `core::FramesProvider`.
 
+In Lua: the module `haylen.window` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `requestFrame(target: owner)` | Nothing | `frame` | `stale` | Asks an app that redraws on change for the next frame for an owner whose drawing moves by itself. The owner asks again in every frame while what it shows moves, and a request whose owner ended before the next frame lapses. |
@@ -541,6 +573,8 @@ Where the engine is in its frames.
 ### `haylen.core.Profiler`
 
 A singleton service. The profiler of the frame thread, whose zones the statistics of the engine show and whose sinks receive every zone that closes, such as a profiler of a plugin that sends them to a tool. The C++ layer calls it through `core::ProfilerClient` and implements it through `core::ProfilerProvider`.
+
+In Lua: the module `haylen.debug` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -571,6 +605,8 @@ How a sink receives the zones.
 
 A singleton service. The holds of the start of the app: while a hold lasts, the engine and its plugins run frames and the app waits, such as while the content that it needs downloads or a plugin signs in, and the app starts in the first frame after the last hold ends. The C++ layer calls it through `core::StartHoldsClient` and implements it through `core::StartHoldsProvider`.
 
+In Lua: The holds of the start of an app end before its Lua runs.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `hold(options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Keeps the app from starting until the owner ends or the bound passes. |
@@ -588,6 +624,8 @@ How a hold keeps the start of the app.
 ### `haylen.core.Snapshots`
 
 A registry service. The parts of the state of a simulation, which a network model, a replay or a tool saves at every step, takes back to a step it saved and compares between machines by the hash of each part. The engine plays no step itself: whoever runs the simulation names the steps. While it plays steps again after a restore, it marks the snapshots as resimulating, so the effects that cannot be taken back, such as sounds, do not repeat. The C++ layer calls it through `core::SnapshotsClient` and implements it through `core::SnapshotsProvider`.
+
+In Lua: the module `haylen.snapshots` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -615,6 +653,8 @@ The hash of one part in a step.
 ### `haylen.core.Embedding`
 
 A singleton service. The player of the process, which a platform runtime drives: it runs the launch phases, plays the package that the command line names or the bundled one, replaces the running app whenever a package restarts it, launches and returns from other apps, and plays one frame whenever the runtime asks. Every runtime of the engine and of a port calls it, and the events and the state of the platform reach the engine through the services of the platform. The C++ layer calls it through `core::EmbeddingClient` and implements it through `core::EmbeddingProvider`.
+
+In Lua: The runtime of a platform drives the player, which makes and replaces the engines that run Lua, and a script launches another app with `haylen.launch`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -683,6 +723,8 @@ How a listener hears the reports.
 
 A registry service. The tasks that the system runs the app for in the background, such as a refresh that `BGTaskScheduler` of Apple platforms or WorkManager of Android scheduled. The plugin that scheduled a task adds it once the system wakes the app for it. Each task holds the engine for the reason `backgroundTask` until it ends, so an engine starts without a window for it when none runs and runs `source/background.lua` where the app has it, and the app hears `backgroundTaskStarted` and `backgroundTaskEnded`. A task ends when the app finishes it, when its seconds pass, which ends it as a failure before the system stops the app, when its plugin removes it because the system took its time back, or when its owner ends. The C++ layer calls it through `core::BackgroundTasksClient` and implements it through `core::BackgroundTasksProvider`.
 
+In Lua: the module `haylen` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(task: object<BackgroundTask>, description: struct<Description>, owner: owner)` | `handle<BackgroundTask>` | `any` | `invalid`, `stale`, `unsupported` | Starts a task under an owner, whose end expires it, and holds the engine for it. |
@@ -700,6 +742,8 @@ What a background task is.
 ### `haylen.core.StageHooks`
 
 A registry service. The hooks that plugins add to the stages of the frame while the app runs, such as the hooks of scripts, which run among the hooks that the definitions of plugins declare, placed by the same `before` and `after`. A hook runs from the next run of its stage on, and a hook that leaves runs no more, also within the run of its stage. The C++ layer calls it through `core::StageHooksClient` and implements it through `core::StageHooksProvider`.
+
+In Lua: the module `haylen.stages` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -737,6 +781,8 @@ The kind of the canvas or view that a debug drawing draws into, which a drawer r
 
 An interface. Where a debug drawing draws, which knows no dimension: the canvas or view that is open, in its own coordinates, where a renderer of 2D reads `x` and `y` and a renderer of 3D reads every axis. Each renderer implements it for what it draws into, and the drawings hand it to every drawer of a drawing that is on. The C++ layer calls it through `debug::DebugDrawClient` and implements it through `debug::DebugDrawProvider`.
 
+In Lua: the module `haylen.debug` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getDestination()` | `enum<DrawingDestination>` | `frame` | None | Returns the kind of the canvas or view that the drawing draws into. |
@@ -754,6 +800,8 @@ An interface. Where a debug drawing draws, which knows no dimension: the canvas 
 
 An interface. A part of a debug drawing, such as the shapes of the physics worlds, which draws while its drawing is on. The C++ layer calls it through `debug::DrawerClient` and implements it through `debug::DrawerProvider`.
 
+In Lua: A part of a debug drawing draws through `DebugDraw`, an object of an interface that Lua does not carry, so scripts turn drawings on and off with `debug.drawing` and draw their own shapes on the canvases of `haylen.graphics2d`.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `draw(target: object<DebugDraw>)` | Nothing | `frame` | `failed` | Draws into the debug drawing of the canvas or view that is about to close. |
@@ -761,6 +809,8 @@ An interface. A part of a debug drawing, such as the shapes of the physics world
 ### `haylen.debug.Monitor`
 
 An interface. A value that the statistics sample once per frame and show with a graph of its recent history, such as the number of enemies or the size of a queue. The C++ layer calls it through `debug::MonitorClient` and implements it through `debug::MonitorProvider`.
+
+In Lua: the module `haylen.debug` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -770,6 +820,8 @@ An interface. A value that the statistics sample once per frame and show with a 
 
 An interface. The handler of a command of the developer console. The C++ layer calls it through `debug::ConsoleCommandClient` and implements it through `debug::ConsoleCommandProvider`.
 
+In Lua: the module `haylen.debug` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `run(arguments: string)` | `string` | `frame` | `invalid`, `failed` | Runs the command with the arguments that the console checked and converted, and returns the text that the console prints. A failure fails the command with its message. |
@@ -777,6 +829,8 @@ An interface. The handler of a command of the developer console. The C++ layer c
 ### `haylen.debug.Window`
 
 An interface. A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report. The C++ layer calls it through `debug::WindowClient` and implements it through `debug::WindowProvider`.
+
+In Lua: the module `haylen.debug` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -790,6 +844,8 @@ An interface. A window of the debug tools, which shows in the debug layer of the
 ### `haylen.debug.Drawings`
 
 A registry service. The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds of 2D, `bounds2d` for the outlines of the sprites and `navigation3d` for the navigation meshes of 3D. A drawing is on or off by its name, and the drawers that plugins add draw it. The C++ layer calls it through `debug::DrawingsClient` and implements it through `debug::DrawingsProvider`.
+
+In Lua: the module `haylen.debug` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -806,6 +862,8 @@ A registry service. The debug drawings, which draw over every canvas and view of
 
 A registry service. The monitors that the statistics sample once per frame, at the end of the frame, and show by name with their history. The C++ layer calls it through `debug::MonitorsClient` and implements it through `debug::MonitorsProvider`.
 
+In Lua: the module `haylen.debug` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(name: string, monitor: object<Monitor>, owner: owner)` | `handle<Monitor>` | `frame` | `invalid`, `stale` | Adds a monitor under a name, replacing the monitor of the same name, under an owner whose end removes it. |
@@ -815,6 +873,8 @@ A registry service. The monitors that the statistics sample once per frame, at t
 
 A registry service. The commands of the developer console, which the console checks and converts the arguments of before their handlers run. The C++ layer calls it through `debug::ConsoleCommandsClient` and implements it through `debug::ConsoleCommandsProvider`.
 
+In Lua: the module `haylen.debug` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(name: string, help: string, parameters: list<string>, command: object<ConsoleCommand>, owner: owner)` | `handle<ConsoleCommand>` | `frame` | `invalid`, `stale` | Adds a command, replacing the command of the same name, under an owner whose end removes it. |
@@ -823,6 +883,8 @@ A registry service. The commands of the developer console, which the console che
 ### `haylen.debug.Console`
 
 A singleton service. The developer console, which runs the commands of the engine, the plugins and the app from a line of text, such as `gold 50` or `say "Hello there"`, for the terminal of the development server, the web page and the app. The C++ layer calls it through `debug::ConsoleClient` and implements it through `debug::ConsoleProvider`.
+
+In Lua: the module `haylen.debug` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -841,6 +903,8 @@ What a line of the console did.
 
 A singleton service. The inspector, which lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects of the app by path, such as `scenes.1`, and shows them in its window, in development runs and wherever the setting `debug.console` of `haylen.json` turns it on. The C++ layer calls it through `debug::InspectorClient` and implements it through `debug::InspectorProvider`.
 
+In Lua: the module `haylen.debug` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `setVisible(visible: bool)` | Nothing | `frame` | `unsupported` | Shows or hides the window of the inspector, which only development runs and the setting `debug.console` of `haylen.json` allow. |
@@ -851,6 +915,8 @@ A singleton service. The inspector, which lists and edits the values of the scen
 ### `haylen.debug.Windows`
 
 A registry service. The windows of the debug tools, such as the statistics and the inspector, which show in the debug layer of the UI in the order they were added. The C++ layer calls it through `debug::WindowsClient` and implements it through `debug::WindowsProvider`.
+
+In Lua: the module `haylen.debug` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -921,6 +987,8 @@ How a gamepad labels its face buttons, by their layout, which glyphs and prompts
 
 An interface. A device that a plugin adds, which receives what the app sends it. The C++ layer calls it through `input::DeviceClient` and implements it through `input::DeviceProvider`.
 
+In Lua: the module `haylen.input` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `rumble(low: f32, high: f32, seconds: f32)` | Nothing | `frame` | `unsupported`, `failed` | Runs the motors of the device for a while, where both motors at 0 stop them. |
@@ -928,6 +996,8 @@ An interface. A device that a plugin adds, which receives what the app sends it.
 ### `haylen.input.Filter`
 
 An interface. A filter that a plugin adds, which hears the input of the player as it arrives, before the input, the UI and the app read it, and takes what it handles itself. The C++ layer calls it through `input::FilterClient` and implements it through `input::FilterProvider`.
+
+In Lua: the module `haylen.input` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -958,6 +1028,8 @@ One input of the player, with the positions in the units of the design of the ap
 ### `haylen.input.Recognizer`
 
 An interface. A recognizer of gestures that a plugin implements, which reads the fingers and the mouse of each frame and emits the gestures it recognizes through `haylen.input.Recognizers`. The C++ layer calls it through `input::RecognizerClient` and implements it through `input::RecognizerProvider`.
+
+In Lua: the module `haylen.input` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -991,6 +1063,8 @@ The input of a frame that a recognizer reads.
 
 An interface. A set of glyphs that a plugin implements, the pictures of the controls of the devices it knows, such as the buttons of the gamepads of a console or the keys of a keyboard in the art of an app, which prompts show for the bindings of the actions. The C++ layer calls it through `input::GlyphSetClient` and implements it through `input::GlyphSetProvider`.
 
+In Lua: the module `haylen.input` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `find(request: struct<Request>)` | `string` | `frame` | `unsupported`, `failed` | Returns the picture of a control. |
@@ -1010,6 +1084,8 @@ The control whose glyph a prompt shows.
 
 An interface. A virtual gamepad that a plugin adds, which receives the rumbles that the app sends it. The C++ layer calls it through `input::VirtualGamepadClient` and implements it through `input::VirtualGamepadProvider`.
 
+In Lua: the module `haylen.input` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `rumble(low: f32, high: f32, seconds: f32)` | Nothing | `frame` | `unsupported`, `failed` | Runs the motors of the gamepad for a while, where both motors at 0 stop them. |
@@ -1017,6 +1093,8 @@ An interface. A virtual gamepad that a plugin adds, which receives the rumbles t
 ### `haylen.input.Devices`
 
 A registry service. The devices that plugins add under a layout, which the paths of the input name, such as `wheel` in `<wheel>/steer`. A plugin writes the values of the controls of its device from any thread, and the app reads them from the next stage `haylen.stage.input` on. The C++ layer calls it through `input::DevicesClient` and implements it through `input::DevicesProvider`.
+
+In Lua: the module `haylen.input` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1057,6 +1135,8 @@ The value of one control of a device.
 
 A registry service. The filters that plugins add, which hear the input of the player as it arrives, in the order they were added, before the input, the UI and the app read it, such as a plugin that turns the keys of a remote into commands of its own. The edits of native text fields reach their fields, and gamepads and the devices of plugins are read as state, so filters never receive them. The C++ layer calls it through `input::FiltersClient` and implements it through `input::FiltersProvider`.
 
+In Lua: the module `haylen.input` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(filter: object<Filter>, owner: owner)` | `handle<Filter>` | `frame` | `stale` | Adds a filter under an owner, whose end removes it, after the filters that are already there. |
@@ -1065,6 +1145,8 @@ A registry service. The filters that plugins add, which hear the input of the pl
 ### `haylen.input.Users`
 
 A singleton service. The players of a local multiplayer app, each paired with the devices that only that player uses: the keyboard, the mouse and one gamepad, which no other user holds, and the virtual controls under a prefix of its own. Each user reads its devices through an action map of its own, which follows its pairing. A user whose gamepad disconnects is lost until a gamepad connects at the same place again. Users and gamepads count from 1. The C++ layer calls it through `input::UsersClient` and implements it through `input::UsersProvider`.
+
+In Lua: the module `haylen.input` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1108,6 +1190,8 @@ A gamepad connected again where the gamepad of a lost user was, in the stage `ha
 
 A registry service. The recognizers of gestures that plugins add, which run in each frame after the recognizer of the taps, double taps, long presses, swipes and pinches of the engine, and whose gestures the app reads in that frame next to those of the engine. Each recognizer names the types of the gestures that it emits, which no other recognizer names. The C++ layer calls it through `input::RecognizersClient` and implements it through `input::RecognizersProvider`.
 
+In Lua: the module `haylen.input` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(recognizer: object<Recognizer>, types: list<string>, owner: owner)` | `handle<Recognizer>` | `frame` | `invalid`, `stale` | Adds a recognizer under an owner, whose end removes it, after the recognizers that are already there. It runs from the next frame on. |
@@ -1130,6 +1214,8 @@ A recognized gesture.
 
 A registry service. The sets of glyphs that plugins and the app add. A prompt asks the sets for the glyph of a control from the set added last to the first, and the first set that has one answers. The C++ layer calls it through `input::GlyphSetsClient` and implements it through `input::GlyphSetsProvider`.
 
+In Lua: the module `haylen.input` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(set: object<GlyphSet>, owner: owner)` | `handle<GlyphSet>` | `frame` | `stale` | Adds a set of glyphs under an owner, whose end removes it, before the sets that are already there. |
@@ -1138,6 +1224,8 @@ A registry service. The sets of glyphs that plugins and the app add. A prompt as
 ### `haylen.input.VirtualGamepads`
 
 A registry service. The virtual gamepads that plugins and the app add, which the app reads as any gamepad of `haylen.input`, such as the controller of a remote control over the network or of a tutorial that plays by itself. Each one takes the first gamepad that no gamepad of the platform and no other virtual gamepad holds, from the next stage `haylen.stage.input` on, and keeps it while it stays, and its plugin writes its buttons and axes from any thread. The C++ layer calls it through `input::VirtualGamepadsClient` and implements it through `input::VirtualGamepadsProvider`.
+
+In Lua: the module `haylen.input` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1172,6 +1260,8 @@ The files of the package of the app, which plugins read in ranges, so a file of 
 
 An interface. The files of a package, such as a package that a plugin mounts over the package of the app, which every thread lists and opens by their paths relative to the root of the package, with forward slashes, or the files of a file system that a plugin mounts by scheme, which every thread opens by their addresses, such as `content://media/external/images/12`. The engine lets the package go once with `release`, and no call reaches it after that. The C++ layer calls it through `io::PackageClient` and implements it through `io::PackageProvider`.
 
+In Lua: A package lists and opens its files from any thread, where Lua never runs.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `list(directory: string, files: sink<File>)` | Nothing | `any` | `failed` | Writes every file under a folder, at any depth, in the order of their paths, or none for a folder that the package does not hold. |
@@ -1192,6 +1282,8 @@ A file of a package that a listing writes.
 
 An interface. A file of the package, opened for reads in ranges from any thread, such as the video file that a decoder of the platform reads. The one who receives a reader lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `io::PackageReaderClient` and implements it through `io::PackageReaderProvider`.
 
+In Lua: A reader of a file reads its ranges from any thread, where Lua never runs, and scripts read whole files through `haylen.assets`.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getSize()` | `u64` | `any` | None | Answers the size of the file. |
@@ -1202,6 +1294,8 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 A registry service. The packages that plugins mount over the package of the app, such as a mod or the content that a user made, whose files cover the files of the same paths in the package of the app and in the packages mounted before them. A mount covers the files that the app reads after it, so an asset that already loaded keeps what it read. The C++ layer calls it through `io::MountsClient` and implements it through `io::MountsProvider`.
 
+In Lua: A mounted package lists and opens its files from any thread, where Lua never runs, and scripts read the files of every mount through `haylen.assets` as files of the package.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(name: string, package: object<Package>, owner: owner)` | `handle<Package>` | `frame` | `invalid`, `stale` | Mounts a package over the package of the app and the packages mounted before it, under an owner whose end removes the mount. |
@@ -1210,6 +1304,8 @@ A registry service. The packages that plugins mount over the package of the app,
 ### `haylen.io.FileSystems`
 
 A registry service. The file systems that plugins mount by scheme, each of which reads the files of the addresses of its scheme, such as a file that the person picked on Android by its `content://` address, a file of Apple platforms that a security-scoped URL opens or a file handle of the browser. An asset and every read of the files of the app take such an address in place of a path, and the engine hands the address to the file system as it is, which streams its bytes without a copy of the whole file. The C++ layer calls it through `io::FileSystemsClient` and implements it through `io::FileSystemsProvider`.
+
+In Lua: A file system reads the files of its scheme from any thread, where Lua never runs, and scripts load those files by their addresses through `haylen.assets`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1224,6 +1320,8 @@ The translated text of the app, which the built-in plugin `haylen.localization` 
 
 An interface. A source of texts that a plugin adds to the catalog, such as one that downloads the texts of each language from a server. The texts of a source lie over the texts of the package, key by key, and the texts of a source added later lie over those of a source added before it. The C++ layer calls it through `localization::CatalogSourceClient` and implements it through `localization::CatalogSourceProvider`.
 
+In Lua: Scripts add their texts with `localization.add` and `localization.loadFolderAsync`, while a source of a plugin delivers the texts of each language from its own place, such as a server.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `load(language: string)` | Nothing | `frame` | `failed` | Asks the source for the texts of a language, once a language becomes the current or the fallback language for the first time since the source was added. The source answers with `CatalogSources.deliver`, at once or later, and delivers again whenever its texts change. |
@@ -1231,6 +1329,8 @@ An interface. A source of texts that a plugin adds to the catalog, such as one t
 ### `haylen.localization.Catalogs`
 
 A singleton service. The catalog of one engine, whose texts the interface of the app and the scripts read in the current language. Keys missing from the current language come from the fallback language, and keys missing from both come back unchanged so the gap shows on screen. The C++ layer calls it through `localization::CatalogsClient` and implements it through `localization::CatalogsProvider`.
+
+In Lua: the module `haylen.localization` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1254,6 +1354,8 @@ The current language changed, because the app picked one, the languages of the s
 
 A registry service. The sources of texts that plugins add to the catalog, whose texts lie over the texts of the package while their owners last. The C++ layer calls it through `localization::CatalogSourcesClient` and implements it through `localization::CatalogSourcesProvider`.
 
+In Lua: Scripts add their texts with `localization.add` and `localization.loadFolderAsync`, while a source of a plugin delivers the texts of each language from its own place, such as a server.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(name: string, source: object<CatalogSource>, owner: owner)` | `handle<CatalogSource>` | `frame` | `invalid`, `stale` | Adds a source under an owner, whose end removes the source with its texts. The engine asks the source for the current and the fallback language at once. |
@@ -1269,6 +1371,8 @@ The Lua modules that bind the context through its clients, whose names follow th
 ### `haylen.lua.Module`
 
 An interface. A Lua module of a plugin, which the Lua layer builds the first time a script requires it. The C++ layer calls it through `lua::ModuleClient` and implements it through `lua::ModuleProvider`.
+
+In Lua: Scripts load each module of the registry by its name with `require`, so no module of the engine binds the registry itself.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1289,6 +1393,8 @@ A named object of a module of objects.
 
 An interface. A service that a plugin publishes for scripts. The C++ layer calls it through `lua::ServiceClient` and implements it through `lua::ServiceProvider`.
 
+In Lua: the module `haylen.plugins` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getInstance()` | `instance` | `frame` | None | Returns the object that scripts reach, of a registered type whose accessors tell when it stops being usable. |
@@ -1296,6 +1402,8 @@ An interface. A service that a plugin publishes for scripts. The C++ layer calls
 ### `haylen.lua.Modules`
 
 A registry service. The Lua modules that scripts require by name besides the modules of the engine, such as `maps` of a plugin: a module of Lua source runs the first time a script requires it, and a module of objects is a table of named objects of registered types, whose properties and methods scripts reach with no binding of their own. The C++ layer calls it through `lua::ModulesClient` and implements it through `lua::ModulesProvider`.
+
+In Lua: Scripts load each module of the registry by its name with `require`, so no module of the engine binds the registry itself.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1305,6 +1413,8 @@ A registry service. The Lua modules that scripts require by name besides the mod
 ### `haylen.lua.Services`
 
 A registry service. The services that plugins publish for scripts by name, which `haylen.plugins.service` returns: an object of a registered type that a native plugin publishes, or the table that a Lua plugin provides. A name that several plugins publish answers with the one published last, so a plugin replaces what scripts reach under a name. The C++ layer calls it through `lua::ServicesClient` and implements it through `lua::ServicesProvider`.
+
+In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1320,6 +1430,8 @@ The Lua modules that bind the context through its clients, whose names follow th
 ### `haylen.net.Peer`
 
 An interface. The connection of one player to a session of players, which matchmaking and the network models use without knowing what carries the bytes: a server with its clients, or members that all reach each other. Every transport of the engine and of plugins implements it on the frame thread. The one who holds the peer lets it go once with `release`, which leaves the session, and no call reaches it after that. The C++ layer calls it through `net::PeerClient` and implements it through `net::PeerProvider`.
+
+In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1388,6 +1500,8 @@ How the connection to a player performs.
 
 An interface. A way to open the peers of sessions of players that a plugin adds to `Transports` under a name, such as the network of a store or the relay of a cloud service, so the code of a game opens its peer by the name of a transport and runs on whichever one the app picks. The C++ layer calls it through `net::TransportClient` and implements it through `net::TransportProvider`.
 
+In Lua: the module `haylen.net` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `open(role: enum<Peer.Role>, options: variant)` | `object<Peer>` | `frame` | `invalid`, `unsupported`, `failed` | Opens a peer with a role and the options of the transport and answers it at once. The peer then reports the players it reaches through `receive`, such as a client that hears its server join once it connected, or leave when it could not. It fails with `unsupported` for a role that the transport does not serve and with `invalid` for options that it does not take. |
@@ -1395,6 +1509,8 @@ An interface. A way to open the peers of sessions of players that a plugin adds 
 ### `haylen.net.Lobby`
 
 An interface. The place of one player in a lobby of a matchmaker, where players meet before a match, which reports what happens to the lobby through the callback that `hostLobby` or `joinLobby` of its matchmaker took, on the frame thread. Once it entered, a lobby reports `ownerChanged` with its owner and `joined` with every member, its own player among them, before anything else. The one who opened it lets it go once with `release`, which leaves the lobby without reporting anything more, and no call reaches it after that. The C++ layer calls it through `net::LobbyClient` and implements it through `net::LobbyProvider`.
+
+In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1433,6 +1549,8 @@ What happened to the lobby, with what it carries, which stays valid while the ca
 ### `haylen.net.Matchmaker`
 
 An interface. A service where players meet before a match, which a plugin adds to `Matchmakers` under a name, such as the lobbies of a store or of a cloud service. A player hosts a lobby, finds lobbies or joins one by its ID or its invite code, and the members of a lobby then reach each other through a transport. The C++ layer calls it through `net::MatchmakerClient` and implements it through `net::MatchmakerProvider`.
+
+In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1484,6 +1602,8 @@ The answer of a search for lobbies, which stays valid while the callback runs.
 
 An interface. A way to sign the player in that a plugin adds to `Authenticators` under a name, such as the account of a store or of a cloud service. The ticket of a sign-in proves the account to the backend of the game, which then lets the player in, such as with a connect token for its servers. The C++ layer calls it through `net::AuthenticatorClient` and implements it through `net::AuthenticatorProvider`.
 
+In Lua: the module `haylen.net` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `signIn(options: variant, done: callback<SignIn>)` | Nothing | `frame` | `invalid`, `failed` | Signs the player in, which may show the screens of the service, and calls the callback once on the frame thread with how it ended. |
@@ -1514,6 +1634,8 @@ How a sign-in ended, with the account, which stays valid while the callback runs
 ### `haylen.net.Sockets`
 
 A singleton service. The sockets of one engine, which the plugin keeps alive until they close and closes when the app stops. The C++ layer calls it through `net::SocketsClient` and implements it through `net::SocketsProvider`.
+
+In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1552,6 +1674,8 @@ A WebSocket that reconnects waits before its next attempt.
 
 A registry service. The transports that plugins add by name, which open the peers of sessions of players next to the sessions of the engine. The C++ layer calls it through `net::TransportsClient` and implements it through `net::TransportsProvider`.
 
+In Lua: the module `haylen.net` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(name: string, transport: object<Transport>, owner: owner)` | `handle<Transport>` | `frame` | `invalid`, `stale` | Adds a transport under a name and an owner, whose end removes it. |
@@ -1562,6 +1686,8 @@ A registry service. The transports that plugins add by name, which open the peer
 
 A registry service. The matchmakers that plugins add by name, where players meet before a match. The C++ layer calls it through `net::MatchmakersClient` and implements it through `net::MatchmakersProvider`.
 
+In Lua: the module `haylen.net` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(name: string, matchmaker: object<Matchmaker>, owner: owner)` | `handle<Matchmaker>` | `frame` | `invalid`, `stale` | Adds a matchmaker under a name and an owner, whose end removes it. |
@@ -1571,6 +1697,8 @@ A registry service. The matchmakers that plugins add by name, where players meet
 ### `haylen.net.Authenticators`
 
 A registry service. The authenticators that plugins add by name, which sign the player in. The C++ layer calls it through `net::AuthenticatorsClient` and implements it through `net::AuthenticatorsProvider`.
+
+In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1682,6 +1810,8 @@ A surface that the GPU device of the app draws into, with the size of its drawab
 
 An interface. One hold of the time in the background, which lasts until its owner ends or it is released. The C++ layer calls it through `platform::BackgroundHoldClient` and implements it through `platform::BackgroundHoldProvider`.
 
+In Lua: The storage of the engine holds the time in the background for the writes that scripts start through `haylen.storage` and `haylen.preferences`, and Lua runs no frame while the platform suspends the app.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `release()` | Nothing | `any` | None | Ends the hold, unless its owner ended it first, which lets the system suspend the app once no other hold lasts, and lets the object go. The provider releases the expiry of the hold on the frame thread, as it releases every callback. |
@@ -1689,6 +1819,8 @@ An interface. One hold of the time in the background, which lasts until its owne
 ### `haylen.platform.WebSocketConnection`
 
 An interface. One connection of `haylen.platform.WebSockets`, which sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that. The C++ layer calls it through `platform::WebSocketConnectionClient` and implements it through `platform::WebSocketConnectionProvider`.
+
+In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1709,6 +1841,8 @@ The kind of a message.
 ### `haylen.platform.PeerConnection`
 
 An interface. One connection of `haylen.platform.PeerConnections`, which signals and sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, so the other side hears it close, and no call reaches it after that. The C++ layer calls it through `platform::PeerConnectionClient` and implements it through `platform::PeerConnectionProvider`.
+
+In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1731,6 +1865,8 @@ How a channel delivers its messages.
 
 An interface. One connection of `haylen.platform.WebTransports`, which writes on the frame thread. The one who opened it lets it go once with `release`, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that. The C++ layer calls it through `platform::WebTransportConnectionClient` and implements it through `platform::WebTransportConnectionProvider`.
 
+In Lua: the module `haylen.net` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `write(stream: enum<Stream>, data: bytes)` | Nothing | `frame` | `failed` | Writes bytes on a stream of the open connection, or sends them as one datagram. |
@@ -1749,6 +1885,8 @@ Where the bytes travel.
 ### `haylen.platform.NativeView`
 
 An interface. One view of `haylen.platform.NativeViews`, which the engine drives on the frame thread. The one who made it lets it go once with `release`, which removes the view without reporting anything more, and no call reaches it after that. The C++ layer calls it through `platform::NativeViewClient` and implements it through `platform::NativeViewProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1863,6 +2001,8 @@ Where a view lies in one frame, in framebuffer pixels of the window.
 
 An interface. One overlay of `haylen.platform.NativeViews`, a transparent surface that the platform stacks right over the native view of its layer and that the GPU device of the app draws the content of the GUI over that view into. The engine drives it on the frame thread, and the one who opened it lets it go once with `release`, after the GPU device let go of its surface. The C++ layer calls it through `platform::NativeOverlayClient` and implements it through `platform::NativeOverlayProvider`.
 
+In Lua: the module `haylen.ui` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `update(frame: struct<Frame>)` | Nothing | `frame` | `unsupported` | Places the overlay for the frame that the engine draws now, before the GPU device presents its surface. |
@@ -1882,6 +2022,8 @@ Where an overlay lies in one frame.
 ### `haylen.platform.VideoDecoder`
 
 An interface. A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `platform::VideoDecoderClient` and implements it through `platform::VideoDecoderProvider`.
+
+In Lua: the module `haylen.video` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1942,6 +2084,8 @@ The audio that a read of audio decoded.
 
 An interface. The mix of the engine, which a playback of the audio output reads between its start and its stop from the one thread it plays on, such as the audio thread of the system or the run loop of a platform without threads. The engine keeps it until the playback that reads it is released. The C++ layer calls it through `platform::AudioMixClient` and implements it through `platform::AudioMixProvider`.
 
+In Lua: the module `haylen.audio` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `render(frames: u32)` | `bytes` | `realtime` | None | Mixes the next frames, at most the `periodFrames` of the format of the playback, and returns them as interleaved 32-bit floats in that format with the front left and front right channels first. The samples stay valid until the next call, and the call allocates nothing. |
@@ -1949,6 +2093,8 @@ An interface. The mix of the engine, which a playback of the audio output reads 
 ### `haylen.platform.AudioPlayback`
 
 An interface. One opening of the audio output, which the mixer starts and stops and releases when it closes the output. The start and the stop never fail, and a playback that stops working after it opened says why through `getFailure`, which the frame thread asks once per frame. The C++ layer calls it through `platform::AudioPlaybackClient` and implements it through `platform::AudioPlaybackProvider`.
+
+In Lua: the module `haylen.audio` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1975,6 +2121,8 @@ What a playback plays, which the engine converts the mix to when it differs from
 A singleton service. The screen reader of the platform, which reads the tree of accessible elements of the interface of the app and says its announcements. The engine hands the platform the elements that changed since the last update, each known by an id that stays the same while it lives, and the platform reports the actions of the reader to the engine. The C++ layer calls it through `platform::AccessibilityClient` and implements it through `platform::AccessibilityProvider`.
 
 Without a provider: This platform has no screen reader that apps reach, so the engine builds no tree of accessible elements.
+
+In Lua: the module `haylen.accessibility` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2095,6 +2243,8 @@ A singleton service. The audio of an app in the background, on a platform that h
 
 Without a provider: This platform keeps every app running in the background, so the audio of an app keeps playing there without a declaration.
 
+In Lua: the module `haylen.audio` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `isDeclared()` | `bool` | `frame` | None | Answers whether the app declared to the system that it plays audio in the background, as its bundle or its manifest holds it. |
@@ -2105,6 +2255,8 @@ Without a provider: This platform keeps every app running in the background, so 
 A singleton service. The time that a platform which suspends apps in the background gives an app to finish what it started, such as the writes of the storage when the app goes to the background or stops. While any hold lasts, the platform keeps the process running in the background as far as its system allows, through the API that the system offers for it, and the system may end that time first, which the hold hears. The C++ layer calls it through `platform::BackgroundHoldsClient` and implements it through `platform::BackgroundHoldsProvider`.
 
 Without a provider: This platform keeps every app running in the background, so what an app starts there finishes without a hold.
+
+In Lua: The storage of the engine holds the time in the background for the writes that scripts start through `haylen.storage` and `haylen.preferences`, and Lua runs no frame while the platform suspends the app.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2133,6 +2285,8 @@ A singleton service. What the platform tells of the network of the app: what the
 
 Without a provider: This platform does not gate the network access of an app in the project of the app, so it has nothing to explain.
 
+In Lua: the module `haylen.net` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getRequirement()` | `string` | `frame` | None | Answers the sentence that the network failures of the engine end with while the project of the app lacks what network access needs, or an empty text. |
@@ -2142,6 +2296,8 @@ Without a provider: This platform does not gate the network access of an app in 
 A singleton service. The WebSocket client of a platform whose apps open no connection of their own on the event loop of the engine, such as the page of a browser, which the WebSockets of the engine connect through instead. The runtime of the platform provides it, and a port brings its own. The C++ layer calls it through `platform::WebSocketsClient` and implements it through `platform::WebSocketsProvider`.
 
 Without a provider: This platform runs the WebSockets of the engine on the sockets of the event loop of the engine.
+
+In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2175,6 +2331,8 @@ What happened to a connection, with what it carries.
 A singleton service. The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the platform provides it, and a port brings its own. The C++ layer calls it through `platform::PeerConnectionsClient` and implements it through `platform::PeerConnectionsProvider`.
 
 Without a provider: This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.
+
+In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2211,6 +2369,8 @@ A singleton service. The WebTransport client of a platform, whose connections re
 
 Without a provider: This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.
 
+In Lua: the module `haylen.net` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `open(url: string, serverCertificateHashes: list<string>, events: callback<Event>)` | `object<WebTransportConnection>` | `frame` | `failed`, `unsupported` | Opens a session with an `https://` address and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it. |
@@ -2245,6 +2405,8 @@ What happened to a connection, with what it carries.
 A singleton service. The native views that a GUI shows inside its `nativeView` nodes, each one a view of a plugin that the platform places where the node lies, under or over the rest of the GUI, and that follows the node in its layout, scroll, clip, opacity and transform through the frames that the engine sends it once per frame on the frame thread. The platform makes each view through the factory that the plugin added for its name, and a view that the platform cannot show in the mode of its node fails with the reason. The C++ layer calls it through `platform::NativeViewsClient` and implements it through `platform::NativeViewsProvider`.
 
 Without a provider: This platform shows no native views inside a GUI, so every `nativeView` node shows its placeholder.
+
+In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2329,6 +2491,8 @@ A singleton service. The screen that asks the person to turn the device, on a pl
 
 Without a provider: The windows of this platform take the orientations of the app, as the windows of phones do, so the person never turns the device to give a window the shape of the app.
 
+In Lua: The engine shows the turn screen of the platform by itself while the window of an app of one orientation takes the other shape, and scripts read the orientation and the shape of the window through `haylen.window`.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `isWindowShapeFree()` | `bool` | `frame` | None | Answers whether the system leaves the shape of the window free now, which may change while the app runs, such as when a foldable device opens its large screen. |
@@ -2361,6 +2525,8 @@ A singleton service. The size of a window that the app may ask for on a platform
 
 Without a provider: The window of this platform fills its screen and keeps its size, or a desktop places it, so the app asks for no size of its own.
 
+In Lua: the module `haylen.window` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `requestSize(points: vec2)` | Nothing | `frame` | None | Asks the system for the size of the window, which the system may change within its own limits. The window reports the size it took as it resizes. |
@@ -2370,6 +2536,8 @@ Without a provider: The window of this platform fills its screen and keeps its s
 A singleton service. The links of a platform that starts a new process of the app for every link, as Windows and Linux do, whose new process hands its link to the instance of the app that runs. The C++ layer calls it through `platform::LinksClient` and implements it through `platform::LinksProvider`.
 
 Without a provider: This platform hands the links that open the app to the app that runs, so no process of the app forwards a link.
+
+In Lua: The runtime of the platform hands the link of a new process to the instance that runs before any script hears it, and scripts hear every link as the event `linkOpened` of `haylen.events`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2381,6 +2549,8 @@ Without a provider: This platform hands the links that open the app to the app t
 A singleton service. The fonts of the system, which draw the characters that no font of the app holds, as the platform hands them to apps. The C++ layer calls it through `platform::SystemFontsClient` and implements it through `platform::SystemFontsProvider`.
 
 Without a provider: This platform hands no font of the system to apps, so a character that no font of the app holds draws without a glyph.
+
+In Lua: The fonts of the system are read on the threads of the workers, where Lua never runs, and scripts reach them through the font families of `haylen.text`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2400,6 +2570,8 @@ A face of a font of the system.
 ### `haylen.platform.System`
 
 A singleton service. What the platform is and what the device and its operating system are, which the runtime of every platform provides. The C++ layer calls it through `platform::SystemClient` and implements it through `platform::SystemProvider`.
+
+In Lua: the module `haylen.system` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2455,6 +2627,8 @@ What the device and its operating system are. A text that the platform does not 
 
 A singleton service. The folders where the platform keeps the files of each app, which the runtime of every platform provides and the storage of the engine reads and writes. The C++ layer calls it through `platform::UserDataClient` and implements it through `platform::UserDataProvider`.
 
+In Lua: the module `haylen.storage` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getDirectory(identifier: string)` | `string` | `frame` | `failed` | Answers the folder of the user data of an app. |
@@ -2464,6 +2638,8 @@ A singleton service. The folders where the platform keeps the files of each app,
 ### `haylen.platform.SystemState`
 
 A singleton service. What the system tells the engine whenever it changes, which the runtime of every platform reports from any thread and the engine reads on the frame thread: the theme, the battery, the power saving mode, the thermal state, the time zone, the languages of the person and the accessibility settings, which belong to the process so every app that starts reads the last report, and the memory warnings, the links that open the app and the actions of the screen reader. The plugin of the runtime provides it. The C++ layer calls it through `platform::SystemStateClient` and implements it through `platform::SystemStateProvider`.
+
+In Lua: the module `haylen.system` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2604,6 +2780,8 @@ A singleton service. The native crashes of the process, which the runtime of the
 
 Without a provider: This platform catches no native crash for the app, such as a web page, whose browser ends a failing module itself.
 
+In Lua: the module `haylen.debug` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `setReport(path: string)` | Nothing | `frame` | `invalid`, `unsupported` | Points the reports at the file of the app that plays, replacing the file of an earlier app of the process. |
@@ -2613,6 +2791,8 @@ Without a provider: This platform catches no native crash for the app, such as a
 ### `haylen.platform.Displays`
 
 A singleton service. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them. The C++ layer calls it through `platform::DisplaysClient` and implements it through `platform::DisplaysProvider`.
+
+In Lua: the module `haylen.display` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2706,6 +2886,8 @@ An input that a display received, which reaches the input of the engine with the
 ### `haylen.platform.EventQueue`
 
 A singleton service. The events of the window and of the player that the runtime of every platform hands the engine: keys, text, the mouse, touches, the edits of native text fields and what happens to the window and the app. Positions are in the pixels of the framebuffer. The engine provides it, and the runtime of every platform posts the events it receives from any thread. The C++ layer calls it through `platform::EventQueueClient` and implements it through `platform::EventQueueProvider`.
+
+In Lua: The runtime of the platform posts the events of the window and of the player from any thread, where Lua never runs, and scripts hear them through `haylen.input`, `haylen.window` and `haylen.events`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2844,6 +3026,8 @@ A singleton service. The decoder of video files of the platform, such as AVFound
 
 Without a provider: This platform has no decoder of video files.
 
+In Lua: the module `haylen.video` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `open(file: object<io.PackageReader>, path: string)` | `object<VideoDecoder>` | `any` | `failed`, `unsupported` | Opens a decoder of the video file that a reader reads, on a worker of the I/O pool, so several may open at once. The decoder takes the reader and releases it with itself, and a call that fails releases the reader at once. |
@@ -2853,6 +3037,8 @@ Without a provider: This platform has no decoder of video files.
 A singleton service. The audio output of a platform, which plays what the mixer of each app mixes. A runtime provides it where the audio library of the engine knows no output of the system, such as the page of a browser or the output of a port, and the mixer of a port without it keeps time without sound, as a device that nobody hears would play. The C++ layer calls it through `platform::AudioOutputClient` and implements it through `platform::AudioOutputProvider`.
 
 Without a provider: This platform has no audio output for the engine to play through.
+
+In Lua: the module `haylen.audio` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2883,6 +3069,8 @@ The output that the mixer asks for.
 A singleton service. The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the native libraries and the C++ plugins of the app had their turn. The C++ layer calls it through `platform::NativeCallsClient` and implements it through `platform::NativeCallsProvider`.
 
 Without a provider: This platform runs no native parts of plugins in its own language.
+
+In Lua: the module `haylen.bridge` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2917,6 +3105,8 @@ A singleton service. The screens of plugins in the language of the platform, suc
 
 Without a provider: This platform shows no screens of plugins.
 
+In Lua: the module `haylen.bridge` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `open(request: struct<Request>)` | Nothing | `frame` | `failed`, `unsupported` | Opens the screen over the app, which the engine covered already, and ends it exactly once with the same id, with its result or a failure, such as `cancelled` when the person closed it, `notActive` when the platform cannot present it now or `unsupported`. |
@@ -2940,6 +3130,8 @@ The screen of a plugin that the app asks the platform to open. The platform keep
 ### `haylen.platform.NativeReplies`
 
 A singleton service. What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that the native libraries keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it. The C++ layer calls it through `platform::NativeRepliesClient` and implements it through `platform::NativeRepliesProvider`.
+
+In Lua: the module `haylen.bridge` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2989,6 +3181,8 @@ The end of a screen that the platform kept across the end of the process.
 
 A singleton service. The displays of the device and where the window of the app shows among them, which the runtime of every platform provides, since every platform has at least the display that shows the app. The engine lists them with the displays that plugins add through `haylen.platform.Displays`. The C++ layer calls it through `platform::SystemDisplaysClient` and implements it through `platform::SystemDisplaysProvider`.
 
+In Lua: the module `haylen.display` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getDisplays()` | `struct<List>` | `frame` | `failed` | Returns every display of the device, at least one, which stay valid until the next call. A device whose system hides some displays until the person lets the app see every screen, as a browser does, lists only the ones it shows. |
@@ -3037,6 +3231,8 @@ The displays of the device.
 A singleton service. What the screen of a phone, a tablet or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold and cutouts. The runtime of a platform provides it where its screen has any of them. The C++ layer calls it through `platform::DeviceScreenClient` and implements it through `platform::DeviceScreenProvider`.
 
 Without a provider: The screen of this platform is a landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.
+
+In Lua: the module `haylen.window` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3125,6 +3321,8 @@ A singleton service. The desktop of a platform where the app runs in a window th
 
 Without a provider: This platform has no desktop, so the window of the app fills its screen or the place that the system gives it, takes no style, background, place, passthrough or drag of its own, and gives native libraries no window.
 
+In Lua: the module `haylen.window` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `setWindowStyle(style: struct<Style>)` | Nothing | `frame` | `unsupported` | Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen. A platform whose window system keeps the level of every window and the list of its taskbar to itself, such as a Wayland compositor, answers `unsupported` with the reason for a style that asks to stay above the other windows or to leave the taskbar. |
@@ -3192,6 +3390,8 @@ A singleton service. The clipboard of the system, which the app writes text to a
 
 Without a provider: This platform has no clipboard that apps reach, so the app can neither copy nor paste, and its clipboard reads as empty.
 
+In Lua: the module `haylen.system` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `setText(text: string, answer: callback<Answer>)` | Nothing | `frame` | `unsupported` | Puts the text on the clipboard, and answers once with `granted` once the system took it, or with the state and the sentence of its refusal. The platform may answer during the call or later, from any thread. |
@@ -3210,6 +3410,8 @@ What a read of the clipboard found.
 ### `haylen.platform.SafeArea`
 
 A singleton service. The safe area of the window, which the interface of the app keeps inside: the safe area of the screen around the app, or of its simulation, widened on each edge by what the native views of plugins reserve there, and the whole window while the app has no window to show. The engine provides it for every platform. The C++ layer calls it through `platform::SafeAreaClient` and implements it through `platform::SafeAreaProvider`.
+
+In Lua: the module `haylen.viewport` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3231,6 +3433,8 @@ The insets of the safe area changed, such as when the device turned, the simulat
 A singleton service. The gamepads of the platform in their slots, with their buttons, sticks, triggers, motion sensors and touchpads, and their rumble. The runtime of a platform provides it where the platform reads gamepads. The C++ layer calls it through `platform::GamepadsClient` and implements it through `platform::GamepadsProvider`.
 
 Without a provider: This platform reads no gamepads, so none connects, none rumbles and none runs its motion sensors.
+
+In Lua: the module `haylen.input` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3291,6 +3495,8 @@ The slots of gamepads in a frame, which stay valid until the next poll.
 A singleton service. The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`, the commands of its edit menu as `textCommand` and the values that it fills into the fields of a form as `textAutofilled`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own. The C++ layer calls it through `platform::TextInputClient` and implements it through `platform::TextInputProvider`.
 
 Without a provider: This platform has no text input of its own, so the app types through the key and character events of the window.
+
+In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3406,6 +3612,8 @@ A singleton service. The outputs of the app on the displays that do not show its
 
 Without a provider: This platform shows the app on the display of its window alone.
 
+In Lua: the module `haylen.display` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `open(number: u32, display: string, options: struct<Options>)` | `string` | `frame` | `unsupported` | Opens an output on a display that does not show the window, which the platform announces with `outputChanged`, and returns the sentence that says why the platform cannot show it, or an empty text when it opens. |
@@ -3456,6 +3664,8 @@ What the platform reports of an output, which stays valid until the next call.
 A singleton service. The window that the app draws into, as the platform shows it: the surface that the GPU device of each graphics API draws into, the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it. The C++ layer calls it through `platform::WindowClient` and implements it through `platform::WindowProvider`.
 
 Without a provider: This platform shows no window.
+
+In Lua: the module `haylen.window` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3556,6 +3766,8 @@ How a change of the stack ended.
 
 An interface. A type of scene that a plugin adds by name, whose hooks the engine calls for every scene of the type with the handle of the scene, through the states that every scene passes: it loads, enters, is covered while other scenes sit on top, exits and unloads. The C++ layer calls it through `scenes::SceneTypeClient` and implements it through `scenes::SceneTypeProvider`.
 
+In Lua: Scripts push their scenes as tables through `haylen.scene`, while a type of a plugin serves the scenes that C++ pushes by the name of the type.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `load(scene: handle<Scene>, parameters: variant)` | Nothing | `frame` | `failed` | Loads what the scene needs before it enters, while the transition covers the screen or before an effect that shows both scenes starts. A failure fails the load, which the change reports. |
@@ -3573,6 +3785,8 @@ An interface. A type of scene that a plugin adds by name, whose hooks the engine
 ### `haylen.scenes.Scenes`
 
 A singleton service. The stack of scenes of one engine. A change starts at the next update and plays its transition on real time, so it runs while the game is paused, and changes that the app asks for during a change wait for it in order. The C++ layer calls it through `scenes::ScenesClient` and implements it through `scenes::ScenesProvider`.
+
+In Lua: the module `haylen.scene` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3609,6 +3823,8 @@ How a change of the stack plays.
 
 A registry service. The types of scenes that plugins add by name, which `Scenes.push` and `Scenes.replace` make scenes of. The C++ layer calls it through `scenes::SceneTypesClient` and implements it through `scenes::SceneTypesProvider`.
 
+In Lua: Scripts push their scenes as tables through `haylen.scene`, while a type of a plugin serves the scenes that C++ pushes by the name of the type.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(name: string, type: object<SceneType>, owner: owner)` | `handle<SceneType>` | `frame` | `invalid`, `stale` | Adds a type of scene under an owner, whose end removes it. The name starts with the id of the plugin and a dot, such as `maps.Overview`. |
@@ -3624,6 +3840,8 @@ The Lua modules that bind the context through its clients, whose names follow th
 
 An interface. A section of the settings that a subsystem or a plugin keeps for the person in the preferences of the app, under one key, such as the volumes of the audio buses. The section turns its state into JSON and back itself, so the storage knows nothing of it. The C++ layer calls it through `storage::SettingsSectionClient` and implements it through `storage::SettingsSectionProvider`.
 
+In Lua: the module `haylen.preferences` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `capture(stored: string)` | `string` | `frame` | `invalid`, `failed` | Returns the JSON text of the object that the preferences hold under the key, an empty object when they hold none, with the state of the section written into it. Keys that the section does not own stay as they are, since the app may keep its own keys there. |
@@ -3632,6 +3850,8 @@ An interface. A section of the settings that a subsystem or a plugin keeps for t
 ### `haylen.storage.Preferences`
 
 A singleton service. The preferences of the app, one JSON object whose keys are dotted paths into nested objects, such as `audio.volume.music`. Changes reach the disk when the app goes to the background and when it stops, on the I/O pool. The C++ layer calls it through `storage::PreferencesClient` and implements it through `storage::PreferencesProvider`.
+
+In Lua: the module `haylen.preferences` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3643,6 +3863,8 @@ A singleton service. The preferences of the app, one JSON object whose keys are 
 
 A registry service. The sections of the settings that subsystems and plugins keep in the preferences. Capturing the settings asks every section for its state, and applying them hands every section what the preferences hold under its key. The C++ layer calls it through `storage::SettingsSectionsClient` and implements it through `storage::SettingsSectionsProvider`.
 
+In Lua: the module `haylen.preferences` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(key: string, section: object<SettingsSection>, owner: owner)` | `handle<SettingsSection>` | `frame` | `invalid`, `stale` | Adds a section under a key of the preferences while its owner lasts. |
@@ -3653,6 +3875,8 @@ A registry service. The sections of the settings that subsystems and plugins kee
 ### `haylen.storage.ResumeStore`
 
 A singleton service. The state that brings the app back where it was after the system ended it in the background, as mobile systems do to free memory, in named sections such as `app`, which the scripts keep, and `navigation`, which the navigation of the interface keeps. The built-in store writes each section to the user storage when the app goes to the background and removes it when the app comes back or stops, and keeps it across a restart, so only a launch after the system ended the app, or a restart, finds it. A plugin that provides this service keeps the state elsewhere, such as in the storage of a platform. The C++ layer calls it through `storage::ResumeStoreClient` and implements it through `storage::ResumeStoreProvider`.
+
+In Lua: the module `haylen.storage` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3675,6 +3899,8 @@ The timers of the engine, which the built-in plugin `haylen.timers` provides: ca
 ### `haylen.timers.Timers`
 
 A singleton service. The timers of one engine, which fire in the stage `haylen.stage.update` before the plugins and the scenes update. The C++ layer calls it through `timers::TimersClient` and implements it through `timers::TimersProvider`.
+
+In Lua: the module `haylen.timer` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3722,6 +3948,8 @@ How a tween plays its repeats.
 
 An interface. An easing curve that a plugin adds by name, which maps the progress of a tween from 0 to 1 onto eased progress. The C++ layer calls it through `tweens::EasingClient` and implements it through `tweens::EasingProvider`.
 
+In Lua: the module `haylen.tween` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `apply(progress: f32)` | `f32` | `frame` | None | Eases the progress. |
@@ -3729,6 +3957,8 @@ An interface. An easing curve that a plugin adds by name, which maps the progres
 ### `haylen.tweens.Tweens`
 
 A singleton service. The tweens of one engine, which advance in the stage `haylen.stage.update`, or in `haylen.stage.fixedUpdate` for tweens that take fixed steps, before the plugins and the scenes. Tweens with a tag share the time scale of their tag. The C++ layer calls it through `tweens::TweensClient` and implements it through `tweens::TweensProvider`.
+
+In Lua: the module `haylen.tween` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3774,6 +4004,8 @@ How a tween plays.
 
 A registry service. The easing curves that plugins add by name, which tweens and the transitions of scenes take next to the standard curves. The C++ layer calls it through `tweens::EasingsClient` and implements it through `tweens::EasingsProvider`.
 
+In Lua: the module `haylen.tween` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(name: string, easing: object<Easing>, owner: owner)` | `handle<Easing>` | `frame` | `invalid`, `stale` | Adds an easing curve under an owner, whose end removes it. The name must differ from the standard curves and from every other curve. |
@@ -3797,6 +4029,8 @@ Where a GUI lays out its root: inside the safe area, over the whole visible scre
 
 An interface. What a kind of node or a layer of a plugin draws with, in units of the UI, which the UI hands it for the duration of the call that paints. The UI records what it draws and replays it in the place of the node or the layer, inside the clips of the areas that scroll around it. The C++ layer calls it through `ui::PainterClient` and implements it through `ui::PainterProvider`.
 
+In Lua: Only the kinds and layers of C and C++ paint through it, while a kind that `ui.addComponent` adds builds its nodes from the other kinds.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `fillRect(bounds: rect, radius: f32, color: color)` | Nothing | `frame` | None | Fills a rectangle whose corners round by a radius. |
@@ -3811,6 +4045,8 @@ An interface. What a kind of node or a layer of a plugin draws with, in units of
 ### `haylen.ui.ComponentKind`
 
 An interface. A kind of node that a plugin adds to the UI, such as a gauge or a waveform, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made. The C++ layer calls it through `ui::ComponentKindClient` and implements it through `ui::ComponentKindProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3831,6 +4067,8 @@ What the UI tells of a node that a kind makes.
 ### `haylen.ui.Layer`
 
 An interface. A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released. The C++ layer calls it through `ui::LayerClient` and implements it through `ui::LayerProvider`.
+
+In Lua: A layer draws through `Painter`, an object of an interface that Lua does not carry, so scripts show their interface as GUIs of `haylen.ui`, which the UI stacks in its layers.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3933,6 +4171,8 @@ An action of the navigation of the UI that a key, a gamepad or a remote pressed 
 
 An interface. Where an accessibility provider adds the elements that screen readers read for what it draws, which the UI hands it for the duration of the call. The C++ layer calls it through `ui::AccessibilityElementsClient` and implements it through `ui::AccessibilityElementsProvider`.
 
+In Lua: A provider describes what it draws through it, while scripts describe what they show through the nodes of their GUIs of `haylen.ui`.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(element: struct<platform.Accessibility.Element>)` | Nothing | `frame` | `invalid`, `unsupported` | Adds an element, whose id the provider gives and keeps from frame to frame, so the platform follows it. |
@@ -3940,6 +4180,8 @@ An interface. Where an accessibility provider adds the elements that screen read
 ### `haylen.ui.AccessibilityProvider`
 
 An interface. What screen readers read for something that a plugin draws without nodes of the UI, such as a layer of its own or a game in a play area, and how it answers their actions. The C++ layer calls it through `ui::AccessibilityProviderClient` and implements it through `ui::AccessibilityProviderProvider`.
+
+In Lua: A provider describes what it draws through `AccessibilityElements`, an object of an interface that Lua does not carry, so scripts describe what they show through the nodes of their GUIs of `haylen.ui`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3950,6 +4192,8 @@ An interface. What screen readers read for something that a plugin draws without
 
 An interface. A field of text that a plugin draws itself, such as a field of a layer of its own, which edits through the text input of the platform with its input methods and its on-screen keyboard while its session lasts. The C++ layer calls it through `ui::TextInputSessionClient` and implements it through `ui::TextInputSessionProvider`.
 
+In Lua: Scripts edit text through the fields of the GUIs of `haylen.ui`, while a session serves a plugin that draws its own field with the paint of C++.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `edit(text: string, selectionStart: i32, selectionEnd: i32)` | Nothing | `frame` | `failed` | Hears the text and the selection of the field after the person typed, composed, pasted or moved the caret. |
@@ -3959,6 +4203,8 @@ An interface. A field of text that a plugin draws itself, such as a field of a l
 ### `haylen.ui.Guis`
 
 A singleton service. The GUIs of the app, each a tree of nodes that the UI lays out, draws and hands the input of the player. The C++ layer calls it through `ui::GuisClient` and implements it through `ui::GuisProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -3982,6 +4228,8 @@ How a GUI mounts.
 
 A singleton service. The themes that the GUIs draw with, among which the app picks the theme on screen by name. The C++ layer calls it through `ui::ThemesClient` and implements it through `ui::ThemesProvider`.
 
+In Lua: the module `haylen.ui` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `setActive(name: string, options: struct<Change>)` | Nothing | `frame` | `invalid`, `notFound`, `unsupported` | Puts the theme of a name on screen, as the default dark and light themes or a theme that the app added. |
@@ -4000,6 +4248,8 @@ How a change of theme reaches the screen.
 
 A singleton service. The navigation between the screens of the app: its stacks, tabs, splits, presentations and messages. The C++ layer calls it through `ui::NavigationClient` and implements it through `ui::NavigationProvider`.
 
+In Lua: the module `haylen.ui` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `canGoBack()` | `bool` | `frame` | `failed` | Tells whether a back of the system would act inside the app, such as popping a stack or dismissing a presentation, instead of leaving it. |
@@ -4010,6 +4260,8 @@ A singleton service. The navigation between the screens of the app: its stacks, 
 
 A registry service. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`. The C++ layer calls it through `ui::ComponentKindsClient` and implements it through `ui::ComponentKindsProvider`.
 
+In Lua: the module `haylen.ui` reaches it.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(kind: string, type: u32, component: object<ComponentKind>, owner: owner)` | `handle<ComponentKind>` | `frame` | `invalid`, `notFound`, `stale` | Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes. |
@@ -4018,6 +4270,8 @@ A registry service. The kinds of nodes that plugins add to the UI, which the tre
 ### `haylen.ui.Layers`
 
 A registry service. The layers that plugins add to the layer stack of the UI. The C++ layer calls it through `ui::LayersClient` and implements it through `ui::LayersProvider`.
+
+In Lua: A layer draws through `Painter`, an object of an interface that Lua does not carry, so scripts show their interface as GUIs of `haylen.ui`, which the UI stacks in its layers.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -4028,6 +4282,8 @@ A registry service. The layers that plugins add to the layer stack of the UI. Th
 
 A registry service. The providers of what screen readers read for what plugins draw without nodes of the UI. The C++ layer calls it through `ui::AccessibilityProvidersClient` and implements it through `ui::AccessibilityProvidersProvider`.
 
+In Lua: A provider describes what it draws through `AccessibilityElements`, an object of an interface that Lua does not carry, so scripts describe what they show through the nodes of their GUIs of `haylen.ui`.
+
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(label: string, provider: object<AccessibilityProvider>, owner: owner)` | `handle<AccessibilityProvider>` | `frame` | `invalid`, `stale` | Adds a provider under an owner whose end removes it, whose elements join the tree of the UI as a group. |
@@ -4036,6 +4292,8 @@ A registry service. The providers of what screen readers read for what plugins d
 ### `haylen.ui.TextInputSessions`
 
 A registry service. The fields of text that plugins draw themselves, which take the text input of the platform from the fields of the GUIs while their session lasts, one at a time. The C++ layer calls it through `ui::TextInputSessionsClient` and implements it through `ui::TextInputSessionsProvider`.
+
+In Lua: Scripts edit text through the fields of the GUIs of `haylen.ui`, while a session serves a plugin that draws its own field with the paint of C++.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -4066,6 +4324,8 @@ How the design space maps onto the framebuffer.
 ### `haylen.viewport.Viewport`
 
 A singleton service. Maps the design space of the app onto the framebuffer of its window, again at the start of every frame and whenever the scaling, the design size or the safe area changes. The C++ layer calls it through `viewport::ViewportClient` and implements it through `viewport::ViewportProvider`.
+
+In Lua: the module `haylen.viewport` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |

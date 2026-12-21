@@ -6,6 +6,7 @@
       "name": "Timers",
       "kind": "singleton",
       "documentation": "The timers of one engine, which fire in the stage `haylen.stage.update` before the plugins and the scenes update.",
+      "lua": {"module": "haylen.timer"},
       "structs": [
         {
           "name": "Fired",

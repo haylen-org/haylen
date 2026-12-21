@@ -10,6 +10,7 @@
       "name": "Modules",
       "kind": "registry",
       "documentation": "The Lua modules that scripts require by name besides the modules of the engine, such as `maps` of a plugin: a module of Lua source runs the first time a script requires it, and a module of objects is a table of named objects of registered types, whose properties and methods scripts reach with no binding of their own.",
+      "lua": {"reason": "Scripts load each module of the registry by its name with `require`, so no module of the engine binds the registry itself."},
       "functions": [
         {
           "name": "add",
@@ -62,6 +63,7 @@
       "name": "Services",
       "kind": "registry",
       "documentation": "The services that plugins publish for scripts by name, which `haylen.plugins.service` returns: an object of a registered type that a native plugin publishes, or the table that a Lua plugin provides. A name that several plugins publish answers with the one published last, so a plugin replaces what scripts reach under a name.",
+      "lua": {"module": "haylen.plugins"},
       "functions": [
         {
           "name": "add",
@@ -115,6 +117,7 @@
     {
       "name": "Module",
       "documentation": "A Lua module of a plugin, which the Lua layer builds the first time a script requires it.",
+      "lua": {"reason": "Scripts load each module of the registry by its name with `require`, so no module of the engine binds the registry itself."},
       "structs": [
         {
           "name": "Field",
@@ -180,6 +183,7 @@
     {
       "name": "Service",
       "documentation": "A service that a plugin publishes for scripts.",
+      "lua": {"module": "haylen.plugins"},
       "functions": [
         {
           "name": "getInstance",

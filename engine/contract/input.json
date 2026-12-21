@@ -138,6 +138,7 @@
     {
       "name": "Device",
       "documentation": "A device that a plugin adds, which receives what the app sends it.",
+      "lua": {"module": "haylen.input"},
       "functions": [
         {
           "name": "rumble",
@@ -170,6 +171,7 @@
     {
       "name": "Filter",
       "documentation": "A filter that a plugin adds, which hears the input of the player as it arrives, before the input, the UI and the app read it, and takes what it handles itself.",
+      "lua": {"module": "haylen.input"},
       "structs": [
         {
           "name": "Input",
@@ -279,6 +281,7 @@
     {
       "name": "Recognizer",
       "documentation": "A recognizer of gestures that a plugin implements, which reads the fingers and the mouse of each frame and emits the gestures it recognizes through `haylen.input.Recognizers`.",
+      "lua": {"module": "haylen.input"},
       "structs": [
         {
           "name": "Finger",
@@ -369,6 +372,7 @@
     {
       "name": "GlyphSet",
       "documentation": "A set of glyphs that a plugin implements, the pictures of the controls of the devices it knows, such as the buttons of the gamepads of a console or the keys of a keyboard in the art of an app, which prompts show for the bindings of the actions.",
+      "lua": {"module": "haylen.input"},
       "structs": [
         {
           "name": "Request",
@@ -423,6 +427,7 @@
     {
       "name": "VirtualGamepad",
       "documentation": "A virtual gamepad that a plugin adds, which receives the rumbles that the app sends it.",
+      "lua": {"module": "haylen.input"},
       "functions": [
         {
           "name": "rumble",
@@ -458,6 +463,7 @@
       "name": "Devices",
       "kind": "registry",
       "documentation": "The devices that plugins add under a layout, which the paths of the input name, such as `wheel` in `<wheel>/steer`. A plugin writes the values of the controls of its device from any thread, and the app reads them from the next stage `haylen.stage.input` on.",
+      "lua": {"module": "haylen.input"},
       "structs": [
         {
           "name": "Control",
@@ -621,6 +627,7 @@
       "name": "Filters",
       "kind": "registry",
       "documentation": "The filters that plugins add, which hear the input of the player as it arrives, in the order they were added, before the input, the UI and the app read it, such as a plugin that turns the keys of a remote into commands of its own. The edits of native text fields reach their fields, and gamepads and the devices of plugins are read as state, so filters never receive them.",
+      "lua": {"module": "haylen.input"},
       "functions": [
         {
           "name": "add",
@@ -667,6 +674,7 @@
       "name": "Users",
       "kind": "singleton",
       "documentation": "The players of a local multiplayer app, each paired with the devices that only that player uses: the keyboard, the mouse and one gamepad, which no other user holds, and the virtual controls under a prefix of its own. Each user reads its devices through an action map of its own, which follows its pairing. A user whose gamepad disconnects is lost until a gamepad connects at the same place again. Users and gamepads count from 1.",
+      "lua": {"module": "haylen.input"},
       "structs": [
         {
           "name": "Pairing",
@@ -838,6 +846,7 @@
       "name": "Recognizers",
       "kind": "registry",
       "documentation": "The recognizers of gestures that plugins add, which run in each frame after the recognizer of the taps, double taps, long presses, swipes and pinches of the engine, and whose gestures the app reads in that frame next to those of the engine. Each recognizer names the types of the gestures that it emits, which no other recognizer names.",
+      "lua": {"module": "haylen.input"},
       "structs": [
         {
           "name": "Gesture",
@@ -945,6 +954,7 @@
       "name": "GlyphSets",
       "kind": "registry",
       "documentation": "The sets of glyphs that plugins and the app add. A prompt asks the sets for the glyph of a control from the set added last to the first, and the first set that has one answers.",
+      "lua": {"module": "haylen.input"},
       "functions": [
         {
           "name": "add",
@@ -991,6 +1001,7 @@
       "name": "VirtualGamepads",
       "kind": "registry",
       "documentation": "The virtual gamepads that plugins and the app add, which the app reads as any gamepad of `haylen.input`, such as the controller of a remote control over the network or of a tutorial that plays by itself. Each one takes the first gamepad that no gamepad of the platform and no other virtual gamepad holds, from the next stage `haylen.stage.input` on, and keeps it while it stays, and its plugin writes its buttons and axes from any thread.",
+      "lua": {"module": "haylen.input"},
       "structs": [
         {
           "name": "Description",

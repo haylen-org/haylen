@@ -22,6 +22,7 @@
       "name": "Viewport",
       "kind": "singleton",
       "documentation": "Maps the design space of the app onto the framebuffer of its window, again at the start of every frame and whenever the scaling, the design size or the safe area changes.",
+      "lua": {"module": "haylen.viewport"},
       "structs": [
         {
           "name": "Mapping",

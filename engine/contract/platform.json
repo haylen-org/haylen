@@ -98,6 +98,7 @@
     {
       "name": "BackgroundHold",
       "documentation": "One hold of the time in the background, which lasts until its owner ends or it is released.",
+      "lua": {"reason": "The storage of the engine holds the time in the background for the writes that scripts start through `haylen.storage` and `haylen.preferences`, and Lua runs no frame while the platform suspends the app."},
       "functions": [
         {
           "name": "release",
@@ -111,6 +112,7 @@
     {
       "name": "WebSocketConnection",
       "documentation": "One connection of `haylen.platform.WebSockets`, which sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that.",
+      "lua": {"module": "haylen.net"},
       "enums": [
         {
           "name": "MessageKind",
@@ -162,6 +164,7 @@
     {
       "name": "PeerConnection",
       "documentation": "One connection of `haylen.platform.PeerConnections`, which signals and sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, so the other side hears it close, and no call reaches it after that.",
+      "lua": {"module": "haylen.net"},
       "enums": [
         {
           "name": "Channel",
@@ -212,6 +215,7 @@
     {
       "name": "WebTransportConnection",
       "documentation": "One connection of `haylen.platform.WebTransports`, which writes on the frame thread. The one who opened it lets it go once with `release`, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that.",
+      "lua": {"module": "haylen.net"},
       "enums": [
         {
           "name": "Stream",
@@ -246,6 +250,7 @@
     {
       "name": "NativeView",
       "documentation": "One view of `haylen.platform.NativeViews`, which the engine drives on the frame thread. The one who made it lets it go once with `release`, which removes the view without reporting anything more, and no call reaches it after that.",
+      "lua": {"module": "haylen.ui"},
       "enums": [
         {
           "name": "PointerKind",
@@ -414,6 +419,7 @@
     {
       "name": "NativeOverlay",
       "documentation": "One overlay of `haylen.platform.NativeViews`, a transparent surface that the platform stacks right over the native view of its layer and that the GPU device of the app draws the content of the GUI over that view into. The engine drives it on the frame thread, and the one who opened it lets it go once with `release`, after the GPU device let go of its surface.",
+      "lua": {"module": "haylen.ui"},
       "structs": [
         {
           "name": "Frame",
@@ -455,6 +461,7 @@
     {
       "name": "VideoDecoder",
       "documentation": "A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.",
+      "lua": {"module": "haylen.video"},
       "enums": [
         {
           "name": "Read",
@@ -571,6 +578,7 @@
     {
       "name": "AudioMix",
       "documentation": "The mix of the engine, which a playback of the audio output reads between its start and its stop from the one thread it plays on, such as the audio thread of the system or the run loop of a platform without threads. The engine keeps it until the playback that reads it is released.",
+      "lua": {"module": "haylen.audio"},
       "functions": [
         {
           "name": "render",
@@ -587,6 +595,7 @@
     {
       "name": "AudioPlayback",
       "documentation": "One opening of the audio output, which the mixer starts and stops and releases when it closes the output. The start and the stop never fail, and a playback that stops working after it opened says why through `getFailure`, which the frame thread asks once per frame.",
+      "lua": {"module": "haylen.audio"},
       "structs": [
         {
           "name": "Format",
@@ -653,6 +662,7 @@
       "name": "Accessibility",
       "kind": "singleton",
       "documentation": "The screen reader of the platform, which reads the tree of accessible elements of the interface of the app and says its announcements. The engine hands the platform the elements that changed since the last update, each known by an id that stays the same while it lives, and the platform reports the actions of the reader to the engine.",
+      "lua": {"module": "haylen.accessibility"},
       "absent": "This platform has no screen reader that apps reach, so the engine builds no tree of accessible elements.",
       "enums": [
         {
@@ -793,6 +803,7 @@
       "name": "BackgroundAudio",
       "kind": "singleton",
       "documentation": "The audio of an app in the background, on a platform that halts apps in the background unless they declare to the system that they play audio there, such as iOS and Android. The runtime of such a platform runs the frames of an app that plays there, so the mixer keeps its streams full.",
+      "lua": {"module": "haylen.audio"},
       "absent": "This platform keeps every app running in the background, so the audio of an app keeps playing there without a declaration.",
       "functions": [
         {
@@ -818,6 +829,7 @@
       "name": "BackgroundHolds",
       "kind": "singleton",
       "documentation": "The time that a platform which suspends apps in the background gives an app to finish what it started, such as the writes of the storage when the app goes to the background or stops. While any hold lasts, the platform keeps the process running in the background as far as its system allows, through the API that the system offers for it, and the system may end that time first, which the hold hears.",
+      "lua": {"reason": "The storage of the engine holds the time in the background for the writes that scripts start through `haylen.storage` and `haylen.preferences`, and Lua runs no frame while the platform suspends the app."},
       "absent": "This platform keeps every app running in the background, so what an app starts there finishes without a hold.",
       "structs": [
         {
@@ -854,6 +866,7 @@
       "name": "Network",
       "kind": "singleton",
       "documentation": "What the platform tells of the network of the app: what the project of the app lacks for network access, which the failures of the sockets of the engine tell the person.",
+      "lua": {"module": "haylen.net"},
       "absent": "This platform does not gate the network access of an app in the project of the app, so it has nothing to explain.",
       "functions": [
         {
@@ -870,6 +883,7 @@
       "name": "WebSockets",
       "kind": "singleton",
       "documentation": "The WebSocket client of a platform whose apps open no connection of their own on the event loop of the engine, such as the page of a browser, which the WebSockets of the engine connect through instead. The runtime of the platform provides it, and a port brings its own.",
+      "lua": {"module": "haylen.net"},
       "absent": "This platform runs the WebSockets of the engine on the sockets of the event loop of the engine.",
       "enums": [
         {
@@ -915,6 +929,7 @@
       "name": "PeerConnections",
       "kind": "singleton",
       "documentation": "The WebRTC connections of a platform, each one between this device and one other player, with three data channels: one that delivers every message once and in order, one that delivers every message once in any order and one that delivers a message at most once. Both sides make the channels themselves, so neither announces them to the other. The WebRTC sessions of the engine connect through it, and the app carries the signals of each connection to the other side, such as through its server. The runtime of the platform provides it, and a port brings its own.",
+      "lua": {"module": "haylen.net"},
       "absent": "This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.",
       "enums": [
         {
@@ -961,6 +976,7 @@
       "name": "WebTransports",
       "kind": "singleton",
       "documentation": "The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own.",
+      "lua": {"module": "haylen.net"},
       "absent": "This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.",
       "enums": [
         {
@@ -1008,6 +1024,7 @@
       "name": "NativeViews",
       "kind": "singleton",
       "documentation": "The native views that a GUI shows inside its `nativeView` nodes, each one a view of a plugin that the platform places where the node lies, under or over the rest of the GUI, and that follows the node in its layout, scroll, clip, opacity and transform through the frames that the engine sends it once per frame on the frame thread. The platform makes each view through the factory that the plugin added for its name, and a view that the platform cannot show in the mode of its node fails with the reason.",
+      "lua": {"module": "haylen.ui"},
       "absent": "This platform shows no native views inside a GUI, so every `nativeView` node shows its placeholder.",
       "enums": [
         {
@@ -1112,6 +1129,7 @@
       "name": "TurnScreen",
       "kind": "singleton",
       "documentation": "The screen that asks the person to turn the device, on a platform whose system may turn and resize the window of an app with the device and the person, whatever orientations the app takes, as iPadOS always does and Android does on large screens. While the system leaves the shape of the window free, the engine fits the design of an app of one orientation into a window of the other shape, and covers the window with this screen while such a window fills its screen, where only turning the device gives the app its shape.",
+      "lua": {"reason": "The engine shows the turn screen of the platform by itself while the window of an app of one orientation takes the other shape, and scripts read the orientation and the shape of the window through `haylen.window`."},
       "absent": "The windows of this platform take the orientations of the app, as the windows of phones do, so the person never turns the device to give a window the shape of the app.",
       "enums": [
         {
@@ -1173,6 +1191,7 @@
       "name": "WindowSize",
       "kind": "singleton",
       "documentation": "The size of a window that the app may ask for on a platform without a desktop to place it on, such as a window of visionOS in the space around the person.",
+      "lua": {"module": "haylen.window"},
       "absent": "The window of this platform fills its screen and keeps its size, or a desktop places it, so the app asks for no size of its own.",
       "functions": [
         {
@@ -1190,6 +1209,7 @@
       "name": "Links",
       "kind": "singleton",
       "documentation": "The links of a platform that starts a new process of the app for every link, as Windows and Linux do, whose new process hands its link to the instance of the app that runs.",
+      "lua": {"reason": "The runtime of the platform hands the link of a new process to the instance that runs before any script hears it, and scripts hear every link as the event `linkOpened` of `haylen.events`."},
       "absent": "This platform hands the links that open the app to the app that runs, so no process of the app forwards a link.",
       "functions": [
         {
@@ -1218,6 +1238,7 @@
       "name": "SystemFonts",
       "kind": "singleton",
       "documentation": "The fonts of the system, which draw the characters that no font of the app holds, as the platform hands them to apps.",
+      "lua": {"reason": "The fonts of the system are read on the threads of the workers, where Lua never runs, and scripts reach them through the font families of `haylen.text`."},
       "absent": "This platform hands no font of the system to apps, so a character that no font of the app holds draws without a glyph.",
       "structs": [
         {
@@ -1257,6 +1278,7 @@
       "name": "System",
       "kind": "singleton",
       "documentation": "What the platform is and what the device and its operating system are, which the runtime of every platform provides.",
+      "lua": {"module": "haylen.system"},
       "enums": [
         {
           "name": "Os",
@@ -1340,6 +1362,7 @@
       "name": "UserData",
       "kind": "singleton",
       "documentation": "The folders where the platform keeps the files of each app, which the runtime of every platform provides and the storage of the engine reads and writes.",
+      "lua": {"module": "haylen.storage"},
       "functions": [
         {
           "name": "getDirectory",
@@ -1372,6 +1395,7 @@
       "name": "SystemState",
       "kind": "singleton",
       "documentation": "What the system tells the engine whenever it changes, which the runtime of every platform reports from any thread and the engine reads on the frame thread: the theme, the battery, the power saving mode, the thermal state, the time zone, the languages of the person and the accessibility settings, which belong to the process so every app that starts reads the last report, and the memory warnings, the links that open the app and the actions of the screen reader. The plugin of the runtime provides it.",
+      "lua": {"module": "haylen.system"},
       "enums": [
         {
           "name": "Theme",
@@ -1639,6 +1663,7 @@
       "name": "CrashReports",
       "kind": "singleton",
       "documentation": "The native crashes of the process, which the runtime of the platform catches into a small JSON report that the next start of the app reads. A report holds the reason of the crash and the context that the frame thread published last, and the crash then goes on to the handler that was there before, so the crash reporters of the system and of plugins still see the real crash.",
+      "lua": {"module": "haylen.debug"},
       "absent": "This platform catches no native crash for the app, such as a web page, whose browser ends a failing module itself.",
       "functions": [
         {
@@ -1673,6 +1698,7 @@
       "name": "Displays",
       "kind": "singleton",
       "documentation": "The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them.",
+      "lua": {"module": "haylen.display"},
       "enums": [
         {
           "name": "Appearance",
@@ -1805,6 +1831,7 @@
       "name": "EventQueue",
       "kind": "singleton",
       "documentation": "The events of the window and of the player that the runtime of every platform hands the engine: keys, text, the mouse, touches, the edits of native text fields and what happens to the window and the app. Positions are in the pixels of the framebuffer. The engine provides it, and the runtime of every platform posts the events it receives from any thread.",
+      "lua": {"reason": "The runtime of the platform posts the events of the window and of the player from any thread, where Lua never runs, and scripts hear them through `haylen.input`, `haylen.window` and `haylen.events`."},
       "enums": [
         {
           "name": "Type",
@@ -1955,6 +1982,7 @@
       "kind": "singleton",
       "absent": "This platform has no decoder of video files.",
       "documentation": "The decoder of video files of the platform, such as AVFoundation on Apple platforms, the media codecs of Android and Media Foundation on Windows, which the video of the engine opens the files of the package with.",
+      "lua": {"module": "haylen.video"},
       "functions": [
         {
           "name": "open",
@@ -1973,6 +2001,7 @@
       "name": "AudioOutput",
       "kind": "singleton",
       "documentation": "The audio output of a platform, which plays what the mixer of each app mixes. A runtime provides it where the audio library of the engine knows no output of the system, such as the page of a browser or the output of a port, and the mixer of a port without it keeps time without sound, as a device that nobody hears would play.",
+      "lua": {"module": "haylen.audio"},
       "absent": "This platform has no audio output for the engine to play through.",
       "enums": [
         {
@@ -2014,6 +2043,7 @@
       "name": "NativeCalls",
       "kind": "singleton",
       "documentation": "The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the native libraries and the C++ plugins of the app had their turn.",
+      "lua": {"module": "haylen.bridge"},
       "absent": "This platform runs no native parts of plugins in its own language.",
       "structs": [
         {
@@ -2077,6 +2107,7 @@
       "name": "Screens",
       "kind": "singleton",
       "documentation": "The screens of plugins in the language of the platform, such as a paywall, a sign-in flow or a payment page, which show over the app until they end with one result through `haylen.platform.NativeReplies`. A runtime provides it where its platform shows such screens, and the engine ends every screen of a platform without it with the code `noHandler`.",
+      "lua": {"module": "haylen.bridge"},
       "absent": "This platform shows no screens of plugins.",
       "structs": [
         {
@@ -2119,6 +2150,7 @@
       "name": "NativeReplies",
       "kind": "singleton",
       "documentation": "What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that the native libraries keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it.",
+      "lua": {"module": "haylen.bridge"},
       "structs": [
         {
           "name": "Reply",
@@ -2198,6 +2230,7 @@
       "name": "SystemDisplays",
       "kind": "singleton",
       "documentation": "The displays of the device and where the window of the app shows among them, which the runtime of every platform provides, since every platform has at least the display that shows the app. The engine lists them with the displays that plugins add through `haylen.platform.Displays`.",
+      "lua": {"module": "haylen.display"},
       "structs": [
         {
           "name": "Mode",
@@ -2280,6 +2313,7 @@
       "name": "DeviceScreen",
       "kind": "singleton",
       "documentation": "What the screen of a phone, a tablet or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold and cutouts. The runtime of a platform provides it where its screen has any of them.",
+      "lua": {"module": "haylen.window"},
       "absent": "The screen of this platform is a landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.",
       "enums": [
         {
@@ -2423,6 +2457,7 @@
       "name": "Desktop",
       "kind": "singleton",
       "documentation": "The desktop of a platform where the app runs in a window that moves among other windows, as on Windows, macOS and Linux. The runtime of a platform provides it only where the platform has such a desktop.",
+      "lua": {"module": "haylen.window"},
       "absent": "This platform has no desktop, so the window of the app fills its screen or the place that the system gives it, takes no style, background, place, passthrough or drag of its own, and gives native libraries no window.",
       "enums": [
         {
@@ -2553,6 +2588,7 @@
       "name": "Clipboard",
       "kind": "singleton",
       "documentation": "The clipboard of the system, which the app writes text to and reads text from. The runtime of a platform provides it where the platform has a clipboard that apps reach.",
+      "lua": {"module": "haylen.system"},
       "absent": "This platform has no clipboard that apps reach, so the app can neither copy nor paste, and its clipboard reads as empty.",
       "structs": [
         {
@@ -2598,6 +2634,7 @@
       "name": "SafeArea",
       "kind": "singleton",
       "documentation": "The safe area of the window, which the interface of the app keeps inside: the safe area of the screen around the app, or of its simulation, widened on each edge by what the native views of plugins reserve there, and the whole window while the app has no window to show. The engine provides it for every platform.",
+      "lua": {"module": "haylen.viewport"},
       "events": [
         {
           "name": "SafeAreaChanged",
@@ -2625,6 +2662,7 @@
       "name": "Gamepads",
       "kind": "singleton",
       "documentation": "The gamepads of the platform in their slots, with their buttons, sticks, triggers, motion sensors and touchpads, and their rumble. The runtime of a platform provides it where the platform reads gamepads.",
+      "lua": {"module": "haylen.input"},
       "absent": "This platform reads no gamepads, so none connects, none rumbles and none runs its motion sensors.",
       "enums": [
         {
@@ -2710,6 +2748,7 @@
       "name": "TextInput",
       "kind": "singleton",
       "documentation": "The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`, the commands of its edit menu as `textCommand` and the values that it fills into the fields of a form as `textAutofilled`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own.",
+      "lua": {"module": "haylen.ui"},
       "absent": "This platform has no text input of its own, so the app types through the key and character events of the window.",
       "enums": [
         {
@@ -2875,6 +2914,7 @@
       "name": "Outputs",
       "kind": "singleton",
       "documentation": "The outputs of the app on the displays that do not show its window, such as a monitor, a TV or a projector, each a surface that the GPU device of the app draws into. The runtime posts `outputChanged` to `haylen.platform.EventQueue` for an output whenever its report changes: once it shows with its surface, when the surface resizes, goes away or comes back, and once it ends. The runtime of a platform provides it where the platform shows an app on other displays.",
+      "lua": {"module": "haylen.display"},
       "absent": "This platform shows the app on the display of its window alone.",
       "enums": [
         {
@@ -2980,6 +3020,7 @@
       "name": "Window",
       "kind": "singleton",
       "documentation": "The window that the app draws into, as the platform shows it: the surface that the GPU device of each graphics API draws into, the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it.",
+      "lua": {"module": "haylen.window"},
       "absent": "This platform shows no window.",
       "enums": [
         {

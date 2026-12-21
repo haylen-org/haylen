@@ -85,9 +85,21 @@
       "properties": {
         "name": {"$ref": "#/$defs/typeName"},
         "documentation": {"$ref": "#/$defs/documentation"},
+        "lua": {"$ref": "#/$defs/lua"},
         "enums": {"type": "array", "items": {"$ref": "#/$defs/enum"}},
         "structs": {"type": "array", "items": {"$ref": "#/$defs/struct"}},
         "functions": {"type": "array", "items": {"$ref": "#/$defs/function"}}
+      }
+    },
+    "lua": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "description": "How scripts reach the entry: the Lua module that binds what it offers, or the sentence that says why no module binds it.",
+      "properties": {
+        "module": {"type": "string", "pattern": "^haylen(\\.[a-z][A-Za-z0-9]*)?$"},
+        "reason": {"$ref": "#/$defs/documentation"}
       }
     },
     "service": {
@@ -99,6 +111,7 @@
         "kind": {"enum": ["singleton", "registry"]},
         "source": {"type": "boolean", "description": "Whether only code built from source with the SDK may require the service, which prebuilt binaries cannot."},
         "documentation": {"$ref": "#/$defs/documentation"},
+        "lua": {"$ref": "#/$defs/lua"},
         "absent": {"type": "string", "minLength": 1, "description": "The sentence that says why every call of the service fails where no plugin provides it, which its client throws with the error `unsupported`."},
         "enums": {"type": "array", "items": {"$ref": "#/$defs/enum"}},
         "structs": {"type": "array", "items": {"$ref": "#/$defs/struct"}},

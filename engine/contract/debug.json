@@ -18,6 +18,7 @@
     {
       "name": "DebugDraw",
       "documentation": "Where a debug drawing draws, which knows no dimension: the canvas or view that is open, in its own coordinates, where a renderer of 2D reads `x` and `y` and a renderer of 3D reads every axis. Each renderer implements it for what it draws into, and the drawings hand it to every drawer of a drawing that is on.",
+      "lua": {"module": "haylen.debug"},
       "functions": [
         {
           "name": "getDestination",
@@ -132,6 +133,7 @@
     {
       "name": "Drawer",
       "documentation": "A part of a debug drawing, such as the shapes of the physics worlds, which draws while its drawing is on.",
+      "lua": {"reason": "A part of a debug drawing draws through `DebugDraw`, an object of an interface that Lua does not carry, so scripts turn drawings on and off with `debug.drawing` and draw their own shapes on the canvases of `haylen.graphics2d`."},
       "functions": [
         {
           "name": "draw",
@@ -147,6 +149,7 @@
     {
       "name": "Monitor",
       "documentation": "A value that the statistics sample once per frame and show with a graph of its recent history, such as the number of enemies or the size of a queue.",
+      "lua": {"module": "haylen.debug"},
       "functions": [
         {
           "name": "sample",
@@ -161,6 +164,7 @@
     {
       "name": "ConsoleCommand",
       "documentation": "The handler of a command of the developer console.",
+      "lua": {"module": "haylen.debug"},
       "functions": [
         {
           "name": "run",
@@ -177,6 +181,7 @@
     {
       "name": "Window",
       "documentation": "A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report.",
+      "lua": {"module": "haylen.debug"},
       "functions": [
         {
           "name": "getTitle",
@@ -235,6 +240,7 @@
       "name": "Drawings",
       "kind": "registry",
       "documentation": "The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds of 2D, `bounds2d` for the outlines of the sprites and `navigation3d` for the navigation meshes of 3D. A drawing is on or off by its name, and the drawers that plugins add draw it.",
+      "lua": {"module": "haylen.debug"},
       "functions": [
         {
           "name": "add",
@@ -319,6 +325,7 @@
       "name": "Monitors",
       "kind": "registry",
       "documentation": "The monitors that the statistics sample once per frame, at the end of the frame, and show by name with their history.",
+      "lua": {"module": "haylen.debug"},
       "functions": [
         {
           "name": "add",
@@ -347,6 +354,7 @@
       "name": "ConsoleCommands",
       "kind": "registry",
       "documentation": "The commands of the developer console, which the console checks and converts the arguments of before their handlers run.",
+      "lua": {"module": "haylen.debug"},
       "functions": [
         {
           "name": "add",
@@ -377,6 +385,7 @@
       "name": "Console",
       "kind": "singleton",
       "documentation": "The developer console, which runs the commands of the engine, the plugins and the app from a line of text, such as `gold 50` or `say \"Hello there\"`, for the terminal of the development server, the web page and the app.",
+      "lua": {"module": "haylen.debug"},
       "functions": [
         {
           "name": "run",
@@ -404,6 +413,7 @@
       "name": "Inspector",
       "kind": "singleton",
       "documentation": "The inspector, which lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects of the app by path, such as `scenes.1`, and shows them in its window, in development runs and wherever the setting `debug.console` of `haylen.json` turns it on.",
+      "lua": {"module": "haylen.debug"},
       "functions": [
         {
           "name": "setVisible",
@@ -448,6 +458,7 @@
       "name": "Windows",
       "kind": "registry",
       "documentation": "The windows of the debug tools, such as the statistics and the inspector, which show in the debug layer of the UI in the order they were added.",
+      "lua": {"module": "haylen.debug"},
       "functions": [
         {
           "name": "add",

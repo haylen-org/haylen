@@ -25,6 +25,7 @@
     {
       "name": "SceneType",
       "documentation": "A type of scene that a plugin adds by name, whose hooks the engine calls for every scene of the type with the handle of the scene, through the states that every scene passes: it loads, enters, is covered while other scenes sit on top, exits and unloads.",
+      "lua": {"reason": "Scripts push their scenes as tables through `haylen.scene`, while a type of a plugin serves the scenes that C++ pushes by the name of the type."},
       "functions": [
         {
           "name": "load",
@@ -224,6 +225,7 @@
       "name": "Scenes",
       "kind": "singleton",
       "documentation": "The stack of scenes of one engine. A change starts at the next update and plays its transition on real time, so it runs while the game is paused, and changes that the app asks for during a change wait for it in order.",
+      "lua": {"module": "haylen.scene"},
       "structs": [
         {
           "name": "Ended",
@@ -400,6 +402,7 @@
       "name": "SceneTypes",
       "kind": "registry",
       "documentation": "The types of scenes that plugins add by name, which `Scenes.push` and `Scenes.replace` make scenes of.",
+      "lua": {"reason": "Scripts push their scenes as tables through `haylen.scene`, while a type of a plugin serves the scenes that C++ pushes by the name of the type."},
       "functions": [
         {
           "name": "add",

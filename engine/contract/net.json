@@ -8,6 +8,7 @@
     {
       "name": "Peer",
       "documentation": "The connection of one player to a session of players, which matchmaking and the network models use without knowing what carries the bytes: a server with its clients, or members that all reach each other. Every transport of the engine and of plugins implements it on the frame thread. The one who holds the peer lets it go once with `release`, which leaves the session, and no call reaches it after that.",
+      "lua": {"module": "haylen.net"},
       "enums": [
         {
           "name": "Role",
@@ -242,6 +243,7 @@
     {
       "name": "Transport",
       "documentation": "A way to open the peers of sessions of players that a plugin adds to `Transports` under a name, such as the network of a store or the relay of a cloud service, so the code of a game opens its peer by the name of a transport and runs on whichever one the app picks.",
+      "lua": {"module": "haylen.net"},
       "functions": [
         {
           "name": "open",
@@ -274,6 +276,7 @@
     {
       "name": "Lobby",
       "documentation": "The place of one player in a lobby of a matchmaker, where players meet before a match, which reports what happens to the lobby through the callback that `hostLobby` or `joinLobby` of its matchmaker took, on the frame thread. Once it entered, a lobby reports `ownerChanged` with its owner and `joined` with every member, its own player among them, before anything else. The one who opened it lets it go once with `release`, which leaves the lobby without reporting anything more, and no call reaches it after that.",
+      "lua": {"module": "haylen.net"},
       "enums": [
         {
           "name": "EventKind",
@@ -387,6 +390,7 @@
     {
       "name": "Matchmaker",
       "documentation": "A service where players meet before a match, which a plugin adds to `Matchmakers` under a name, such as the lobbies of a store or of a cloud service. A player hosts a lobby, finds lobbies or joins one by its ID or its invite code, and the members of a lobby then reach each other through a transport.",
+      "lua": {"module": "haylen.net"},
       "enums": [
         {
           "name": "Visibility",
@@ -550,6 +554,7 @@
     {
       "name": "Authenticator",
       "documentation": "A way to sign the player in that a plugin adds to `Authenticators` under a name, such as the account of a store or of a cloud service. The ticket of a sign-in proves the account to the backend of the game, which then lets the player in, such as with a connect token for its servers.",
+      "lua": {"module": "haylen.net"},
       "enums": [
         {
           "name": "Outcome",
@@ -642,6 +647,7 @@
       "name": "Sockets",
       "kind": "singleton",
       "documentation": "The sockets of one engine, which the plugin keeps alive until they close and closes when the app stops.",
+      "lua": {"module": "haylen.net"},
       "events": [
         {
           "name": "WebSocketConnected",
@@ -720,6 +726,7 @@
       "name": "Transports",
       "kind": "registry",
       "documentation": "The transports that plugins add by name, which open the peers of sessions of players next to the sessions of the engine.",
+      "lua": {"module": "haylen.net"},
       "functions": [
         {
           "name": "add",
@@ -791,6 +798,7 @@
       "name": "Matchmakers",
       "kind": "registry",
       "documentation": "The matchmakers that plugins add by name, where players meet before a match.",
+      "lua": {"module": "haylen.net"},
       "functions": [
         {
           "name": "add",
@@ -862,6 +870,7 @@
       "name": "Authenticators",
       "kind": "registry",
       "documentation": "The authenticators that plugins add by name, which sign the player in.",
+      "lua": {"module": "haylen.net"},
       "functions": [
         {
           "name": "add",

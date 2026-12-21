@@ -9,6 +9,7 @@
       "name": "Conversations",
       "kind": "singleton",
       "documentation": "The walks through conversations, each one read from the text of a `.conversation` document and ended by `release` or the end of its owner.",
+      "lua": {"module": "haylen.conversation"},
       "structs": [
         {
           "name": "Options",

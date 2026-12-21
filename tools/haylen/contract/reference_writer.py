@@ -54,6 +54,11 @@ class ReferenceWriter:
         ]
         if "absent" in holder:
             lines += ["", f"Without a provider: {holder['absent']}"]
+        reach = holder.get("lua", {})
+        if "module" in reach:
+            lines += ["", f"In Lua: the module `{reach['module']}` reaches it."]
+        if "reason" in reach:
+            lines += ["", f"In Lua: {reach['reason']}"]
         functions = holder.get("functions", [])
         if functions:
             lines += ["", "| Function | Returns | Thread | Errors | Description |", "| --- | --- | --- | --- | --- |"]

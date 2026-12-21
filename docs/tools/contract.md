@@ -27,6 +27,7 @@ A file of the description names its context and lists its entries. A service is 
       "name": "Memory",
       "kind": "singleton",
       "documentation": "The accounting of the memory that plugins allocate themselves.",
+      "lua": {"reason": "Plugins of C and C++ track the memory that they allocate themselves, while the Lua state counts the memory of scripts, which `debug.stats` shows."},
       "structs": [
         {
           "name": "Usage",
@@ -53,6 +54,8 @@ A file of the description names its context and lists its entries. A service is 
 ```
 
 The key `luaModules` of a context names the Lua modules that bind the context through its generated clients, such as `"luaModules": ["haylen.events", "haylen.types"]` of `core.json`. No two contexts name one module, and the tests `LuaVocabularyTest` hold these modules to the verbs of the Lua API, as the [API policy](api-policy.md#the-verbs-of-the-lua-api) lists them.
+
+Every service and interface says how scripts reach it in the key `lua`: the Lua module that binds what it offers, such as `{"module": "haylen.storage"}`, or the sentence that says why no module binds it, such as a function that any thread calls, where Lua never runs. The reference page shows it under each entry, and the tests `ContractTest` of `tools/tests/repository/test_contract.py` fail on an entry without the key, or with a module that the Lua layer does not install, and name the entry.
 
 A service whose provider a platform may lack, such as the fonts of the system, says why in the key `absent`, a sentence that its client answers with where no plugin provides it. A function of its client that can fail throws `core::ContractError` with `unsupported` and that sentence, and a function that cannot fail returns at once, with a value-initialized result when it returns one. The reference shows the sentence under the service, and a service without the key keeps a client that calls its table.
 

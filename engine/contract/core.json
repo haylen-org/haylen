@@ -83,6 +83,7 @@
       "name": "Plugins",
       "kind": "singleton",
       "documentation": "The plugins of the plugin set of the process and of the engine, in the order they start.",
+      "lua": {"module": "haylen.plugins"},
       "enums": [
         {
           "name": "Scope",
@@ -169,6 +170,7 @@
       "name": "Log",
       "kind": "singleton",
       "documentation": "The log of the engine, which writes every record to the log of the platform, the recent log of the debug tools and the sinks that plugins add.",
+      "lua": {"module": "haylen.log"},
       "enums": [
         {
           "name": "Level",
@@ -276,6 +278,7 @@
       "name": "Memory",
       "kind": "singleton",
       "documentation": "The accounting of the memory that plugins allocate themselves, which the memory budget and the statistics of the engine count.",
+      "lua": {"reason": "Plugins of C and C++ track the memory that they allocate themselves, while the Lua state counts the memory of scripts, which `debug.stats` shows."},
       "structs": [
         {
           "name": "Usage",
@@ -338,6 +341,7 @@
       "name": "Process",
       "kind": "singleton",
       "documentation": "The process that plays the apps, which outlives every engine that it makes.",
+      "lua": {"reason": "The process outlives every Lua state that its engines run, and a script ends its own app with `haylen.quit`."},
       "functions": [
         {
           "name": "exit",
@@ -387,6 +391,7 @@
       "name": "Lifetimes",
       "kind": "singleton",
       "documentation": "The owners of what plugins register, each one a lifetime of the kernel. When an owner ends, every registration, listener, sink, task and hold made under it ends and its callbacks are released once, on the frame thread. An owner of 0 belongs to nothing and never ends.",
+      "lua": {"reason": "Scripts name owners, such as a scene or a node, each of which holds a lifetime of the kernel, so no script handles a lifetime itself."},
       "structs": [
         {
           "name": "Options",
@@ -506,6 +511,7 @@
       "name": "Types",
       "kind": "registry",
       "documentation": "The type registry of the engine, which the inspector, tweens by property, serializers and the bindings of every language read: a plugin registers its types with their properties, methods and events, and reads and writes the properties of any registered type by their names, found once.",
+      "lua": {"module": "haylen.types"},
       "enums": [
         {
           "name": "Category",
@@ -889,6 +895,7 @@
       "name": "Events",
       "kind": "singleton",
       "documentation": "The event bus of the engine: plugins hear the events of the engine, of other plugins and of the app by the ids of their types, with owners and priorities, and publish the events of their own types. One listener that fails keeps no other from hearing the event.",
+      "lua": {"module": "haylen.events"},
       "structs": [
         {
           "name": "Delivery",
@@ -995,6 +1002,7 @@
       "name": "Jobs",
       "kind": "singleton",
       "documentation": "The job system of the engine, which runs the work of plugins on the task pool and the I/O pool, one job after another on serial queues and after the jobs it names, so a plugin never makes threads of its own for engine work. A job is an asynchronous operation: its completion reaches the frame thread once, and its handle cancels it.",
+      "lua": {"reason": "Lua never runs on the pools of the job system, so scripts spread long work over frames with the coroutines of `haylen.jobs`."},
       "enums": [
         {
           "name": "Pool",
@@ -1202,6 +1210,7 @@
       "name": "Frames",
       "kind": "singleton",
       "documentation": "The frames of the engine: the requests of frames of an app that redraws on change, the completeness of the frame that draws, and the markers of the frame, which any thread reads, such as the profiler of a GPU that names its captures by frame.",
+      "lua": {"module": "haylen.window"},
       "structs": [
         {
           "name": "Marker",
@@ -1265,6 +1274,7 @@
       "name": "Profiler",
       "kind": "singleton",
       "documentation": "The profiler of the frame thread, whose zones the statistics of the engine show and whose sinks receive every zone that closes, such as a profiler of a plugin that sends them to a tool.",
+      "lua": {"module": "haylen.debug"},
       "structs": [
         {
           "name": "Zone",
@@ -1357,6 +1367,7 @@
       "name": "StartHolds",
       "kind": "singleton",
       "documentation": "The holds of the start of the app: while a hold lasts, the engine and its plugins run frames and the app waits, such as while the content that it needs downloads or a plugin signs in, and the app starts in the first frame after the last hold ends.",
+      "lua": {"reason": "The holds of the start of an app end before its Lua runs."},
       "structs": [
         {
           "name": "Options",
@@ -1404,6 +1415,7 @@
       "name": "Snapshots",
       "kind": "registry",
       "documentation": "The parts of the state of a simulation, which a network model, a replay or a tool saves at every step, takes back to a step it saved and compares between machines by the hash of each part. The engine plays no step itself: whoever runs the simulation names the steps. While it plays steps again after a restore, it marks the snapshots as resimulating, so the effects that cannot be taken back, such as sounds, do not repeat.",
+      "lua": {"module": "haylen.snapshots"},
       "structs": [
         {
           "name": "PartHash",
@@ -1615,6 +1627,7 @@
       "name": "Embedding",
       "kind": "singleton",
       "documentation": "The player of the process, which a platform runtime drives: it runs the launch phases, plays the package that the command line names or the bundled one, replaces the running app whenever a package restarts it, launches and returns from other apps, and plays one frame whenever the runtime asks. Every runtime of the engine and of a port calls it, and the events and the state of the platform reach the engine through the services of the platform.",
+      "lua": {"reason": "The runtime of a platform drives the player, which makes and replaces the engines that run Lua, and a script launches another app with `haylen.launch`."},
       "enums": [
         {
           "name": "ReportKind",
@@ -1839,6 +1852,7 @@
       "name": "BackgroundTasks",
       "kind": "registry",
       "documentation": "The tasks that the system runs the app for in the background, such as a refresh that `BGTaskScheduler` of Apple platforms or WorkManager of Android scheduled. The plugin that scheduled a task adds it once the system wakes the app for it. Each task holds the engine for the reason `backgroundTask` until it ends, so an engine starts without a window for it when none runs and runs `source/background.lua` where the app has it, and the app hears `backgroundTaskStarted` and `backgroundTaskEnded`. A task ends when the app finishes it, when its seconds pass, which ends it as a failure before the system stops the app, when its plugin removes it because the system took its time back, or when its owner ends.",
+      "lua": {"module": "haylen"},
       "structs": [
         {
           "name": "Description",
@@ -1910,6 +1924,7 @@
       "name": "StageHooks",
       "kind": "registry",
       "documentation": "The hooks that plugins add to the stages of the frame while the app runs, such as the hooks of scripts, which run among the hooks that the definitions of plugins declare, placed by the same `before` and `after`. A hook runs from the next run of its stage on, and a hook that leaves runs no more, also within the run of its stage.",
+      "lua": {"module": "haylen.stages"},
       "structs": [
         {
           "name": "Placement",
@@ -1992,6 +2007,7 @@
     {
       "name": "TypeAccessors",
       "documentation": "The accessors of the objects of a type that a plugin registers through `Types.add`, which the engine calls with the object in `target`, such as the inspector that lists a property or a tween that animates it. A property and a method are named by their place in the definition of the type.",
+      "lua": {"module": "haylen.types"},
       "functions": [
         {
           "name": "read",
@@ -2097,6 +2113,7 @@
     {
       "name": "SnapshotPart",
       "documentation": "A part of the state of an app that the steps of its simulation change, such as the bodies of a physics world or the state of a game, which a plugin adds to `Snapshots` under a name. The part keeps its own states by the number of their steps, so it holds whatever it needs to come back, such as the objects that a step destroyed.",
+      "lua": {"module": "haylen.snapshots"},
       "functions": [
         {
           "name": "save",
@@ -2151,6 +2168,7 @@
     {
       "name": "BackgroundTask",
       "documentation": "A task that the system runs the app for in the background, which the plugin that scheduled it starts, and which tells the system how the app finished it.",
+      "lua": {"module": "haylen"},
       "functions": [
         {
           "name": "finish",
@@ -2172,6 +2190,7 @@
     {
       "name": "StageHook",
       "documentation": "A hook of a stage of the frame that a plugin adds while the app runs.",
+      "lua": {"module": "haylen.stages"},
       "structs": [
         {
           "name": "Context",

@@ -5,6 +5,7 @@
     {
       "name": "Easing",
       "documentation": "An easing curve that a plugin adds by name, which maps the progress of a tween from 0 to 1 onto eased progress.",
+      "lua": {"module": "haylen.tween"},
       "functions": [
         {
           "name": "apply",
@@ -31,6 +32,7 @@
       "name": "Tweens",
       "kind": "singleton",
       "documentation": "The tweens of one engine, which advance in the stage `haylen.stage.update`, or in `haylen.stage.fixedUpdate` for tweens that take fixed steps, before the plugins and the scenes. Tweens with a tag share the time scale of their tag.",
+      "lua": {"module": "haylen.tween"},
       "structs": [
         {
           "name": "Finished",
@@ -283,6 +285,7 @@
       "name": "Easings",
       "kind": "registry",
       "documentation": "The easing curves that plugins add by name, which tweens and the transitions of scenes take next to the standard curves.",
+      "lua": {"module": "haylen.tween"},
       "functions": [
         {
           "name": "add",

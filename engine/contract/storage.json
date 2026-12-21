@@ -6,6 +6,7 @@
     {
       "name": "SettingsSection",
       "documentation": "A section of the settings that a subsystem or a plugin keeps for the person in the preferences of the app, under one key, such as the volumes of the audio buses. The section turns its state into JSON and back itself, so the storage knows nothing of it.",
+      "lua": {"module": "haylen.preferences"},
       "functions": [
         {
           "name": "capture",
@@ -34,6 +35,7 @@
       "name": "Preferences",
       "kind": "singleton",
       "documentation": "The preferences of the app, one JSON object whose keys are dotted paths into nested objects, such as `audio.volume.music`. Changes reach the disk when the app goes to the background and when it stops, on the I/O pool.",
+      "lua": {"module": "haylen.preferences"},
       "functions": [
         {
           "name": "get",
@@ -71,6 +73,7 @@
       "name": "SettingsSections",
       "kind": "registry",
       "documentation": "The sections of the settings that subsystems and plugins keep in the preferences. Capturing the settings asks every section for its state, and applying them hands every section what the preferences hold under its key.",
+      "lua": {"module": "haylen.preferences"},
       "functions": [
         {
           "name": "add",
@@ -113,6 +116,7 @@
       "name": "ResumeStore",
       "kind": "singleton",
       "documentation": "The state that brings the app back where it was after the system ended it in the background, as mobile systems do to free memory, in named sections such as `app`, which the scripts keep, and `navigation`, which the navigation of the interface keeps. The built-in store writes each section to the user storage when the app goes to the background and removes it when the app comes back or stops, and keeps it across a restart, so only a launch after the system ended the app, or a restart, finds it. A plugin that provides this service keeps the state elsewhere, such as in the storage of a platform.",
+      "lua": {"module": "haylen.storage"},
       "structs": [
         {
           "name": "Restored",
