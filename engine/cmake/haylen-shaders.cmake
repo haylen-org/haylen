@@ -1,6 +1,7 @@
 set(HAYLEN_SHADER_LIBRARY_DIR "${CMAKE_CURRENT_LIST_DIR}/../shaders/include" CACHE INTERNAL "Folder of the Haylen shader library that shaders include as \"haylen/<file>\".")
 
 include(haylen-shader-compiler)
+include(haylen-shader-folder)
 
 # The build provides the compiler that `haylen-shader-compiler.json` pins when `HAYLEN_SHADERC` names none, and configures again when the pins change.
 if(CPM_SOURCE_CACHE)
