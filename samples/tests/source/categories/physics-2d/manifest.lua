@@ -2,7 +2,7 @@
 return {
     prefix = 'PHY',
     title = 'Physics',
-    description = 'Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, vehicles, movers, grabbers, force fields, terrain, fracture and fluids of the physics world, the common problems of physics next to their solutions, and the physics of common game cases.',
+    description = 'Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, vehicles, characters, grabbers, force fields, terrain, fracture and fluids of the physics world, the common problems of physics next to their solutions, and the physics of common game cases.',
     tests = {
         {code = 'PHY-001', dimension = '2d', title = 'Bodies and shapes', description = 'Boxes, circles, capsules, convex and concave polygons, segments and chains, dragged with a grabber.', module = 'bodies'},
         {code = 'PHY-002', dimension = '2d', title = 'Materials', description = 'Friction on a ramp, restitution of bouncing balls and density on a seesaw.', module = 'materials'},
@@ -23,8 +23,8 @@ return {
         {code = 'PHY-018', dimension = '2d', title = 'Debug drawings', description = 'The drawings of the debug module switched on and off: physics shapes and joints, sprite bounds with names, a drawer of the test and the overlay.', module = 'debug-drawings'},
         {code = 'PHY-019', dimension = '2d', title = 'Tunneling', description = 'Fast balls and crates that pass through thin walls and floors on one side and stop with continuous collision and bullets on the other.', module = 'tunneling'},
         {code = 'PHY-020', dimension = '2d', title = 'Tile seams', description = 'Boxes that catch on the joints between tiles made of one box each, next to the same tiles merged into one chain where they slide.', module = 'tile-seams'},
-        {code = 'PHY-021', dimension = '2d', title = 'Slopes and steps', description = 'A dynamic capsule that slides down slopes and stumbles on stairs next to a mover that stands on slopes and steps up stairs, both on the same input.', module = 'slopes-steps'},
-        {code = 'PHY-022', dimension = '2d', title = 'Moving platforms', description = 'Platforms that jump to their place every step and lose their loads next to platforms moved by velocity that carry crates, balls and a mover.', module = 'moving-platforms'},
+        {code = 'PHY-021', dimension = '2d', title = 'Slopes and steps', description = 'A dynamic capsule that slides down slopes and stumbles on stairs next to a character that stands on slopes and steps up stairs, both on the same input.', module = 'slopes-steps'},
+        {code = 'PHY-022', dimension = '2d', title = 'Moving platforms', description = 'Platforms that jump to their place every step and lose their loads next to platforms moved by velocity that carry crates, balls and a character.', module = 'moving-platforms'},
         {code = 'PHY-023', dimension = '2d', title = 'Stretchy joints', description = 'A rope that stretches under a heavy weight next to one whose length limit holds, and a heavy chain that sags next to a stiffer one.', module = 'joint-stability'},
         {code = 'PHY-024', dimension = '2d', title = 'Sleeping', description = 'A pyramid that keeps the solver busy with sleeping off next to one that falls asleep, wakes where it is touched and costs almost nothing.', module = 'sleeping'},
         {code = 'PHY-025', dimension = '2d', title = 'Smooth slow motion', description = 'One world drawn where its last step left it, moving in jumps in slow motion, and drawn interpolated between steps, gliding.', module = 'interpolation'},

@@ -1,6 +1,6 @@
 # 📖 `haylen.physics2d`
 
-The module `haylen.physics2d` simulates 2D rigid bodies with Box2D. Use it for anything that must collide, bounce, stack, hang from joints or be found with ray casts and queries, from falling crates to platformer characters and trigger zones. It also builds ropes, ragdolls, vehicles, character movers, grabbers, force fields, explosions, destructible terrain, fractures and fluids. The [physics guide](../2d/physics.md) explains worlds, units, stepping, threads and sleeping, and the solutions to the problems that physics games meet most often.
+The module `haylen.physics2d` simulates 2D rigid bodies with Box2D. Use it for anything that must collide, bounce, stack, hang from joints or be found with ray casts and queries, from falling crates to platformer characters and trigger zones. It also builds ropes, ragdolls, vehicles, characters, grabbers, force fields, explosions, destructible terrain, fractures and fluids. The [physics guide](../2d/physics.md) explains worlds, units, stepping, threads and sleeping, and the solutions to the problems that physics games meet most often.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -24,7 +24,6 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.newRagdoll(world, options)`](#physics2dnewragdollworld-options) | A ragdoll | [Ragdoll](#ragdoll) |
 | [`physics2d.newVehicle(world, options)`](#physics2dnewvehicleworld-options) | A car seen from the side | [Vehicle](#vehicle) |
 | [`physics2d.newTopDownVehicle(world, options)`](#physics2dnewtopdownvehicleworld-options) | A car seen from above | [TopDownVehicle](#topdownvehicle) |
-| [`physics2d.newMover(world, options)`](#physics2dnewmoverworld-options) | A character mover | [Mover](#mover) |
 | [`physics2d.newGrabber(world, options)`](#physics2dnewgrabberworld-options) | A grabber | [Grabber2D](#grabber2d) |
 | [`physics2d.newForceField(world, options)`](#physics2dnewforcefieldworld-options) | A force field | [ForceField2D](#forcefield2d) |
 | [`physics2d.explode(world, options)`](#physics2dexplodeworld-options) | The bodies the blast pushed | [Explosions](#explosions) |
@@ -35,7 +34,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.newSight(body, options)`](#physics2dnewsightbody-options) | A sight | [Sight2D](#sight2d) |
 | [`physics2d.newHearing(body, options)`](#physics2dnewhearingbody-options) | A hearing | [Hearing2D](#hearing2d) |
 
-A vehicle, top-down vehicle, mover, grabber, force field, terrain, fluid or tile collision owns what it adds to the world. It lives while a Lua value refers to it, and the garbage collector removes it, with its bodies, once none does. So keep it in a variable or in the table of its scene. Each one keeps its world alive.
+A vehicle, top-down vehicle, character, grabber, force field, terrain, fluid or tile collision owns what it adds to the world. It lives while a Lua value refers to it, and the garbage collector removes it, with its bodies, once none does. So keep it in a variable or in the table of its scene. Each one keeps its world alive.
 
 ## World2D
 
@@ -48,6 +47,7 @@ A world has many methods. This section describes those that step and read the wo
 | Stepping and reading | [`world:step`](#worldstepdeltaseconds), [`world:wakeAll`](#worldwakeall), [`world:destroy`](#worlddestroy), [`world:readTransforms`](#worldreadtransformsbodies-buffer-first-interpolated), [`world:writeTransforms`](#worldwritetransformsbodies-buffer-first), [`world:stats`](#worldstats), [`world:stateHash`](#worldstatehashbodies) and [`world:debugDraw`](#worlddebugdraworder) |
 | Bodies | [`world:addBody`](#worldaddbodyoptions) |
 | Joints | [`world:addJoint`](#worldaddjointtype-a-b-options) |
+| Characters | [`world:addCharacter`](#worldaddcharacteroptions) |
 | Tiled maps | [`world:addTileCollision`](#worldaddtilecollisionmap-options) |
 | Queries | [`world:queryRect`](#worldqueryrectrect-filter), [`world:queryCircle`](#worldquerycirclex-y-radius-filter), [`world:queryPoint`](#worldquerypointx-y-filter) and [`world:pick`](#worldpickx-y-filter) |
 | Ray and shape casts | [`world:raycast`](#worldraycastx1-y1-x2-y2-filter), [`world:raycastAll`](#worldraycastallx1-y1-x2-y2-filter), [`world:castCircle`](#worldcastcirclex-y-radius-dx-dy-filter), [`world:castBox`](#worldcastboxx-y-width-height-rotation-dx-dy-filter), [`world:castCapsule`](#worldcastcapsulex1-y1-x2-y2-radius-dx-dy-filter), [`world:castPolygon`](#worldcastpolygonpoints-dx-dy-filter), [`world:bounceRay`](#worldbouncerayx-y-dx-dy-length-bounces-filter), [`world:rayFan`](#worldrayfanx-y-angle-spread-count-length-filter), [`world:lineOfSight`](#worldlineofsightx1-y1-x2-y2-filter), [`world:raycastBatch`](#worldraycastbatchbatch-filter), [`world:predictPath`](#worldpredictpathx-y-vx-vy-options) and [`world:debugDrawRays`](#worlddebugdrawraysorder) |
@@ -827,7 +827,7 @@ print(rock.world == space, rock.data.name)
 The world keeps `data` until the body is destroyed. The method `body:destroy()` releases it at once. The next `world:step()` releases the data of bodies destroyed any other way:
 
 - The function `physics2d.fracture` destroyed them.
-- The `destroy` of a rope, ragdoll, vehicle or mover destroyed them.
+- The `destroy` of a rope, ragdoll, vehicle or character destroyed them.
 - A terrain destroyed them.
 - The garbage collector took a helper that owned them.
 
@@ -1109,7 +1109,7 @@ arm:addBox(8, 30, {group = -1})
 
 A shape with a `oneWay` direction blocks only the bodies that touch it from the side the direction points to. The direction is in the space of the body, so it turns with the body. With y pointing down, `{0, -1}` on a body that is not rotated makes a platform: bodies jump through it from below and land on it from above. The same platform turned upside down blocks bodies from below and lets them fall through from above. Setting `shape.oneWay = nil` makes the shape solid again. The [guide](../2d/physics.md#platforms-to-jump-through-and-drop-through) explains when a body lands on a platform and when it passes.
 
-The method [`body:dropThrough()`](#bodydropthroughseconds) lets a body fall through the platform it stands on. [Movers](#mover) pass one-way platforms the same way, and [`mover:dropThrough()`](#moverdropthroughseconds) drops a mover through. Tiled objects and tile shapes whose `oneWay` property is `true` become platforms that point up, as [Tiled collision](#tilecollision2d) describes.
+The method [`body:dropThrough()`](#bodydropthroughseconds) lets a body fall through the platform it stands on. [Characters](#character2d) pass one-way platforms the same way, and [`character:dropThrough()`](#characterdropthroughseconds) drops a character through. Tiled objects and tile shapes whose `oneWay` property is `true` become platforms that point up, as [Tiled collision](#tilecollision2d) describes.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2709,42 +2709,42 @@ car.handbrake = true
 print(car.steering, car.handbrake, car.speed, car.slip, car.drifting)
 ```
 
-## Mover
+## Character2D
 
-A `Character2D`, named `haylen.Character2D` in messages, is a kinematic character. The function `physics2d.newMover` makes one. The [guide](../2d/physics.md#characters-on-slopes-and-steps) explains why a mover makes a better character than a dynamic body.
+A `Character2D`, named `haylen.Character2D` in messages, is a kinematic character. The method `world:addCharacter` makes one. The [guide](../2d/physics.md#characters-on-slopes-and-steps) explains why a character makes a better hero than a dynamic body.
 
-### physics2d.newMover(world, options)
+### world:addCharacter(options)
 
 Creates a `Character2D`: an upright capsule that moves by the distances the app asks for, and slides along what it hits, without the solver pushing it around. It does all of this:
 
-- It stands still on slopes up to `maxSlope` and keeps its speed along them.
+- It stands still on slopes up to `maxSlopeAngle` and keeps its speed along them.
 - It steps onto ledges up to `stepHeight`.
-- It stays on the ground over crests and down slopes within `snapDistance`.
+- It sticks to the floor over crests and down slopes within `floorDistance`.
 - It rides the bodies it stands on.
 - It stops at ceilings and walls.
 - It passes [one-way platforms](#one-way-platforms) from their closed side and lands on their open side, like bodies do.
-- It pushes the dynamic bodies it walks into.
+- It pushes the dynamic bodies it walks into with its `strength`.
 
-The capsule that collides covers the mover above its step height. A ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that capsule follows the mover, so other bodies collide with it too. The mover passes through sensors. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+The capsule that collides covers the character above its step height. A ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that capsule follows the character, so other bodies collide with it too. The character passes through sensors. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `x`, `y` | number | `0` | Center of the mover. |
+| `position` | Vec2 | `{0, 0}` | Center of the character. |
 | `radius` | number | `12` | Radius of the capsule. |
 | `height` | number | `48` | Height from the feet to the top of the head. |
-| `maxSlope` | number | `0.87` | Steepest ground in radians that the mover stands on and walks up, about 50 degrees. |
-| `stepHeight` | number | `0` | Highest ledge the mover steps onto. |
-| `snapDistance` | number | `8` | How far below its feet the mover finds ground to stay on, while it does not move up. |
-| `pushForce` | number | `20000` | The most force in world units with which the mover pushes the dynamic bodies it walks into, at the height of its middle. |
-| `category`, `mask`, `group` | integer | `1`, all bits, `0` | Collision filter of the mover and of its body. |
+| `maxSlopeAngle` | number | `0.87` | Steepest ground in radians that the character stands on and walks up, about 50 degrees. |
+| `stepHeight` | number | `0` | Highest ledge the character steps onto. |
+| `floorDistance` | number | `8` | How far below its feet the character sticks to the floor, while it does not move up. |
+| `strength` | number | `20000` | The most force in world units with which the character pushes the dynamic bodies it walks into, at the height of its middle. |
+| `category`, `mask`, `group` | integer | `1`, all bits, `0` | Collision filter of the character and of its body. |
 
 These errors can happen:
 
-- A radius of 0.01 meters or less, a negative step height, or a height that leaves less than twice the radius above the step height raise `A mover needs a radius of more than 0.01 meters, a step height of zero or more and a height that leaves twice the radius above the step height.`.
-- A negative push force raises `A mover needs a push force of zero or more.`.
-- A bad `maxSlope` or `snapDistance` raises the errors of [Mover properties](#mover-properties).
+- A radius of 0.01 meters or less, a negative step height, or a height that leaves less than twice the radius above the step height raise `A character needs a radius of more than 0.01 meters, a step height of zero or more and a height that leaves twice the radius above the step height.`.
+- A negative strength raises `A character needs a strength of zero or more.`.
+- A bad `maxSlopeAngle` or `floorDistance` raises the errors of [Character2D properties](#character2d-properties).
 
-Move the mover once per fixed step, before `world:step()`. Add gravity to its velocity, clip the velocity against what it hit, move by the velocity times the step and clip again, as the example does. Its body follows it by velocity over the step, so what the body touches is pushed instead of shoved apart.
+Move the character once per fixed step, before `world:step()`. Add gravity to its velocity, clip the velocity against what it hit, move by the velocity times the step and clip again, as the example does. Its body follows it by velocity over the step, so what the body touches is pushed instead of shoved apart.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2759,7 +2759,7 @@ local ledge = world:addBody({type = 'static', x = -300, y = 292})
 ledge:addBox(100, 16)
 local shelf = world:addBody({type = 'static', x = -500, y = 180})
 shelf:addBox(160, 8, {oneWay = {0, -1}})
-local hero = physics2d.newMover(world, {x = -600, y = 260, radius = 14, height = 56, stepHeight = 20, maxSlope = math.rad(50)})
+local hero = world:addCharacter({position = {-600, 260}, radius = 14, height = 56, stepHeight = 20, maxSlopeAngle = math.rad(50)})
 local camera = graphics2d.newCamera()
 
 scene.push({
@@ -2777,26 +2777,26 @@ scene.push({
     fixedUpdate = function(self, step)
         local direction = (input.keyDown('right') and 1 or 0) - (input.keyDown('left') and 1 or 0)
         local vy = self.velocity.y + 980 * step
-        if self.jump and hero.grounded then
-            vy = -560 + hero.groundVelocity.y
+        if self.jump and hero.onGround then
+            vy = -560 + hero:ground().velocity.y
         end
         self.jump = false
-        self.velocity = hero:clip(direction * 260, vy)
-        hero:move(self.velocity.x * step, self.velocity.y * step)
-        self.velocity = hero:clip(self.velocity.x, self.velocity.y)
+        self.velocity = hero:clip({direction * 260, vy})
+        hero:move(self.velocity * step)
+        self.velocity = hero:clip(self.velocity)
         world:step(step)
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
-        graphics2d.drawRect({hero.x - 14, hero.y - 28, 28, 56}, hero.grounded and '#FF60A0FF' or '#FFFFA060')
+        graphics2d.drawRect({hero.x - 14, hero.y - 28, 28, 56}, hero.onGround and '#FF60A0FF' or '#FFFFA060')
         world:debugDraw()
     end,
 })
 ```
 
-### mover:move(dx, dy)
+### character:move(delta)
 
-Moves the mover by the distance `dx, dy` in world units, sliding along what it hits, and returns how far it went as a `Vec2`. On walkable ground, a downward part of the distance, such as gravity, holds the mover on the ground instead of sliding it down. The sideways part follows the ground at its full length, and an upward part leaves the ground. The ground the mover stands on carries it by how far the ground moved since the last move.
+Moves the character by the distance `delta`, a `Vec2` or `{x, y}` in world units, sliding along what it hits, and returns how far it went as a `Vec2`. On walkable ground, a downward part of the distance, such as gravity, holds the character on the ground instead of sliding it down. The sideways part follows the ground at its full length, and an upward part leaves the ground. The ground the character stands on carries it by how far the ground moved since the last move.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2804,14 +2804,14 @@ local physics2d = require('haylen.physics2d')
 local world = physics2d.newWorld()
 local floor = world:addBody({type = 'static', x = 0, y = 100})
 floor:addBox(800, 20)
-local hero = physics2d.newMover(world, {x = 0, y = 60})
-local moved = hero:move(40, 10)
-print(moved.x, moved.y, hero.grounded)
+local hero = world:addCharacter({position = {0, 60}})
+local moved = hero:move({40, 10})
+print(moved.x, moved.y, hero.onGround)
 ```
 
-### mover:clip(vx, vy)
+### character:clip(velocity)
 
-Returns the velocity `vx, vy` without what pushes into the ground, the walls and the ceilings of the last move, as a `Vec2`. This stops a fall on landing and a jump at a ceiling. The speed toward dynamic bodies stays, because the mover pushes them.
+Returns `velocity`, a `Vec2` or `{x, y}`, without what pushes into the ground, the walls and the ceilings of the last move, as a `Vec2`. This stops a fall on landing and a jump at a ceiling. The speed toward dynamic bodies stays, because the character pushes them.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2819,71 +2819,93 @@ local physics2d = require('haylen.physics2d')
 local world = physics2d.newWorld()
 local floor = world:addBody({type = 'static', x = 0, y = 100})
 floor:addBox(800, 20)
-local hero = physics2d.newMover(world, {x = 0, y = 60})
-hero:move(0, 20)
-local velocity = hero:clip(120, 400)
+local hero = world:addCharacter({position = {0, 60}})
+hero:move({0, 20})
+local velocity = hero:clip({120, 400})
 print(velocity.x, velocity.y) -- The fall stops on the floor.
 ```
 
-### mover:dropThrough(seconds)
+### character:ground()
 
-Lets the mover pass every one-way platform for `seconds`, 0.2 by default. After that, it still passes the platform it is inside until it leaves it. So the mover drops through the platform it stands on. A negative or infinite time raises `A physics body drops through one-way platforms for a finite time of zero or more.`.
+Returns where the character stands as a table with these fields, read from the last move:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `state` | string | `'onGround'` on ground it can climb, `'onSteepGround'` on ground steeper than `maxSlopeAngle`, and `'inAir'` with nothing under its feet. |
+| `position` | Vec2 | The point under the feet. |
+| `normal` | Vec2 | The normal of the ground, which faces the character, `{0, -1}` in the air. |
+| `velocity` | Vec2 | The velocity of the ground at that point, which a jump from a moving platform adds. |
+| `body` | Body2D or nil | The body the character stands on, or `nil` without one. |
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local platform = world:addBody({type = 'kinematic', x = 0, y = 100, vx = 60})
+platform:addBox(200, 20)
+local hero = world:addCharacter({position = {0, 60}})
+hero:move({0, 10})
+local ground = hero:ground()
+print(ground.state, ground.body == platform, ground.velocity.x)
+```
+
+### character:dropThrough(seconds)
+
+Lets the character pass every one-way platform for `seconds`, 0.2 by default. After that, it still passes the platform it is inside until it leaves it. So the character drops through the platform it stands on. A negative or infinite time raises `A physics body drops through one-way platforms for a finite time of zero or more.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 local input = require('haylen.input')
 
 local world = physics2d.newWorld()
-local hero = physics2d.newMover(world, {x = 0, y = 0})
-if input.keyPressed('down') and hero.grounded then
+local hero = world:addCharacter()
+if input.keyPressed('down') and hero.onGround then
     hero:dropThrough(0.25)
 end
 ```
 
-### mover:destroy()
+### character:destroy()
 
-Destroys the body of the mover. After that the mover stops moving.
+Destroys the body of the character. After that the character stops moving.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local hero = physics2d.newMover(world)
+local hero = world:addCharacter()
 hero:destroy()
 print(hero.valid) -- false
 ```
 
-### Mover properties
+### Character2D properties
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `position` | Vec2 | read and write | The center of the mover. Writing takes a `Vec2` or `{x, y}` and teleports the mover and its body. |
-| `x`, `y` | number | read | The center of the mover. |
-| `grounded` | boolean | read | Whether the mover stands on walkable ground. |
-| `groundNormal` | Vec2 | read | The normal of the ground under the mover, `{0, -1}` in the air. |
-| `groundBody` | Body2D or nil | read | The body the mover stands on. |
-| `groundVelocity` | Vec2 | read | The velocity of the ground under the feet, which a jump from a moving platform adds. |
-| `onWall`, `onCeiling` | boolean | read | Whether the mover touches a wall or a ceiling. |
-| `body` | Body2D | read | The kinematic body that follows the mover. |
-| `radius`, `height`, `stepHeight` | number | read | The size of the mover. |
-| `maxSlope` | number | read and write | The steepest walkable ground in radians. |
-| `snapDistance` | number | read and write | How far below its feet the mover finds ground to stay on. |
-| `valid` | boolean | read | The value is `false` once the mover was destroyed. |
+| `position` | Vec2 | read and write | The center of the character. Writing takes a `Vec2` or `{x, y}` and teleports the character and its body. |
+| `x`, `y` | number | read | The center of the character. |
+| `onGround` | boolean | read | Whether the character stands on ground it can climb. |
+| `onWall`, `onCeiling` | boolean | read | Whether the character touches a wall or a ceiling. |
+| `body` | Body2D | read | The kinematic body that follows the character. |
+| `radius`, `height`, `stepHeight` | number | read | The size of the character. |
+| `maxSlopeAngle` | number | read and write | The steepest walkable ground in radians. |
+| `floorDistance` | number | read and write | How far below its feet the character sticks to the floor. |
+| `strength` | number | read | The most force with which the character pushes dynamic bodies. |
+| `valid` | boolean | read | The value is `false` once the character was destroyed. |
 
 These errors can happen:
 
-- A slope limit that is negative or not below half pi radians raises `A mover needs a slope limit of zero or more and below half pi radians.`.
-- A snap distance that is negative or not finite raises `A mover needs a finite snap distance of zero or more.`.
-- Every member except `valid` and `destroy` raises `The mover was destroyed.` once the mover is destroyed.
+- A slope that is negative or not below half pi radians raises `A character needs a slope of zero or more and below half pi radians.`.
+- A floor distance that is negative or not finite raises `A character needs a finite floor distance of zero or more.`.
+- Every member except `valid` and `destroy` raises `The character was destroyed.` once the character is destroyed.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local hero = physics2d.newMover(world, {x = 100, y = 0, radius = 14, height = 56})
+local hero = world:addCharacter({position = {100, 0}, radius = 14, height = 56})
 hero.position = {200, 50}
-hero.maxSlope = math.rad(40)
-print(hero.x, hero.y, hero.radius, hero.height, hero.stepHeight, hero.onWall, hero.groundBody)
+hero.maxSlopeAngle = math.rad(40)
+print(hero.x, hero.y, hero.radius, hero.height, hero.stepHeight, hero.onWall, hero:ground().body)
 ```
 
 ## Grabber2D
@@ -3957,7 +3979,12 @@ Invalid input raises Lua errors with these messages.
 | `A physics body needs a finite damping of zero or more.` | A body option or property got a negative or infinite damping. |
 | `A physics body needs a finite mass, center of mass and inertia of zero or more.` | The property `body.mass`, `body.inertia` or `body.centerOfMass` got a negative or infinite value. |
 | `A physics body moves to a target over a positive time.` | The method `body:moveTo()` got a time that is not positive. |
-| `A physics body drops through one-way platforms for a finite time of zero or more.` | The method `body:dropThrough()` or `mover:dropThrough()` got a negative or infinite time. |
+| `A physics body drops through one-way platforms for a finite time of zero or more.` | The method `body:dropThrough()` or `character:dropThrough()` got a negative or infinite time. |
+| `A character needs a radius of more than 0.01 meters, a step height of zero or more and a height that leaves twice the radius above the step height.` | The method `world:addCharacter()` got a bad size. |
+| `A character needs a strength of zero or more.` | The method `world:addCharacter()` got a negative strength. |
+| `A character needs a slope of zero or more and below half pi radians.` | The method `world:addCharacter()` or the property `character.maxSlopeAngle` got a bad slope. |
+| `A character needs a finite floor distance of zero or more.` | The method `world:addCharacter()` or the property `character.floorDistance` got a bad floor distance. |
+| `The character was destroyed.` | A destroyed character was used. |
 | `A physics shape needs a finite density, friction, restitution and rolling resistance of zero or more.` | The shape options or properties, or the material options of a rope, ragdoll, vehicle or terrain, are negative or not finite. |
 | `A one-way direction cannot be zero.` | The property `shape.oneWay` or the option `oneWay` got a zero vector. |
 | `A physics box needs a positive size.` | The method `body:addBox()` got a size of zero or less. |
@@ -3989,11 +4016,6 @@ Invalid input raises Lua errors with these messages.
 | `A vehicle needs a chassis and wheels with a size, a suspension travel of zero or more, a negative collision group, a positive acceleration, top speed and brake, air control of zero or more and an anti-roll from 0 to 1.` | The function `physics2d.newVehicle()` got bad options. |
 | `A top-down vehicle needs a size, a front axle ahead of the rear one, positive accelerations, speeds, brake, grip and steering speed, a steering lock and rolling drag of zero or more, and a handbrake grip and high speed lock from 0 to 1.` | The function `physics2d.newTopDownVehicle()` got bad options. |
 | `The vehicle was destroyed.` | A vehicle whose bodies are gone was used. |
-| `A mover needs a radius of more than 0.01 meters, a step height of zero or more and a height that leaves twice the radius above the step height.` | The function `physics2d.newMover()` got a bad size. |
-| `A mover needs a push force of zero or more.` | The function `physics2d.newMover()` got a negative push force. |
-| `A mover needs a slope limit of zero or more and below half pi radians.` | The function `physics2d.newMover()` or the property `mover.maxSlope` got a bad slope limit. |
-| `A mover needs a finite snap distance of zero or more.` | The function `physics2d.newMover()` or the property `mover.snapDistance` got a bad snap distance. |
-| `The mover was destroyed.` | A destroyed mover was used. |
 | `A grabber needs a finite pick radius of zero or more.` | The function `physics2d.newGrabber()` or the property `grabber.pickRadius` got a negative or infinite radius. |
 | `A grabber needs a positive strength, stiffness and damping ratio.` | The function `physics2d.newGrabber()` or a property of the grabber got a value that is not positive. |
 | `A force field needs a circle, a rectangle or a polygon of at least three points, convex for buoyancy, a direction that is not zero, drags, a density and a minimum distance of zero or more, a finite lift, and a minimum distance for an inverse square falloff.` | The function `physics2d.newForceField()` got bad options. |

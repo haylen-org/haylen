@@ -18,7 +18,7 @@ local platform = world:addBody({type = 'kinematic'})
 platform:addBox(200, 18, {friction = 0.9})
 platform:moveTo(x, y, rotation)  -- Each fixed step, so friction carries its loads.
 platform:setTransform(x, y, rotation)  -- A teleport slides out from under them.
-local riding = mover.groundBody == platform  -- A mover rides it too.]]
+local riding = character:ground().body == platform  -- A character rides it too.]]
 
 MovingPlatforms.gravity = 1600
 MovingPlatforms.radius, MovingPlatforms.height = 20, 90
@@ -70,7 +70,7 @@ function MovingPlatforms:build()
     self.time = 0
     self:drop()
     local right = self.halves[2]
-    self.mover = physics2d.newMover(right.world, {x = right.origin - 150, y = -240, radius = MovingPlatforms.radius, height = MovingPlatforms.height, snapDistance = 12})
+    self.character = right.world:addCharacter({position = {right.origin - 150, -240}, radius = MovingPlatforms.radius, height = MovingPlatforms.height, floorDistance = 12})
     self.velocity = {x = 0, y = 0}
 end
 
@@ -123,14 +123,15 @@ function MovingPlatforms:update(dt)
     if input.pressed('reset') then
         self:build()
     end
-    local ground = self.mover.groundBody
+    local standing = self.character:ground()
+    local ground = standing.body
     local kind
     for _, platform in ipairs(self.halves[2].platforms) do
         if ground == platform.body then
             kind = MovingPlatforms.kinds[platform.kind]
         end
     end
-    self.hero:update(dt, self.mover.groundVelocity.x, self.mover.grounded)
+    self.hero:update(dt, standing.velocity.x, self.character.onGround)
     self:status(string.format('The hero %s. Loads that fell off: %d on the left and %d on the right.', kind and 'rides ' .. kind or 'stands on the ground', self.halves[1].lost, self.halves[2].lost))
 end
 
@@ -143,10 +144,10 @@ function MovingPlatforms:fixedUpdate(step)
         end
     end
 
-    local mover = self.mover
-    local velocity = mover:clip(0, self.velocity.y + MovingPlatforms.gravity * step)
-    mover:move(velocity.x * step, velocity.y * step)
-    self.velocity = mover:clip(velocity.x, velocity.y)
+    local character = self.character
+    local velocity = character:clip({0, self.velocity.y + MovingPlatforms.gravity * step})
+    character:move(velocity * step)
+    self.velocity = character:clip(velocity)
 
     for _, half in ipairs(self.halves) do
         self:simulate(half.world, step)
@@ -204,7 +205,7 @@ function MovingPlatforms:draw(area)
         Look.block(x, MovingPlatforms.ground - 100, x == 0 and 40 or 20, 140, 'stone', 0)
     end
 
-    self.hero:draw(self.mover.x, self.mover.y + MovingPlatforms.height / 2, 3)
+    self.hero:draw(self.character.x, self.character.y + MovingPlatforms.height / 2, 3)
 end
 
 return MovingPlatforms

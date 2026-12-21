@@ -27,29 +27,28 @@ template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::Charact
 namespace haylen::lua::physics2d {
 
 haylen::physics2d::Character2D& Character2DBinding::check(lua_State* L) {
-    haylen::physics2d::Character2D& mover = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Character2D>>(L, 1).object;
-    if (!mover.isValid()) {
-        luaL_error(L, "The mover was destroyed.");
+    haylen::physics2d::Character2D& character = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Character2D>>(L, 1).object;
+    if (!character.isValid()) {
+        luaL_error(L, "The character was destroyed.");
     }
 
-    return mover;
+    return character;
 }
 
-// Creates a mover with `newMover(world, {x, y, radius, height, maxSlope, stepHeight, snapDistance, pushForce, category, mask, group})`. Its user value is the world object.
-int Character2DBinding::newMover(lua_State* L) {
+// Creates a character with `world:addCharacter({position, radius, height, maxSlopeAngle, stepHeight, floorDistance, strength, category, mask, group})`. Its user value is the world object.
+int Character2DBinding::addCharacter(lua_State* L) {
     const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     haylen::physics2d::Character2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kMoverFields});
-        lua::Table::readField(L, 2, "x", options.position.x);
-        lua::Table::readField(L, 2, "y", options.position.y);
+        lua::Table::checkFields(L, 2, {kFields});
+        lua::Table::readField(L, 2, "position", options.position);
         lua::Table::readField(L, 2, "radius", options.radius);
         lua::Table::readField(L, 2, "height", options.height);
-        lua::Table::readField(L, 2, "maxSlope", options.maxSlope);
+        lua::Table::readField(L, 2, "maxSlopeAngle", options.maxSlopeAngle);
         lua::Table::readField(L, 2, "stepHeight", options.stepHeight);
-        lua::Table::readField(L, 2, "snapDistance", options.snapDistance);
-        lua::Table::readField(L, 2, "pushForce", options.pushForce);
+        lua::Table::readField(L, 2, "floorDistance", options.floorDistance);
+        lua::Table::readField(L, 2, "strength", options.strength);
         options.filter = ShapeBinding::readFilter(L, 2, {});
     }
 
@@ -60,16 +59,16 @@ int Character2DBinding::newMover(lua_State* L) {
 }
 
 int Character2DBinding::move(lua_State* L) {
-    lua::Stack::push(L, check(L).move({lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}));
+    lua::Stack::push(L, check(L).move(lua::Stack::read<haylen::math::Vec2>(L, 2)));
     return 1;
 }
 
 int Character2DBinding::clip(lua_State* L) {
-    lua::Stack::push(L, check(L).clip({lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}));
+    lua::Stack::push(L, check(L).clip(lua::Stack::read<haylen::math::Vec2>(L, 2)));
     return 1;
 }
 
-// Lets the mover pass one-way platforms with `dropThrough([seconds])`, for 0.2 seconds by default.
+// Lets the character pass one-way platforms with `dropThrough([seconds])`, for 0.2 seconds by default.
 int Character2DBinding::dropThrough(lua_State* L) {
     check(L).dropThrough(lua::Converter<float>::readOr(L, 2, BodyBinding::kDropSeconds));
     return 0;
@@ -100,30 +99,30 @@ int Character2DBinding::getY(lua_State* L) {
     return 1;
 }
 
-int Character2DBinding::isGrounded(lua_State* L) {
-    lua::Stack::push(L, check(L).isGrounded());
+int Character2DBinding::isOnGround(lua_State* L) {
+    lua::Stack::push(L, check(L).isOnGround());
     return 1;
 }
 
-int Character2DBinding::getGroundNormal(lua_State* L) {
-    lua::Stack::push(L, check(L).getGroundNormal());
-    return 1;
-}
-
-int Character2DBinding::getGroundBody(lua_State* L) {
-    const std::optional<haylen::physics2d::Body2D> ground = check(L).getGroundBody();
-    if (!ground) {
-        lua_pushnil(L);
-        return 1;
+// Returns `{state, position, normal, velocity, body}`, where `body` is `nil` without a body under the character.
+int Character2DBinding::ground(lua_State* L) {
+    const haylen::physics2d::CharacterGround2D standing = check(L).getGround();
+    lua_createtable(L, 0, 5);
+    lua::Stack::push(L, standing.state);
+    lua_setfield(L, -2, "state");
+    lua::Stack::push(L, standing.position);
+    lua_setfield(L, -2, "position");
+    lua::Stack::push(L, standing.normal);
+    lua_setfield(L, -2, "normal");
+    lua::Stack::push(L, standing.velocity);
+    lua_setfield(L, -2, "velocity");
+    if (standing.body) {
+        lua_getiuservalue(L, 1, 1);
+        Physics2DBinding::push(L, -1, *standing.body);
+        lua_remove(L, -2);
+        lua_setfield(L, -2, "body");
     }
 
-    lua_getiuservalue(L, 1, 1);
-    Physics2DBinding::push(L, -1, *ground);
-    return 1;
-}
-
-int Character2DBinding::getGroundVelocity(lua_State* L) {
-    lua::Stack::push(L, check(L).getGroundVelocity());
     return 1;
 }
 
@@ -154,13 +153,13 @@ int Character2DBinding::getHeight(lua_State* L) {
     return 1;
 }
 
-int Character2DBinding::getMaxSlope(lua_State* L) {
-    lua::Stack::push(L, check(L).getOptions().maxSlope);
+int Character2DBinding::getMaxSlopeAngle(lua_State* L) {
+    lua::Stack::push(L, check(L).getOptions().maxSlopeAngle);
     return 1;
 }
 
-int Character2DBinding::setMaxSlope(lua_State* L) {
-    check(L).setMaxSlope(lua::Stack::read<float>(L, 3));
+int Character2DBinding::setMaxSlopeAngle(lua_State* L) {
+    check(L).setMaxSlopeAngle(lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -169,14 +168,19 @@ int Character2DBinding::getStepHeight(lua_State* L) {
     return 1;
 }
 
-int Character2DBinding::getSnapDistance(lua_State* L) {
-    lua::Stack::push(L, check(L).getOptions().snapDistance);
+int Character2DBinding::getFloorDistance(lua_State* L) {
+    lua::Stack::push(L, check(L).getOptions().floorDistance);
     return 1;
 }
 
-int Character2DBinding::setSnapDistance(lua_State* L) {
-    check(L).setSnapDistance(lua::Stack::read<float>(L, 3));
+int Character2DBinding::setFloorDistance(lua_State* L) {
+    check(L).setFloorDistance(lua::Stack::read<float>(L, 3));
     return 0;
+}
+
+int Character2DBinding::getStrength(lua_State* L) {
+    lua::Stack::push(L, check(L).getOptions().strength);
+    return 1;
 }
 
 int Character2DBinding::isValid(lua_State* L) {
@@ -185,12 +189,7 @@ int Character2DBinding::isValid(lua_State* L) {
 }
 
 void Character2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Character2D>>(L).function("move", &lua::Binding::native<&move>).function("clip", &lua::Binding::native<&clip>).function("dropThrough", &lua::Binding::native<&dropThrough>).function("destroy", &lua::Binding::native<&destroy>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("x", &lua::Binding::native<&getX>).property("y", &lua::Binding::native<&getY>).property("grounded", &lua::Binding::native<&isGrounded>).property("groundNormal", &lua::Binding::native<&getGroundNormal>).property("groundBody", &lua::Binding::native<&getGroundBody>).property("groundVelocity", &lua::Binding::native<&getGroundVelocity>).property("onWall", &lua::Binding::native<&isOnWall>).property("onCeiling", &lua::Binding::native<&isOnCeiling>).property("body", &lua::Binding::native<&getBody>).property("radius", &lua::Binding::native<&getRadius>).property("height", &lua::Binding::native<&getHeight>).property("maxSlope", &lua::Binding::native<&getMaxSlope>, &lua::Binding::native<&setMaxSlope>).property("stepHeight", &lua::Binding::native<&getStepHeight>).property("snapDistance", &lua::Binding::native<&getSnapDistance>, &lua::Binding::native<&setSnapDistance>).property("valid", &lua::Binding::native<&isValid>).install();
-}
-
-void Character2DBinding::addFunctions(lua_State* L) {
-    lua_pushcfunction(L, &lua::Binding::native<&newMover>);
-    lua_setfield(L, -2, "newMover");
+    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Character2D>>(L).function("move", &lua::Binding::native<&move>).function("clip", &lua::Binding::native<&clip>).function("dropThrough", &lua::Binding::native<&dropThrough>).function("ground", &lua::Binding::native<&ground>).function("destroy", &lua::Binding::native<&destroy>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("x", &lua::Binding::native<&getX>).property("y", &lua::Binding::native<&getY>).property("onGround", &lua::Binding::native<&isOnGround>).property("onWall", &lua::Binding::native<&isOnWall>).property("onCeiling", &lua::Binding::native<&isOnCeiling>).property("body", &lua::Binding::native<&getBody>).property("radius", &lua::Binding::native<&getRadius>).property("height", &lua::Binding::native<&getHeight>).property("maxSlopeAngle", &lua::Binding::native<&getMaxSlopeAngle>, &lua::Binding::native<&setMaxSlopeAngle>).property("stepHeight", &lua::Binding::native<&getStepHeight>).property("floorDistance", &lua::Binding::native<&getFloorDistance>, &lua::Binding::native<&setFloorDistance>).property("strength", &lua::Binding::native<&getStrength>).property("valid", &lua::Binding::native<&isValid>).install();
 }
 
 } // namespace haylen::lua::physics2d

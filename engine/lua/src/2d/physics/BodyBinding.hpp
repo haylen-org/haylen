@@ -17,7 +17,7 @@ namespace haylen::lua::physics2d {
 // Installs the `Body2D` class of `haylen.physics2d`. The data of a body lives in the state table of its world, keyed by the body id.
 class BodyBinding final {
   public:
-    // A drop of a body or a mover through one-way platforms lasts this many seconds unless the call names its time.
+    // A drop of a body or a character through one-way platforms lasts this many seconds unless the call names its time.
     static constexpr float kDropSeconds = 0.2F;
     static constexpr std::array<std::string_view, 1> kPushFields{"wake"};
 

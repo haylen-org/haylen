@@ -368,25 +368,25 @@ TEST_F(PhysicsFeaturesLuaTest, MovesCharactersAndDragsBodies) {
         ground:addBox(2000, 20)
         step = world:addBody({type = 'static', x = 300, y = 82})
         step:addBox(200, 16)
-        hero = physics2d.newMover(world, {x = 0, y = 60, radius = 12, height = 48, stepHeight = 20, snapDistance = 8, maxSlope = 0.8, pushForce = 1000})
+        hero = world:addCharacter({position = {0, 60}, radius = 12, height = 48, stepHeight = 20, floorDistance = 8, maxSlopeAngle = 0.8, strength = 1000})
         velocity = {x = 0, y = 0}
         for i = 1, 60 do
-            velocity = hero:clip(300, velocity.y + 980 / 60)
-            hero:move(velocity.x / 60, velocity.y / 60)
+            velocity = hero:clip({300, velocity.y + 980 / 60})
+            hero:move(velocity / 60)
             world:step(1 / 60)
         end
     )");
     // clang-format on
-    EXPECT_EQ(lua("return tostring(hero.grounded) .. ' ' .. tostring(hero.x > 250) .. ' ' .. math.floor(hero.y + 0.5) .. ' ' .. hero.groundNormal.y .. ' ' .. tostring(hero.groundBody == step)"), "true true 50 -1.0 true");
-    EXPECT_EQ(lua("return hero.radius .. ' ' .. hero.height .. ' ' .. hero.stepHeight .. ' ' .. hero.snapDistance .. ' ' .. tostring(hero.onWall) .. ' ' .. tostring(hero.onCeiling) .. ' ' .. hero.body.type .. ' ' .. hero.groundVelocity.x"), "12.0 48.0 20.0 8.0 false false kinematic 0.0");
-    EXPECT_EQ(lua("hero.position = {0, 60} hero.maxSlope = 0.5 hero.snapDistance = 4 return hero.position.x .. ' ' .. hero.maxSlope .. ' ' .. hero.snapDistance"), "0.0 0.5 4.0");
-    EXPECT_EQ(lua("local moved = hero:move(10, 0) return math.floor(moved.x + 0.5)"), "10");
-    EXPECT_EQ(lua("hero:dropThrough() hero:dropThrough(0.5) return tostring(hero.grounded)"), "false");
+    EXPECT_EQ(lua("local ground = hero:ground() return tostring(hero.onGround) .. ' ' .. tostring(hero.x > 250) .. ' ' .. math.floor(hero.y + 0.5) .. ' ' .. ground.state .. ' ' .. ground.normal.y .. ' ' .. tostring(ground.body == step)"), "true true 50 onGround -1.0 true");
+    EXPECT_EQ(lua("return hero.radius .. ' ' .. hero.height .. ' ' .. hero.stepHeight .. ' ' .. hero.floorDistance .. ' ' .. hero.strength .. ' ' .. tostring(hero.onWall) .. ' ' .. tostring(hero.onCeiling) .. ' ' .. hero.body.type .. ' ' .. hero:ground().velocity.x"), "12.0 48.0 20.0 8.0 1000.0 false false kinematic 0.0");
+    EXPECT_EQ(lua("hero.position = {0, 60} hero.maxSlopeAngle = 0.5 hero.floorDistance = 4 return hero.position.x .. ' ' .. hero.maxSlopeAngle .. ' ' .. hero.floorDistance"), "0.0 0.5 4.0");
+    EXPECT_EQ(lua("local moved = hero:move({10, 0}) return math.floor(moved.x + 0.5)"), "10");
+    EXPECT_EQ(lua("hero:dropThrough() hero:dropThrough(0.5) return tostring(hero.onGround) .. ' ' .. hero:ground().state"), "false inAir");
     EXPECT_NE(lua("hero:dropThrough(-1)").find("for a finite time of zero or more"), std::string::npos);
-    EXPECT_NE(lua("physics2d.newMover(world, {radius = 0})").find("A mover needs"), std::string::npos);
-    EXPECT_NE(lua("hero.maxSlope = 2").find("A mover needs a slope limit"), std::string::npos);
+    EXPECT_NE(lua("world:addCharacter({radius = 0})").find("A character needs"), std::string::npos);
+    EXPECT_NE(lua("hero.maxSlopeAngle = 2").find("A character needs a slope"), std::string::npos);
     EXPECT_EQ(lua("hero:destroy() return tostring(hero.valid)"), "false");
-    EXPECT_NE(lua("hero:move(1, 0)").find("The mover was destroyed."), std::string::npos);
+    EXPECT_NE(lua("hero:move({1, 0})").find("The character was destroyed."), std::string::npos);
 
     // clang-format off
     fixture.runLua(R"(

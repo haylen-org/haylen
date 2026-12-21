@@ -62,7 +62,7 @@ scene.push({
 
 Body, shape and joint handles keep their world alive. A world goes away once no Lua value refers to it, to one of its handles or to one of its helpers. The method [`world:destroy`](../lua-api/physics2d.md#worlddestroy) ends a world at once, before that. Its bodies, shapes, joints and helpers end with it, its handles fail with a clear error, and the physics drawing stops showing it. Use it when the app builds a new world in place of an old one, such as when a level starts over.
 
-Some helpers own bodies or act in every step: vehicles, movers, grabbers, force fields, terrains and fluids. Each one lives while a Lua value refers to it. When the garbage collector takes it, it leaves the world and takes with it what it added. So keep these helpers in a variable or in the table of their scene.
+Some helpers own bodies or act in every step: vehicles, characters, grabbers, force fields, terrains and fluids. Each one lives while a Lua value refers to it. When the garbage collector takes it, it leaves the world and takes with it what it added. So keep these helpers in a variable or in the table of their scene.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -138,7 +138,7 @@ print(world.maxSpeed) -- 12800.0, which is 400 meters per second at this scale.
 
 A world advances only when [`world:step(seconds)`](../lua-api/physics2d.md#worldstepdeltaseconds) runs. Call it in the `fixedUpdate` callback of a scene. The engine calls `fixedUpdate` at the fixed rate of `fixedRate` in `haylen.json`, 60 times per second by default, with the same step length every time.
 
-A fixed step keeps the simulation stable, and it makes the simulation repeat exactly, while the frame rate of the display changes. One frame may run zero, one or several fixed steps. So input that `update` reads reaches the simulation through the state of the scene. The [mover example](../lua-api/physics2d.md#physics2dnewmoverworld-options) of the reference keeps a jump this way until the next fixed step.
+A fixed step keeps the simulation stable, and it makes the simulation repeat exactly, while the frame rate of the display changes. One frame may run zero, one or several fixed steps. So input that `update` reads reaches the simulation through the state of the scene. The [character example](../lua-api/physics2d.md#worldaddcharacteroptions) of the reference keeps a jump this way until the next fixed step.
 
 ### What one step does
 
@@ -432,7 +432,7 @@ The engine builds common game objects on top of bodies and joints. Each helper r
 | [`physics2d.newRagdoll`](../lua-api/physics2d.md#physics2dnewragdollworld-options) | A human figure of eleven parts with the angle limits of real joints. | `PHY-007` |
 | [`physics2d.newVehicle`](../lua-api/physics2d.md#physics2dnewvehicleworld-options) | A car seen from the side, on two wheels with springy suspension. | `PHY-008` |
 | [`physics2d.newTopDownVehicle`](../lua-api/physics2d.md#physics2dnewtopdownvehicleworld-options) | A car seen from above, which grips, drifts and skids. | `PHY-028` |
-| [`physics2d.newMover`](../lua-api/physics2d.md#physics2dnewmoverworld-options) | A character that walks on slopes, steps up stairs and rides platforms. | `PHY-021` |
+| [`world:addCharacter`](../lua-api/physics2d.md#worldaddcharacteroptions) | A character that walks on slopes, steps up stairs and rides platforms. | `PHY-021` |
 | [`physics2d.newGrabber`](../lua-api/physics2d.md#physics2dnewgrabberworld-options) | A hand that drags bodies with a mouse or a finger. | `PHY-027` |
 | [`physics2d.newForceField`](../lua-api/physics2d.md#physics2dnewforcefieldworld-options) | An area with wind, a magnet, a planet or water. | `PHY-048` to `PHY-051` |
 | [`physics2d.explode`](../lua-api/physics2d.md#physics2dexplodeworld-options) | A blast that pushes bodies away from a point. | `PHY-009` |
@@ -451,7 +451,7 @@ Physics games meet the same problems again and again. Each problem below names t
 | [Fast bodies pass through walls](#fast-bodies-pass-through-walls) | The world option `continuous`, the body options `bullet` and `continuousThreshold`, and `maxSpeed` | `PHY-019`, `PHY-067` |
 | [Bodies catch on the joints between tiles](#bodies-catch-on-the-joints-between-tiles) | Chains, and the merged collision of Tiled maps | `PHY-020`, `TLD-013` |
 | [Platforms to jump through and drop through](#platforms-to-jump-through-and-drop-through) | The shape option `oneWay` and `dropThrough` | `PHY-013` |
-| [Characters on slopes and steps](#characters-on-slopes-and-steps) | The mover of `physics2d.newMover` | `PHY-021` |
+| [Characters on slopes and steps](#characters-on-slopes-and-steps) | The character of `world:addCharacter` | `PHY-021` |
 | [Moving platforms that drop their loads](#moving-platforms-that-drop-their-loads) | `body:moveTo` on a kinematic body | `PHY-022` |
 | [Fast falls onto thin platforms](#fast-falls-onto-thin-platforms) | Continuous collision, `bullet` and `maxSpeed` | `PHY-019` |
 | [Joints that stretch or explode](#joints-that-stretch-or-explode) | Sub-steps, mass ratios, the length limit of ropes and break limits | `PHY-023`, `PHY-030` |
@@ -516,9 +516,9 @@ floor:addChain({{0, 400}, {320, 400}, {448, 336}, {800, 336}}, false)
 
 A one-way platform lets bodies jump through it from below and land on it from above. Make one with the shape option `oneWay = {0, -1}`, the direction that its open side faces in the space of its body.
 
-A contact with the platform holds only while it leans at most 60 degrees from that direction. So bodies also pass the platform from its sides. A body lands only when it was outside the platform at the start of the step, or at most 0.02 meters inside it. So a jump that rises halfway into a platform falls back under it, instead of popping up on top. A body that the platform held in the last step keeps standing on it, however deep a fast landing took it, while the solver pushes it out. So a character that lands from a high jump stays on the platform. A mover follows the same rules.
+A contact with the platform holds only while it leans at most 60 degrees from that direction. So bodies also pass the platform from its sides. A body lands only when it was outside the platform at the start of the step, or at most 0.02 meters inside it. So a jump that rises halfway into a platform falls back under it, instead of popping up on top. A body that the platform held in the last step keeps standing on it, however deep a fast landing took it, while the solver pushes it out. So a character that lands from a high jump stays on the platform. A character follows the same rules.
 
-To fall through the platform a body stands on, call [`body:dropThrough(seconds)`](../lua-api/physics2d.md#bodydropthroughseconds) or [`mover:dropThrough(seconds)`](../lua-api/physics2d.md#moverdropthroughseconds). The body passes every platform for 0.2 seconds by default, and then until it leaves the platform it is inside. So it lands on the next platform below. Tiled objects and tile shapes whose `oneWay` property is `true` become such platforms.
+To fall through the platform a body stands on, call [`body:dropThrough(seconds)`](../lua-api/physics2d.md#bodydropthroughseconds) or [`character:dropThrough(seconds)`](../lua-api/physics2d.md#characterdropthroughseconds). The body passes every platform for 0.2 seconds by default, and then until it leaves the platform it is inside. So it lands on the next platform below. Tiled objects and tile shapes whose `oneWay` property is `true` become such platforms.
 
 Box2D recycles a contact between shapes that barely moved against each other since the last step, and a recycled contact skips the check of the platform. So a body that holds a one-way shape never recycles its contacts, and its platforms decide about every body in every step, including one that stands still and then drops through.
 
@@ -530,7 +530,7 @@ local ledge = world:addBody({type = 'static', x = 0, y = 0})
 ledge:addBox(200, 8, {oneWay = {0, -1}})
 local crate = world:addBody({x = -60, y = -40, lockRotation = true})
 crate:addBox(24, 24)
-local hero = physics2d.newMover(world, {x = 60, y = -40})
+local hero = world:addCharacter({position = {60, -40}})
 -- Called when the player presses down while standing on the ledge.
 crate:dropThrough()
 hero:dropThrough()
@@ -545,15 +545,15 @@ A dynamic body with friction makes a poor character:
 - It needs a jump for every small step.
 - The solver pushes it around when crates press on it.
 
-The helper [`physics2d.newMover`](../lua-api/physics2d.md#physics2dnewmoverworld-options) makes a kinematic character instead. It is an upright capsule that moves by the distance the app asks for and slides along what it hits. It stands still on slopes up to `maxSlope` and walks up them at full speed. It steps onto ledges up to `stepHeight`. It stays on the ground over crests and down slopes within `snapDistance`. It stops at walls and ceilings, jumps up through one-way platforms and lands on them, and pushes crates with at most `pushForce`.
+The method [`world:addCharacter`](../lua-api/physics2d.md#worldaddcharacteroptions) makes a kinematic `Character2D` instead, with the words of the 3D character. It is an upright capsule that moves by the distance the app asks for and slides along what it hits. It stands still on slopes up to `maxSlopeAngle` and walks up them at full speed. It steps onto ledges up to `stepHeight`. It sticks to the floor over crests and down slopes within `floorDistance`. It stops at walls and ceilings, jumps up through one-way platforms and lands on them, and pushes crates with at most its `strength`.
 
-The app keeps the velocity. In each fixed step it adds gravity, clips the velocity with `mover:clip`, moves with `mover:move` and clips again. The properties `grounded`, `onWall`, `onCeiling` and `groundNormal` tell what the mover touched. The reference shows the whole loop.
+The app keeps the velocity. In each fixed step it adds gravity, clips the velocity with `character:clip`, moves with `character:move` and clips again. The properties `onGround`, `onWall` and `onCeiling` and the method `character:ground()` tell what the character touched. The reference shows the whole loop.
 
 ```lua
 local physics2d = require('haylen.physics2d')
 
 local world = physics2d.newWorld()
-local hero = physics2d.newMover(world, {x = 0, y = 0, radius = 14, height = 56, maxSlope = math.rad(45), stepHeight = 20, snapDistance = 10})
+local hero = world:addCharacter({radius = 14, height = 56, maxSlopeAngle = math.rad(45), stepHeight = 20, floorDistance = 10})
 ```
 
 ### Moving platforms that drop their loads
@@ -562,7 +562,7 @@ A platform moved by a teleport, with `body:setTransform` or by writing its `x` a
 
 A kinematic platform that moves by velocity carries bodies. The method [`body:moveTo(x, y, rotation)`](../lua-api/physics2d.md#bodymovetox-y-rotation-seconds) gives it the velocity that reaches the target in one fixed step. So a platform that follows a path, a tween or an animation calls it once per fixed step, with the next position, before `world:step()`. The velocity stays until something changes it. A call with the place the platform already holds stops it.
 
-Movers ride the body they stand on by following the point under their feet. The property `mover.groundVelocity` tells the speed of that point. A jump from a moving platform adds it to its own speed.
+Characters ride the body they stand on by following the point under their feet. The field `velocity` of `character:ground()` tells the speed of that point. A jump from a moving platform adds it to its own speed.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -920,7 +920,7 @@ The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 - Code that acts on a world in every step adds a function with `World2D::addStepHook(World2D::StepPhase::Before, hook)`, which runs before Box2D advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
 - `World2D::getInterpolatedTransform` blends one body, `World2D::computeStateHash` hashes a list of bodies and `World2D::getStats` returns the counts and times of the last step.
 
-Code that moves through a world by queries, as the mover does, follows the rules of one-way platforms with three members:
+Code that moves through a world by queries, as the character does, follows the rules of one-way platforms with three members:
 
 - `World2D::kOneWayThreshold` is the least lean toward the open side of a platform at which a contact holds.
 - `World2D::kOneWayDepth` is how deep in meters a body may be inside a platform and still land on it.

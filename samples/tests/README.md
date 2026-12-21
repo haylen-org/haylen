@@ -708,7 +708,7 @@ The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, 
 
 #### Physics (PHY)
 
-Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, vehicles, movers, grabbers, force fields, terrain, fracture and fluids of the physics world, the common problems of physics next to their solutions, and the physics of slingshots, cannons and thrusters. The tests are in `source/categories/physics-2d/`. The codes `PHY-017`, `PHY-031` to `PHY-034`, `PHY-037` to `PHY-047`, `PHY-053` to `PHY-055` and `PHY-057` to `PHY-063` are retired and never used again, since they built the mechanics of particular games from the bodies, joints and helpers that the other tests show, and the Stress tests measure many bodies.
+Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, vehicles, characters, grabbers, force fields, terrain, fracture and fluids of the physics world, the common problems of physics next to their solutions, and the physics of slingshots, cannons and thrusters. The tests are in `source/categories/physics-2d/`. The codes `PHY-017`, `PHY-031` to `PHY-034`, `PHY-037` to `PHY-047`, `PHY-053` to `PHY-055` and `PHY-057` to `PHY-063` are retired and never used again, since they built the mechanics of particular games from the bodies, joints and helpers that the other tests show, and the Stress tests measure many bodies.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -731,8 +731,8 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 | `PHY-018` | Debug drawings | The drawings of the debug module switched on and off: physics shapes and joints, sprite bounds with names, a drawer of the test and the overlay. |  |
 | `PHY-019` | Tunneling | Fast balls and crates that pass through thin walls and floors on one side and stop with continuous collision and bullets on the other. |  |
 | `PHY-020` | Tile seams | Boxes that catch on the joints between tiles made of one box each, next to the same tiles merged into one chain where they slide. |  |
-| `PHY-021` | Slopes and steps | A dynamic capsule that slides down slopes and stumbles on stairs next to a mover that stands on slopes and steps up stairs, both on the same input. |  |
-| `PHY-022` | Moving platforms | Platforms that jump to their place every step and lose their loads next to platforms moved by velocity that carry crates, balls and a mover. |  |
+| `PHY-021` | Slopes and steps | A dynamic capsule that slides down slopes and stumbles on stairs next to a character that stands on slopes and steps up stairs, both on the same input. |  |
+| `PHY-022` | Moving platforms | Platforms that jump to their place every step and lose their loads next to platforms moved by velocity that carry crates, balls and a character. |  |
 | `PHY-023` | Stretchy joints | A rope that stretches under a heavy weight next to one whose length limit holds, and a heavy chain that sags next to a stiffer one. |  |
 | `PHY-024` | Sleeping | A pyramid that keeps the solver busy with sleeping off next to one that falls asleep, wakes where it is touched and costs almost nothing. |  |
 | `PHY-025` | Smooth slow motion | One world drawn where its last step left it, moving in jumps in slow motion, and drawn interpolated between steps, gliding. |  |

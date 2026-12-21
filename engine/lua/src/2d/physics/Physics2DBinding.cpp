@@ -130,7 +130,6 @@ int Physics2DBinding::open(lua_State* L) {
     lua::Binding::newModule(L, functions);
     AssemblyBinding::addFunctions(L);
     VehicleBinding::addFunctions(L);
-    Character2DBinding::addFunctions(L);
     GrabberBinding::addFunctions(L);
     ForceFieldBinding::addFunctions(L);
     DestructionBinding::addFunctions(L);

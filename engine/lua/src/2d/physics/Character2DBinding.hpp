@@ -15,15 +15,14 @@ class Character2DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newMover` on the module table at the top of the stack.
-    static void addFunctions(lua_State* L);
+    // The method `addCharacter` of a world.
+    static int addCharacter(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 11> kMoverFields{"x", "y", "radius", "height", "maxSlope", "stepHeight", "snapDistance", "pushForce", "category", "mask", "group"};
+    static constexpr std::array<std::string_view, 10> kFields{"position", "radius", "height", "maxSlopeAngle", "stepHeight", "floorDistance", "strength", "category", "mask", "group"};
 
     [[nodiscard]] static haylen::physics2d::Character2D& check(lua_State* L);
 
-    static int newMover(lua_State* L);
     static int move(lua_State* L);
     static int clip(lua_State* L);
     static int dropThrough(lua_State* L);
@@ -32,20 +31,19 @@ class Character2DBinding final {
     static int setPosition(lua_State* L);
     static int getX(lua_State* L);
     static int getY(lua_State* L);
-    static int isGrounded(lua_State* L);
-    static int getGroundNormal(lua_State* L);
-    static int getGroundBody(lua_State* L);
-    static int getGroundVelocity(lua_State* L);
+    static int isOnGround(lua_State* L);
+    static int ground(lua_State* L);
     static int isOnWall(lua_State* L);
     static int isOnCeiling(lua_State* L);
     static int getBody(lua_State* L);
     static int getRadius(lua_State* L);
     static int getHeight(lua_State* L);
-    static int getMaxSlope(lua_State* L);
-    static int setMaxSlope(lua_State* L);
+    static int getMaxSlopeAngle(lua_State* L);
+    static int setMaxSlopeAngle(lua_State* L);
     static int getStepHeight(lua_State* L);
-    static int getSnapDistance(lua_State* L);
-    static int setSnapDistance(lua_State* L);
+    static int getFloorDistance(lua_State* L);
+    static int setFloorDistance(lua_State* L);
+    static int getStrength(lua_State* L);
     static int isValid(lua_State* L);
 };
 

@@ -1,4 +1,4 @@
--- Two heroes on the same hill and stairs, driven by the same input: on the left a dynamic capsule without friction, as characters often are so they never stick to walls, slides down slopes and stumbles over steps, and on the right a mover from `physics2d.newMover` stands still on slopes, keeps its speed on them, steps up the stairs and stays on the ground going down. The stairs are built of stone blocks down into the ground, and stone pillars with caps close both sides.
+-- Two heroes on the same hill and stairs, driven by the same input: on the left a dynamic capsule without friction, as characters often are so they never stick to walls, slides down slopes and stumbles over steps, and on the right a character from `world:addCharacter` stands still on slopes, keeps its speed on them, steps up the stairs and stays on the ground going down. The stairs are built of stone blocks down into the ground, and stone pillars with caps close both sides.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -14,11 +14,11 @@ local Scenery = require('categories.physics-2d.scenery')
 local SlopesSteps = haylen.class('SlopesSteps', PhysicsTest)
 
 SlopesSteps.code = [[
-local hero = physics2d.newMover(world, {x = 240, y = 80, radius = 20, height = 92, stepHeight = 20})
-hero.maxSlope = math.rad(50)  -- The steepest slope it walks.
-local velocity = hero:clip(move * 320, vy + 1800 * step)
-hero:move(velocity.x * step, velocity.y * step)  -- Stands on slopes and climbs steps.
-vy = hero:clip(velocity.x, velocity.y).y]]
+local hero = world:addCharacter({position = {240, 80}, radius = 20, height = 92, stepHeight = 20})
+hero.maxSlopeAngle = math.rad(50)  -- The steepest slope it walks.
+local velocity = hero:clip({move * 320, vy + 1800 * step})
+hero:move(velocity * step)  -- Stands on slopes and climbs steps.
+vy = hero:clip(velocity).y]]
 
 SlopesSteps.actions = {
     {name = 'move', type = 'axis', positive = {'key:d', 'key:right', 'button:dpadRight', 'axis:leftX+', 'virtual:right'}, negative = {'key:a', 'key:left', 'button:dpadLeft', 'axis:leftX-', 'virtual:left'}},
@@ -49,7 +49,7 @@ function SlopesSteps:enter()
         code = SlopesSteps.code,
         hint = 'Walk with A and D, the arrows, the left stick or the touch buttons, and jump with Space, W or the south button. Both heroes get the same input. R or the X button starts over.',
         controls = {
-            ui.label{text = 'Steepest slope the mover walks', font = 'caption', color = 'textMuted'},
+            ui.label{text = 'Steepest slope the character walks', font = 'caption', color = 'textMuted'},
             ui.slider{id = 'slope', value = 50, min = 10, max = 80, step = 5, showValue = true, decimals = 0, onChange = function(event) self:setMaxSlope(event.value) end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },
@@ -103,13 +103,13 @@ function SlopesSteps:build()
     local reach = SlopesSteps.height / 2 - SlopesSteps.radius
     self.capsule = left.world:addBody({x = left.origin - 160, y = 80, lockRotation = true, sleepEnabled = false})
     self.capsule:addCapsule(0, -reach, 0, reach, SlopesSteps.radius, {friction = 0})
-    self.mover = physics2d.newMover(right.world, {x = right.origin - 160, y = 80, radius = SlopesSteps.radius, height = SlopesSteps.height, stepHeight = 20, snapDistance = 20, maxSlope = self.maxSlope})
+    self.character = right.world:addCharacter({position = {right.origin - 160, 80}, radius = SlopesSteps.radius, height = SlopesSteps.height, stepHeight = 20, floorDistance = 20, maxSlopeAngle = self.maxSlope})
     self.velocity = {x = 0, y = 0}
 end
 
 function SlopesSteps:setMaxSlope(degrees)
     self.maxSlope = math.rad(degrees)
-    self.mover.maxSlope = self.maxSlope
+    self.character.maxSlopeAngle = self.maxSlope
 end
 
 -- The capsule stands when a short ray from its feet meets the ground.
@@ -143,10 +143,10 @@ function SlopesSteps:update(dt)
     end
     local capsuleGrounded = self:capsuleGrounded()
     self.heroes[1]:update(dt, self.capsule.velocity.x, capsuleGrounded)
-    self.heroes[2]:update(dt, self.velocity.x, self.mover.grounded)
-    local normal = self.mover.groundNormal
+    self.heroes[2]:update(dt, self.velocity.x, self.character.onGround)
+    local normal = self.character:ground().normal
     local slope = math.floor(math.deg(math.atan(math.abs(normal.x), -normal.y)) + 0.5)
-    self:status(string.format('The capsule %s, and the mover %s%s.', SlopesSteps.describe(self.capsule.velocity.x, capsuleGrounded), SlopesSteps.describe(self.velocity.x, self.mover.grounded), self.mover.grounded and slope > 0 and string.format(' on a slope of %d degrees', slope) or ''))
+    self:status(string.format('The capsule %s, and the character %s%s.', SlopesSteps.describe(self.capsule.velocity.x, capsuleGrounded), SlopesSteps.describe(self.velocity.x, self.character.onGround), self.character.onGround and slope > 0 and string.format(' on a slope of %d degrees', slope) or ''))
 end
 
 function SlopesSteps:fixedUpdate(step)
@@ -162,14 +162,14 @@ function SlopesSteps:fixedUpdate(step)
     end
     capsule.velocity = {move * SlopesSteps.speed, vy}
 
-    -- The mover integrates its own velocity, moves by it and drops the part that pushes into what it hit.
-    local mover = self.mover
-    local velocity = mover:clip(move * SlopesSteps.speed, self.velocity.y + SlopesSteps.gravity * step)
-    if jump and mover.grounded then
+    -- The character integrates its own velocity, moves by it and drops the part that pushes into what it hit.
+    local character = self.character
+    local velocity = character:clip({move * SlopesSteps.speed, self.velocity.y + SlopesSteps.gravity * step})
+    if jump and character.onGround then
         velocity.y = -SlopesSteps.jump
     end
-    mover:move(velocity.x * step, velocity.y * step)
-    self.velocity = mover:clip(velocity.x, velocity.y)
+    character:move(velocity * step)
+    self.velocity = character:clip(velocity)
 
     for _, half in ipairs(self.halves) do
         self:simulate(half.world, step)
@@ -196,7 +196,7 @@ end
 function SlopesSteps:draw(area)
     Scenery.sky(self.camera, 200)
     Scenery.ground(200, nil, nil, -12)
-    self:compare('A dynamic capsule', 'A mover', 0, -250)
+    self:compare('A dynamic capsule', 'A character', 0, -250)
     for _, scenery in ipairs(self.scenery) do
         local origin = scenery.origin
         Scenery.drawTerrain(scenery.hill, -10)
@@ -211,7 +211,7 @@ function SlopesSteps:draw(area)
     SlopesSteps.drawPillar(792, 30)
     local feet = SlopesSteps.height / 2
     self.heroes[1]:draw(self.capsule.x, self.capsule.y + feet, 2)
-    self.heroes[2]:draw(self.mover.x, self.mover.y + feet, 2)
+    self.heroes[2]:draw(self.character.x, self.character.y + feet, 2)
 end
 
 return SlopesSteps

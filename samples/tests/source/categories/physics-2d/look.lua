@@ -638,7 +638,7 @@ end
 local dash = {0, 0, 0, 0}
 local dashStroke = {width = 1, color = '#FFFFFFFF', cap = 'round', dashes = {1, 1}, layer = 0}
 
--- Draws a dashed guide line, such as the path of a mover or the pull of a joint, whose dashes keep their size on the screen.
+-- Draws a dashed guide line, such as the path of a character or the pull of a joint, whose dashes keep their size on the screen.
 function Look.dashed(x1, y1, x2, y2, color, layer)
     dash[1], dash[2], dash[3], dash[4] = x1, y1, x2, y2
     local unit = Look.pixel
