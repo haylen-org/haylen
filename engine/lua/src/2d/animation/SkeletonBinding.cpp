@@ -4,6 +4,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SkeletonRenderer2D.hpp"
@@ -18,7 +19,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Animation2DPlugin.hpp"
 #include "modules/Animation2DModule.hpp"
 #include "runtime/Owners.hpp"
 
@@ -56,7 +56,7 @@ int SkeletonBinding::newSkeleton(lua_State* L) {
     }
 
     skeleton->pose();
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Animation2DPlugin>().track(skeleton);
+    lua::Runtime::getEngine(L).getService<haylen::animation2d::Animation2DPlugin>().track(skeleton);
     lua::Userdata::emplace<haylen::animation2d::Skeleton>(L, std::move(skeleton));
     return 1;
 }

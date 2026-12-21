@@ -11,6 +11,7 @@
 #include "2d/animation/StateGraphBinding.hpp"
 #include "2d/nodes/Nodes2DBinding.hpp"
 #include "haylen/2d/animation/Animation.hpp"
+#include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/Animator.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
@@ -26,7 +27,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Animation2DPlugin.hpp"
 
 namespace haylen::lua::animation2d {
 
@@ -268,7 +268,7 @@ int Animation2DBinding::animationCountsTicks(lua_State* L) {
 
 int Animation2DBinding::newAnimator(lua_State* L) {
     const auto animator = std::make_shared<haylen::animation2d::Animator>();
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Animation2DPlugin>().track(animator);
+    lua::Runtime::getEngine(L).getService<haylen::animation2d::Animation2DPlugin>().track(animator);
     lua::Userdata::emplace<haylen::animation2d::Animator>(L, animator);
     return 1;
 }

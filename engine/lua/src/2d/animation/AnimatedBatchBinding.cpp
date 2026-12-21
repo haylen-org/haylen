@@ -6,6 +6,7 @@
 
 #include "2d/graphics/SpriteBatchBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
@@ -18,7 +19,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Animation2DPlugin.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::animation2d {
@@ -42,7 +42,7 @@ int AnimatedBatchBinding::create(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Animation2DPlugin>().track(std::shared_ptr<haylen::animation2d::BatchAnimator2D>(batch, &batch->getAnimator()));
+    lua::Runtime::getEngine(L).getService<haylen::animation2d::Animation2DPlugin>().track(std::shared_ptr<haylen::animation2d::BatchAnimator2D>(batch, &batch->getAnimator()));
     lua::Userdata::emplace<haylen::graphics2d::AnimatedBatch2D>(L, std::move(batch));
     return 1;
 }

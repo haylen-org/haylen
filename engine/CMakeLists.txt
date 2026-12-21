@@ -81,6 +81,7 @@ include(haylen-embed)
 
 set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/Animation.cpp
+  src/2d/animation/Animation2DPlugin.cpp
   src/2d/animation/AtlasBuilder.cpp
   src/2d/animation/BatchAnimator2D.cpp
   src/2d/animation/Animator.cpp
@@ -853,7 +854,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/Outputs.cpp
   src/platform/Window.cpp
   src/platform/WindowPlacement.cpp
-  src/plugins/Animation2DPlugin.cpp
   src/plugins/Animation3DPlugin.cpp
   src/plugins/BuiltInPlugins.cpp
   src/plugins/GltfPlugin.cpp
