@@ -75,6 +75,9 @@ class NavigationBinding final {
     [[nodiscard]] static haylen::ui::Navigation& getNavigation(lua_State* L);
     template <typename T> static void pushObject(lua_State* L, const std::shared_ptr<T>& object);
 
+    // Pushes a list of the userdata of the objects, in their order.
+    template <typename T> static void pushObjects(lua_State* L, const std::vector<std::shared_ptr<T>>& objects);
+
     // Reads the GUI and the node id of an area from the fields `gui` and `id` of the table at the index, naming the option in errors.
     [[nodiscard]] static haylen::ui::Region readRegion(lua_State* L, int index, std::string_view option);
     [[nodiscard]] static haylen::ui::NavigationTransition readTransition(lua_State* L, int index, const haylen::ui::NavigationTransition& fallback);
@@ -124,6 +127,8 @@ class NavigationBinding final {
     static int router(lua_State* L);
     static int goBack(lua_State* L);
     static int canGoBack(lua_State* L);
+    static int presentations(lua_State* L);
+    static int messages(lua_State* L);
     static int screenState(lua_State* L);
 
     static int stackPush(lua_State* L);

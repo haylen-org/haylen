@@ -136,6 +136,20 @@ TEST_F(UiLuaTest, TellsTheStatesOfANode) {
     EXPECT_EQ(fixture.lua("return select(2, pcall(form.states, form, 'nothing'))"), "The GUI has no node with the id \"nothing\".");
 }
 
+TEST_F(UiLuaTest, MeasuresTheRootAtAWidth) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        card = ui.mount(ui.card{width = 300, height = 200}, {placement = 'screen'})
+        note = ui.mount(ui.label{text = 'A long line of words that wraps onto more lines once its column grows narrow.'}, {placement = 'screen'})
+    )");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return string.format('%d', card:measure(500).y)"), "200");
+    EXPECT_EQ(fixture.lua("return tostring(note:measure(120).y > note:measure(2000).y)"), "true");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(card.measure, card, 0))"), "A GUI measures at a width that is a positive number.");
+}
+
 TEST_F(UiLuaTest, GivesThePointerToTheGuiOfTheHigherLayer) {
     // clang-format off
     fixture.runLua(R"(

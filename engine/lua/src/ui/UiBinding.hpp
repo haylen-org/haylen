@@ -94,6 +94,7 @@ class UiBinding final {
     static int guiRemoveHandler(lua_State* L);
     static int guiGet(lua_State* L);
     static int guiBounds(lua_State* L);
+    static int guiMeasure(lua_State* L);
     static int guiHitTest(lua_State* L);
     static int guiStates(lua_State* L);
     static int guiHas(lua_State* L);

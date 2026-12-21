@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <optional>
 #include <string>
@@ -95,6 +96,16 @@ template <typename T> void NavigationBinding::pushObject(lua_State* L, const std
     lua_pushvalue(L, -1);
     lua_rawsetp(L, -3, object.get());
     lua_remove(L, -2);
+}
+
+// The list is a copy, since a userdata that a push makes may run the collector, which may end a presentation or a message.
+template <typename T> void NavigationBinding::pushObjects(lua_State* L, const std::vector<std::shared_ptr<T>>& objects) {
+    const std::vector<std::shared_ptr<T>> copies = objects;
+    lua_createtable(L, static_cast<int>(copies.size()), 0);
+    for (std::size_t index = 0; index < copies.size(); ++index) {
+        pushObject(L, copies[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
 }
 
 void NavigationBinding::pushStack(lua_State* L, const std::shared_ptr<haylen::ui::NavigationStack>& stack) {
@@ -885,6 +896,18 @@ int NavigationBinding::canGoBack(lua_State* L) {
     return 1;
 }
 
+// Returns the presentations that show or leave with `presentations()`, from the bottom up.
+int NavigationBinding::presentations(lua_State* L) {
+    pushObjects(L, getNavigation(L).getPresentations());
+    return 1;
+}
+
+// Returns the messages that wait, show or leave with `messages()`, in the order they asked to show.
+int NavigationBinding::messages(lua_State* L) {
+    pushObjects(L, getNavigation(L).getMessages());
+    return 1;
+}
+
 int NavigationBinding::screenState(lua_State* L) {
     if (!lua_istable(L, 1)) {
         return luaL_error(L, "A screen is a table with a \"build\" method, not %s.", luaL_typename(L, 1));
@@ -1198,6 +1221,8 @@ void NavigationBinding::addTo(lua_State* L, int module) {
         {"router", &lua::Binding::native<&router>},
         {"goBack", &lua::Binding::native<&goBack>},
         {"canGoBack", &lua::Binding::native<&canGoBack>},
+        {"presentations", &lua::Binding::native<&presentations>},
+        {"messages", &lua::Binding::native<&messages>},
         {"screenState", &lua::Binding::native<&screenState>},
         {nullptr, nullptr},
     };

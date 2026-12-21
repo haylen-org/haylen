@@ -5140,6 +5140,20 @@ ui.showMessage{style = 'banner', title = 'Ana', text = 'See you at six?', icon =
 end}
 ```
 
+### ui.messages()
+
+Returns a list of the [`Message`](#message) objects that wait, show or leave, in the order they asked to show, so an app finds the messages it showed or counts those still on screen. A message leaves the list once it is gone.
+
+```lua
+local ui = require('haylen.ui')
+
+for _, message in ipairs(ui.messages()) do
+    if message.shown then
+        message:dismiss()
+    end
+end
+```
+
 ### ui.setMessageArea(area)
 
 Keeps the messages of [`ui.showMessage`](#uishowmessageoptions) inside the area of the node `id` of the mounted GUI `gui`, such as the middle that the tab bar and the player of an app leave, so a snackbar never covers them. The stacks of the messages line up with the edges of that area while its node draws and no modal presentation shows, and with the edges of the safe area otherwise. The value `nil` puts them in the safe area again, and the area ends when its GUI unmounts.
@@ -5210,6 +5224,20 @@ Returns whether the system back goes back somewhere in the app: a stack that pop
 
 ```lua
 frame:set('back', {visible = ui.canGoBack()})
+```
+
+### ui.presentations()
+
+Returns a list of the [`Presentation`](#presentation) objects that show or leave, from the bottom up, so the last one is the presentation on top. A presentation leaves the list once it is gone.
+
+```lua
+local ui = require('haylen.ui')
+
+local shown = ui.presentations()
+local top = shown[#shown]
+if top and top.dismissible then
+    top:dismiss()
+end
 ```
 
 ### ui.screenState(screen)
@@ -5663,6 +5691,18 @@ scene.push({
         end
     end,
 })
+```
+
+### gui:measure(width)
+
+Returns the size that the root of the GUI measures at a width, as a `haylen.Vec2` in design units, such as the height that a card of text needs in a column of that width. A width that is not a positive number raises `A GUI measures at a width that is a positive number.`.
+
+```lua
+local ui = require('haylen.ui')
+
+local note = ui.mount(ui.label{text = 'A long note that wraps at the width of its column.'}, {placement = 'screen'})
+local size = note:measure(320)
+print(size.y)
 ```
 
 ### gui:hitTest(x, y)

@@ -988,6 +988,7 @@ TEST_F(NavigationTest, PresentsSheetsAlertsAndTheirResultsFromLua) {
     // clang-format on
     frames(30);
     EXPECT_EQ(getFixture().lua("return menu.style .. ' ' .. side.style .. ' ' .. tostring(menu.dismissible)"), "popover drawer true");
+    EXPECT_EQ(getFixture().lua("local shown = ui.presentations() return tostring(shown[#shown] == side) .. ' ' .. tostring(shown[#shown - 1] == menu)"), "true true");
     EXPECT_NE(getFixture().lua("ui.present(Page, {detents = {'half'}})").find("A detent is \"medium\", \"large\", \"fit\" or a height in UI units, not half."), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.present(Page, {detents = {'large'}, detent = 3})").find("from 1 to 1"), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.present({build = Page.build}, {style = 'popover'})").find("A popover needs the node it points at as its anchor."), std::string::npos);

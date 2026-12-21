@@ -565,6 +565,7 @@ TEST_F(MessageTest, ShowsMessagesFromLua) {
     // clang-format on
     frames(getTransitionFrames());
     EXPECT_EQ(getFixture().lua("return undo.style .. ' ' .. tostring(undo.shown) .. ' ' .. tostring(undo.dismissed) .. ' ' .. tostring(undo.result == undo.result)"), "snackbar true false true");
+    EXPECT_EQ(getFixture().lua("local shown = ui.messages() return #shown .. ' ' .. tostring(shown[1] == undo) .. ' ' .. tostring(shown[2] == upload)"), "2 true true");
 
     const float padding = getMetric(haylen::ui::Theme::Metric::ControlPaddingX);
     const haylen::math::Rect frame = requireMessage("Photo deleted. Undo");

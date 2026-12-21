@@ -3,6 +3,7 @@
 #include <array>
 #include <cctype>
 #include <charconv>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -617,6 +618,21 @@ int UiBinding::guiGet(lua_State* L) {
     }
 
     lua::JsonConverter::push(L, *properties);
+    return 1;
+}
+
+// Returns the size that the root measures at a width with `measure(width)`, both in design units, such as the height that a card of text needs in a column of that width.
+int UiBinding::guiMeasure(lua_State* L) {
+    haylen::ui::Gui& self = checkGui(L);
+    const auto width = lua::Stack::read<float>(L, 2);
+    if (!std::isfinite(width) || width <= 0.0F) {
+        return luaL_error(L, "A GUI measures at a width that is a positive number.");
+    }
+
+    haylen::ui::UiPlugin& plugin = getPlugin(L);
+    const float scale = plugin.getBackend().getScale();
+    const haylen::math::Vec2 size = self.measure(plugin.getContext(), width / scale);
+    lua::Stack::push(L, size * scale);
     return 1;
 }
 
@@ -1553,6 +1569,7 @@ void UiBinding::install(lua_State* L) {
         .function("get", &lua::Binding::native<&guiGet>)
         .function("has", &lua::Binding::native<&guiHas>)
         .function("bounds", &lua::Binding::native<&guiBounds>)
+        .function("measure", &lua::Binding::native<&guiMeasure>)
         .function("hitTest", &lua::Binding::native<&guiHitTest>)
         .function("inspect", &lua::Binding::native<&InspectorBinding::inspectGui>)
         .function("inspectStyle", &lua::Binding::native<&InspectorBinding::inspectStyle>)
