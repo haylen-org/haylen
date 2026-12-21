@@ -30,6 +30,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/EventQueue.hpp"
 #include "haylen/ui/MessageStack.hpp"
+#include "haylen/ui/ScrollPhysics.hpp"
 #include "haylen/ui/Style.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Transform.hpp"
@@ -240,6 +241,9 @@ class Context final {
         const StyleKey direction = isRightToLeft() ? StyleKey::of(StyleKey::Condition::Rtl) : StyleKey();
         return systemConditions | areaConditions | direction;
     }
+
+    // Returns the physics that a gesture of a finger, or of a wheel or a trackpad, moves an area with: the physics that the area names, or that of the theme, with `Platform` resolved for the platform the app runs on.
+    [[nodiscard]] ScrollPhysics getScrollPhysics(std::optional<ScrollPhysics> value, bool finger) const noexcept;
 
     // Returns how far the wheels and the trackpads scroll in this frame in UI units: `scrollLine` for each step of a wheel and the points a trackpad moved, with positive values for scrolling up and to the left.
     [[nodiscard]] math::Vec2 getWheelDistance() const noexcept;

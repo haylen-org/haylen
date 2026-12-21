@@ -326,7 +326,7 @@ Theme Theme::fromJson(const core::Json& document, const Theme& base, const Textu
         throw std::invalid_argument("A theme must be a JSON object.");
     }
 
-    core::JsonValidator::requireKnownKeys(document, {"name", "palette", "colors", "metrics", "fonts", "fontFiles", "surfaces", "sounds", "tokens", "components", "classes", "forcedColors", "imageFilter", "highContrast"}, "the theme");
+    core::JsonValidator::requireKnownKeys(document, {"name", "palette", "colors", "metrics", "fonts", "fontFiles", "surfaces", "sounds", "tokens", "components", "classes", "forcedColors", "imageFilter", "scrollPhysics", "highContrast"}, "the theme");
 
     if (!document.contains("name") || !document.at("name").is_string() || document.at("name").get<std::string>().empty()) {
         throw std::invalid_argument("A theme needs a name.");
@@ -342,6 +342,16 @@ Theme Theme::fromJson(const core::Json& document, const Theme& base, const Textu
         }
 
         theme.setImageFilter(*filter);
+    }
+
+    if (document.contains("scrollPhysics")) {
+        const core::Json& value = document.at("scrollPhysics");
+        const std::optional<ScrollPhysics> physics = value.is_string() ? core::EnumNames<ScrollPhysics>::fromName(value.get_ref<const std::string&>()) : std::nullopt;
+        if (!physics) {
+            throw std::invalid_argument("The scroll physics of the theme must be \"platform\", \"bounce\", \"stretch\" or \"clamp\".");
+        }
+
+        theme.setScrollPhysics(*physics);
     }
 
     if (document.contains("highContrast")) {

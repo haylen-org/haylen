@@ -420,6 +420,7 @@ set(HAYLEN_TEST_SOURCES
   ui/RightToLeftTests.cpp
   ui/ScalingTests.cpp
   ui/ScrollArbiterTests.cpp
+  ui/ScrollStretchTests.cpp
   ui/ScrollerTests.cpp
   ui/SizeCacheTests.cpp
   ui/SmoothEdgeTests.cpp

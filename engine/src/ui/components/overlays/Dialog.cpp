@@ -379,7 +379,7 @@ void Dialog::drawBody(Context& context, const math::Rect& body, const math::Rect
     const double reach = std::max(0.0F, y - spacing - start + cover - body.height);
     const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
     const bool overBody = getPointerState().isOver() && pointer && body.contains(*pointer);
-    const double offset = scroll.update(context, ImGui::GetID("##body"), body, reach, body.height, overBody);
+    const double offset = scroll.update(context, ImGui::GetID("##body"), body, reach, body.height, overBody, std::nullopt);
     if (const std::optional<double> revealed = focus.revealIn(firstTarget, body, false, offset, reach)) {
         scroll.jumpTo(*revealed);
     }

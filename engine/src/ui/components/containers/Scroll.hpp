@@ -16,6 +16,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/ScrollPhysics.hpp"
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/ScrollFinger.hpp"
@@ -95,6 +96,7 @@ class Scroll final : public Component {
     bool overflowing = false;
     math::Rect contentBox;
     bool snap = false;
+    std::optional<ScrollPhysics> physics;
     bool fill = false;
     float idle = 0.0F;
     Scroller scroller;

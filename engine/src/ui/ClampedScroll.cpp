@@ -6,8 +6,9 @@
 
 namespace haylen::ui {
 
-double ClampedScroll::update(Context& context, ImGuiID id, const math::Rect& bounds, double maximum, double view, bool hovered) {
+double ClampedScroll::update(Context& context, ImGuiID id, const math::Rect& bounds, double maximum, double view, bool hovered, std::optional<ScrollPhysics> physics) {
     const float seconds = context.getDeltaSeconds();
+    motion.setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), false, false);
     motion.setRange(maximum, view);
 
     // The steps of a wheel glide, while a trackpad moves the content at once and its momentum goes on after its fingers left, since the area has no fling of its own for them.

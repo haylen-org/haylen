@@ -11,6 +11,10 @@ class ScrollerTest : public ::testing::Test {
   protected:
     using Motion = Context::WheelScroll::Motion;
 
+    ScrollerTest() {
+        scroller.setPhysics(ScrollPhysics::Bounce, ScrollPhysics::Bounce, false, true);
+    }
+
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr int kMaxSteps = 2000;
 
@@ -27,6 +31,15 @@ class ScrollerTest : public ::testing::Test {
         }
 
         return steps;
+    }
+
+    // Drags the content at a steady speed until its speed is the speed of the drag, and lets it go.
+    void flick(double speed) {
+        for (int step = 0; step < 60; ++step) {
+            scroller.drag(speed * static_cast<double>(kStep), kStep);
+        }
+
+        scroller.release();
     }
 
     Scroller scroller;
@@ -218,6 +231,76 @@ TEST_F(ScrollerTest, ShiftsTheOffsetAndTheTargetTogether) {
     EXPECT_TRUE(scroller.isAnimating());
     settle();
     EXPECT_DOUBLE_EQ(scroller.getOffset(), 1200.0);
+}
+
+TEST_F(ScrollerTest, KeepsTheShareOfItsSpeedEachMillisecondThatItsBounceDeceleratesWith) {
+    scroller.setRange(1000000.0, 600.0);
+    flick(3000.0);
+    const double speed = scroller.getVelocity();
+    scroller.update(kStep);
+    const double milliseconds = static_cast<double>(kStep) * 1000.0;
+    EXPECT_NEAR(scroller.getVelocity() / speed, std::pow(0.998, milliseconds), 1e-6);
+
+    scroller.stop();
+    scroller.setPhysics(ScrollPhysics::Bounce, ScrollPhysics::Bounce, true, true);
+    flick(3000.0);
+    const double fast = scroller.getVelocity();
+    scroller.update(kStep);
+    EXPECT_NEAR(scroller.getVelocity() / fast, std::pow(0.99, milliseconds), 1e-6);
+}
+
+TEST_F(ScrollerTest, StretchFlingsAsFarAndAsLongAsTheSplineOfItsSpeedGives) {
+    constexpr double kFriction = 0.015 * 9.80665 * 39.37 * 160.0 * 0.84;
+    constexpr double kRate = 2.3582017;
+    scroller.setPhysics(ScrollPhysics::Stretch, ScrollPhysics::Stretch, false, true);
+    scroller.setRange(1000000.0, 600.0);
+    scroller.jumpTo(1000.0);
+    flick(3000.0);
+
+    const double speed = scroller.getVelocity();
+    const double reach = std::log(0.35 * speed / kFriction);
+    const double distance = kFriction * std::exp(kRate / (kRate - 1.0) * reach);
+    const double duration = std::exp(reach / (kRate - 1.0));
+    const double start = scroller.getOffset();
+    const int steps = settle();
+    EXPECT_NEAR(scroller.getOffset() - start, distance, distance * 0.01);
+    EXPECT_NEAR(steps * static_cast<double>(kStep), duration, 0.1);
+}
+
+TEST_F(ScrollerTest, StopsAtItsEndsWhenItClamps) {
+    scroller.setPhysics(ScrollPhysics::Clamp, ScrollPhysics::Clamp, false, true);
+    scroller.setRange(1000.0, 600.0);
+    scroller.drag(-50.0, kStep);
+    EXPECT_DOUBLE_EQ(scroller.getOverscroll(), 0.0);
+
+    scroller.jumpTo(900.0);
+    flick(3000.0);
+    settle();
+    EXPECT_DOUBLE_EQ(scroller.getOffset(), 1000.0);
+}
+
+TEST_F(ScrollerTest, StaysWithinItsEndsWhenItsAreaShowsNothingPastThem) {
+    scroller.setPhysics(ScrollPhysics::Bounce, ScrollPhysics::Bounce, false, false);
+    scroller.setRange(1000.0, 600.0);
+    scroller.drag(-50.0, kStep);
+    EXPECT_DOUBLE_EQ(scroller.getOverscroll(), 0.0);
+
+    scroller.jumpTo(900.0);
+    flick(3000.0);
+    settle();
+    EXPECT_DOUBLE_EQ(scroller.getOffset(), 1000.0);
+}
+
+TEST_F(ScrollerTest, KeepsThePhysicsOfTheGestureThatMovesIt) {
+    scroller.setPhysics(ScrollPhysics::Stretch, ScrollPhysics::Clamp, false, true);
+    scroller.setRange(1000.0, 600.0);
+    scroller.grab(10.0, 10.0, kStep);
+    EXPECT_EQ(scroller.getPhysics(), ScrollPhysics::Stretch);
+
+    scroller.release();
+    settle();
+    scroller.follow({.distance = -40.0F, .motion = Motion::Glide}, -1.0, kStep);
+    EXPECT_EQ(scroller.getPhysics(), ScrollPhysics::Clamp);
 }
 
 } // namespace haylen::ui

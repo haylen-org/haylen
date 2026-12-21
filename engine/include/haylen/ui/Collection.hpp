@@ -25,6 +25,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/NodeEvent.hpp"
+#include "haylen/ui/ScrollPhysics.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/DirectionalInsets.hpp"
 
@@ -207,6 +208,7 @@ class Collection : public Component {
         builder.template property<&Collection::padding>("padding", {.invalidation = Invalidation::kLayout});
         builder.template property<&Collection::stickToEnd>("stickToEnd", {.flags = inspected});
         builder.template choice<&Collection::snap>("snap", {.flags = inspected});
+        builder.template choice<&Collection::physics>("scrollPhysics", {.flags = inspected});
         builder.template property<&Collection::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
         builder.template property<&Collection::prefetch>("prefetch", {.minimum = 0.0, .maximum = kMaxPrefetch, .flags = inspected});
         builder.template property<&Collection::poolSize>("poolSize", {.minimum = 0, .maximum = kMaxPool, .flags = inspected});
@@ -303,6 +305,11 @@ class Collection : public Component {
   protected:
     [[nodiscard]] bool hasPreparation() const noexcept override {
         return true;
+    }
+
+    // The physics that the property `scrollPhysics` names, or nothing for the physics of the theme.
+    [[nodiscard]] std::optional<ScrollPhysics> getScrollPhysics() const noexcept {
+        return physics;
     }
 
     // Whether the kind makes the items it shows itself, such as a tree table from its property `items`, so the app gives it no source.
@@ -526,6 +533,7 @@ class Collection : public Component {
     std::string placeholder;
     bool stickToEnd = false;
     Snap snap = Snap::None;
+    std::optional<ScrollPhysics> physics;
     bool scrollbarShown = false;
     bool laneReserved = false;
     float prefetch = 0.5F;

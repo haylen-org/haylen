@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 #include <imgui.h>
@@ -11,6 +12,7 @@
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/PropertyReader.hpp"
+#include "haylen/ui/ScrollPhysics.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Transform.hpp"
@@ -160,8 +162,10 @@ math::Rect GridCollection::getTitles(Context& context, const math::Rect& header)
     return {header.x, header.y, header.width, std::min(header.height, GridColumns::getTitleHeight(context))};
 }
 
-// The columns that are not pinned move on the pixels of the screen, and the rows fade along the edges past which they continue, the start only where no pinned column covers what scrolls under it. A mirrored grid starts at its right end, so its offset counts from there while the wheel counts from the left.
+// The columns that are not pinned move on the pixels of the screen with the physics of the collection, and the rows fade along the edges past which they continue, the start only where no pinned column covers what scrolls under it. The rows paint as pictures that cannot stretch sideways, so they stop at their ends where the physics stretches. A mirrored grid starts at its right end, so its offset counts from there while the wheel counts from the left.
 void GridCollection::followSideways(Context& context, const math::Rect& rows) {
+    const ScrollPhysics finger = context.getScrollPhysics(getScrollPhysics(), true);
+    sideways.setPhysics(finger, context.getScrollPhysics(getScrollPhysics(), false), false, finger != ScrollPhysics::Stretch);
     const float body = std::max(0.0F, rowSpan.width - columns.getPinnedWidth());
     sideways.setRange(columns.getScrollRange(rowSpan.width), body);
 

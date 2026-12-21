@@ -22,6 +22,7 @@
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollFade.hpp"
+#include "ui/ScrollStretch.hpp"
 
 namespace haylen::ui {
 
@@ -31,6 +32,7 @@ void Scroll::describe(KindBuilder<Scroll>& builder) {
     builder.property<&Scroll::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.custom<&Scroll::readAxis, &Scroll::writeAxis>("axis", {.invalidation = Invalidation::kLayout});
     builder.property<&Scroll::snap>("snap", {.flags = inspected});
+    builder.choice<&Scroll::physics>("scrollPhysics", {.flags = inspected});
     builder.property<&Scroll::fill>("fill", {.invalidation = Invalidation::kLayout, .flags = inspected});
 }
 
@@ -177,6 +179,7 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
 
     // The part of the area that the on-screen keyboard covers joins the end of the content, so what lies under the keyboard scrolls above it.
     const float cover = horizontal ? 0.0F : context.getBackend().getKeyboardCover(box);
+    scroller.setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap, true);
     scroller.setRange(std::max(0.0F, (horizontal ? arranged.width : arranged.height + cover) - view), view);
     if (restoredOffset) {
         scroller.jumpTo(*std::exchange(restoredOffset, std::nullopt));
@@ -214,8 +217,8 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
     idle = touched ? 0.0F : idle + context.getDeltaSeconds();
     scroller.update(context.getDeltaSeconds());
 
-    // The content draws moved back by the offset on the pixels of the screen, so it moves smoothly and stretches past an end.
-    const double offset = scroller.getOffset();
+    // The content draws moved back by the offset on the pixels of the screen, so it moves smoothly and goes past an end or stretches there.
+    const double offset = ScrollStretch::getShownOffset(scroller);
     const LayoutContext layout(context);
     const float applied = horizontal ? layout.roundX(static_cast<float>(offset)) : layout.roundY(static_cast<float>(offset));
     const math::Vec2 translation = horizontal ? math::Vec2{-applied, 0.0F} : math::Vec2{0.0F, -applied};
@@ -229,9 +232,14 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
         const double shownOffset = std::clamp(offset, 0.0, scroller.getMaximum());
         context.pushClip(box);
         const bool faded = ScrollFade::begin(context, box, horizontal, shownOffset, scroller.getMaximum() - shownOffset);
+        const bool stretched = ScrollStretch::begin(context, scroller, box, horizontal, false);
         context.pushTranslation(translation);
         child->draw(context);
         context.popTranslation();
+
+        if (stretched) {
+            ScrollStretch::end(context);
+        }
 
         if (faded) {
             ScrollFade::end(context);

@@ -27,6 +27,7 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollArbiter.hpp"
 #include "ui/ScrollFade.hpp"
+#include "ui/ScrollStretch.hpp"
 #include "ui/Scroller.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/collections/CellTemplate.hpp"
@@ -628,7 +629,7 @@ double Collection::getItemStart(std::size_t index) const {
 }
 
 double Collection::getViewStart() const noexcept {
-    return scroller->getOffset() - getBase() - getPaddingStart();
+    return ScrollStretch::getShownOffset(*scroller) - getBase() - getPaddingStart();
 }
 
 void Collection::updateGeometry(Context& context, float cross) {
@@ -736,7 +737,7 @@ std::size_t Collection::findFirstFrom(double offset) const {
 // Vertical cells take the width of their slot, and horizontal ones lie along the axis from the start of the reading direction, with the lanes of a vertical grid filled from the start side too.
 math::Rect Collection::getItemRect(std::size_t index) const {
     const std::size_t line = layout->getLine(index);
-    const auto main = static_cast<float>(getBase() + getPaddingStart() + sizes->getLineOffset(line) - scroller->getOffset());
+    const auto main = static_cast<float>(getBase() + getPaddingStart() + sizes->getLineOffset(line) - ScrollStretch::getShownOffset(*scroller));
     const float length = sizes->getLineLength(line);
     const CollectionLayout::Slot slot = layout->getSlot(index);
     const math::Insets insets = padding.resolve(rightToLeft);
@@ -1054,6 +1055,7 @@ void Collection::prepare(Context& context) {
     rebuildTypes();
     resolveSelection();
     ensureArranged();
+    scroller->setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap != Snap::None, true);
     scroller->update(context.getDeltaSeconds());
 
     // Pages may arrive at once, which changes the items before the window binds, while the app may not replace the source that loads them.
@@ -1232,8 +1234,14 @@ void Collection::drawContent(Context& context, const math::Rect& bounds) {
     const double rest = scroller->getMaximum() - shown;
     const bool faded = ScrollFade::begin(context, cellArea, !isVertical(), mirrored ? rest : shown, mirrored ? shown : rest);
     const bool crossFaded = ScrollFade::begin(context, cellArea, isVertical(), rightToLeft ? crossAfter : crossBefore, rightToLeft ? crossBefore : crossAfter);
+    const bool stretched = ScrollStretch::begin(context, *scroller, cellArea, !isVertical(), mirrored);
     drawCells(context, *window, sticky);
     drawLeaving(context);
+
+    if (stretched) {
+        ScrollStretch::end(context);
+    }
+
     drawRefresh(context);
 
     if (crossFaded) {

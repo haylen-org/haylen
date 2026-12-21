@@ -17,6 +17,7 @@
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
+#include "haylen/ui/ScrollPhysics.hpp"
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "ui/ClampedScroll.hpp"
@@ -39,6 +40,7 @@ class TextEditor final {
         ClampedScroll lines;
         Scrollbar bar;
         bool barWanted = false;
+        std::optional<ScrollPhysics> physics;
     };
 
     struct Options {

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <optional>
 
 #include <imgui_internal.h>
 
@@ -91,7 +92,7 @@ void Popup::end(Context& context) {
         const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
         const bool overNode = node != nullptr && node->getPointerState().isOver() && pointer && frame.contains(*pointer);
         const bool hovered = overNode || ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
-        const double offset = scroll.update(context, ImGui::GetCurrentWindow()->ID, frame, reach, frame.height, hovered);
+        const double offset = scroll.update(context, ImGui::GetCurrentWindow()->ID, frame, reach, frame.height, hovered, std::nullopt);
         if (const std::optional<double> revealed = context.getFocus().revealIn(firstTarget, frame.inset(math::Insets::uniform(padding)), false, offset, reach)) {
             scroll.jumpTo(*revealed);
         }
