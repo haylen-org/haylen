@@ -19,7 +19,7 @@ Node3D NodeTree3D::add(const NodeProperties3D& properties) {
 Node3D NodeTree3D::add(const Node3D& parent, const NodeProperties3D& properties) {
     const std::uint32_t index = check(parent);
     const Node3D node = insert(static_cast<std::int32_t>(index), properties);
-    notify(parent.getKey(), NodeEvent3D::ChildAdded, node);
+    notify(parent.getKey(), nodes::NodeEvent::ChildAdded, node);
     return node;
 }
 
@@ -96,7 +96,7 @@ Node3D NodeTree3D::clone(const Node3D& source, const Node3D& parent) {
 
     const Node3D result = made.front().second;
     if (target != kNone) {
-        notify(parent.getKey(), NodeEvent3D::ChildAdded, result);
+        notify(parent.getKey(), nodes::NodeEvent::ChildAdded, result);
     }
 
     for (const auto& [original, copied] : made) {
@@ -330,7 +330,7 @@ void NodeTree3D::readTransforms(std::span<const Node3D> nodes, std::span<float> 
     }
 }
 
-core::Connection NodeTree3D::on(const Node3D& node, NodeEvent3D event, core::Signal<const Node3D&>::Slot slot, core::Signal<const Node3D&>::Options options) {
+core::Connection NodeTree3D::on(const Node3D& node, nodes::NodeEvent event, core::Signal<const Node3D&>::Slot slot, core::Signal<const Node3D&>::Options options) {
     (void)check(node);
     std::shared_ptr<Watchers>& watcher = watchers[node.getKey()];
     if (!watcher) {
@@ -340,7 +340,7 @@ core::Connection NodeTree3D::on(const Node3D& node, NodeEvent3D event, core::Sig
     return watcher->signals[static_cast<std::size_t>(event)].connect(std::move(slot), std::move(options));
 }
 
-void NodeTree3D::notify(std::uint64_t key, NodeEvent3D event, const Node3D& subject) {
+void NodeTree3D::notify(std::uint64_t key, nodes::NodeEvent event, const Node3D& subject) {
     const auto found = watchers.find(key);
     if (found == watchers.end()) {
         return;
@@ -456,13 +456,13 @@ void NodeTree3D::announce(std::int32_t index, std::uint32_t generation) {
     destroyed.emit(node);
 
     if (holds(slot, generation) && slots[slot].parent != kNone) {
-        notify(handle(slots[slot].parent).getKey(), NodeEvent3D::ChildRemoved, node);
+        notify(handle(slots[slot].parent).getKey(), nodes::NodeEvent::ChildRemoved, node);
     }
 
     if (const auto watched = watchers.find(node.getKey()); watched != watchers.end() && holds(slot, generation)) {
         const std::shared_ptr<Watchers> held = std::move(watched->second);
         watchers.erase(watched);
-        held->signals[static_cast<std::size_t>(NodeEvent3D::Destroyed)].emit(node);
+        held->signals[static_cast<std::size_t>(nodes::NodeEvent::Destroyed)].emit(node);
     }
 }
 
@@ -535,13 +535,13 @@ void NodeTree3D::setParent(std::uint32_t index, std::int32_t parent, bool keepWo
     const std::uint64_t joined = parent == kNone ? 0 : handle(parent).getKey();
     const bool nowEnabled = isEnabledAt(static_cast<std::int32_t>(index));
     parentChanged.emit(node);
-    notify(node.getKey(), NodeEvent3D::ParentChanged, node);
+    notify(node.getKey(), nodes::NodeEvent::ParentChanged, node);
     if (previous != kNone) {
-        notify(left, NodeEvent3D::ChildRemoved, node);
+        notify(left, nodes::NodeEvent::ChildRemoved, node);
     }
 
     if (parent != kNone) {
-        notify(joined, NodeEvent3D::ChildAdded, node);
+        notify(joined, nodes::NodeEvent::ChildAdded, node);
     }
 
     if (wasEnabled != nowEnabled && node.isValid()) {
@@ -599,7 +599,7 @@ void NodeTree3D::announceEnabled(std::uint32_t index) {
 
         components.setActive(node, isEnabledAt(static_cast<std::int32_t>(node.index)));
         enabledChanged.emit(node);
-        notify(node.getKey(), NodeEvent3D::EnabledChanged, node);
+        notify(node.getKey(), nodes::NodeEvent::EnabledChanged, node);
     }
 }
 

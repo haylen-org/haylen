@@ -66,7 +66,7 @@ int Vehicle3DBinding::detachTree(lua_State* L) {
 
 // Returns the handle of a vehicle component with `vehicle(component)`.
 int Vehicle3DBinding::create(lua_State* L) {
-    const haylen::nodes3d::Component3D& component = lua::Userdata::check<haylen::nodes3d::Component3D>(L, 1);
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
     lua::Userdata::emplace<Vehicle3D>(L, Vehicle3D(component));
     return 1;
 }

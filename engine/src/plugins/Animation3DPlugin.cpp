@@ -24,7 +24,7 @@ Animation3DPlugin::Animation3DPlugin() : animator(std::make_shared<animation3d::
 Animation3DPlugin::~Animation3DPlugin() = default;
 
 void Animation3DPlugin::start(core::Engine& engine) {
-    nodes3d::ComponentRegistry3D& types = engine.getService<Nodes3DPlugin>().getComponentTypes();
+    nodes::ComponentTypes& types = engine.getService<Nodes3DPlugin>().getComponentTypes();
     types.add(animator);
     types.add(boneAttachment);
 }
@@ -56,11 +56,11 @@ void Animation3DPlugin::track(const std::shared_ptr<animation3d::PoseBatch3D>& b
     batches.add(batch);
 }
 
-std::shared_ptr<const nodes3d::ComponentType3D> Animation3DPlugin::getAnimatorType() const noexcept {
+std::shared_ptr<const nodes::ComponentType> Animation3DPlugin::getAnimatorType() const noexcept {
     return animator;
 }
 
-std::shared_ptr<const nodes3d::ComponentType3D> Animation3DPlugin::getBoneAttachmentType() const noexcept {
+std::shared_ptr<const nodes::ComponentType> Animation3DPlugin::getBoneAttachmentType() const noexcept {
     return boneAttachment;
 }
 

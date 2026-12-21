@@ -332,10 +332,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/navigation/TileIndex.cpp
   src/3d/navigation/VolumeBaker3D.cpp
   src/3d/navigation/VolumeSearch3D.cpp
-  src/3d/nodes/Component3D.cpp
-  src/3d/nodes/ComponentRegistry3D.cpp
-  src/3d/nodes/ComponentStore3D.cpp
-  src/3d/nodes/ComponentType3D.cpp
   src/3d/nodes/Node3D.cpp
   src/3d/nodes/NodeTree3D.cpp
   src/3d/particles/Emitter3D.cpp
@@ -752,6 +748,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/WebSocket.cpp
   src/net/WebSocketProtocol.cpp
   src/net/WebSocketTransport.cpp
+  src/nodes/Component.cpp
+  src/nodes/ComponentStore.cpp
+  src/nodes/ComponentType.cpp
+  src/nodes/ComponentTypes.cpp
   src/platform/Accessibility.cpp
   src/platform/AccessibilityElement.cpp
   src/platform/AccessibilityElements.cpp

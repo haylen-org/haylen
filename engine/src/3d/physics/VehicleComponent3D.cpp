@@ -11,11 +11,11 @@
 #include <vector>
 
 #include "3d/physics/ComponentValues3D.hpp"
-#include "haylen/3d/nodes/ComponentStore3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
 
 namespace haylen::physics3d {
 
@@ -25,14 +25,14 @@ VehicleComponent3D::VehicleComponent3D(std::shared_ptr<const TreeWorlds3D> attac
       },
       worlds(std::move(attachments)), wheelType(std::move(wheels)) {}
 
-VehicleComponent3D::Target VehicleComponent3D::find(const nodes3d::Component3D& component) {
+VehicleComponent3D::Target VehicleComponent3D::find(const nodes::Component& component) {
     const nodes3d::Node3D& node = component.getNode();
-    const nodes3d::ComponentStore3D::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     auto& pool = static_cast<Pool&>(place.pool);
     return {.pool = pool, .vehicle = pool.at(place.index)};
 }
 
-std::unique_ptr<nodes3d::ComponentPool3D> VehicleComponent3D::createPool(nodes3d::NodeTree3D& tree) const {
+std::unique_ptr<nodes::ComponentPool> VehicleComponent3D::createPool(nodes3d::NodeTree3D& tree) const {
     return std::make_unique<Pool>(*this, tree);
 }
 
@@ -194,13 +194,13 @@ void VehicleComponent3D::Pool::gather(Vehicle& vehicle) {
     }
 
     std::vector<BuiltWheel> wheels;
-    nodes3d::ComponentStore3D& components = tree.getComponents();
+    nodes::ComponentStore& components = tree.getComponents();
     for (const nodes3d::Node3D& child : vehicle.node.getChildren()) {
         if (!components.has(child, *wheelType)) {
             continue;
         }
 
-        const nodes3d::ComponentStore3D::Place place = components.locate(child, *wheelType);
+        const nodes::ComponentStore::Place place = components.locate(child, *wheelType);
         const VehicleWheelComponent3D::Wheel& wheel = static_cast<const VehicleWheelComponent3D::Pool&>(place.pool).at(place.index);
         wheels.push_back({.node = child, .wheel = wheel, .position = child.getPosition(), .rotation = child.getRotation(), .models = child.getChildren()});
     }

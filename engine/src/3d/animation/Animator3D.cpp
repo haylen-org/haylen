@@ -13,7 +13,7 @@
 
 namespace haylen::animation3d {
 
-Animator3D::Animator3D(nodes3d::Component3D animator) : component(std::move(animator)) {
+Animator3D::Animator3D(nodes::Component animator) : component(std::move(animator)) {
     if (dynamic_cast<const AnimatorComponent3D*>(component.getType().get()) == nullptr) {
         throw std::invalid_argument("An animator handle needs an \"animator\" component.");
     }

@@ -16,8 +16,11 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
 
+namespace haylen::nodes {
+class ComponentType;
+}
+
 namespace haylen::nodes3d {
-class ComponentType3D;
 class NodeTree3D;
 } // namespace haylen::nodes3d
 
@@ -101,8 +104,8 @@ class Physics3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<physics3d::World> findTreeWorld(const nodes3d::NodeTree3D& tree) const;
 
     // The `vehicle` component type, whose handle is `physics3d::Vehicle3D`, and the `vehicleWheel` type of its wheels.
-    [[nodiscard]] std::shared_ptr<const nodes3d::ComponentType3D> getVehicleType() const noexcept;
-    [[nodiscard]] std::shared_ptr<const nodes3d::ComponentType3D> getVehicleWheelType() const noexcept;
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getVehicleType() const noexcept;
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getVehicleWheelType() const noexcept;
 
   private:
     // Whether a world has awake bodies, which move at its next step.

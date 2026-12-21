@@ -8,12 +8,12 @@
 #include "3d/physics/VehicleComponent3D.hpp"
 #include "3d/physics/VehicleWheelComponent3D.hpp"
 #include "3d/physics/jolt/Backend.hpp"
-#include "haylen/3d/nodes/ComponentRegistry3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
 
 namespace haylen::plugins {
@@ -37,7 +37,7 @@ void Physics3DPlugin::start(core::Engine& engine) {
     categories.readSection(engine.getConfig().physics3d);
     backends.add(std::make_unique<physics3d::jolt::Backend>());
     vehicle->setClock(&engine.getClock());
-    nodes3d::ComponentRegistry3D& types = engine.getService<Nodes3DPlugin>().getComponentTypes();
+    nodes::ComponentTypes& types = engine.getService<Nodes3DPlugin>().getComponentTypes();
     types.add(vehicle);
     types.add(vehicleWheel);
 }
@@ -84,11 +84,11 @@ std::shared_ptr<physics3d::World> Physics3DPlugin::findTreeWorld(const nodes3d::
     return treeWorlds->find(tree);
 }
 
-std::shared_ptr<const nodes3d::ComponentType3D> Physics3DPlugin::getVehicleType() const noexcept {
+std::shared_ptr<const nodes::ComponentType> Physics3DPlugin::getVehicleType() const noexcept {
     return vehicle;
 }
 
-std::shared_ptr<const nodes3d::ComponentType3D> Physics3DPlugin::getVehicleWheelType() const noexcept {
+std::shared_ptr<const nodes::ComponentType> Physics3DPlugin::getVehicleWheelType() const noexcept {
     return vehicleWheel;
 }
 

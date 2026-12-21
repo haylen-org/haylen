@@ -8,7 +8,6 @@
 #include <string>
 #include <vector>
 
-#include "haylen/3d/nodes/Component3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/Vehicle3D.hpp"
@@ -18,6 +17,7 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
 #include "support/EngineFixture.hpp"
@@ -136,7 +136,7 @@ TEST_F(VehicleComponent3DTest, BuildsAgainWithItsSpeedAndLetsGoWithItsWorld) {
     ASSERT_GT(speed, 5.0F);
 
     // A new torque builds the car again where it drives, with its speed and its input.
-    nodes3d::Component3D component = car.getComponent();
+    nodes::Component component = car.getComponent();
     component.set("maxTorque", 900.0F);
     app.frames(1, kStep);
     ASSERT_NE(car.getWheeled(), nullptr);
@@ -199,7 +199,7 @@ TEST_F(VehicleComponent3DTest, TurnsATankOfNodesOnTheSpot) {
 TEST_F(VehicleComponent3DTest, HandsTheFrictionOfItsWheelsToTheVehicleItBuilds) {
     Vehicle3D car = addCar({0.0F, 1.0F, 0.0F});
     const nodes3d::Node3D node = car.getComponent().getNode();
-    nodes3d::Component3D rearLeft = node.find("rearLeft").getComponents().front();
+    nodes::Component rearLeft = node.find("rearLeft").getComponents().front();
     rearLeft.set("lateralFriction", core::Json::array({core::Json::array({0.0F, 0.0F}), core::Json::array({0.05F, 1.4F}), core::Json::array({0.35F, 1.2F})}));
     physics().attachTree(tree, world);
     drive(1);

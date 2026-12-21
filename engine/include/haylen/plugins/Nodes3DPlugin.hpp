@@ -3,11 +3,11 @@
 #include <memory>
 #include <string_view>
 
-#include "haylen/3d/nodes/ComponentRegistry3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
 
 namespace haylen::plugins {
@@ -27,7 +27,7 @@ class Nodes3DPlugin final : public core::Plugin {
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    [[nodiscard]] nodes3d::ComponentRegistry3D& getComponentTypes() noexcept {
+    [[nodiscard]] nodes::ComponentTypes& getComponentTypes() noexcept {
         return types;
     }
 
@@ -38,11 +38,11 @@ class Nodes3DPlugin final : public core::Plugin {
     // Whether a component of a tree that runs moves by itself, so an app that redraws on change draws while an animator plays.
     [[nodiscard]] bool isMoving() const;
 
-    void run(nodes3d::ComponentType3D::Phase phase, float seconds);
+    void run(nodes::ComponentType::Phase phase, float seconds);
 
     // The clock of the engine, whose pause decides which trees run.
     const core::FrameClock* clock = nullptr;
-    nodes3d::ComponentRegistry3D types;
+    nodes::ComponentTypes types;
     LiveObjects<nodes3d::NodeTree3D> trees;
 };
 

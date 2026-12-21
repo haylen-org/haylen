@@ -7,18 +7,18 @@
 #include <utility>
 
 #include "haylen/3d/animation/Pose3D.hpp"
-#include "haylen/3d/nodes/Component3D.hpp"
-#include "haylen/3d/nodes/ComponentStore3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Transform3D.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
 
 namespace haylen::animation3d {
 
 BoneAttachmentComponent3D::BoneAttachmentComponent3D(std::shared_ptr<const AnimatorComponent3D> animatorType) : properties{Property{.name = "bone", .kind = Kind::String, .defaultValue = "", .description = "The name of the bone it follows in the skeleton of the nearest animator above it."}, Property{.name = "offsetPosition", .kind = Kind::Vec3, .defaultValue = {0.0F, 0.0F, 0.0F}, .description = "How far it lies from the bone, in meters in the space of the bone."}, Property{.name = "offsetRotation", .kind = Kind::Quat, .defaultValue = {0.0F, 0.0F, 0.0F, 1.0F}, .description = "How it turns from the bone."}}, animators(std::move(animatorType)) {}
 
-std::unique_ptr<nodes3d::ComponentPool3D> BoneAttachmentComponent3D::createPool(nodes3d::NodeTree3D& tree) const {
+std::unique_ptr<nodes::ComponentPool> BoneAttachmentComponent3D::createPool(nodes3d::NodeTree3D& tree) const {
     return std::make_unique<Pool>(animators, tree);
 }
 
@@ -73,7 +73,7 @@ void BoneAttachmentComponent3D::Pool::follow(Attachment& attachment, nodes3d::No
         holder = holder.getParent();
     }
 
-    const AnimatorComponent3D::Animator* animator = holder.isValid() ? &AnimatorComponent3D::find(nodes3d::Component3D(holder, animators)).animator : nullptr;
+    const AnimatorComponent3D::Animator* animator = holder.isValid() ? &AnimatorComponent3D::find(nodes::Component(holder, animators)).animator : nullptr;
     if (animator != nullptr && animator->skeleton && animator->skeleton != attachment.skeleton) {
         attachment.skeleton = animator->skeleton;
         attachment.index = animator->skeleton->findBone(attachment.bone);

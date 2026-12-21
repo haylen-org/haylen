@@ -12,13 +12,11 @@
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
-#include "haylen/3d/nodes/Component3D.hpp"
-#include "haylen/3d/nodes/ComponentStore3D.hpp"
-#include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
@@ -61,7 +59,7 @@ class Animator3DTest : public ::testing::Test {
     }
 
     // The component of an animator, whose properties and removal a test changes.
-    [[nodiscard]] static nodes3d::Component3D componentOf(const Animator3D& animator) {
+    [[nodiscard]] static nodes::Component componentOf(const Animator3D& animator) {
         return animator.getComponent();
     }
 
@@ -260,11 +258,11 @@ TEST_F(Animator3DTest, UpdatesItsLayersWithoutAllocating) {
     animator.setClip("reach");
     animator.addLayer("wave", {.clip = "wave", .mode = Animator3D::Layer::Mode::Additive});
     animator.fadeLayer("wave", 0.0F, 1.0F);
-    tree->getComponents().run(nodes3d::ComponentType3D::Phase::Update, 1.0F / 60.0F);
+    tree->getComponents().run(nodes::ComponentType::Phase::Update, 1.0F / 60.0F);
 
     const test::AllocationTracker tracker;
     for (int frame = 0; frame < 10; ++frame) {
-        tree->getComponents().run(nodes3d::ComponentType3D::Phase::Update, 1.0F / 60.0F);
+        tree->getComponents().run(nodes::ComponentType::Phase::Update, 1.0F / 60.0F);
     }
 
     EXPECT_EQ(tracker.getTotal(), 0U);

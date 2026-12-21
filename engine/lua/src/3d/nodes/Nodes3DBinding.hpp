@@ -6,11 +6,11 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/nodes/Component3D.hpp"
-#include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
 #include "haylen/lua/Type.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 #include "runtime/Owners.hpp"
 
 struct lua_State;
@@ -32,9 +32,9 @@ template <> struct Type<haylen::nodes3d::Node3D> {
     using Storage = haylen::nodes3d::Node3D;
 };
 
-template <> struct Type<haylen::nodes3d::Component3D> {
+template <> struct Type<haylen::nodes::Component> {
     static constexpr const char* kName = "haylen.Component3D";
-    using Storage = haylen::nodes3d::Component3D;
+    using Storage = haylen::nodes::Component;
 };
 
 } // namespace haylen::lua
@@ -91,14 +91,14 @@ class Nodes3DBinding final {
     [[nodiscard]] static haylen::nodes3d::NodeProperties3D readProperties(lua_State* L, int index);
 
     // Returns the registered component type with the name, or raises an error that names it.
-    [[nodiscard]] static std::shared_ptr<const haylen::nodes3d::ComponentType3D> checkType(lua_State* L, int index);
+    [[nodiscard]] static std::shared_ptr<const haylen::nodes::ComponentType> checkType(lua_State* L, int index);
 
     // Converts between Lua values and the JSON of a property of a component, where a `Vec3` is the list of its three numbers and a `Quat` the list of its four.
-    [[nodiscard]] static haylen::core::Json readValue(lua_State* L, int index, const haylen::nodes3d::ComponentType3D::Property* property);
+    [[nodiscard]] static haylen::core::Json readValue(lua_State* L, int index, const haylen::nodes::ComponentType::Property* property);
     [[nodiscard]] static bool isNumbers(const haylen::core::Json& value, std::size_t count);
-    static void pushValue(lua_State* L, const haylen::core::Json& value, const haylen::nodes3d::ComponentType3D::Property* property);
-    [[nodiscard]] static haylen::core::Json readOptions(lua_State* L, int index, const haylen::nodes3d::ComponentType3D& type);
-    static void pushComponent(lua_State* L, const haylen::nodes3d::Component3D& component);
+    static void pushValue(lua_State* L, const haylen::core::Json& value, const haylen::nodes::ComponentType::Property* property);
+    [[nodiscard]] static haylen::core::Json readOptions(lua_State* L, int index, const haylen::nodes::ComponentType& type);
+    static void pushComponent(lua_State* L, const haylen::nodes::Component& component);
 
     // Builds the node of a properties table under the parent, with its data and children, and pushes it.
     static haylen::nodes3d::Node3D addNode(lua_State* L, haylen::nodes3d::NodeTree3D& tree, const haylen::nodes3d::Node3D& parent, int properties);

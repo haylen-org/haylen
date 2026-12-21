@@ -9,10 +9,10 @@
 
 #include "haylen/core/EnumTable.hpp"
 
-namespace haylen::nodes3d {
+namespace haylen::nodes {
 
 // What a listener of one node hears. The listener receives the node itself, except for `ChildAdded` and `ChildRemoved`, which hand it the child that joined or left. A child leaves by a new parent or by its destruction, and `EnabledChanged` fires whenever the node turns on or off in the hierarchy, by its own flag, the flag of an ancestor or a new parent.
-enum class NodeEvent3D : std::uint8_t {
+enum class NodeEvent : std::uint8_t {
     Destroyed,
     ParentChanged,
     ChildAdded,
@@ -20,11 +20,11 @@ enum class NodeEvent3D : std::uint8_t {
     EnabledChanged,
 };
 
-} // namespace haylen::nodes3d
+} // namespace haylen::nodes
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::nodes3d::NodeEvent3D> : EnumTable<haylen::nodes3d::NodeEvent3D> {
+template <> struct EnumNames<haylen::nodes::NodeEvent> : EnumTable<haylen::nodes::NodeEvent> {
     static constexpr std::array<Entry, 5> kNames{{{"destroyed", Value::Destroyed}, {"parentChanged", Value::ParentChanged}, {"childAdded", Value::ChildAdded}, {"childRemoved", Value::ChildRemoved}, {"enabledChanged", Value::EnabledChanged}}};
 };
 

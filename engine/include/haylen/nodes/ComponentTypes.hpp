@@ -4,25 +4,25 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/nodes/ComponentType3D.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 
-namespace haylen::nodes3d {
+namespace haylen::nodes {
 
 // The component types that apps find by name, such as from Lua or a saved scene. The 3D nodes plugin holds the registry of the engine, where the built-in types and the types of plugins register.
-class ComponentRegistry3D final {
+class ComponentTypes final {
   public:
     // Registers a type. Throws `std::invalid_argument` for a type without a name or with the name of a registered type.
-    void add(std::shared_ptr<const ComponentType3D> type);
+    void add(std::shared_ptr<const ComponentType> type);
 
     // Returns the type with the name, or null.
-    [[nodiscard]] std::shared_ptr<const ComponentType3D> find(std::string_view name) const;
+    [[nodiscard]] std::shared_ptr<const ComponentType> find(std::string_view name) const;
 
-    [[nodiscard]] const std::vector<std::shared_ptr<const ComponentType3D>>& getTypes() const noexcept {
+    [[nodiscard]] const std::vector<std::shared_ptr<const ComponentType>>& getTypes() const noexcept {
         return types;
     }
 
   private:
-    std::vector<std::shared_ptr<const ComponentType3D>> types;
+    std::vector<std::shared_ptr<const ComponentType>> types;
 };
 
-} // namespace haylen::nodes3d
+} // namespace haylen::nodes

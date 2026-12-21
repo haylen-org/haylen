@@ -1,12 +1,12 @@
-#include "haylen/3d/nodes/ComponentRegistry3D.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
 
 #include <stdexcept>
 #include <string>
 #include <utility>
 
-namespace haylen::nodes3d {
+namespace haylen::nodes {
 
-void ComponentRegistry3D::add(std::shared_ptr<const ComponentType3D> type) {
+void ComponentTypes::add(std::shared_ptr<const ComponentType> type) {
     if (!type || type->getName().empty()) {
         throw std::invalid_argument("A component type needs a name.");
     }
@@ -18,8 +18,8 @@ void ComponentRegistry3D::add(std::shared_ptr<const ComponentType3D> type) {
     types.push_back(std::move(type));
 }
 
-std::shared_ptr<const ComponentType3D> ComponentRegistry3D::find(std::string_view name) const {
-    for (const std::shared_ptr<const ComponentType3D>& type : types) {
+std::shared_ptr<const ComponentType> ComponentTypes::find(std::string_view name) const {
+    for (const std::shared_ptr<const ComponentType>& type : types) {
         if (type->getName() == name) {
             return type;
         }
@@ -28,4 +28,4 @@ std::shared_ptr<const ComponentType3D> ComponentRegistry3D::find(std::string_vie
     return nullptr;
 }
 
-} // namespace haylen::nodes3d
+} // namespace haylen::nodes

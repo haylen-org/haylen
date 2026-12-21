@@ -4,8 +4,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/3d/nodes/Component3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/nodes/Component.hpp"
 
 namespace haylen::nodes3d {
 
@@ -337,26 +337,26 @@ void Node3D::lookAt(math::Vec3 target, math::Vec3 up) {
     owner->setWorldRotation(index, math::Quat::lookRotation(target - position, up));
 }
 
-Component3D Node3D::addComponent(const std::shared_ptr<const ComponentType3D>& type, const core::Json& options) const {
+nodes::Component Node3D::addComponent(const std::shared_ptr<const nodes::ComponentType>& type, const core::Json& options) const {
     lock()->components.add(*this, type, options);
     return {*this, type};
 }
 
-Component3D Node3D::findComponent(const std::shared_ptr<const ComponentType3D>& type) const {
+nodes::Component Node3D::findComponent(const std::shared_ptr<const nodes::ComponentType>& type) const {
     const std::shared_ptr<NodeTree3D> owner = lock();
-    return type && owner->components.has(*this, *type) ? Component3D{*this, type} : Component3D{};
+    return type && owner->components.has(*this, *type) ? nodes::Component{*this, type} : nodes::Component{};
 }
 
-std::vector<Component3D> Node3D::getComponents() const {
-    std::vector<Component3D> held;
-    for (std::shared_ptr<const ComponentType3D>& type : lock()->components.getTypes(*this)) {
+std::vector<nodes::Component> Node3D::getComponents() const {
+    std::vector<nodes::Component> held;
+    for (std::shared_ptr<const nodes::ComponentType>& type : lock()->components.getTypes(*this)) {
         held.emplace_back(*this, std::move(type));
     }
 
     return held;
 }
 
-core::Connection Node3D::on(NodeEvent3D event, core::Signal<const Node3D&>::Slot slot, core::Signal<const Node3D&>::Options options) const {
+core::Connection Node3D::on(nodes::NodeEvent event, core::Signal<const Node3D&>::Slot slot, core::Signal<const Node3D&>::Options options) const {
     return lock()->on(*this, event, std::move(slot), std::move(options));
 }
 

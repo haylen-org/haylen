@@ -5,9 +5,9 @@
 
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/PoseBatch3D.hpp"
-#include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
 
 namespace haylen::animation3d {
@@ -39,8 +39,8 @@ class Animation3DPlugin final : public core::Plugin {
     void track(const std::shared_ptr<animation3d::PoseBatch3D>& batch);
 
     // The type of the `animator` component, which `animation3d::Animator3D` handles.
-    [[nodiscard]] std::shared_ptr<const nodes3d::ComponentType3D> getAnimatorType() const noexcept;
-    [[nodiscard]] std::shared_ptr<const nodes3d::ComponentType3D> getBoneAttachmentType() const noexcept;
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getAnimatorType() const noexcept;
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getBoneAttachmentType() const noexcept;
 
   private:
     [[nodiscard]] bool isMoving() const;

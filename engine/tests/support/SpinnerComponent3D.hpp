@@ -9,17 +9,17 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/nodes/ComponentPool3D.hpp"
-#include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 
 namespace haylen::test {
 
 // A component type as a plugin writes one, for the tests of components: it turns its node around an axis at a speed in radians per second, in the update phase, for every component in one call.
-class SpinnerComponent3D final : public nodes3d::ComponentType3D {
+class SpinnerComponent3D final : public nodes::ComponentType {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "spinner";
@@ -30,12 +30,12 @@ class SpinnerComponent3D final : public nodes3d::ComponentType3D {
     [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
         return properties;
     }
-    [[nodiscard]] std::unique_ptr<nodes3d::ComponentPool3D> createPool(nodes3d::NodeTree3D&) const override {
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes3d::NodeTree3D&) const override {
         return std::make_unique<Pool>();
     }
 
   private:
-    class Pool final : public nodes3d::ComponentPool3D {
+    class Pool final : public nodes::ComponentPool {
       public:
         void add(const nodes3d::Node3D&, const core::Json& options) override {
             float speed = 1.0F;

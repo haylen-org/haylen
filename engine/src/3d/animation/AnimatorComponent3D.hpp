@@ -17,17 +17,17 @@
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
-#include "haylen/3d/nodes/Component3D.hpp"
-#include "haylen/3d/nodes/ComponentPool3D.hpp"
-#include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 
 namespace haylen::animation3d {
 
 // The `animator` component type of 3D nodes. Each animator holds the clips that the app gives it, plays one of them by name in the update phase, writes the tracks of the bones of its skeleton into its pose and the tracks of the nodes of its subtree into those nodes, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase.
-class AnimatorComponent3D final : public nodes3d::ComponentType3D {
+class AnimatorComponent3D final : public nodes::ComponentType {
   public:
     // The listeners of one animator, which outlive it while an event for them waits, and which hear nothing once it is gone.
     struct Listeners {
@@ -95,7 +95,7 @@ class AnimatorComponent3D final : public nodes3d::ComponentType3D {
         std::vector<Pending> delivering;
     };
 
-    class Pool final : public nodes3d::ComponentPool3D {
+    class Pool final : public nodes::ComponentPool {
       public:
         explicit Pool(std::shared_ptr<Queue> events) noexcept : queue(std::move(events)) {}
         ~Pool() override;
@@ -178,8 +178,8 @@ class AnimatorComponent3D final : public nodes3d::ComponentType3D {
 
     AnimatorComponent3D();
 
-    // Finds the animator of a component of this type, with the errors of `ComponentStore3D::locate`.
-    [[nodiscard]] static Target find(const nodes3d::Component3D& component);
+    // Finds the animator of a component of this type, with the errors of `nodes::ComponentStore::locate`.
+    [[nodiscard]] static Target find(const nodes::Component& component);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "animator";
@@ -190,7 +190,7 @@ class AnimatorComponent3D final : public nodes3d::ComponentType3D {
     [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
         return properties;
     }
-    [[nodiscard]] std::unique_ptr<nodes3d::ComponentPool3D> createPool(nodes3d::NodeTree3D& tree) const override;
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes3d::NodeTree3D& tree) const override;
 
     // Runs the listeners of the events that the animators of every tree passed since the last delivery, in the order they passed them.
     void deliverEvents() const;

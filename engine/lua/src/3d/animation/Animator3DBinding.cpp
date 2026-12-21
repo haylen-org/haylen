@@ -33,7 +33,7 @@ void Animator3DBinding::install(lua_State* L) {
 }
 
 int Animator3DBinding::create(lua_State* L) {
-    const haylen::nodes3d::Component3D& component = lua::Userdata::check<haylen::nodes3d::Component3D>(L, 1);
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
     lua::Userdata::emplace<Animator3D>(L, Animator3D(component));
     return 1;
 }

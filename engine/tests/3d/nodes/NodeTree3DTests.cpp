@@ -327,11 +327,11 @@ TEST_F(NodeTree3DTest, TellsTheListenersOfANodeUntilTheirOwnerGoes) {
 
     std::vector<std::string> heard;
     core::LifetimeSource owner;
-    for (const NodeEvent3D event : {NodeEvent3D::ParentChanged, NodeEvent3D::ChildAdded, NodeEvent3D::ChildRemoved, NodeEvent3D::EnabledChanged, NodeEvent3D::Destroyed}) {
+    for (const nodes::NodeEvent event : {nodes::NodeEvent::ParentChanged, nodes::NodeEvent::ChildAdded, nodes::NodeEvent::ChildRemoved, nodes::NodeEvent::EnabledChanged, nodes::NodeEvent::Destroyed}) {
         for (const Node3D& node : {root, other, child, off, leaf}) {
             // clang-format off
             (void)node.on(event, [&heard, event, name = node.getName()](const Node3D& subject) {
-                heard.push_back(name + " " + std::string(core::EnumNames<NodeEvent3D>::name(event)) + " " + subject.getName());
+                heard.push_back(name + " " + std::string(core::EnumNames<nodes::NodeEvent>::name(event)) + " " + subject.getName());
             }, {.owner = owner.getLifetime()});
             // clang-format on
         }

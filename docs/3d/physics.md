@@ -466,7 +466,7 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
-The handle `physics3d.vehicle(component)` drives the vehicle with the inputs of both kinds, `forward`, `right`, `brake` and `handBrake` for wheels and `leftRatio` and `rightRatio` for tracks, and reads its engine, its gear, its wheels and its chassis once it built. The inputs stay with the component, so they carry over a rebuild. In C++, `Physics3DPlugin::attachTree` attaches a tree, and `physics3d::Vehicle3D` is the same handle, made from the `Component3D` of the component.
+The handle `physics3d.vehicle(component)` drives the vehicle with the inputs of both kinds, `forward`, `right`, `brake` and `handBrake` for wheels and `leftRatio` and `rightRatio` for tracks, and reads its engine, its gear, its wheels and its chassis once it built. The inputs stay with the component, so they carry over a rebuild. In C++, `Physics3DPlugin::attachTree` attaches a tree, and `physics3d::Vehicle3D` is the same handle, made from the `nodes::Component` of the component.
 
 ## Soft bodies
 

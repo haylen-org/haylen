@@ -41,18 +41,18 @@ bool Nodes3DPlugin::isMoving() const {
 
 void Nodes3DPlugin::fixedUpdate(core::Engine&, const core::Plugin::StageContext& context) {
     const float stepSeconds = context.step;
-    run(nodes3d::ComponentType3D::Phase::FixedUpdate, stepSeconds);
+    run(nodes::ComponentType::Phase::FixedUpdate, stepSeconds);
 }
 
 void Nodes3DPlugin::update(core::Engine&, const core::Plugin::StageContext& context) {
     const float deltaSeconds = context.delta;
-    run(nodes3d::ComponentType3D::Phase::Update, deltaSeconds);
+    run(nodes::ComponentType::Phase::Update, deltaSeconds);
 }
 
 // The trees update after their late components, which are the last to move nodes in the frame.
 void Nodes3DPlugin::lateUpdate(core::Engine& engine, const core::Plugin::StageContext& context) {
     const float deltaSeconds = context.delta;
-    run(nodes3d::ComponentType3D::Phase::LateUpdate, deltaSeconds);
+    run(nodes::ComponentType::Phase::LateUpdate, deltaSeconds);
     core::JobSystem& jobs = engine.getJobs();
     trees.forEach([&jobs](nodes3d::NodeTree3D& tree) { tree.update(&jobs); });
 }
@@ -63,7 +63,7 @@ std::shared_ptr<nodes3d::NodeTree3D> Nodes3DPlugin::createTree() {
     return tree;
 }
 
-void Nodes3DPlugin::run(nodes3d::ComponentType3D::Phase phase, float seconds) {
+void Nodes3DPlugin::run(nodes::ComponentType::Phase phase, float seconds) {
     // clang-format off
     trees.forEach([this, phase, seconds](nodes3d::NodeTree3D& tree) {
         if (clock->canProcess(tree.getProcessMode())) {

@@ -10,11 +10,11 @@
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
-#include "haylen/3d/nodes/Component3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
 #include "support/EngineFixture.hpp"
@@ -88,7 +88,7 @@ TEST_F(BoneAttachment3DTest, FollowsItsBoneInTheWorldWithItsOffset) {
 TEST_F(BoneAttachment3DTest, StaysWhereItIsWithoutTheBone) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
     const Character character = addCharacter(*tree);
-    nodes3d::Component3D attachment = character.sword.findComponent(plugin().getBoneAttachmentType());
+    nodes::Component attachment = character.sword.findComponent(plugin().getBoneAttachmentType());
     attachment.set("bone", "Tail");
     nodes3d::Node3D sword = character.sword;
     sword.setPosition({0.0F, 7.0F, 0.0F});

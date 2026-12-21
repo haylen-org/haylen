@@ -11,19 +11,19 @@
 
 #include "3d/animation/AnimatorComponent3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
-#include "haylen/3d/nodes/ComponentPool3D.hpp"
-#include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 
 namespace haylen::animation3d {
 
 // The `boneAttachment` component type of 3D nodes. In the late phase, after the animators moved their poses, each attachment places its node where a bone of the pose of the nearest animator above it stands, moved and turned by its offset in the space of the bone, so a sword follows a hand or a hat follows a head.
-class BoneAttachmentComponent3D final : public nodes3d::ComponentType3D {
+class BoneAttachmentComponent3D final : public nodes::ComponentType {
   public:
-    class Pool final : public nodes3d::ComponentPool3D {
+    class Pool final : public nodes::ComponentPool {
       public:
         Pool(std::shared_ptr<const AnimatorComponent3D> animatorType, nodes3d::NodeTree3D& owner) noexcept;
 
@@ -70,7 +70,7 @@ class BoneAttachmentComponent3D final : public nodes3d::ComponentType3D {
     [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
         return properties;
     }
-    [[nodiscard]] std::unique_ptr<nodes3d::ComponentPool3D> createPool(nodes3d::NodeTree3D& tree) const override;
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes3d::NodeTree3D& tree) const override;
 
   private:
     static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};

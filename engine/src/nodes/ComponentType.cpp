@@ -1,18 +1,18 @@
-#include "haylen/3d/nodes/ComponentType3D.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 
 #include <algorithm>
 
-namespace haylen::nodes3d {
+namespace haylen::nodes {
 
-bool ComponentType3D::runsIn(Phase phase) const noexcept {
+bool ComponentType::runsIn(Phase phase) const noexcept {
     const std::span<const Phase> phases = getPhases();
     return std::ranges::find(phases, phase) != phases.end();
 }
 
-const ComponentType3D::Property* ComponentType3D::findProperty(std::string_view name) const noexcept {
+const ComponentType::Property* ComponentType::findProperty(std::string_view name) const noexcept {
     const std::span<const Property> properties = getProperties();
     const auto found = std::ranges::find(properties, name, &Property::name);
     return found == properties.end() ? nullptr : &*found;
 }
 
-} // namespace haylen::nodes3d
+} // namespace haylen::nodes

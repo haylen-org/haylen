@@ -11,15 +11,15 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/nodes/ComponentPool3D.hpp"
-#include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 
 namespace haylen::physics3d {
 
 // The `vehicleWheel` component type of 3D nodes: a wheel of the vehicle of the parent of its node. Its node stays where the suspension of the wheel starts, in the space of the chassis, and the vehicle turns, steers and lowers the children of the node, the model of the wheel, as the wheel rides. The wheel itself runs in no phase, since its vehicle reads it.
-class VehicleWheelComponent3D final : public nodes3d::ComponentType3D {
+class VehicleWheelComponent3D final : public nodes::ComponentType {
   public:
     // The track that a wheel of a tracked vehicle runs in, or none for a wheel of a car or a motorcycle.
     enum class Track : std::uint8_t {
@@ -53,7 +53,7 @@ class VehicleWheelComponent3D final : public nodes3d::ComponentType3D {
     // The properties of a wheel that hold its friction, by their names.
     static constexpr std::array<std::pair<std::string_view, core::Json Wheel::*>, 2> kFrictions{{{"longitudinalFriction", &Wheel::longitudinalFriction}, {"lateralFriction", &Wheel::lateralFriction}}};
 
-    class Pool final : public nodes3d::ComponentPool3D {
+    class Pool final : public nodes::ComponentPool {
       public:
         explicit Pool(std::shared_ptr<std::uint64_t> changes) noexcept : revision(std::move(changes)) {}
 
@@ -87,7 +87,7 @@ class VehicleWheelComponent3D final : public nodes3d::ComponentType3D {
     [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
         return properties;
     }
-    [[nodiscard]] std::unique_ptr<nodes3d::ComponentPool3D> createPool(nodes3d::NodeTree3D& tree) const override;
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes3d::NodeTree3D& tree) const override;
 
     // A count that grows whenever a wheel of any tree joins, leaves or changes, so a vehicle knows to gather its wheels again.
     [[nodiscard]] std::uint64_t getRevision() const noexcept {

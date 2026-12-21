@@ -12,10 +12,8 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/nodes/ComponentStore3D.hpp"
 #include "haylen/3d/nodes/Inheritance3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
-#include "haylen/3d/nodes/NodeEvent3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
@@ -24,6 +22,8 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+#include "haylen/nodes/NodeEvent.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -90,10 +90,10 @@ class NodeTree3D final : public std::enable_shared_from_this<NodeTree3D> {
     void readTransforms(std::span<const Node3D> nodes, std::span<float> values);
 
     // The components of the nodes of the tree.
-    [[nodiscard]] ComponentStore3D& getComponents() noexcept {
+    [[nodiscard]] nodes::ComponentStore& getComponents() noexcept {
         return components;
     }
-    [[nodiscard]] const ComponentStore3D& getComponents() const noexcept {
+    [[nodiscard]] const nodes::ComponentStore& getComponents() const noexcept {
         return components;
     }
 
@@ -106,7 +106,7 @@ class NodeTree3D final : public std::enable_shared_from_this<NodeTree3D> {
     }
 
     // Calls the slot on every event of the kind for the node, until the connection ends or the node goes.
-    core::Connection on(const Node3D& node, NodeEvent3D event, core::Signal<const Node3D&>::Slot slot, core::Signal<const Node3D&>::Options options = {});
+    core::Connection on(const Node3D& node, nodes::NodeEvent event, core::Signal<const Node3D&>::Slot slot, core::Signal<const Node3D&>::Options options = {});
 
     // Emits every node right before it goes, descendants before their parents, before the listeners of the node hear it.
     core::Signal<const Node3D&> destroyed;
@@ -121,7 +121,7 @@ class NodeTree3D final : public std::enable_shared_from_this<NodeTree3D> {
     core::Signal<const Node3D&, const Node3D&> cloned;
 
   private:
-    friend class ComponentStore3D;
+    friend class nodes::ComponentStore;
     friend class Node3D;
 
     static constexpr std::int32_t kNone = -1;
@@ -247,7 +247,7 @@ class NodeTree3D final : public std::enable_shared_from_this<NodeTree3D> {
     [[nodiscard]] bool isEnabledAt(std::int32_t index) const noexcept;
 
     // Calls the listeners of the node with the key for the event with the subject, and keeps them alive while they run. The key names the node as it was before a listener could change the tree, so a node that went and a slot that a new node took hear nothing.
-    void notify(std::uint64_t key, NodeEvent3D event, const Node3D& subject);
+    void notify(std::uint64_t key, nodes::NodeEvent event, const Node3D& subject);
 
     // Tells the nodes of the subtree that the hierarchy turned on or off whose state that changed, which are the nodes that are enabled themselves under nodes that are.
     void announceEnabled(std::uint32_t index);
@@ -299,7 +299,7 @@ class NodeTree3D final : public std::enable_shared_from_this<NodeTree3D> {
     bool orderChanged = false;
 
     // Last, so the components go first when the tree goes.
-    ComponentStore3D components{*this};
+    nodes::ComponentStore components{*this};
 };
 
 } // namespace haylen::nodes3d

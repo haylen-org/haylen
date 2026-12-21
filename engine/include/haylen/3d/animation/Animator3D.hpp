@@ -14,10 +14,10 @@
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
-#include "haylen/3d/nodes/Component3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/nodes/Component.hpp"
 
 namespace haylen::animation3d {
 
@@ -46,12 +46,12 @@ class Animator3D final {
     };
 
     // Throws `std::invalid_argument` for a component of another type.
-    explicit Animator3D(nodes3d::Component3D animator);
+    explicit Animator3D(nodes::Component animator);
 
     [[nodiscard]] bool isValid() const noexcept {
         return component.isValid();
     }
-    [[nodiscard]] const nodes3d::Component3D& getComponent() const noexcept {
+    [[nodiscard]] const nodes::Component& getComponent() const noexcept {
         return component;
     }
 
@@ -118,7 +118,7 @@ class Animator3D final {
     }
 
   private:
-    nodes3d::Component3D component;
+    nodes::Component component;
 };
 
 } // namespace haylen::animation3d

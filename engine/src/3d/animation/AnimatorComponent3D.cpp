@@ -11,24 +11,24 @@
 
 #include "3d/animation/PoseBlend3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
-#include "haylen/3d/nodes/ComponentStore3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
 
 namespace haylen::animation3d {
 
 AnimatorComponent3D::AnimatorComponent3D() : properties{Property{.name = "clip", .kind = Kind::String, .defaultValue = "", .description = "The name of the clip that plays, which waits until the animator holds a clip of that name."}, Property{.name = "time", .kind = Kind::Number, .defaultValue = 0.0F, .description = "The time in the clip, in seconds."}, Property{.name = "speed", .kind = Kind::Number, .defaultValue = 1.0F, .description = "How fast the clip plays, negative to play it backward."}, Property{.name = "loop", .kind = Kind::String, .defaultValue = "loop", .description = "What happens at the ends of the clip: \"loop\", \"once\" or \"pingPong\"."}, Property{.name = "paused", .kind = Kind::Boolean, .defaultValue = false, .description = "Whether the time stands still."}} {}
 
-AnimatorComponent3D::Target AnimatorComponent3D::find(const nodes3d::Component3D& component) {
+AnimatorComponent3D::Target AnimatorComponent3D::find(const nodes::Component& component) {
     const nodes3d::Node3D& node = component.getNode();
-    const nodes3d::ComponentStore3D::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     auto& pool = static_cast<Pool&>(place.pool);
     return {.pool = pool, .animator = pool.at(place.index)};
 }
 
-std::unique_ptr<nodes3d::ComponentPool3D> AnimatorComponent3D::createPool(nodes3d::NodeTree3D&) const {
+std::unique_ptr<nodes::ComponentPool> AnimatorComponent3D::createPool(nodes3d::NodeTree3D&) const {
     return std::make_unique<Pool>(queue);
 }
 

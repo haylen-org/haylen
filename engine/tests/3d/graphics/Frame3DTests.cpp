@@ -26,7 +26,6 @@
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
-#include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
@@ -41,6 +40,7 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
@@ -211,7 +211,7 @@ class Frame3DTest : public ::testing::Test {
         engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
     }
 
-    [[nodiscard]] std::shared_ptr<const nodes3d::ComponentType3D> getAnimatorType() {
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getAnimatorType() {
         return fixture.engine().getService<plugins::Animation3DPlugin>().getAnimatorType();
     }
 

@@ -2,8 +2,8 @@
 
 #include <optional>
 
-#include "haylen/3d/nodes/Component3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/nodes/Component.hpp"
 
 namespace haylen::physics3d {
 
@@ -24,12 +24,12 @@ class Vehicle3D final {
     };
 
     // Throws `std::invalid_argument` for a component of another type.
-    explicit Vehicle3D(nodes3d::Component3D vehicle);
+    explicit Vehicle3D(nodes::Component vehicle);
 
     [[nodiscard]] bool isValid() const noexcept {
         return component.isValid();
     }
-    [[nodiscard]] const nodes3d::Component3D& getComponent() const noexcept {
+    [[nodiscard]] const nodes::Component& getComponent() const noexcept {
         return component;
     }
 
@@ -49,7 +49,7 @@ class Vehicle3D final {
     }
 
   private:
-    nodes3d::Component3D component;
+    nodes::Component component;
 };
 
 } // namespace haylen::physics3d

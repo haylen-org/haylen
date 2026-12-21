@@ -9,16 +9,16 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/nodes/Component3D.hpp"
-#include "haylen/3d/nodes/ComponentPool3D.hpp"
-#include "haylen/3d/nodes/ComponentRegistry3D.hpp"
-#include "haylen/3d/nodes/ComponentStore3D.hpp"
-#include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+#include "haylen/nodes/ComponentType.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/SpinnerComponent3D.hpp"
@@ -29,9 +29,9 @@ namespace haylen::nodes3d {
 class Component3DTest : public ::testing::Test {
   protected:
     // A type whose components hold what their options do not carry: a resource that many components share, and the number of updates each one ran. It copies both to a clone.
-    class CounterComponent3D final : public ComponentType3D {
+    class CounterComponent3D final : public nodes::ComponentType {
       public:
-        class Pool final : public ComponentPool3D {
+        class Pool final : public nodes::ComponentPool {
           public:
             struct Counter {
                 std::string label{};
@@ -76,7 +76,7 @@ class Component3DTest : public ::testing::Test {
         [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
             return properties;
         }
-        [[nodiscard]] std::unique_ptr<ComponentPool3D> createPool(NodeTree3D&) const override {
+        [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(NodeTree3D&) const override {
             return std::make_unique<Pool>();
         }
 
@@ -86,8 +86,8 @@ class Component3DTest : public ::testing::Test {
     };
 
     // The state of the counter of a node, which its typed handle would read the same way.
-    static CounterComponent3D::Pool::Counter& counterOf(const Node3D& node, const ComponentType3D& type) {
-        const ComponentStore3D::Place place = node.getTree().getComponents().locate(node, type);
+    static CounterComponent3D::Pool::Counter& counterOf(const Node3D& node, const nodes::ComponentType& type) {
+        const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, type);
         return static_cast<CounterComponent3D::Pool&>(place.pool).counters[place.index];
     }
 
@@ -95,20 +95,20 @@ class Component3DTest : public ::testing::Test {
         EXPECT_TRUE(math::Quat::approximately(node.getRotation(), math::Quat::fromAxisAngle(math::Vec3::up(), angle), 1e-4F)) << node.getName();
     }
 
-    std::shared_ptr<const ComponentType3D> spinner = std::make_shared<test::SpinnerComponent3D>();
+    std::shared_ptr<const nodes::ComponentType> spinner = std::make_shared<test::SpinnerComponent3D>();
 };
 
 TEST_F(Component3DTest, RegistersEachTypeOnceByName) {
-    ComponentRegistry3D registry;
+    nodes::ComponentTypes registry;
     registry.add(spinner);
     EXPECT_EQ(registry.find("spinner"), spinner);
     EXPECT_EQ(registry.find("missing"), nullptr);
     EXPECT_THROW(registry.add(std::make_shared<test::SpinnerComponent3D>()), std::invalid_argument);
     EXPECT_EQ(registry.getTypes().size(), 1U);
-    EXPECT_TRUE(spinner->runsIn(ComponentType3D::Phase::Update));
-    EXPECT_FALSE(spinner->runsIn(ComponentType3D::Phase::LateUpdate));
+    EXPECT_TRUE(spinner->runsIn(nodes::ComponentType::Phase::Update));
+    EXPECT_FALSE(spinner->runsIn(nodes::ComponentType::Phase::LateUpdate));
     ASSERT_NE(spinner->findProperty("axis"), nullptr);
-    EXPECT_EQ(spinner->findProperty("axis")->kind, ComponentType3D::Kind::Vec3);
+    EXPECT_EQ(spinner->findProperty("axis")->kind, nodes::ComponentType::Kind::Vec3);
 }
 
 TEST_F(Component3DTest, RunsComponentsInBulkAndRestsThemWhileTheirNodeIsOff) {
@@ -117,26 +117,26 @@ TEST_F(Component3DTest, RunsComponentsInBulkAndRestsThemWhileTheirNodeIsOff) {
     const Node3D fast = group.add({.name = "fast"});
     const Node3D slow = group.add({.name = "slow"});
     const Node3D bare = tree->add({.name = "bare"});
-    Component3D fastSpin = fast.addComponent(spinner, {{"speed", 2.0F}});
+    nodes::Component fastSpin = fast.addComponent(spinner, {{"speed", 2.0F}});
     (void)slow.addComponent(spinner);
     EXPECT_THROW((void)fast.addComponent(spinner), std::invalid_argument);
     EXPECT_THROW((void)bare.addComponent(spinner, {{"speed", "fast"}}), std::invalid_argument);
     EXPECT_FALSE(bare.findComponent(spinner).isValid());
     EXPECT_EQ(tree->getComponents().size(), 2U);
 
-    tree->getComponents().run(ComponentType3D::Phase::Update, 0.5F);
-    tree->getComponents().run(ComponentType3D::Phase::LateUpdate, 0.5F);
+    tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.5F);
+    tree->getComponents().run(nodes::ComponentType::Phase::LateUpdate, 0.5F);
     expectTurned(fast, 1.0F);
     expectTurned(slow, 0.5F);
 
     // The components of a node that is off rest, and wake when it turns on again.
     group.setEnabled(false);
-    tree->getComponents().run(ComponentType3D::Phase::Update, 0.5F);
+    tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.5F);
     expectTurned(fast, 1.0F);
     group.setEnabled(true);
     fastSpin.set("speed", 4.0F);
     EXPECT_EQ(fastSpin.get("speed"), 4.0F);
-    tree->getComponents().run(ComponentType3D::Phase::Update, 0.25F);
+    tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.25F);
     expectTurned(fast, 2.0F);
     expectTurned(slow, 0.75F);
     EXPECT_THROW(fastSpin.set("axis", 1), std::invalid_argument);
@@ -163,21 +163,21 @@ TEST_F(Component3DTest, GoesWithItsNodeAndCopiesWithAClone) {
     // A node saves its components by type, and another node loads them through a registry.
     const core::Json saved = tree->getComponents().save(third);
     EXPECT_EQ(saved, (core::Json{{"spinner", {{"speed", 5.0F}, {"axis", {0.0F, 1.0F, 0.0F}}}}}));
-    ComponentRegistry3D registry;
+    nodes::ComponentTypes registry;
     registry.add(spinner);
     const Node3D loaded = tree->add({.name = "loaded"});
     tree->getComponents().load(loaded, saved, registry);
     EXPECT_EQ(loaded.getComponents().size(), 1U);
     EXPECT_THROW(tree->getComponents().load(tree->add({}), {{"missing", core::Json::object()}}, registry), std::invalid_argument);
 
-    Component3D removed = copy.findComponent(spinner);
+    nodes::Component removed = copy.findComponent(spinner);
     removed.remove();
     EXPECT_FALSE(removed.isValid());
     EXPECT_EQ(tree->getComponents().size(), 3U);
 }
 
 TEST_F(Component3DTest, CopiesTheStateThatATypeKeepsBesideItsOptionsToAClone) {
-    const std::shared_ptr<const ComponentType3D> counter = std::make_shared<CounterComponent3D>();
+    const std::shared_ptr<const nodes::ComponentType> counter = std::make_shared<CounterComponent3D>();
     const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
     Node3D crate = tree->add({.name = "crate"});
     const Node3D lid = crate.add({.name = "lid"});
@@ -185,8 +185,8 @@ TEST_F(Component3DTest, CopiesTheStateThatATypeKeepsBesideItsOptionsToAClone) {
     (void)lid.addComponent(spinner, {{"speed", 2.0F}});
     const auto resource = std::make_shared<const std::string>("wood");
     counterOf(crate, *counter).resource = resource;
-    tree->getComponents().run(ComponentType3D::Phase::Update, 0.1F);
-    tree->getComponents().run(ComponentType3D::Phase::Update, 0.1F);
+    tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.1F);
+    tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.1F);
     EXPECT_THROW((void)tree->getComponents().locate(lid, *counter), std::invalid_argument);
 
     // The clone shares the resource and keeps the count, while the spinner of the lid copies from its options as every type does by default.
@@ -199,7 +199,7 @@ TEST_F(Component3DTest, CopiesTheStateThatATypeKeepsBesideItsOptionsToAClone) {
 
     // Each copy goes on with its own state.
     crate.setEnabled(false);
-    tree->getComponents().run(ComponentType3D::Phase::Update, 0.1F);
+    tree->getComponents().run(nodes::ComponentType::Phase::Update, 0.1F);
     EXPECT_EQ(counterOf(crate, *counter).runs, 2);
     EXPECT_EQ(counterOf(copy, *counter).runs, 3);
 }

@@ -13,9 +13,6 @@
 
 #include "3d/physics/TreeWorlds3D.hpp"
 #include "3d/physics/VehicleWheelComponent3D.hpp"
-#include "haylen/3d/nodes/Component3D.hpp"
-#include "haylen/3d/nodes/ComponentPool3D.hpp"
-#include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/Vehicle3D.hpp"
@@ -28,13 +25,16 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 
 namespace haylen::physics3d {
 
 class World;
 
 // The `vehicle` component type of 3D nodes: a vehicle whose node is its chassis and whose child nodes with a `vehicleWheel` are its wheels, which builds in the world of its tree. It runs in the late phase, after the scenes stepped their worlds, where it builds what changed and places its nodes.
-class VehicleComponent3D final : public nodes3d::ComponentType3D {
+class VehicleComponent3D final : public nodes::ComponentType {
   public:
     // How the vehicle drives: on wheels, as a car or a motorcycle, or on tracks.
     enum class Drive : std::uint8_t {
@@ -87,7 +87,7 @@ class VehicleComponent3D final : public nodes3d::ComponentType3D {
         bool changed = true;
     };
 
-    class Pool final : public nodes3d::ComponentPool3D {
+    class Pool final : public nodes::ComponentPool {
       public:
         Pool(const VehicleComponent3D& type, nodes3d::NodeTree3D& owner) noexcept;
         ~Pool() override;
@@ -140,8 +140,8 @@ class VehicleComponent3D final : public nodes3d::ComponentType3D {
 
     VehicleComponent3D(std::shared_ptr<const TreeWorlds3D> attachments, std::shared_ptr<const VehicleWheelComponent3D> wheels);
 
-    // Finds the vehicle of a component of this type, with the errors of `ComponentStore3D::locate`.
-    [[nodiscard]] static Target find(const nodes3d::Component3D& component);
+    // Finds the vehicle of a component of this type, with the errors of `nodes::ComponentStore::locate`.
+    [[nodiscard]] static Target find(const nodes::Component& component);
 
     // The clock whose interpolation blends the chassis of a world that interpolates, which the plugin sets as it starts.
     void setClock(const core::FrameClock* value) noexcept {
@@ -157,7 +157,7 @@ class VehicleComponent3D final : public nodes3d::ComponentType3D {
     [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
         return properties;
     }
-    [[nodiscard]] std::unique_ptr<nodes3d::ComponentPool3D> createPool(nodes3d::NodeTree3D& tree) const override;
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes3d::NodeTree3D& tree) const override;
 
   private:
     static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};
