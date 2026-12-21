@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 132 of the contract.
+The engine follows version 133 of the contract.
 
 ## The context ai
 
@@ -5987,6 +5987,7 @@ The state of a source of input, such as a controller, a hand, the gaze or a fing
 | `id` | `u64` | The number of the source, which stays the same while the source is there and which no other source of the session takes. |
 | `handedness` | `enum<Handedness>` | The hand that holds the source. |
 | `targetRayMode` | `enum<TargetRayMode>` | Where its ray comes from. |
+| `hand` | `bool` | Whether the source is a hand that the runtime tracks with no controller in it, whose grip is the palm of the hand. |
 | `aim` | `struct<Location>` | Where its ray is in the space of the session, which starts at the place of the pose and points along the negative z axis of its turn. |
 | `hasGrip` | `bool` | Whether the source is held, such as a controller or a hand, so it has a grip. |
 | `grip` | `struct<Location>` | Where the hand that holds the source is in the space of the session, which a model of the controller or the hand is drawn at, while a source without a grip reports the pose of its ray. |

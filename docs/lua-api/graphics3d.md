@@ -55,6 +55,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newAnchor(camera, target, options)`](#graphics3dnewanchorcamera-target-options) | A new anchor | [Anchor3D](#anchor3d) |
 | [`graphics3d.newGizmo(options)`](#graphics3dnewgizmooptions) | A new transform gizmo | [Gizmo3D](#gizmo3d) |
 | [`graphics3d.newViewGizmo(options)`](#graphics3dnewviewgizmooptions) | A new view gizmo | [ViewGizmo3D](#viewgizmo3d) |
+| [`graphics3d.newXrControllers(world, options)`](#graphics3dnewxrcontrollersworld-options) | New controllers of XR | [XrControllers3D](#xrcontrollers3d) |
 | [`graphics3d.newAmbientOcclusion(options)`](#graphics3dnewambientocclusionoptions) | A new ambient occlusion | [AmbientOcclusion3D](#ambientocclusion3d) |
 | [`graphics3d.newContactShadows(options)`](#graphics3dnewcontactshadowsoptions) | New contact shadows | [ContactShadows3D](#contactshadows3d) |
 | [`graphics3d.newScreenReflections(options)`](#graphics3dnewscreenreflectionsoptions) | New reflections of the screen | [ScreenReflections3D](#screenreflections3d) |
@@ -2887,6 +2888,39 @@ graphics3d.addPostEffect('dusty', dusty)
 camera.post = {effects = {'dusty'}}
 ```
 
+## XrControllers3D
+
+The controllers and the rays of the sources of input of an XR session in a render world. A controller that a hand holds shows a model of a controller made for Haylen at its grip, whose trigger, squeeze, thumbstick and buttons move and light up with their state, and the ray of every source runs from its aim into the pickable meshes of the world, which a beam shows up to the first mesh it meets, or up to its length, with a dot where it meets one. A tracked hand shows no model, and the gaze and a finger on a screen show only their dot. Its meshes are unlit, cast no shadow and are not pickable, so rays and raycasts never meet them, and they leave the world with the controllers. The [XR guide](../xr/xr.md#controllers-and-rays) explains how an app points with them.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `models` | boolean | `true` | Whether controllers show their models. |
+| `beams` | boolean | `true` | Whether rays show their beams and their dots. |
+| `rayLength` | number | `5` | How far a ray reaches, in meters. A value that is not a finite number above 0 raises `The rays of the controllers need a length in meters above 0.` |
+| `rays` | list of tables | | The rays of the last update, read-only, in the order of the sources of the session, each `{source, ray, hit}`: the number of its source of input, the `Ray3D` in the world up to its length, and what [`world:raycast`](#worldraycastray-options) reports for the first pickable mesh it meets, absent where it meets none. |
+
+### graphics3d.newXrControllers(world, options)
+
+Returns new [`XrControllers3D`](#xrcontrollers3d) that draw into the `RenderWorld3D` `world`. The table `options` takes the properties `models`, `beams` and `rayLength`, `rayLayers`, the layers of the meshes that the rays meet, all by default, `layers`, the layers of the meshes of the controllers, all by default, `color`, the color of a controller, `activeColor`, the color of a control that a finger presses or touches and of the dots, and `beamColor`, the color of the beams, whose alpha fades them. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local controllers = graphics3d.newXrControllers(world, {rayLength = 8, rayLayers = 2})
+```
+
+### controllers:update(session, camera)
+
+Places the models, the beams and the dots of the sources of the frame of the `Session` `session` through the `Camera3D` `camera`, which places the space of the session in the world as [`graphics3d.renderSession`](#graphics3drendersessionworld-session-camera-options) does, and casts their rays. The instances of a source that left leave the world, and every instance leaves while the session does not run. The app calls it in every frame before it draws the session.
+
+```lua
+controllers:update(session, camera)
+for _, ray in ipairs(controllers.rays) do
+    if ray.hit and input.controlPressed('<xrRightHand>/trigger') then
+        self:select(ray.hit.instance)
+    end
+end
+graphics3d.renderSession(world, session, camera)
+```
+
 ## LensFlares3D
 
 Lens flares with options of their own, the glow, rings and spots that a bright light scatters inside a lens, for each light whose `lensFlare` is `true`. Their properties read and write, and each takes the check of the options:
@@ -3275,6 +3309,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 
 | Message | Cause |
 | --- | --- |
+| `The rays of the controllers need a length in meters above 0.` | Raised by [XrControllers3D](#xrcontrollers3d), as its section explains. |
 | `A camera with logarithmic depth needs a near plane above 0 meters and a finite far plane past it, where its view ends.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.` | Raised by [Camera3D](#camera3d), as its section explains. |

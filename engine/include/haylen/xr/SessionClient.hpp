@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `e8c54625a01b00e1ae14ad0915e55db5c5d2d9059e1628e256f5b5c35d585e5d`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `a8f9389dfc3023b6dd9b172f300ee571ead06efc69ce1c18baf36f6c583fafc1`.
 #pragma once
 
 #include <array>
@@ -349,6 +349,7 @@ class SessionClient final {
         std::uint64_t id{};
         SessionClient::Handedness handedness{};
         SessionClient::TargetRayMode targetRayMode{};
+        bool hand{};
         SessionClient::Location aim{};
         bool hasGrip{};
         SessionClient::Location grip{};
@@ -367,6 +368,7 @@ class SessionClient final {
             result.id = value.id;
             result.handedness = static_cast<std::uint32_t>(value.handedness);
             result.targetRayMode = static_cast<std::uint32_t>(value.targetRayMode);
+            result.hand = value.hand;
             result.aim = SessionClient::Location::toC(value.aim);
             result.hasGrip = value.hasGrip;
             result.grip = SessionClient::Location::toC(value.grip);
@@ -383,6 +385,7 @@ class SessionClient final {
             result.id = value.id;
             result.handedness = static_cast<SessionClient::Handedness>(value.handedness);
             result.targetRayMode = static_cast<SessionClient::TargetRayMode>(value.targetRayMode);
+            result.hand = value.hand;
             result.aim = SessionClient::Location::fromC(value.aim);
             result.hasGrip = value.hasGrip;
             result.grip = SessionClient::Location::fromC(value.grip);

@@ -139,4 +139,37 @@ TEST_F(XrTest, ReadsTheSourcesOfInputOfASession) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The controllers of a render world cast the ray of each source of input of the session up to their length, and their models and beams turn off while the app runs.
+TEST_F(XrTest, ShowsTheControllersAndTheRaysOfASession) {
+    test::LuaFixture fixture;
+    test::TestXrRuntime runtime;
+    runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
+    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    const haylen::xr::SessionClient::Location held{.tracked = true, .pose = {.position = {0.2F, 1.4F, -0.3F}, .orientation = math::Quat::identity()}};
+    runtime.inputs = {{.state = {.id = 5, .handedness = haylen::xr::Session::Handedness::Right, .targetRayMode = haylen::xr::Session::TargetRayMode::TrackedPointer, .aim = held, .hasGrip = true, .grip = held}, .profile = ""}};
+    // clang-format off
+    fixture.runLua(R"(
+        xr, async, graphics3d = require('haylen.xr'), require('async'), require('haylen.graphics3d')
+        nodesWorld = require('haylen.nodes').newWorld()
+        world = graphics3d.renderWorld(nodesWorld)
+        camera = graphics3d.newCamera()
+        controllers = graphics3d.newXrControllers(world, {rayLength = 4, beams = false})
+        async.spawn(function() session = xr.requestSessionAsync({mode = 'immersiveVr'}):await() end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&runtime] { return runtime.getSession() != nullptr; }));
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(haylen::xr::Session::State::Focused);
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return session ~= nil and #session.inputSources") == "1"; }));
+    fixture.runLua("controllers:update(session, camera)");
+    EXPECT_EQ(fixture.lua("local ray = controllers.rays[1] return ray.source .. ' ' .. ray.ray.length .. ' ' .. tostring(ray.hit) .. ' ' .. tostring(controllers.beams) .. ' ' .. world.size"), "5 4.0 nil false 10");
+    fixture.runLua("controllers.models = false controllers.rayLength = 2 controllers:update(session, camera)");
+    EXPECT_EQ(fixture.lua("return tostring(controllers.models) .. ' ' .. controllers.rays[1].ray.length"), "false 2.0");
+    EXPECT_NE(fixture.lua("local ok, message = pcall(function() controllers.rayLength = 0 end) return message"), "");
+    fixture.runLua("session:close()");
+    provided->report(haylen::xr::Session::State::Ended);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 } // namespace haylen::lua::xr

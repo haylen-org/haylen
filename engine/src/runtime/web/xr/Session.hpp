@@ -29,7 +29,7 @@ class Session final : public haylen::xr::SessionProvider {
     static constexpr std::size_t kLayerFloats = 15;
 
     // The numbers of each source of input that the page writes, and the sources that a frame reads at most.
-    static constexpr std::size_t kInputNumbers = 28;
+    static constexpr std::size_t kInputNumbers = 29;
     static constexpr std::size_t kMaxInputs = 8;
 
     // The frames after which the page lets go of the name of an image that no frame handed out since then.

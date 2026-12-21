@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `48aaf7e372e629da15f7bafdb546fb5f2ebbecc8c8400d1943e9a95865b7e6f3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c33f9e093b1e8d05fad7d72225777c1e91d207fcdec9a0ab67109cba744b3e0a`.
 #pragma once
 
 #include <exception>
@@ -380,6 +380,11 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         lua_getfield(L, table, "targetRayMode");
         if (!lua_isnil(L, -1)) {
             result.targetRayMode = haylen::lua::Stack::read<haylen::xr::SessionClient::TargetRayMode>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "hand");
+        if (!lua_isnil(L, -1)) {
+            result.hand = haylen::lua::Stack::read<bool>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "aim");

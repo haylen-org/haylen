@@ -54,6 +54,9 @@ class RenderWorld3DBinding final {
     // Returns the mesh instance at `value`, and raises an error unless the world at `world` holds it.
     [[nodiscard]] static haylen::graphics3d::MeshInstance3D checkInstance(lua_State* L, int world, int value);
 
+    // Pushes the table of a hit of a raycast, `{instance, copy, submesh, triangle, point, normal, smoothNormal, uv, front, distance}` with the submesh and the triangle counted from 1, whose instance names the world at `world`.
+    static void pushHit(lua_State* L, const haylen::graphics3d::RenderWorld3D::Hit& hit, int world);
+
     // Reads the list of materials of the option or the property named `field` at the index.
     [[nodiscard]] static std::vector<haylen::graphics3d::Material3D> readMaterials(lua_State* L, int index, const char* field);
 

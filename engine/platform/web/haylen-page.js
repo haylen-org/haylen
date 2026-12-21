@@ -4546,7 +4546,7 @@ class HaylenPageXr {
     static kSpaces = { local: "local", localFloor: "local-floor", stage: "bounded-floor", unbounded: "unbounded", viewer: "viewer" };
     static kStates = { visible: "focused", "visible-blurred": "visible", hidden: "running" };
     static kViewFloats = 14;
-    static kInputNumbers = 28;
+    static kInputNumbers = 29;
     static kHandedness = { none: 0, left: 1, right: 2 };
     static kTargetRayModes = { gaze: 0, "tracked-pointer": 1, screen: 2, "transient-pointer": 3 };
 
@@ -4801,6 +4801,7 @@ class HaylenPageXr {
             input.last.set([input.number, HaylenPageXr.kHandedness[source.handedness] ?? 0, HaylenPageXr.kTargetRayModes[source.targetRayMode] ?? 0]);
             input.last[10] = 1;
             input.last[19] = 1;
+            input.last[28] = source.hand ? 1 : 0;
             entry.inputs.set(source, input);
         }
 
@@ -4845,7 +4846,7 @@ class HaylenPageXr {
         const values = input.last;
         const aim = frame.getPose(source.targetRaySpace, base);
         const grip = source.gripSpace ? frame.getPose(source.gripSpace, base) : null;
-        values.fill(0, 20);
+        values.fill(0, 20, 28);
         HaylenPageXr.writeLocation(values, 3, aim);
         values[11] = source.gripSpace ? 1 : 0;
         HaylenPageXr.writeLocation(values, 12, grip ?? aim);

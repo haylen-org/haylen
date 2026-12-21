@@ -117,13 +117,13 @@ int SessionBinding::locate(lua_State* L) {
     return 1;
 }
 
-// Each source is `{id, device, handedness, targetRayMode, profile, aim, grip}`, where `aim` and `grip` are `{tracked, position, orientation}` and a source that nobody holds has no `grip`, while its buttons, triggers, sticks and touches reach the action map through its input device.
+// Each source is `{id, device, handedness, targetRayMode, hand, profile, aim, grip}`, where `aim` and `grip` are `{tracked, position, orientation}` and a source that nobody holds has no `grip`, while its buttons, triggers, sticks and touches reach the action map through its input device.
 int SessionBinding::inputSources(lua_State* L) {
     const std::span<const haylen::xr::Session::InputSource> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getInputSources();
     lua_createtable(L, static_cast<int>(all.size()), 0);
     for (std::size_t index = 0; index < all.size(); ++index) {
         const haylen::xr::Session::InputSource& source = all[index];
-        lua_createtable(L, 0, 7);
+        lua_createtable(L, 0, 8);
         lua::Stack::push(L, source.state.id);
         lua_setfield(L, -2, "id");
         if (source.device != 0) {
@@ -135,6 +135,8 @@ int SessionBinding::inputSources(lua_State* L) {
         lua_setfield(L, -2, "handedness");
         lua::Stack::push(L, haylen::core::EnumNames<haylen::xr::Session::TargetRayMode>::name(source.state.targetRayMode));
         lua_setfield(L, -2, "targetRayMode");
+        lua::Stack::push(L, source.state.hand);
+        lua_setfield(L, -2, "hand");
         lua::Stack::push(L, source.profile);
         lua_setfield(L, -2, "profile");
         pushLocation(L, source.state.aim);

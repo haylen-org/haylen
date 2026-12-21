@@ -376,6 +376,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/WaterExclusions3D.cpp
   src/3d/graphics/WaterWaves3D.cpp
   src/3d/graphics/Wind3D.cpp
+  src/3d/graphics/XrControllers3D.cpp
   src/3d/navigation/AreaFilter.cpp
   src/3d/navigation/Crowd3D.cpp
   src/3d/navigation/CrowdState.cpp

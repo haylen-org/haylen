@@ -1,0 +1,123 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/XrControllers3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/xr/RuntimesClient.hpp"
+#include "haylen/xr/Session.hpp"
+#include "haylen/xr/Xr.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/TestXrRuntime.hpp"
+
+namespace haylen::graphics3d {
+
+// Shows the controllers and the rays of the sources of input of a session of the test runtime in a world with a pickable wall 2 meters in front of the head.
+class XrControllers3DTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        core::Engine& engine = fixture.engine();
+        runtime.grant(xr::Session::Mode::ImmersiveVr);
+        static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+        engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [this](xr::Xr::Opening opening) { session = opening.session; });
+        provided = runtime.getSession();
+        ASSERT_NE(provided, nullptr);
+        provided->report(xr::Session::State::Focused);
+        ASSERT_NE(session, nullptr);
+
+        MeshData3D data;
+        data.positions = {{-5.0F, -5.0F, 0.0F}, {5.0F, -5.0F, 0.0F}, {5.0F, 5.0F, 0.0F}, {-5.0F, 5.0F, 0.0F}};
+        data.indices = {0, 1, 2, 0, 2, 3};
+        const Mesh3D wall = Mesh3D::create(engine.getGraphics(), data, {.pickable = true});
+        static_cast<void>(world->add({.mesh = wall, .materials = {Material3D::create()}, .transform = math::Mat4::compose({0.0F, 1.6F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    }
+
+    [[nodiscard]] std::size_t countVisible() const {
+        const RenderWorld3D::Instances instances = world->getInstances();
+        return static_cast<std::size_t>(std::ranges::count(instances.visible, std::uint8_t{1}));
+    }
+
+    test::EngineFixture fixture;
+    test::TestXrRuntime runtime;
+    test::TestXrRuntime::Session* provided = nullptr;
+    std::shared_ptr<xr::Session> session;
+    std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+    Camera3D camera;
+};
+
+// A controller in the right hand shows its model of eight parts, its beam and its dot where its ray meets the wall, and its pressed trigger lights up, while a tracked hand shows no model, the gaze shows its dot alone, and a frame without sources shows nothing.
+TEST_F(XrControllers3DTest, ShowsTheModelAndTheRayOfEachSourceThatItHas) {
+    XrControllers3D controllers(fixture.engine().getGraphics(), world, {});
+    fixture.frames(1);
+    controllers.update(*session, camera);
+    EXPECT_TRUE(controllers.getRays().empty());
+    EXPECT_EQ(world->size(), 1U);
+
+    const xr::SessionClient::Location held{.tracked = true, .pose = {.position = {0.2F, 1.4F, -0.3F}, .orientation = math::Quat::identity()}};
+    const xr::SessionClient::InputSource right{.id = 4, .handedness = xr::Session::Handedness::Right, .targetRayMode = xr::Session::TargetRayMode::TrackedPointer, .aim = held, .hasGrip = true, .grip = held, .trigger = 1.0F, .buttons = xr::Session::kTrigger};
+    runtime.inputs = {{.state = right, .profile = "generic-trigger-squeeze-thumbstick"}};
+    fixture.frames(1);
+    controllers.update(*session, camera);
+    ASSERT_EQ(controllers.getRays().size(), 1U);
+    const XrControllers3D::Ray& ray = controllers.getRays()[0];
+    EXPECT_EQ(ray.source, 4U);
+    ASSERT_TRUE(ray.hit.has_value());
+    EXPECT_NEAR(ray.hit->distance, 1.7F, 1e-4F);
+    EXPECT_NEAR(ray.hit->point.x, 0.2F, 1e-4F);
+    EXPECT_EQ(world->size(), 11U);
+    EXPECT_EQ(countVisible(), 11U);
+
+    xr::SessionClient::InputSource hand = right;
+    hand.hand = true;
+    hand.trigger = 0.0F;
+    hand.buttons = 0;
+    const xr::SessionClient::InputSource gaze{.id = 6, .targetRayMode = xr::Session::TargetRayMode::Gaze, .aim = held};
+    runtime.inputs = {{.state = hand, .profile = "generic-hand"}, {.state = gaze, .profile = ""}};
+    fixture.frames(1);
+    controllers.update(*session, camera);
+    EXPECT_EQ(controllers.getRays().size(), 2U);
+    EXPECT_EQ(world->size(), 21U);
+    EXPECT_EQ(countVisible(), 4U);
+
+    runtime.inputs.clear();
+    fixture.frames(1);
+    controllers.update(*session, camera);
+    EXPECT_EQ(world->size(), 1U);
+}
+
+// A source whose ray meets nothing reaches the length of the rays, and every instance leaves the world once the session ends or the controllers end.
+TEST_F(XrControllers3DTest, EndsItsRaysAtTheirLengthAndLeavesWithTheSession) {
+    const xr::SessionClient::Location away{.tracked = true, .pose = {.position = {0.0F, 1.4F, -0.3F}, .orientation = math::Quat::fromAxisAngle(math::Vec3::up(), 3.0F)}};
+    runtime.inputs = {{.state = {.id = 2, .handedness = xr::Session::Handedness::Left, .targetRayMode = xr::Session::TargetRayMode::TrackedPointer, .aim = away, .hasGrip = true, .grip = away}, .profile = ""}};
+    {
+        XrControllers3D controllers(fixture.engine().getGraphics(), world, {.rayLength = 3.0F});
+        fixture.frames(1);
+        controllers.update(*session, camera);
+        ASSERT_EQ(controllers.getRays().size(), 1U);
+        EXPECT_FALSE(controllers.getRays()[0].hit.has_value());
+        EXPECT_FLOAT_EQ(controllers.getRays()[0].ray.length, 3.0F);
+        EXPECT_EQ(countVisible(), 10U);
+
+        provided->report(xr::Session::State::Ended);
+        controllers.update(*session, camera);
+        EXPECT_EQ(world->size(), 1U);
+        controllers.update(*session, camera);
+    }
+
+    EXPECT_EQ(world->size(), 1U);
+    EXPECT_THROW(XrControllers3D(fixture.engine().getGraphics(), world, {.rayLength = 0.0F}), std::invalid_argument);
+}
+
+} // namespace haylen::graphics3d

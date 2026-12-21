@@ -1,0 +1,219 @@
+#include "haylen/3d/graphics/XrControllers3D.hpp"
+
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::graphics3d {
+
+void XrControllers3D::Options::check() const {
+    if (!std::isfinite(rayLength) || rayLength <= 0.0F) {
+        throw std::invalid_argument("The rays of the controllers need a length in meters above 0.");
+    }
+}
+
+XrControllers3D::XrControllers3D(graphics::Device& graphics, std::shared_ptr<RenderWorld3D> target, const Options& value) : device(graphics), world(std::move(target)), options(value) {
+    if (world == nullptr) {
+        throw std::invalid_argument("The controllers of XR need a world to draw into.");
+    }
+
+    options.check();
+}
+
+XrControllers3D::~XrControllers3D() {
+    for (const Controller& controller : controllers) {
+        removeController(controller);
+    }
+}
+
+void XrControllers3D::setOptions(const Options& value) {
+    value.check();
+    options = value;
+}
+
+// The model is made of simple shapes in the space of the grip, where the controller runs along the negative z axis and its face points up, with the buttons on the side of the thumb of its hand.
+void XrControllers3D::prepare() {
+    if (meshes[0].isValid()) {
+        return;
+    }
+
+    const auto make = [this](const MeshData3D& data) { return Mesh3D::create(device, data); };
+    meshes[static_cast<std::size_t>(Part::Body)] = make(Primitives3D::capsule({.radius = 0.017F, .height = 0.12F, .radialSegments = 24, .capSegments = 6}));
+    meshes[static_cast<std::size_t>(Part::Ring)] = make(Primitives3D::torus({.radius = 0.04F, .tube = 0.005F, .radialSegments = 12, .tubularSegments = 40}));
+    meshes[static_cast<std::size_t>(Part::Trigger)] = make(Primitives3D::box({.size = {0.01F, 0.022F, 0.014F}}));
+    meshes[static_cast<std::size_t>(Part::Squeeze)] = make(Primitives3D::box({.size = {0.008F, 0.03F, 0.04F}}));
+    meshes[static_cast<std::size_t>(Part::Thumbstick)] = make(Primitives3D::cylinder({.topRadius = 0.007F, .bottomRadius = 0.005F, .height = 0.012F, .radialSegments = 20}));
+    meshes[static_cast<std::size_t>(Part::Primary)] = make(Primitives3D::cylinder({.topRadius = 0.005F, .bottomRadius = 0.005F, .height = 0.004F, .radialSegments = 16}));
+    meshes[static_cast<std::size_t>(Part::Secondary)] = meshes[static_cast<std::size_t>(Part::Primary)];
+    meshes[static_cast<std::size_t>(Part::Menu)] = make(Primitives3D::cylinder({.topRadius = 0.0035F, .bottomRadius = 0.0035F, .height = 0.003F, .radialSegments = 12}));
+    beamMesh = make(Primitives3D::cylinder({.topRadius = kBeamRadius, .bottomRadius = kBeamRadius, .height = 1.0F, .radialSegments = 8, .capped = false}));
+    dotMesh = make(Primitives3D::icosphere({.radius = kDotRadius, .subdivisions = 2}));
+    material = Material3D::create({.model = Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    beamMaterial = Material3D::create({.model = Material3D::Model::Unlit, .baseColor = math::Color::white(), .alphaMode = Material3D::AlphaMode::Blend});
+}
+
+void XrControllers3D::update(const xr::Session& session, const Camera3D& camera) {
+    for (Controller& controller : controllers) {
+        controller.seen = false;
+    }
+
+    rays.clear();
+    if (session.isRunning()) {
+        prepare();
+        for (const xr::Session::InputSource& source : session.getInputSources()) {
+            const xr::Session::Pose& aim = source.state.aim.pose;
+            const math::Vec3 origin = camera.position + camera.rotation.rotate(aim.position);
+            const math::Vec3 direction = camera.rotation.rotate(aim.orientation.rotate(math::Vec3::forward()));
+            Ray& cast = rays.emplace_back(Ray{.source = source.state.id, .ray = {origin, direction, options.rayLength}});
+            cast.hit = world->raycast(cast.ray, {.layers = options.rayLayers});
+            Controller& controller = findController(source.state.id);
+            controller.seen = true;
+            place(controller, source, camera, cast);
+        }
+    }
+
+    // The instances of a source that left leave the world with it.
+    for (const Controller& controller : controllers) {
+        if (!controller.seen) {
+            removeController(controller);
+        }
+    }
+
+    std::erase_if(controllers, [](const Controller& controller) { return !controller.seen; });
+}
+
+XrControllers3D::Controller& XrControllers3D::findController(std::uint64_t source) {
+    for (Controller& controller : controllers) {
+        if (controller.source == source) {
+            return controller;
+        }
+    }
+
+    Controller& added = controllers.emplace_back(Controller{.source = source});
+    for (std::size_t index = 0; index < kParts; ++index) {
+        added.parts[index] = world->add({.mesh = meshes[index], .materials = {material}, .tint = options.color, .layers = options.layers, .castsShadows = false, .visible = false});
+    }
+
+    added.beam = world->add({.mesh = beamMesh, .materials = {beamMaterial}, .tint = options.beamColor, .layers = options.layers, .castsShadows = false, .visible = false});
+    added.dot = world->add({.mesh = dotMesh, .materials = {material}, .tint = options.activeColor, .layers = options.layers, .castsShadows = false, .visible = false});
+    return added;
+}
+
+void XrControllers3D::place(Controller& controller, const xr::Session::InputSource& source, const Camera3D& camera, const Ray& cast) {
+    const xr::Session::Pose& pose = source.state.grip.pose;
+    const math::Vec3 position = camera.position + camera.rotation.rotate(pose.position);
+    const math::Mat4 grip = math::Mat4::compose(position, camera.rotation * pose.orientation, {1.0F, 1.0F, 1.0F});
+    placeModel(controller, source, grip);
+    placeRay(controller, source, cast);
+}
+
+// A tracked hand, a source without a grip and a source whose grip the runtime lost show no controller.
+void XrControllers3D::placeModel(Controller& controller, const xr::Session::InputSource& source, const math::Mat4& grip) {
+    const bool shown = options.models && source.state.hasGrip && source.state.grip.tracked && !source.state.hand;
+    for (std::size_t index = 0; index < kParts; ++index) {
+        const MeshInstance3D part = controller.parts[index];
+        world->setVisible(part, shown);
+        if (!shown) {
+            continue;
+        }
+
+        const auto kind = static_cast<Part>(index);
+        world->setTransform(part, grip * getPartTransform(kind, source));
+        world->setTint(part, isPartActive(kind, source) ? options.activeColor : options.color);
+    }
+}
+
+// Only a controller or a hand that points draws its beam, while the head and a finger on a screen show the dot alone, where their ray meets a mesh.
+void XrControllers3D::placeRay(Controller& controller, const xr::Session::InputSource& source, const Ray& cast) {
+    const bool pointing = source.state.targetRayMode == xr::Session::TargetRayMode::TrackedPointer && source.state.aim.tracked;
+    const bool beam = options.beams && pointing;
+    world->setVisible(controller.beam, beam);
+    if (beam) {
+        const float length = cast.hit ? cast.hit->distance : cast.ray.length;
+        const math::Vec3 middle = cast.ray.origin + cast.ray.direction * (length * 0.5F);
+        world->setTransform(controller.beam, math::Mat4::compose(middle, math::Quat::between(math::Vec3::up(), cast.ray.direction), {1.0F, length, 1.0F}));
+    }
+
+    const bool dot = options.beams && cast.hit.has_value();
+    world->setVisible(controller.dot, dot);
+    if (dot) {
+        world->setTransform(controller.dot, math::Mat4::compose(cast.hit->point, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    }
+}
+
+math::Mat4 XrControllers3D::getPartTransform(Part part, const xr::Session::InputSource& source) {
+    const xr::SessionClient::InputSource& state = source.state;
+    const float side = state.handedness == xr::Session::Handedness::Left ? 1.0F : -1.0F;
+    const auto at = [](math::Vec3 position, math::Quat rotation) { return math::Mat4::compose(position, rotation, {1.0F, 1.0F, 1.0F}); };
+    const auto pressed = [&state](std::uint32_t button) { return (state.buttons & button) != 0 ? kButtonTravel : 0.0F; };
+    switch (part) {
+    case Part::Body:
+        return at({0.0F, -0.012F, 0.02F}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi * 0.5F));
+    case Part::Ring:
+        return at({0.0F, 0.01F, -0.055F}, math::Quat::fromAxisAngle(math::Vec3::right(), -0.6F));
+    case Part::Trigger:
+        return at({0.0F, -0.024F, -0.04F}, math::Quat::fromAxisAngle(math::Vec3::right(), state.trigger * kTriggerTurn));
+    case Part::Squeeze:
+        return at({side * (0.016F - state.squeeze * 0.003F), -0.02F, 0.012F}, math::Quat::identity());
+    case Part::Thumbstick: {
+        const math::Quat tilt = math::Quat::fromAxisAngle(math::Vec3::right(), -state.thumbstick.y * kThumbstickTilt) * math::Quat::fromAxisAngle(math::Vec3::forward(), state.thumbstick.x * kThumbstickTilt);
+        return at({0.0F, 0.02F - pressed(xr::Session::kThumbstick), -0.025F}, tilt);
+    }
+    case Part::Primary:
+        return at({side * 0.012F, 0.017F - pressed(xr::Session::kPrimary), -0.004F}, math::Quat::identity());
+    case Part::Secondary:
+        return at({side * 0.012F, 0.017F - pressed(xr::Session::kSecondary), 0.009F}, math::Quat::identity());
+    case Part::Menu:
+        return at({-side * 0.012F, 0.016F - pressed(xr::Session::kMenu), 0.002F}, math::Quat::identity());
+    }
+
+    return math::Mat4::identity();
+}
+
+// A part lights up while a finger presses or touches its control.
+bool XrControllers3D::isPartActive(Part part, const xr::Session::InputSource& source) const noexcept {
+    const xr::SessionClient::InputSource& state = source.state;
+    const auto down = [&state](std::uint32_t button) { return ((state.buttons | state.touches) & button) != 0; };
+    switch (part) {
+    case Part::Body:
+    case Part::Ring:
+        return false;
+    case Part::Trigger:
+        return state.trigger > 0.0F || down(xr::Session::kTrigger);
+    case Part::Squeeze:
+        return state.squeeze > 0.0F || down(xr::Session::kSqueeze);
+    case Part::Thumbstick:
+        return state.thumbstick.x != 0.0F || state.thumbstick.y != 0.0F || down(xr::Session::kThumbstick);
+    case Part::Primary:
+        return down(xr::Session::kPrimary);
+    case Part::Secondary:
+        return down(xr::Session::kSecondary);
+    case Part::Menu:
+        return down(xr::Session::kMenu);
+    }
+
+    return false;
+}
+
+void XrControllers3D::removeController(const Controller& controller) {
+    for (const MeshInstance3D part : controller.parts) {
+        removeInstance(part);
+    }
+
+    removeInstance(controller.beam);
+    removeInstance(controller.dot);
+}
+
+void XrControllers3D::removeInstance(MeshInstance3D instance) {
+    if (world->contains(instance)) {
+        world->remove(instance);
+    }
+}
+
+} // namespace haylen::graphics3d

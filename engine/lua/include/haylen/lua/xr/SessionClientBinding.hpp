@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f9708e468484c8c701d42f5447c6c40a3a674b30c51de7d64efc569887b833d0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5ddbbc3bd749f6de248d96af793bafbf60ccdafea06059429b40e8b7772beca9`.
 #pragma once
 
 #include <array>
@@ -300,13 +300,15 @@ class SessionClientBinding final {
     }
 
     static void pushXrSessionInputSource(lua_State* L, const haylen::xr::SessionClient::InputSource& value) {
-        lua_createtable(L, 0, 12);
+        lua_createtable(L, 0, 13);
         haylen::lua::Stack::push(L, value.id);
         lua_setfield(L, -2, "id");
         haylen::lua::Stack::push(L, value.handedness);
         lua_setfield(L, -2, "handedness");
         haylen::lua::Stack::push(L, value.targetRayMode);
         lua_setfield(L, -2, "targetRayMode");
+        haylen::lua::Stack::push(L, value.hand);
+        lua_setfield(L, -2, "hand");
         pushXrSessionLocation(L, value.aim);
         lua_setfield(L, -2, "aim");
         haylen::lua::Stack::push(L, value.hasGrip);

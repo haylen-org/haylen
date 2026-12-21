@@ -157,29 +157,33 @@ int RenderWorld3DBinding::raycast(lua_State* L) {
         return 1;
     }
 
-    lua_createtable(L, 0, 9);
-    lua::Userdata::emplace<MeshInstance3D>(L, hit->instance);
-    lua::Userdata::setField(L, -1, "world", 1);
-    lua_setfield(L, -2, "instance");
-    lua::Stack::push(L, hit->copy + 1);
-    lua_setfield(L, -2, "copy");
-    lua::Stack::push(L, hit->submesh + 1);
-    lua_setfield(L, -2, "submesh");
-    lua::Stack::push(L, hit->triangle + 1);
-    lua_setfield(L, -2, "triangle");
-    lua::Stack::push(L, hit->point);
-    lua_setfield(L, -2, "point");
-    lua::Stack::push(L, hit->normal);
-    lua_setfield(L, -2, "normal");
-    lua::Stack::push(L, hit->smoothNormal);
-    lua_setfield(L, -2, "smoothNormal");
-    lua::Stack::push(L, hit->uv);
-    lua_setfield(L, -2, "uv");
-    lua::Stack::push(L, hit->front);
-    lua_setfield(L, -2, "front");
-    lua::Stack::push(L, hit->distance);
-    lua_setfield(L, -2, "distance");
+    pushHit(L, *hit, 1);
     return 1;
+}
+
+void RenderWorld3DBinding::pushHit(lua_State* L, const RenderWorld3D::Hit& hit, int world) {
+    lua_createtable(L, 0, 9);
+    lua::Userdata::emplace<MeshInstance3D>(L, hit.instance);
+    lua::Userdata::setField(L, -1, "world", world);
+    lua_setfield(L, -2, "instance");
+    lua::Stack::push(L, hit.copy + 1);
+    lua_setfield(L, -2, "copy");
+    lua::Stack::push(L, hit.submesh + 1);
+    lua_setfield(L, -2, "submesh");
+    lua::Stack::push(L, hit.triangle + 1);
+    lua_setfield(L, -2, "triangle");
+    lua::Stack::push(L, hit.point);
+    lua_setfield(L, -2, "point");
+    lua::Stack::push(L, hit.normal);
+    lua_setfield(L, -2, "normal");
+    lua::Stack::push(L, hit.smoothNormal);
+    lua_setfield(L, -2, "smoothNormal");
+    lua::Stack::push(L, hit.uv);
+    lua_setfield(L, -2, "uv");
+    lua::Stack::push(L, hit.front);
+    lua_setfield(L, -2, "front");
+    lua::Stack::push(L, hit.distance);
+    lua_setfield(L, -2, "distance");
 }
 
 std::optional<RenderWorld3D::Outline> RenderWorld3DBinding::readOutline(lua_State* L) {

@@ -112,6 +112,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/TemporalAntialiasing3DBinding.cpp
   src/3d/graphics/ViewEffect3DBinding.cpp
   src/3d/graphics/ViewGizmo3DBinding.cpp
+  src/3d/graphics/XrControllers3DBinding.cpp
   src/3d/navigation/AgentBinding.cpp
   src/3d/navigation/CrowdBinding.cpp
   src/3d/navigation/GeometryBinding.cpp

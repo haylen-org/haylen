@@ -154,7 +154,7 @@ The faces of a cube follow the layout of the cube panoramas of `capturePanorama`
 
 ## Sources of input
 
-A source of input is what the person acts with in a session: a controller, a hand that the runtime tracks, the gaze of a headset without controllers, a finger on the screen of a phone or a pinch that the system aims. The session lists the sources of the frame in `session.inputSources`, read with the views in the stage `haylen.stage.input`, each with its number, its hand, the mode of its ray, the profile of its controller and two locations in the space of the session. The aim is the ray that the source points with, which starts at its position and runs along the negative z axis of its orientation, and the grip is where the hand holds it, which a model of the controller stands at. A source that nobody holds, such as the gaze or a finger on the screen, has no grip. The profile names the kind of controller in the registry of input profiles of XR, such as `oculus-touch-v3`, where the runtime tells it.
+A source of input is what the person acts with in a session: a controller, a hand that the runtime tracks, the gaze of a headset without controllers, a finger on the screen of a phone or a pinch that the system aims. The session lists the sources of the frame in `session.inputSources`, read with the views in the stage `haylen.stage.input`, each with its number, its hand, the mode of its ray, whether it is a hand that the runtime tracks with no controller in it, the profile of its controller and two locations in the space of the session. The aim is the ray that the source points with, which starts at its position and runs along the negative z axis of its orientation, and the grip is where the hand holds it, which a model of the controller stands at. A source that nobody holds, such as the gaze or a finger on the screen, has no grip. The profile names the kind of controller in the registry of input profiles of XR, such as `oculus-touch-v3`, where the runtime tells it.
 
 | Mode of the ray | Source |
 | --- | --- |
@@ -196,6 +196,28 @@ function Scene:update(dt)
 end
 ```
 
+## Controllers and rays
+
+The function `graphics3d.newXrControllers(world, options)` of Lua, `graphics3d::XrControllers3D` in C++, shows the sources of input of a session in a render world and casts their rays, so an app points at what it shows without drawing a controller of its own. A controller that a hand holds shows a model of a controller made for Haylen at its grip, whose trigger turns, whose squeeze moves in, whose thumbstick tilts and whose buttons sink as the person presses them, and each control that a finger presses or touches lights up. A tracked hand, whose `hand` is `true`, shows no controller. The ray of every source starts at its aim and meets the first pickable mesh of the world within its length, and a beam shows it up to that mesh with a dot where it meets it, while the gaze and a finger on a screen show only the dot. Each frame, `controllers:update(session, camera)` places them through the camera that places the space of the session in the world, and `controllers.rays` lists what each ray met, the same hit that `world:raycast` reports, so a press of the trigger picks the mesh under the ray of its hand. Its meshes are not pickable, so no ray meets a controller.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local input = require('haylen.input')
+
+function Scene:enter()
+    self.controllers = graphics3d.newXrControllers(self.world)
+end
+
+function Scene:update(dt)
+    self.controllers:update(self.session, self.camera)
+    for _, ray in ipairs(self.controllers.rays) do
+        if ray.hit and input.controlPressed('<xrRightHand>/trigger') then
+            self:pick(ray.hit.instance)
+        end
+    end
+end
+```
+
 ## The runtime inline
 
 The runtime `inline` runs in every window on every platform. Its session draws one view that fills the window, with the vertical field of view of 90 degrees and the shape of the window. It tracks nothing, so the viewer stays at the origin and it takes only the spaces `viewer` and `local`. It follows the app: `focused` while the app is active, `visible` while the app shows without the focus and `running` in the background. It offers no frame rates, since the window paces its frames, and it has no immersive modes, which the runtime of a headset, a phone or a browser brings.
@@ -226,7 +248,7 @@ end
 
 The session draws through the graphics API of the app, and asks the browser for the optional feature `layers`, which composition layers need. With WebGL2, a session whose browser granted the feature takes a projection layer of `XRWebGLBinding` with a texture for the eyes, and a session without it takes an `XRWebGLLayer` of the WebGL2 context of the window, whose framebuffer holds the eyes side by side, both without antialiasing and without the depth of the eyes, since the 3D renderer resolves its own images into them. With WebGPU, the session asks the browser for the feature `webgpu` and takes a projection layer of `XRGPUBinding` from the WebGPU device of the canvas, with a color texture of the format that the binding prefers and a depth texture of `depth32float` for each eye, which the browser reads to reproject the frame. The page asks the adapter of WebGPU for one that WebXR can draw with, `xrCompatible`, only where the browser has `XRGPUBinding`, and an app that removes the plugin `haylen.xr` in the `engine` section of its `haylen.json` gets a plain adapter. The composition layers are the quad, cylinder, equirect and cube layers of the binding, which the session lists after its projection layer in the order the app added them and whose images the binding hands out in every frame, a texture of WebGL2 or of WebGPU, or a cube texture for a cube. The scale of the views reaches the browser through `requestViewportScale` of each view, and the foveation through `fixedFoveation` of the layer, where the browser and the device have them. The poses of a frame are those of the animation frame that the browser gives, since WebXR offers no later pose before the frame is sent.
 
-While a session shows, its animation frames play the frames of the app, since a headset may give the page no other frames, and the views of each frame come from the pose of the viewer in the space of the session, with the field of view of each eye and the size of its viewport. A hidden session gives the frames back to the page. The sources of input are the `inputSources` of the session, each with its target ray space and its grip space located in the space of the session in every animation frame, and the buttons and axes of its gamepad where the gamepad has the mapping `xr-standard`. The select and the squeeze of a source without a gamepad, such as the gaze or a tap on the screen, come from the events `selectstart`, `selectend`, `squeezestart` and `squeezeend`. The motor of a controller runs through `pulse` of its haptic actuator, or `playEffect` of its vibration actuator where the browser offers that one. The frame rates of the session are the ones that the browser offers, and the device takes one of them asynchronously.
+While a session shows, its animation frames play the frames of the app, since a headset may give the page no other frames, and the views of each frame come from the pose of the viewer in the space of the session, with the field of view of each eye and the size of its viewport. A hidden session gives the frames back to the page. The sources of input are the `inputSources` of the session, each with its target ray space and its grip space located in the space of the session in every animation frame, and the buttons and axes of its gamepad where the gamepad has the mapping `xr-standard`. The select and the squeeze of a source without a gamepad, such as the gaze or a tap on the screen, come from the events `selectstart`, `selectend`, `squeezestart` and `squeezeend`. A source is a hand where the browser gives it an `XRHand`. The motor of a controller runs through `pulse` of its haptic actuator, or `playEffect` of its vibration actuator where the browser offers that one. The frame rates of the session are the ones that the browser offers, and the device takes one of them asynchronously.
 
 ## Runtimes of plugins
 

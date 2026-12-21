@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `64fc6a57c5f9cd2409069bfee3f01eb21744c3dab420d33b08c0f9b8d9875b77`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `21553b3ee73c984921b45d7a882fe735605a82420ca26a0e8cc5f0e23641b707`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -173,6 +173,7 @@ typedef struct HaylenXrSessionInputSource {
     uint64_t id;
     uint32_t handedness;
     uint32_t targetRayMode;
+    bool hand;
     HaylenXrSessionLocation aim;
     bool hasGrip;
     HaylenXrSessionLocation grip;

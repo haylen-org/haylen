@@ -279,6 +279,7 @@
             {"name": "id", "type": "u64", "documentation": "The number of the source, which stays the same while the source is there and which no other source of the session takes."},
             {"name": "handedness", "type": "enum<Handedness>", "documentation": "The hand that holds the source."},
             {"name": "targetRayMode", "type": "enum<TargetRayMode>", "documentation": "Where its ray comes from."},
+            {"name": "hand", "type": "bool", "documentation": "Whether the source is a hand that the runtime tracks with no controller in it, whose grip is the palm of the hand."},
             {"name": "aim", "type": "struct<Location>", "documentation": "Where its ray is in the space of the session, which starts at the place of the pose and points along the negative z axis of its turn."},
             {"name": "hasGrip", "type": "bool", "documentation": "Whether the source is held, such as a controller or a hand, so it has a grip."},
             {"name": "grip", "type": "struct<Location>", "documentation": "Where the hand that holds the source is in the space of the session, which a model of the controller or the hand is drawn at, while a source without a grip reports the pose of its ray."},

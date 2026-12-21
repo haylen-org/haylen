@@ -139,7 +139,7 @@ EM_JS(int, haylen_js_xr_remove_layer, (double id, double layer), {
 
 // The sources of input exist only inside the animation frame of the session, so the page answers -1 outside one.
 EM_JS(int, haylen_js_xr_inputs, (double id, double* values, int capacity), {
-    return Module.haylenRuntime.page.xr.inputs(id, HEAPF64.subarray(values >> 3, (values >> 3) + capacity * 28));
+    return Module.haylenRuntime.page.xr.inputs(id, HEAPF64.subarray(values >> 3, (values >> 3) + capacity * 29));
 });
 
 EM_JS(char*, haylen_js_xr_input_profile, (double id, double input), {
@@ -281,7 +281,7 @@ void Session::setFoveation(float level) {
     }
 }
 
-// The page writes each source as its number, its hand, its ray, its aim and its grip as a tracked flag and a pose of seven numbers each, the flag of the grip between them, the trigger, the squeeze, the thumbstick, the touchpad and the bits of the buttons and the touches.
+// The page writes each source as its number, its hand, its ray, its aim and its grip as a tracked flag and a pose of seven numbers each, the flag of the grip between them, the trigger, the squeeze, the thumbstick, the touchpad and the bits of the buttons and the touches, and whether the source is a hand.
 haylen::xr::SessionClient::InputSource Session::getInputSource(std::uint32_t index) {
     const double* input = findInput(index);
     haylen::xr::SessionClient::InputSource source;
@@ -297,6 +297,7 @@ haylen::xr::SessionClient::InputSource Session::getInputSource(std::uint32_t ind
     source.touchpad = {static_cast<float>(input[24]), static_cast<float>(input[25])};
     source.buttons = static_cast<std::uint32_t>(input[26]);
     source.touches = static_cast<std::uint32_t>(input[27]);
+    source.hand = input[28] != 0.0;
     return source;
 }
 
