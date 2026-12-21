@@ -17,6 +17,7 @@
 #include <thread>
 #include <vector>
 
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/storage/Preferences.hpp"
 #include "haylen/storage/ResumeState.hpp"
@@ -372,12 +373,9 @@ class SaveSlotsForgeryTest : public ::testing::Test {
   protected:
     // Returns the bytes of a slot whose checksum holds, computed like the checksum that a write stores.
     [[nodiscard]] static std::string sign(haylen::core::Json saved) {
-        std::uint64_t hash = 14695981039346656037ULL;
-        for (const char character : saved.dump()) {
-            hash = (hash ^ static_cast<unsigned char>(character)) * 1099511628211ULL;
-        }
-
-        saved["checksum"] = std::format("{:016x}", hash);
+        haylen::core::Fnv1a<std::uint64_t> hash;
+        hash.mix(saved.dump());
+        saved["checksum"] = std::format("{:016x}", hash.getValue());
         return saved.dump();
     }
 };

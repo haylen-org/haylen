@@ -93,8 +93,6 @@ class SaveSlots final {
   private:
     static constexpr std::string_view kExtension = ".json";
     static constexpr std::string_view kBackupExtension = ".backup.json";
-    static constexpr std::uint64_t kChecksumOffset = 14695981039346656037ULL;
-    static constexpr std::uint64_t kChecksumPrime = 1099511628211ULL;
 
     [[nodiscard]] static bool isValidSlot(std::string_view slot) noexcept;
     [[nodiscard]] static std::int64_t unixSeconds();

@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "haylen/storage/UserStorage.hpp"
@@ -69,12 +70,9 @@ std::string SaveSlots::backupOf(std::string_view slot) const {
 std::string SaveSlots::checksumOf(const core::Json& saved) {
     core::Json payload = saved;
     payload.erase("checksum");
-    std::uint64_t hash = kChecksumOffset;
-    for (const char character : payload.dump()) {
-        hash = (hash ^ static_cast<unsigned char>(character)) * kChecksumPrime;
-    }
-
-    return std::format("{:016x}", hash);
+    core::Fnv1a<std::uint64_t> hash;
+    hash.mix(payload.dump());
+    return std::format("{:016x}", hash.getValue());
 }
 
 // The checksum only finds damage, since anyone can compute it again, so every field is checked to hold what a write stores.
