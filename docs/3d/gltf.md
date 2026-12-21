@@ -146,12 +146,12 @@ const haylen::gltf::Document document = reader.finish();
 const std::vector<float> positions = haylen::gltf::AccessorReader::readFloats(document, *document.meshes[0].primitives[0].findAttribute("POSITION"));
 ```
 
-The function `Reader::read` runs the three steps at once, from a package or from bytes in memory. The opening step and `Reader::read` take the limits and then the names of the extensions that the code of the caller reads, which a file may require. The engine keeps those names in the `gltf::Extensions` of `plugins::GltfPlugin`, whose `add` takes a name with its owner and returns its `core::Connection`, and whose `getNames` hands out a list that work on another thread reads without a copy:
+The function `Reader::read` runs the three steps at once, from a package or from bytes in memory. The opening step and `Reader::read` take the limits and then the names of the extensions that the code of the caller reads, which a file may require. The engine keeps those names in the `gltf::Extensions` of `gltf::GltfPlugin`, whose `add` takes a name with its owner and returns its `core::Connection`, and whose `getNames` hands out a list that work on another thread reads without a copy:
 
 ```cpp
-#include "haylen/plugins/GltfPlugin.hpp"
+#include "haylen/3d/gltf/GltfPlugin.hpp"
 
-haylen::gltf::Extensions& extensions = engine.getService<haylen::plugins::GltfPlugin>().getExtensions();
+haylen::gltf::Extensions& extensions = engine.getService<haylen::gltf::GltfPlugin>().getExtensions();
 const haylen::core::Connection wind = extensions.add("VENDOR_wind", getLifetime());
 const haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPackage(), "models/tree.glb", {}, *extensions.getNames());
 ```

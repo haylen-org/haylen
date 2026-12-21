@@ -866,7 +866,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/WindowPlacement.cpp
   src/3d/animation/Animation3DPlugin.cpp
   src/plugins/BuiltInPlugins.cpp
-  src/plugins/GltfPlugin.cpp
+  src/3d/gltf/GltfPlugin.cpp
   src/3d/graphics/Graphics3DPlugin.cpp
   src/3d/navigation/Navigation3DPlugin.cpp
   src/plugins/Nodes2DPlugin.cpp

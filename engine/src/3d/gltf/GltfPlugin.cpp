@@ -1,6 +1,6 @@
-#include "haylen/plugins/GltfPlugin.hpp"
+#include "haylen/3d/gltf/GltfPlugin.hpp"
 
-namespace haylen::plugins {
+namespace haylen::gltf {
 
 void GltfPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.gltf");
@@ -8,4 +8,4 @@ void GltfPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::gltf

@@ -6,7 +6,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 
-namespace haylen::plugins {
+namespace haylen::gltf {
 
 // Owns what the engine shares about glTF files: the extensions that the code of the app and its plugins read themselves, which every read of a document through the engine accepts.
 class GltfPlugin final : public core::Plugin {
@@ -15,12 +15,12 @@ class GltfPlugin final : public core::Plugin {
 
     void define(core::PluginDefinition& definition) override;
 
-    [[nodiscard]] gltf::Extensions& getExtensions() noexcept {
+    [[nodiscard]] Extensions& getExtensions() noexcept {
         return extensions;
     }
 
   private:
-    gltf::Extensions extensions;
+    Extensions extensions;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::gltf

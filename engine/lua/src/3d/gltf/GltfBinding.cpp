@@ -9,6 +9,7 @@
 #include "graphics/ImageBinding.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Extensions.hpp"
+#include "haylen/3d/gltf/GltfPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
@@ -26,7 +27,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/GltfPlugin.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::gltf {
@@ -167,7 +167,7 @@ int GltfBinding::pushOwner(lua_State* L, int index) {
 }
 
 haylen::gltf::Extensions& GltfBinding::getExtensions(haylen::core::Engine& engine) {
-    return engine.getService<haylen::plugins::GltfPlugin>().getExtensions();
+    return engine.getService<haylen::gltf::GltfPlugin>().getExtensions();
 }
 
 int GltfBinding::graphField(lua_State* L) {
