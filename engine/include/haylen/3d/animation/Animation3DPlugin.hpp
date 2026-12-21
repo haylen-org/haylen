@@ -15,7 +15,7 @@ class AnimatorComponent3D;
 class BoneAttachmentComponent3D;
 } // namespace haylen::animation3d
 
-namespace haylen::plugins {
+namespace haylen::animation3d {
 
 // Adds the component types of 3D animation to the registry of the nodes plugin as it starts, after that plugin: the `animator`, which plays clips on a pose and on the nodes of its subtree, and the `boneAttachment`, which places its node at a bone of the pose of the nearest animator above it. Its update, which follows the update of the nodes plugin, runs the listeners of the events that the animators passed in that phase. It follows the clip players and pose batches that the app creates and updates itself, so an app that redraws on change draws while one of them moves, as the nodes plugin does for its animators.
 class Animation3DPlugin final : public core::Plugin {
@@ -35,20 +35,20 @@ class Animation3DPlugin final : public core::Plugin {
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    void track(const std::shared_ptr<animation3d::ClipPlayer3D>& player);
-    void track(const std::shared_ptr<animation3d::PoseBatch3D>& batch);
+    void track(const std::shared_ptr<ClipPlayer3D>& player);
+    void track(const std::shared_ptr<PoseBatch3D>& batch);
 
-    // The type of the `animator` component, which `animation3d::Animator3D` handles.
+    // The type of the `animator` component, which `Animator3D` handles.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getAnimatorType() const noexcept;
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getBoneAttachmentType() const noexcept;
 
   private:
     [[nodiscard]] bool isMoving() const;
 
-    std::shared_ptr<animation3d::AnimatorComponent3D> animator;
-    std::shared_ptr<animation3d::BoneAttachmentComponent3D> boneAttachment;
-    LiveObjects<animation3d::ClipPlayer3D> players;
-    LiveObjects<animation3d::PoseBatch3D> batches;
+    std::shared_ptr<AnimatorComponent3D> animator;
+    std::shared_ptr<BoneAttachmentComponent3D> boneAttachment;
+    plugins::LiveObjects<ClipPlayer3D> players;
+    plugins::LiveObjects<PoseBatch3D> batches;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::animation3d

@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/MorphTargets3D.hpp"
@@ -43,7 +44,6 @@
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -212,7 +212,7 @@ class Frame3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getAnimatorType() {
-        return fixture.engine().getService<plugins::Animation3DPlugin>().getAnimatorType();
+        return fixture.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType();
     }
 
     [[nodiscard]] Renderer3D& getRenderer() {

@@ -1,4 +1,4 @@
-#include "haylen/plugins/Animation3DPlugin.hpp"
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
 
 #include <memory>
 
@@ -9,7 +9,7 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 
-namespace haylen::plugins {
+namespace haylen::animation3d {
 
 void Animation3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.animation3d");
@@ -24,8 +24,8 @@ Animation3DPlugin::Animation3DPlugin() = default;
 Animation3DPlugin::~Animation3DPlugin() = default;
 
 void Animation3DPlugin::start(core::Engine& engine) {
-    animator = std::make_shared<animation3d::AnimatorComponent3D>(engine.getTypes());
-    boneAttachment = std::make_shared<animation3d::BoneAttachmentComponent3D>(engine.getTypes(), animator);
+    animator = std::make_shared<AnimatorComponent3D>(engine.getTypes());
+    boneAttachment = std::make_shared<BoneAttachmentComponent3D>(engine.getTypes(), animator);
     nodes::ComponentTypes& types = engine.getService<nodes::NodesPlugin>().getComponentTypes();
     types.add(animator);
     types.add(boneAttachment);
@@ -47,14 +47,14 @@ void Animation3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::
 }
 
 bool Animation3DPlugin::isMoving() const {
-    return players.any([](const animation3d::ClipPlayer3D& player) { return player.isMoving(); }) || batches.any([](const animation3d::PoseBatch3D& batch) { return batch.isMoving(); });
+    return players.any([](const ClipPlayer3D& player) { return player.isMoving(); }) || batches.any([](const PoseBatch3D& batch) { return batch.isMoving(); });
 }
 
-void Animation3DPlugin::track(const std::shared_ptr<animation3d::ClipPlayer3D>& player) {
+void Animation3DPlugin::track(const std::shared_ptr<ClipPlayer3D>& player) {
     players.add(player);
 }
 
-void Animation3DPlugin::track(const std::shared_ptr<animation3d::PoseBatch3D>& batch) {
+void Animation3DPlugin::track(const std::shared_ptr<PoseBatch3D>& batch) {
     batches.add(batch);
 }
 
@@ -66,4 +66,4 @@ std::shared_ptr<const nodes::ComponentType> Animation3DPlugin::getBoneAttachment
     return boneAttachment;
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::animation3d

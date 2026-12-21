@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
@@ -16,7 +17,6 @@
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "haylen/plugins/Animation3DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::animation3d {
@@ -46,8 +46,8 @@ class BoneAttachment3DTest : public ::testing::Test {
         return {.root = std::move(root), .sword = std::move(sword), .animator = std::move(animator)};
     }
 
-    [[nodiscard]] plugins::Animation3DPlugin& plugin() {
-        return app.engine().getService<plugins::Animation3DPlugin>();
+    [[nodiscard]] animation3d::Animation3DPlugin& plugin() {
+        return app.engine().getService<animation3d::Animation3DPlugin>();
     }
 
     [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> createTree() {

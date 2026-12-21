@@ -12,6 +12,7 @@
 #include "3d/animation/Clip3DBinding.hpp"
 #include "3d/animation/Track3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -20,7 +21,6 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Animation3DPlugin.hpp"
 
 namespace haylen::lua::animation3d {
 
@@ -51,7 +51,7 @@ int ClipPlayer3DBinding::create(lua_State* L) {
     }
 
     auto player = std::make_shared<ClipPlayer3D>(std::move(clip), options);
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Animation3DPlugin>().track(player);
+    lua::Runtime::getEngine(L).getService<haylen::animation3d::Animation3DPlugin>().track(player);
     lua::Userdata::emplace<ClipPlayer3D>(L, std::move(player));
     return 1;
 }

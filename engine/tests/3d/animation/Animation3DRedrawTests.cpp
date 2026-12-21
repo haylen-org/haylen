@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
@@ -17,7 +18,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "haylen/plugins/Animation3DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::animation3d {
@@ -56,7 +56,7 @@ TEST_F(Animation3DRedrawTest, DrawsWhileAnAnimatorPlays) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = app.engine().getService<nodes::NodesPlugin>().createTree<nodes3d::NodeTree3D>();
     const nodes3d::Node3D arm = tree->add({.name = "Arm"});
     const nodes3d::Node3D hand = arm.add({.name = "Hand"});
-    Animator3D animator(arm.addComponent(app.engine().getService<plugins::Animation3DPlugin>().getAnimatorType(), {{"clip", "raise"}}));
+    Animator3D animator(arm.addComponent(app.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType(), {{"clip", "raise"}}));
     animator.addClip(raise());
     EXPECT_EQ(drawn(30), 30U);
     EXPECT_NEAR(hand.getPosition().y, 0.5F, 1e-3F);
@@ -77,7 +77,7 @@ TEST_F(Animation3DRedrawTest, DrawsWhileAnAnimatorPlays) {
 }
 
 TEST_F(Animation3DRedrawTest, DrawsWhileAClipPlayerOrAPoseBatchMoves) {
-    plugins::Animation3DPlugin& plugin = app.engine().getService<plugins::Animation3DPlugin>();
+    animation3d::Animation3DPlugin& plugin = app.engine().getService<animation3d::Animation3DPlugin>();
     auto player = std::make_shared<ClipPlayer3D>(raise(), ClipPlayer3D::Options{.loop = ClipPlayer3D::Loop::Once});
     plugin.track(player);
     EXPECT_EQ(drawn(10), 10U);

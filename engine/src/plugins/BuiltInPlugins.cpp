@@ -11,6 +11,7 @@
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/audio/AudioPlugin.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -22,7 +23,6 @@
 #include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
-#include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/GltfPlugin.hpp"
 #include "haylen/plugins/Navigation3DPlugin.hpp"
 #include "haylen/plugins/Nodes2DPlugin.hpp"
@@ -61,7 +61,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<Nodes2DPlugin>());
     set.addBuiltIn(std::make_unique<GltfPlugin>());
     set.addBuiltIn(std::make_unique<nodes::NodesPlugin>());
-    set.addBuiltIn(std::make_unique<Animation3DPlugin>());
+    set.addBuiltIn(std::make_unique<animation3d::Animation3DPlugin>());
     set.addBuiltIn(std::make_unique<Navigation3DPlugin>());
     set.addBuiltIn(std::make_unique<localization::LocalizationPlugin>());
     set.addBuiltIn(std::make_unique<conversation::ConversationPlugin>());
