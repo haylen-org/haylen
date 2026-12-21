@@ -1,11 +1,14 @@
 #include "haylen/localization/LocalizationPlugin.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <exception>
 #include <filesystem>
-#include <optional>
+#include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -15,7 +18,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/EventsClient.hpp"
-#include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Stages.hpp"
@@ -49,18 +51,42 @@ void LocalizationPlugin::define(core::PluginDefinition& definition) {
 
 // The languages of the configuration load before the scripts, once the content manager has their files on the device, which a release may download first, as a web page does. The system decides the language unless the app names one.
 void LocalizationPlugin::start(core::Engine& engine) {
+    owner = &engine;
     languageChangedType = CatalogsClient::LanguageChanged::addType(core::TypesClient(typesObject));
+    addCatalogType(engine);
     sources->start(engine.getKernel().getLifetimes(), [&engine] { engine.requestRedraw(); });
-    engine.getEvents().on<core::Engine::PackageChanged>([this, &engine](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { reloadChangedFiles(engine, changed.paths); }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}});
+    engine.getEvents().on<core::Engine::PackageChanged>([this](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { loadNewFiles(changed.paths); }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}});
     const std::string& folder = engine.getConfig().localization.folder;
-    std::vector<std::string> files = folder.empty() ? std::vector<std::string>() : getLanguageFiles(engine.getPackage(), folder);
-    engine.getContent().bringBeforeStart(std::move(files), [this, &engine] { loadConfiguredLanguages(engine); });
+    std::vector<std::string> configured = folder.empty() ? std::vector<std::string>() : getLanguageFiles(folder);
+    engine.getContent().bringBeforeStart(std::move(configured), [this] { loadConfiguredLanguages(); });
 }
 
-void LocalizationPlugin::loadConfiguredLanguages(core::Engine& engine) {
-    const core::AppConfig::Localization& configured = engine.getConfig().localization;
+// A language file reloads in place, and a file of a loaded folder joins the catalog again at once, so its new texts show in the next frame. A text the file no longer has stays until the app restarts.
+void LocalizationPlugin::addCatalogType(core::Engine& engine) {
+    // clang-format off
+    engine.getAssets().addType<File, LanguageFile, LanguageFile>({
+        .name = "catalog",
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) {
+            return LanguageFile::read(request.path, std::string_view(reinterpret_cast<const char*>(request.bytes.data()), request.bytes.size()));
+        },
+        .finalize = [](LanguageFile decoded, const assets::Manager::Request&) { return std::make_shared<LanguageFile>(std::move(decoded)); },
+        .reload = [this](const File& file, assets::Manager::Request& request) {
+            LanguageFile fresh = LanguageFile::read(request.path, std::string_view(reinterpret_cast<const char*>(request.bytes.data()), request.bytes.size()));
+            if (loadedFiles.contains(request.path)) {
+                catalog.add(fresh.language, fresh.texts);
+            }
+
+            *file = std::move(fresh);
+        },
+    }, getLifetime());
+    // clang-format on
+}
+
+void LocalizationPlugin::loadConfiguredLanguages() {
+    const core::AppConfig::Localization& configured = owner->getConfig().localization;
     if (!configured.folder.empty()) {
-        const std::vector<std::string> loaded = loadFolder(engine.getPackage(), configured.folder);
+        const std::vector<std::string> loaded = loadFolder(configured.folder);
         if (loaded.empty()) {
             throw std::runtime_error("The folder \"" + configured.folder + "\" of \"localization.folder\" in \"haylen.json\" holds no language file. Add a file such as \"" + configured.folder + "/en.json\".");
         }
@@ -79,14 +105,17 @@ void LocalizationPlugin::loadConfiguredLanguages(core::Engine& engine) {
         catalog.setLanguage(configured.language);
     }
 
-    catalog.setSystemLanguages(engine.getSystem().getLanguages());
+    catalog.setSystemLanguages(owner->getSystem().getLanguages());
     announced = catalog.getLanguage();
     fallback = catalog.getFallback();
     sources->ask();
 }
 
+// The files of the catalog go before the assets do, and a folder that still loads answers no one.
 void LocalizationPlugin::stop(core::Engine&) {
     sources->clear();
+    folderLoads.clear();
+    loadedFiles.clear();
 }
 
 // The list of the system is compared, not copied, on frames where nothing changed.
@@ -113,34 +142,91 @@ void LocalizationPlugin::beginFrame(core::Engine& engine, const core::Plugin::St
     (void)CatalogsClient::LanguageChanged::emit(core::EventsClient(eventsObject), languageChangedType, {.language = announced, .previous = previous, .next = nullptr}, "");
 }
 
-std::vector<std::string> LocalizationPlugin::getLanguageFiles(const io::Package& package, std::string_view folder) {
-    std::vector<std::string> files = package.listAssets(folder);
-    std::erase_if(files, [](const std::string& file) { return std::filesystem::path(file).extension() != ".json"; });
-    return files;
+std::vector<std::string> LocalizationPlugin::getLanguageFiles(std::string_view folder) const {
+    std::vector<std::string> found = owner->getPackage().listAssets(folder);
+    std::erase_if(found, [](const std::string& file) { return std::filesystem::path(file).extension() != ".json"; });
+    return found;
 }
 
-std::vector<std::string> LocalizationPlugin::loadFolder(const io::Package& package, std::string_view folder) {
+std::vector<std::string> LocalizationPlugin::loadFolder(std::string_view folder) {
+    const std::vector<std::string> paths = getLanguageFiles(folder);
+    for (const std::string& path : paths) {
+        if (!owner->getContent().isLocal(path)) {
+            throw std::runtime_error("The localization file \"" + path + "\" is not on the device yet, since it downloads when the app asks for it. Load its folder with \"localization.loadFolderAsync\", which brings it first.");
+        }
+    }
+
+    std::vector<File> loaded;
+    for (const std::string& path : paths) {
+        loaded.push_back(owner->getAssets().load<File>("catalog", path));
+    }
+
+    return addFiles(folder, paths, loaded);
+}
+
+void LocalizationPlugin::loadFolderAsync(std::string_view folder, FolderCallback callback) {
+    const std::vector<std::string> paths = getLanguageFiles(folder);
+    auto load = std::make_shared<FolderLoad>(FolderLoad{.folder = std::string(folder), .paths = paths, .handles = {}, .remaining = paths.size(), .callback = std::move(callback)});
+    if (paths.empty()) {
+        load->callback({}, nullptr);
+        return;
+    }
+
+    for (const std::string& path : paths) {
+        load->handles.push_back(owner->getAssets().loadAsync<File>("catalog", path));
+    }
+
+    // The plugin keeps the load, so a load that the end of the plugin cut short holds nothing alive.
+    folderLoads.push_back(load);
+    const std::weak_ptr<FolderLoad> weak = load;
+    for (const assets::Handle<File>& handle : load->handles) {
+        // clang-format off
+        handle.onDone([this, weak](const assets::Handle<File>&) {
+            const std::shared_ptr<FolderLoad> settled = weak.lock();
+            if (settled && --settled->remaining == 0) {
+                finishFolder(settled);
+            }
+        }, getLifetime());
+        // clang-format on
+    }
+}
+
+// A folder joins the catalog whole or not at all, so a file that failed leaves the texts of the catalog as they were.
+void LocalizationPlugin::finishFolder(const std::shared_ptr<FolderLoad>& load) {
+    std::erase(folderLoads, load);
+
+    std::vector<File> loaded;
+    for (const assets::Handle<File>& handle : load->handles) {
+        if (const assets::LoadError* error = handle.getError()) {
+            load->callback({}, error);
+            return;
+        }
+
+        loaded.push_back(handle.get());
+    }
+
     std::vector<std::string> languages;
-    for (const std::string& file : getLanguageFiles(package, folder)) {
-        std::string language = addFile(package, file);
-        languages.push_back(std::move(language));
+    try {
+        languages = addFiles(load->folder, load->paths, loaded);
+    } catch (const std::exception& failure) {
+        const assets::LoadError error(assets::LoadError::Problem::Unreadable, failure.what());
+        load->callback({}, &error);
+        return;
+    }
+
+    load->callback(std::move(languages), nullptr);
+}
+
+std::vector<std::string> LocalizationPlugin::addFiles(std::string_view folder, std::span<const std::string> paths, std::span<const File> loaded) {
+    std::vector<std::string> languages;
+    for (std::size_t index = 0; index < loaded.size(); ++index) {
+        catalog.add(loaded[index]->language, loaded[index]->texts);
+        loadedFiles.insert_or_assign(paths[index], loaded[index]);
+        languages.push_back(loaded[index]->language);
     }
 
     folders.insert(io::Path::normalize(folder));
     return languages;
-}
-
-std::string LocalizationPlugin::addFile(const io::Package& package, const std::string& file) {
-    const core::Json table = core::JsonValidator::parse(package.readAssetText(file), file);
-
-    const std::string name = std::filesystem::path(file).stem().string();
-    const std::optional<std::string> language = LanguageTag::parse(name);
-    if (!language) {
-        throw std::runtime_error("The localization file \"" + file + "\" is not named after a language tag. Name it after its language, such as \"en.json\", \"pt-BR.json\" or \"pt_BR.json\".");
-    }
-
-    catalog.add(*language, table);
-    return *language;
 }
 
 std::string LocalizationPlugin::getAssetPath(const assets::Manager& assets, std::string_view path) const {
@@ -154,23 +240,25 @@ std::string LocalizationPlugin::getAssetPath(const assets::Manager& assets, std:
     return std::string(path);
 }
 
-// An editor may still be writing a file when it is seen, so a file that fails waits for the next save.
-void LocalizationPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths) {
+// An editor may still be writing a file when it is seen, so a file that fails waits for the next save. A changed file that the catalog holds reloads as its asset.
+void LocalizationPlugin::loadNewFiles(std::span<const std::string> paths) {
     for (const std::string& path : paths) {
         if (!io::Path::isInside(path, io::Path::kContentDirectory) || io::Path::extension(path) != ".json") {
             continue;
         }
 
         const std::string file = path.substr(io::Path::kContentDirectory.size() + 1);
-        if (std::ranges::none_of(folders, [&file](const std::string& folder) { return io::Path::isInside(file, folder); }) || !engine.getPackage().assetExists(file)) {
+        const auto folder = std::ranges::find_if(folders, [&file](const std::string& loaded) { return io::Path::isInside(file, loaded); });
+        if (folder == folders.end() || loadedFiles.contains(file) || !owner->getPackage().assetExists(file)) {
             continue;
         }
 
         try {
-            addFile(engine.getPackage(), file);
-            core::Log::info("Reloaded the texts of \"{}\".", file);
+            const File loaded = owner->getAssets().load<File>("catalog", file);
+            addFiles(*folder, std::span<const std::string>(&file, 1), std::span<const File>(&loaded, 1));
+            core::Log::info("Added the texts of \"{}\".", file);
         } catch (const std::exception& error) {
-            core::Log::warning("The texts of \"{}\" could not be reloaded yet: {}", file, error.what());
+            core::Log::warning("The texts of \"{}\" could not be added yet: {}", file, error.what());
         }
     }
 }

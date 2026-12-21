@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <set>
 #include <span>
@@ -9,17 +10,16 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/assets/Handle.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/localization/Catalog.hpp"
+#include "haylen/localization/LanguageFile.hpp"
 
 namespace haylen::assets {
 class Manager;
-}
-
-namespace haylen::io {
-class Package;
 }
 
 namespace haylen::localization {
@@ -27,7 +27,7 @@ namespace haylen::localization {
 class CatalogsService;
 class CatalogSourcesService;
 
-// The built-in plugin `haylen.localization`, which owns the translated text of the app. It loads the languages that the `localization` section of `haylen.json` names before any script runs, holding the start of the app while their files come to the device, hands the catalog the languages of the system whenever they change, asks the sources of texts of plugins for every language that becomes the current or the fallback language, and publishes `LanguageChanged` at the start of the frame after the current language changed, whatever changed it. C++ reaches the catalog as the service `localization::Catalog`, and plugins of every language reach it through `haylen.localization.Catalogs` and add their sources through `haylen.localization.CatalogSources`.
+// The built-in plugin `haylen.localization`, which owns the translated text of the app. It adds the asset type `catalog`, whose typed loads hand out a `std::shared_ptr<localization::LanguageFile>`, and loads the language files of a folder as those assets, so they follow the delivery of the content and reload in place. It loads the languages that the `localization` section of `haylen.json` names before any script runs, holding the start of the app while their files come to the device, hands the catalog the languages of the system whenever they change, asks the sources of texts of plugins for every language that becomes the current or the fallback language, and publishes `LanguageChanged` at the start of the frame after the current language changed, whatever changed it. C++ reaches the catalog as the service `localization::Catalog`, and plugins of every language reach it through `haylen.localization.Catalogs` and add their sources through `haylen.localization.CatalogSources`.
 class LocalizationPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.localization.Localization";
@@ -43,27 +43,50 @@ class LocalizationPlugin final : public core::Plugin {
     void stop(core::Engine& engine) override;
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Adds every JSON file of a content folder as the language its file is named after, such as `locale/pt-BR.json` or `locale/pt_BR.json`, and returns those languages in their canonical form.
-    std::vector<std::string> loadFolder(const io::Package& package, std::string_view folder);
+    // The answer of a folder that loads in the background: the languages of its files in their canonical form, or the error of the first file that failed, in which case no file of the folder joined the catalog.
+    using FolderCallback = std::function<void(std::vector<std::string> languages, const assets::LoadError* error)>;
+
+    // Adds every JSON file of a content folder as the language its file is named after, such as `locale/pt-BR.json` or `locale/pt_BR.json`, and returns those languages in their canonical form. Throws before it adds any file when a file of the folder is not on the device, since a synchronous load never waits for a download.
+    std::vector<std::string> loadFolder(std::string_view folder);
+
+    // Loads the files of a folder as `loadFolder` does, after the files that are not on the device came down, and answers on the frame thread. The languages join the catalog however long the caller waits.
+    void loadFolderAsync(std::string_view folder, FolderCallback callback);
 
     // Returns `i18n/<language>/<path>` for the first of the current language and the tags without its last subtags whose asset exists, such as `i18n/pt-BR/voice/intro.ogg` and then `i18n/pt/voice/intro.ogg`, and the path itself otherwise.
     [[nodiscard]] std::string getAssetPath(const assets::Manager& assets, std::string_view path) const;
 
-    // The JSON files under a content folder, by their paths relative to `content`, in sorted order.
-    [[nodiscard]] static std::vector<std::string> getLanguageFiles(const io::Package& package, std::string_view folder);
-
   private:
-    // Adds a changed language file of a loaded folder again, so `localization.text` returns its new texts at once. A text the file no longer has stays until the app restarts.
-    void reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths);
+    using File = std::shared_ptr<LanguageFile>;
 
-    // Adds a language file and returns its language.
-    std::string addFile(const io::Package& package, const std::string& file);
-    void loadConfiguredLanguages(core::Engine& engine);
+    // A folder that loads in the background, which the plugin keeps until its last file settled.
+    struct FolderLoad {
+        std::string folder;
+        std::vector<std::string> paths;
+        std::vector<assets::Handle<File>> handles;
+        std::size_t remaining = 0;
+        FolderCallback callback;
+    };
 
+    // The JSON files under a content folder, by their paths relative to `content`, in sorted order.
+    [[nodiscard]] std::vector<std::string> getLanguageFiles(std::string_view folder) const;
+
+    void addCatalogType(core::Engine& engine);
+    void finishFolder(const std::shared_ptr<FolderLoad>& load);
+
+    // Adds the loaded files of a folder to the catalog, in their order, and keeps them, so their changes reload the texts.
+    std::vector<std::string> addFiles(std::string_view folder, std::span<const std::string> paths, std::span<const File> files);
+
+    // Loads a language file that a loaded folder gained, so a new language shows without a restart.
+    void loadNewFiles(std::span<const std::string> paths);
+    void loadConfiguredLanguages();
+
+    core::Engine* owner = nullptr;
     Catalog catalog;
     std::unique_ptr<CatalogsService> catalogs;
     std::unique_ptr<CatalogSourcesService> sources;
     std::set<std::string, std::less<>> folders;
+    std::map<std::string, File, std::less<>> loadedFiles;
+    std::vector<std::shared_ptr<FolderLoad>> folderLoads;
 
     // The current language that `LanguageChanged` last told the app about, and the fallback language that the sources were last asked for.
     std::string announced;

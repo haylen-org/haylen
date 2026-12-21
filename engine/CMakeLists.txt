@@ -677,6 +677,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/localization/CatalogSourcesService.cpp
   src/localization/CatalogsService.cpp
   src/localization/DateFormat.cpp
+  src/localization/LanguageFile.cpp
   src/localization/LanguageTag.cpp
   src/localization/ListFormat.cpp
   src/localization/LocalizationPlugin.cpp

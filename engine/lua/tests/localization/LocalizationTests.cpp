@@ -21,6 +21,7 @@ TEST(LocalizationLuaTest, LoadsLanguageFoldersFromThePackage) {
     fixture.runLua("localization = require('haylen.localization')");
 
     EXPECT_EQ(fixture.lua("return table.concat(localization.loadFolder('i18n'), ',')"), "en,pt-BR");
+    EXPECT_EQ(fixture.lua("local file = require('haylen.assets').load('i18n/pt_BR.json', 'catalog') return file.language .. ' ' .. file.texts.hud.day"), "pt-BR Dia {day}");
     EXPECT_EQ(fixture.lua("return localization.language() .. ' ' .. localization.fallback() .. ' ' .. #localization.languages()"), "en en 2");
     EXPECT_EQ(fixture.lua("return localization.text('hud.day', {day = 3}) .. ' / ' .. localization.text('hud.wood', {count = 1})"), "Day 3 / 1 log");
     EXPECT_EQ(fixture.lua("localization.setLanguage(localization.findBestMatch('pt_BR')) return localization.text('hud.day', {day = 4}) .. ' / ' .. localization.text('hud.wood', {count = 7})"), "Dia 4 / 7 logs");

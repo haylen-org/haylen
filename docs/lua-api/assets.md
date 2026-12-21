@@ -31,6 +31,7 @@ The file extension picks the asset type, and the type decides what Lua receives.
 | `vectorImage` | `.svg` | VectorImage from [`haylen.graphics`](graphics.md#vectorimage), an SVG document that draws sharp at any size. | None. |
 | `video` | `.mp4`, `.m4v`, `.mov`, `.webm` | A [`VideoFile`](video.md#videofile) that [`video.load`](video.md#videoloadfile-options) plays. The file streams as a video plays it, so its load reads nothing of it. | None. |
 | `json` | `.json` | A plain Lua table, with objects as tables with string keys and arrays as sequences. | None. |
+| `catalog` | None, so load a language file with the type `'catalog'` | A table with the `language` that the file is named after, in its canonical form, and its `texts`, the table that [`localization.add`](localization.md#localizationaddlanguage-table) takes. The language files of a folder that [`haylen.localization`](localization.md) loads are these assets. | None. |
 | `sound` | `.wav`, `.ogg`, `.mp3`, `.flac` | Sound from [`haylen.audio`](audio.md). | The option `stream` reads the file in ranges while it plays instead of decoding it whole (default `false`). |
 | `image` | None, so load it with the type `'image'` | An `Image` of pixels on the CPU from [`haylen.graphics`](graphics.md#image). | None. |
 | `spriteAtlas2d` | None, so load it with the type `'spriteAtlas2d'` | A `SpriteAtlas` from [`haylen.animation2d`](animation2d.md). | The `filter`, `wrap` and `mipmaps` of its texture. |
